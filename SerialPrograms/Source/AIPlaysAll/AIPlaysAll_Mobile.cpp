@@ -1658,25 +1658,6 @@ bool download_mobile_models(
 
 namespace{
 
-//  A gamebot.py that is not one: `gamebot.py chapter <key>` says in the log how it ended, as a real test
-//  does ("TEST <key>: done - ..."); with a file called hang in its folder it waits to be stopped.
-const char* const FAKE_GAMEBOT =
-    "import os, signal, sys, time\n"
-    "home = os.path.dirname(os.path.abspath(__file__))\n"
-    "key = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == 'chapter' else ''\n"
-    "def say(text):\n"
-    "    with open(os.path.join(home, 'spin.log'), 'a', encoding='utf-8') as handle:\n"
-    "        handle.write(time.strftime('%Y-%m-%d %H:%M:%S') + '  ' + text + '\\n')\n"
-    "if os.path.exists(os.path.join(home, 'hang')):\n"
-    "    def stopped(*_):\n"
-    "        say('TEST ' + key + ': done - stopped')\n"
-    "        sys.exit(0)\n"
-    "    signal.signal(signal.SIGTERM, stopped)\n"
-    "    say('TEST ' + key + ': begins')\n"
-    "    while True:\n"
-    "        time.sleep(0.05)\n"
-    "say('TEST ' + key + ': done - all fine')\n";
-
 QStringList read_lines(const QString& path){
     QFile file(path);
     QStringList lines;
