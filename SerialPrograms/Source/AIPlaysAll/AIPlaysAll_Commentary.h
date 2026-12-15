@@ -75,6 +75,7 @@ constexpr int64_t SHOW_MS = 12000;
 struct Line{
     std::string text;
     bool from_claude = false;
+    Event event = Event::BADGE; //  what it is about (the avatar's face)
     int64_t when = 0;           //  ms since 1970
     uint64_t serial = 0;        //  counts up with each new line
 };
@@ -87,6 +88,11 @@ bool line_now(Line& out, int64_t now);
 //  (mono, 48 kHz, -1 to 1) are written to "out"; returns how many. 0: no
 //  voice now. Any thread.
 size_t take_voice(float* out, size_t count);
+
+//  How loud the spoken commentary is at "now" (ms since 1970), 0 to 1, for
+//  the avatar's mouth (AIPlaysAll_Avatar.h); below 0 when no voice was taken
+//  in the last 200 ms. Any thread.
+double voice_level(int64_t now);
 
 
 //  The Twitch chat: each line goes to every sink (Twitch::Stream::say()).

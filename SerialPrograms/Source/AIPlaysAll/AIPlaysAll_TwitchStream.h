@@ -127,6 +127,15 @@ constexpr size_t DEBUG_LINES_KEPT = 300;
 DebugLog& twitch_debug();
 
 
+//  The commentator's figure on the stream (AIPlaysAll_Avatar.h).
+enum class CommentaryAvatar{
+    OFF,
+    ROBOT,
+    CONTROLLER,
+    BLOB,
+};
+
+
 //  The settings of the stream: one for the program, in the panel "Twitch" of
 //  the top bar (AIPlaysAll_StreamPanel.h), kept in AIPlaysAll-Twitch.json in the settings
 //  folder.
@@ -181,6 +190,9 @@ public:
     //  program's own lines.
     FloatingPointOption COMMENTARY_DAY_BUDGET;
     SimpleIntegerOption<uint16_t> COMMENTARY_PER_HOUR;
+    //  The figure in a corner of the game on the stream without OBS that
+    //  says the commentary (AIPlaysAll_Avatar.h).
+    EnumDropdownOption<CommentaryAvatar> COMMENTARY_AVATAR;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();

@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstring>
 #include <map>
@@ -329,7 +330,23 @@ public:
             out[c] = m_voice[c];
         }
         m_voice.erase(m_voice.begin(), m_voice.begin() + (std::ptrdiff_t)n);
+        if (n > 0){
+            double sum = 0;
+            for (size_t c = 0; c < n; c++){
+                sum += (double)out[c] * out[c];
+            }
+            m_level = std::sqrt(sum / (double)n);
+            m_level_when = m_voice_taken;
+        }
         return n;
+    }
+
+    double voice_level(int64_t now){
+        std::lock_guard<std::mutex> lg(m_voice_lock);
+        if (m_level_when == 0 || now - m_level_when > 200 || now < m_level_when - 1000){
+            return -1;
+        }
+        return m_level;
     }
 
     uint64_t add_sink(std::function<void(const std::string&)> sink){
@@ -453,6 +470,7 @@ private:
             std::lock_guard<std::mutex> lg(m_lock);
             m_line.text = line;
             m_line.from_claude = from_claude;
+            m_line.event = next.event;
             m_line.when = now_ms();
             m_line.serial++;
         }
@@ -572,6 +590,8 @@ private:
     std::mutex m_voice_lock;
     std::deque<float> m_voice;
     int64_t m_voice_taken = 0;
+    double m_level = 0;
+    int64_t m_level_when = 0;
 };
 
 
@@ -605,6 +625,9 @@ bool line_now(Line& out, int64_t now){
 
 size_t take_voice(float* out, size_t count){
     return Commentator::instance().take_voice(out, count);
+}
+double voice_level(int64_t now){
+    return Commentator::instance().voice_level(now);
 }
 
 uint64_t add_chat_sink(std::function<void(const std::string& line)> sink){

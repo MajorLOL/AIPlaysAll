@@ -9,6 +9,7 @@
 #include <cctype>
 #include <memory>
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "AIPlaysAll_Avatar.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_Twitch.h"
@@ -1937,6 +1938,8 @@ std::string twitch_test_failures(){
     std::string failures = story_progress_test_failures();
     //  The commentator's lines (AIPlaysAll_Commentary.h).
     failures += Commentary::commentary_test_failures();
+    //  The commentator's figure (AIPlaysAll_Avatar.h).
+    failures += Avatar::avatar_test_failures();
     auto check = [&](bool ok, const std::string& what){
         if (!ok){
             failures += what + "\n";
