@@ -105,6 +105,9 @@ constexpr uint8_t PAD_KEY = 4;
 constexpr uint8_t PAD_JPEG = 5;
 //  ... or for the sound as PCM, because it cannot unpack Opus (6).
 constexpr uint8_t PAD_PCM = 6;
+//  The page tells the delay it measured (the round trip of a ping): 7 and
+//  the milliseconds as 16 bits, little end first (3 bytes).
+constexpr uint8_t PAD_DELAY = 7;
 
 struct PadPacket{
     uint16_t sequence = 0;
@@ -236,6 +239,17 @@ QWidget* make_remote_play_panel(QWidget* parent);
 //  The invitation is open (for the window: closing it ends the invitation).
 bool is_active();
 void stop_all();
+
+//  The delay of each player (players 2, 3 and 4), for the run health: for a
+//  friend over the internet the round trip of the line as their page measures
+//  it, for a gamepad here the time from the gamepad to the board (half the
+//  8 ms between two readings, and what the board takes to take a state).
+struct CoopDelay{
+    enum class Kind{ NONE, INTERNET, GAMEPAD };
+    Kind kind = Kind::NONE;
+    double ms = -1;     //  -1: not known (yet)
+};
+void coop_delays(CoopDelay out[SEATS]);
 
 //  For a test with a real browser on this computer: the invitation without
 //  the tunnel, whose page keeps the local addresses. The port of the page.

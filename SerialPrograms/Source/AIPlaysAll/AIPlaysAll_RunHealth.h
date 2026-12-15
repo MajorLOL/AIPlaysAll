@@ -18,6 +18,10 @@
  *      (start, highest, now of each, and the warnings); the zip also gets
  *      run-health.csv, one row a minute. A tester sends it along without
  *      doing anything for it.
+ *  -   Co-op (AIPlaysAll_RemotePlay.h): the delay of each of players 2, 3
+ *      and 4 (the line for a friend over the internet, gamepad to board for
+ *      a gamepad here) goes into the samples, the report and the CSV, with a
+ *      warning when it stays high for a minute.
  *  -   The programs page shows one quiet line next to the title of the log
  *      ("RAM 812 MB, CPU 23%, 60 fps"), orange while a warning holds, with a
  *      lamp in front of it (HealthLamp): green while the PC keeps up, amber
@@ -62,6 +66,10 @@ struct HealthSample{
     int64_t disk_free = -1;         //  bytes free on the disk of the program
     double card_fps = -1;           //  0: no frames now; -1: never had a card
     double phone_fps = -1;          //  pictures of the phone a second; -1: none
+    //  Co-op, players 2, 3 and 4: how each plays (0: nobody, 1: a friend over
+    //  the internet, 2: a gamepad of this PC) and their delay in ms (-1: not known).
+    int coop_kind[3] = {0, 0, 0};
+    double coop_ms[3] = {-1, -1, -1};
 };
 
 enum class HealthWarning{
@@ -72,6 +80,7 @@ enum class HealthWarning{
     HANDLES_GROW,       //  its handles or GDI objects keep on growing (or GDI near the limit)
     DISK_LOW,           //  less than 2 GB free
     CARD_FPS_LOW,       //  the card gives less than half its normal frames for 30 s
+    COOP_DELAY_HIGH,    //  a co-op player's delay high for a minute
 };
 
 //  "memory_grows", ... (the CSV, the tests).
@@ -173,6 +182,10 @@ private:
     Stat m_program_memory, m_program_committed, m_pc_memory_pct;
     Stat m_program_cpu, m_pc_cpu;
     Stat m_threads, m_handles, m_gdi, m_disk, m_card, m_phone;
+    Stat m_coop[3];
+    int m_coop_kind[3] = {0, 0, 0};     //  the last way each player played
+    double m_coop_high_since[3] = {-1, -1, -1};
+    int m_coop_high_player = -1;        //  the seat of the last warning
     std::vector<Minute> m_minutes;      //  the last 61 minutes
     Minute m_floor{-1, -1, -1, -1, -1}; //  the lowest of each after the warm-up (t < 0: none yet)
     double m_next_minute = 0;
