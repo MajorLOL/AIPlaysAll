@@ -46,6 +46,11 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`) and
   upstream's `--command-line-test-mode`. A run takes about 20 minutes: the build ~2 minutes
   with a warm ccache (~35 minutes from an empty cache), the tests ~15. A new push to the same branch cancels the running build.
+- **Linux and macOS on a PR:** `aiplaysall-linux-mac.yml` builds both. The macOS job is
+  `build (macos-15, macOS, optional)` on a PR: GitHub often has no Apple Silicon runner free
+  ("The job was not acquired by Runner", shown as cancelled). That does not block a merge
+  ("merge when green" means every other check); a macOS job that ran and failed on the code
+  does. On a push to `main` macOS is required: it is the .dmg on the release.
 - **A push to `main`** is built, tested and published as a pre-release (`v0.3.0.N`: the
   version is the one line of `VERSION.txt`, raised by hand at a milestone of
   `MILESTONES.md`; N counts the builds of that version).

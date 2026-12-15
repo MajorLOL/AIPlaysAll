@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : temps forts Twitch : clips avec titre aux badges, Pokémon légendaires et au Maître, et les liens dans le chat.",
+ "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while live). The links are in the tab Debug and the log.": "<b>Clips et temps forts :</b><br>Un clip avec un titre à chaque badge, chaque Pokémon légendaire capturé et au Maître (jusqu'à 60 secondes), et à chaque shiny (au plus un par minute pour les shinies, seulement en direct). Les liens sont dans l'onglet Debug et le journal.",
+ "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the highlight again. Needs <i>Answer in the chat</i>.": "<b>Liens des clips dans le chat :</b><br>Le lien de chaque clip aussi dans le chat, pour que les spectateurs revoient le temps fort. Nécessite <i>Répondre dans le chat</i>."
+}
