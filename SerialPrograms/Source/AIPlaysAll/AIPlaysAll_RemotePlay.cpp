@@ -441,23 +441,44 @@ input{font:22px monospace;letter-spacing:2px;width:100%;box-sizing:border-box;pa
 button{font:16px system-ui;padding:10px 18px;margin-top:12px;border-radius:8px;border:0;background:#3a7bd5;color:#fff;cursor:pointer}
 #play{display:none;position:fixed;inset:0}
 canvas{width:100%;height:100%;object-fit:contain;display:block;background:#000}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);font:13px system-ui;display:flex;gap:14px;align-items:center}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);font:13px system-ui;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 #bar button{margin:0;padding:4px 10px;font-size:13px}
 .small{font-size:13px;color:#aab}
 .err{color:#ff8080}
+ol{padding-left:20px;margin:8px 0}
+li{margin:4px 0}
+table{border-collapse:collapse;font-size:13px;color:#ccd;margin-top:6px}
+td{padding:2px 10px 2px 0;vertical-align:top}
+#help{display:none;z-index:10;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-width:560px;width:92%;max-height:80vh;overflow:auto;background:#1b1d22;border-radius:14px;padding:18px;box-shadow:0 8px 40px #000}
 </style></head><body>
 <div id="join">
 <h1>Play along</h1>
-<p class="small">The person who sent you this link plays player 1. You play another controller on their console (player 2, 3 or 4: your code says which). Plug in a controller (or use the keyboard) and type the code they gave you.</p>
+<p class="small">The person who sent you this link plays player 1 on their own console. You play another controller of it (player 2, 3 or 4: your code says which), from here, over the internet.</p>
 <input id="code" autocomplete="off" spellcheck="false" maxlength="16" placeholder="ABCDE-FGHJK">
 <button id="go">Join</button>
 <p id="msg" class="small"></p>
-<p class="small">Keyboard: arrows = D-pad, W A S D = left stick, K = A, J = B, I = X, U = Y, Q = L, E = R, 1 = ZL, 3 = ZR, Enter = +, Backspace = -.</p>
+<div class="small" id="howto">
+<b>How to play along</b>
+<ol>
+<li>Use Chrome, Edge or Firefox. On a computer you can play with the keyboard; on a phone or tablet connect a controller first (Bluetooth or USB): there are no buttons on the screen.</li>
+<li>Type the code they gave you (it is often in the link already) and press Join.</li>
+<li>Press any button on your controller once: browsers only see a controller after a press. The bar at the bottom then shows its name.</li>
+<li>No sound? Press "Sound" in the bar. Keep this page in front (on a phone: screen on, no other app), or the connection stops.</li>
+<li>When the connection drops, the page connects again by itself; if it cannot, press Leave and Join again with the same code.</li>
+<li>Player 1 can set the order on the Switch: Controllers &gt; Change Grip/Order, then press L and R together on your controller.</li>
+</ol>
+<b>Buttons</b>
+<table>
+<tr><td>Controller</td><td>As on a Switch: the bottom button is B, the right one A, the left one Y, the top one X; sticks, D-pad, L, R, ZL, ZR, + and - as they are.</td></tr>
+<tr><td>Keyboard</td><td>Arrows = D-pad, W A S D = left stick, K = A, J = B, I = X, U = Y, Q = L, E = R, 1 = ZL, 3 = ZR, Enter = +, Backspace = -.</td></tr>
+</table>
 </div>
+</div>
+<div id="help"></div>
 <div id="play"><canvas id="screen" width="1280" height="720"></canvas>
 <div id="bar"><span id="state">Connecting...</span><span id="rtt"></span><span id="fps"></span><span id="pad"></span>
 <span id="snd"></span>
-<span style="flex:1"></span><button id="sound">Sound off</button><button id="full">Full screen</button><button id="leave">Leave</button></div></div>
+<span style="flex:1"></span><button id="sound">Sound: on</button><button id="helpb">Help</button><button id="full">Full screen</button><button id="leave">Leave</button></div></div>
 <script src="p2.js"></script>
 </body></html>
 )HTML";
@@ -474,6 +495,8 @@ let makeMs = 0, unpackMs = 0;
 //  over (the line caught up).
 let audio = null, actx = null, adec = null, playAt = 0, soundOn = true, soundHow = '', needPcm = false;
 let soundAhead = 0.04, soundCalmSince = 0;
+//  A connection that drops is made again with the same code, up to 3 times in a row.
+let joinedCode = '', rejoins = 0, rejoinTimer = null, timersOn = false;
 const SOUND_MIN = 0.04, SOUND_MAX = 0.16, SOUND_LATE = 0.11;
 const sentAt = new Map();
 const keys = new Set();
@@ -483,8 +506,15 @@ $('go').onclick = join;
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 $('leave').onclick = () => location.reload();
 $('sound').onclick = () => {
-  soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound off' : 'Sound on';
+  soundOn = !soundOn; $('sound').textContent = soundOn ? 'Sound: on' : 'Sound: off';
   if (actx) { if (soundOn) actx.resume(); else actx.suspend(); }
+};
+$('helpb').onclick = () => {
+  const h = $('help');
+  if (h.style.display === 'block') { h.style.display = 'none'; return; }
+  h.innerHTML = $('howto').innerHTML + '<button id="helpclose">Close</button>';
+  h.style.display = 'block';
+  $('helpclose').onclick = () => { h.style.display = 'none'; };
 };
 $('full').onclick = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
 addEventListener('keydown', (e) => { if (pad && !e.repeat) { keys.add(e.code); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); } });
@@ -493,18 +523,36 @@ addEventListener('blur', () => keys.clear());
 
 function msg(text, bad) { $('msg').textContent = text; $('msg').className = bad ? 'small err' : 'small'; }
 
-async function join() {
-  const code = $('code').value.trim();
+function teardown() {
+  const old = pc;
+  pc = pad = video = h264 = audio = null;
+  try { if (decoder && decoder.state !== 'closed') decoder.close(); } catch (e) {}
+  try { if (adec && adec.state !== 'closed') adec.close(); } catch (e) {}
+  decoder = null; adec = null; needKey = true; parts = []; partsOf = -1; h264Faults = 0; playAt = 0;
+  if (old) { try { old.close(); } catch (e) {} }
+}
+
+function rejoin() {
+  clearTimeout(rejoinTimer); rejoinTimer = null;
+  if (++rejoins > 3) { teardown(); $('state').textContent = 'The connection failed. Press Leave and join again.'; return; }
+  $('state').textContent = 'Connecting again (' + rejoins + ' of 3)...';
+  teardown();
+  join(true);
+}
+
+async function join(again) {
+  const code = again === true ? joinedCode : $('code').value.trim();
   if (!code) { msg('Type the code first.', true); return; }
   $('go').disabled = true; msg('Connecting...');
   try {
     pc = new RTCPeerConnection({iceServers: ICE});
+    const me = pc;
     pad = pc.createDataChannel('pad', {ordered: false, maxRetransmits: 0});
     pad.binaryType = 'arraybuffer';
     video = pc.createDataChannel('video', {ordered: false, maxRetransmits: 0});
     video.binaryType = 'arraybuffer';
     //  The sound: made now, while the click on Join still counts (browsers start sound only after one).
-    try { actx = new AudioContext({latencyHint: 'interactive', sampleRate: 48000}); } catch (e) { actx = null; }
+    if (!actx) { try { actx = new AudioContext({latencyHint: 'interactive', sampleRate: 48000}); } catch (e) { actx = null; } }
     if (actx) {
       audio = pc.createDataChannel('audio', {ordered: false, maxRetransmits: 0});
       audio.binaryType = 'arraybuffer';
@@ -530,8 +578,20 @@ async function join() {
     };
     video.onmessage = (e) => { source = 'JPEG'; pending = e.data; frames++; if (!drawing) draw(); };
     pc.onconnectionstatechange = () => {
-      const s = pc.connectionState;
-      $('state').textContent = s === 'connected' ? 'Connected (peer to peer)' : s === 'failed' ? 'The connection failed. Leave and join again.' : s;
+      if (pc !== me) return;
+      const s = me.connectionState;
+      if (s === 'connected') {
+        rejoins = 0; clearTimeout(rejoinTimer); rejoinTimer = null;
+        $('state').textContent = 'Connected (peer to peer)';
+      } else if (s === 'disconnected') {
+        //  Often back by itself within a few seconds; else made again.
+        $('state').textContent = 'Connection lost, waiting...';
+        if (!rejoinTimer) rejoinTimer = setTimeout(rejoin, 4000);
+      } else if (s === 'failed') {
+        rejoin();
+      } else {
+        $('state').textContent = s;
+      }
     };
     await pc.setLocalDescription(await pc.createOffer());
     await new Promise((done) => {
@@ -543,7 +603,10 @@ async function join() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || ('The host said ' + r.status));
     await pc.setRemoteDescription({type: 'answer', sdp: j.sdp});
+    joinedCode = code;
     $('join').style.display = 'none'; $('play').style.display = 'block';
+    if (timersOn) return;
+    timersOn = true;
     setInterval(tick, 4);
     setInterval(ping, 1000);
     setInterval(() => {
@@ -553,9 +616,15 @@ async function join() {
       $('snd').textContent = soundHow ? 'Sound: ' + soundHow + ', ' + Math.round(soundAhead * 1000) + ' ms buffer' : '';
     }, 1000);
   } catch (e) {
+    if (again === true) {
+      //  Connecting again failed: once more in a few seconds (rejoin() counts).
+      $('state').textContent = 'Could not connect again: ' + String(e.message || e);
+      teardown();
+      rejoinTimer = setTimeout(rejoin, 3000);
+      return;
+    }
     msg(String(e.message || e), true); $('go').disabled = false;
-    if (pc) pc.close();
-    pc = pad = video = h264 = audio = null;
+    teardown();
     if (actx) { actx.close(); actx = null; }
   }
 }
@@ -731,7 +800,7 @@ function tick() {
   b.setUint8(0, 1); b.setUint8(1, 1); b.setUint16(2, seq, true); b.setUint32(4, buttons, true); b.setUint8(8, dpad);
   b.setInt8(9, lx); b.setInt8(10, ly); b.setInt8(11, rx); b.setInt8(12, ry);
   pad.send(b.buffer);
-  $('pad').textContent = name ? 'Controller: ' + name.slice(0, 40) : 'Keyboard';
+  $('pad').textContent = name ? 'Controller: ' + name.slice(0, 40) : 'No controller seen yet (press a button on it), keyboard works';
 }
 )JS";
 
