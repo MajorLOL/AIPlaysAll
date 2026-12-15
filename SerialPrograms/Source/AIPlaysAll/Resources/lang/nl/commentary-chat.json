@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: the commentary talks with the chat (welcome, answers, small talk, character; options of the panel Twitch).",
+ "<b>Welcome new viewers:</b><br>The commentary greets each viewer by name at their first message of the day (a few at once in one line). Needs the chat on the stream without OBS.": "<b>Nieuwe kijkers verwelkomen:</b><br>Het commentaar begroet elke kijker bij naam bij zijn eerste bericht van de dag (een paar tegelijk in één regel). Werkt met de chat op de stream zonder OBS.",
+ "<b>Answer the chat:</b><br>A viewer who names the avatar (\"Blob\", or !blob) gets a short answer, at most one a minute for each viewer and 20 an hour.": "<b>Op de chat antwoorden:</b><br>Een kijker die de avatar noemt (\"Blob\", of !blob) krijgt een kort antwoord, hoogstens één per minuut per kijker en 20 per uur.",
+ "<b>Small talk after so many quiet minutes:</b><br>While a program runs and nothing was said for this long, a line about where the run is. A new chapter of the story gets a line too. 0: only at events.": "<b>Praatje na zoveel stille minuten:</b><br>Terwijl een programma loopt en er zo lang niets gezegd is, een regel over waar de run staat. Een nieuw hoofdstuk van het verhaal krijgt ook een regel. 0: alleen bij gebeurtenissen.",
+ "<b>Character of the commentary:</b><br>A few words on how Claude's lines sound, for example \"dry and witty\" or \"cheerful, like a kids' show host\". Empty: lively and friendly.": "<b>Karakter van het commentaar:</b><br>Een paar woorden over hoe Claudes regels klinken, bijvoorbeeld \"droog en geestig\" of \"vrolijk, als een presentator van een kinderprogramma\". Leeg: levendig en vriendelijk.",
+ "lively and friendly": "levendig en vriendelijk"
+}

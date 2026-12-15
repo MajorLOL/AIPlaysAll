@@ -26,6 +26,7 @@
 #include <QSaveFile>
 #include <QSslSocket>
 #include <QTextLayout>
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 
 //#include <iostream>
@@ -1422,6 +1423,8 @@ bool ChatReader::handle(const std::string& raw, std::string* answer, bool* again
     if (!Twitch::chat_message_of(line, message) || message.text.empty()){
         return false;
     }
+    //  The commentator greets and answers (AIPlaysAll_Commentary.h).
+    Commentary::viewer_message(message.login, message.name, message.text, tag("first-msg") == "1", message.broadcaster);
     ChatLine out;
     out.id = tag("id");
     out.login = message.login;

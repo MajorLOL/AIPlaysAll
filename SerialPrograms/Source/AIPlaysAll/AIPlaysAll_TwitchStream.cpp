@@ -728,6 +728,32 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         CommentaryAvatar::BLOB
     )
+    , COMMENTARY_WELCOME(
+        "<b>Welcome new viewers:</b><br>The commentary greets each viewer by name at their first message of "
+        "the day (a few at once in one line). Needs the chat on the stream without OBS.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , COMMENTARY_ANSWER(
+        "<b>Answer the chat:</b><br>A viewer who names the avatar (\"Blob\", or !blob) gets a short answer, "
+        "at most one a minute for each viewer and 20 an hour.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , COMMENTARY_SMALL_TALK_MINUTES(
+        "<b>Small talk after so many quiet minutes:</b><br>While a program runs and nothing was said for this "
+        "long, a line about where the run is. A new chapter of the story gets a line too. 0: only at events.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        8, 0, 120
+    )
+    , COMMENTARY_CHARACTER(
+        false,
+        "<b>Character of the commentary:</b><br>A few words on how Claude's lines sound, for example "
+        "\"dry and witty\" or \"cheerful, like a kids' show host\". Empty: lively and friendly.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "",
+        "lively and friendly"
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -760,6 +786,10 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
     PA_ADD_OPTION(COMMENTARY_PER_HOUR);
     PA_ADD_OPTION(COMMENTARY_AVATAR);
+    PA_ADD_OPTION(COMMENTARY_WELCOME);
+    PA_ADD_OPTION(COMMENTARY_ANSWER);
+    PA_ADD_OPTION(COMMENTARY_SMALL_TALK_MINUTES);
+    PA_ADD_OPTION(COMMENTARY_CHARACTER);
 }
 
 namespace{

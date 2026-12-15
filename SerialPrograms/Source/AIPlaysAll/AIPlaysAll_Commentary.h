@@ -59,6 +59,14 @@ enum class Event{
     DETOUR_MISSED,      //  the idea, not done in time (or stopped)
     RESCUE,             //  where the program is stuck
     CHAMPION,           //  (nothing)
+    //  Talk with the chat and between events (MajorLOL, 15 December 2026:
+    //  the commentator said nothing during a run, and new viewers were not
+    //  greeted).
+    WELCOME,            //  "Anna, Ben and Carl": new in the chat today
+    VIEWER_ASKS,        //  what a viewer said to the commentator by its name
+    STORY_NOW,          //  "chapter 3, Mt. Moon, 1 of 8 badges, 1h 5m in"
+    CHAPTER,            //  the place of the new chapter
+    STREAM_START,       //  the game (may be empty): hello at the start of a stream
 };
 //  "badge won", for the prompt and the log.
 const char* event_name(Event event);
@@ -67,6 +75,16 @@ const char* event_name(Event event);
 //  Something happened: a line about it is made on the commentator's thread,
 //  if the option is on and someone can see it. Any thread, returns at once.
 void comment_on(Event event, const std::string& what);
+
+//  A message in the chat of the stream (the chat column of the stream
+//  without OBS reads it, AIPlaysAll_DirectStreamScene.cpp): its writer is
+//  greeted at the first one of the day ("first_ever": Twitch's first-msg,
+//  their first message in the channel at all), and a message that names the
+//  commentator ("Blob") gets an answer. Any thread, returns at once.
+void viewer_message(
+    const std::string& login, const std::string& name, const std::string& text,
+    bool first_ever, bool broadcaster
+);
 
 
 //  How long a line stays on the stream's picture.
@@ -120,7 +138,27 @@ bool line_allowed(const std::string& line, const std::vector<std::string>& block
 //  What Claude is told: the instructions, and the event with where the
 //  story is ("story": story_progress(); "now" in ms since 1970).
 extern const char* const COMMENTATOR_INSTRUCTIONS;
-std::string commentary_prompt(Event event, const std::string& what, const StoryProgress& story, int64_t now);
+//  "who": the viewer of VIEWER_ASKS.
+std::string commentary_prompt(
+    Event event, const std::string& what, const StoryProgress& story, int64_t now,
+    const std::string& who = ""
+);
+
+//  The commentator's name on the stream: the avatar's ("Blob"), empty
+//  without one.
+std::string commentator_name();
+//  The name of a viewer as the commentary writes it: the shown name when it
+//  is plain letters, else the login; at most 25 bytes. Empty: none.
+std::string viewer_name(const std::string& login, const std::string& name);
+//  "Anna", "Anna and Ben", "Anna, Ben and Carl", "Anna, Ben, Carl and 2 more".
+std::string names_together(const std::vector<std::string>& names);
+//  The message names "name" (a whole word, any case, "!blob" too).
+bool talks_to(const std::string& text, const std::string& name);
+//  A bot of the chat (Nightbot, StreamElements...) is never greeted.
+bool known_bot(const std::string& login);
+//  Where the run is, for viewers: "chapter 3, Mt. Moon, 1 of 8 badges, 1h 5m
+//  in". Empty when no story runs.
+std::string story_status(const StoryProgress& story, int64_t now);
 
 //  At most "per_hour" lines in any hour.
 class HourLimit{

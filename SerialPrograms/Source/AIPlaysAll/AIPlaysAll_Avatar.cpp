@@ -347,7 +347,13 @@ Mood mood_of(Commentary::Event event){
     case Event::VOTE_WON:
     case Event::DETOUR_REACHED:
     case Event::CHAMPION:
+    case Event::WELCOME:
+    case Event::VIEWER_ASKS:
+    case Event::CHAPTER:
+    case Event::STREAM_START:
         return Mood::HAPPY;
+    case Event::STORY_NOW:
+        return Mood::CALM;
     case Event::BATTLE_LOST:
     case Event::DETOUR_MISSED:
         return Mood::SAD;
