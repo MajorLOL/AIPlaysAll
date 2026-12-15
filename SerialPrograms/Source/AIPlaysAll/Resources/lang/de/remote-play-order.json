@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: das Board lässt sich auf der Switch als Spieler 2, 3 oder 4 nummerieren (Koop), in dieser Sprache.",
+ "Press L and R on this board": "L und R auf diesem Board drücken",
+ "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R on your own controller first (Joy-Cons: on both), then this button, then A on your own controller.": "So wird dieses Board Spieler %1 auf der Switch: Öffne Controller > Griffart/Reihenfolge ändern, drücke zuerst L und R auf deinem eigenen Controller (Joy-Con: auf beiden), dann diese Schaltfläche, dann A auf deinem eigenen Controller.",
+ "The board pressed L and R: on the Change Grip/Order screen it is now the next player. Press A on your own controller to finish.": "Das Board hat L und R gedrückt: im Bildschirm Griffart/Reihenfolge ändern ist es jetzt der nächste Spieler. Drücke A auf deinem eigenen Controller zum Abschließen.",
+ "No board for player %1 yet: invite the player or choose their gamepad first, then press this again.": "Noch kein Board für Spieler %1: lade den Spieler zuerst ein oder wähle sein Gamepad, dann drücke erneut."
+}

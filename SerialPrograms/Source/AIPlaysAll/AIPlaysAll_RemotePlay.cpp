@@ -889,6 +889,19 @@ bool send_to_board(int seat, const ProControllerState& state){
     board.sent++;
     return true;
 }
+//  The Switch numbers the controllers in the order they connect, so the board
+//  is often player 1. In Controllers > Change Grip/Order the order is who
+//  presses L and R first: the player presses on their own controller, then the
+//  board presses here and becomes the next player (MajorLOL, 15 December 2026).
+bool press_order_buttons(int seat){
+    ProControllerState state;
+    state.buttons = (Button)(BUTTON_L | BUTTON_R);
+    if (!send_to_board(seat, state)){
+        return false;
+    }
+    QTimer::singleShot(300, [seat]{ send_to_board(seat, ProControllerState()); });
+    return true;
+}
 bool has_target(int seat){
     Board& board = g_boards[seat];
     std::lock_guard<std::mutex> lg(board.lock);
@@ -2792,6 +2805,8 @@ QWidget* make_remote_play_panel(QWidget* parent){
         QPushButton* copy;
         QLabel* code;
         QLabel* state;
+        QPushButton* order;
+        QLabel* order_note;
         uint64_t presses = 0;
         int64_t pressed_at = 0;
     };
@@ -2863,7 +2878,36 @@ QWidget* make_remote_play_panel(QWidget* parent){
         box->addWidget(card.invite_row);
         card.state = text("ppCardText", QString());
         box->addWidget(card.state);
+
+        //  The number on the Switch: the board presses L and R in Change Grip/Order.
+        QHBoxLayout* order_line = new QHBoxLayout();
+        card.order = new QPushButton(tr_ui("Press L and R on this board"), card.frame);
+        card.order->setObjectName("ppSecondary");
+        order_line->addWidget(card.order);
+        card.order_note = text("ppCardText", tr_ui(
+            "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R "
+            "on your own controller first (Joy-Cons: on both), then this button, then A on your own controller."
+        ).arg(seat + 2));
+        order_line->addWidget(card.order_note, 1);
+        box->addLayout(order_line);
         layout->addWidget(card.frame);
+
+        QLabel* order_note = card.order_note;
+        QObject::connect(card.order, &QPushButton::clicked, page, [seat, order_note]{
+            if (press_order_buttons(seat)){
+                log("the board of player " + std::to_string(seat + 2) + " pressed L and R (Change Grip/Order).");
+                order_note->setText(tr_ui(
+                    "The board pressed L and R: on the Change Grip/Order screen it is now the next player. "
+                    "Press A on your own controller to finish."
+                ));
+            }else if (seat == 0 && g_busy.load()){
+                order_note->setText(tr_ui("A program runs on the console: player 2 waits until it stops."));
+            }else{
+                order_note->setText(tr_ui(
+                    "No board for player %1 yet: invite the player or choose their gamepad first, then press this again."
+                ).arg(seat + 2));
+            }
+        });
 
         QObject::connect(card.invite, &QPushButton::clicked, page, [seat]{
             service().use_seat(seat);
@@ -3351,8 +3395,16 @@ int run_remote_play_self_check(QString& log_text){
             std::lock_guard<std::mutex> lg(got_lock);
             check(got.empty(), "player 2: nothing reaches the board while a program runs");
         }
+        {
+            const bool pressed = press_order_buttons(0);
+            std::lock_guard<std::mutex> lg(got_lock);
+            check(pressed && got.size() == 1 && got[0].buttons == (Button)(BUTTON_L | BUTTON_R),
+                "the order on the Switch: the board presses L and R together");
+            got.clear();
+        }
         applier().reset();
         clear_target();
+        check(!press_order_buttons(2), "the order on the Switch: without a board, L and R are not pressed");
     }
     //  Players 3 and 4: each seat reaches its own board only, and a program
     //  that runs on player 2's board does not stop them.

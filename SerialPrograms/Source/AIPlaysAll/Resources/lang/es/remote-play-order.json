@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: la placa se numera como jugador 2, 3 o 4 en la Switch (cooperativo), en este idioma.",
+ "Press L and R on this board": "Pulsar L y R en esta placa",
+ "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R on your own controller first (Joy-Cons: on both), then this button, then A on your own controller.": "Para que esta placa sea el jugador %1 en la Switch: abre Mandos > Cambiar modo de sujeción/orden, pulsa primero L y R en tu propio mando (Joy-Con: en los dos), luego este botón y luego A en tu propio mando.",
+ "The board pressed L and R: on the Change Grip/Order screen it is now the next player. Press A on your own controller to finish.": "La placa pulsó L y R: en la pantalla Cambiar modo de sujeción/orden ahora es el siguiente jugador. Pulsa A en tu propio mando para terminar.",
+ "No board for player %1 yet: invite the player or choose their gamepad first, then press this again.": "Todavía no hay placa para el jugador %1: invita primero al jugador o elige su mando, y pulsa de nuevo."
+}
