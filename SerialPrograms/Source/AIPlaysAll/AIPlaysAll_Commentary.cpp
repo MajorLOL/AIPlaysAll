@@ -19,6 +19,10 @@
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
 #include <QString>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
@@ -27,7 +31,9 @@
 #include "AIPlaysAll/Assistant/Assistant_Budget.h"
 #include "AIPlaysAll/Assistant/Assistant_Models.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
+#include "AIPlaysAll_Discord.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll_Twitch.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Commentary.h"
@@ -233,7 +239,44 @@ const char* const STANDARD[][3] = {
         "Thanks for the raid, {what}! Welcome in, everyone.",
         "Look at all of you! Thanks {what}, and welcome, raiders!",
     },
+    //  PREDICTION_OPEN
+    {
+        "Gym battle ahead: {what}! Predict it: !bet win or !bet lose, 2 minutes. I say win!",
+        "Prediction time, {what} is next! Type !bet win or !bet lose within 2 minutes.",
+        "Here comes {what}. Your call, chat: !bet win or !bet lose (2 minutes). Three, two, one!",
+    },
+    //  PREDICTION_RESULT ({what}: the whole line)
+    {
+        "{what}",
+        "{what}",
+        "{what}",
+    },
+    //  SUMMARY ({what}: the whole summary)
+    {
+        "Run report: {what}.",
+        "So far: {what}.",
+        "A look back: {what}.",
+    },
+    //  LEVEL_UP
+    {
+        "Level up! The team keeps getting stronger.",
+        "Ding! Another level in the bag.",
+        "Level up! Those training laps pay off.",
+    },
+    //  NEXT_GOAL
+    {
+        "Next goal: {what}.",
+        "On to the next stop: {what}.",
+        "Up next: {what}. Let's go!",
+    },
 };
+//  The rest of part 3: how long bets are taken, how long a prediction waits
+//  for its result, and the most lines of level-ups and next goals.
+const int64_t BET_WINDOW_MS = 120000;
+const int64_t PREDICTION_WAITS_MS = 45 * 60 * 1000LL;
+const int64_t LEVEL_UP_EVERY_MS = 10 * 60 * 1000LL;
+const int64_t NEXT_GOAL_EVERY_MS = 6 * 60 * 1000LL;
+const char* const PREDICTIONS_FILE = "AIPlaysAll-Commentary-Predictions.json";
 //  The AI's thought during a detour: at most one line about it in so long,
 //  and only while it is new.
 const int64_t THOUGHT_EVERY_MS = 45000;
@@ -266,6 +309,23 @@ std::string viewer_text(const std::string& text){
         out += c == '\r' || c == '\n' ? ' ' : c;
     }
     return Twitch::cut_utf8(out, 120);
+}
+
+//  Lines that are always the program's own: at once, and they must say
+//  exactly this (a command, a name, a count).
+bool own_line_only(Event event){
+    switch (event){
+    case Event::WELCOME:
+    case Event::THANKS:
+    case Event::RAID:
+    case Event::DETOUR_THOUGHT:
+    case Event::PREDICTION_OPEN:
+    case Event::PREDICTION_RESULT:
+    case Event::SUMMARY:
+        return true;
+    default:
+        return false;
+    }
 }
 
 bool from_viewer(Event event){
@@ -397,6 +457,15 @@ public:
             waiting.what = what;
             waiting.when = now_ms();
             m_waiting.push_back(std::move(waiting));
+            //  For the summary.
+            switch (event){
+            case Event::BADGE:          m_tally.badges.push_back(what); break;
+            case Event::BATTLE_LOST:    m_tally.battles_lost++; break;
+            case Event::DETOUR_REACHED: m_tally.detours++; break;
+            case Event::SHINY:          m_tally.shinies++; break;
+            case Event::RESCUE:         m_tally.rescues++; break;
+            default:                    break;
+            }
         }
         m_cv.notify_all();
     }
@@ -506,6 +575,9 @@ public:
                     m_welcome_names.push_back(shown);
                     m_welcome_first_ever = m_welcome_first_ever || first_ever;
                 }
+            }
+            if (m_prediction.taking(now) && m_prediction.bet(who, text, now)){
+                m_names[who] = shown;
             }
             if (answer){
                 const auto iter = m_answered.find(who);
@@ -689,7 +761,62 @@ private:
             m_quiet_since = now;
             m_chapter = 0;
             m_part_id.clear();
+            //  The run is over: what it did, if it ran a while.
+            RunTally tally;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                tally = m_tally;
+                m_tally = RunTally();
+                m_prediction.cancel();
+            }
+            if (m_run_on && tally.started > 0 && now - tally.started >= 10 * 60 * 1000 &&
+                (uint16_t)settings.COMMENTARY_SUMMARY_MINUTES > 0
+            ){
+                Waiting end;
+                end.event = Event::SUMMARY;
+                end.what = summary_text(tally, now, true);
+                end.when = now;
+                handle(end);
+            }
+            m_run_on = false;
             return;
+        }
+        if (!m_run_on){
+            m_run_on = true;
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_tally = RunTally();
+            m_tally.started = story.running && story.started_when > 0 ? story.started_when : now;
+            m_tally.first_chapter = story.chapter;
+            m_summary_when = now;
+        }
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            if (story.running && story.chapter > 0){
+                if (m_tally.first_chapter == 0){
+                    m_tally.first_chapter = story.chapter;
+                }
+                m_tally.chapter = story.chapter;
+            }
+            //  A bet whose battle never came.
+            if (m_prediction.waiting() && now - m_prediction.opened() > PREDICTION_WAITS_MS){
+                m_prediction.cancel();
+            }
+        }
+        //  Every so often: what the run did.
+        {
+            const int64_t every = (int64_t)(uint16_t)settings.COMMENTARY_SUMMARY_MINUTES * 60 * 1000;
+            if (every > 0 && now - m_summary_when >= every){
+                m_summary_when = now;
+                Waiting summary;
+                summary.event = Event::SUMMARY;
+                {
+                    std::lock_guard<std::mutex> lg(m_lock);
+                    summary.what = summary_text(m_tally, now, false);
+                }
+                summary.when = now;
+                handle(summary);
+                return;
+            }
         }
         //  A detour: what the AI tries, now and then.
         {
@@ -714,7 +841,8 @@ private:
                 return;
             }
         }
-        //  A gym leader's part begins: the countdown.
+        //  A gym leader's part begins: the countdown, and the chat's bet.
+        bool new_part = false;
         if (story.running && !story.part_id.empty() && story.part_id != m_part_id){
             const bool first = m_part_id.empty();
             m_part_id = story.part_id;
@@ -723,9 +851,17 @@ private:
                 gym.event = Event::GYM_AHEAD;
                 gym.what = Twitch::place_for_viewers(story.part);
                 gym.when = now;
+                if (settings.COMMENTARY_PREDICTIONS){
+                    std::lock_guard<std::mutex> lg(m_lock);
+                    if (!m_prediction.waiting()){
+                        m_prediction.open(gym.what, now, BET_WINDOW_MS);
+                        gym.event = Event::PREDICTION_OPEN;
+                    }
+                }
                 handle(gym);
                 return;
             }
+            new_part = !first;
         }
         if (story.running && story.chapter > 0){
             const int before = m_chapter;
@@ -738,6 +874,16 @@ private:
                 handle(chapter);
                 return;
             }
+        }
+        //  The next goal of the story, now and then.
+        if (new_part && now - m_next_goal_when >= NEXT_GOAL_EVERY_MS && now - m_last_line_when >= 60000){
+            m_next_goal_when = now;
+            Waiting goal;
+            goal.event = Event::NEXT_GOAL;
+            goal.what = Twitch::place_for_viewers(story.part);
+            goal.when = now;
+            handle(goal);
+            return;
         }
         const int64_t minutes = (uint16_t)settings.COMMENTARY_SMALL_TALK_MINUTES;
         if (minutes == 0 || now - std::max(m_last_line_when, m_quiet_since) < minutes * 60 * 1000){
@@ -781,6 +927,16 @@ private:
         case Event::STREAM_START:
         case Event::DETOUR_THOUGHT:
         case Event::GYM_AHEAD:
+        case Event::PREDICTION_OPEN:
+        case Event::PREDICTION_RESULT:
+        case Event::SUMMARY:
+        case Event::NEXT_GOAL:
+            break;
+        case Event::LEVEL_UP:
+            within = now - m_level_up_when >= LEVEL_UP_EVERY_MS;
+            if (within){
+                m_level_up_when = now;
+            }
             //  (Small talk has its own pace: "Small talk every".)
             break;
         default:
@@ -800,9 +956,7 @@ private:
         const double budget = settings.COMMENTARY_DAY_BUDGET;
         //  A welcome is the program's own at once: it must not wait for Claude.
         //  So is a thank-you, and the AI's thought (in its own words).
-        if (budget > 0 && next.event != Event::WELCOME && next.event != Event::THANKS &&
-            next.event != Event::RAID && next.event != Event::DETOUR_THOUGHT
-        ){
+        if (budget > 0 && !own_line_only(next.event)){
             Assistant::SpendLedger ledger(QString::fromStdString(SETTINGS_PATH()) + SPENDING_FILE);
             const QDate today = QDate::currentDate();
             if (spend_allowed(ledger.day(today), budget, LINE_ESTIMATE_USD)){
@@ -835,9 +989,7 @@ private:
                 line = clean_line(standard_line(next.event, next.what, m_variant++));
             }
             if (!line_allowed(line, blocked)){
-                if (next.event == Event::WELCOME || next.event == Event::VIEWER_ASKS ||
-                    next.event == Event::THANKS || next.event == Event::RAID || next.event == Event::DETOUR_THOUGHT
-                ){
+                if (own_line_only(next.event) || next.event == Event::VIEWER_ASKS){
                     return;
                 }
                 line = clean_line(standard_line(next.event, "", m_variant++));
@@ -860,6 +1012,31 @@ private:
             m_line.serial++;
         }
         m_last_line_when = now_ms();
+        if (next.event == Event::SUMMARY){
+            Discord::send_message("Stream: " + line, 0x2f7dff, {}, {"Stream"});
+            Twitch::channel_marker("Summary");
+        }
+        //  A badge or a lost battle ends the chat's bet on the gym.
+        if (next.event == Event::BADGE || next.event == Event::BATTLE_LOST){
+            Waiting result;
+            {
+                std::lock_guard<std::mutex> lg(m_lock);
+                if (m_prediction.waiting()){
+                    const bool won = next.event == Event::BADGE;
+                    const size_t bets = m_prediction.bets();
+                    const std::string about = m_prediction.about();
+                    load_points_locked();
+                    const size_t right = m_prediction.resolve(won, m_points);
+                    save_points_locked();
+                    result.event = Event::PREDICTION_RESULT;
+                    result.what = prediction_line(about, won, right, bets, m_points, m_names);
+                    result.when = now_ms();
+                }
+            }
+            if (!result.what.empty()){
+                handle(result);
+            }
+        }
         {
             std::lock_guard<std::mutex> lg(m_sink_lock);
             for (auto& item : m_sinks){
@@ -1000,6 +1177,57 @@ private:
 
     std::atomic<int64_t> m_startled{0};
 
+    //  Part 3. (On the thread.)
+    bool m_run_on = false;
+    int64_t m_summary_when = 0;
+    int64_t m_level_up_when = 0;
+    int64_t m_next_goal_when = 0;
+    //  (Under m_lock.)
+    RunTally m_tally;
+    Prediction m_prediction;
+    std::map<std::string, int64_t> m_points;
+    std::map<std::string, std::string> m_names;
+    bool m_points_loaded = false;
+
+    //  The points of the bets, in their file (with the names to show).
+    void load_points_locked(){
+        if (m_points_loaded){
+            return;
+        }
+        m_points_loaded = true;
+        QFile file(QString::fromStdString(SETTINGS_PATH()) + PREDICTIONS_FILE);
+        if (!file.open(QIODevice::ReadOnly)){
+            return;
+        }
+        const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+        for (auto iter = root.begin(); iter != root.end(); ++iter){
+            const QJsonObject item = iter.value().toObject();
+            const std::string login = iter.key().toStdString();
+            m_points[login] += (int64_t)item.value("points").toDouble();
+            if (m_names.find(login) == m_names.end()){
+                m_names[login] = item.value("name").toString().toStdString();
+            }
+        }
+    }
+    void save_points_locked(){
+        QJsonObject root;
+        for (const auto& item : m_points){
+            QJsonObject one;
+            one["points"] = (double)item.second;
+            const auto name = m_names.find(item.first);
+            one["name"] = QString::fromStdString(name == m_names.end() ? item.first : name->second);
+            root[QString::fromStdString(item.first)] = one;
+        }
+        QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
+        QSaveFile file(QString::fromStdString(SETTINGS_PATH()) + PREDICTIONS_FILE);
+        if (file.open(QIODevice::WriteOnly)){
+            file.write(QJsonDocument(root).toJson());
+            if (!file.commit()){
+                global_logger_tagged().log("Commentary: the points of the bets could not be saved.", COLOR_ORANGE);
+            }
+        }
+    }
+
     std::mutex m_sink_lock;
     uint64_t m_sink_ids = 0;
     std::map<uint64_t, std::function<void(const std::string&)>> m_sinks;
@@ -1036,6 +1264,11 @@ const char* event_name(Event event){
     case Event::GYM_AHEAD:      return "a gym leader's battle comes up";
     case Event::THANKS:         return "a viewer supports the stream";
     case Event::RAID:           return "another channel raids the stream";
+    case Event::PREDICTION_OPEN:    return "a gym leader's battle comes up, and the chat bets on it";
+    case Event::PREDICTION_RESULT:  return "the result of the chat's bet";
+    case Event::SUMMARY:        return "a summary of the run so far";
+    case Event::LEVEL_UP:       return "a level-up";
+    case Event::NEXT_GOAL:      return "the next goal of the story";
     }
     return "event";
 }
@@ -1320,6 +1553,117 @@ std::string story_status(const StoryProgress& story, int64_t now){
     return out;
 }
 
+void Prediction::open(const std::string& about, int64_t now, int64_t window_ms){
+    m_open = true;
+    m_opened = now;
+    m_until = now + window_ms;
+    m_about = about;
+    m_bets.clear();
+}
+bool Prediction::bet(const std::string& login, const std::string& text, int64_t now){
+    if (!taking(now) || login.empty()){
+        return false;
+    }
+    //  "!bet win": " " + "  bet win " (the ! is a space too).
+    const std::string words = words_of(text);
+    const size_t at = words.find(" bet ");
+    if (at == std::string::npos || words.find_first_not_of(' ') != at + 1 || text.find('!') == std::string::npos){
+        return false;
+    }
+    const std::string rest = words.substr(at + 4);
+    for (const char* yes : {" win ", " w ", " yes ", " y "}){
+        if (rest.rfind(yes, 0) == 0){
+            m_bets[lower(login)] = true;
+            return true;
+        }
+    }
+    for (const char* no : {" lose ", " loss ", " l ", " no ", " n "}){
+        if (rest.rfind(no, 0) == 0){
+            m_bets[lower(login)] = false;
+            return true;
+        }
+    }
+    return false;
+}
+size_t Prediction::resolve(bool won, std::map<std::string, int64_t>& points){
+    size_t right = 0;
+    for (const auto& item : m_bets){
+        if (item.second == won){
+            points[item.first]++;
+            right++;
+        }
+    }
+    cancel();
+    return right;
+}
+void Prediction::cancel(){
+    m_open = false;
+    m_bets.clear();
+}
+
+std::string prediction_line(
+    const std::string& about, bool won, size_t right, size_t bets,
+    const std::map<std::string, int64_t>& points, const std::map<std::string, std::string>& names
+){
+    std::string line = won ? about + ": won!" : about + ": not this time.";
+    if (bets == 0){
+        return line + " Nobody placed a bet.";
+    }
+    line += " " + std::to_string(right) + " of " + std::to_string(bets) + " called it.";
+    std::vector<std::pair<int64_t, std::string>> best;
+    for (const auto& item : points){
+        if (item.second > 0){
+            const auto name = names.find(item.first);
+            best.emplace_back(item.second, name == names.end() || name->second.empty() ? item.first : name->second);
+        }
+    }
+    std::sort(best.begin(), best.end(), [](const auto& a, const auto& b){
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    if (!best.empty()){
+        line += " Top predictors:";
+        for (size_t c = 0; c < best.size() && c < 3; c++){
+            line += (c == 0 ? " " : ", ") + best[c].second + " " + std::to_string(best[c].first);
+        }
+        line += ".";
+    }
+    return line;
+}
+
+std::string summary_text(const RunTally& tally, int64_t now, bool end){
+    const std::string time = short_duration(tally.started > 0 && now > tally.started ? now - tally.started : 0);
+    std::string out = end ? "run over after " + time : time + " in";
+    std::vector<std::string> parts;
+    if (tally.first_chapter > 0 && tally.chapter > tally.first_chapter){
+        parts.push_back("chapter " + std::to_string(tally.first_chapter) + " to " + std::to_string(tally.chapter));
+    }else if (tally.chapter > 0){
+        parts.push_back("chapter " + std::to_string(tally.chapter));
+    }
+    if (!tally.badges.empty()){
+        std::string badges = std::to_string(tally.badges.size()) + (tally.badges.size() == 1 ? " badge (" : " badges (");
+        for (size_t c = 0; c < tally.badges.size(); c++){
+            badges += (c == 0 ? "" : ", ") + tally.badges[c];
+        }
+        parts.push_back(badges + ")");
+    }
+    const auto count = [&](size_t n, const char* one, const char* more){
+        if (n > 0){
+            parts.push_back(std::to_string(n) + " " + (n == 1 ? one : more));
+        }
+    };
+    count(tally.battles_lost, "lost battle", "lost battles");
+    count(tally.detours, "detour", "detours");
+    count(tally.shinies, "shiny", "shinies");
+    count(tally.rescues, "rescue", "rescues");
+    if (parts.empty()){
+        parts.push_back("steady going");
+    }
+    for (size_t c = 0; c < parts.size(); c++){
+        out += (c == 0 ? ": " : ", ") + parts[c];
+    }
+    return out;
+}
+
 std::string thought_for_viewers(const std::string& text){
     std::string line = clean_line(text, 400);
     //  The first sentence (a "." with a space after it, not "Mt. Moon").
@@ -1366,7 +1710,7 @@ std::string commentary_test_failures(){
     };
 
     //  The program's own lines: one for every event, with what happened.
-    for (int e = 0; e <= (int)Event::RAID; e++){
+    for (int e = 0; e <= (int)Event::NEXT_GOAL; e++){
         for (size_t v = 0; v < 3; v++){
             const std::string line = standard_line((Event)e, "Boulder Badge", v);
             check(!line.empty() && line.find("{what}") == std::string::npos, std::string("a standard line for ") + event_name((Event)e));
@@ -1449,6 +1793,32 @@ std::string commentary_test_failures(){
     }
 
     check(thought_for_viewers("I'll walk to Mt. Moon first. Then I talk to the man.") == "I'll walk to Mt. Moon first", "the first sentence of a thought: " + thought_for_viewers("I'll walk to Mt. Moon first. Then I talk to the man."));
+    //  The chat's bet and the summary.
+    {
+        Prediction bet;
+        bet.open("Brock", 1000, 120000);
+        check(bet.bet("anna", "!bet win", 2000) && bet.bet("ben", "!BET lose", 2000) && bet.bet("carl", "!bet w please", 2000), "bets are taken");
+        check(!bet.bet("dirk", "bet win", 2000) && !bet.bet("eva", "!bet maybe", 2000), "not a bet");
+        check(!bet.bet("fred", "!bet win", 200000), "not after the window");
+        check(bet.bets() == 3 && bet.waiting(), "three bets wait for the result");
+        std::map<std::string, int64_t> points{{"ben", 2}};
+        const size_t right = bet.resolve(true, points);
+        check(right == 2 && points["anna"] == 1 && points["carl"] == 1 && points["ben"] == 2 && !bet.waiting(), "a point for each right guess");
+        const std::string line = prediction_line("Brock", true, right, 3, points, {{"anna", "Anna"}, {"ben", "Ben"}});
+        check(line == "Brock: won! 2 of 3 called it. Top predictors: Ben 2, Anna 1, carl 1.", "the result: " + line);
+        check(line_allowed(clean_line(line), {}), "the result passes the checks");
+        check(prediction_line("Misty", false, 0, 0, {}, {}) == "Misty: not this time. Nobody placed a bet.", "no bets");
+        RunTally tally;
+        tally.started = 1000;
+        tally.first_chapter = 2;
+        tally.chapter = 4;
+        tally.badges = {"Boulder Badge", "Cascade Badge"};
+        tally.battles_lost = 1;
+        tally.detours = 3;
+        const std::string summary = summary_text(tally, 1000 + 65 * 60 * 1000, false);
+        check(summary == "1h 5m in: chapter 2 to 4, 2 badges (Boulder Badge, Cascade Badge), 1 lost battle, 3 detours", "the summary: " + summary);
+        check(summary_text(RunTally(), 0, true) == "run over after 0s: steady going", "an empty run's summary");
+    }
     check(thought_for_viewers("Going up\nthe stairs...") == "Going up the stairs", "a thought on one line");
 
     //  The limits.

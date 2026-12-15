@@ -201,6 +201,10 @@ public:
     SimpleIntegerOption<uint16_t> COMMENTARY_SMALL_TALK_MINUTES;
     //  The commentator's character in a few words, for Claude's lines.
     StringOption COMMENTARY_CHARACTER;
+    //  The chat bets on gym leaders' battles (!bet win/lose, points only),
+    //  and a summary of the run every so many minutes (0: not) and at its end.
+    BooleanCheckBoxOption COMMENTARY_PREDICTIONS;
+    SimpleIntegerOption<uint16_t> COMMENTARY_SUMMARY_MINUTES;
 };
 //  The one of the program, read from its file at the first call.
 TwitchStreamOption& global_twitch_settings();

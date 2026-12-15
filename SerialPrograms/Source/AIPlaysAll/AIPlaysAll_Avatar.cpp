@@ -445,7 +445,13 @@ Mood mood_of(Commentary::Event event){
     case Event::CHAPTER:
     case Event::STREAM_START:
     case Event::GYM_AHEAD:
+    case Event::PREDICTION_OPEN:
+    case Event::LEVEL_UP:
+    case Event::NEXT_GOAL:
         return Mood::HAPPY;
+    case Event::PREDICTION_RESULT:
+    case Event::SUMMARY:
+        return Mood::CALM;
     case Event::STORY_NOW:
         return Mood::CALM;
     case Event::DETOUR_THOUGHT:

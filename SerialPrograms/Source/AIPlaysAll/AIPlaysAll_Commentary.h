@@ -41,6 +41,7 @@
 #include <stdint.h>
 #include <deque>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 #include "AIPlaysAll_StoryProgress.h"
@@ -72,6 +73,12 @@ enum class Event{
     GYM_AHEAD,          //  the place of a gym leader's part that begins
     THANKS,             //  who subscribed or cheered
     RAID,               //  whose channel raids this one
+    //  Part 3 (MajorLOL, 15 December 2026).
+    PREDICTION_OPEN,    //  the gym leader's part: the chat may bet
+    PREDICTION_RESULT,  //  the line of the result (made by the program)
+    SUMMARY,            //  what the run did, every so often and at its end
+    LEVEL_UP,           //  (nothing): a level-up window in a battle
+    NEXT_GOAL,          //  the next part of the story
 };
 //  "badge won", for the prompt and the log.
 const char* event_name(Event event);
@@ -143,6 +150,52 @@ void remove_chat_sink(uint64_t id);
 
 
 //  ---- The parts below are for the tests too. ----
+
+//  The chat's bet on a gym leader's battle: "!bet win" or "!bet lose" while
+//  it is open; a right guess is a point (no money, no coins). One at a time.
+class Prediction{
+public:
+    void open(const std::string& about, int64_t now, int64_t window_ms);
+    //  Bets are taken.
+    bool taking(int64_t now) const{ return m_open && now < m_until; }
+    //  Open, the result not known yet.
+    bool waiting() const{ return m_open; }
+    int64_t opened() const{ return m_opened; }
+    const std::string& about() const{ return m_about; }
+    //  "!bet win/lose" (also w/l, yes/no): counted (a new one replaces).
+    bool bet(const std::string& login, const std::string& text, int64_t now);
+    size_t bets() const{ return m_bets.size(); }
+    //  Closes it: who guessed right gets a point in "points" (by login).
+    //  Returns how many guessed right.
+    size_t resolve(bool won, std::map<std::string, int64_t>& points);
+    void cancel();
+private:
+    bool m_open = false;
+    int64_t m_opened = 0;
+    int64_t m_until = 0;
+    std::string m_about;
+    std::map<std::string, bool> m_bets;
+};
+//  "Brock beaten! 5 of 7 called it. Top predictors: Anna 4, Ben 3."
+std::string prediction_line(
+    const std::string& about, bool won, size_t right, size_t bets,
+    const std::map<std::string, int64_t>& points, const std::map<std::string, std::string>& names
+);
+
+//  What a run did, for the summary.
+struct RunTally{
+    int64_t started = 0;            //  ms since 1970
+    int first_chapter = 0;
+    int chapter = 0;
+    std::vector<std::string> badges;    //  "Boulder Badge"
+    size_t battles_lost = 0;
+    size_t detours = 0;
+    size_t shinies = 0;
+    size_t rescues = 0;
+};
+//  "1h 5m in: chapter 2 to 4, 2 badges (Boulder Badge, Cascade Badge), 1
+//  lost battle, 3 detours" ("Run over after 1h 5m: ..." at the end).
+std::string summary_text(const RunTally& tally, int64_t now, bool end);
 
 //  The program's own line for an event ("variant": which of a few).
 std::string standard_line(Event event, const std::string& what, size_t variant);

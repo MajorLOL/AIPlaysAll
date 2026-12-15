@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: predictions (!bet) and the summary of the run by the commentary (options of the panel Twitch).",
+ "<b>Predictions:</b><br>When a gym leader's part of the story begins, the chat may bet for 2 minutes with !bet win or !bet lose. A right guess is a point (no money, no coins); the best are named after the battle. Points are kept in AIPlaysAll-Commentary-Predictions.json.": "<b>Vorhersagen:</b><br>Wenn der Teil eines Arenaleiters in der Geschichte beginnt, darf der Chat 2 Minuten lang mit !bet win oder !bet lose tippen. Ein richtiger Tipp ist ein Punkt (kein Geld, keine Münzen); die Besten werden nach dem Kampf genannt. Die Punkte stehen in AIPlaysAll-Commentary-Predictions.json.",
+ "<b>Summary of the run every so many minutes:</b><br>What the run did (chapters, badges, lost battles, detours) on the stream, in Discord (Stream) and as a marker; also when the run ends. 0: never.": "<b>Zusammenfassung des Runs alle so viele Minuten:</b><br>Was der Run gemacht hat (Kapitel, Orden, verlorene Kämpfe, Umwege) im Stream, in Discord (Stream) und als Marker; auch am Ende des Runs. 0: nie."
+}
