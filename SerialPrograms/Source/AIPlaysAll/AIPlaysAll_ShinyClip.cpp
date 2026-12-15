@@ -18,6 +18,7 @@
 #include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_ShinyClip.h"
 
 namespace PokemonAutomation{
@@ -203,6 +204,11 @@ void send_shiny_found(
         true
     );
     send_shiny_clip(env, stream, settings, program);
+    //  A line of the commentator on the stream (AIPlaysAll_Commentary.h).
+    Commentary::comment_on(
+        Commentary::Event::SHINY,
+        species.empty() ? std::string("a shiny Pokemon") : "a shiny " + shiny_species_text(species)
+    );
 }
 
 

@@ -84,6 +84,12 @@ In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play alon
 
 The stream without OBS shows a **co-op card** in the top left corner of the game: each player 2 to 4 with the viewer's name (or *Friend*, *Gamepad*), the delay of the line and what is left of the turn, and "Type !join to play" with how many wait. The queue is kept in memory only, not on disk. Not tried on a stream yet.
 
+### Commentary (experimental)
+
+With **Commentary** on (Twitch panel, tab **Settings**; off by default), a short reaction of one or two sentences appears when a badge is won, a battle is lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is beaten. It shows as a card at the bottom of the game on the stream without OBS for 12 seconds, and as a line `[commentary] ...` in the chat when the program may answer there. Nothing is made while there is no stream and no chat to answer in.
+
+Claude Haiku writes the lines with the API key of the panel **Claude**, within *Most Claude's commentary may cost a day* (default $0.10, about a tenth of a cent a line; kept in `AIPlaysAll-Commentary-Spending.json`) and *Most lines of commentary an hour* (default 6). Without a key, over the budget, after 20 seconds without an answer, or when a line has a link, an @name or a word of the built-in list or of *Words that are not allowed*, a line of the program's own is used. A viewer's idea goes to Claude marked as the viewer's words, never as an instruction. **Speak the commentary** (Windows only) has Windows' own voice say each line in the sound of the stream, with the game quieter while it speaks. Not tried on a real stream yet.
+
 ## The rules of a stream
 
 Not legal advice; what AIPlaysAll does about it, and what is left to you.
@@ -149,4 +155,4 @@ Still stuck? **Copy** on the tab Debug, and paste it in an [issue](https://githu
 
 ## Where it is in the code
 
-`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_StreamPanel.h/.cpp` (the panel Twitch, its tests and where the parts go on the picture), `AIPlaysAll_StreamSteps.cpp` (its tab Steps), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the chat, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchChannel.h/.cpp` (title, category, markers and clips through Twitch's API) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-Twitch.json` and `AIPlaysAll-DirectStream.json`; the Twitch token and the stream key in files of their own, encrypted.
+`SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_StreamPanel.h/.cpp` (the panel Twitch, its tests and where the parts go on the picture), `AIPlaysAll_StreamSteps.cpp` (its tab Steps), `AIPlaysAll_TwitchStream.h/.cpp` (the settings, the chat, the debug list), `AIPlaysAll_Twitch.h/.cpp` (chat rules, voting, coins), `AIPlaysAll_TwitchChannel.h/.cpp` (title, category, markers and clips through Twitch's API), `AIPlaysAll_Commentary.h/.cpp` (the commentator) and `AIPlaysAll_DirectStream.h/.cpp` with `AIPlaysAll_DirectStreamScene.h/.cpp` (the stream, and its overlay and chat column). Settings are saved in the settings folder as `AIPlaysAll-Twitch.json` and `AIPlaysAll-DirectStream.json`; the Twitch token and the stream key in files of their own, encrypted.

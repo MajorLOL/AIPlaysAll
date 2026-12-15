@@ -870,6 +870,39 @@ QImage draw_coop(const CoopStatus& status, const QSize& size, double scale, QPoi
     return image;
 }
 
+QImage draw_commentary(const QString& text, bool from_claude, int most_width, double scale){
+    const CardMetrics m(scale);
+    if (text.isEmpty() || most_width < 8){
+        return QImage();
+    }
+    const QColor accent(0x7a, 0xb8, 0xff);
+    const QString phase = from_claude ? "COMMENTARY \u00B7 CLAUDE" : "COMMENTARY";
+    const QFont phase_font = font_of(12 * m.k, QFont::Bold);
+    const QFont line_font = font_of(17 * m.k, QFont::DemiBold);
+    const QFontMetrics line_metrics(line_font);
+    //  As wide as the line needs, at most 640 (at 720p) and "most_width".
+    const int most = std::min(most_width, m.px(640));
+    const int wanted = line_metrics.horizontalAdvance(text) + 2 * m.pad_x + m.border + m.px(4);
+    const int pill_w = QFontMetrics(phase_font).horizontalAdvance(phase) + m.px(16) + 2 * m.pad_x + m.border;
+    const int width = std::max(std::min(most, wanted), std::min(most, pill_w));
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
+    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int line_h = words_height(line_font, inner, text);
+    const int height = m.pad_y + pill_h + m.gap + line_h + m.pad_y;
+    QImage image = card_image(QSize(width, height));
+    const QRect card(0, 0, width, height);
+    QPainter painter(&image);
+    paint_card(painter, card, accent, m);
+    const int x = card.left() + m.border + m.pad_x;
+    int y = card.top() + m.pad_y;
+    paint_pill(painter, x, y, pill_h, phase_font, phase, accent, QColor(0x06, 0x1a, 0x33), m);
+    y += pill_h + m.gap;
+    painter.setPen(CARD_TEXT);
+    painter.setFont(line_font);
+    painter.drawText(QRect(x, y, inner, line_h), Qt::AlignLeft | WORDS, text);
+    return image;
+}
+
 QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double scale, int* card_height){
     if (card_height != nullptr){
         *card_height = 0;
