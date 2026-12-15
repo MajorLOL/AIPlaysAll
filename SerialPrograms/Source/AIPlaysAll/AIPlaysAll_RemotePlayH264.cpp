@@ -191,7 +191,17 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
     }
     QString errors;
     std::vector<std::string> names = only.empty() ? live_h264_encoders() : std::vector<std::string>{only};
+    //  Each encoder first with the settings for the least delay, then with
+    //  only the settings the stream without OBS uses: Windows' encoder can
+    //  refuse one of the first ("Invalid argument") where it takes the second.
+    std::vector<std::pair<std::string, bool>> attempts;
     for (const std::string& wanted : names){
+        attempts.emplace_back(wanted, true);
+        attempts.emplace_back(wanted, false);
+    }
+    for (const auto& attempt : attempts){
+        const std::string& wanted = attempt.first;
+        const bool tuned = attempt.second;
         const bool software_mf = wanted == "h264_mf-sw";
         const std::string name = software_mf ? "h264_mf" : wanted;
         const AVCodec* codec = ff.avcodec_find_encoder_by_name(name.c_str());
@@ -199,7 +209,7 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
             continue;
         }
         std::unique_ptr<Data> data(new Data());
-        data->name = wanted;
+        data->name = tuned ? wanted : wanted + ", stream settings";
         data->codec.reset(ff.avcodec_alloc_context3(codec));
         AVCodecContext* context = data->codec.get();
         if (context == nullptr){
@@ -216,11 +226,13 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
         context->rc_max_rate = context->bit_rate;
         //  A small buffer: a key frame is not much larger than the others,
         //  so no picture waits long on the line.
-        context->rc_buffer_size = (int)(context->bit_rate / 4);
+        context->rc_buffer_size = (int)(tuned ? context->bit_rate / 4 : context->bit_rate * 2);
         //  A key frame every 4 seconds, and whenever the browser asks.
         context->gop_size = fps * 4;
         context->max_b_frames = 0;
-        context->flags |= AV_CODEC_FLAG_LOW_DELAY;
+        if (tuned){
+            context->flags |= AV_CODEC_FLAG_LOW_DELAY;
+        }
         context->color_range = AVCOL_RANGE_MPEG;
         context->colorspace = AVCOL_SPC_BT709;
         context->color_primaries = AVCOL_PRI_BT709;
@@ -230,7 +242,9 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
         if (name == "h264_mf"){
             ff.av_dict_set(&options, "hw_encoding", software_mf ? "0" : "1", 0);
             ff.av_dict_set(&options, "rate_control", "cbr", 0);
-            ff.av_dict_set(&options, "scenario", "display_remoting", 0);
+            if (tuned){
+                ff.av_dict_set(&options, "scenario", "display_remoting", 0);
+            }
         }else if (name == "h264_videotoolbox"){
             ff.av_dict_set(&options, "realtime", "1", 0);
             ff.av_dict_set(&options, "allow_sw", "1", 0);
@@ -250,7 +264,7 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
         const int result = ff.avcodec_open2(context, codec, &options);
         ff.av_dict_free(&options);
         if (result < 0){
-            errors += (errors.isEmpty() ? "" : " ") + QString::fromStdString(wanted) + ": " + ffmpeg_error_text(result);
+            errors += (errors.isEmpty() ? "" : " ") + QString::fromStdString(wanted) + (tuned ? " (least delay)" : "") + ": " + ffmpeg_error_text(result);
             continue;
         }
         if (context->extradata != nullptr && context->extradata_size > 0){
@@ -413,7 +427,13 @@ int run_live_h264_self_check(QString& log){
         LiveH264 encoder;
         QString error;
         if (!encoder.open(320, 180, 60, 1000, error)){
+#ifdef _WIN32
+            //  Windows always has its own encoder (on the processor at least):
+            //  without it player 2 gets JPEG, which is slow and stalls the sound.
+            check(false, "Windows' H.264 encoder opens for player 2 (" + error + ")");
+#else
             log += "  SKIPPED a real encoder: none opened here (" + error + "). Player 2 then gets JPEG.\n";
+#endif
             return failed;
         }
         log += "  encoder: " + QString::fromStdString(encoder.name()) + "\n";
