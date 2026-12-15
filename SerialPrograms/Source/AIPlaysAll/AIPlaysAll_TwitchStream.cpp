@@ -724,7 +724,7 @@ TwitchStreamOption::TwitchStreamOption()
             {CommentaryAvatar::BLOB,       "blob",       "Blob"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,
-        CommentaryAvatar::ROBOT
+        CommentaryAvatar::BLOB
     )
 {
     PA_ADD_STATIC(TEXT);
