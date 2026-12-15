@@ -193,10 +193,10 @@ class Stream{
 public:
     //  Starts the thread that connects. "game" is what the overlay calls
     //  the program ("Pokemon FireRed: AutoStory").
-    //  "between_runs": no program runs, but the stream is live
-    //  (BetweenRunsChat): !help is answered, with a line that the detours
-    //  wait for a program, and the other commands get that line too (once
-    //  in 30 seconds). No overlay, no coins, no news of a run.
+    //  "between_runs": no program reads the chat, but the stream is live
+    //  (BetweenRunsChat): !help is answered, with a line why the detours
+    //  wait (chat_waits_text()), and the other commands get that line too
+    //  (once in 30 seconds). No overlay, no coins, no news of a run.
     Stream(Logger& logger, const TwitchStreamOption& option, std::string game, bool between_runs = false);
     ~Stream();
     Stream(const Stream&) = delete;
@@ -339,6 +339,16 @@ private:
 //  What the chat is told when no program runs (!help's second line, and
 //  the answer to !detour and the other commands then).
 extern const char* const BETWEEN_RUNS_TEXT;
+//  The same while a program in this installation starts and does not read
+//  the chat yet (AutoStory reads it once its story starts).
+extern const char* const STARTING_TEXT;
+//  The same while "Let the chat deviate" (the Twitch logo) is off: the
+//  stream is live and !help is still answered (MajorLOL, 15 December 2026:
+//  "!help does not work" while AutoStory ran with the logo off).
+extern const char* const DETOURS_OFF_TEXT;
+//  Which of the three fits now: "detours" is "Let the chat deviate",
+//  "program_runs" whether a program runs in this installation.
+const char* chat_waits_text(bool detours, bool program_runs);
 
 //  A program reads the chat now, in this or another installation: each
 //  Stream of a program (not one between runs) says so every few seconds in

@@ -1071,11 +1071,13 @@ namespace{
 //  The chat between runs (13 December 2026, MajorLOL: "!help and !detour do
 //  nothing in the chat"; their AutoStory had stopped, the stream was still
 //  live, and a program's Stream reads the chat only while it runs). While
-//  the stream is live, the chat may deviate, and no program reads the chat
+//  the stream is live and no program reads the chat
 //  (Twitch::program_reads_chat(), in any installation), a Stream "between
-//  runs" answers !help and tells the chat that the detours wait for a
-//  program. Only in the main window's own process (not in an installation
-//  inside it), checked every 3 seconds.
+//  runs" answers !help and tells the chat why the detours wait: none runs,
+//  one starts, or "Let the chat deviate" is off (MajorLOL, 15 December
+//  2026: !help got no answer while AutoStory ran with the Twitch logo off).
+//  Only in the main window's own process (not in an installation inside
+//  it), checked every 3 seconds.
 class BetweenRunsChat{
 public:
     static BetweenRunsChat& instance(){
@@ -1114,8 +1116,6 @@ private:
             why_not = "a program reads the chat";
         }else if (((std::string)settings.CHANNEL).empty()){
             why_not = "no channel is set";
-        }else if (!settings.CHAT_DETOURS){
-            why_not = "\"Let the chat deviate\" is off (the Twitch logo)";
         }else if (!settings.ANSWER || Twitch::twitch_token().empty()){
             why_not = "the program may not answer in the chat (no token, or \"Answer in the chat\" is off)";
         }
@@ -1142,7 +1142,7 @@ private:
                 m_said = true;
                 Twitch::twitch_debug().add(
                     "The stream is live and nothing reads the chat, so commands in it (!help, !detour) get no answer: " +
-                    why_not + ". Start a program, or turn on the Twitch logo, to have them answered.", true
+                    why_not + ".", true
                 );
             }
         }else{

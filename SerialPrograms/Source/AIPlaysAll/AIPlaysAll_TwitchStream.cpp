@@ -831,6 +831,17 @@ std::string run_end_line(const StoryProgress& story, const std::string& game, in
 
 const char* const BETWEEN_RUNS_TEXT =
     "No program plays right now, so !detour and the votes wait: they work again as soon as the auto play runs.";
+const char* const STARTING_TEXT =
+    "The auto play is starting up: !detour and the votes open as soon as the story is under way.";
+const char* const DETOURS_OFF_TEXT =
+    "Detours are off right now: the game plays itself, so !detour and the votes do nothing for the moment.";
+
+const char* chat_waits_text(bool detours, bool program_runs){
+    if (!detours){
+        return DETOURS_OFF_TEXT;
+    }
+    return program_runs ? STARTING_TEXT : BETWEEN_RUNS_TEXT;
+}
 
 bool program_reads_chat(){
     QFile file(program_beat_path());
@@ -906,8 +917,8 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     }
     if (m_between_runs){
         twitch_debug().add(
-            "No program runs, but the stream is live: reading #" + m_channel + " as " + m_account +
-            " between runs. !help is answered; !detour and the votes are told that they wait for a program."
+            "No program reads the chat, but the stream is live: reading #" + m_channel + " as " + m_account +
+            ". !help is answered; !detour and the votes are told why they wait."
         );
     }else{
         twitch_debug().add(
@@ -921,7 +932,7 @@ Stream::Stream(Logger& logger, const TwitchStreamOption& option, std::string gam
     m_logger.log(
         "Twitch: reading the chat of #" + m_channel +
         (m_token.empty() ? " without a token (nothing is answered in the chat)." : " as " + m_account + ".") +
-        (m_between_runs ? " (No program runs: only !help is answered.)" : ""),
+        (m_between_runs ? " (No program reads the chat: only !help is answered.)" : ""),
         COLOR_BLUE
     );
     m_thread = std::thread([this]{
@@ -1098,18 +1109,20 @@ void Stream::handle_line(const std::string& line, std::deque<std::string>& outgo
 }
 
 void Stream::handle_between_runs(const ChatMessage& message){
-    //  No program runs (the stream is live): what the chat can do is wait.
+    //  No program reads the chat (the stream is live): what the chat can do
+    //  is wait. Why: the detours are off, a program starts, or none runs.
     const Command command = parse_command(message.text);
     const int64_t now = now_ms();
+    const std::string waits = chat_waits_text(global_twitch_settings().CHAT_DETOURS, program_run().running);
     std::lock_guard<std::mutex> lg(m_lock);
     switch (command.kind){
     case CommandKind::NONE:
         return;
     case CommandKind::HELP:
         say_locked(HELP_TEXT);
-        say_locked(BETWEEN_RUNS_TEXT);
+        say_locked(waits);
         m_between_said_at = now;
-        twitch_debug().add("!help from " + message.name + " while no program runs: answered, with that the detours wait for a program.");
+        twitch_debug().add("!help from " + message.name + " while no program reads the chat: answered, with: " + waits);
         return;
     case CommandKind::RULES:
     case CommandKind::PRIVACY:
@@ -1125,11 +1138,11 @@ void Stream::handle_between_runs(const ChatMessage& message){
     const bool answer = now >= m_between_said_at + BETWEEN_SAY_EVERY_MS;
     if (answer){
         m_between_said_at = now;
-        say_locked("@" + message.name + " " + BETWEEN_RUNS_TEXT);
+        say_locked("@" + message.name + " " + waits);
     }
     twitch_debug().add(
-        "\"" + message.text.substr(0, 60) + "\" from " + message.name + " while no program runs: " +
-        (answer ? "told that it waits for a program." : "not answered (that was said less than 30 s ago).")
+        "\"" + message.text.substr(0, 60) + "\" from " + message.name + " while no program reads the chat: " +
+        (answer ? "told why it waits." : "not answered (that was said less than 30 s ago).")
     );
 }
 
@@ -1366,7 +1379,7 @@ void Stream::run(){
     connection.close();
     m_connected.store(false);
     twitch_debug().add(m_between_runs
-        ? "Stopped reading the chat between runs (a program reads it now, or the stream ended)."
+        ? "Stopped reading the chat between runs (a program reads it now, the stream ended, or it may not answer)."
         : "The program stopped: the chat is no longer read."
     );
 }
