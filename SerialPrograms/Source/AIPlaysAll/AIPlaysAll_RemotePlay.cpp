@@ -468,9 +468,12 @@ let pc = null, pad = null, video = null, seq = 0, last = '', lastSend = 0, frame
 //  H.264 (WebCodecs): the decoder, the parts of the picture under way, and what the bar shows.
 let h264 = null, decoder = null, needKey = true, parts = [], partsOf = -1, h264Faults = 0, lastAsk = 0, source = '';
 let makeMs = 0, unpackMs = 0;
-//  Sound: played about 40 ms after it comes; later than 150 ms and it starts over (the line caught up).
+//  Sound: played about 40 ms after it comes. Each gap (a piece came too late) adds 20 ms, up to
+//  160 ms; 10 seconds without a gap takes 10 ms off again. 110 ms later than that and it starts
+//  over (the line caught up).
 let audio = null, actx = null, adec = null, playAt = 0, soundOn = true, soundHow = '', needPcm = false;
-const SOUND_AHEAD = 0.04, SOUND_LATE = 0.15;
+let soundAhead = 0.04, soundCalmSince = 0;
+const SOUND_MIN = 0.04, SOUND_MAX = 0.16, SOUND_LATE = 0.11;
 const sentAt = new Map();
 const keys = new Set();
 $('code').value = decodeURIComponent((location.hash || '').slice(1));
@@ -546,7 +549,7 @@ async function join() {
       let text = frames + ' pictures/s' + (source ? ' (' + source + ')' : '');
       if (source === 'H.264') text += ', made in ' + makeMs + ' ms, unpacked in ' + unpackMs + ' ms';
       $('fps').textContent = text; frames = 0;
-      $('snd').textContent = soundHow ? 'Sound: ' + soundHow : '';
+      $('snd').textContent = soundHow ? 'Sound: ' + soundHow + ', ' + Math.round(soundAhead * 1000) + ' ms buffer' : '';
     }, 1000);
   } catch (e) {
     msg(String(e.message || e), true); $('go').disabled = false;
@@ -571,7 +574,12 @@ function play(left, right) {
   const buffer = actx.createBuffer(2, left.length, 48000);
   buffer.copyToChannel(left, 0); buffer.copyToChannel(right, 1);
   const now = actx.currentTime;
-  if (playAt < now + 0.005 || playAt > now + SOUND_LATE) playAt = now + SOUND_AHEAD;
+  if (playAt > 0 && playAt < now + 0.005) {
+    soundAhead = Math.min(SOUND_MAX, soundAhead + 0.02); soundCalmSince = now;
+  } else if (now - soundCalmSince > 10 && soundAhead > SOUND_MIN) {
+    soundAhead = Math.max(SOUND_MIN, soundAhead - 0.01); soundCalmSince = now;
+  }
+  if (playAt < now + 0.005 || playAt > now + soundAhead + SOUND_LATE) playAt = now + soundAhead;
   const node = actx.createBufferSource(); node.buffer = buffer; node.connect(actx.destination); node.start(playAt);
   playAt += buffer.duration;
 }
