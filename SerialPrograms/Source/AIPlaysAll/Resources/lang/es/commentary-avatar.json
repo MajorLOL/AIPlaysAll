@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: the avatar of the commentator on the stream (option of the panel Twitch).",
+ "<b>Avatar of the commentary (experimental):</b><br>A small figure in the bottom left corner of the game on the stream without OBS. Its mouth moves while a line is spoken (or read), and its face follows what happened: happy at a badge, sad at a lost battle, surprised at a shiny.": "<b>Avatar del comentario (experimental):</b><br>Una pequeña figura abajo a la izquierda del juego en el stream sin OBS. Su boca se mueve mientras se dice (o se lee) una línea, y su cara sigue lo que pasó: contenta con una medalla, triste con un combate perdido, sorprendida con un shiny.",
+ "None": "Ninguno",
+ "Robot": "Robot",
+ "Blob": "Blob"
+}

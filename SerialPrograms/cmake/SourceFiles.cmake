@@ -1635,6 +1635,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardFeed.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
+    Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
+    Source/AIPlaysAll/AIPlaysAll_Avatar.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
     Source/AIPlaysAll/AIPlaysAll_Commentary.h
     Source/AIPlaysAll/AIPlaysAll_MoreCheckups.cpp

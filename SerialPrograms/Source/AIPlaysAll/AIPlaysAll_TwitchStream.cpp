@@ -715,6 +715,19 @@ TwitchStreamOption::TwitchStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         6, 1, 30
     )
+    , COMMENTARY_AVATAR(
+        "<b>Avatar of the commentary (experimental):</b><br>A small figure in the bottom left corner of the "
+        "game on the stream without OBS. Its mouth moves while a line is spoken (or read), and its face "
+        "follows what happened: happy at a badge, sad at a lost battle, surprised at a shiny.",
+        {
+            {CommentaryAvatar::OFF,        "off",        "None"},
+            {CommentaryAvatar::ROBOT,      "robot",      "Robot"},
+            {CommentaryAvatar::CONTROLLER, "controller", "Controller"},
+            {CommentaryAvatar::BLOB,       "blob",       "Blob"},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        CommentaryAvatar::BLOB
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -746,6 +759,7 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_VOICE);
     PA_ADD_OPTION(COMMENTARY_DAY_BUDGET);
     PA_ADD_OPTION(COMMENTARY_PER_HOUR);
+    PA_ADD_OPTION(COMMENTARY_AVATAR);
 }
 
 namespace{

@@ -38,6 +38,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll/Assistant/Assistant_Settings.h"
+#include "AIPlaysAll_Avatar.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_Language.h"
@@ -1979,6 +1980,13 @@ private:
             //  again only for a new line.
             QImage commentary_image;
             uint64_t commentary_serial = 0;
+            int commentary_room = 0;
+            //  The commentator's figure (AIPlaysAll_Avatar.h): drawn again
+            //  only when its pose changes.
+            QImage avatar_image;
+            Avatar::Pose avatar_pose;
+            int avatar_style = -1;
+            int avatar_size = 0;
 
             SoundTrack sound(audio.get());
             Scaler scaler;
@@ -2236,21 +2244,67 @@ private:
                 }
                 //  A line of the commentator, at the bottom of the game in
                 //  the middle, while it is new (MajorLOL, 14 December 2026).
+                //  The commentator's figure in the bottom left corner, while
+                //  the commentary is on (MajorLOL, 15 December 2026); the
+                //  line then stands to the right of it.
                 if (!m_plan.test_pattern){
+                    const int margin = std::max(2, (int)std::lround(16 * parts.scale));
+                    const Twitch::TwitchStreamOption& twitch = Twitch::global_twitch_settings();
+                    const Twitch::CommentaryAvatar choice = twitch.COMMENTARY_AVATAR;
+                    const bool with_avatar = twitch.COMMENTARY && choice != Twitch::CommentaryAvatar::OFF;
                     Commentary::Line said;
-                    if (Commentary::line_now(said, now_tick)){
-                        if (said.serial != commentary_serial){
+                    const bool line = Commentary::line_now(said, now_tick);
+                    int avatar_right = parts.game.x();
+                    if (with_avatar){
+                        const int size = std::min(
+                            (int)std::lround(150 * parts.scale),
+                            std::min(parts.game.width(), parts.game.height()) / 3
+                        );
+                        const Avatar::Pose pose = Avatar::pose_at(
+                            now_tick, line, said.event, now_tick - said.when, said.text.size(),
+                            Commentary::voice_level(now_tick)
+                        );
+                        const int style = (int)choice - 1;
+                        if (avatar_image.isNull() || !(pose == avatar_pose) || style != avatar_style || size != avatar_size){
+                            avatar_pose = pose;
+                            avatar_style = style;
+                            avatar_size = size;
+                            avatar_image = Avatar::draw((Avatar::Style)style, pose.mood, pose.mouth, pose.blink, size);
+                        }
+                        if (!avatar_image.isNull()){
+                            blend_nv12(
+                                avatar_image,
+                                parts.game.x() + margin,
+                                parts.game.y() + parts.game.height() - avatar_image.height() - margin,
+                                picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                                picture->width, picture->height
+                            );
+                            avatar_right = parts.game.x() + margin + avatar_image.width();
+                        }
+                    }
+                    if (line){
+                        //  The room for the line: 80% of the game, and not
+                        //  over the figure.
+                        const int room = std::min(
+                            parts.game.width() * 8 / 10,
+                            parts.game.x() + parts.game.width() - margin - (avatar_right + margin / 2)
+                        );
+                        if (said.serial != commentary_serial || room != commentary_room){
                             commentary_serial = said.serial;
+                            commentary_room = room;
                             commentary_image = draw_commentary(
                                 QString::fromStdString(said.text), said.from_claude,
-                                parts.game.width() * 8 / 10, parts.scale
+                                room, parts.scale
                             );
                         }
                         if (!commentary_image.isNull()){
-                            const int margin = std::max(2, (int)std::lround(16 * parts.scale));
+                            const int centred = parts.game.x() + (parts.game.width() - commentary_image.width()) / 2;
+                            const int left = avatar_right > parts.game.x()
+                                ? std::max(centred, avatar_right + margin / 2)
+                                : centred;
                             blend_nv12(
                                 commentary_image,
-                                parts.game.x() + (parts.game.width() - commentary_image.width()) / 2,
+                                left,
                                 parts.game.y() + parts.game.height() - commentary_image.height() - margin,
                                 picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
                                 picture->width, picture->height
