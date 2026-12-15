@@ -2475,6 +2475,29 @@ void release_installation_board(){
         instance->drop_own_board();
     }
 }
+std::vector<int> coop_lights(){
+    std::vector<int> out(SEATS, -1);
+    QPointer<Service>& instance = service_pointer();
+    if (instance.isNull()){
+        return out;
+    }
+    const Service& s = *instance;
+    for (int seat = 0; seat < SEATS; seat++){
+        if (!s.seat_added(seat)){
+            continue;
+        }
+        const bool local = !local_pad(seat).empty();
+        const bool connected = local ? local_pad_connected(seat) : s.peer_connected(seat);
+        if (!local && !connected && !s.seat_open(seat)){
+            continue;
+        }
+        const bool board = seat == 0
+            ? ((g_program_target.load() && has_target(0)) || s.own_ready())
+            : s.board_ready(seat);
+        out[seat] = board && connected ? 1 : 0;
+    }
+    return out;
+}
 void stop_all(){
     stop_chat_turns();
     QPointer<Service>& instance = service_pointer();
@@ -2601,6 +2624,24 @@ Lamp player_lamp(int seat, bool invited, bool joining, bool connected){
     return {Light::GREY, tr_ui("Not invited")};
 }
 
+//  At the top of the panel: whether each co-op controller is active (its
+//  board answers and its player is there), and how many of them are
+//  (MajorLOL, 15 December 2026).
+Lamp seat_summary(int seat, bool added, bool board_ok, bool player_ok){
+    if (!added){
+        return {Light::GREY, tr_ui("Player %1: not added").arg(seat + 2)};
+    }
+    if (board_ok && player_ok){
+        return {Light::GREEN, tr_ui("Player %1: active").arg(seat + 2)};
+    }
+    return {Light::ORANGE, tr_ui("Player %1: not active yet").arg(seat + 2)};
+}
+QString summary_text(int active, int added){
+    return active == added
+        ? tr_ui("All %1 co-op controllers are active").arg(added)
+        : tr_ui("%1 of %2 co-op controllers are active").arg(active).arg(added);
+}
+
 }
 
 QWidget* make_remote_play_panel(QWidget* parent){
@@ -2652,6 +2693,22 @@ QWidget* make_remote_play_panel(QWidget* parent){
         view.dot->setStyleSheet(QString("color: %1; font-size: 16px;").arg(light_color(lamp.light)));
         view.text->setText(lamp.text);
     };
+
+    //  Which co-op controllers are active, all in one line.
+    QFrame* summary_frame = new QFrame(page);
+    summary_frame->setObjectName("ppCard");
+    QVBoxLayout* summary_box = new QVBoxLayout(summary_frame);
+    summary_box->setContentsMargins(14, 8, 14, 8);
+    summary_box->setSpacing(4);
+    QLabel* summary_title = text("ppCardTitle", QString());
+    summary_box->addWidget(summary_title);
+    QHBoxLayout* summary_line = new QHBoxLayout();
+    std::shared_ptr<std::vector<LampView>> summary = std::make_shared<std::vector<LampView>>();
+    for (int seat = 0; seat < SEATS; seat++){
+        summary->push_back(make_lamp(summary_line));
+    }
+    summary_box->addLayout(summary_line);
+    layout->addWidget(summary_frame);
 
     //  A card for each controller: its board, whether it is connected, and
     //  the invitation of the player who plays it over the internet.
@@ -2895,11 +2952,13 @@ QWidget* make_remote_play_panel(QWidget* parent){
         const int64_t now = now_ms();
         link->setText(s.url().isEmpty() ? QString() : tr_ui("Link: %1").arg(s.url()));
         int shown = 0;
+        int active = 0;
         for (int seat = 0; seat < SEATS; seat++){
             Card& card = (*cards)[seat];
             const bool added = s.seat_added(seat);
             card.frame->setVisible(added);
             if (!added){
+                show_lamp((*summary)[seat], seat_summary(seat, false, false, false));
                 continue;
             }
             shown++;
@@ -2918,6 +2977,11 @@ QWidget* make_remote_play_panel(QWidget* parent){
                 ? pad_lamp(pad_name(pad), connected)
                 : player_lamp(seat, open, !connected && !s.peer_state(seat).isEmpty(), connected));
             card.invite_row->setVisible(!local);
+            const bool board_ok = seat == 0 ? (program || s.own_ready()) : s.board_ready(seat);
+            show_lamp((*summary)[seat], seat_summary(seat, true, board_ok, connected));
+            if (board_ok && connected){
+                active++;
+            }
 
             //  The buttons light up while presses reach the board.
             const uint64_t presses = g_boards[seat].sent.load();
@@ -2953,6 +3017,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
             card.state->setText(line);
             card.state->setVisible(!line.isEmpty());
         }
+        summary_title->setText(summary_text(active, shown));
         add->setVisible(shown < SEATS);
         add->setText(tr_ui("Add a controller (player %1)").arg(shown + 2));
         if (phase == Service::Phase::PLAYING){
@@ -2992,6 +3057,10 @@ int run_remote_play_self_check(QString& log_text){
             board_lamp(0, true, true, true, "COM4", "").light == Light::GREEN &&
             board_lamp(0, true, true, true, "COM4", "").text.contains("COM4"),
             "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
+        check(seat_summary(0, true, true, true).light == Light::GREEN && seat_summary(1, true, true, false).light == Light::ORANGE &&
+            seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
+            summary_text(2, 2).contains("All") && summary_text(1, 3).contains("1 of 3"),
+            "controllers: the line at the top says which co-op controllers are active");
         check(board_lamp(1, false, false, false, "", "").light == Light::GREY &&
             board_lamp(1, true, false, false, "COM7", "").light == Light::RED &&
             board_lamp(1, true, true, false, "COM7", "").light == Light::ORANGE &&

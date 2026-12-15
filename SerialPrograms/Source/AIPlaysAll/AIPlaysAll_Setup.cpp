@@ -1520,6 +1520,7 @@ private:
     void paint_stream_menu(QPainter& painter, double right);
     //  How wide paint_stream_menu() draws (0: nothing).
     double stream_menu_width() const;
+    double coop_lights_width() const;
     QString update_button_text() const;
     void paint_overview_button(QPainter& painter);
     void paint_close_button(QPainter& painter);
@@ -16838,11 +16839,30 @@ double Canvas::stream_menu_width() const{
     if (m_app.stream_state && m_app.stream_pressed){
         width += text_width(stream_font(), stream_text(m_app.stream_state().text)) + 56;
     }
+    const double coop = coop_lights_width();
+    if (coop > 0){
+        width += coop + 14;
+    }
     const QString update = update_button_text();
     if (!update.isEmpty()){
         width += text_width(stream_font(), update) + 56 + 14;
     }
     return width;
+}
+
+//  The co-op lights next to "Start stream": "Co-op" and a dot with the
+//  number of each player that is used. 0: not drawn.
+double Canvas::coop_lights_width() const{
+    if (!m_app_mode || !m_app.coop_lights){
+        return 0;
+    }
+    int used = 0;
+    for (int light : m_app.coop_lights()){
+        if (light >= 0){
+            used++;
+        }
+    }
+    return used == 0 ? 0 : text_width(stream_font(), T("Co-op")) + 36 + used * 40;
 }
 
 //  "Update 0.3.0.89" when a newer build is out (AppActions::update_build).
@@ -16952,6 +16972,33 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         add_hit("app:stream", rect);
         right = rect.left() - 14;
     }
+    //  Co-op: which of players 2, 3 and 4 are active.
+    const double coop_width = coop_lights_width();
+    if (coop_width > 0){
+        const QFont font = stream_font();
+        const QRectF rect(right - coop_width, CY - 19, coop_width, 38);
+        const bool hover = hovered("app:coopbar");
+        panel(painter, rect, 19, white(hover ? 0.10 : 0.0), white(hover ? 0.6 : 0.32), 1.6);
+        draw_text_cy(painter, T("Co-op"), rect.left() + 18, CY + 1, font, white(hover ? 0.95 : 0.8));
+        double x = rect.left() + 18 + text_width(font, T("Co-op")) + 14;
+        const std::vector<int> lights = m_app.coop_lights();
+        for (size_t seat = 0; seat < lights.size(); seat++){
+            if (lights[seat] < 0){
+                continue;
+            }
+            const QColor color = lights[seat] > 0 ? SWITCH_ON : QColor(0xd2, 0x99, 0x22);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(color);
+            painter.drawEllipse(QPointF(x + 6, CY), 6, 6);
+            draw_text_cy(painter, QString::number(seat + 2), x + 16, CY + 1, font, white(0.85));
+            x += 40;
+        }
+        if (focused("app:coopbar")){
+            panel(painter, rect.adjusted(-6, -6, 6, 6), 25, QColor(), with_alpha(YELLOW, 0.9), 2.4);
+        }
+        add_hit("app:coopbar", rect);
+        right = rect.left() - 14;
+    }
     //  A newer build is out: green, with a dot that breathes, so it is seen
     //  during a long run too; nothing opens over the program by itself.
     const QString update = update_button_text();
@@ -17027,7 +17074,7 @@ bool Canvas::app_activate(const QString& id){
         if (m_app.buttons){
             m_app.buttons();
         }
-    }else if (id == "app:coop"){
+    }else if (id == "app:coop" || id == "app:coopbar"){
         if (m_app.player2){
             m_app.player2();
         }
@@ -20786,6 +20833,25 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.click("app:discord");
         stream.click("app:stream");
         checker.check(twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
+        checker.check(!stream.has_hit("app:coopbar"), "no co-op lights while co-op is not used");
+        {
+            int coop = 0;
+            AppActions with_coop = actions;
+            with_coop.player2 = [&]{ coop++; };
+            with_coop.coop_lights = []{ return std::vector<int>{1, 0, -1}; };
+            Canvas bar(request_stream, true, nullptr, &with_coop);
+            bar.resize(1920, 1080);
+            bar.set_app_folder(app);
+            bar.start(nullptr);
+            bar.show();
+            bar.wait(1.5);
+            QRectF lights;
+            QRectF pill;
+            const bool shown = bar.hit_rect("app:coopbar", lights) && bar.hit_rect("app:stream", pill);
+            checker.check(shown && lights.right() <= pill.left(), "the co-op lights are next to Start stream, left of it");
+            bar.click("app:coopbar");
+            checker.check(coop == 1, "a click on the co-op lights opens the panel Co-op");
+        }
 
         //  With their switches: a click switches, a right click opens the
         //  panel, and a switch that cannot be switched now opens the panel.
