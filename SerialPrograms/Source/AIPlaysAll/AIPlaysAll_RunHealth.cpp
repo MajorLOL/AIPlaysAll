@@ -1414,9 +1414,9 @@ int run_health_tests(QStringList& report){
         check(fired == 1 && others == 0, "a co-op player slow for two minutes gives one warning");
         check(text.find("player 2") != std::string::npos && text.find("over the internet") != std::string::npos,
             "the warning names the player and how they play (" + QString::fromStdString(text) + ")");
-        const QString report = rules.summary_lines().join("\n");
-        check(report.contains("Co-op player 2 (over the internet, round trip)") && report.contains("highest 220") &&
-            report.contains("Co-op player 3 (a gamepad of this PC") && !report.contains("Co-op player 4"),
+        const QString summary = rules.summary_lines().join("\n");
+        check(summary.contains("Co-op player 2 (over the internet, round trip)") && summary.contains("highest 220") &&
+            summary.contains("Co-op player 3 (a gamepad of this PC") && !summary.contains("Co-op player 4"),
             "the report has the delay of each player who played");
         const QString csv = rules.csv();
         check(csv.startsWith("time,") && csv.section('\n', 0, 0).endsWith("coop2_ms,coop3_ms,coop4_ms") &&
