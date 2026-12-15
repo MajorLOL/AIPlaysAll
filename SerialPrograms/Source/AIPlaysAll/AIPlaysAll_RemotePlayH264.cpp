@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 #include <QColor>
 #include "AIPlaysAll_FFmpeg.h"
 #include "AIPlaysAll_RemotePlayH264.h"
@@ -422,8 +423,11 @@ int run_live_h264_self_check(QString& log){
         check(avcc_types == std::vector<int>({7, 8}), "a header in MP4 form (avcC) becomes SPS and PPS with start codes");
     }
 
-    //  A real encoder of this computer, when it has one.
-    {
+    //  A real encoder of this computer, when it has one. In a thread of its
+    //  own, as the program uses it (the pictures of player 2 are made in a
+    //  thread). Made in the thread of the window (where COM is Qt's), Windows'
+    //  encoder crashed the test program as it ended (0xC0000005).
+    std::thread worker([&]{
         LiveH264 encoder;
         QString error;
         if (!encoder.open(320, 180, 60, 1000, error)){
@@ -434,7 +438,7 @@ int run_live_h264_self_check(QString& log){
 #else
             log += "  SKIPPED a real encoder: none opened here (" + error + "). Player 2 then gets JPEG.\n";
 #endif
-            return failed;
+            return;
         }
         log += "  encoder: " + QString::fromStdString(encoder.name()) + "\n";
         QImage image(640, 360, QImage::Format_RGB32);
@@ -452,7 +456,7 @@ int run_live_h264_self_check(QString& log){
             slowest_ms = std::max(slowest_ms, ms);
             if (!ok){
                 check(false, "a picture was made: " + error);
-                return failed;
+                return;
             }
             if (out.isEmpty()){
                 continue;
@@ -474,7 +478,8 @@ int run_live_h264_self_check(QString& log){
         );
         check(codec.size() == 11, "the browser gets a codec string (" + QString::fromStdString(codec) + ")");
         log += QString("  slowest picture: %1 ms\n").arg(slowest_ms);
-    }
+    });
+    worker.join();
     return failed;
 }
 
