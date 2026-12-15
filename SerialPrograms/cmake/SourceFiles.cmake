@@ -410,6 +410,10 @@ file(GLOB CORE_LIBRARY_SOURCES
 )
 
 file(GLOB LIBRARY_SOURCES
+    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
+    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.h
+    ../3rdParty/Monocypher-4.0.2/monocypher.c
+    ../3rdParty/Monocypher-4.0.2/monocypher.h
     ../3rdParty/ONNX/OnnxToolsPA.h
     ../3rdParty/QtWavFile/WavFile.cpp
     ../3rdParty/QtWavFile/WavFile.h
@@ -1847,6 +1851,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateDialog.h
     Source/AIPlaysAll/AIPlaysAll_Updater.cpp
     Source/AIPlaysAll/AIPlaysAll_Updater.h
+    Source/AIPlaysAll/AIPlaysAll_UpdateKey.h
+    Source/AIPlaysAll/AIPlaysAll_UpdateSignature.cpp
+    Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp

@@ -135,6 +135,8 @@
 #include "AIPlaysAll_DiskCleanup.h"
 #include "AIPlaysAll_Panel.h"
 #include "AIPlaysAll_Updater.h"
+#include "AIPlaysAll_UpdateKey.h"
+#include "AIPlaysAll_UpdateSignature.h"
 #include "AIPlaysAll_Mobile.h"
 #include "miniz-3.1.1/miniz.h"
 
@@ -173,7 +175,14 @@ public:
         std::shared_ptr<Call> call = std::make_shared<Call>();
         calls.push_back(call);
         if (!silent){
-            const Assistant::HttpResponse response = answer;
+            Assistant::HttpResponse response = answer;
+            const QString url = request.url.toString();
+            for (const auto& item : answers_by_end){
+                if (url.endsWith(item.first)){
+                    response = item.second;
+                    break;
+                }
+            }
             QTimer::singleShot(0, &m_context, [call, response, on_done]{
                 if (!call->aborted){
                     on_done(response);
@@ -185,6 +194,8 @@ public:
 
     //  What the next requests are answered with.
     Assistant::HttpResponse answer;
+    //  Unless the address ends with one of these: then its answer.
+    std::vector<std::pair<QString, Assistant::HttpResponse>> answers_by_end;
     //  Never answers.
     bool silent = false;
     std::vector<Assistant::HttpRequest> requests;
@@ -3379,7 +3390,9 @@ int check_updater(const QString& out, Logger& logger){
         check(!QFileInfo::exists(T + "data/Updates/0.2.0.13"), "and goes once it is old");
     }
 
-    //  The download.
+    //  The download. Signatures are tested below: the build's own key, when
+    //  it has one, is set aside until the end of this test.
+    set_update_public_key_for_test(QByteArray());
     const QByteArray package = make_test_zip({{QString("AIPlaysAll/") + PROGRAM_FILE_NAME, "NEWER"}});
     const QString package_sha = QString::fromLatin1(QCryptographicHash::hash(package, QCryptographicHash::Sha256).toHex());
     {
@@ -3441,6 +3454,104 @@ int check_updater(const QString& out, Logger& logger){
         );
         let_run(50);
         check(called && !ok && transport.requests.empty(), "without a SHA-256 nothing is downloaded");
+    }
+
+    //  The signature of a package (AIPlaysAll_UpdateSignature.h).
+    {
+        //  Ed25519 as RFC 8032 has it (its test 1), so that what openssl
+        //  signs in the workflow is what is checked here.
+        QByteArray rfc_public;
+        const QByteArray rfc_signature = sign_for_test(
+            QByteArray::fromHex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"), QByteArray(), rfc_public
+        );
+        check(
+            rfc_public.toHex() == "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a" &&
+            QByteArray::fromBase64(rfc_signature.trimmed()).toHex() ==
+                "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+            "Ed25519 gives the key and the signature of RFC 8032"
+        );
+        check(
+            signed_text("v0.3.10.4", "AIPlaysAll-Windows.zip", QString(64, 'A')) ==
+                "AIPlaysAll update signature 1\nv0.3.10.4\nAIPlaysAll-Windows.zip\n" + QByteArray(64, 'a') + "\n",
+            "the signed text names the release, the file and the SHA-256"
+        );
+        QString release;
+        QString file;
+        check(
+            release_and_file_of_url("https://github.com/MajorLOL/AIPlaysAll/releases/download/v0.3.10.4/AIPlaysAll-Windows.zip", release, file) &&
+            release == "v0.3.10.4" && file == "AIPlaysAll-Windows.zip",
+            "the release and the file are read from the address of the package"
+        );
+        check(!release_and_file_of_url("https://example.com/x.zip", release, file), "an address that is not one of a release is not");
+        check(public_key_of_hex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a") == rfc_public, "a public key in hexadecimal");
+        check(public_key_of_hex("d75a98").isEmpty() && public_key_of_hex("").isEmpty(), "and not a short one");
+
+        const QByteArray seed = QByteArray::fromHex("4d616a6f724c4f4c20746573742073656564206f6e6c792c206e6f2073656372");
+        const QString sha = QString(64, 'b');
+        QByteArray key;
+        const QByteArray signature = sign_for_test(seed, signed_text("v1.0.0.1", "AIPlaysAll-Windows.zip", sha), key);
+        check(check_update_signature(signature, key, "v1.0.0.1", "AIPlaysAll-Windows.zip", sha) == SignatureCheck::VALID, "a right signature is right");
+        check(check_update_signature(signature, key, "v1.0.0.2", "AIPlaysAll-Windows.zip", sha) == SignatureCheck::WRONG, "not for another release");
+        check(check_update_signature(signature, key, "v1.0.0.1", "AIPlaysAll-Linux-x86_64.zip", sha) == SignatureCheck::WRONG, "nor for another file");
+        check(check_update_signature(signature, key, "v1.0.0.1", "AIPlaysAll-Windows.zip", QString(64, 'c')) == SignatureCheck::WRONG, "nor for another package");
+        check(check_update_signature(signature, rfc_public, "v1.0.0.1", "AIPlaysAll-Windows.zip", sha) == SignatureCheck::WRONG, "nor with another key");
+        check(check_update_signature("not a signature", key, "v1.0.0.1", "AIPlaysAll-Windows.zip", sha) == SignatureCheck::UNREADABLE, "and text is not a signature");
+    }
+
+    //  A build with a public key installs only a signed package.
+    {
+        const QByteArray seed = QByteArray::fromHex("5369676e656420757064617465732c207465737420736565642c2032303236ff");
+        QByteArray key;
+        const QString url = QString("https://github.com/MajorLOL/AIPlaysAll/releases/download/v1.0.0.1/") + PACKAGE_FILE_NAME;
+        const QByteArray signature = sign_for_test(seed, signed_text("v1.0.0.1", PACKAGE_FILE_NAME, package_sha), key);
+        QByteArray wrong_key;
+        const QByteArray wrong_signature = sign_for_test(QByteArray(32, 'x'), signed_text("v1.0.0.1", PACKAGE_FILE_NAME, package_sha), wrong_key);
+        set_update_public_key_for_test(key);
+        check(update_signature_required(), "with a key, a signature is asked for");
+        struct Case{
+            const char* folder;
+            int status;
+            QByteArray sig;
+            bool installs;
+            const char* what;
+        };
+        const std::vector<Case> cases{
+            {"signed1/", 200, signature, true, "a signed package is installed"},
+            {"signed2/", 404, QByteArray("Not Found"), false, "a package without a signature is not"},
+            {"signed3/", 200, wrong_signature, false, "nor one signed with another key"},
+            {"signed4/", 200, QByteArray("garbage"), false, "nor one with a signature that cannot be read"},
+        };
+        for (const Case& item : cases){
+            ScriptedTransport transport;
+            transport.answer = releases_answer(200, package);
+            transport.answers_by_end.push_back({QString(PACKAGE_FILE_NAME) + SIGNATURE_SUFFIX, releases_answer(item.status, item.sig)});
+            UpdateDownload download(transport);
+            bool called = false;
+            bool ok = !item.installs;
+            QString root;
+            QString why;
+            download.start(url, package_sha, package.size(), T + item.folder, nullptr,
+                [&](bool fine, const QString& error, const QString& folder){ called = true; ok = fine; root = folder; why = error; }
+            );
+            for (int c = 0; c < 100 && !called; c++){
+                let_run(20);
+            }
+            check(called && ok == item.installs, item.what);
+            if (item.installs){
+                check(read_test_file(root + PROGRAM_FILE_NAME) == "NEWER", "and unpacked");
+                check(
+                    transport.requests.size() == 2 && transport.requests[1].url.toString() == url + SIGNATURE_SUFFIX,
+                    "the signature is fetched from next to the package"
+                );
+            }else{
+                check(
+                    !QFileInfo::exists(T + item.folder + "package") && !QFileInfo::exists(T + item.folder + PACKAGE_FILE_NAME),
+                    "and nothing of it stays"
+                );
+                logger.log("Refused: " + why.toStdString());
+            }
+        }
+        set_update_public_key_for_test(QByteArray());
     }
 
     //  The window: shown, and an update downloaded in it (a dry run).
@@ -3511,6 +3622,9 @@ int check_updater(const QString& out, Logger& logger){
         }
         let_run(50);
     }
+
+    reset_update_public_key_for_test();
+    check(update_signature_required() == (QByteArray(AIPLAYSALL_UPDATE_PUBLIC_KEY).size() == 64), "the key of this build is back");
 
     logger.log(
         "Updater test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
