@@ -1943,6 +1943,10 @@ private:
             const QString channel = QString::fromStdString(m_plan.channel);
             QImage overlay_image;
             int64_t overlay_drawn = 0;
+            //  Who plays players 2 to 4 (the panel Co-op), once a second.
+            QImage coop_image;
+            QPoint coop_at;
+            int64_t coop_drawn = 0;
             uint64_t chat_serial = 0;
             bool chat_connected = false;
             int64_t chat_drawn = 0;
@@ -2196,6 +2200,24 @@ private:
                     if (!overlay_image.isNull()){
                         blend_nv12(
                             overlay_image, parts.overlay.x(), parts.overlay.y(),
+                            picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
+                            picture->width, picture->height
+                        );
+                    }
+                }
+                //  Co-op: who plays players 2 to 4, and their delay, in the
+                //  top left corner of the game (MajorLOL, 14 December 2026).
+                if (!m_plan.test_pattern){
+                    if (now_tick - coop_drawn >= 1000){
+                        coop_drawn = now_tick;
+                        CoopStatus coop;
+                        coop_image = read_coop_status(coop) && !coop.empty()
+                            ? draw_coop(coop, parts.game.size(), parts.scale, &coop_at)
+                            : QImage();
+                    }
+                    if (!coop_image.isNull()){
+                        blend_nv12(
+                            coop_image, parts.game.x() + coop_at.x(), parts.game.y() + coop_at.y(),
                             picture->data[0], picture->linesize[0], picture->data[1], picture->linesize[1],
                             picture->width, picture->height
                         );

@@ -13,11 +13,17 @@
 #include <map>
 #include <random>
 #include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QFont>
 #include <QFontMetrics>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
+#include <QSaveFile>
 #include <QSslSocket>
 #include <QTextLayout>
 #include "AIPlaysAll_DirectStreamScene.h"
@@ -665,6 +671,202 @@ QImage draw_no_picture(const QSize& size, double scale, bool phone){
     painter.setPen(CARD_SOFT);
     painter.setFont(small_font);
     painter.drawText(QRect(x, y, inner, hint_h), Qt::AlignLeft | WORDS, hint);
+    return image;
+}
+
+
+//  ---- co-op
+
+namespace{
+const char* const COOP_FILE = "AIPlaysAll-Coop-Players.json";
+const int64_t COOP_OLD_MS = 5000;
+
+QString coop_path(){
+    return QDir::tempPath() + "/" + COOP_FILE;
+}
+const char* how_word(CoopPlayer::How how){
+    switch (how){
+    case CoopPlayer::How::FRIEND: return "friend";
+    case CoopPlayer::How::VIEWER: return "viewer";
+    case CoopPlayer::How::GAMEPAD: return "gamepad";
+    }
+    return "friend";
+}
+}
+
+std::string coop_status_json(const CoopStatus& status, int64_t now_ms){
+    QJsonArray players;
+    for (const CoopPlayer& player : status.players){
+        QJsonObject item;
+        item.insert("player", player.player);
+        item.insert("how", how_word(player.how));
+        item.insert("name", QString::fromStdString(player.name));
+        item.insert("connected", player.connected);
+        item.insert("delay_ms", player.delay_ms);
+        item.insert("left_ms", (double)player.left_ms);
+        players.append(item);
+    }
+    QJsonObject object;
+    object.insert("time", (double)now_ms);
+    object.insert("players", players);
+    object.insert("chat", status.chat);
+    object.insert("waiting", status.waiting);
+    return QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
+}
+
+bool coop_status_of_json(const std::string& json, int64_t now_ms, CoopStatus& out){
+    out = CoopStatus();
+    const QJsonObject object = QJsonDocument::fromJson(QByteArray::fromStdString(json)).object();
+    const int64_t time = (int64_t)object.value("time").toDouble(0);
+    if (time <= 0 || now_ms - time > COOP_OLD_MS || time - now_ms > COOP_OLD_MS){
+        return false;
+    }
+    for (const QJsonValue& value : object.value("players").toArray()){
+        const QJsonObject item = value.toObject();
+        CoopPlayer player;
+        player.player = std::clamp(item.value("player").toInt(2), 2, 4);
+        const QString how = item.value("how").toString();
+        player.how = how == "viewer" ? CoopPlayer::How::VIEWER
+            : how == "gamepad" ? CoopPlayer::How::GAMEPAD
+            : CoopPlayer::How::FRIEND;
+        //  (A name of Twitch is at most 25 letters.)
+        player.name = item.value("name").toString().left(25).toStdString();
+        player.connected = item.value("connected").toBool();
+        player.delay_ms = item.value("delay_ms").toInt(-1);
+        player.left_ms = (int64_t)item.value("left_ms").toDouble(-1);
+        if (out.players.size() < 3){
+            out.players.push_back(player);
+        }
+    }
+    out.chat = object.value("chat").toBool();
+    out.waiting = std::max(0, object.value("waiting").toInt());
+    return true;
+}
+
+void write_coop_status(const CoopStatus& status){
+    if (status.empty()){
+        if (QFile::exists(coop_path())){
+            QFile::remove(coop_path());
+        }
+        return;
+    }
+    QSaveFile file(coop_path());
+    if (!file.open(QIODevice::WriteOnly)){
+        return;
+    }
+    const std::string json = coop_status_json(status, QDateTime::currentMSecsSinceEpoch());
+    file.write(json.data(), (qint64)json.size());
+    (void)file.commit();
+}
+
+bool read_coop_status(CoopStatus& out){
+    QFile file(coop_path());
+    if (!file.open(QIODevice::ReadOnly)){
+        out = CoopStatus();
+        return false;
+    }
+    return coop_status_of_json(file.read(16 * 1024).toStdString(), QDateTime::currentMSecsSinceEpoch(), out);
+}
+
+QImage draw_coop(const CoopStatus& status, const QSize& size, double scale, QPoint* at){
+    if (at != nullptr){
+        *at = QPoint(0, 0);
+    }
+    if (status.empty() || size.width() < 8 || size.height() < 8){
+        return QImage();
+    }
+    const CardMetrics m(scale);
+    const QColor accent(0x3d, 0x9b, 0xff);
+    const QFont phase_font = font_of(11 * m.k, QFont::Bold);
+    const QFont name_font = font_of(14 * m.k, QFont::DemiBold);
+    const QFont small_font = font_of(13 * m.k, QFont::Normal);
+
+    struct Row{
+        QString left;
+        QString right;
+        bool soft;
+    };
+    std::vector<Row> rows;
+    for (const CoopPlayer& player : status.players){
+        QString who;
+        switch (player.how){
+        case CoopPlayer::How::VIEWER:
+            who = text_of(player.name);
+            break;
+        case CoopPlayer::How::FRIEND:
+            who = "Friend";
+            break;
+        case CoopPlayer::How::GAMEPAD:
+            who = "Gamepad";
+            break;
+        }
+        QString right;
+        if (!player.connected){
+            right = player.how == CoopPlayer::How::VIEWER ? "joining..." : "waiting";
+        }else{
+            if (player.delay_ms >= 0){
+                right = QString("%1 ms").arg(player.delay_ms);
+            }
+            if (player.left_ms >= 0){
+                right += (right.isEmpty() ? QString() : QString(QString(" ") + QChar(0xB7) + " ")) + clock_text(player.left_ms);
+            }
+        }
+        rows.push_back(Row{QString("P%1  ").arg(player.player) + who, right, !player.connected});
+    }
+    QString hint;
+    if (status.chat){
+        hint = keep_commands(status.waiting > 0
+            ? QString(QString("Type !join to play ") + QChar(0xB7) + QString(" %1 in line").arg(status.waiting))
+            : QString("Type !join to play"));
+    }
+
+    const int width = std::min(size.width(), m.px(260));
+    const int inner = std::max(1, width - 2 * m.pad_x - m.border);
+    const int pill_h = QFontMetrics(phase_font).height() + m.px(6);
+    const int row_h = QFontMetrics(name_font).height();
+    const int hint_h = words_height(small_font, inner, hint);
+    int height = m.pad_y + pill_h + m.pad_y;
+    height += (int)rows.size() * (row_h + m.gap);
+    if (!hint.isEmpty()){
+        height += m.gap + hint_h;
+    }
+    height = std::min(size.height(), height);
+    //  Only the card (it is laid on each picture of the stream: the less to
+    //  lay, the better), top left, a little in from the edges: the bottom of
+    //  most games has their text box, the top right the cards of the chat.
+    if (at != nullptr){
+        *at = QPoint(std::min(m.px(12), size.width() - width), std::min(m.px(12), std::max(0, size.height() - height)));
+    }
+    QImage image = card_image(QSize(width, height));
+    const QRect card(0, 0, width, height);
+
+    QPainter painter(&image);
+    paint_card(painter, card, accent, m);
+    const int x = card.left() + m.border + m.pad_x;
+    int y = card.top() + m.pad_y;
+    paint_pill(painter, x, y, pill_h, phase_font, "CO-OP", accent, QColor(0x00, 0x16, 0x33), m);
+    y += pill_h + m.gap;
+    const QFontMetrics name_metrics(name_font);
+    for (const Row& row : rows){
+        painter.setFont(name_font);
+        const int right_w = row.right.isEmpty() ? 0 : name_metrics.horizontalAdvance(row.right) + m.px(8);
+        painter.setPen(row.soft ? CARD_SOFT : CARD_TEXT);
+        painter.drawText(
+            QRect(x, y, std::max(1, inner - right_w), row_h), Qt::AlignLeft | Qt::AlignVCenter,
+            name_metrics.elidedText(row.left, Qt::ElideRight, std::max(1, inner - right_w))
+        );
+        if (!row.right.isEmpty()){
+            painter.setPen(row.soft ? CARD_SOFT : CARD_NOTE);
+            painter.drawText(QRect(x, y, inner, row_h), Qt::AlignRight | Qt::AlignVCenter, row.right);
+        }
+        y += row_h + m.gap;
+    }
+    if (!hint.isEmpty()){
+        y += m.gap;
+        painter.setPen(CARD_SOFT);
+        painter.setFont(small_font);
+        painter.drawText(QRect(x, y, inner, hint_h), Qt::AlignLeft | WORDS, hint);
+    }
     return image;
 }
 
@@ -1728,6 +1930,38 @@ int run_scene_self_check(QString& log){
         half.fill(Qt::transparent);
         half.setPixel(3, 11, qRgba(255, 255, 255, 255));
         check(drawn_bottom(half) == 12, "drawn_bottom finds the lowest pixel");
+    }
+
+    //  The co-op card: who plays, and the file between the installations.
+    {
+        CoopStatus status;
+        CoopPlayer viewer;
+        viewer.player = 2;
+        viewer.how = CoopPlayer::How::VIEWER;
+        viewer.name = "Misty";
+        viewer.connected = true;
+        viewer.delay_ms = 48;
+        viewer.left_ms = 192000;
+        status.players.push_back(viewer);
+        CoopPlayer pad;
+        pad.player = 3;
+        pad.how = CoopPlayer::How::GAMEPAD;
+        pad.connected = true;
+        status.players.push_back(pad);
+        status.chat = true;
+        status.waiting = 3;
+        CoopStatus back;
+        check(coop_status_of_json(coop_status_json(status, 1000000), 1001000, back), "the co-op status reads back");
+        check(back.players.size() == 2 && back.players[0].name == "Misty" && back.players[0].how == CoopPlayer::How::VIEWER &&
+            back.players[0].delay_ms == 48 && back.players[0].left_ms == 192000 && back.players[1].how == CoopPlayer::How::GAMEPAD &&
+            back.chat && back.waiting == 3, "the co-op status keeps who plays");
+        check(!coop_status_of_json(coop_status_json(status, 1000000), 1009000, back), "an old co-op status counts as nobody");
+        check(!coop_status_of_json("not json", 1000000, back), "no JSON: nobody");
+        QPoint at;
+        const QImage card = draw_coop(status, QSize(960, 720), 1.0, &at);
+        check(!card.isNull() && card.width() <= 260 && card.height() < 300 && at.x() < 40 && at.y() < 40,
+            "the co-op card is small, in the top left of the game");
+        check(draw_coop(CoopStatus(), QSize(960, 720), 1.0).isNull(), "no co-op: nothing is drawn");
     }
 
     return failed;
