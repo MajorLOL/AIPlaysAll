@@ -19,7 +19,6 @@ class TurboMacro_Descriptor : public SingleSwitchProgramDescriptor{
 public:
     TurboMacro_Descriptor();
 
-    //  AIPlaysAll (experimental): the loops done, under the video.
     struct Stats;
     virtual std::unique_ptr<StatsTracker> make_stats() const override;
 };
