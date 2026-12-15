@@ -17758,7 +17758,7 @@ std::vector<HomeGame> test_games(bool many = false){
                 {"Nintendo Switch", "NintendoSwitch"}, {"Home", "PokemonHome"}, {"Let's Go", "PokemonLGPE"},
                 {"Sword", "PokemonSwSh"}, {"Brilliant", "PokemonBDSP"}, {"Arceus", "PokemonLA"},
                 {"Z-A", "PokemonLZA"}, {"Scarlet", "PokemonSV"}, {"FireRed", "PokemonFRLG"},
-                {"Pokopia", "PokemonPokopia"}, {"Zelda", "ZeldaTotK"}, {"Other Games", "OtherGames"},
+                {"Pokopia", "PokemonPokopia"}, {"Champions", "PokemonChampions"}, {"Zelda", "ZeldaTotK"}, {"Other Games", "OtherGames"},
                 {"Ruby", "PokemonRS"},
             };
             for (const auto& logo : LOGOS){
