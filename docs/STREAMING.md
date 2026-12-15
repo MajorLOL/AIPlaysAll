@@ -1,6 +1,6 @@
 # AIPlaysAll: streaming to Twitch
 
-How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. AIPlaysAll sends the stream to Twitch itself: **no OBS is needed**, and none is used (AIPlaysAll could also drive OBS until 13 December 2026; that was taken out to spare the computer's processor and memory). **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
+How to stream a game that AIPlaysAll plays on Twitch, with the chat voting on detours. AIPlaysAll sends the stream to Twitch itself: **no OBS is needed**. **Everything on this page is experimental:** it is built and tested by GitHub Actions, but it has not run on a real stream yet. Please say in an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) what you tried and what happened.
 
 A short overview is in [FEATURES.md](FEATURES.md). AIPlaysAll's own channel is [twitch.tv/aiplaysall](https://www.twitch.tv/aiplaysall).
 
@@ -70,7 +70,7 @@ With **Log in with Twitch** done with the channel's own account, AIPlaysAll also
 
 The clips stay on Twitch, under *Creator Dashboard > Content > Clips*: from there you can share them, feature them on the channel, or let Twitch make a portrait (vertical) version. Twitch's API cannot upload a video or make a highlight of a past broadcast: for a longer highlight, open the past broadcast in Twitch's *Highlighter*, where the stream markers show where each moment is.
 
-Markers and clips only work while the channel is live. A login made before 13 December 2026 lacks the right to do this: press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
+Markers and clips only work while the channel is live. When the tab Debug says the login lacks the right to do this, press **Log in with Twitch** once more and authorize again. A token of a second account (a bot that answers in the chat) can only chat: the tab Debug says so, and the chat works as before. Not tried on a real stream yet.
 
 ### Viewers play along (co-op, experimental)
 
@@ -78,7 +78,7 @@ In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play alon
 
 - A viewer types `!join` and gets in line (`!leave` leaves it, `!queue` shows who plays and who waits, `!coop` explains it). On their turn they get a **whisper** with the link and a code that works once; neither ever goes in the chat. A turn lasts the minutes you set (5 by default); a viewer who does not join within 2 minutes, or whose connection is gone for 30 seconds, passes the turn on.
 - You choose which players the chat may play, and *Only subscribers, VIPs and moderators* if you like. **Kick** (in the panel, or a moderator's `!kick <name>`) and a ban or timeout in the chat take a viewer out until AIPlaysAll is closed; *Let back in* undoes a kick.
-- It is off each time AIPlaysAll starts. It needs **Log in with Twitch** after 14 December 2026 (the right to whisper, `user:manage:whispers`: press it once more), and the account needs a verified phone number. Twitch lets an account whisper about 40 new people a day; a viewer who blocks whispers from strangers is told so in the chat and the next one gets the turn.
+- It is off each time AIPlaysAll starts. It needs **Log in with Twitch** with the right to whisper (`user:manage:whispers`; a login without it: press it once more), and the account needs a verified phone number. Twitch lets an account whisper about 40 new people a day; a viewer who blocks whispers from strangers is told so in the chat and the next one gets the turn.
 - The players over the internet never press HOME or Capture unless you allow it, and nothing of player 2 reaches the console while a program runs on it.
 - Each viewer who plays sees your **public internet address**, as in any game played peer to peer. Think about that before you turn it on for strangers.
 
