@@ -1742,6 +1742,16 @@ int check_assistant(const QString& out, Logger& logger){
             wrong++;
             logger.log("Assistant test: failed: what Claude Code is told in AI Plays of FireRed and LeafGreen", COLOR_RED);
         }
+        //  What Claude knows of the game itself (16 December 2026).
+        if (instructions.find("How FireRed and LeafGreen work") == std::string::npos ||
+            instructions.find("ROCK SMASH") == std::string::npos ||
+            instructions.find("WATERFALL") == std::string::npos ||
+            instructions.find("Indigo Plateau") == std::string::npos ||
+            external.find("How FireRed and LeafGreen work") == std::string::npos
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: what Claude is told about FireRed and LeafGreen itself", COLOR_RED);
+        }
     }
     //  Claude as the AutoStory's rescuer: the part, its steps, the failure
     //  and the time are in its goal, and it does not save.
@@ -3822,6 +3832,28 @@ int check_collection_lists(const QString& out, Logger& logger){
             gate.find("press A, and answer YES") != std::string::npos &&
             cave.find("grows back") == std::string::npos,
             "how Claude gets past a tree the program cut, where it grew back"
+        );
+        //  The other things the program did on the way (16 December 2026:
+        //  "do this with all the other actions too"): a rock smashed, a
+        //  boulder pushed, the water, a dark cave.
+        auto where_at = [&](const char* id, size_t index){
+            for (size_t s = 0; s < script.segment_count; s++){
+                if (std::string(script.segments[s].id) == id){
+                    return story_where_for_claude(script, script.segments[s], index);
+                }
+            }
+            return std::string();
+        };
+        const std::string rocks = where_at("C12_02_ROCK_SMASH", 15);
+        const std::string boulders = where_at("C9_04_VICTORY_ROAD", 4);
+        const std::string dark = where_at("C4_02_ROCK_TUNNEL", 12);
+        check(
+            rocks.find("use ROCK SMASH?") != std::string::npos &&
+            boulders.find("use STRENGTH?") != std::string::npos &&
+            dark.find("Dark cave") != std::string::npos &&
+            cave.find("want to SURF?") != std::string::npos &&
+            gate.find("use STRENGTH?") == std::string::npos && gate.find("Dark cave") == std::string::npos,
+            "how Claude does itself what the program did on the way (rocks, boulders, water, the dark)"
         );
     }
     //  The table: written as the program writes its files (a mark in front,

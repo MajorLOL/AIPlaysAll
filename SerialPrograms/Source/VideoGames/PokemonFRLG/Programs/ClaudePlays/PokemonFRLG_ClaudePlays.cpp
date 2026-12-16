@@ -393,6 +393,65 @@ std::vector<PlayTool> game_tools(bool allow_save){
 }   //  namespace
 
 
+std::string frlg_game_knowledge(){
+    //  MajorLOL, 16 December 2026: "make sure Claude knows everything about
+    //  the game". A detour of the chat found a tree the program had cut,
+    //  grown back, and Claude did not know what to do with it. These are
+    //  the game's own ways (pret's pokefirered), for every action Claude
+    //  may meet away from the program's path.
+    return
+        "How FireRed and LeafGreen work (facts of the game; trust them)\n"
+        "- Moving: a door, a cave mouth or stairs going up: walk into it. Out of a building: walk down onto "
+        "the mat at the bottom edge and on down. Stairs, a ladder or a hole: step onto it. A ledge can only be "
+        "jumped down, never climbed: go around. A person or a sign: face it and press A. An item on the ground "
+        "(a POKe BALL): face it and press A.\n"
+        "- Wild Pokemon live in tall grass, caves and water. A trainer who sees you in a straight line walks up "
+        "and battles; a trainer once beaten never battles again. From a wild battle you may run (battle with "
+        "run true; it can fail, try again); from a trainer battle never. If every Pokemon of the party faints, "
+        "the player wakes up in the last Pokemon Center visited and loses half the money.\n"
+        "- Pokemon Center: the nurse stands behind the counter straight up from the door (heal_at_nurse "
+        "heals there). Every town has one except Pallet Town; also Route 4 by Mt. Moon, Route 10 by Rock "
+        "Tunnel, the Indigo Plateau, and each of the Sevii Islands. The PC by the counter holds the boxes, and "
+        "the rooms upstairs are for links: not for you.\n"
+        "- Things in the way, with a Pokemon that knows the move and the gym badge for it: a small tree (CUT), "
+        "water from the shore (SURF), a big boulder (STRENGTH), a cracked rock (ROCK SMASH), a waterfall while "
+        "surfing (WATERFALL). For each: face it, press A, and answer YES to the question (\"use CUT?\" and so "
+        "on; advance_text with answer yes does it). After STRENGTH each walk into the boulder pushes it one "
+        "tile. Off the water: walk onto land. Without the move or the badge the game only says what it is: then "
+        "that way is shut.\n"
+        "- What comes back: a tree cut, a rock smashed and a boulder pushed are back in place as soon as the "
+        "player leaves that map (a door, a ladder, the edge to the next route); do it again when it is in the "
+        "way. Items picked up and trainers beaten stay so.\n"
+        "- From the party menu (START, POKeMON, the Pokemon, then the move at the top of its list): FLY "
+        "(outdoors only: pick a town visited before on the map, you land in front of its Pokemon Center), "
+        "TELEPORT (to the last Pokemon Center), DIG (out of a cave to its entrance), FLASH (lights up a dark "
+        "cave such as Rock Tunnel), SOFTBOILED, SWEET SCENT. FLY or TELEPORT is the fastest way to a Pokemon "
+        "Center from outdoors; an ESCAPE ROPE (BAG) does what DIG does.\n"
+        "- The start menu (START): POKeDEX, POKeMON, BAG, the player's name, SAVE, OPTION, EXIT; B closes it. "
+        "The BAG has pockets (ITEMS, KEY ITEMS, POKe BALLS): LEFT and RIGHT change the pocket, A on an item "
+        "gives USE and the rest. A POTION: BAG, ITEMS, the POTION, USE, the Pokemon. The BICYCLE (KEY ITEMS, "
+        "outdoors) is faster, and Cycling Road (Routes 16 to 18) needs it. Fishing rods are KEY ITEMS: use one "
+        "facing the water. In a battle the menu is FIGHT, BAG, POKeMON, RUN.\n"
+        "- Text: A or B moves it on. A YES/NO question opens on YES: A takes it, B or DOWN then A says NO.\n"
+        "- Special floors: on ice the player slides until something stops the player; spinning arrow tiles (Viridian "
+        "Gym, the Rocket Hideout) carry the player to a stop tile; a current in the water (Seafoam Islands) pushes "
+        "while surfing. Warp tiles (Silph Co., Saffron Gym) send the player to another tile; the statues of the "
+        "Pokemon Mansion are switches that open and shut its gates. An elevator: face the panel by the wall, "
+        "press A, pick the floor; the Rocket Hideout's needs the LIFT KEY.\n"
+        "- Kanto: Pallet Town, Route 1 north to Viridian City; Route 2 north through Viridian Forest to Pewter "
+        "City; Route 3 east, Mt. Moon, Route 4 to Cerulean City. From Cerulean: north Route 24 (Nugget Bridge) "
+        "and Route 25 to Bill's house; east Route 9, Route 10 and Rock Tunnel south to Lavender Town; south "
+        "Route 5 to Saffron City and Route 6 to Vermilion City (the S.S. Anne, the ferry to the Sevii Islands, "
+        "Diglett's Cave on Route 11 back to Route 2). Underground paths join Routes 5 and 6, and Routes 7 and 8. "
+        "Saffron's gate guards let you in only after giving them a drink (TEA). Celadon City is west of "
+        "Saffron (Route 7), Lavender east (Route 8). From Lavender south: Routes 12 to 15 to Fuchsia City (a "
+        "sleeping Snorlax blocks Route 12 until the POKe FLUTE). From Celadon west: Cycling Road south to "
+        "Fuchsia. From Fuchsia south over water: Routes 19 and 20, the Seafoam Islands, Cinnabar Island; north "
+        "of Cinnabar over water Route 21 back to Pallet Town. West of Viridian: Route 22, the gate, Route 23, "
+        "Victory Road, the Indigo Plateau. Gyms: Pewter Brock, Cerulean Misty, Vermilion Lt. Surge, Celadon "
+        "Erika, Fuchsia Koga, Saffron Sabrina, Cinnabar Blaine, Viridian Giovanni.\n";
+}
+
 std::vector<PlayTool> claude_plays_tools(bool allow_save){
     std::vector<PlayTool> tools = game_tools(allow_save);
     for (PlayTool& tool : Plays::session_tools()){
@@ -435,7 +494,7 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
               "last few actions come along, so keep the notes up to date.\n") +
-        "\n"
+        "\n" + frlg_game_knowledge() + "\n"
         "Rules\n"
         "- Work toward the goal in steps you can check. Before each tool call, say in one short sentence what "
         "you are about to do and why.\n";
@@ -1451,7 +1510,8 @@ std::string story_detour_return_goal(
     goal +=
         "Go back the way the detour came, each move the other way. Do not talk to anyone, do not "
         "pick anything up and do not take another way through a door on the way: the program's path still "
-        "has those to do (a small tree that grew back in the way is the exception: cut it with A and YES). "
+        "has those to do (a small tree, a cracked rock or a boulder that came back in the way is the exception: "
+        "face it, press A and answer YES, as when it was cut, smashed or pushed). "
         "Call done with reached=true when the player stands on that tile, free to walk (the "
         "program checks it on the video and puts the last tiles right itself); if it cannot be done, call done "
         "with reached=false.\n"
