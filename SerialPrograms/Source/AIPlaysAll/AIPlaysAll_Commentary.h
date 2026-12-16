@@ -79,6 +79,7 @@ enum class Event{
     SUMMARY,            //  what the run did, every so often and at its end
     LEVEL_UP,           //  (nothing): a level-up window in a battle
     NEXT_GOAL,          //  the next part of the story
+    EVOLUTION,          //  "CHARMANDER evolved into CHARMELEON"
 };
 //  "badge won", for the prompt and the log.
 const char* event_name(Event event);
@@ -238,6 +239,11 @@ std::string story_status(const StoryProgress& story, int64_t now);
 //  The first sentence of the AI's thought, cut for a line: "I'll walk into
 //  the tall grass. Then..." -> "I'll walk into the tall grass".
 std::string thought_for_viewers(const std::string& text);
+//  What the game's line of an evolution says for the commentary:
+//  "Congratulations! Your CHARMANDER evolved into CHARMELEON!" ->
+//  "CHARMANDER evolved into CHARMELEON" (from "your"/"tu" on, without the
+//  signs at the end; at most 60 bytes).
+std::string evolution_for_viewers(const std::string& text);
 
 //  At most "per_hour" lines in any hour.
 class HourLimit{

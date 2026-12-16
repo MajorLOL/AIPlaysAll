@@ -3369,6 +3369,16 @@ StoryBattleResult run_story_battle(
                 if (story_says(text, "trying to learn")){
                     memory.learner = text;
                 }
+                //  "Congratulations! Your X evolved into Y!": a line on the
+                //  stream (AIPlaysAll_Commentary.h; the same line read
+                //  twice is said once).
+                if (story_says(text, "evolved into")){
+                    console.log("Evolution: " + text, COLOR_BLUE);
+                    AIPlaysAll::Commentary::comment_on(
+                        AIPlaysAll::Commentary::Event::EVOLUTION,
+                        AIPlaysAll::Commentary::evolution_for_viewers(text)
+                    );
+                }
                 if (balls_thrown > 0){
                     //  "Gotcha! X was caught!" ("It appeared to be caught!"
                     //  is one that broke free.)
