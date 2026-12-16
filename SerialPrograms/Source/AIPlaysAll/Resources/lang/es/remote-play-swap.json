@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: la placa se convierte sola en el jugador 2 en la Switch (cooperativo), en este idioma.",
+ "The board makes itself player 2: waiting until the board answers.": "La placa se convierte en el jugador 2: esperando a que la placa responda.",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "La placa se convierte en el jugador 2: va a Mandos > Cambiar modo de sujeción/orden. No pulses todavía.",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "Pulsa ahora L y R en tu propio mando (Joy-Con: en los dos): serás el jugador 1. Quedan %1 s.",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "Pulsa ahora L y R en tu propio mando (Joy-Con: en los dos): la placa pulsa en %1 s (sin imagen de la capturadora).",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "La placa pulsa L y R (jugador 2), luego A para Hecho, y vuelve al juego.",
+ "Done: you are player 1, the board is player 2.": "Hecho: tú eres el jugador 1, la placa es el jugador 2.",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "No se vio ninguna pulsación tuya: la placa vuelve a ser el jugador 1. Pulsa \"Hacer de la placa el jugador 2\" para intentarlo de nuevo.",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "La placa no respondió: sigue siendo el jugador 1. ¿Está en la página de configuración?",
+ "Stopped: the board may still be in the menu of the Switch.": "Detenido: puede que la placa siga en el menú de la Switch.",
+ "Make the board player 2": "Hacer de la placa el jugador 2",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "Sin cooperativo, la placa es el jugador 1. Cuando invitas al jugador 2 o eliges su mando, la placa va sola a Mandos > Cambiar modo de sujeción/orden: pulsas L y R en tu propio mando (eres el jugador 1), luego la placa pulsa L y R (jugador 2) y vuelve al juego. Experimental."
+}

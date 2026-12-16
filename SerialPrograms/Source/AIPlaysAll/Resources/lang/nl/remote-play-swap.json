@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: het board maakt zichzelf speler 2 op de Switch (Co-op), in deze taal.",
+ "The board makes itself player 2: waiting until the board answers.": "Het board maakt zichzelf speler 2: wachten tot het board antwoordt.",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "Het board maakt zichzelf speler 2: het gaat naar Controllers > Change Grip/Order. Druk nog niet.",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "Druk nu L en R op je eigen controller (Joy-Cons: op allebei): jij wordt speler 1. Nog %1 s.",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "Druk nu L en R op je eigen controller (Joy-Cons: op allebei): het board drukt over %1 s (geen beeld van de capture card).",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "Het board drukt L en R (speler 2), dan A voor Klaar, en gaat terug naar het spel.",
+ "Done: you are player 1, the board is player 2.": "Klaar: jij bent speler 1, het board is speler 2.",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "Er is geen druk van jou gezien: het board is weer speler 1. Druk op \"Maak het board speler 2\" om het opnieuw te proberen.",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "Het board antwoordde niet: het blijft speler 1. Staat het op de setuppagina?",
+ "Stopped: the board may still be in the menu of the Switch.": "Gestopt: het board staat misschien nog in het menu van de Switch.",
+ "Make the board player 2": "Maak het board speler 2",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "Zonder co-op is het board speler 1. Als je speler 2 uitnodigt of zijn gamepad kiest, gaat het board zelf naar Controllers > Change Grip/Order: jij drukt L en R op je eigen controller (jij bent speler 1), daarna drukt het board L en R (speler 2) en gaat terug naar het spel. Experimenteel."
+}

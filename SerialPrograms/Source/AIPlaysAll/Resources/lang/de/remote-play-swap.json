@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll: das Board macht sich auf der Switch zu Spieler 2 (Koop), in dieser Sprache.",
+ "The board makes itself player 2: waiting until the board answers.": "Das Board macht sich zu Spieler 2: warten, bis das Board antwortet.",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "Das Board macht sich zu Spieler 2: es geht zu Controller > Griffart/Reihenfolge ändern. Noch nicht drücken.",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "Drücke jetzt L und R auf deinem eigenen Controller (Joy-Con: auf beiden): du wirst Spieler 1. Noch %1 s.",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "Drücke jetzt L und R auf deinem eigenen Controller (Joy-Con: auf beiden): das Board drückt in %1 s (kein Bild der Capture-Karte).",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "Das Board drückt L und R (Spieler 2), dann A für Fertig, und geht zurück ins Spiel.",
+ "Done: you are player 1, the board is player 2.": "Fertig: du bist Spieler 1, das Board ist Spieler 2.",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "Kein Drücken von dir gesehen: das Board ist wieder Spieler 1. Drücke \"Board zu Spieler 2 machen\", um es erneut zu versuchen.",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "Das Board hat nicht geantwortet: es bleibt Spieler 1. Ist es auf der Einrichtungsseite?",
+ "Stopped: the board may still be in the menu of the Switch.": "Gestoppt: das Board ist vielleicht noch im Menü der Switch.",
+ "Make the board player 2": "Board zu Spieler 2 machen",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "Ohne Koop ist das Board Spieler 1. Wenn du Spieler 2 einlädst oder sein Gamepad wählst, geht das Board selbst zu Controller > Griffart/Reihenfolge ändern: du drückst L und R auf deinem eigenen Controller (du bist Spieler 1), dann drückt das Board L und R (Spieler 2) und geht zurück ins Spiel. Experimentell."
+}
