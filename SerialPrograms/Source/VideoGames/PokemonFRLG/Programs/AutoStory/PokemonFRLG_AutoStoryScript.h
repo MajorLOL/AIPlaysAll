@@ -778,6 +778,7 @@ inline std::string story_where_for_claude(
     std::vector<std::string> then;
     std::string between;
     bool center = false;
+    bool cut = false;
     for (size_t g = here; g-- > 0 && legs.size() < 15;){
         const StoryStep& step = script.steps[g];
         if (step.type == StepType::HEAL){
@@ -818,6 +819,20 @@ inline std::string story_where_for_claude(
         const StoryLeg& leg = script.leg(legs[k]);
         out += "- from " + script.leg_start(leg) + ": " + story_leg_moves(script, leg) +
             (then[k].empty() ? "" : " (then the program: " + then[k] + ")") + "\n";
+        if (then[k].find("Cut tree") != std::string::npos){
+            cut = true;
+        }
+    }
+    //  A tree the program cut grows back as soon as the player leaves the
+    //  map: a detour to a Pokemon Center finds it in the way, there and
+    //  back. Claude stood in front of one and did nothing (MajorLOL, 16
+    //  December 2026, Fuchsia City to the Safari Zone).
+    if (cut){
+        out +=
+            "Small trees: where the program cut one (\"Cut tree\" above), it grows back as soon as you leave "
+            "that map (through a door, into a building). A tree in your way is no wall: stand right in front "
+            "of it, face it, press A, and answer YES to \"use CUT?\" (A again); it is gone then. Your party "
+            "knows CUT, and this is allowed. Coming back, cut it again the same way.\n";
     }
     return out;
 }

@@ -1451,7 +1451,8 @@ std::string story_detour_return_goal(
     goal +=
         "Go back the way the detour came, each move the other way. Do not talk to anyone, do not "
         "pick anything up and do not take another way through a door on the way: the program's path still "
-        "has those to do. Call done with reached=true when the player stands on that tile, free to walk (the "
+        "has those to do (a small tree that grew back in the way is the exception: cut it with A and YES). "
+        "Call done with reached=true when the player stands on that tile, free to walk (the "
         "program checks it on the video and puts the last tiles right itself); if it cannot be done, call done "
         "with reached=false.\n"
         "You have at most " + AIPlaysAll::Twitch::clock_text(limit_ms) + " (minutes:seconds); after that you "
