@@ -91,6 +91,7 @@ StreamHistoryOption::StreamHistoryOption()
             {VideoFPS::FPS_15,      "fps-15",       "15 FPS"},
             {VideoFPS::FPS_10,        "fps-10",         "10 FPS"},
             {VideoFPS::FPS_05,   "fps-05",    "5 FPS"},
+            {VideoFPS::FPS_02,   "fps-02",    "2 FPS"},
             {VideoFPS::FPS_01,   "fps-01",    "1 FPS"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,
@@ -98,7 +99,11 @@ StreamHistoryOption::StreamHistoryOption()
         //  each frame is converted and made a JPEG while the program, OCR
         //  and OBS need the processor too (build 0.2.0.143, streaming: 13
         //  to 60 frames dropped every 10 seconds at 10).
-        VideoFPS::FPS_05
+        //  AIPlaysAll (16 December 2026): 2, not 5. Still the largest part
+        //  of an FRLG run after the video itself (3 to 5% of an i5-9500T,
+        //  11% at its peaks); two pictures a second still show what the
+        //  program saw before an error.
+        VideoFPS::FPS_02
     )
     , JPEG_QUALITY(
         "<b>JPEG Quality:</b><br>"

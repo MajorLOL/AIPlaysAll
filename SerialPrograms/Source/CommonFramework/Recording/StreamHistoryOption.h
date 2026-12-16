@@ -57,6 +57,8 @@ public:
         FPS_10,
         FPS_05,
         FPS_01,
+        //  AIPlaysAll: after the others, so their numbers stay the same.
+        FPS_02,
     };
     EnumDropdownOption<VideoFPS> VIDEO_FPS;
     SimpleIntegerOption<uint16_t> JPEG_QUALITY;

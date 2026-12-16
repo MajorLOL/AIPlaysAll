@@ -529,6 +529,8 @@ JsonValue GlobalSettings::to_json() const{
     obj["DEBUG"] = STATIC_GLOBALS.to_json_debug();
     //  AIPlaysAll: the stream history's frame rate was taken to 5 once.
     obj["AIPlaysAll_StreamHistory5fps"] = true;
+    //  AIPlaysAll: and to 2 once (16 December 2026).
+    obj["AIPlaysAll_StreamHistory2fps"] = true;
 
     return obj;
 }
@@ -550,6 +552,16 @@ void GlobalSettings::load_json(const JsonValue& json){
         StreamHistoryOption& history = STREAM_HISTORY;
         if (history.VIDEO_FPS == StreamHistoryOption::VideoFPS::FPS_10){
             history.VIDEO_FPS.set(StreamHistoryOption::VideoFPS::FPS_05);
+        }
+    }
+    //  AIPlaysAll (16 December 2026): the default went from 5 to 2; a file
+    //  with 5 in it (the old default, or the 10 taken down above) is taken
+    //  to 2 once. A setting changed after that stays as it is.
+    bool fps_taken_to_2 = false;
+    if (!obj->read_boolean(fps_taken_to_2, "AIPlaysAll_StreamHistory2fps") || !fps_taken_to_2){
+        StreamHistoryOption& history = STREAM_HISTORY;
+        if (history.VIDEO_FPS == StreamHistoryOption::VideoFPS::FPS_05){
+            history.VIDEO_FPS.set(StreamHistoryOption::VideoFPS::FPS_02);
         }
     }
 
