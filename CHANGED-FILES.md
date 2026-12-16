@@ -221,6 +221,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/PersistentSettings.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.cpp`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/DownloadThread.cpp`

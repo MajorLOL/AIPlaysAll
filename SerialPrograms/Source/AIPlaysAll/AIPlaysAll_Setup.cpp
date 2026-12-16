@@ -486,6 +486,10 @@ public:
         (void)t;
         return false;
     }
+    //  AIPlaysAll: how often a calm page is drawn, in seconds (Canvas::tick()).
+    virtual double calm_interval() const{
+        return 0.2;
+    }
     //  AIPlaysAll: on a calm page, a part that has to be drawn now (a new
     //  picture of the video), in the coordinates of the design. The rest of
     //  the page is drawn five times a second. Empty: nothing new.
@@ -14164,6 +14168,12 @@ public:
     virtual bool calm(double t) const override{
         return t > 2.0;
     }
+    //  AIPlaysAll (16 December 2026): once a second, as often as what it
+    //  shows changes (refresh()). Five times a second, the main window
+    //  alone took 9% of an i5-9500T with two installations running.
+    virtual double calm_interval() const override{
+        return 1.0;
+    }
 
     virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
         const Intro in{0.10, 0.35, 0.50, 0.85};
@@ -14890,7 +14900,7 @@ void Canvas::tick(){
     //  window was still the largest part of an installation, about 8% of the
     //  whole PC; the log and the status lines need no more).
     m_calm_wait += dt;
-    if (m_calm_wait < 0.2){
+    if (m_calm_wait < m_page->calm_interval()){
         return;
     }
     m_calm_wait = 0;

@@ -138,6 +138,9 @@ size_t get_target_fps(){
     case StreamHistoryOption::VideoFPS::FPS_05:
         target_fps = 5;
         break;
+    case StreamHistoryOption::VideoFPS::FPS_02:
+        target_fps = 2;
+        break;
     case StreamHistoryOption::VideoFPS::FPS_01:
         target_fps = 1;
         break;
