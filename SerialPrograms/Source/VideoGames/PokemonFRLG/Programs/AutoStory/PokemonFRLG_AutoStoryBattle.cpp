@@ -33,6 +33,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
+#include "AIPlaysAll/AIPlaysAll_Commentary.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
@@ -2337,6 +2338,8 @@ StoryBattleResult run_story_battle(
             last_activity = current_time();
             unknown_in_row = 0;
             console.log("Level-up window.");
+            //  A line on the stream now and then (AIPlaysAll_Commentary.h).
+            AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::LEVEL_UP, "");
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             context.wait_for_all_requests();
             continue;
@@ -3450,6 +3453,8 @@ StoryBattleResult run_story_battle(
                 last_activity = current_time();
                 unknown_in_row = 0;
                 console.log("Level-up window.");
+                //  A line on the stream now and then (AIPlaysAll_Commentary.h).
+                AIPlaysAll::Commentary::comment_on(AIPlaysAll::Commentary::Event::LEVEL_UP, "");
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
                 context.wait_for_all_requests();
                 break;

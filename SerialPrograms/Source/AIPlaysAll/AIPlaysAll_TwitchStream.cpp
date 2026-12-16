@@ -754,6 +754,20 @@ TwitchStreamOption::TwitchStreamOption()
         "",
         "lively and friendly"
     )
+    , COMMENTARY_PREDICTIONS(
+        "<b>Predictions:</b><br>When a gym leader's part of the story begins, the chat may bet for 2 minutes "
+        "with !bet win or !bet lose. A right guess is a point (no money, no coins); the best are named "
+        "after the battle. Points are kept in AIPlaysAll-Commentary-Predictions.json.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , COMMENTARY_SUMMARY_MINUTES(
+        "<b>Summary of the run every so many minutes:</b><br>What the run did (chapters, badges, lost "
+        "battles, detours) on the stream, in Discord (Stream) and as a marker; also when the run ends. "
+        "0: never.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        60, 0, 600
+    )
 {
     PA_ADD_STATIC(TEXT);
     PA_ADD_OPTION(CHAT_DETOURS);
@@ -790,6 +804,8 @@ TwitchStreamOption::TwitchStreamOption()
     PA_ADD_OPTION(COMMENTARY_ANSWER);
     PA_ADD_OPTION(COMMENTARY_SMALL_TALK_MINUTES);
     PA_ADD_OPTION(COMMENTARY_CHARACTER);
+    PA_ADD_OPTION(COMMENTARY_PREDICTIONS);
+    PA_ADD_OPTION(COMMENTARY_SUMMARY_MINUTES);
 }
 
 namespace{
@@ -1574,6 +1590,7 @@ void Stream::add_cost(double usd){
 }
 
 void Stream::deviation_ended(){
+    Commentary::detour_thought("");
     std::lock_guard<std::mutex> lg(m_lock);
     m_clock.stop();
     m_poll.deviation_ended(now_ms());
@@ -1592,6 +1609,8 @@ void Stream::thought(const std::string& text){
         line += c == '\r' || c == '\n' ? ' ' : c;
     }
     line = cut_utf8(line, 160);
+    //  The commentator tells the viewers now and then (AIPlaysAll_Commentary.h).
+    Commentary::detour_thought(line);
     std::lock_guard<std::mutex> lg(m_lock);
     m_thought = std::move(line);
 }

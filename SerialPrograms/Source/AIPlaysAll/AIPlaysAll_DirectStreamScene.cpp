@@ -1419,12 +1419,26 @@ bool ChatReader::handle(const std::string& raw, std::string* answer, bool* again
         m_serial++;
         return true;
     }
+    if (line.command == "USERNOTICE"){
+        //  A sub, a gifted sub or a raid: the commentator thanks them.
+        const std::string kind = tag("msg-id");
+        if (kind == "sub" || kind == "resub" || kind == "subgift" || kind == "submysterygift"){
+            Commentary::viewer_support(Commentary::Support::SUBSCRIPTION, tag("login"), tag("display-name"));
+        }else if (kind == "raid"){
+            Commentary::viewer_support(Commentary::Support::RAID, tag("msg-param-login"), tag("msg-param-displayName"));
+        }
+        return false;
+    }
     Twitch::ChatMessage message;
     if (!Twitch::chat_message_of(line, message) || message.text.empty()){
         return false;
     }
-    //  The commentator greets and answers (AIPlaysAll_Commentary.h).
+    //  The commentator greets and answers (AIPlaysAll_Commentary.h), and
+    //  thanks for bits.
     Commentary::viewer_message(message.login, message.name, message.text, tag("first-msg") == "1", message.broadcaster);
+    if (!tag("bits").empty()){
+        Commentary::viewer_support(Commentary::Support::BITS, message.login, message.name);
+    }
     ChatLine out;
     out.id = tag("id");
     out.login = message.login;
