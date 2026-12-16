@@ -26,6 +26,7 @@
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
+#include "AIPlaysAll_StuckWatch.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -225,15 +226,31 @@ QString PhoneBot::shell(const QStringList& args){
         }
         return QString();
     }
-    //  (gamebot.py also sends a key by its number, `input keyevent 66` for Enter: the agent takes keys by name only.  Build 0.3.0.33: the weekly
-    //  round of the teams stopped there with "not a command that the agent can give the phone".)
-    static const std::map<QString, QString> KEY_NAMES{{"66", "KEYCODE_ENTER"}, {"4", "KEYCODE_BACK"}, {"67", "KEYCODE_DEL"}, {"3", "KEYCODE_HOME"}};
-    if (words.size() == 3 && words[0] == "input" && words[1] == "keyevent" && KEY_NAMES.count(words[2]) != 0){
-        words[2] = KEY_NAMES.at(words[2]);
-    }
-    if (words.size() == 3 && words[0] == "input" && words[1] == "keyevent" && words[2].startsWith("KEYCODE_")){
-        if (!m_phone.agent().key(words[2].mid(8), &error)){
-            throw std::runtime_error(("the key " + words[2] + " did not reach the phone: " + error).toStdString());
+    //  `input keyevent <key> [<key> ...]`: each key by its number or as KEYCODE_<name>, one after the other.  (gamebot.py sends keys by number:
+    //  `input keyevent 66` for Enter, and the search field of the teams and the shiny look is emptied with `input keyevent 123 67 67 ...` (end,
+    //  then 40 x delete).  Build 0.3.0.33 stopped at the first, build 0.3.12.4 at the second with "not a command that the agent can give the
+    //  phone": only one key, by a name the agent knew, got through.)
+    if (words.size() >= 3 && words[0] == "input" && words[1] == "keyevent"){
+        std::vector<QString> names;
+        std::vector<int> codes;
+        for (qsizetype c = 2; c < words.size(); c++){
+            bool number = false;
+            const int code = words[c].toInt(&number);
+            if (number && code >= 0 && code <= 300){
+                names.emplace_back();
+                codes.push_back(code);
+            }else if (words[c].startsWith("KEYCODE_") && words[c].size() > 8){
+                names.push_back(words[c].mid(8));
+                codes.push_back(-1);
+            }else{
+                throw std::runtime_error("not a key that the agent can give the phone: " + words[c].toStdString());
+            }
+        }
+        for (size_t c = 0; c < codes.size(); c++){
+            const bool sent = codes[c] >= 0 ? m_phone.agent().keycode(codes[c], &error) : m_phone.agent().key(names[c], &error);
+            if (!sent){
+                throw std::runtime_error(("the key " + (codes[c] >= 0 ? QString::number(codes[c]) : names[c]) + " did not reach the phone: " + error).toStdString());
+            }
         }
         return QString();
     }
@@ -1050,6 +1067,11 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_aft
             }
             if (daily){
                 wait = Daily::daily_cycle(bot, bot.daily_state());
+                //  Waiting for the next daily run (tomorrow 08:00, an event) is on purpose, not stuck: without this the stuck watch sent
+                //  "Stuck? No progress for 30:00" to Discord 25 min after each run ended (build 0.3.12.4, 16 December).
+                if (bot.daily_state().waiting.has_value()){
+                    note_run_progress();
+                }
             }else{
                 bot.timers();
                 wait = Step::step(bot, bot.map_state(), bot.step_state());

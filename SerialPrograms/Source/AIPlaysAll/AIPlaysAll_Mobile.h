@@ -152,6 +152,8 @@ public:
     bool swipes(const std::vector<MobileStroke>& strokes, QString* error = nullptr) const;
     //  A key by its name ("BACK", "HOME", "APP_SWITCH", "POWER", "ENTER", ...).
     bool key(const QString& name, QString* error = nullptr) const;
+    //  A key by its Android number (123 = MOVE_END, 67 = DEL, ...), for the keys the agent has no name for.
+    bool keycode(int code, QString* error = nullptr) const;
     bool text(const QString& typed, QString* error = nullptr) const;
     bool wake(QString* error = nullptr) const;
     //  The version and the features of the agent (GET /v1/ping): no token and no phone needed,
