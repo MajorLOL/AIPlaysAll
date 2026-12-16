@@ -1106,6 +1106,14 @@ void AutoStory::run_segment(
             }
         }
     } laps_over{rt};
+    //  While the steps run, the chat's detour may stop them where the
+    //  player stands (story_detour_point()): its way back to the save, if
+    //  any, is caught around this call.
+    struct DetourInline{
+        StoryRuntime& rt;
+        explicit DetourInline(StoryRuntime& p_rt) : rt(p_rt){ rt.chat_detour_inline = true; }
+        ~DetourInline(){ rt.chat_detour_inline = false; }
+    } detour_inline{rt};
 
     //  Started in the middle of the segment (the program started from a
     //  save in it, the one after an Elite Four room for one): team play as
@@ -1158,7 +1166,12 @@ void AutoStory::run_segment(
         //  detour at the end of a segment. Not right after a trainer who
         //  came to the player on the way: the steps of that battle are
         //  skipped in this run only (one step later).
-        if (i > begin && !came && !came_battle && rt.chat_detour_waiting && rt.chat_detour_waiting()){
+        if (i > begin && !came && !came_battle && rt.chat_detour_waiting && rt.chat_detour_waiting() &&
+            //  Played here and the player brought back to this tile
+            //  (MajorLOL, 15 December 2026): on with this step.
+            !story_detour_point(rt, std::string(segment.id) + " step " + std::to_string(i + 1), story_where_for_claude(script, segment, i)) &&
+            rt.chat_detour_waiting()
+        ){
             env.log(
                 "Twitch: the chat's detour starts before " + std::string(segment.id) + " step " + std::to_string(i + 1) + ".",
                 COLOR_PURPLE
@@ -3905,6 +3918,82 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         return reset;
     };
 
+    //  The chat's detour, right where the player stands in the middle of a
+    //  step (story_detour_point()): a picture of the spot, the detour, then
+    //  back to that tile - by the program where the video shows the spot,
+    //  by Claude first where it does not - and the step goes on. Where the
+    //  player cannot be brought back, the last save is loaded again
+    //  (StoryDetourBackToSave), as after every detour before.
+    rt.chat_detour_here = [&](const std::string& where, const std::string& given_place) -> bool{
+        if (!twitch || !twitch->waiting()){
+            return false;
+        }
+        AutoStoryScroll::Screen spot;
+        context.wait_for_all_requests();
+        if (!story_take_picture(rt, spot)){
+            return false;
+        }
+        const DpadPosition facing = rt.facing;
+        const std::string place = !given_place.empty()
+            ? given_place
+            : story_where_for_claude(script, script.segments[current_segment], rt.step_index);
+        env.log(
+            "Twitch: the chat's detour starts right here (" + where + "): the AutoStory pauses, and the player is "
+            "brought back to this tile afterwards.",
+            COLOR_PURPLE
+        );
+        if (!place.empty()){
+            env.log("Twitch: what Claude is told of the map:\n" + place, COLOR_PURPLE);
+        }
+        const ChatDeviationResult deviation = play_chat_deviation(
+            env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER, place
+        );
+        if (deviation.played){
+            twitch->record(deviation.reached, deviation.timed_out, deviation.stopped);
+        }
+        twitch->returning(deviation.note);
+        if (!deviation.played || deviation.untouched){
+            env.log("Twitch: back to the path. Nothing was pressed in the detour: the AutoStory goes on from here.", COLOR_BLUE);
+            twitch->deviation_ended();
+            return true;
+        }
+        twitch->walking_back();
+        bool back = story_back_to_spot(rt, spot, facing, where);
+        if (!back){
+            //  The spot is out of sight: Claude walks back, with what it
+            //  did in the detour; then the program puts the last tiles right.
+            const int64_t limit_ms = 180000;
+            const std::string goal = story_detour_return_goal(
+                place, facing == DPAD_NONE ? std::string() : std::string(story_dpad_word(facing)),
+                deviation.trail, limit_ms
+            );
+            const StoryRescueResult way_back = play_story_rescue(
+                env, context, goal, AIPlaysAll::Twitch::global_twitch_settings().MAX_COST, 80, limit_ms,
+                &TAKEOVER, "Claude walks back"
+            );
+            twitch->add_cost(way_back.cost_usd);
+            back = story_back_to_spot(rt, spot, facing, where);
+        }
+        if (!back){
+            env.log(
+                "Twitch: the player could not be brought back to where the detour started (" + where +
+                "). Soft resetting to the last save: the game restarts from that save (the title screen shows for "
+                "a moment), it is not closed.",
+                COLOR_ORANGE
+            );
+            twitch->reloading_save(
+                resume_segment < script.segment_count
+                    ? AIPlaysAll::Twitch::place_for_viewers(script.segments[resume_segment].title)
+                    : std::string()
+            );
+            twitch->deviation_ended();
+            throw StoryDetourBackToSave{};
+        }
+        env.log("Twitch: back where the detour started (" + where + "): the AutoStory goes on from here.", COLOR_BLUE);
+        twitch->deviation_ended();
+        return true;
+    };
+
     while (current_segment <= last){
         const StorySegment& segment = script.segments[current_segment];
         //  The Twitch logo was switched while the program runs: the chat is
@@ -4086,6 +4175,16 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     story_where_for_claude(script, script.segments[current_segment], 0)
                 );
             }
+        }catch (StoryDetourBackToSave&){
+            //  A detour of the chat was played in the middle of a step, and
+            //  the player could not be brought back to that spot: the last
+            //  save is loaded again, and the path goes on from it.
+            take_resume();
+            rt.walking_leg = -1;
+            rt.talk_alt_back = DPAD_NONE;
+            reset_to_save();
+            current_segment = resume_segment;
+            current_step = resume_step;
         }catch (StoryChatDetourNow& now){
             //  A detour of the chat waits (run_segment()): it is played from
             //  between two steps, then the last save is loaded again and the

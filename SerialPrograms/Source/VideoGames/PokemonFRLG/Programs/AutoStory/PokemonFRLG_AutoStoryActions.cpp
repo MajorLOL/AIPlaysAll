@@ -2697,6 +2697,12 @@ public:
     //  the count goes by that. Twice in a row: the player is somewhere else,
     //  and the program stops.
     StoryBattleResult step(StoryBattleKind kind, bool throw_on_loss = true){
+        //  The chat's detour waits: it starts here, on the line, and the
+        //  player is brought back to this tile afterwards. A look, to be
+        //  sure of the place on the line.
+        if (story_detour_point(m_rt, m_where)){
+            check();
+        }
         int target = m_forward ? m_length - 1 : 0;
         if (m_pos == target){
             m_forward = !m_forward;

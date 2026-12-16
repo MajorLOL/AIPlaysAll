@@ -76,6 +76,9 @@ struct ChatDeviationResult{
     bool stopped = false;
     //  For the chat and the overlay, in a sentence.
     std::string note;
+    //  What ran, in order (the last 40 calls: "walk up 3; press A"), for
+    //  the way back.
+    std::string trail;
 };
 //  "rescue": the goal of a rescue mission (Twitch::rescue_goal() without
 //  the limit, which this adds); empty: the chat's detour.
@@ -123,7 +126,18 @@ StoryRescueResult play_story_rescue(
     const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
     //  The program's options for taking the controller with the keyboard
     //  (ClaudePlays_KeyboardTakeover.h). Null: the user cannot.
-    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr
+    AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr,
+    //  What the video's log calls it.
+    const std::string& title = "Claude rescue"
+);
+
+//  After a chat's detour that the AutoStory paused in the middle of a step:
+//  the goal for Claude to walk the player back to where the detour started
+//  ("place": where that is, from the route's map data; "facing": the way
+//  the player faced there, a word; "trail": ChatDeviationResult::trail),
+//  played with play_story_rescue().
+std::string story_detour_return_goal(
+    const std::string& place, const std::string& facing, const std::string& trail, int64_t limit_ms
 );
 
 
