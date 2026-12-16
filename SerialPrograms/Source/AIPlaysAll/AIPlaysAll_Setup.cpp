@@ -16899,14 +16899,9 @@ double Canvas::coop_lights_width() const{
     if (!m_app_mode || !m_app.coop_lights){
         return 0;
     }
-    int used = 0;
-    for (int light : m_app.coop_lights()){
-        if (light >= 0){
-            used++;
-        }
-    }
-    //  (Player 1, the user's own controller, comes first.)
-    return used == 0 ? 0 : text_width(stream_font(), T("Co-op")) + 36 + (used + 1) * 40;
+    //  Always there, above the picture of the game: player 1 (the user's own
+    //  controller) and each of players 2, 3 and 4 (MajorLOL, 16 December 2026).
+    return text_width(stream_font(), T("Co-op")) + 36 + (double)(m_app.coop_lights().size() + 1) * 40;
 }
 
 //  "Update 0.3.0.89" when a newer build is out (AppActions::update_build).
@@ -17035,14 +17030,16 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         x += 40;
         const std::vector<int> lights = m_app.coop_lights();
         for (size_t seat = 0; seat < lights.size(); seat++){
+            //  A player who is not used: an empty ring.
             if (lights[seat] < 0){
-                continue;
+                painter.setPen(QPen(QColor(0x8b, 0x94, 0x9e), 1.6));
+                painter.setBrush(Qt::NoBrush);
+            }else{
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(lights[seat] > 0 ? QColor(0x3a, 0x8e, 0xea) : QColor(0x8b, 0x94, 0x9e));
             }
-            const QColor color = lights[seat] > 0 ? QColor(0x3a, 0x8e, 0xea) : QColor(0x8b, 0x94, 0x9e);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(color);
             painter.drawEllipse(QPointF(x + 6, CY), 6, 6);
-            draw_text_cy(painter, QString::number(seat + 2), x + 16, CY + 1, font, white(0.85));
+            draw_text_cy(painter, QString::number(seat + 2), x + 16, CY + 1, font, white(lights[seat] < 0 ? 0.5 : 0.85));
             x += 40;
         }
         if (focused("app:coopbar")){
@@ -20885,7 +20882,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         stream.click("app:discord");
         stream.click("app:stream");
         checker.check(twitch == 1 && discord == 1 && pressed == 1, "each opens its own panel, or starts the stream");
-        checker.check(!stream.has_hit("app:coopbar"), "no co-op lights while co-op is not used");
+        checker.check(!stream.has_hit("app:coopbar"), "no co-op lights without co-op");
         {
             int coop = 0;
             AppActions with_coop = actions;
