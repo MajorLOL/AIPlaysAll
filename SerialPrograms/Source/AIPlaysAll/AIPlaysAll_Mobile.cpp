@@ -1357,6 +1357,11 @@ bool MobileAgent::key(const QString& name, QString* error) const{
     body["key"] = name;
     return post("/v1/key", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
 }
+bool MobileAgent::keycode(int code, QString* error) const{
+    QJsonObject body;
+    body["keycode"] = code;
+    return post("/v1/key", QJsonDocument(body).toJson(QJsonDocument::Compact), error);
+}
 
 bool MobileAgent::text(const QString& typed, QString* error) const{
     QJsonObject body;
