@@ -49,6 +49,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"usable", "no le quedan"},
     {"grew to", "subio al"},
     {"trying to learn", "intenta aprender|quiere aprender"},
+    {"evolved into", "evoluciono|evolucionado"},
     {"gotcha", "ya esta"},
     {"was caught", "atrapado"},
     {"transferred", "enviado|enviada"},

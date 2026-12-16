@@ -269,6 +269,12 @@ const char* const STANDARD[][3] = {
         "On to the next stop: {what}.",
         "Up next: {what}. Let's go!",
     },
+    //  EVOLUTION
+    {
+        "What's this? {what}! Evolution complete!",
+        "{what}! The team just got stronger.",
+        "Evolution! {what}. Congratulations!",
+    },
 };
 //  The rest of part 3: how long bets are taken, how long a prediction waits
 //  for its result, and the most lines of level-ups and next goals.
@@ -445,6 +451,15 @@ public:
             std::lock_guard<std::mutex> lg(m_lock);
             if (m_stopping){
                 return;
+            }
+            //  The game's line of an evolution is read more than once.
+            if (event == Event::EVOLUTION){
+                const int64_t now = now_ms();
+                if (what == m_last_evolution && now - m_last_evolution_when < 60000){
+                    return;
+                }
+                m_last_evolution = what;
+                m_last_evolution_when = now;
             }
             if (!m_thread.joinable()){
                 m_thread = std::thread([this]{ run(); });
@@ -931,6 +946,7 @@ private:
         case Event::PREDICTION_RESULT:
         case Event::SUMMARY:
         case Event::NEXT_GOAL:
+        case Event::EVOLUTION:
             break;
         case Event::LEVEL_UP:
             within = now - m_level_up_when >= LEVEL_UP_EVERY_MS;
@@ -1188,6 +1204,8 @@ private:
     std::map<std::string, int64_t> m_points;
     std::map<std::string, std::string> m_names;
     bool m_points_loaded = false;
+    std::string m_last_evolution;
+    int64_t m_last_evolution_when = 0;
 
     //  The points of the bets, in their file (with the names to show).
     void load_points_locked(){
@@ -1269,6 +1287,7 @@ const char* event_name(Event event){
     case Event::SUMMARY:        return "a summary of the run so far";
     case Event::LEVEL_UP:       return "a level-up";
     case Event::NEXT_GOAL:      return "the next goal of the story";
+    case Event::EVOLUTION:      return "a Pokemon of the team evolved";
     }
     return "event";
 }
@@ -1664,6 +1683,24 @@ std::string summary_text(const RunTally& tally, int64_t now, bool end){
     return out;
 }
 
+std::string evolution_for_viewers(const std::string& text){
+    std::string line = clean_line(text, 400);
+    const std::string low = lower(line);
+    //  From the owner's word on: "Your X evolved into Y" (or the Spanish
+    //  "Tu X ...").
+    for (const char* word : {"your ", "tu "}){
+        const size_t at = low.rfind(word);
+        if (at != std::string::npos && (at == 0 || low[at - 1] == ' ' || low[at - 1] == '!')){
+            line = line.substr(at + std::strlen(word));
+            break;
+        }
+    }
+    while (!line.empty() && (line.back() == '!' || line.back() == '.' || line.back() == ' ')){
+        line.pop_back();
+    }
+    return clean_line(line, 60);
+}
+
 std::string thought_for_viewers(const std::string& text){
     std::string line = clean_line(text, 400);
     //  The first sentence (a "." with a space after it, not "Mt. Moon").
@@ -1710,7 +1747,7 @@ std::string commentary_test_failures(){
     };
 
     //  The program's own lines: one for every event, with what happened.
-    for (int e = 0; e <= (int)Event::NEXT_GOAL; e++){
+    for (int e = 0; e <= (int)Event::EVOLUTION; e++){
         for (size_t v = 0; v < 3; v++){
             const std::string line = standard_line((Event)e, "Boulder Badge", v);
             check(!line.empty() && line.find("{what}") == std::string::npos, std::string("a standard line for ") + event_name((Event)e));
@@ -1819,6 +1856,8 @@ std::string commentary_test_failures(){
         check(summary == "1h 5m in: chapter 2 to 4, 2 badges (Boulder Badge, Cascade Badge), 1 lost battle, 3 detours", "the summary: " + summary);
         check(summary_text(RunTally(), 0, true) == "run over after 0s: steady going", "an empty run's summary");
     }
+    check(evolution_for_viewers("Congratulations! Your CHARMANDER evolved into CHARMELEON!") == "CHARMANDER evolved into CHARMELEON", "an evolution: " + evolution_for_viewers("Congratulations! Your CHARMANDER evolved into CHARMELEON!"));
+    check(evolution_for_viewers("ODDISH evolved into GLOOM!") == "ODDISH evolved into GLOOM", "an evolution without 'your'");
     check(thought_for_viewers("Going up\nthe stairs...") == "Going up the stairs", "a thought on one line");
 
     //  The limits.

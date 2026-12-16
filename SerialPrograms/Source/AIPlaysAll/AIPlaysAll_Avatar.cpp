@@ -448,6 +448,7 @@ Mood mood_of(Commentary::Event event){
     case Event::PREDICTION_OPEN:
     case Event::LEVEL_UP:
     case Event::NEXT_GOAL:
+    case Event::EVOLUTION:
         return Mood::HAPPY;
     case Event::PREDICTION_RESULT:
     case Event::SUMMARY:
@@ -506,7 +507,9 @@ Pose pose_at(
         if (idle != Idle::STARTLED){
             pose.mood = mood_of(event);
         }
-        if ((event == Commentary::Event::BADGE || event == Commentary::Event::CHAMPION) && line_age_ms < GROW_MS){
+        if ((event == Commentary::Event::BADGE || event == Commentary::Event::CHAMPION ||
+            event == Commentary::Event::EVOLUTION) && line_age_ms < GROW_MS
+        ){
             //  Up to 25% bigger and back.
             pose.grow = 1 + 0.25 * std::sin((double)line_age_ms * 3.14159265358979 / (double)GROW_MS);
         }
