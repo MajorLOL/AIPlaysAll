@@ -3809,6 +3809,20 @@ int check_collection_lists(const QString& out, Logger& logger){
             center.find("healed at a Pokemon Center") != std::string::npos,
             "where the player is and the way back to the Pokemon Center, for Claude"
         );
+        //  Fuchsia City to the Safari Zone: two trees the program cut, that
+        //  grow back once the player leaves the map (16 December 2026).
+        std::string gate;
+        for (size_t s = 0; s < script.segment_count; s++){
+            if (std::string(script.segments[s].id) == "C20_09_FUCHSIA"){
+                gate = story_where_for_claude(script, script.segments[s], 174);
+            }
+        }
+        check(
+            gate.find("Cut tree") != std::string::npos && gate.find("grows back") != std::string::npos &&
+            gate.find("press A, and answer YES") != std::string::npos &&
+            cave.find("grows back") == std::string::npos,
+            "how Claude gets past a tree the program cut, where it grew back"
+        );
     }
     //  The table: written as the program writes its files (a mark in front,
     //  Windows line ends), read back.
