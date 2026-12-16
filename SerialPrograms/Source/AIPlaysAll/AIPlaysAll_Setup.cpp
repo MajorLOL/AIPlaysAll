@@ -16905,7 +16905,8 @@ double Canvas::coop_lights_width() const{
             used++;
         }
     }
-    return used == 0 ? 0 : text_width(stream_font(), T("Co-op")) + 36 + used * 40;
+    //  (Player 1, the user's own controller, comes first.)
+    return used == 0 ? 0 : text_width(stream_font(), T("Co-op")) + 36 + (used + 1) * 40;
 }
 
 //  "Update 0.3.0.89" when a newer build is out (AppActions::update_build).
@@ -17024,12 +17025,20 @@ void Canvas::paint_stream_menu(QPainter& painter, double right){
         panel(painter, rect, 19, white(hover ? 0.10 : 0.0), white(hover ? 0.6 : 0.32), 1.6);
         draw_text_cy(painter, T("Co-op"), rect.left() + 18, CY + 1, font, white(hover ? 0.95 : 0.8));
         double x = rect.left() + 18 + text_width(font, T("Co-op")) + 14;
+        //  Orange: player 1, the user's own controller in the console;
+        //  blue: a player who plays through a board; grey: not yet
+        //  (MajorLOL, 16 December 2026).
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(0xd2, 0x99, 0x22));
+        painter.drawEllipse(QPointF(x + 6, CY), 6, 6);
+        draw_text_cy(painter, QStringLiteral("1"), x + 16, CY + 1, font, white(0.85));
+        x += 40;
         const std::vector<int> lights = m_app.coop_lights();
         for (size_t seat = 0; seat < lights.size(); seat++){
             if (lights[seat] < 0){
                 continue;
             }
-            const QColor color = lights[seat] > 0 ? SWITCH_ON : QColor(0xd2, 0x99, 0x22);
+            const QColor color = lights[seat] > 0 ? QColor(0x3a, 0x8e, 0xea) : QColor(0x8b, 0x94, 0x9e);
             painter.setPen(Qt::NoPen);
             painter.setBrush(color);
             painter.drawEllipse(QPointF(x + 6, CY), 6, 6);

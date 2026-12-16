@@ -2636,7 +2636,7 @@ int seat_delay_ms(int seat){
 namespace{
 
 //  A light in the panel: its colour and what it says.
-enum class Light{ GREEN, ORANGE, RED, GREY };
+enum class Light{ GREEN, ORANGE, RED, GREY, BLUE };
 struct Lamp{
     Light light;
     QString text;
@@ -2646,6 +2646,7 @@ const char* light_color(Light light){
     case Light::GREEN:  return "#3fb950";
     case Light::ORANGE: return "#d29922";
     case Light::RED:    return "#f85149";
+    case Light::BLUE:   return "#3a8eea";
     default:            return "#8b949e";
     }
 }
@@ -2711,10 +2712,17 @@ Lamp seat_summary(int seat, bool added, bool board_ok, bool player_ok){
     if (!added){
         return {Light::GREY, tr_ui("Player %1: not added").arg(seat + 2)};
     }
+    //  Blue: played through a board; orange is player 1 alone, the user's own
+    //  controller in the console (MajorLOL, 16 December 2026).
     if (board_ok && player_ok){
-        return {Light::GREEN, tr_ui("Player %1: active").arg(seat + 2)};
+        return {Light::BLUE, tr_ui("Player %1: active").arg(seat + 2)};
     }
-    return {Light::ORANGE, tr_ui("Player %1: not active yet").arg(seat + 2)};
+    return {Light::GREY, tr_ui("Player %1: not active yet").arg(seat + 2)};
+}
+//  Player 1: the user, with their own controller in the console. The program
+//  cannot see it (it is not on this computer), so it is always shown.
+Lamp you_summary(){
+    return {Light::ORANGE, tr_ui("Player 1: you, with your own controller in the console")};
 }
 QString summary_text(int active, int added){
     return active == added
@@ -2792,6 +2800,11 @@ QWidget* make_remote_play_panel(QWidget* parent){
     summary_box->addWidget(summary_title);
     QHBoxLayout* summary_line = new QHBoxLayout();
     std::shared_ptr<std::vector<LampView>> summary = std::make_shared<std::vector<LampView>>();
+    {
+        LampView you = make_lamp(summary_line);
+        you.dot->setStyleSheet(QString("color: %1; font-size: 16px;").arg(light_color(you_summary().light)));
+        you.text->setText(you_summary().text);
+    }
     for (int seat = 0; seat < SEATS; seat++){
         summary->push_back(make_lamp(summary_line));
     }
@@ -3181,7 +3194,8 @@ int run_remote_play_self_check(QString& log_text){
             board_lamp(0, true, true, true, "COM4", "").light == Light::GREEN &&
             board_lamp(0, true, true, true, "COM4", "").text.contains("COM4"),
             "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
-        check(seat_summary(0, true, true, true).light == Light::GREEN && seat_summary(1, true, true, false).light == Light::ORANGE &&
+        check(seat_summary(0, true, true, true).light == Light::BLUE && seat_summary(1, true, true, false).light == Light::GREY &&
+            you_summary().light == Light::ORANGE &&
             seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
             summary_text(2, 2).contains("2") && !summary_text(2, 2).contains("3") &&
             summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers in use are active").arg(2).arg(2) &&
