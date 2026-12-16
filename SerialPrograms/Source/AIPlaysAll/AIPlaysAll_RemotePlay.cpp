@@ -864,11 +864,20 @@ std::atomic<bool> g_program_target(false);
 //  Until then (ms) the board of this installation stays let go: a program opens.
 std::atomic<int64_t> g_own_pause_until(0);
 std::atomic<bool> g_allow_home(false);
+//  While the board makes itself player 2 on the Switch (BoardSwap), only the
+//  swap may press on player 2's board.
+std::atomic<bool> g_swapping(false);
+thread_local bool t_swap_sender = false;
 
 //  Sends a state to the board of a seat. Any thread.
 bool send_to_board(int seat, const ProControllerState& state){
     Board& board = g_boards[seat];
     std::lock_guard<std::mutex> lg(board.lock);
+    if (seat == 0 && g_swapping.load() && !t_swap_sender){
+        board.refused++;
+        board.last_refusal = "the board makes itself player 2 on the Switch";
+        return false;
+    }
     if (!board.target){
         board.refused++;
         board.last_refusal = seat == 0 ? "no program of this console is open and no board is on the setup page" : "no board is chosen for this player";
@@ -907,6 +916,239 @@ bool has_target(int seat){
     Board& board = g_boards[seat];
     std::lock_guard<std::mutex> lg(board.lock);
     return (bool)board.target;
+}
+
+//  ---- the board becomes player 2 on the Switch
+//
+//  Without co-op the board is player 1 (the program plays it). When player 2
+//  comes, the user takes player 1 over with their own controller and the board
+//  has to be player 2 (MajorLOL, 16 December 2026). The Switch only changes the
+//  numbers in Controllers > Change Grip/Order, where the order is who presses
+//  L and R first. So the board goes there itself (HOME, the bottom row to its
+//  end, two to the left: Controllers, then Change Grip/Order), waits until the
+//  picture of the capture card changes (the user pressed L and R: player 1),
+//  presses L and R itself (player 2), A for Done, and goes back to the game.
+//  Experimental: the place of Controllers on HOME is that of the Switch 1 and 2
+//  menus of December 2026, not seen on a console yet.
+enum class SwapStage{
+    NONE, WAITING_BOARD, TO_MENU, YOUR_TURN, NO_PICTURE, BOARD_TURN, DONE, NOT_SEEN, NO_BOARD, CANCELLED
+};
+std::atomic<int> g_swap_stage((int)SwapStage::NONE);
+std::atomic<int> g_swap_countdown(0);
+std::atomic<bool> g_swap_cancel(false);
+std::atomic<bool> g_swap_done_once(false);
+std::atomic<bool> g_swap_watch(false);
+std::mutex g_swap_frame_lock;
+QVideoFrame g_swap_frame;           //  under g_swap_frame_lock
+int64_t g_swap_frame_ms = 0;        //  under g_swap_frame_lock
+std::mutex g_swap_thread_lock;
+//  (Joined when the program ends, so a swap never outlives it.)
+struct SwapThread{
+    std::thread thread;
+    ~SwapThread(){
+        g_swap_cancel.store(true);
+        if (thread.joinable()){
+            thread.join();
+        }
+    }
+};
+SwapThread g_swap_thread;           //  under g_swap_thread_lock
+
+//  How much the left half of the picture differs, 0-255 (grey, 64 x 36).
+double picture_change(const QImage& a, const QImage& b){
+    if (a.isNull() || b.isNull() || a.size() != b.size()){
+        return 0;
+    }
+    double sum = 0;
+    int count = 0;
+    for (int y = 0; y < a.height(); y++){
+        const uchar* ra = a.constScanLine(y);
+        const uchar* rb = b.constScanLine(y);
+        for (int x = 0; x < a.width() / 2; x++){
+            sum += std::abs((int)ra[x] - (int)rb[x]);
+            count++;
+        }
+    }
+    return count == 0 ? 0 : sum / count;
+}
+//  The picture changes when someone pressed: more than the screen moves by
+//  itself (its own small animations), and at least a clear change.
+bool pressed_by_picture(double change, double calm){
+    return change > std::max(8.0, calm * 3 + 3);
+}
+
+void run_board_swap(){
+    t_swap_sender = true;
+    auto stage = [](SwapStage value){ g_swap_stage.store((int)value); };
+    auto wait = [](int ms){
+        for (int waited = 0; waited < ms; waited += 20){
+            if (g_swap_cancel.load()){
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return !g_swap_cancel.load();
+    };
+    auto hold = [&](const ProControllerState& state, int ms){
+        send_to_board(0, state);
+        const bool ok = wait(ms);
+        send_to_board(0, ProControllerState());
+        return ok && wait(160);
+    };
+    auto button = [&](Button which, int ms = 100){
+        ProControllerState state;
+        state.buttons = which;
+        return hold(state, ms);
+    };
+    auto dpad = [&](DpadPosition position){
+        ProControllerState state;
+        state.dpad = position;
+        return hold(state, 90);
+    };
+    VideoFrameConverter converter(global_logger_tagged());
+    auto picture = [&](int64_t newer_than){
+        QVideoFrame frame;
+        {
+            std::lock_guard<std::mutex> lg(g_swap_frame_lock);
+            if (g_swap_frame_ms <= newer_than){
+                return QImage();
+            }
+            frame = g_swap_frame;
+        }
+        const ImageRGB32 converted = converter.convert(frame);
+        if (!converted){
+            return QImage();
+        }
+        return to_QImage_ref(converted).scaled(64, 36, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+            .convertToFormat(QImage::Format_Grayscale8);
+    };
+    auto finish = [&](SwapStage value){
+        g_swap_watch.store(false);
+        send_to_board(0, ProControllerState());
+        stage(value);
+        g_swapping.store(false);
+    };
+
+    //  The board: player 2's (of the setup page, or of the program that is open).
+    stage(SwapStage::WAITING_BOARD);
+    g_swapping.store(true);
+    bool ready = false;
+    for (int waited = 0; waited < 20000 && !ready; waited += 250){
+        ready = has_target(0) && send_to_board(0, ProControllerState());
+        if (!ready && !wait(250)){
+            finish(SwapStage::CANCELLED);
+            return;
+        }
+    }
+    if (!ready){
+        log("the board could not make itself player 2: no board answers.", COLOR_RED);
+        finish(SwapStage::NO_BOARD);
+        return;
+    }
+
+    //  HOME, the bottom row, to its end (Sleep), two to the left: Controllers;
+    //  in it the first line, Change Grip/Order.
+    log("the board makes itself player 2: to Controllers > Change Grip/Order.");
+    stage(SwapStage::TO_MENU);
+    g_swap_watch.store(true);
+    bool ok = button(BUTTON_HOME) && wait(1600) && dpad(DPAD_DOWN) && dpad(DPAD_DOWN);
+    for (int c = 0; c < 12 && ok; c++){
+        ok = dpad(DPAD_RIGHT);
+    }
+    ok = ok && dpad(DPAD_LEFT) && dpad(DPAD_LEFT) && wait(300) &&
+        button(BUTTON_A) && wait(1800) && button(BUTTON_A) && wait(2000);
+    if (!ok){
+        finish(SwapStage::CANCELLED);
+        return;
+    }
+
+    //  The user presses L and R on their own controller: the picture changes.
+    stage(SwapStage::YOUR_TURN);
+    const int64_t start = now_ms();
+    QImage first = picture(start - 1000);
+    bool seen = false;
+    if (first.isNull()){
+        //  No picture of the capture card: a count down instead.
+        stage(SwapStage::NO_PICTURE);
+        for (int left = 12; left > 0; left--){
+            g_swap_countdown.store(left);
+            if (!wait(1000)){
+                finish(SwapStage::CANCELLED);
+                return;
+            }
+        }
+        seen = true;
+    }else{
+        double calm = 0;
+        int64_t last = start;
+        //  1.5 s: how much the screen moves by itself.
+        while (now_ms() - start < 1500){
+            if (!wait(150)){
+                finish(SwapStage::CANCELLED);
+                return;
+            }
+            const QImage next = picture(last);
+            if (!next.isNull()){
+                last = now_ms();
+                calm = std::max(calm, picture_change(first, next));
+            }
+        }
+        while (!seen && now_ms() - start < 45000){
+            g_swap_countdown.store((int)((45000 - (now_ms() - start)) / 1000));
+            if (!wait(150)){
+                finish(SwapStage::CANCELLED);
+                return;
+            }
+            const QImage next = picture(last);
+            if (next.isNull()){
+                continue;
+            }
+            last = now_ms();
+            seen = pressed_by_picture(picture_change(first, next), calm);
+        }
+    }
+    g_swap_watch.store(false);
+
+    //  The board: L and R (the next player, 2), A for Done, back to the game.
+    stage(SwapStage::BOARD_TURN);
+    ProControllerState lr;
+    lr.buttons = (Button)(BUTTON_L | BUTTON_R);
+    ok = wait(seen ? 1000 : 0) && hold(lr, 250) && wait(1500) &&
+        button(BUTTON_A) && wait(1600) && button(BUTTON_HOME) && wait(1600) && button(BUTTON_HOME) && wait(800);
+    if (!ok){
+        finish(SwapStage::CANCELLED);
+        return;
+    }
+    log(seen
+        ? "the board pressed L and R after player 1: it is player 2 on the Switch."
+        : "no press of player 1 was seen in 45 s: the board pressed L and R, and is player 1 again.",
+        seen ? COLOR_DARKGREEN : COLOR_ORANGE
+    );
+    g_swap_done_once.store(seen);
+    finish(seen ? SwapStage::DONE : SwapStage::NOT_SEEN);
+}
+
+//  Starts the swap, once at a time; not while a program runs on the board.
+bool start_board_swap(){
+    if (g_swapping.load() || g_busy.load()){
+        return false;
+    }
+    std::lock_guard<std::mutex> lg(g_swap_thread_lock);
+    if (g_swap_thread.thread.joinable()){
+        g_swap_thread.thread.join();
+    }
+    g_swap_cancel.store(false);
+    g_swapping.store(true);
+    g_swap_thread.thread = std::thread(run_board_swap);
+    return true;
+}
+void stop_board_swap(){
+    g_swap_cancel.store(true);
+    std::lock_guard<std::mutex> lg(g_swap_thread_lock);
+    if (g_swap_thread.thread.joinable()){
+        g_swap_thread.thread.join();
+    }
+    g_swapping.store(false);
 }
 
 //  What a player holds, and what was sent of it: a change goes at once, a held
@@ -1632,6 +1874,15 @@ VideoSender& video_sender(){
 
 void offer(const QVideoFrame& frame){
     video_sender().offer(frame);
+    //  The swap of the board to player 2 looks at the picture, 6 times a second.
+    if (g_swap_watch.load()){
+        const int64_t now = now_ms();
+        std::lock_guard<std::mutex> lg(g_swap_frame_lock);
+        if (now - g_swap_frame_ms >= 150){
+            g_swap_frame = frame;
+            g_swap_frame_ms = now;
+        }
+    }
 }
 
 
@@ -2579,6 +2830,7 @@ std::vector<int> coop_lights(){
     return out;
 }
 void stop_all(){
+    stop_board_swap();
     stop_chat_turns();
     QPointer<Service>& instance = service_pointer();
     if (!instance.isNull()){
@@ -2719,10 +2971,39 @@ Lamp seat_summary(int seat, bool added, bool board_ok, bool player_ok){
     }
     return {Light::GREY, tr_ui("Player %1: not active yet").arg(seat + 2)};
 }
-//  Player 1: the user, with their own controller in the console. The program
-//  cannot see it (it is not on this computer), so it is always shown.
-Lamp you_summary(){
-    return {Light::ORANGE, tr_ui("Player 1: you, with your own controller in the console")};
+//  Player 1: without co-op the board (the program plays it), blue; with co-op
+//  the user takes player 1 over with their own controller, orange, and the
+//  board becomes player 2 (MajorLOL, 16 December 2026). The program cannot see
+//  that controller (it is not on this computer).
+Lamp you_summary(bool coop){
+    return coop
+        ? Lamp{Light::ORANGE, tr_ui("Player 1: you, with your own controller in the console")}
+        : Lamp{Light::BLUE, tr_ui("Player 1: the board (the program plays it)")};
+}
+//  What the swap of the board to player 2 does now (empty: nothing yet).
+QString swap_text(SwapStage stage, int seconds){
+    switch (stage){
+    case SwapStage::WAITING_BOARD:
+        return tr_ui("The board makes itself player 2: waiting until the board answers.");
+    case SwapStage::TO_MENU:
+        return tr_ui("The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.");
+    case SwapStage::YOUR_TURN:
+        return tr_ui("Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.").arg(seconds);
+    case SwapStage::NO_PICTURE:
+        return tr_ui("Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).").arg(seconds);
+    case SwapStage::BOARD_TURN:
+        return tr_ui("The board presses L and R (player 2), then A for Done, and goes back to the game.");
+    case SwapStage::DONE:
+        return tr_ui("Done: you are player 1, the board is player 2.");
+    case SwapStage::NOT_SEEN:
+        return tr_ui("No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.");
+    case SwapStage::NO_BOARD:
+        return tr_ui("The board did not answer: it stays player 1. Is it on the setup page?");
+    case SwapStage::CANCELLED:
+        return tr_ui("Stopped: the board may still be in the menu of the Switch.");
+    default:
+        return QString();
+    }
 }
 QString summary_text(int active, int added){
     return active == added
@@ -2800,11 +3081,7 @@ QWidget* make_remote_play_panel(QWidget* parent){
     summary_box->addWidget(summary_title);
     QHBoxLayout* summary_line = new QHBoxLayout();
     std::shared_ptr<std::vector<LampView>> summary = std::make_shared<std::vector<LampView>>();
-    {
-        LampView you = make_lamp(summary_line);
-        you.dot->setStyleSheet(QString("color: %1; font-size: 16px;").arg(light_color(you_summary().light)));
-        you.text->setText(you_summary().text);
-    }
+    LampView you = make_lamp(summary_line);
     for (int seat = 0; seat < SEATS; seat++){
         summary->push_back(make_lamp(summary_line));
     }
@@ -2903,19 +3180,32 @@ QWidget* make_remote_play_panel(QWidget* parent){
 
         //  The number on the Switch: the board presses L and R in Change Grip/Order.
         QHBoxLayout* order_line = new QHBoxLayout();
-        card.order = new QPushButton(tr_ui("Press L and R on this board"), card.frame);
+        //  Player 2: the board does it all itself (BoardSwap).
+        card.order = new QPushButton(seat == 0 ? tr_ui("Make the board player 2") : tr_ui("Press L and R on this board"), card.frame);
         card.order->setObjectName("ppSecondary");
         order_line->addWidget(card.order);
-        card.order_note = text("ppCardText", tr_ui(
-            "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R "
-            "on your own controller first (Joy-Cons: on both), then this button, then A on your own controller."
-        ).arg(seat + 2));
+        card.order_note = text("ppCardText", seat == 0
+            ? tr_ui(
+                "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes "
+                "to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), "
+                "then the board presses L and R (player 2) and goes back to the game. Experimental."
+            )
+            : tr_ui(
+                "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R "
+                "on your own controller first (Joy-Cons: on both), then this button, then A on your own controller."
+            ).arg(seat + 2));
         order_line->addWidget(card.order_note, 1);
         box->addLayout(order_line);
         layout->addWidget(card.frame);
 
         QLabel* order_note = card.order_note;
         QObject::connect(card.order, &QPushButton::clicked, page, [seat, order_note]{
+            if (seat == 0){
+                if (!start_board_swap()){
+                    order_note->setText(tr_ui("A program runs on the console: player 2 waits until it stops."));
+                }
+                return;
+            }
             if (press_order_buttons(seat)){
                 log("the board of player " + std::to_string(seat + 2) + " pressed L and R (Change Grip/Order).");
                 order_note->setText(tr_ui(
@@ -2934,6 +3224,10 @@ QWidget* make_remote_play_panel(QWidget* parent){
         QObject::connect(card.invite, &QPushButton::clicked, page, [seat]{
             service().use_seat(seat);
             service().start(seat);
+            //  Player 2 comes: the board makes itself player 2 (once).
+            if (seat == 0 && !g_swap_done_once.load()){
+                start_board_swap();
+            }
         });
         QObject::connect(card.stop, &QPushButton::clicked, page, [seat]{ service().stop_seat(seat); });
         QObject::connect(card.copy, &QPushButton::clicked, page, [seat]{
@@ -2963,6 +3257,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
                 service().use_seat(seat);
             }
             service().set_seat_pad(seat, key);
+            if (seat == 0 && !key.empty() && !g_swap_done_once.load()){
+                start_board_swap();
+            }
         });
         cards->push_back(card);
     }
@@ -3156,6 +3453,14 @@ QWidget* make_remote_play_panel(QWidget* parent){
             card.state->setVisible(!line.isEmpty());
         }
         summary_title->setText(summary_text(active, shown));
+        {
+            const bool coop = s.seat_open(0) || s.peer_connected(0) || !local_pad(0).empty();
+            show_lamp(you, you_summary(coop));
+            const QString swap = swap_text((SwapStage)g_swap_stage.load(), g_swap_countdown.load());
+            if (!swap.isEmpty() && (*cards)[0].order_note->text() != swap){
+                (*cards)[0].order_note->setText(swap);
+            }
+        }
         if (phase == Service::Phase::PLAYING){
             QString line = tr_ui("Pictures sent: %1.").arg(s.pictures());
             if (!video_sender().how().empty()){
@@ -3195,7 +3500,7 @@ int run_remote_play_self_check(QString& log_text){
             board_lamp(0, true, true, true, "COM4", "").text.contains("COM4"),
             "controllers: player 2's board is green with a program's board, else the setup page's board on its port");
         check(seat_summary(0, true, true, true).light == Light::BLUE && seat_summary(1, true, true, false).light == Light::GREY &&
-            you_summary().light == Light::ORANGE &&
+            you_summary(true).light == Light::ORANGE && you_summary(false).light == Light::BLUE &&
             seat_summary(2, false, false, false).light == Light::GREY && seat_summary(2, false, false, false).text.contains("4") &&
             summary_text(2, 2).contains("2") && !summary_text(2, 2).contains("3") &&
             summary_text(2, 2) != tr_ui("%1 of %2 co-op controllers in use are active").arg(2).arg(2) &&
@@ -3429,6 +3734,73 @@ int run_remote_play_self_check(QString& log_text){
         applier().reset();
         clear_target();
         check(!press_order_buttons(2), "the order on the Switch: without a board, L and R are not pressed");
+    }
+    //  The board makes itself player 2: a press of the user is seen in the
+    //  picture, the screen's own small movements are not; only the swap
+    //  presses on player 2's board meanwhile.
+    {
+        QImage calm(64, 36, QImage::Format_Grayscale8);
+        calm.fill(40);
+        QImage moved = calm.copy();
+        for (int y = 30; y < 36; y++){
+            for (int x = 0; x < 64; x++){
+                moved.setPixel(x, y, qRgb(46, 46, 46));
+            }
+        }
+        QImage pressed = calm.copy();
+        for (int y = 6; y < 30; y++){
+            for (int x = 2; x < 30; x++){
+                pressed.setPixel(x, y, qRgb(220, 220, 220));
+            }
+        }
+        const double noise = picture_change(calm, moved);
+        check(!pressed_by_picture(noise, noise) && pressed_by_picture(picture_change(calm, pressed), noise),
+            "player 2 swap: a press shows in the picture, the screen's own movement does not");
+        check(!swap_text(SwapStage::YOUR_TURN, 30).isEmpty() && swap_text(SwapStage::NONE, 0).isEmpty(),
+            "player 2 swap: each step says what happens");
+        std::atomic<int> reached{0};
+        set_target([&](const ControllerInputState&){ reached++; return std::string(); });
+        g_swapping.store(true);
+        ProControllerState a;
+        a.buttons = BUTTON_A;
+        const bool friend_pressed = send_to_board(0, a);
+        t_swap_sender = true;
+        const bool swap_pressed = send_to_board(0, a);
+        t_swap_sender = false;
+        g_swapping.store(false);
+        clear_target();
+        check(!friend_pressed && swap_pressed && reached.load() == 1,
+            "player 2 swap: meanwhile only the swap presses on player 2's board");
+    }
+    //  (By hand: AIPLAYSALL_SWAP_TEST=1 runs the whole swap on a board that
+    //  only writes down what it gets, without a picture: about 25 s.)
+    if (qEnvironmentVariableIsSet("AIPLAYSALL_SWAP_TEST")){
+        std::mutex got_lock;
+        std::vector<std::string> presses;
+        set_target([&](const ControllerInputState& input){
+            const ProControllerState& state = static_cast<const GamepadInputState&>(input).controller_state;
+            std::lock_guard<std::mutex> lg(got_lock);
+            if (!state.is_neutral()){
+                std::string line = state.buttons == BUTTON_HOME ? "HOME" : state.buttons == BUTTON_A ? "A"
+                    : state.buttons == (Button)(BUTTON_L | BUTTON_R) ? "L+R"
+                    : state.dpad == DPAD_DOWN ? "down" : state.dpad == DPAD_RIGHT ? "right" : state.dpad == DPAD_LEFT ? "left" : "?";
+                if (presses.empty() || presses.back() != line || line == "right" || line == "down" || line == "left" || line == "A" || line == "HOME"){
+                    presses.push_back(line);
+                }
+            }
+            return std::string();
+        });
+        start_board_swap();
+        while (g_swapping.load()){
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        clear_target();
+        std::string all;
+        for (const std::string& press : presses){
+            all += press + " ";
+        }
+        log_text += "  swap presses: " + QString::fromStdString(all) + "\n";
+        check((SwapStage)g_swap_stage.load() == SwapStage::DONE, "player 2 swap: the whole way, without a picture");
     }
     //  Players 3 and 4: each seat reaches its own board only, and a program
     //  that runs on player 2's board does not stop them.

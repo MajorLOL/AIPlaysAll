@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll : la carte devient d'elle-même le joueur 2 sur la Switch (coop), dans cette langue.",
+ "The board makes itself player 2: waiting until the board answers.": "La carte devient le joueur 2 : attente de la réponse de la carte.",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "La carte devient le joueur 2 : elle va dans Manettes > Changer la prise/l'ordre. N'appuie pas encore.",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "Appuie maintenant sur L et R de ta propre manette (Joy-Con : sur les deux) : tu deviens le joueur 1. Encore %1 s.",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "Appuie maintenant sur L et R de ta propre manette (Joy-Con : sur les deux) : la carte appuie dans %1 s (pas d'image de la carte d'acquisition).",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "La carte appuie sur L et R (joueur 2), puis sur A pour Terminé, et revient au jeu.",
+ "Done: you are player 1, the board is player 2.": "Terminé : tu es le joueur 1, la carte est le joueur 2.",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "Aucun appui de ta part n'a été vu : la carte est de nouveau le joueur 1. Appuie sur « Faire de la carte le joueur 2 » pour réessayer.",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "La carte n'a pas répondu : elle reste le joueur 1. Est-elle sur la page de configuration ?",
+ "Stopped: the board may still be in the menu of the Switch.": "Arrêté : la carte est peut-être encore dans le menu de la Switch.",
+ "Make the board player 2": "Faire de la carte le joueur 2",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "Sans coop, la carte est le joueur 1. Quand tu invites le joueur 2 ou choisis sa manette, la carte va d'elle-même dans Manettes > Changer la prise/l'ordre : tu appuies sur L et R de ta propre manette (tu es le joueur 1), puis la carte appuie sur L et R (joueur 2) et revient au jeu. Expérimental."
+}
