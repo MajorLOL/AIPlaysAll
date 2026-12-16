@@ -19,6 +19,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -753,6 +754,102 @@ inline std::string story_leg_moves(const StoryScript& script, const StoryLeg& le
     }
     return out.empty() ? "no moves" : out;
 }
+//  How Claude does itself what the program did on the way (MajorLOL, 16
+//  December 2026: "do this with all the other actions too, make sure Claude
+//  knows everything about the game"). First a cut tree: it grows back as
+//  soon as the player leaves the map, and Claude stood in front of one and
+//  did nothing (Fuchsia City to the Safari Zone). The same holds for a
+//  smashed rock and a pushed boulder; and Surf, Waterfall, a dark cave, an
+//  ESCAPE ROPE, Fly or an elevator change the way back as well.
+//  "legs" and "then" as in story_where_for_claude(): the walks back from
+//  here, and what the program did after each.
+inline std::string story_way_notes(
+    const StoryScript& script, const std::vector<int32_t>& legs, const std::vector<std::string>& then
+){
+    auto any_then = [&](std::initializer_list<const char*> words){
+        for (const std::string& text : then){
+            for (const char* word : words){
+                if (text.find(word) != std::string::npos){
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    bool surf = false;
+    bool dark = false;
+    bool carried = false;
+    for (int32_t index : legs){
+        const StoryLeg& leg = script.leg(index);
+        dark = dark || leg.dark || leg.dest_dark;
+        const StoryRun* runs = script.leg_runs(leg);
+        for (uint16_t r = 0; r < leg.run_count; r++){
+            surf = surf || runs[r].kind == RunKind::SURF || runs[r].kind == RunKind::SURF_CHECKED ||
+                runs[r].kind == RunKind::SURF_BUMP;
+            carried = carried || runs[r].kind == RunKind::SPIN;
+        }
+    }
+    std::string out;
+    if (any_then({"Cut tree"})){
+        out +=
+            "Small trees: where the program cut one (\"Cut tree\" above), it grows back as soon as you leave "
+            "that map (through a door, into a building). A tree in your way is no wall: stand right in front "
+            "of it, face it, press A, and answer YES to \"use CUT?\" (A again); it is gone then. Your party "
+            "knows CUT, and this is allowed. Coming back, cut it again the same way.\n";
+    }
+    if (any_then({"Rock Smash"})){
+        out +=
+            "Cracked rocks: where the program smashed one (\"Rock Smash\" above), it is whole again once you "
+            "leave that map. Face it, press A, answer YES to \"use ROCK SMASH?\"; a wild Pokemon may jump out "
+            "(fight it or run). Your party knows ROCK SMASH, and this is allowed.\n";
+    }
+    if (any_then({"Use Strength", "Push boulder"})){
+        out +=
+            "Boulders: the program pushed some (\"Use Strength\", \"Push boulder ...\" above). Once you leave "
+            "that map they are back where they started, and may stand in your way. Face one, press A, answer "
+            "YES to \"use STRENGTH?\"; then each walk into it pushes it one tile, until you leave the map. A "
+            "boulder pushed against a wall or into a corner stays stuck until you leave the map and come back.\n";
+    }
+    if (surf){
+        out +=
+            "Water: the program surfed here (\"surf\" moves above). To get onto the water, face it from the "
+            "shore, press A and answer YES to \"want to SURF?\"; walk on the water like on land, wild Pokemon "
+            "come there too; walking onto land gets you off. Your party knows SURF, and this is allowed.\n";
+    }
+    if (any_then({"Waterfall"})){
+        out +=
+            "Waterfall: surfing, face it from below, press A and answer YES to \"use WATERFALL?\" to climb it. "
+            "Down a waterfall cannot be climbed: going back, surf down it the way the current goes.\n";
+    }
+    if (dark){
+        out +=
+            "Dark cave: part of this way is dark (no FLASH used), so the picture shows only a small circle "
+            "around the player. Trust the moves above over the picture, and count your steps.\n";
+    }
+    if (carried){
+        out +=
+            "Spinning arrow tiles (\"carried\" above) move the player by themselves until a stop tile; the "
+            "same tile cannot be walked back against its arrow: find another arrow that leads back.\n";
+    }
+    if (any_then({"EscapeRope"})){
+        out +=
+            "The program used an ESCAPE ROPE (\"..._EscapeRope\" above): it took the player out of the cave or "
+            "building to the entrance it came in by, at once. The walks before and after it do not join up: "
+            "walking back, you will not find that way. Using one from the BAG yourself is allowed.\n";
+    }
+    if (any_then({"_Fly"})){
+        out +=
+            "The program flew (\"..._Fly\" above): the walks before and after a flight do not join up. FLY "
+            "is allowed for you too, outdoors: START, POKeMON, the Pokemon that knows FLY, FLY, then the town; "
+            "you land in front of its Pokemon Center.\n";
+    }
+    if (any_then({"Elevator"})){
+        out +=
+            "Elevator: inside, face the panel by the wall, press A and pick the floor; it moves when the menu "
+            "closes, and the door is where you came in.\n";
+    }
+    return out;
+}
 inline std::string story_where_for_claude(
     const StoryScript& script, const StorySegment& segment, size_t index
 ){
@@ -778,7 +875,6 @@ inline std::string story_where_for_claude(
     std::vector<std::string> then;
     std::string between;
     bool center = false;
-    bool cut = false;
     for (size_t g = here; g-- > 0 && legs.size() < 15;){
         const StoryStep& step = script.steps[g];
         if (step.type == StepType::HEAL){
@@ -819,21 +915,8 @@ inline std::string story_where_for_claude(
         const StoryLeg& leg = script.leg(legs[k]);
         out += "- from " + script.leg_start(leg) + ": " + story_leg_moves(script, leg) +
             (then[k].empty() ? "" : " (then the program: " + then[k] + ")") + "\n";
-        if (then[k].find("Cut tree") != std::string::npos){
-            cut = true;
-        }
     }
-    //  A tree the program cut grows back as soon as the player leaves the
-    //  map: a detour to a Pokemon Center finds it in the way, there and
-    //  back. Claude stood in front of one and did nothing (MajorLOL, 16
-    //  December 2026, Fuchsia City to the Safari Zone).
-    if (cut){
-        out +=
-            "Small trees: where the program cut one (\"Cut tree\" above), it grows back as soon as you leave "
-            "that map (through a door, into a building). A tree in your way is no wall: stand right in front "
-            "of it, face it, press A, and answer YES to \"use CUT?\" (A again); it is gone then. Your party "
-            "knows CUT, and this is allowed. Coming back, cut it again the same way.\n";
-    }
+    out += story_way_notes(script, legs, then);
     return out;
 }
 

@@ -55,6 +55,10 @@ std::string claude_plays_instructions(
     const ClaudeRules& rules = ClaudeRules::all(),
     Language language = Language::English
 );
+//  What Claude is told about the game itself (part of the instructions
+//  above): the moves to get past things, the menus, what comes back when
+//  the player leaves a map, the towns and routes of Kanto.
+std::string frlg_game_knowledge();
 
 
 //  A deviation of a Twitch stream (AIPlaysAll_TwitchStream.h), from a program
