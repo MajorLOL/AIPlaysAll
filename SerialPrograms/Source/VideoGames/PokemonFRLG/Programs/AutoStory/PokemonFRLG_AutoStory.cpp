@@ -2157,6 +2157,18 @@ void AutoStory::run_segment(
                 i += skip;
                 break;
             }
+            if (by_exp && rt.places.place_out(story_exp_rounds_place())){
+                //  A round was lost in this run (or failed twice in a row):
+                //  the team cannot win the League as it is now. The rounds
+                //  are left for a run with a stronger team.
+                env.log(
+                    label + ": the rounds of the Elite Four for experience are left out for this run (a round "
+                    "was lost, see above). The next " + std::to_string(skip) + " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += skip;
+                break;
+            }
             if (friendship){
                 load_friend_file(env, rt, label);
             }
@@ -4451,6 +4463,84 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         ? std::to_string(were_down) + " of the " + std::to_string(fighters) +
                             " of the team were down when the battle began"
                         : "lost " + std::to_string(legendary_misses) + " times from the same save";
+                    //  A round of the Elite Four for experience is not worth
+                    //  hours: given up at the first loss that stands. After
+                    //  the Sevii Islands the Elite Four fight with their
+                    //  rematch teams, some 12 levels higher than in the
+                    //  story (BRUNO: two STEELIX at 65 and 66, MACHAMP at
+                    //  68). 17 December 2026: 17 rounds lost in a row, 4 h
+                    //  55 min, then the run stopped ("The League was lost 7
+                    //  times") with the rest of the POKeDEX collection not
+                    //  done. Now: the loss has put the player in front of
+                    //  the Indigo Plateau's nurse, the team healed; on with
+                    //  the round's last part from there (the walk to the
+                    //  PC, the one that rode along back into its box, out,
+                    //  the save), and no more rounds in this run.
+                    size_t give_up = (size_t)-1;
+                    if (exp_segment(id)){
+                        size_t last_battle = 0;
+                        for (size_t k = 0; k < segment.step_count; k++){
+                            if (script.step(segment, k).type == StepType::BATTLE){
+                                last_battle = k;
+                            }
+                        }
+                        for (size_t k = last_battle; k + 1 < segment.step_count; k++){
+                            if (script.step(segment, k).type == StepType::HEAL){
+                                give_up = k + 1;
+                            }
+                        }
+                        //  (A story from before the round went to the nurse
+                        //  on its way back: no walk from her to the PC.)
+                        if (give_up != (size_t)-1 && script.step(segment, give_up).type != StepType::WALK){
+                            give_up = (size_t)-1;
+                        }
+                    }
+                    if (give_up != (size_t)-1){
+                        rt.places.leave_out(story_exp_rounds_place());
+                        env.log(
+                            "Lost in " + segment_name(segment) + " (" + why + "). The team cannot win the League "
+                            "as it is now (after the Sevii Islands the Elite Four fight with teams some 12 levels "
+                            "higher). This round is given up: the one that rode along goes back into its box, "
+                            "and the other rounds for experience are left out for this run. On from " +
+                            std::string(segment.id) + " step " + std::to_string(give_up + 1) + ".",
+                            COLOR_RED
+                        );
+                        rt.facing = DPAD_UP;
+                        rt.arrived_by_warp = false;
+                        rt.lead_fainted = false;
+                        rt.battle.team.clear();
+                        rt.battle.lead_type1 = rt.lead_type1;
+                        rt.battle.lead_type2 = rt.lead_type2;
+                        rt.battle.share_position = 0;
+                        rt.memory.member_moves_known = false;
+                        rt.memory.pp_restored();
+                        rt.memory.no_heal_items = false;
+                        for (double& hp : rt.memory.team_hp){
+                            hp = -1;
+                        }
+                        bool saved = false;
+                        try{
+                            story_back_to_overworld(rt, "after the loss in " + id);
+                            story_save_and_note(rt, give_up, rt.has_dex);
+                            saved = true;
+                        }catch (OperationFailedException&){
+                            env.log(
+                                "Saving at the Indigo Plateau did not work: the round is not given up this time.",
+                                COLOR_RED
+                            );
+                        }
+                        if (saved){
+                            current_step = give_up;
+                            resume_segment = current_segment;
+                            resume_step = give_up;
+                            failures = 0;
+                            legendary_misses = 0;
+                            league_again_losses = 0;
+                            failed_segment = (size_t)-1;
+                            failed_step = (size_t)-1;
+                            continue;
+                        }
+                    }
                     env.log(
                         "Lost in " + segment_name(segment) + " (" + why + "). The save in front of it is not "
                         "loaded again: the loss stands. The game took some of the money, healed the team at the "

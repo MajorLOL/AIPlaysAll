@@ -78,6 +78,15 @@ static Json exp_segment(const std::string& seg_id){
     ) + oak_rating("Oak: the Elite Four for experience") + L(
         save(),
         fly("HEAL_LOCATION_INDIGO_PLATEAU", seg_id + "_FlyBack", true),
+        //  To the nurse first, then the PC: a round the team cannot win is
+        //  given up from where a loss puts the player (in front of the
+        //  nurse): the program goes on with the walk to the PC, the one
+        //  that rode along goes back into its box. After the Sevii Islands
+        //  (FLAG_SYS_CAN_LINK_WITH_RS) the Elite Four fight with their
+        //  rematch teams, some 12 levels higher (TRAINER_ELITE_FOUR_BRUNO_2:
+        //  two STEELIX at 65 and 66, MACHAMP at 68): 17 rounds lost in a
+        //  row on 17 December 2026, the run stopped.
+        heal(PC("INDIGO"), seg_id + "_BackToNurse"),
         to_the_indigo_pc(seg_id + "_BackToThePC")
     );
     Json steps = L(

@@ -290,6 +290,11 @@ struct StoryPlaceFailures{
         }
         return true;
     }
+    //  Left out for the rest of the run at once, without failures to count
+    //  (a round of the Elite Four for experience that the team lost).
+    void leave_out(const std::string& place){
+        left_out.insert(place);
+    }
     //  A trip to "place" ended well.
     void went_well(const std::string& place){
         in_a_row.erase(place);
