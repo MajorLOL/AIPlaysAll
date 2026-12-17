@@ -2539,14 +2539,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_01_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_01_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Viridian City (26, 27), facing down
 
 ![C20_EXP_01_ELITE_FOUR step 1](images/ViridianCity_26_27_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_01_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_01_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2587,14 +2588,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_02_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_02_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_02_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_02_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_02_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2635,14 +2637,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_03_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_03_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_03_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_03_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_03_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2683,14 +2686,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_04_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_04_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_04_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_04_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_04_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2731,14 +2735,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_05_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_05_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_05_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_05_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_05_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2779,14 +2784,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_06_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_06_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_06_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_06_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_06_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2827,14 +2833,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_07_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_07_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_07_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_07_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_07_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2875,14 +2882,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_08_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_08_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_08_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_08_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_08_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2923,14 +2931,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_09_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_09_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_09_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_09_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_09_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -2971,14 +2980,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_10_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_10_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_10_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_10_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_10_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3361,14 +3371,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_11_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_11_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_11_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_11_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_11_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3409,14 +3420,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_12_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_12_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_12_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_12_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_12_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3457,14 +3469,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_13_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_13_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_13_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_13_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_13_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3505,14 +3518,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_14_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_14_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_14_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_14_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_14_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3553,14 +3567,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_15_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_15_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_15_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_15_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_15_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3601,14 +3616,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_16_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_16_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_16_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_16_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_16_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3649,14 +3665,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_17_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_17_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_17_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_17_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_17_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3697,14 +3714,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_18_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_18_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_18_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_18_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_18_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3745,14 +3763,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_19_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_19_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_19_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_19_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_19_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3793,14 +3812,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_20_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_20_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_20_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_20_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_20_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3841,14 +3861,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_21_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_21_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_21_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_21_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_21_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -3889,14 +3910,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_22_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_22_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_22_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_22_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_22_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4622,14 +4644,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_23_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_23_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_23_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_23_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_23_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4670,14 +4693,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_24_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_24_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_24_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_24_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_24_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4718,14 +4742,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_25_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_25_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_25_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_25_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_25_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4766,14 +4791,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_26_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_26_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_26_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_26_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_26_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4814,14 +4840,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_27_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_27_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_27_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_27_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_27_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
@@ -4862,14 +4889,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | **38** | Pokemon League Agathas Room | (6, 6) | up | After a save | WALK: ToLance |
 | **46** | Pokemon League Lances Room | (6, 9) | up | After a save | WALK: ToChampion |
 | **52** | Pallet Town | (6, 8) | down | After a save | FLY: C20_EXP_28_ELITE_FOUR_FlyBack_Fly |
+| **56** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After healing (with "Save after healing" on) | WALK: C20_EXP_28_ELITE_FOUR_BackToThePC |
 
 **Step 1:** Indigo Plateau Exterior (11, 7), facing down
 
 ![C20_EXP_28_ELITE_FOUR step 1](images/IndigoPlateau_Exterior_11_7_down.png)
 
-**Step 8:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+**Step 8, 56:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
 
-![C20_EXP_28_ELITE_FOUR step 8](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
+![C20_EXP_28_ELITE_FOUR step 8, 56](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 **Step 13, 14:** Indigo Plateau Pokemon Center 1F (0, 9), facing up
 
