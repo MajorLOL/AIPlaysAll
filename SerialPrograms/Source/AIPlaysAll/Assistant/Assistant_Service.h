@@ -111,7 +111,24 @@ public:
     Agent& agent(){ return *m_agent; }
     const ToolSet& tools() const{ return m_tools; }
 
-    bool has_api_key() const{ return m_secrets->has(Secret::CLAUDE_API_KEY); }
+    //  There is something to talk to: a Claude API key, or a local model
+    //  that is switched on and set up.
+    bool has_api_key() const{ return uses_local_model() || m_secrets->has(Secret::CLAUDE_API_KEY); }
+
+    //  A local model is switched on and set up (an address and a model):
+    //  everything goes to it instead of Claude (Assistant_Claude.h).
+    bool uses_local_model() const;
+    //  It as the client uses it.
+    LocalModel local_model() const;
+    //  The models of the local model's server, once refresh_models() asked
+    //  it (their names).
+    const std::vector<ModelChoice>& local_models() const{ return m_local_models; }
+    //  Tries the local model as the settings have it: whether its server
+    //  answers and has the model, whether the model calls a tool, and
+    //  whether it sees a picture. "report": a few lines for the user; "ok":
+    //  it can do all AIPlaysAll asks of it. A few short requests: free, but
+    //  a big model may take a minute.
+    void test_local_model(std::function<void(const QString& report, bool ok)> done);
 
     //  What Claude cost per day, kept across runs; the limits of the
     //  settings hold for every request of the program (Assistant_Budget.h).
@@ -135,7 +152,8 @@ public:
 
     //  The models to choose from: the known ones, or the API's own list
     //  once refresh_models() got it. An empty error: it worked (also the
-    //  test of the key).
+    //  test of the key). With a local model, refresh_models() asks its
+    //  server instead, for local_models().
     const std::vector<ModelChoice>& models() const{ return m_models; }
     void refresh_models(std::function<void(const QString& error)> done);
 
@@ -162,6 +180,7 @@ private:
     ToolSet m_tools;
     std::unique_ptr<Agent> m_agent;
     std::vector<ModelChoice> m_models;
+    std::vector<ModelChoice> m_local_models;
     //  After the client: it goes first.
     std::unique_ptr<Watcher> m_watcher;
     std::map<const void*, std::function<void()>> m_at_end;

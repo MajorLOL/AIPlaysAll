@@ -46,6 +46,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll/Assistant/Assistant_Claude.h"
 
 class QApplication;
 class QWidget;
@@ -110,6 +111,9 @@ struct CheckupInputs{
     QString claude_key;
     bool claude_key_unreadable = false;
     QString claude_workspace;
+    //  A local model instead of Claude (Assistant_Claude.h, LocalModel):
+    //  switched on and set up. Not active: Claude.
+    Assistant::LocalModel local_model;
     QString mobile_host;
     int mobile_port = 0;
     QString mobile_token;

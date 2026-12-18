@@ -49,8 +49,11 @@ enum class Secret{
     //  The key of the picture of the phone for OBS: no longer used since
     //  13 December 2026 (the phone's page for OBS is gone); kept likewise.
     PHONE_FEED_KEY,
+    //  The key of a local model's server (Assistant_Claude.h, LocalModel),
+    //  only if that server asks for one: in the file of the Claude API key.
+    LOCAL_MODEL_KEY,
 };
-constexpr int SECRET_COUNT = 9;
+constexpr int SECRET_COUNT = 10;
 
 class SecretStore{
 public:
@@ -146,6 +149,13 @@ struct Settings{
     //  with each request then. Empty: none is named, as a key of one
     //  workspace needs it.
     QString api_workspace_id;
+
+    //  A model of the user's own instead of Claude (Assistant_Claude.h,
+    //  LocalModel): on, the address of its server and the model's name
+    //  there. Off (the default): Claude.
+    bool use_local_model = false;
+    QString local_url = "http://localhost:11434";
+    QString local_model;
 
     //  Where the program's source is, and the branch a change is made for.
     QString repository_owner;

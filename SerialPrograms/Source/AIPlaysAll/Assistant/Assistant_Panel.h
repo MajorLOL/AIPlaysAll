@@ -124,6 +124,10 @@ private:
     void save_key();
     void test_key();
     void refresh_workspace_note();
+    //  The part of the settings for a local model, as the settings have it.
+    void refresh_local_model();
+    //  Takes what is in the fields of the local model into the settings.
+    void save_local_model();
 
 private:
     Service& m_service;
@@ -163,6 +167,16 @@ private:
     //  How to connect.
     QLineEdit* m_key_field = nullptr;
     QLabel* m_key_error = nullptr;
+
+    //  The settings: where the AI runs (Claude, or a local model).
+    QComboBox* m_source = nullptr;
+    QWidget* m_local_box = nullptr;
+    QComboBox* m_local_server = nullptr;
+    QLineEdit* m_local_url = nullptr;
+    QComboBox* m_local_model = nullptr;
+    QLineEdit* m_local_key = nullptr;
+    QLabel* m_local_key_state = nullptr;
+    QLabel* m_local_result = nullptr;
 
     //  The settings.
     QLabel* m_key_state = nullptr;
