@@ -594,6 +594,52 @@ void release_board_port(const std::string& port){
     CardClaim::release(board_port_key(board_port_name(QString::fromStdString(port))), true);
 }
 
+QString own_board_port(){
+    const QStringList open = CardClaim::held_board_ports();
+    return open.isEmpty() ? kept_board_port() : open.front();
+}
+
+PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& installations){
+    PortUser user;
+    const QString name = board_port_name(port);
+    if (name.isEmpty()){
+        return user;
+    }
+    const CardClaim::Holder holder = CardClaim::other_holder(board_port_key(name));
+    if (holder.held){
+        user.open = true;
+        user.text = tr_ui("In use in %1").arg(CardClaim::installation_text(holder));
+        return user;
+    }
+    if (CardClaim::held_board_ports().contains(name, Qt::CaseInsensitive)){
+        user.open = true;
+        user.here = true;
+        user.text = tr_ui("This installation");
+        return user;
+    }
+    if (kept_board_port().compare(name, Qt::CaseInsensitive) == 0){
+        user.here = true;
+        user.text = tr_ui("This installation");
+        return user;
+    }
+    const QString me = QString::fromStdString(current_instance());
+    for (const InstanceInfo& info : installations){
+        if (info.id == me || info.board_port.compare(name, Qt::CaseInsensitive) != 0){
+            continue;
+        }
+        CardClaim::Holder other;
+        other.held = true;
+        other.installation = info.id;
+        other.name = info.name;
+        user.open = info.board_open;
+        user.text = info.board_open
+            ? tr_ui("In use in %1").arg(CardClaim::installation_text(other))
+            : tr_ui("Used last by %1").arg(CardClaim::installation_text(other));
+        return user;
+    }
+    return user;
+}
+
 QString setup_board_port(){
     if (setup_choices_off()){
         return QString();

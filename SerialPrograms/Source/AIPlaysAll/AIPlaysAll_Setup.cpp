@@ -2914,6 +2914,10 @@ struct DropItem{
     QString text;
     QString chip;
     ChipKind chip_kind = ChipKind::RING;
+    //  A second chip, left of it, in words already translated (the port list:
+    //  which installation uses the port).
+    QString use;
+    ChipKind use_kind = ChipKind::RING;
 };
 
 //  The text, with "..." in the middle when it is wider than max_width.
@@ -3037,6 +3041,10 @@ public:
                 const double width = draw_chip(painter, tr_ui(item.chip), right, bar.center().y(), item.chip_kind, a, 20, 36, 14);
                 right -= width + 12;
             }
+            if (!item.use.isEmpty()){
+                const double width = draw_chip(painter, item.use, right, bar.center().y(), item.use_kind, a, 20, 36, 14);
+                right -= width + 12;
+            }
             draw_elided(painter, item.text, bar.left() + 22, bar.center().y(), right - bar.left() - 22, ui_font(27, 600), white(a));
         }else{
             draw_text_cy(painter, placeholder, bar.left() + 22, bar.center().y() + 1, ui_font(27, 500), white(0.55 * a));
@@ -3076,6 +3084,10 @@ public:
             double right = row.right() - 16;
             if (!item.chip.isEmpty()){
                 const double width = draw_chip(painter, tr_ui(item.chip), right, row.center().y(), item.chip_kind, a, 20, 36, 14);
+                right -= width + 12;
+            }
+            if (!item.use.isEmpty()){
+                const double width = draw_chip(painter, item.use, right, row.center().y(), item.use_kind, a, 20, 36, 14);
                 right -= width + 12;
             }
             draw_elided(painter, item.text, row.left() + 18, row.center().y(), right - row.left() - 18, ui_font(27, 600), white(a));
@@ -3813,6 +3825,18 @@ private:
         if (m_spec.steps[0].action != Action::DEVICE){
             return;
         }
+        //  Which installation uses each port (MajorLOL, 18 December 2026: the
+        //  list did not say which COM is whose). Looked at every 2 s: the
+        //  claims and the status of the other installations.
+        if (!m_canvas.test_mode() && (m_users_at < 0 || m_clock - m_users_at >= 2.0)){
+            m_users_at = m_clock;
+            m_users.clear();
+            const std::vector<InstanceInfo> installations = InstanceRegistry(shared_base_path())
+                .list(QDateTime::currentMSecsSinceEpoch(), false);
+            for (const PortInfo& port : m_hw.ports){
+                m_users[port.name] = board_port_user(port.name, installations);
+            }
+        }
         std::vector<DropItem> items;
         QString signature;
         for (const PortInfo& port : m_hw.ports){
@@ -3821,8 +3845,14 @@ private:
             item.text = port.name + (port.description.isEmpty() ? QString() : "  " + port.description);
             item.chip = port.chip;
             item.chip_kind = ChipKind::RING;
+            const auto user = m_users.find(port.name);
+            if (user != m_users.end() && !user->second.text.isEmpty()){
+                item.use = user->second.text;
+                item.use_kind = user->second.here ? ChipKind::ORANGE_RING
+                    : user->second.open ? ChipKind::YELLOW_FILL : ChipKind::DIM;
+            }
             items.push_back(item);
-            signature += port.name + "|" + port.chip + ";";
+            signature += port.name + "|" + port.chip + "|" + item.use + ";";
         }
         if (signature == m_port_signature){
             return;
@@ -4668,6 +4698,9 @@ private:
     std::vector<FirmwareFile> m_files;
     Dropdown m_versions;
     Dropdown m_ports;
+    //  Who uses each port, and when that was looked at (update_ports()).
+    std::map<QString, PortUser> m_users;
+    double m_users_at = -1;
     QRectF m_card_bar_versions;
     QRectF m_card_bar_ports;
     std::unique_ptr<Download> m_listing;
@@ -8114,6 +8147,7 @@ private:
     void look_at_board(){
         m_board_ok = false;
         m_board_name.clear();
+        m_board_port.clear();
         m_ports.clear();
         //  The board of this installation: the one it used last, or one that
         //  no other installation has open (AIPlaysAll_Firmware.h).
@@ -8139,6 +8173,7 @@ private:
             }
             const QString holder = mine.isEmpty() ? QString() : board_port_holder(mine);
             m_board_ok = holder.isEmpty();
+            m_board_port = board_port_name(port.name);
             m_board_name = m_board_ok ? text : tr_ui("%1: in use in %2").arg(mine, holder);
         }
     }
@@ -9933,7 +9968,15 @@ private:
             );
             panel(painter, rect, 20, with_alpha(PANEL, 0.8 * a), checks[c].light == Light::BAD ? with_alpha(WARN_AMBER, 0.9 * a) : white(0.24 * a), 1.8);
             const QFont font = ui_font(20, 600);
-            const QString label = T(checks[c].name);
+            QString label = T(checks[c].name);
+            //  The board's COM port next to its name, when it fits (MajorLOL,
+            //  18 December 2026: which COM does this installation use?).
+            if (c == 2 && m_board_ok && !m_board_port.isEmpty()){
+                const QString with_port = T("Board %1").arg(m_board_port);
+                if (24 + 8 + text_width(font, with_port) <= rect.width() - 24){
+                    label = with_port;
+                }
+            }
             const double total = 24 + 8 + text_width(font, label);
             const double left = rect.center().x() - total / 2.0;
             draw_light(painter, checks[c].light, QPointF(left + 12, rect.center().y()), 12, a);
@@ -10651,6 +10694,8 @@ private:
     bool m_test_probe;
     bool m_board_ok = false;
     QString m_board_name;
+    //  Its COM port alone ("COM8"), shown on the light Board.
+    QString m_board_port;
     QStringList m_ports;
     int m_keys_seen = 0;
     int m_log_text = 0;     //  The size of the text of the log (log_pitch()).
@@ -14488,12 +14533,28 @@ private:
         //  What it uses, in the corner below (on a dark ground: the picture
         //  under it can be light). Not when the miniature is too small for it.
         const QString usage = info.running && !info.closing ? usage_line_text(info.cpu, info.memory) : QString();
+        double usage_w = 0;
         if (!usage.isEmpty()){
             const double width = draw_chip(painter, usage, 0, 0, ChipKind::RING, a, 18, 30, 11, true);
             if (width <= picture.width() - 24){
+                usage_w = width;
                 const QRectF ground(picture.left() + 12, picture.bottom() - 12 - 30, width, 30);
                 panel(painter, ground, 15, QColor(0, 0, 0, (int)(170 * a)));
                 draw_chip(painter, usage, ground.right(), ground.center().y(), ChipKind::RING, a, 18, 30, 11);
+            }
+        }
+        //  The COM port of its board, in the corner at the right (MajorLOL,
+        //  18 December 2026: "I do not see which COM each installation
+        //  uses"): bright while the board is open in it, faint for the port
+        //  it used last.
+        if (!info.board_port.isEmpty() && !info.closing){
+            const QString port = T("Board %1").arg(info.board_port);
+            const ChipKind port_kind = info.board_open ? ChipKind::ORANGE_RING : ChipKind::DIM;
+            const double width = draw_chip(painter, port, 0, 0, port_kind, a, 18, 30, 11, true);
+            if (width + usage_w + (usage_w > 0 ? 12 : 0) <= picture.width() - 24){
+                const QRectF ground(picture.right() - 12 - width, picture.bottom() - 12 - 30, width, 30);
+                panel(painter, ground, 15, QColor(0, 0, 0, (int)(170 * a)));
+                draw_chip(painter, port, ground.right(), ground.center().y(), port_kind, a, 18, 30, 11);
             }
         }
 

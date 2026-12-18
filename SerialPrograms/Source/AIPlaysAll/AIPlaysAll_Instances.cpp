@@ -26,6 +26,7 @@
 #include <QPainter>
 #include <QProcess>
 #include <QSaveFile>
+#include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QWidget>
@@ -41,6 +42,8 @@
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_OldSettings.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -258,6 +261,8 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
             info.pid = (qint64)status.value("pid").toDouble();
             info.state = status.value("state").toString();
             info.title = status.value("title").toString();
+            info.board_port = status.value("board_port").toString();
+            info.board_open = !info.board_port.isEmpty();
         }
     }
     if (info.running){
@@ -266,6 +271,11 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
         if (has_usage){
             read_instance_usage(info, usage, now);
         }
+    }
+    if (!info.board_open && !g_test_run){
+        //  Not open now: the board it used last (remember_board_port()).
+        info.board_port = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+            .value(instance_setting_key_for("board_port", id.toStdString())).toString().trimmed();
     }
     info.starting = !info.running && !has_status && created > 0 && now - created >= 0 && now - created < INSTANCE_STARTING_MSEC;
 
@@ -480,6 +490,8 @@ bool write_instance_report_to(
     status["updated"] = (double)(now != 0 ? now : QDateTime::currentMSecsSinceEpoch());
     status["state"] = state;
     status["title"] = title;
+    //  The boards that it has open, for the tile on the overview.
+    status["board_port"] = CardClaim::held_board_ports().join(", ");
     bool fine = write_object(folder + "status.json", status);
     if (!picture.isNull()){
         QSaveFile file(folder + "miniature.jpg");
@@ -1162,6 +1174,16 @@ int run_instances_checks(Logger& logger){
         info = registry.read("2", NOW + 20500, true);
         check(info.running && info.state == "running" && info.title == "AutoStory" && !info.picture.isNull(), "the miniature is kept when a status has none");
         check(!registry.read("3", NOW + 20500, true).running && registry.read("3", NOW + 20500, true).picture.isNull(), "an installation that told nothing has nothing");
+        check(info.board_port.isEmpty() && !info.board_open, "no board open, no port on its tile");
+        {
+            //  A status that says which board it has open (the tile shows it).
+            QJsonObject status = read_object(folder + "status.json");
+            status["board_port"] = "COM8";
+            write_object(folder + "status.json", status);
+            const InstanceInfo with_board = registry.read("2", NOW + 20500, false);
+            check(with_board.board_open && with_board.board_port == "COM8", "the board that it has open is on its tile");
+            check(!registry.read("2", NOW + 20000 + INSTANCE_ALIVE_MSEC + 1000, false).board_open, "not when it does not run");
+        }
 
         //  A status that is not a status.
         QFile bad(folder + "status.json");

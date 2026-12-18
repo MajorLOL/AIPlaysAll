@@ -175,6 +175,12 @@ struct InstanceInfo{
     double pc_memory_used = -1;     //  the whole PC: bytes of RAM in use
     double pc_memory_total = -1;
     qint64 usage_updated = 0;       //  when it wrote them (ms since the epoch)
+    //  AIPlaysAll (18 December 2026): the COM port of its board, shown on its
+    //  tile ("which COM does each installation use?", MajorLOL). Open: the
+    //  board is open in it now (its status.json says so). Otherwise the port
+    //  it used last ("board_port" in the store Setup), when there is one.
+    QString board_port;
+    bool board_open = false;
 };
 
 //  How old the numbers of usage.json may be (written every 10 s).

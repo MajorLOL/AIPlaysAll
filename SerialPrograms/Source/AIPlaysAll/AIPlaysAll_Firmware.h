@@ -240,6 +240,23 @@ QString board_port_holder(const QString& port);
 bool claim_board_port(const std::string& port, std::string& why);
 void release_board_port(const std::string& port);
 
+//  Which installation uses a port, for the list of ports (MajorLOL, 18
+//  December 2026: "I do not see which COM each installation uses"). In
+//  this order: another installation has it open ("In use in installation 2"),
+//  this one has it open or used it last ("This installation"), or another
+//  one used it last ("Used last by installation 2"). Empty text: none.
+//  "installations": InstanceRegistry::list() (their board_port).
+struct InstanceInfo;     //  AIPlaysAll_Instances.h
+struct PortUser{
+    QString text;
+    bool here = false;      //  this installation
+    bool open = false;      //  open now (in this or in another installation)
+};
+PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& installations);
+//  The board of this installation: the port it has open, else the one it
+//  used last. Empty: none.
+QString own_board_port();
+
 
 
 //  ---------------------------------------------------------------------
