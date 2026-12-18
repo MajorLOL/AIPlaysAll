@@ -212,6 +212,31 @@ jobs:
         run: |
           brew install opencv@4 ccache pkgconf sdl3 tesseract
           echo "PA_SDL=ON" >> $GITHUB_ENV
+          #  Homebrew's OpenCV links Homebrew's FFmpeg. When one of them gets
+          #  a new build before the other (17 December 2026: opencv@4
+          #  4.14.0_15 with ffmpeg 9.1_1), libopencv_videoio does not load and
+          #  every test stops at start with "dyld: Symbol not found". Each
+          #  OpenCV library is loaded here once; if one fails, Homebrew is
+          #  brought up to date (a fixed build is often there already), and
+          #  only then the job fails, with the versions in the message.
+          check_opencv() {
+            local ok=0 lib
+            for lib in "$(brew --prefix opencv@4)"/lib/libopencv_*.dylib; do
+              [ -L "$lib" ] && continue
+              python3 -I -c 'import ctypes, sys; ctypes.CDLL(sys.argv[1])' "$lib" || { echo "Cannot load $lib"; ok=1; }
+            done
+            return $ok
+          }
+          if ! check_opencv; then
+            echo "::warning::OpenCV from Homebrew does not load with its FFmpeg ($(brew list --versions opencv@4 ffmpeg | tr '\n' ' ')): updating Homebrew."
+            brew update
+            brew upgrade opencv@4 ffmpeg || true
+            if ! check_opencv; then
+              echo "::error title=Homebrew OpenCV/FFmpeg mismatch::OpenCV from Homebrew does not load with its FFmpeg ($(brew list --versions opencv@4 ffmpeg | tr '\n' ' ')). Wait for a new Homebrew build of opencv@4, then run this job again."
+              exit 1
+            fi
+          fi
+          brew list --versions opencv@4 ffmpeg
 
       - name: Set up ccache
         uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae  # v1.2.27
