@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 #include <utility>
 #include <QJsonDocument>
@@ -13,6 +14,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Models.h"
@@ -30,6 +32,17 @@ const char* const API_MODELS = "https://api.anthropic.com/v1/models?limit=1000";
 //  API still takes) for an API that does not know the newer one.
 const char* const API_VERSION = "2026-10-21";
 const char* const API_VERSION_BEFORE = "2023-06-01";
+
+//  A local model's server: the paths after its address, and the key sent
+//  when the user has none (Ollama and llama.cpp's server want a key in
+//  the request but do not check it unless they are set up to).
+const char* const LOCAL_MESSAGES_PATH = "/v1/messages";
+const char* const LOCAL_MODELS_PATH = "/v1/models";
+const char* const LOCAL_STAND_IN_KEY = "local";
+//  A model on the user's own computer can take minutes before its first
+//  word: it loads, and reads the whole conversation (pictures too) on a
+//  graphics card or even the processor.
+const int LOCAL_IDLE_TIMEOUT_MS = 600000;
 
 //  How often a request is sent at most, and how long to wait before the
 //  second, third and fourth time.
@@ -449,7 +462,92 @@ QString api_error_text(
 
 }
 
+QString normalize_local_url(const QString& entered){
+    QString text = entered.trimmed();
+    if (text.isEmpty()){
+        return QString();
+    }
+    if (!text.contains("://")){
+        text = "http://" + text;
+    }
+    QUrl url(text, QUrl::StrictMode);
+    if (!url.isValid() || url.host().isEmpty() || (url.scheme() != "http" && url.scheme() != "https")){
+        return QString();
+    }
+    url.setQuery(QString());
+    url.setFragment(QString());
+    url.setUserInfo(QString());
+    QString path = url.path();
+    while (path.endsWith('/')){
+        path.chop(1);
+    }
+    //  The address of the API itself, as other programs ask for it.
+    for (const char* tail : {"/v1/messages", "/v1/models", "/v1"}){
+        if (path.endsWith(QLatin1String(tail))){
+            path.chop((qsizetype)strlen(tail));
+            break;
+        }
+    }
+    url.setPath(path);
+    return url.toString();
+}
+
+QString local_error_text(const QString& type, int status, const QString& message, const QString& base_url){
+    if (type == "network"){
+        return tr_ui(
+            "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, "
+            "llama.cpp...) and is the address right?"
+        ).arg(base_url, message);
+    }
+    const QString lower = message.toLower();
+    //  Ollama: "<model> does not support tools"; others say it alike.
+    if (lower.contains("support") && lower.contains("tool")){
+        return tr_ui(
+            "This local model cannot use tools, and AIPlaysAll needs them (to press buttons, to look at the "
+            "game, to read the log). Choose a model that supports tools. (%1)"
+        ).arg(message);
+    }
+    if ((lower.contains("support") || lower.contains("vision") || lower.contains("multimodal")) &&
+        (lower.contains("image") || lower.contains("vision") || lower.contains("multimodal"))
+    ){
+        return tr_ui(
+            "This local model cannot see pictures, and AI Plays and \"look at the game\" send it pictures of "
+            "the game. Choose a model with vision. (%1)"
+        ).arg(message);
+    }
+    if (status == 404 || type == "not_found_error"){
+        return tr_ui(
+            "The server at %1 does not know this model, or does not speak the Messages API at /v1/messages. "
+            "Check the model's name (press \"Test the connection\" for the list), and update the server if it "
+            "is old. (%2)"
+        ).arg(base_url, message.isEmpty() ? QString("HTTP 404") : message);
+    }
+    if (status == 401 || status == 403 || type == "authentication_error"){
+        return tr_ui("The local model's server did not accept the key. Check it in the settings of this panel. (%1)").arg(message);
+    }
+    if (lower.contains("context") && (lower.contains("length") || lower.contains("exceed") || lower.contains("size"))){
+        return tr_ui(
+            "The conversation does not fit in the local model's context. Load the model with a larger context "
+            "(32,768 tokens or more), or start a new conversation. (%1)"
+        ).arg(message);
+    }
+    if (message.isEmpty()){
+        return tr_ui("The local model's server answered with an error (HTTP %1).").arg(QString::number(status));
+    }
+    return tr_ui("The local model's server reported an error: %1").arg(message);
+}
+
 namespace{
+
+std::vector<HttpHeader> local_headers(const QString& key){
+    const QByteArray value = key.isEmpty() ? QByteArray(LOCAL_STAND_IN_KEY) : key.toUtf8();
+    return {
+        {"x-api-key", value},
+        {"authorization", "Bearer " + value},
+        {"anthropic-version", API_VERSION_BEFORE},
+        {"content-type", "application/json"},
+    };
+}
 
 std::vector<HttpHeader> api_headers(const QString& key, const QString& workspace, bool old_version){
     std::vector<HttpHeader> headers{
@@ -551,7 +649,9 @@ private:
         reply.ok = false;
         reply.status = status;
         reply.error_type = type;
-        reply.error_message = api_error_text(type, status, message, error_code, m_workspace_named);
+        reply.error_message = m_local_now.active()
+            ? local_error_text(type, status, message, m_local_now.base_url)
+            : api_error_text(type, status, message, error_code, m_workspace_named);
         finish(std::move(reply));
     }
 
@@ -559,15 +659,18 @@ private:
         if (m_finished || !*m_alive){
             return;
         }
-        const QString key = m_client.current_key();
-        if (key.isEmpty()){
+        m_local_now = m_client.local_model();
+        const bool local = m_local_now.active();
+        const QString key = local ? m_local_now.key : m_client.current_key();
+        if (key.isEmpty() && !local){
             ClaudeReply reply;
             reply.error_type = "no_key";
             reply.error_message = "There is no API key yet. Add one in the settings of this panel.";
             finish(std::move(reply));
             return;
         }
-        if (m_client.m_spend_check){
+        //  (A local model costs nothing.)
+        if (m_client.m_spend_check && !local){
             const QString refusal = m_client.m_spend_check();
             if (!refusal.isEmpty()){
                 ClaudeReply reply;
@@ -593,13 +696,20 @@ private:
 
         HttpRequest request;
         request.method = "POST";
-        request.url = QUrl(QString::fromLatin1(API_MESSAGES));
-        const QString workspace = m_client.current_workspace();
-        m_workspace_named = !workspace.isEmpty();
-        request.headers = api_headers(key, workspace, m_client.m_old_version);
-        request.body = m_client.request_body(m_request);
-        //  The API sends something every few seconds while it works.
-        request.idle_timeout_ms = 180000;
+        if (local){
+            request.url = QUrl(m_local_now.base_url + LOCAL_MESSAGES_PATH);
+            m_workspace_named = false;
+            request.headers = local_headers(key);
+            request.idle_timeout_ms = LOCAL_IDLE_TIMEOUT_MS;
+        }else{
+            request.url = QUrl(QString::fromLatin1(API_MESSAGES));
+            const QString workspace = m_client.current_workspace();
+            m_workspace_named = !workspace.isEmpty();
+            request.headers = api_headers(key, workspace, m_client.m_old_version);
+            //  The API sends something every few seconds while it works.
+            request.idle_timeout_ms = 180000;
+        }
+        request.body = m_client.request_body(m_request, m_local_now);
 
         std::shared_ptr<Operation> self = shared_from_this();
         m_call = m_client.m_transport.send(
@@ -632,12 +742,18 @@ private:
         Usage used = m_stream->usage();
         if (m_stream->started()){
             used.requests = 1;
-            const QString model = m_stream->model().isEmpty() ? m_request.model : m_stream->model();
-            used.cost_known = estimate_cost(
-                model, used.input, used.cache_write, used.cache_read, used.output, used.cost_usd
-            );
+            if (m_local_now.active()){
+                //  On the user's own computer: free.
+                used.cost_usd = 0;
+                used.cost_known = true;
+            }else{
+                const QString model = m_stream->model().isEmpty() ? m_request.model : m_stream->model();
+                used.cost_known = estimate_cost(
+                    model, used.input, used.cache_write, used.cache_read, used.output, used.cost_usd
+                );
+            }
             m_usage.add(used);
-            if (m_client.m_spend_record){
+            if (m_client.m_spend_record && !m_local_now.active()){
                 m_client.m_spend_record(used);
             }
         }
@@ -705,11 +821,15 @@ private:
             status == 500 || status == 502 || status == 503 || status == 504 || status == 529
         ){
             retry = true;
-            why = type == "network" ? "The connection to the Claude API broke off." : "The Claude API is busy.";
+            if (m_local_now.active()){
+                why = type == "network" ? "The connection to the local model broke off." : "The local model is busy.";
+            }else{
+                why = type == "network" ? "The connection to the Claude API broke off." : "The Claude API is busy.";
+            }
         }else if (type == "rate_limit_error" || status == 429){
             if (error_code != "enforced_spend_limit_reached"){
                 retry = true;
-                why = "The Claude API asks to slow down.";
+                why = m_local_now.active() ? "The local model asks to slow down." : "The Claude API asks to slow down.";
                 bool has_wait = false;
                 const double seconds = response.header("retry-after").toDouble(&has_wait);
                 if (has_wait && seconds >= 0){
@@ -761,6 +881,8 @@ private:
     bool m_finished = false;
     //  The last try named a workspace.
     bool m_workspace_named = false;
+    //  The local model of the last try (not active: Claude).
+    LocalModel m_local_now;
 };
 
 
@@ -783,16 +905,41 @@ QString ClaudeClient::current_workspace() const{
     return m_workspace ? m_workspace().trimmed() : QString();
 }
 
+LocalModel ClaudeClient::local_model() const{
+    if (!m_local){
+        return LocalModel();
+    }
+    LocalModel local = m_local();
+    local.base_url = normalize_local_url(local.base_url);
+    local.model = local.model.trimmed();
+    local.key = local.key.trimmed();
+    if (!local.active()){
+        return LocalModel();
+    }
+    return local;
+}
+
 std::vector<HttpHeader> ClaudeClient::request_headers() const{
+    const LocalModel local = local_model();
+    if (local.active()){
+        return local_headers(local.key);
+    }
     return api_headers(current_key(), current_workspace(), m_old_version);
 }
 
 QByteArray ClaudeClient::request_body(const ClaudeRequest& request) const{
+    return request_body(request, local_model());
+}
+
+QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalModel& local) const{
+    const bool is_local = local.active();
     QJsonObject body;
-    body["model"] = request.model;
+    body["model"] = is_local ? local.model : request.model;
     body["max_tokens"] = request.max_tokens;
     body["stream"] = true;
-    if (!m_no_auto_cache){
+    //  A local server does not cache, and not every one takes the effort:
+    //  neither is sent there.
+    if (!m_no_auto_cache && !is_local){
         //  The API marks the end of what can be cached by itself, and moves
         //  the mark along as the conversation grows.
         body["cache_control"] = QJsonObject{{"type", "ephemeral"}};
@@ -804,7 +951,7 @@ QByteArray ClaudeClient::request_body(const ClaudeRequest& request) const{
         body["tools"] = request.tools;
     }
     body["messages"] = request.messages;
-    if (!request.effort.isEmpty() && !m_no_effort){
+    if (!request.effort.isEmpty() && !m_no_effort && !is_local){
         body["output_config"] = QJsonObject{{"effort", request.effort}};
     }
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
@@ -826,14 +973,17 @@ std::shared_ptr<HttpCall> ClaudeClient::list_models(
     std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
 ){
     HttpRequest request;
-    request.url = QUrl(QString::fromLatin1(API_MODELS));
+    const LocalModel local = local_model();
+    request.url = local.active()
+        ? QUrl(local.base_url + LOCAL_MODELS_PATH)
+        : QUrl(QString::fromLatin1(API_MODELS));
     request.headers = request_headers();
-    request.idle_timeout_ms = 30000;
+    request.idle_timeout_ms = local.active() ? 10000 : 30000;
     const bool workspace_named = !current_workspace().isEmpty();
     std::shared_ptr<bool> alive = m_alive;
     return m_transport.send(
         request, nullptr,
-        [alive, done, workspace_named](const HttpResponse& response){
+        [alive, done, workspace_named, local](const HttpResponse& response){
             if (!*alive || !done){
                 return;
             }
@@ -849,7 +999,9 @@ std::shared_ptr<HttpCall> ClaudeClient::list_models(
                 }
                 done(
                     std::vector<ModelChoice>(),
-                    api_error_text(type, response.status, message, error_code, workspace_named)
+                    local.active()
+                        ? local_error_text(type, response.status, message, local.base_url)
+                        : api_error_text(type, response.status, message, error_code, workspace_named)
                 );
                 return;
             }

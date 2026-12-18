@@ -36,7 +36,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key"};
+const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key"};
 
 #ifdef _WIN32
 
@@ -398,6 +398,11 @@ void Settings::load(const QString& file_path){
     text("base_branch", base_branch);
     text("api_workspace_id", api_workspace_id);
     api_workspace_id = clean_workspace_id(api_workspace_id);
+    text("local_url", local_url);
+    text("local_model", local_model);
+    if (object.value("use_local_model").isBool()){
+        use_local_model = object.value("use_local_model").toBool();
+    }
     if (object.value("ask_at_usd").isDouble()){
         ask_at_usd = std::clamp(object.value("ask_at_usd").toDouble(), 0.0, 1000.0);
     }
@@ -433,6 +438,9 @@ bool Settings::save(const QString& file_path) const{
         {"month_limit_usd", month_limit_usd},
         {"watch_minutes", watch_minutes},
         {"api_workspace_id", api_workspace_id},
+        {"use_local_model", use_local_model},
+        {"local_url", local_url},
+        {"local_model", local_model},
         {"repository_owner", repository_owner},
         {"repository_name", repository_name},
         {"base_branch", base_branch},

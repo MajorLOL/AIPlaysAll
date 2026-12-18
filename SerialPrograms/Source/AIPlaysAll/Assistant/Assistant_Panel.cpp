@@ -56,6 +56,8 @@ const char* const CONSOLE_URL = "https://platform.claude.com/";
 const char* const BILLING_URL = "https://platform.claude.com/settings/billing";
 const char* const KEYS_URL = "https://platform.claude.com/settings/keys";
 const char* const SPEND_LIMITS_URL = "https://platform.claude.com/settings/spend-limits";
+const char* const OLLAMA_ANTHROPIC_URL = "https://docs.ollama.com/api/anthropic-compatibility";
+const char* const LMSTUDIO_ANTHROPIC_URL = "https://lmstudio.ai/docs/developer/anthropic-compat";
 const char* const TOKEN_HELP_URL = "https://github.com/settings/personal-access-tokens/new";
 
 //  The marks in front of a tool's line: at work, done, failed.
@@ -884,6 +886,32 @@ QWidget* Panel::make_connect_page(){
         "not made for one workspace needs the workspace's ID, under Settings in this panel.)"
     ));
     layout->addWidget(make_protection_note(page));
+
+    //  Or no key at all: a model of the user's own.
+    layout->addSpacing(10);
+    {
+        QLabel* title = make_label(page, "ppCardTitle", "Or run a model on your own computer");
+        QFont bold = title->font();
+        bold.setBold(true);
+        title->setFont(bold);
+        layout->addWidget(title);
+    }
+    layout->addWidget(make_label(
+        page, "ppCardText",
+        "No key needed: AIPlaysAll can talk to a local model through Ollama, LM Studio or llama.cpp instead. "
+        "Free and private, but a small model is far weaker than Claude, and AI Plays needs one that sees "
+        "pictures."
+    ));
+    {
+        QPushButton* local = make_button(page, "ppSecondary", "Use a local model instead");
+        layout->addWidget(local, 0, Qt::AlignLeft);
+        connect(local, &QPushButton::clicked, this, [this](bool){
+            m_service.settings().use_local_model = true;
+            m_service.save_settings();
+            show_page(Page::SETTINGS);
+            m_local_url->setFocus();
+        });
+    }
     layout->addStretch(1);
     return scroll;
 }
@@ -924,6 +952,159 @@ QWidget* Panel::make_settings_page(){
         edit->setAccessibleName(name);
         return edit;
     };
+
+    //  Where the AI runs: Claude (the default), or a model of the user's own
+    //  on a server that speaks the same API (Assistant_Claude.h, LocalModel).
+    section("Where the AI runs");
+    m_source = new QComboBox(page);
+    m_source->setObjectName("ppAssistantChoice");
+    m_source->setAccessibleName("Where the AI runs");
+    m_source->addItem("Claude, through Anthropic's API (the default)", false);
+    m_source->addItem("A local model (Ollama, LM Studio, llama.cpp...)", true);
+    layout->addWidget(m_source);
+    connect(m_source, &QComboBox::activated, this, [this](int index){
+        const bool local = m_source->itemData(index).toBool();
+        if (local == m_service.settings().use_local_model){
+            return;
+        }
+        m_service.settings().use_local_model = local;
+        m_service.save_settings();
+        refresh_local_model();
+        refresh_models();
+        refresh_send_button();
+    });
+    m_local_box = new QWidget(page);
+    m_local_box->setAutoFillBackground(false);
+    {
+        QVBoxLayout* box = new QVBoxLayout(m_local_box);
+        box->setContentsMargins(0, 2, 0, 0);
+        box->setSpacing(6);
+        box->addWidget(make_label(
+            m_local_box, "ppCardText",
+            "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI "
+            "Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes "
+            "to Anthropic. It costs nothing per message, but it is only as good as the model: a small model "
+            "plays and answers much worse than Claude."
+        ));
+        box->addWidget(make_label(
+            m_local_box, "ppCardText",
+            "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 "
+            "or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support "
+            "tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has "
+            "to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or "
+            "more: the instructions of AI Plays alone are long."
+        ));
+        QHBoxLayout* server_row = new QHBoxLayout();
+        server_row->setSpacing(8);
+        server_row->addWidget(make_label(m_local_box, "ppCardText", "Server"));
+        m_local_server = new QComboBox(m_local_box);
+        m_local_server->setObjectName("ppAssistantChoice");
+        m_local_server->setAccessibleName("Server");
+        m_local_server->addItem("Ollama", "http://localhost:11434");
+        m_local_server->addItem("LM Studio", "http://localhost:1234");
+        m_local_server->addItem("llama.cpp (llama-server)", "http://localhost:8080");
+        m_local_server->addItem("Another address", QString());
+        m_local_server->setToolTip("Fills in the usual address of that server on this computer.");
+        server_row->addWidget(m_local_server, 1);
+        box->addLayout(server_row);
+        m_local_url = field("http://localhost:11434", "Address of the local model's server");
+        m_local_url->setParent(m_local_box);
+        box->addWidget(m_local_url);
+        box->addWidget(make_label(m_local_box, "ppCardText", "Model"));
+        m_local_model = new QComboBox(m_local_box);
+        m_local_model->setObjectName("ppAssistantChoice");
+        m_local_model->setEditable(true);
+        m_local_model->setInsertPolicy(QComboBox::NoInsert);
+        m_local_model->setAccessibleName("Name of the local model");
+        m_local_model->lineEdit()->setPlaceholderText("qwen3-vl:8b");
+        m_local_model->setToolTip(
+            "The model's name as the server knows it (\"ollama list\" shows them). \"Test the connection\" "
+            "fills in the list."
+        );
+        box->addWidget(m_local_model);
+        m_local_key_state = make_label(m_local_box, "ppAssistantSmall", QString());
+        box->addWidget(m_local_key_state);
+        m_local_key = field("Key, only if the server asks for one", "Key of the local model's server");
+        m_local_key->setParent(m_local_box);
+        m_local_key->setEchoMode(QLineEdit::Password);
+        box->addWidget(m_local_key);
+        QHBoxLayout* buttons = new QHBoxLayout();
+        buttons->setSpacing(8);
+        QPushButton* test = make_button(m_local_box, "ppPrimary", "Test the connection");
+        test->setToolTip(
+            "Asks the server for its models, then gives the model a tool to call and a picture to look at. "
+            "Free; a big model may take a minute."
+        );
+        buttons->addWidget(test);
+        buttons->addStretch(1);
+        box->addLayout(buttons);
+        m_local_result = make_label(m_local_box, "ppCardText", QString());
+        m_local_result->setVisible(false);
+        box->addWidget(m_local_result);
+        box->addWidget(make_label(
+            m_local_box, "ppAssistantSmall",
+            "With a local model the model choices of the chat and of the AI Plays programs, the effort and the "
+            "cost limits are not used. The API key of Claude stays saved: switch back above at any time."
+        ));
+        box->addWidget(make_link(m_local_box, "Ollama: using it as an Anthropic API", OLLAMA_ANTHROPIC_URL));
+        box->addWidget(make_link(m_local_box, "LM Studio: its Anthropic-compatible API", LMSTUDIO_ANTHROPIC_URL));
+
+        connect(m_local_server, &QComboBox::activated, this, [this](int index){
+            const QString address = m_local_server->itemData(index).toString();
+            if (address.isEmpty()){
+                m_local_url->setFocus();
+                return;
+            }
+            m_local_url->setText(address);
+            save_local_model();
+        });
+        connect(m_local_url, &QLineEdit::editingFinished, this, [this]{
+            save_local_model();
+        });
+        connect(m_local_model->lineEdit(), &QLineEdit::editingFinished, this, [this]{
+            save_local_model();
+        });
+        connect(m_local_model, &QComboBox::activated, this, [this](int){
+            save_local_model();
+        });
+        const auto save_key = [this]{
+            const QString key = m_local_key->text().trimmed();
+            if (key.isEmpty()){
+                return;
+            }
+            QString error;
+            m_service.secrets().set(Secret::LOCAL_MODEL_KEY, key, error);
+            m_local_key->clear();
+            refresh_local_model();
+        };
+        connect(m_local_key, &QLineEdit::returnPressed, this, save_key);
+        connect(test, &QPushButton::clicked, this, [this, save_key](bool){
+            save_key();
+            save_local_model();
+            if (!m_service.uses_local_model()){
+                m_local_result->setText(tr_ui("Enter the address of the server and the name of the model first."));
+                m_local_result->setVisible(true);
+                return;
+            }
+            m_local_result->setText(tr_ui("Asking the local model... (a big model may take a minute)"));
+            m_local_result->setVisible(true);
+            const std::shared_ptr<bool> alive = m_alive;
+            m_service.test_local_model([this, alive](const QString& report, bool ok){
+                if (!*alive){
+                    return;
+                }
+                m_local_result->setText(
+                    report + "\n" + (ok
+                        ? tr_ui("It works: everything of AIPlaysAll's AI goes to this model now.")
+                        : tr_ui("Not everything works with this model: see above."))
+                );
+                refresh_local_model();
+                refresh_models();
+                refresh_send_button();
+            });
+        });
+    }
+    layout->addWidget(m_local_box);
 
     //  The key.
     section("Claude API key");
@@ -1371,6 +1552,21 @@ void Panel::connect_agent(){
 }
 
 void Panel::refresh_models(){
+    if (m_service.uses_local_model()){
+        //  Everything goes to the one local model: nothing to choose here.
+        const QString name = m_service.local_model().model;
+        m_model->blockSignals(true);
+        m_model->clear();
+        m_model->addItem(name, name);
+        m_model->blockSignals(false);
+        m_model->setEnabled(false);
+        m_model->setToolTip(tr_ui("A local model answers (Settings, Where the AI runs)."));
+        if (m_model_hint != nullptr){
+            m_model_hint->setText(tr_ui("A local model answers: %1. It is chosen under \"Where the AI runs\".").arg(name));
+        }
+        return;
+    }
+    m_model->setEnabled(true);
     const QString current = m_service.settings().chat_model;
     m_model->blockSignals(true);
     m_model->clear();
@@ -1578,6 +1774,7 @@ void Panel::refresh_settings_page(){
     }
     m_api_workspace->setText(m_service.settings().api_workspace_id);
     refresh_workspace_note();
+    refresh_local_model();
     const Repository repository = m_service.repository();
     m_owner->setText(repository.owner);
     m_repository->setText(repository.name);
@@ -1689,6 +1886,63 @@ void Panel::set_input(const QString& text){
     QTextCursor cursor = m_input->textCursor();
     cursor.movePosition(QTextCursor::End);
     m_input->setTextCursor(cursor);
+}
+
+void Panel::refresh_local_model(){
+    const Settings& settings = m_service.settings();
+    const int source = m_source->findData(settings.use_local_model);
+    m_source->setCurrentIndex(source < 0 ? 0 : source);
+    m_local_box->setVisible(settings.use_local_model);
+    if (!m_local_url->hasFocus()){
+        m_local_url->setText(settings.local_url);
+    }
+    {
+        const QString address = normalize_local_url(settings.local_url);
+        int preset = m_local_server->count() - 1;
+        for (int index = 0; index < m_local_server->count() - 1; index++){
+            if (m_local_server->itemData(index).toString() == address){
+                preset = index;
+            }
+        }
+        m_local_server->setCurrentIndex(preset);
+    }
+    m_local_model->blockSignals(true);
+    m_local_model->clear();
+    for (const ModelChoice& model : m_service.local_models()){
+        m_local_model->addItem(model.id, model.id);
+    }
+    m_local_model->setEditText(settings.local_model);
+    m_local_model->blockSignals(false);
+    const QString key = m_service.secrets().get(Secret::LOCAL_MODEL_KEY);
+    m_local_key_state->setText(
+        key.isEmpty()
+            ? tr_ui("No key: most local servers need none.")
+            : tr_ui("A key is saved (it ends in ...%1). Enter a new one to replace it.").arg(key.right(4))
+    );
+}
+
+void Panel::save_local_model(){
+    Settings& settings = m_service.settings();
+    QString address = m_local_url->text().trimmed();
+    const QString normalized = normalize_local_url(address);
+    if (!normalized.isEmpty()){
+        address = normalized;
+        m_local_url->setText(address);
+    }
+    const QString model = m_local_model->currentText().trimmed();
+    if (address == settings.local_url && model == settings.local_model){
+        return;
+    }
+    settings.local_url = address;
+    settings.local_model = model;
+    m_service.save_settings();
+    if (!address.isEmpty() && normalized.isEmpty()){
+        m_local_result->setText(tr_ui("That is not an address: enter one like http://localhost:11434."));
+        m_local_result->setVisible(true);
+    }
+    refresh_local_model();
+    refresh_models();
+    refresh_send_button();
 }
 
 void Panel::refresh_workspace_note(){

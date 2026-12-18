@@ -748,6 +748,117 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         );
     }
 
+    //  A local model instead of Claude: its address, the request as it goes
+    //  there, what it costs, and words for the user when it fails.
+    {
+        check(
+            normalize_local_url("localhost:11434") == "http://localhost:11434" &&
+            normalize_local_url(" http://127.0.0.1:1234/v1/ ") == "http://127.0.0.1:1234" &&
+            normalize_local_url("http://pc.local:8080/v1/messages") == "http://pc.local:8080" &&
+            normalize_local_url("https://models.example/api") == "https://models.example/api" &&
+            normalize_local_url("http://user:secret@localhost:11434?x=1") == "http://localhost:11434" &&
+            normalize_local_url(QString()).isEmpty() && normalize_local_url("ftp://localhost").isEmpty(),
+            "a local model's address as it is used"
+        );
+        class LocalTransport : public HttpTransport{
+        public:
+            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+                requests.push_back(request);
+                std::shared_ptr<TestCall> call = std::make_shared<TestCall>();
+                QByteArray stream(DOCUMENTED_STREAM);
+                stream.replace("\r\n", "\n");
+                QTimer::singleShot(0, &m_context, [call, stream, on_data, on_done]{
+                    if (call->aborted){
+                        return;
+                    }
+                    if (on_data){
+                        on_data(stream);
+                    }
+                    if (on_done){
+                        HttpResponse response;
+                        response.status = 200;
+                        on_done(response);
+                    }
+                });
+                return call;
+            }
+            std::vector<HttpRequest> requests;
+        private:
+            QObject m_context;
+        };
+        LocalTransport transport;
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-not-for-the-local-model");
+        });
+        bool budget_asked = false;
+        double spent = 0;
+        client.set_spending(
+            [&budget_asked]{
+                budget_asked = true;
+                return QString("Over the limit.");
+            },
+            [&spent](const Usage& used){
+                spent += used.cost_usd;
+            }
+        );
+        LocalModel local;
+        local.base_url = "localhost:11434/v1";
+        local.model = " qwen3-vl:8b ";
+        client.set_local_model([&local]{
+            return local;
+        });
+        ClaudeRequest request;
+        request.model = "claude-sonnet-5-5";
+        request.effort = "low";
+        request.messages = QJsonArray{QJsonObject{{"role", "user"}, {"content", "Hello"}}};
+        const QJsonObject body = QJsonDocument::fromJson(client.request_body(request)).object();
+        check(
+            body.value("model").toString() == "qwen3-vl:8b" && body.value("stream").toBool() &&
+            !body.contains("cache_control") && !body.contains("output_config"),
+            "a request for a local model: its model, without caching or effort"
+        );
+        QEventLoop loop;
+        bool done = false;
+        ClaudeReply reply;
+        std::shared_ptr<HttpCall> call = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+            reply = answer;
+            done = true;
+            loop.quit();
+        });
+        QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+        if (!done){
+            loop.exec();
+        }
+        bool key_kept_home = true;
+        QByteArray sent_key;
+        if (!transport.requests.empty()){
+            for (const HttpHeader& header : transport.requests[0].headers){
+                key_kept_home = key_kept_home && !header.value.contains("sk-ant-");
+                if (header.name == "x-api-key"){
+                    sent_key = header.value;
+                }
+            }
+        }
+        check(
+            done && reply.ok && transport.requests.size() == 1 &&
+            transport.requests[0].url.toString() == "http://localhost:11434/v1/messages",
+            "a local model is asked at its own address"
+        );
+        check(key_kept_home && !sent_key.isEmpty(), "the Claude API key never goes to a local model");
+        check(
+            !budget_asked && spent == 0 && reply.usage.cost_known && reply.usage.cost_usd == 0 && reply.usage.requests == 1,
+            "a local model costs nothing and is not held to the cost limits"
+        );
+        local.model.clear();
+        check(!client.local_model().active(), "without a model's name: Claude");
+        check(
+            local_error_text("network", 0, "Connection refused", "http://localhost:11434").contains("Is the server running") &&
+            local_error_text("api_error", 400, "registry.ollama.ai/library/gemma2:2b does not support tools", "x").contains("cannot use tools") &&
+            local_error_text("not_found_error", 404, "model 'x' not found", "x").contains("does not know this model"),
+            "words for the user when a local model fails"
+        );
+    }
+
     //  Text files: their line ends and the mark in front come back as they were.
     {
         const QByteArray samples[] = {

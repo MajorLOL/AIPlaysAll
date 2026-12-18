@@ -203,6 +203,35 @@ struct ClaudeEvents{
 };
 
 
+//  A model that runs on this computer (or another one of the network)
+//  instead of Claude: a server that speaks the same Messages API as
+//  Claude's, at its own address. Ollama, LM Studio and llama.cpp's server
+//  all do (Ollama 0.14 and later, LM Studio 0.4.1 and later, llama.cpp
+//  since December 2025), each at "<address>/v1/messages". Whatever the
+//  program asks for then goes to that model, under that model's name; the
+//  model of a request (a Claude model) is not used. Nothing goes to
+//  Anthropic, and nothing is counted as a cost.
+struct LocalModel{
+    //  As normalize_local_url() gives it. Empty: Claude, not a local model.
+    QString base_url;
+    //  The model's name on that server ("qwen3-vl:8b", "gemma3:12b"...).
+    QString model;
+    //  Only if the server asks for one. Empty: a stand-in is sent.
+    QString key;
+
+    bool active() const{ return !base_url.isEmpty() && !model.isEmpty(); }
+};
+
+//  An address as the user may enter it ("localhost:11434",
+//  "http://127.0.0.1:1234/v1/") as the base the paths go after
+//  ("http://localhost:11434"). Empty if it is not an address.
+QString normalize_local_url(const QString& entered);
+
+//  What to tell the user about an error of a local model's server.
+//  "base_url": where it was asked. (Also for the tests.)
+QString local_error_text(const QString& type, int status, const QString& message, const QString& base_url);
+
+
 class ClaudeClient{
 public:
     //  Asked for the key at each request, so that a key the user just
@@ -226,15 +255,27 @@ public:
     );
 
     //  The models the key can use, the newest of each line first. Costs no
-    //  tokens: also the test of a key. An empty error: it worked.
+    //  tokens: also the test of a key. An empty error: it worked. With a
+    //  local model: the models its server has (their names as ids), in the
+    //  server's order.
     std::shared_ptr<HttpCall> list_models(
         std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
     );
 
     //  The request's body, as it is sent. (Also for the tests.)
     QByteArray request_body(const ClaudeRequest& request) const;
+    //  The same, for that local model (not active: for Claude).
+    QByteArray request_body(const ClaudeRequest& request, const LocalModel& local) const;
     //  The headers of a request, as they are sent now. (Also for the tests.)
     std::vector<HttpHeader> request_headers() const;
+
+    //  A model of the user's own instead of Claude (see LocalModel), asked
+    //  for at each request. No source, or one that is not active: Claude.
+    void set_local_model(std::function<LocalModel()> source){
+        m_local = std::move(source);
+    }
+    //  As its source gives it now.
+    LocalModel local_model() const;
 
     //  Times between tries: 0 for the tests.
     void set_retry_scale(double scale){ m_retry_scale = scale; }
@@ -262,6 +303,7 @@ private:
     double m_retry_scale = 1.0;
     std::function<QString()> m_spend_check;
     std::function<void(const Usage& used)> m_spend_record;
+    std::function<LocalModel()> m_local;
     //  What this API turned out not to take (see send()): left out from
     //  then on.
     bool m_no_auto_cache = false;

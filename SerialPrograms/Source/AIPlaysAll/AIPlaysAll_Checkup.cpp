@@ -633,7 +633,59 @@ CheckResult check_wait_times(const CheckupInputs& inputs){
     return result("wait_times", "Speed of the computer and the picture", CheckState::WARNING, detail, fix);
 }
 
+CheckResult check_local_model(const CheckupInputs& inputs){
+    const Assistant::LocalModel local = inputs.local_model;
+    if (!inputs.network){
+        return result("claude_api", "Local AI model", CheckState::SKIPPED, say("A local model is set up; the network was not asked."));
+    }
+    std::unique_ptr<Assistant::HttpTransport> transport = Assistant::make_network_transport();
+    std::unique_ptr<Assistant::ClaudeClient> client = std::make_unique<Assistant::ClaudeClient>(
+        *transport, []{ return QString(); }
+    );
+    client->set_local_model([local]{ return local; });
+    std::vector<Assistant::ModelChoice> models;
+    QString error;
+    std::shared_ptr<Assistant::HttpCall> call;
+    const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
+        call = client->list_models([&models, &error, finished](const std::vector<Assistant::ModelChoice>& list, const QString& message){
+            models = list;
+            error = message;
+            finished();
+        });
+    });
+    if (!answered){
+        if (call){
+            call->abort();
+        }
+        return result("claude_api", "Local AI model", CheckState::FAILED,
+            say("The local model's server at %1 did not answer in %2 seconds.", {local.base_url, QString::number(NETWORK_LIMIT_MS / 1000)}),
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.")
+        );
+    }
+    if (!error.isEmpty()){
+        return result("claude_api", "Local AI model", CheckState::FAILED, plain(error),
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.")
+        );
+    }
+    bool found = false;
+    for (const Assistant::ModelChoice& model : models){
+        found = found || model.id == local.model || model.id == local.model + ":latest";
+    }
+    if (!found){
+        return result("claude_api", "Local AI model", CheckState::WARNING,
+            say("The server at %1 answers, but does not list the model %2.", {local.base_url, local.model}),
+            say("Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.")
+        );
+    }
+    return result("claude_api", "Local AI model", CheckState::OK,
+        say("The server at %1 answers and has the model %2. (Asking costs nothing.)", {local.base_url, local.model})
+    );
+}
+
 CheckResult check_claude(const CheckupInputs& inputs){
+    if (inputs.local_model.active()){
+        return check_local_model(inputs);
+    }
     if (inputs.claude_key_unreadable){
         return result("claude_api", "Claude API key", CheckState::FAILED,
             say("A key is saved, but it cannot be read here: it was saved by another Windows account or on another computer."),
@@ -986,6 +1038,7 @@ CheckupInputs current_checkup_inputs(){
         inputs.claude_key = service->secrets().get(Assistant::Secret::CLAUDE_API_KEY);
         inputs.claude_key_unreadable = inputs.claude_key.isEmpty() && service->secrets().unreadable(Assistant::Secret::CLAUDE_API_KEY);
         inputs.claude_workspace = service->settings().api_workspace_id;
+        inputs.local_model = service->local_model();
     }else{
         const Assistant::SecretStore secrets(inputs.settings_folder + ASSISTANT_KEYS_FILE);
         inputs.claude_key = secrets.get(Assistant::Secret::CLAUDE_API_KEY);
@@ -993,6 +1046,11 @@ CheckupInputs current_checkup_inputs(){
         Assistant::Settings settings;
         settings.load(inputs.settings_folder + ASSISTANT_SETTINGS_FILE);
         inputs.claude_workspace = settings.api_workspace_id;
+        if (settings.use_local_model){
+            inputs.local_model.base_url = Assistant::normalize_local_url(settings.local_url);
+            inputs.local_model.model = settings.local_model.trimmed();
+            inputs.local_model.key = secrets.get(Assistant::Secret::LOCAL_MODEL_KEY).trimmed();
+        }
     }
 
     GlobalSettings& settings = GlobalSettings::instance();

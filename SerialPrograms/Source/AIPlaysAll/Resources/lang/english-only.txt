@@ -38,3 +38,6 @@ sk-ant-...
 #
 # A developer option of upstream's SV AutoStory.
 --FORWARD_TICKS:
+#
+# A model's name, the example under the field of a local model.
+qwen3-vl:8b

@@ -6,6 +6,11 @@
  */
 
 #include <utility>
+#include <QBuffer>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonObject>
+#include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Service.h"
 
 namespace PokemonAutomation{
@@ -47,6 +52,9 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
             return m_settings.api_workspace_id;
         }
     );
+    m_claude->set_local_model([this]{
+        return local_model();
+    });
     m_claude->set_spending(
         [this]{
             const QDate today = QDate::currentDate();
@@ -155,19 +163,216 @@ void Service::new_conversation(){
     m_workspace->reset();
 }
 
+bool Service::uses_local_model() const{
+    return local_model().active();
+}
+
+LocalModel Service::local_model() const{
+    LocalModel local;
+    if (!m_settings.use_local_model){
+        return local;
+    }
+    local.base_url = normalize_local_url(m_settings.local_url);
+    local.model = m_settings.local_model.trimmed();
+    local.key = m_secrets->get(Secret::LOCAL_MODEL_KEY).trimmed();
+    if (!local.active()){
+        return LocalModel();
+    }
+    return local;
+}
+
 void Service::refresh_models(std::function<void(const QString& error)> done){
     const std::shared_ptr<bool> alive = m_alive;
-    m_claude->list_models([this, alive, done](const std::vector<ModelChoice>& models, const QString& error){
+    const bool local = uses_local_model();
+    m_claude->list_models([this, alive, done, local](const std::vector<ModelChoice>& models, const QString& error){
         if (!*alive){
             return;
         }
-        if (error.isEmpty() && !models.empty()){
+        if (local){
+            if (error.isEmpty()){
+                m_local_models = models;
+            }
+        }else if (error.isEmpty() && !models.empty()){
             m_models = models;
         }
         if (done){
             done(error);
         }
     });
+}
+
+
+
+namespace{
+
+//  A model's name as the server lists it, and as the user may have entered
+//  it: Ollama adds ":latest" when no tag is given.
+bool same_local_model(const QString& listed, const QString& entered){
+    return listed == entered || listed == entered + ":latest" || listed + ":latest" == entered;
+}
+
+//  The text of an answer (its text blocks), and whether it called a tool.
+QString answer_text(const ClaudeReply& reply, bool& called_tool){
+    QString text;
+    called_tool = false;
+    for (const QJsonValue& value : reply.content){
+        const QJsonObject block = value.toObject();
+        const QString type = block.value("type").toString();
+        if (type == "text"){
+            text += block.value("text").toString();
+        }else if (type == "tool_use"){
+            called_tool = true;
+        }
+    }
+    return text.simplified();
+}
+
+//  A picture of one color, as a PNG in base64: to see whether the model sees.
+QString one_color_png(){
+    QImage image(64, 64, QImage::Format_RGB32);
+    image.fill(QColor(220, 20, 20));
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return QString::fromLatin1(bytes.toBase64());
+}
+
+}
+
+void Service::test_local_model(std::function<void(const QString& report, bool ok)> done){
+    const LocalModel local = local_model();
+    if (!local.active()){
+        done(tr_ui("Enter the address of the server and the name of the model first."), false);
+        return;
+    }
+    struct State{
+        QStringList lines;
+        bool ok = true;
+        std::shared_ptr<HttpCall> call;
+    };
+    const std::shared_ptr<State> state = std::make_shared<State>();
+    const std::shared_ptr<bool> alive = m_alive;
+
+    //  Third: a picture of one color, and what the model says it is.
+    const auto try_picture = [this, alive, state, done]{
+        ClaudeRequest request;
+        request.max_tokens = 2048;
+        request.messages = QJsonArray{QJsonObject{
+            {"role", "user"},
+            {"content", QJsonArray{
+                QJsonObject{
+                    {"type", "image"},
+                    {"source", QJsonObject{
+                        {"type", "base64"}, {"media_type", "image/png"}, {"data", one_color_png()},
+                    }},
+                },
+                QJsonObject{
+                    {"type", "text"},
+                    {"text", "Which color fills this picture? Answer with one English word."},
+                },
+            }},
+        }};
+        state->call = m_claude->send(request, ClaudeEvents(), [alive, state, done](const ClaudeReply& reply){
+            if (!*alive){
+                return;
+            }
+            if (!reply.ok){
+                state->ok = false;
+                state->lines.append(tr_ui("Pictures: no. %1").arg(reply.error_message));
+            }else{
+                bool called = false;
+                const QString text = answer_text(reply, called);
+                if (text.contains("red", Qt::CaseInsensitive)){
+                    state->lines.append(tr_ui("Pictures: yes, it saw the red picture."));
+                }else{
+                    state->ok = false;
+                    state->lines.append(
+                        tr_ui("Pictures: it does not seem to see them (shown a red picture, it answered \"%1\"). AI Plays needs a model with vision.")
+                            .arg(text.left(80))
+                    );
+                }
+            }
+            done(state->lines.join("\n"), state->ok);
+        });
+    };
+
+    //  Second: a tool it should call.
+    const auto try_tool = [this, alive, state, done, try_picture]{
+        ClaudeRequest request;
+        request.max_tokens = 2048;
+        request.tools = QJsonArray{QJsonObject{
+            {"name", "press_button"},
+            {"description", "Presses a button of the game's controller."},
+            {"input_schema", QJsonObject{
+                {"type", "object"},
+                {"properties", QJsonObject{
+                    {"button", QJsonObject{{"type", "string"}, {"enum", QJsonArray{"A", "B"}}}},
+                }},
+                {"required", QJsonArray{"button"}},
+            }},
+        }};
+        request.messages = QJsonArray{QJsonObject{
+            {"role", "user"},
+            {"content", "Press the button A with the tool press_button."},
+        }};
+        state->call = m_claude->send(request, ClaudeEvents(), [alive, state, done, try_picture](const ClaudeReply& reply){
+            if (!*alive){
+                return;
+            }
+            if (!reply.ok){
+                state->ok = false;
+                state->lines.append(tr_ui("Tools: no. %1").arg(reply.error_message));
+                //  A server that refuses: the picture would tell nothing more.
+                if (reply.error_type == "network"){
+                    done(state->lines.join("\n"), false);
+                    return;
+                }
+            }else{
+                bool called = false;
+                answer_text(reply, called);
+                if (called){
+                    state->lines.append(tr_ui("Tools: yes, it called the tool it was given."));
+                }else{
+                    state->ok = false;
+                    state->lines.append(tr_ui(
+                        "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays "
+                        "work through tools: choose a model that supports them."
+                    ));
+                }
+            }
+            try_picture();
+        });
+    };
+
+    //  First: the server and its models.
+    state->call = m_claude->list_models(
+        [this, alive, state, done, local, try_tool](const std::vector<ModelChoice>& models, const QString& error){
+            if (!*alive){
+                return;
+            }
+            if (!error.isEmpty()){
+                done(error, false);
+                return;
+            }
+            m_local_models = models;
+            bool found = false;
+            for (const ModelChoice& model : models){
+                found = found || same_local_model(model.id, local.model);
+            }
+            if (found){
+                state->lines.append(tr_ui("Server: it answers at %1 and has the model %2.").arg(local.base_url, local.model));
+            }else{
+                //  LM Studio lists only what it has loaded, others all they
+                //  have: not having it in the list is not yet a failure.
+                state->lines.append(
+                    tr_ui("Server: it answers at %1, but does not list the model %2 (it has %3 models). Trying it anyway.")
+                        .arg(local.base_url, local.model, QString::number(models.size()))
+                );
+            }
+            try_tool();
+        }
+    );
 }
 
 
