@@ -37,6 +37,7 @@
 #include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -71,6 +72,11 @@ void release(const QByteArray& card, bool program);
 bool holds_a_card();
 //  The same of a list of what is claimed (for the self-check).
 bool any_card(const QList<QByteArray>& claimed);
+//  The COM ports of the boards in a list of what is claimed ("COM4"), and
+//  those that this process has open (written into status.json, so the
+//  overview of the installations shows which board each one uses).
+QStringList board_ports(const QList<QByteArray>& claimed);
+QStringList held_board_ports();
 
 //  "installation 2 (Shiny hunt)", "installation 1".
 QString installation_text(const Holder& holder);

@@ -377,6 +377,29 @@ bool holds_a_card(){
     }
     return any_card(claimed);
 }
+QStringList board_ports(const QList<QByteArray>& claimed){
+    QStringList ports;
+    for (const QByteArray& key : claimed){
+        if (key.startsWith("board-port:")){
+            const QString port = QString::fromUtf8(key.mid((qsizetype)strlen("board-port:")));
+            if (!port.isEmpty() && !ports.contains(port)){
+                ports << port;
+            }
+        }
+    }
+    ports.sort();
+    return ports;
+}
+QStringList held_board_ports(){
+    QList<QByteArray> claimed;
+    {
+        std::lock_guard<std::mutex> lg(g_lock);
+        for (const auto& item : g_claims){
+            claimed << item.first;
+        }
+    }
+    return board_ports(claimed);
+}
 
 
 QString installation_text(const Holder& holder){
@@ -474,6 +497,7 @@ int run_card_claim_self_check(QString& log){
     };
     check(!any_card({}) && !any_card({"board-port:COM4"}), "close-if-idle: no card open, or only a board");
     check(any_card({"board-port:COM4", "\\\\?\\usb#vid_345f&pid_2130#a"}), "close-if-idle: a card of its own (another console) keeps it open");
+    check(board_ports({"board-port:COM8", "\\\\?\\usb#vid_345f&pid_2130#a", "board-port:COM4"}) == QStringList({"COM4", "COM8"}), "the boards of what is claimed: their ports, not the card");
     Holder holder;
     holder.installation = "2";
     holder.name = "Shiny hunt";
