@@ -55,8 +55,8 @@ void AudioSession::remove_spectrum_listener(AudioSpectrumHolder::Listener& liste
 //  another USB port or after a driver update, and the old id then failed
 //  every 5 seconds for the whole run ("No audio detected", "The saved audio
 //  input is not connected"). Null: keep what there is.
-static std::shared_ptr<AudioSourceDescriptor> setup_card_audio(Logger& logger, const AudioOption& option){
-    const std::shared_ptr<AudioSourceDescriptor> source = option.input_source();
+static std::shared_ptr<const AudioSourceDescriptor> setup_card_audio(Logger& logger, const AudioOption& option){
+    const std::shared_ptr<const AudioSourceDescriptor> source = option.input_source();
     bool missing = false;
     if (source && source->type == AudioSourceType::Device){
         missing = !static_cast<const AudioSourceDescriptor_Device&>(*source).device_info();
@@ -95,7 +95,7 @@ AudioSession::AudioSession(Logger& logger, AudioOption& option)
      , m_option(option)
      , m_devices(new AudioPassthroughPairQtThread(logger))
 {
-    if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(logger, m_option)){
+    if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(logger, m_option)){
         m_option.set_input(device);
         m_option.m_input_choice = AudioInputChoice();
         device->sanitize_desired_format(m_logger, m_option.m_input_choice);
@@ -129,7 +129,7 @@ void AudioSession::load(const AudioOption& option){
         signal_pre_input_change();
 
         m_option = option;
-        if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
+        if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
             m_option.set_input(device);
             m_option.m_input_choice = AudioInputChoice();
         }
@@ -160,7 +160,7 @@ void AudioSession::load(const AudioOption& option){
     m_listeners.run_method(&StateListener::post_volume_change, volume);
     m_listeners.run_method(&StateListener::post_display_change, display_type);
 }
-std::shared_ptr<AudioSourceDescriptor> AudioSession::input_source() const{
+std::shared_ptr<const AudioSourceDescriptor> AudioSession::input_source() const{
     std::lock_guard<Mutex> lg(m_lock);
     return m_option.input_source();
 }
@@ -185,7 +185,7 @@ AudioOption::AudioDisplayType AudioSession::display_type() const{
 void AudioSession::clear_audio_input(){
     set_audio_input(std::make_unique<AudioSourceDescriptor_Null>());
 }
-void AudioSession::set_audio_input(const std::shared_ptr<AudioSourceDescriptor>& source){
+void AudioSession::set_audio_input(const std::shared_ptr<const AudioSourceDescriptor>& source){
     std::lock_guard<Mutex> lg(m_lock);
     m_logger.log("Setting audio input to: " + source->display_name());
     signal_pre_input_change();
@@ -293,7 +293,8 @@ void AudioSession::reset(){
     if (m_option.m_input_source != nullptr && m_option.m_input_source->type == AudioSourceType::Device){
         const AudioDeviceInfo& info = static_cast<const AudioSourceDescriptor_Device&>(*m_option.m_input_source).device_info();
         if (!info && !info.device_name().empty()){
-            m_option.m_input_source->load_json(m_option.m_input_source->to_json());
+            //  A fresh descriptor: they are not changed once made (upstream #2127).
+            m_option.set_input(AudioSourceDescriptor::from_json(AudioSourceType::Device, m_option.m_input_source->to_json()));
             if (static_cast<const AudioSourceDescriptor_Device&>(*m_option.m_input_source).device_info()){
                 m_logger.log("The saved audio input is connected again.");
                 m_option.m_input_source->sanitize_desired_format(m_logger, m_option.m_input_choice);
@@ -301,7 +302,7 @@ void AudioSession::reset(){
         }
     }
     //  AIPlaysAll: still not there, while the setup page's card has sound.
-    if (std::shared_ptr<AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
+    if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
         m_option.set_input(device);
         m_option.m_input_choice = AudioInputChoice();
         device->sanitize_desired_format(m_logger, m_option.m_input_choice);
