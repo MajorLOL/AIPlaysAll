@@ -163,7 +163,7 @@ public:
     //  VideoSession constructor).
     //  The change is dispatched to the Qt main thread to execute.
     void set_source(
-        const std::shared_ptr<VideoSourceDescriptor>& device,
+        const std::shared_ptr<const VideoSourceDescriptor>& device,
         Resolution resolution = {},
         VideoFormat format = VideoFormat::OTHER,
         size_t fps = 0
@@ -172,7 +172,7 @@ public:
     //  AIPlaysAll: set_source() for a choice by hand under "Video Input". A
     //  program keeps "None" only when it was chosen this way; otherwise it
     //  takes the setup page's capture card.
-    void choose_source(const std::shared_ptr<VideoSourceDescriptor>& device);
+    void choose_source(const std::shared_ptr<const VideoSourceDescriptor>& device);
 
     //  Change video resolution.
     //  This will trigger a video source reset.
@@ -217,7 +217,7 @@ private:
     };
     struct Command{
         CommandType command_type;
-        std::shared_ptr<VideoSourceDescriptor> device;
+        std::shared_ptr<const VideoSourceDescriptor> device;
         Resolution resolution;
         VideoFormat format;
         size_t fps;
@@ -226,7 +226,7 @@ private:
 
     void internal_reset();
     void internal_set_source(
-        const std::shared_ptr<VideoSourceDescriptor>& device,
+        const std::shared_ptr<const VideoSourceDescriptor>& device,
         Resolution resolution,
         VideoFormat format,
         FramesPerSecond fps

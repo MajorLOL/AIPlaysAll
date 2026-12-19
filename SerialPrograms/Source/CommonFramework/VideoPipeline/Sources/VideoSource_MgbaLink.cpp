@@ -128,9 +128,12 @@ std::optional<std::pair<std::string, uint16_t>> parse_mgba_address(std::string_v
 
 
 
-std::string VideoSourceDescriptor_MgbaLink::address() const{
-    ReadSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
-    return m_address;
+std::shared_ptr<const VideoSourceDescriptor_MgbaLink> VideoSourceDescriptor_MgbaLink::from_json(const JsonValue& json){
+    const std::string* address = json.to_string();
+    if (address != nullptr && parse_mgba_address(*address)){
+        return std::make_shared<const VideoSourceDescriptor_MgbaLink>(*address);
+    }
+    return std::make_shared<const VideoSourceDescriptor_MgbaLink>();
 }
 bool VideoSourceDescriptor_MgbaLink::operator==(const VideoSourceDescriptor& x) const{
     if (typeid(*this) != typeid(x)){
@@ -144,13 +147,6 @@ std::string VideoSourceDescriptor_MgbaLink::display_name() const{
 JsonValue VideoSourceDescriptor_MgbaLink::to_json() const{
     return address();
 }
-void VideoSourceDescriptor_MgbaLink::load_json(const JsonValue& json){
-    const std::string* address = json.to_string();
-    if (address != nullptr && parse_mgba_address(*address)){
-        WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
-        m_address = *address;
-    }
-}
 std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaLink::make_VideoSource(
     Logger& logger,
     Resolution resolution,
@@ -162,13 +158,12 @@ std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaLink::make_VideoSource(
 
 
 
-std::string VideoSourceDescriptor_MgbaBuiltIn::rom_path() const{
-    ReadSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
-    return m_rom_path;
-}
-void VideoSourceDescriptor_MgbaBuiltIn::set_rom_path(std::string path){
-    WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
-    m_rom_path = std::move(path);
+std::shared_ptr<const VideoSourceDescriptor_MgbaBuiltIn> VideoSourceDescriptor_MgbaBuiltIn::from_json(const JsonValue& json){
+    const std::string* path = json.to_string();
+    if (path != nullptr){
+        return std::make_shared<const VideoSourceDescriptor_MgbaBuiltIn>(*path);
+    }
+    return std::make_shared<const VideoSourceDescriptor_MgbaBuiltIn>();
 }
 bool VideoSourceDescriptor_MgbaBuiltIn::operator==(const VideoSourceDescriptor& x) const{
     if (typeid(*this) != typeid(x)){
@@ -184,11 +179,10 @@ std::string VideoSourceDescriptor_MgbaBuiltIn::display_name() const{
     const size_t slash = path.find_last_of("/\\");
     return "Built-in mGBA: " + (slash == std::string::npos ? path : path.substr(slash + 1));
 }
-void VideoSourceDescriptor_MgbaBuiltIn::run_post_select(){
-    const std::string current = rom_path();
+std::shared_ptr<const VideoSourceDescriptor> VideoSourceDescriptor_MgbaBuiltIn::run_post_select() const{
     QString start = ".";
-    if (!current.empty()){
-        start = QString::fromStdString(current);
+    if (!m_rom_path.empty()){
+        start = QString::fromStdString(m_rom_path);
     }
     const QString path = QFileDialog::getOpenFileName(
         nullptr,
@@ -196,19 +190,14 @@ void VideoSourceDescriptor_MgbaBuiltIn::run_post_select(){
         start,
         AIPlaysAll::tr_ui("Game Boy Advance games") + " (*.gba);;" + AIPlaysAll::tr_ui("All files") + " (*)"
     );
-    if (!path.isEmpty()){
+    if (path.isEmpty()){
         //  Cancelled: keep the game chosen before.
-        set_rom_path(path.toStdString());
+        return nullptr;
     }
+    return std::make_shared<const VideoSourceDescriptor_MgbaBuiltIn>(path.toStdString());
 }
 JsonValue VideoSourceDescriptor_MgbaBuiltIn::to_json() const{
     return rom_path();
-}
-void VideoSourceDescriptor_MgbaBuiltIn::load_json(const JsonValue& json){
-    const std::string* path = json.to_string();
-    if (path != nullptr){
-        set_rom_path(*path);
-    }
 }
 std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaBuiltIn::make_VideoSource(
     Logger& logger,

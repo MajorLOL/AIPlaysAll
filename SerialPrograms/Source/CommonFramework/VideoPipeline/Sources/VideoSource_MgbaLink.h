@@ -75,14 +75,21 @@ public:
         : VideoSourceDescriptor(VideoSourceType::MgbaLink)
         , m_address(DEFAULT_ADDRESS)
     {}
+    explicit VideoSourceDescriptor_MgbaLink(std::string address)
+        : VideoSourceDescriptor(VideoSourceType::MgbaLink)
+        , m_address(std::move(address))
+    {}
 
-    std::string address() const;
+    //  A new descriptor from the saved address (the default one when it is not
+    //  a valid address). Descriptors are not changed once made (#2128).
+    static std::shared_ptr<const VideoSourceDescriptor_MgbaLink> from_json(const JsonValue& json);
+
+    const std::string& address() const{ return m_address; }
 
     virtual bool operator==(const VideoSourceDescriptor& x) const override;
     virtual std::string display_name() const override;
 
     virtual JsonValue to_json() const override;
-    virtual void load_json(const JsonValue& json) override;
 
     virtual std::unique_ptr<VideoSource> make_VideoSource(
         Logger& logger,
@@ -92,8 +99,7 @@ public:
     ) const override;
 
 private:
-    mutable SpinLock m_lock;
-    std::string m_address;
+    const std::string m_address;
 };
 
 
@@ -105,17 +111,24 @@ public:
     VideoSourceDescriptor_MgbaBuiltIn()
         : VideoSourceDescriptor(VideoSourceType::MgbaBuiltIn)
     {}
+    explicit VideoSourceDescriptor_MgbaBuiltIn(std::string rom_path)
+        : VideoSourceDescriptor(VideoSourceType::MgbaBuiltIn)
+        , m_rom_path(std::move(rom_path))
+    {}
 
-    std::string rom_path() const;
-    void set_rom_path(std::string path);
+    //  A new descriptor from the saved game file. Descriptors are not changed
+    //  once made (#2128).
+    static std::shared_ptr<const VideoSourceDescriptor_MgbaBuiltIn> from_json(const JsonValue& json);
+
+    const std::string& rom_path() const{ return m_rom_path; }
 
     virtual bool operator==(const VideoSourceDescriptor& x) const override;
     virtual std::string display_name() const override;
 
-    //  Asks for the game file (.gba).
-    virtual void run_post_select() override;
+    //  Asks for the game file (.gba) and returns a descriptor with it; nullptr
+    //  (keep this one) when the dialog is cancelled.
+    virtual std::shared_ptr<const VideoSourceDescriptor> run_post_select() const override;
     virtual JsonValue to_json() const override;
-    virtual void load_json(const JsonValue& json) override;
 
     virtual std::unique_ptr<VideoSource> make_VideoSource(
         Logger& logger,
@@ -125,8 +138,7 @@ public:
     ) const override;
 
 private:
-    mutable SpinLock m_lock;
-    std::string m_rom_path;
+    const std::string m_rom_path;
 };
 
 

@@ -42,8 +42,8 @@ std::set<VideoSession*>& session_list(){
 //  camera in its saved settings, as on a new computer) takes the capture card
 //  of the setup page. Before, it started with no video input at all: no
 //  picture, and "Unable to find entry for this resolution" in the log.
-static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logger, const VideoSourceOption& option){
-    std::shared_ptr<VideoSourceDescriptor> descriptor = option.descriptor();
+static std::shared_ptr<const VideoSourceDescriptor> source_or_setup_card(Logger& logger, const VideoSourceOption& option){
+    std::shared_ptr<const VideoSourceDescriptor> descriptor = option.descriptor();
     if (descriptor && descriptor->type != VideoSourceType::None){
         return descriptor;
     }
@@ -64,7 +64,7 @@ static std::shared_ptr<VideoSourceDescriptor> source_or_setup_card(Logger& logge
         return descriptor;
     }
     logger.log("Video input: none was chosen for this program, so it takes the card of the setup page: " + card.name, COLOR_BLUE);
-    return std::make_shared<VideoSourceDescriptor_Camera>(CameraInfo(card.id));
+    return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
 }
 
 VideoSnapshot latest_video_snapshot(WallClock::duration max_age){
@@ -232,7 +232,7 @@ void VideoSession::reset(){
     run_commands();
 }
 void VideoSession::set_source(
-    const std::shared_ptr<VideoSourceDescriptor>& device,
+    const std::shared_ptr<const VideoSourceDescriptor>& device,
     Resolution resolution,
     VideoFormat format,
     size_t fps
@@ -253,7 +253,7 @@ void VideoSession::set_source(
     }
     run_commands();
 }
-void VideoSession::choose_source(const std::shared_ptr<VideoSourceDescriptor>& device){
+void VideoSession::choose_source(const std::shared_ptr<const VideoSourceDescriptor>& device){
     auto scope = m_sanitizer.check_scope();
     {
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
@@ -343,7 +343,7 @@ void VideoSession::internal_reset(){
     );
 }
 void VideoSession::internal_set_source(
-    const std::shared_ptr<VideoSourceDescriptor>& device,
+    const std::shared_ptr<const VideoSourceDescriptor>& device,
     Resolution resolution,
     VideoFormat format,
     FramesPerSecond fps
