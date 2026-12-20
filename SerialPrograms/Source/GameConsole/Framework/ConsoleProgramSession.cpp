@@ -43,7 +43,7 @@ ConsoleProgramSession::ConsoleProgramSession(
         m_system_option,
         descriptor.allow_commands_while_running(),
         0,
-        instance_id()
+        tracking_id()
     )
 {
     m_instance = descriptor.make_instance(m_system);
