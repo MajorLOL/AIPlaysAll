@@ -3454,7 +3454,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Connect to the Switch", "Pick NS1: Wired Pro Controller as the type. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
-        {"Test", "Click the video and press some keys. Check the picture and the sound. Pick None as the type to use a physical controller again.", Action::NONE},
+        {"Test", "Click the video and press some keys. Check the picture and the sound. Does the Switch not see the controller? Turn it fully off, not to sleep: hold its power button for 5 seconds, then pick Power Options and Turn Off. Turn it on and try again. Pick None as the type to use a physical controller again.", Action::NONE},
     };
     static const BoardSpec PICO_SPEC = {
         PICO, sizeof(PICO) / sizeof(PICO[0]),
@@ -9586,17 +9586,26 @@ private:
         }else{
             const NintendoSwitch::CaptureCardColorResult& result = m_colors.result();
             const QString card = QString::fromStdString(result.label);
+            //  The Switch 2 has HDR Output twice, and one left on is enough to
+            //  shift the colors.
+            const bool switch2 = m_canvas != nullptr && m_canvas->console_code() == "switch2";
             if (m_colors.true_colors()){
                 title = T("The colors are right");
                 text = T("The card shows the colors as they are (%1). Programs that look at colors see what you see.").arg(card);
                 accent = GREEN;
             }else if (result.matched){
                 title = T("The card changes the colors");
-                text = T("It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.").arg(card);
+                text = (switch2
+                    ? T("It shows them like %1. Most programs cope. If one misses things: on the Switch 2, under Display, turn both HDR Output settings off and try another RGB Range.")
+                    : T("It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.")
+                ).arg(card);
                 accent = WARN_AMBER;
             }else{
                 title = T("Colors of an unknown card");
-                text = T("They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.").arg(QString::number(result.error, 'f', 1));
+                text = (switch2
+                    ? T("They are %1 levels off the closest known card. On the Switch 2, under Display, turn both HDR Output settings off, try another RGB Range and check again.")
+                    : T("They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.")
+                ).arg(QString::number(result.error, 'f', 1));
                 accent = WARN_AMBER;
             }
             if (result.colors < 60){
@@ -9867,6 +9876,9 @@ private:
             title = advice->card != nullptr ? QString::fromUtf8(advice->card->name)
                 : m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()] : T("Capture card");
             lines = advice->shown_lines;
+            if (!advice->not_a_card && canvas.console_code() == "switch2"){
+                lines << T("Do programs miss things on a Switch 2? In its System Settings, under Display, HDR Output is there twice (System Screen and TV): turn both off. Then try another RGB Range (Full or Limited).");
+            }
             lines << T("A program takes the same format when nothing is chosen under its video.");
         }else if (m_input.video_names().isEmpty()){
             title = T("No capture card");
