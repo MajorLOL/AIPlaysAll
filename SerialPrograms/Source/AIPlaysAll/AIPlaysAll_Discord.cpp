@@ -1192,8 +1192,8 @@ private:
         if (shown != nullptr){
             //  The name in the list ("Pokemon FRLG: AutoStory"), not the
             //  identifier ("PokemonFRLG:AutoStory").
-            const std::string title = program_title(shown->program_name);
-            input.program = QString::fromStdString(title.empty() ? shown->program_name : title);
+            const std::string title = program_title(shown->name);
+            input.program = QString::fromStdString(title.empty() ? shown->name : title);
             input.running = shown->state == ProgramState::RUNNING;
             input.stopping = shown->state == ProgramState::STOPPING;
             input.stats = QString::fromStdString(shown->stats);
@@ -1201,10 +1201,10 @@ private:
             if (story.running){
                 input.story_name = QString::fromStdString(story.game);
                 input.story = story_status(story, run_resets());
-                m_story_program = shown->program_name;
+                m_story_program = shown->name;
                 m_story_name = input.story_name;
                 m_story_line = input.story;
-            }else if (!input.running && shown->program_name == m_story_program){
+            }else if (!input.running && shown->name == m_story_program){
                 //  Stopped: where the story was when it stopped.
                 input.story_name = m_story_name;
                 input.story = m_story_line;
@@ -1372,9 +1372,9 @@ private:
             m_stuck.step(now_ms(), input, 0, 0, RECOVERY_WINDOW_MS);
             return;
         }
-        const std::string title = program_title(running->program_name);
+        const std::string title = program_title(running->name);
         input.running = true;
-        input.program = title.empty() ? running->program_name : title;
+        input.program = title.empty() ? running->name : title;
         input.progress = running->stats;
         const StoryProgress story = story_progress();
         if (story.running){
@@ -1422,7 +1422,7 @@ private:
         std::string program;
         for (const auto& item : ProgramTracker::instance().all_programs()){
             if (item.second.state == ProgramState::RUNNING){
-                program = item.second.program_name;
+                program = item.second.name;
                 break;
             }
         }

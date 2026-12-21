@@ -827,7 +827,7 @@ public:
         for (const auto& item : ProgramTracker::instance().all_programs()){
             Program program;
             program.id = item.first;
-            program.name = item.second.program_name;
+            program.name = item.second.name;
             switch (item.second.state){
             case ProgramState::RUNNING:     program.state = "running"; break;
             case ProgramState::STOPPING:    program.state = "stopping"; break;
