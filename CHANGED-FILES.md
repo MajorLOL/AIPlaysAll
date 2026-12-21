@@ -516,6 +516,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_NamingScreenText_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokemonSpriteReader.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotMachineData.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotReelReader.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotReelReader.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_StatsReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_TypeReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_TypeReader.h`
@@ -576,6 +579,14 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_PickupFarmer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineFarmer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineFarmer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineFarmer_Notes.md`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineLogic.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlanTestTargets.cpp`

@@ -34,6 +34,7 @@
 #include "Inference/PokemonFRLG_WildEncounterReader.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
@@ -85,6 +86,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_StatsReader(database);
     add_tests_SelectionDialogDetector(database);
     add_tests_ShinySymbolDetector(database);
+    add_tests_SlotMachine(database);
     add_tests_SummaryDetector(database);
     add_tests_SummarySpriteReader(database);
     add_tests_TrainerIdReader(database);
