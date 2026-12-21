@@ -1176,8 +1176,14 @@ void use_best_move(
         context.wait_for_all_requests();
 
         //  A move without PP shows its PP in red.
+        //  (Shown the moment the cursor is on it: with "Faster battles" a
+        //  look of 0.3 s, not 0.4 s times the wait factor, up to 1.2 s a
+        //  turn.)
         BattleOutOfPpWatcher no_pp(COLOR_RED);
-        if (wait_until(console, context, 400ms, { no_pp }) == 0){
+        const int pp_seen = settings.fast_end
+            ? wait_until(console, context, current_time() + 300ms, { no_pp })
+            : wait_until(console, context, 400ms, { no_pp });
+        if (pp_seen == 0){
             console.log("That move is out of PP.", COLOR_ORANGE);
             //  Not again in this battle (until another Pokemon comes in):
             //  picking it just brings the list back, and the turn would
