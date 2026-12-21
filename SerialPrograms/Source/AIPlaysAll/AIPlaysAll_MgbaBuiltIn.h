@@ -133,7 +133,6 @@ private:
 
     virtual void on_listen_finished(const std::string& error_message) override;
     virtual void on_connect(AbstractServerSocket::ConnectionPtr connection) override;
-    virtual void on_connect_rejected() override;
     virtual void on_receive_data(AbstractServerSocket::ConnectionPtr connection, const void* data, size_t bytes) override;
     virtual void on_disconnect(AbstractServerSocket::ConnectionPtr connection, const std::string& error_message) override;
 

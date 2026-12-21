@@ -61,7 +61,7 @@ private:
     QPushButton* m_record_button = nullptr;
     bool m_record_is_on = false;
 
-    std::vector<std::shared_ptr<AudioSourceDescriptor>> m_input_sources;
+    std::vector<std::shared_ptr<const AudioSourceDescriptor>> m_input_sources;
     //  The saved input or output device is not connected: it is shown as one
     //  more entry at the end of its dropdown, and picking that entry keeps it.
     bool m_missing_input_shown = false;

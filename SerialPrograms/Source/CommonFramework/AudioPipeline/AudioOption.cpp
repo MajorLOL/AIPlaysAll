@@ -57,32 +57,32 @@ AudioOption::AudioOption()
     : m_input_source(new AudioSourceDescriptor_Null())
 {}
 
-void AudioOption::set_input(std::shared_ptr<AudioSourceDescriptor> descriptor){
+void AudioOption::set_input(std::shared_ptr<const AudioSourceDescriptor> descriptor){
     if (descriptor->type != AudioSourceType::None){
         m_none_chosen = false;
     }
     m_input_cache[descriptor->type] = descriptor;
     m_input_source = std::move(descriptor);
 }
-std::shared_ptr<AudioSourceDescriptor> AudioOption::get_input_from_cache(AudioSourceType type){
+std::shared_ptr<const AudioSourceDescriptor> AudioOption::get_input_from_cache(AudioSourceType type){
     auto iter = m_input_cache.find(type);
     if (iter != m_input_cache.end()){
         return iter->second;
     }
 //    cout << "Cache Miss: " << (int)type << endl;
-    std::shared_ptr<AudioSourceDescriptor> descriptor;
+    std::shared_ptr<const AudioSourceDescriptor> descriptor;
     switch (type){
     case AudioSourceType::None:
-        descriptor.reset(new AudioSourceDescriptor_Null());
+        descriptor = std::make_shared<const AudioSourceDescriptor_Null>();
         break;
     case AudioSourceType::File:
-        descriptor.reset(new AudioSourceDescriptor_File());
+        descriptor = std::make_shared<const AudioSourceDescriptor_File>();
         break;
     case AudioSourceType::Device:
-        descriptor.reset(new AudioSourceDescriptor_Device());
+        descriptor = std::make_shared<const AudioSourceDescriptor_Device>();
         break;
     default:;
-        descriptor.reset(new AudioSourceDescriptor_Null());
+        descriptor = std::make_shared<const AudioSourceDescriptor_Null>();
     }
     m_input_cache[descriptor->type] = descriptor;
     return descriptor;
@@ -106,9 +106,8 @@ void AudioOption::load_json(const JsonValue& json){
         if (params == nullptr){
             continue;
         }
-        std::shared_ptr<AudioSourceDescriptor> descriptor = get_input_from_cache(item.first);
-        descriptor->load_json(*params);
-        m_input_cache[descriptor->type] = std::move(descriptor);
+        //  Construct a fresh, immutable descriptor; never mutate a cached one.
+        m_input_cache[item.first] = AudioSourceDescriptor::from_json(item.first, *params);
     }
 
     str = obj->get_string("InputSourceType");
@@ -120,13 +119,12 @@ void AudioOption::load_json(const JsonValue& json){
         const std::string* file = obj->get_string("InputFile");
         const std::string* device = obj->get_string("InputDevice");
         if (file != nullptr && !file->empty()){
-            std::shared_ptr<AudioSourceDescriptor> descriptor = get_input_from_cache(AudioSourceType::File);
-            descriptor->load_json(JsonValue(*file));
-            m_input_source = std::move(descriptor);
+            //  A fresh descriptor (they are not changed once made, upstream #2127).
+            m_input_source = AudioSourceDescriptor::from_json(AudioSourceType::File, JsonValue(*file));
+            m_input_cache[AudioSourceType::File] = m_input_source;
         }else if (device != nullptr && !device->empty()){
-            std::shared_ptr<AudioSourceDescriptor> descriptor = get_input_from_cache(AudioSourceType::Device);
-            descriptor->load_json(JsonValue(*device));
-            m_input_source = std::move(descriptor);
+            m_input_source = AudioSourceDescriptor::from_json(AudioSourceType::Device, JsonValue(*device));
+            m_input_cache[AudioSourceType::Device] = m_input_source;
         }
     }
     m_input_source = get_input_from_cache(

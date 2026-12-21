@@ -520,15 +520,16 @@ StringSelectDatabase make_donut_berries_database(){
         const SpriteDatabase::Sprite* sprite = DONUT_BERRIES_DATABASE().get_nothrow(slug);
         if (sprite == nullptr){
             ret.add_entry(StringSelectEntry(slug, data.display_name()));
-            global_logger_tagged().log("Missing sprite for: " + slug, COLOR_RED);
+            global_logger_tagged().error("Missing sprite for: " + slug);
         }else{
             ret.add_entry(StringSelectEntry(slug, data.display_name(), sprite->icon));
         }
     }
     return ret;
 }
-const StringSelectDatabase& DONUT_BERRY_DATABASE(){
-    static StringSelectDatabase database = make_donut_berries_database();
+const std::shared_ptr<const StringSelectDatabase>& DONUT_BERRY_DATABASE(){
+    static const std::shared_ptr<const StringSelectDatabase> database =
+        std::make_shared<StringSelectDatabase>(make_donut_berries_database());
     return database;
 }
 

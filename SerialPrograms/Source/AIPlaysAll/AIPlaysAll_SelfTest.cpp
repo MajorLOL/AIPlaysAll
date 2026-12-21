@@ -2757,16 +2757,15 @@ int check_periodic_runner(Logger& logger){
         PeriodicRunner runner;
         CountingRunnable slow;
         runner.add_runnable(slow, std::chrono::seconds(60));
-        for (int c = 0; c < 100 && slow.count == 0; c++){
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        //  Its first turn is one period after it was added (upstream #2085).
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
         const int first = slow.count;
         runner.trigger_run_now(slow);
         for (int c = 0; c < 100 && slow.count == first; c++){
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
-        check(first == 1 && slow.count == 2, "\"run now\" runs a runnable that waits for its turn at once, once");
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        check(first == 0 && slow.count == 1, "\"run now\" runs a runnable that waits for its turn at once, once");
         runner.remove_runnable(slow);
         runner.stop();
     }

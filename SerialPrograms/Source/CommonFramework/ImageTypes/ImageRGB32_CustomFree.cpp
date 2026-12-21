@@ -27,7 +27,7 @@ ImageRGB32_CustomFree::~ImageRGB32_CustomFree(){
     }
 }
 
-ImageRGB32_CustomFree::ImageRGB32_CustomFree(ImageRGB32_CustomFree&& x)
+ImageRGB32_CustomFree::ImageRGB32_CustomFree(ImageRGB32_CustomFree&& x) noexcept
     : m_buffer(x.m_buffer)
     , m_bytes_per_row(x.m_bytes_per_row)
     , m_width(x.m_width)
@@ -43,7 +43,7 @@ ImageRGB32_CustomFree::ImageRGB32_CustomFree(ImageRGB32_CustomFree&& x)
     x.m_freer = std::function<void()>();
 }
 
-void ImageRGB32_CustomFree::operator=(ImageRGB32_CustomFree&& x){
+void ImageRGB32_CustomFree::operator=(ImageRGB32_CustomFree&& x) noexcept{
     if (this == &x){
         return;
     }

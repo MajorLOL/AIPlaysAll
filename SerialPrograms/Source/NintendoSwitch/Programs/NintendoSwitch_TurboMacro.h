@@ -8,6 +8,7 @@
 #define PokemonAutomation_NintendoSwitch_TurboMacro_H
 
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "Controllers/ControllerStateTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 
@@ -19,7 +20,6 @@ class TurboMacro_Descriptor : public SingleSwitchProgramDescriptor{
 public:
     TurboMacro_Descriptor();
 
-    //  AIPlaysAll (experimental): the loops done, under the video.
     struct Stats;
     virtual std::unique_ptr<StatsTracker> make_stats() const override;
 };
@@ -36,6 +36,9 @@ public:
 private:
     SimpleIntegerOption<uint32_t> LOOP;
     ControllerCommandTables TABLE;
+
+    EventNotificationOption NOTIFICATION_STATUS_UPDATE;
+    EventNotificationsOption NOTIFICATIONS;
 };
 
 

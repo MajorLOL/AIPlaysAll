@@ -5,6 +5,7 @@
  */
 
 #include "CommonFramework/ProgramStats/StatsTracking.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "NintendoSwitch_TurboMacro.h"
 
 //#include <iostream>
@@ -28,16 +29,17 @@ TurboMacro_Descriptor::TurboMacro_Descriptor()
     )
 {}
 
-//  The loops done in this run, shown under the video like the counters of
-//  other programs: how far a long run is.
 struct TurboMacro_Descriptor::Stats : public StatsTracker{
     Stats()
-        : loops(m_stats["Loops"])
+        : macro_loops(m_stats["Macro Loops"])
+        , commands_sent(m_stats["Commands Sent"])
     {
-        m_display_order.emplace_back("Loops");
+        m_display_order.emplace_back("Macro Loops", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Commands Sent", HIDDEN_IF_ZERO);
     }
 
-    std::atomic<uint64_t>& loops;
+    std::atomic<uint64_t>& macro_loops;
+    std::atomic<uint64_t>& commands_sent;
 };
 std::unique_ptr<StatsTracker> TurboMacro_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new Stats());
@@ -57,9 +59,17 @@ TurboMacro::TurboMacro()
             ControllerClass::NintendoSwitch_RightJoycon,
         }
     )
+    , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
+    , NOTIFICATIONS({
+        &NOTIFICATION_STATUS_UPDATE,
+        &NOTIFICATION_PROGRAM_FINISH,
+        &NOTIFICATION_ERROR_RECOVERABLE,
+        &NOTIFICATION_ERROR_FATAL,
+    })
 {
     PA_ADD_OPTION(LOOP);
     PA_ADD_OPTION(TABLE);
+    PA_ADD_OPTION(NOTIFICATIONS);
 }
 
 
@@ -70,10 +80,17 @@ void TurboMacro::program(SingleSwitchProgramEnvironment& env, CancellableScope& 
 
     TurboMacro_Descriptor::Stats& stats = env.current_stats<TurboMacro_Descriptor::Stats>();
     for (uint32_t c = 0; c < LOOP || LOOP == 0; c++){
-        TABLE.run(scope, env.console.controller());
-        stats.loops++;
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
+        stats.commands_sent += TABLE.run(scope, env.console.controller());
+        stats.macro_loops++;
         env.update_stats();
     }
+
+    //  Commands are queued on the controller. Wait for all of them to finish
+    //  before notifying that the program is done.
+    env.console.controller().wait_for_all(&scope);
+
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
 }
 
 

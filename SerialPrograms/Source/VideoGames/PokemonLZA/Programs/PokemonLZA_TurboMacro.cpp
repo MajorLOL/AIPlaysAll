@@ -42,15 +42,18 @@ class LZA_TurboMacro_Descriptor::Stats : public StatsTracker{
 public:
     Stats()
         : loops(m_stats["Loops"])
+        , commands_sent(m_stats["Commands Sent"])
         , shinies(m_stats["Shiny Sounds"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Loops");
+        m_display_order.emplace_back("Commands Sent");
         m_display_order.emplace_back("Shiny Sounds");
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& loops;
+    std::atomic<uint64_t>& commands_sent;
     std::atomic<uint64_t>& shinies;
     std::atomic<uint64_t>& errors;
 };
@@ -82,11 +85,19 @@ LZA_TurboMacro::LZA_TurboMacro()
         LockMode::LOCK_WHILE_RUNNING,
         RunUntilCallback::NONE
     )
+    , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
+    , NOTIFICATIONS({
+        &NOTIFICATION_STATUS_UPDATE,
+        &NOTIFICATION_PROGRAM_FINISH,
+        &NOTIFICATION_ERROR_RECOVERABLE,
+        &NOTIFICATION_ERROR_FATAL,
+    })
 {
     PA_ADD_OPTION(LOOP);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(RUN_UNTIL_CALLBACK);
     PA_ADD_OPTION(TABLE);
+    PA_ADD_OPTION(NOTIFICATIONS);
 }
 
 
@@ -114,6 +125,12 @@ void LZA_TurboMacro::program(SingleSwitchProgramEnvironment& env, CancellableSco
     if (GO_HOME_WHEN_DONE){
         go_home(env.console, context);
     }
+
+    //  Commands are queued on the controller. Wait for all of them to finish
+    //  before notifying that the program is done. Use the context object for
+    //  proper cancellation.
+    context.wait_for_all_requests();
+
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
 }
 
@@ -122,7 +139,8 @@ void LZA_TurboMacro::run_table(SingleSwitchProgramEnvironment& env, CancellableS
     LZA_TurboMacro_Descriptor::Stats& stats =
         env.current_stats<LZA_TurboMacro_Descriptor::Stats>();
     for (uint32_t c = 0; c < LOOP || LOOP == 0; c++){
-        TABLE.run(scope, env.console.controller());
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE, "Turbo Macro is running.");
+        stats.commands_sent += TABLE.run(scope, env.console.controller());
         stats.loops++;
         env.update_stats();
     }
