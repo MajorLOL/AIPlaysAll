@@ -2340,7 +2340,8 @@ StoryBattleResult run_story_battle(
     int fade_misses = 0;
     int fades_seen = 0;
     //  Also "Faster battles": a wild battle (not a catch) whose EXP text
-    //  was read has nothing left but a level up, a new move and the end.
+    //  was read has nothing left but a level up, a new move and the end;
+    //  a trainer battle whose money text was read, the end.
     //  Each of those shows within a moment of the A before it; nothing
     //  for 1.5 seconds then is the end: the start menu is tried at once
     //  (+ opens it only where the player is free to move; in a battle, an
@@ -2445,7 +2446,7 @@ StoryBattleResult run_story_battle(
                 memory.exp_ends++;
                 memory.exp_end_ms += took;
                 console.log(
-                    "Battle over: nothing after the EXP text, and the player is free to move " +
+                    "Battle over: nothing after the last text, and the player is free to move " +
                     std::to_string(took) + " ms after the last A (\"Faster battles\", experimental)."
                 );
                 return over();
@@ -2453,7 +2454,7 @@ StoryBattleResult run_story_battle(
             context.wait_for_all_requests();
             memory.exp_end_misses++;
             console.log(
-                "Nothing after the EXP text for a moment, but the start menu does not open: the battle goes on. "
+                "Nothing after the last text for a moment, but the start menu does not open: not over yet. "
                 "Going on as before.",
                 COLOR_ORANGE
             );
@@ -3513,6 +3514,13 @@ StoryBattleResult run_story_battle(
                 //  the end is near.
                 //  (Not EXPLOSION: the foe's move, and the battle goes on.)
                 if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
+                    exp_read = true;
+                }
+                //  "PLAYER got $480 for winning!": the last line of a trainer
+                //  battle. (Not where a scene follows: the Champion. A gym
+                //  leader's words after the battle cost the two presses of +
+                //  for nothing, 3 seconds, then the loop goes on as before.)
+                if (!wild && battle_confirmed && !settings.scene_after && story_says(text, "for winning")){
                     exp_read = true;
                 }
                 if (story_says(text, "trying to learn")){

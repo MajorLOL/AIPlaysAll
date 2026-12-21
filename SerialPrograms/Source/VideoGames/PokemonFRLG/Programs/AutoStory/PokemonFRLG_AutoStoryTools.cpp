@@ -725,7 +725,7 @@ std::string story_fast_end_summary(const StoryRuntime& rt){
     line += ". Fades after which the player was not free to move: " +
         std::to_string(rt.memory.fast_end_misses) + ".";
     const uint64_t exp_ends = rt.memory.exp_ends;
-    line += " Wild battles whose end was found right after the EXP text: " + std::to_string(exp_ends);
+    line += " Battles whose end was found right after their last text (EXP of a wild battle, the money of a trainer battle): " + std::to_string(exp_ends);
     if (exp_ends > 0){
         line += ", " + std::to_string(rt.memory.exp_end_ms / exp_ends) + " ms after the last A on average";
     }

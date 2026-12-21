@@ -427,8 +427,9 @@ struct StoryBattleMemory{
     uint64_t fast_ends = 0;
     uint64_t fast_end_misses = 0;
     uint64_t fast_end_ms = 0;
-    //  Also "Faster battles": wild battles whose end was found right after
-    //  the EXP text (a short look, then the start menu), looks after which
+    //  Also "Faster battles": battles whose end was found right after their
+    //  last text (the EXP of a wild battle, the money of a trainer battle;
+    //  a short look, then the start menu), looks after which
     //  the start menu did not open, and the time from the last A to the
     //  end of those found, in milliseconds.
     uint64_t exp_ends = 0;
