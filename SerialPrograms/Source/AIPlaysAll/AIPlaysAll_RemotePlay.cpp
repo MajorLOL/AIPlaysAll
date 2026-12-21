@@ -57,6 +57,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "ControllerInput/Gamepad/GamepadInput_State.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController_from_Gamepad.h"
 #include "Controllers/Controller.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
@@ -68,6 +69,7 @@
 #include "AIPlaysAll_RemotePlayChat.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 #include "AIPlaysAll_RemotePlayLocalPads.h"
+#include "AIPlaysAll_SwitchInputState.h"
 
 #ifdef AIPLAYSALL_DATACHANNEL
 #include <rtc/rtc.hpp>
@@ -888,8 +890,9 @@ bool send_to_board(int seat, const ProControllerState& state){
         board.last_refusal = "a program runs on the console";
         return false;
     }
-    GamepadInputState input;
-    input.controller_state = state;
+    //  Switch presses already: they go to the board as they are, not through
+    //  the gamepad mapping of the settings (AIPlaysAll_SwitchInputState.h).
+    const SwitchInputState input(state);
     const std::string error = board.target(input);
     if (!error.empty()){
         board.refused++;
@@ -3688,6 +3691,42 @@ int run_remote_play_self_check(QString& log_text){
         check(tunnel_url_in("INF |  https://some-words-here.trycloudflare.com  |") == "https://some-words-here.trycloudflare.com" &&
             tunnel_url_in("https://evil.com/x.trycloudflare.com").isEmpty(), "player 2: the address of the tunnel in its log");
     }
+    //  A gamepad of this computer: its buttons become Switch presses with the
+    //  table of the settings (Pokemon Automation #2097). The table as it comes
+    //  gives what the fixed mapping gave before, and a changed row counts.
+    {
+        ProControllerFromGamepadTable table;
+        const PadMapping mapping = pad_mapping(table);
+        GamepadInputState pad;
+        pad.press(GamepadButton::EAST);
+        pad.press(GamepadButton::SOUTH);
+        pad.press(GamepadButton::GUIDE);
+        pad.press(GamepadButton::LEFT_TRIGGER);
+        pad.press(GamepadButton::DPAD_UP);
+        pad.press(GamepadButton::DPAD_LEFT);
+        pad.left_stick.x = 0.5;
+        pad.right_stick.y = -1;
+        const ProControllerState state = pad_state(pad, mapping);
+        check(state.buttons == (Button)(BUTTON_A | BUTTON_B | BUTTON_HOME | BUTTON_ZL) && state.dpad == DPAD_UP_LEFT &&
+            state.left_joystick.x == 0.5 && state.left_joystick.y == 0 && state.right_joystick.y == -1,
+            "co-op gamepad: buttons, Dpad and sticks as before the gamepad mapping");
+        GamepadInputState none;
+        check(pad_state(none, mapping).is_neutral(), "co-op gamepad: nothing held is neutral");
+
+        table.run_on_all_rows([](ProControllerFromGamepadTableRow& row){
+            if (row.gamepad_button == GamepadButton::EAST){
+                row.gamepad_button.set(GamepadButton::RIGHT_PADDLE1);
+            }
+            return false;
+        });
+        const PadMapping changed = pad_mapping(table);
+        GamepadInputState paddle;
+        paddle.press(GamepadButton::RIGHT_PADDLE1);
+        GamepadInputState east;
+        east.press(GamepadButton::EAST);
+        check(pad_state(paddle, changed).buttons == BUTTON_A && pad_state(east, changed).is_neutral(),
+            "co-op gamepad: a button changed in the settings counts");
+    }
     //  The board: a state goes to the target, nothing while a program runs,
     //  and everything is let go when nothing comes.
     {
@@ -3695,7 +3734,9 @@ int run_remote_play_self_check(QString& log_text){
         std::mutex got_lock;
         set_target([&](const ControllerInputState& state){
             std::lock_guard<std::mutex> lg(got_lock);
-            got.push_back(static_cast<const GamepadInputState&>(state).controller_state);
+            if (state.type() == ControllerInputType::NintendoSwitch_State){
+                got.push_back(static_cast<const SwitchInputState&>(state).controller_state);
+            }
             return std::string();
         });
         applier().reset();
@@ -3778,7 +3819,7 @@ int run_remote_play_self_check(QString& log_text){
         std::mutex got_lock;
         std::vector<std::string> presses;
         set_target([&](const ControllerInputState& input){
-            const ProControllerState& state = static_cast<const GamepadInputState&>(input).controller_state;
+            const ProControllerState& state = static_cast<const SwitchInputState&>(input).controller_state;
             std::lock_guard<std::mutex> lg(got_lock);
             if (!state.is_neutral()){
                 std::string line = state.buttons == BUTTON_HOME ? "HOME" : state.buttons == BUTTON_A ? "A"
@@ -3829,7 +3870,7 @@ int run_remote_play_self_check(QString& log_text){
     {
         std::atomic<int> presses{0};
         set_target([&](const ControllerInputState& state){
-            if (static_cast<const GamepadInputState&>(state).controller_state.buttons & BUTTON_A){
+            if (static_cast<const SwitchInputState&>(state).controller_state.buttons & BUTTON_A){
                 presses++;
             }
             return std::string();
