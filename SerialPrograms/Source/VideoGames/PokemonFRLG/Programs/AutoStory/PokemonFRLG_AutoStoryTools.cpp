@@ -362,6 +362,34 @@ void wait_for_still_screen(StoryRuntime& rt){
     wait_until(rt.console, rt.context, 1000ms, { stable });
 }
 
+//  Walks one right after the other: the video of the walk before saw the
+//  player stand still at its end (150 ms without the map moving), and the
+//  program has done nothing since. Then there is nothing to wait for: the
+//  wait for a still screen (at least 100 ms of still pictures, 200 to 250
+//  ms with the inference period) only made the gap between the two walks
+//  longer. (The logs of 8 to 13 November 2026: between two walks the
+//  program took 0.8 seconds, the game needs up to a quarter of that; the
+//  pauses added up to 87 minutes of a story.)
+//  "Nothing since" is told by the time: any input waited for here lasted
+//  longer than STILL_REUSE (the shortest, a turn in place, is 4 frames held
+//  and 14 let go), and so did a battle, a menu or a text box. Used up once
+//  asked: only the walk right after it profits.
+const Milliseconds STILL_REUSE(60);
+void story_still_seen(StoryRuntime& rt){
+    rt.context.wait_for_all_requests();
+    rt.still_seen = current_time();
+}
+bool story_still_known(StoryRuntime& rt){
+    rt.context.wait_for_all_requests();
+    const WallClock seen = rt.still_seen;
+    rt.still_seen = WallClock::min();
+    if (seen == WallClock::min() || current_time() - seen > STILL_REUSE){
+        return false;
+    }
+    rt.still_reused++;
+    return true;
+}
+
 //  What ended an attempt to walk part of a run.
 enum class RunEvent{
     NONE,               //  The input was done.
@@ -453,7 +481,9 @@ RunAttempt attempt_moves(
     DpadPosition facing = rt.facing;
     RunAttempt result;
     if (track){
-        wait_for_still_screen(rt);
+        if (!story_still_known(rt)){
+            wait_for_still_screen(rt);
+        }
         VideoSnapshot frame = rt.console.video().snapshot();
         if (frame){
             ImageViewRGB32 game = extract_box_reference(*frame.frame, GameSettings::instance().GAME_BOX);
@@ -583,7 +613,15 @@ RunAttempt attempt_moves(
         //  The video lags behind the game: keep watching until the player
         //  is seen standing still.
         tracker.stop_when_still(150ms);
-        wait_until(rt.console, rt.context, 700ms, { tracker });
+        if (wait_until(rt.console, rt.context, 700ms, { tracker }) == 0 && !dark &&
+            tracker.tracker().reliable() &&
+            tracker.tracker().pixels() % AutoStoryScroll::TILE_PIXELS == 0
+        ){
+            //  Seen standing, on a whole tile, with every look at the map
+            //  clear (a still taken from pictures that did not tell is not
+            //  one to build on): the next walk can start at once.
+            story_still_seen(rt);
+        }
     }
     const AutoStoryScroll::Tracker& t = tracker.tracker();
     result.video = t.summary();
@@ -697,6 +735,11 @@ std::string story_grass_look_summary(const StoryRuntime& rt){
     }
     line += " (the others took up to " + std::to_string(rt.encounter_check.count()) + " ms).";
     return line;
+}
+
+std::string story_still_reuse_summary(const StoryRuntime& rt){
+    return "Walks started right after the walk before (no second wait for a still screen, about 0.2 s each): " +
+        std::to_string(rt.still_reused) + ".";
 }
 
 
@@ -1065,6 +1108,9 @@ StoryBattleResult story_grass_run(
         }else if (ret == 3){
             rt.grass_looks_short++;
             rt.grass_looks_short_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - look_start).count();
+            //  300 ms of a still screen: the next run along the grass can
+            //  start at once.
+            story_still_seen(rt);
         }
     }else if (event == RunEvent::NONE && a.lost){
         event = RunEvent::SCREEN_CHANGED;
@@ -1223,7 +1269,9 @@ bool story_take_picture(StoryRuntime& rt, AutoStoryScroll::Screen& picture){
     if (!rt.verify_walking){
         return false;
     }
-    wait_for_still_screen(rt);
+    if (!story_still_known(rt)){
+        wait_for_still_screen(rt);
+    }
     VideoSnapshot frame = rt.console.video().snapshot();
     if (!frame){
         return false;

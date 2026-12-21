@@ -4867,6 +4867,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (rt.short_grass_look){
         env.log(story_grass_look_summary(rt), COLOR_BLUE);
     }
+    if (rt.verify_walking){
+        env.log(story_still_reuse_summary(rt), COLOR_BLUE);
+    }
     if (rt.short_of_money || rt.short_of_balls){
         env.log(
             std::string("The POKeDEX collection is not through: ") +

@@ -489,6 +489,14 @@ struct StoryRuntime{
     uint64_t grass_looks = 0;
     uint64_t grass_looks_short = 0;
     uint64_t grass_looks_short_ms = 0;
+    //  Walks one right after the other. When a walk's video check saw the
+    //  player stand still at its end, the time of that (WallClock::min():
+    //  not seen, or used up). A walk that starts within a moment of it, no
+    //  input in between, takes its first picture at once instead of
+    //  waiting for a still screen again (story_still_known()). How many
+    //  walks started so, for the log.
+    WallClock still_seen = WallClock::min();
+    uint64_t still_reused = 0;
     //  Not a run of the story (the Level Trainer): a save is just a save,
     //  there is no segment and step to go on from.
     bool standalone = false;
@@ -538,6 +546,10 @@ std::string story_fast_end_summary(const StoryRuntime& rt);
 //  What "Shorter looks in the grass" (StoryRuntime::short_grass_look) did so
 //  far, likewise.
 std::string story_grass_look_summary(const StoryRuntime& rt);
+
+//  How many walks started right after the one before, without a second
+//  wait for a still screen (StoryRuntime::still_seen), likewise.
+std::string story_still_reuse_summary(const StoryRuntime& rt);
 
 
 //  Run a battle that just started (or is about to start). Updates the
