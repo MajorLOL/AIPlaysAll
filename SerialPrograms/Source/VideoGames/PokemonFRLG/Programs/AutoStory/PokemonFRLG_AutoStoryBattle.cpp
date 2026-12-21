@@ -2654,6 +2654,7 @@ StoryBattleResult run_story_battle(
         if (ret != 4){
             dex_page_in_row = 0;
         }
+        const bool confirmed_before = battle_confirmed;
         if (ret == 0 || ret == 1 || ret == 2){
             battle_confirmed = true;
         }
@@ -3454,7 +3455,19 @@ StoryBattleResult run_story_battle(
                 answer(context, false);
                 break;
             case Question::NICKNAME:
+                answer(context, false);
+                break;
             case Question::UNKNOWN:
+                if (text.empty() && !confirmed_before){
+                    //  Nothing in the box, before the battle is one for sure:
+                    //  the question's detector on the start of a battle (a
+                    //  capture of December 2026: 49 battles of 49, each then
+                    //  1.3 s more). B moves its text on, without the waits
+                    //  of an answer.
+                    pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+                    context.wait_for_all_requests();
+                    break;
+                }
                 answer(context, false);
                 break;
             }
