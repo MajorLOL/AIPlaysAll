@@ -82,7 +82,8 @@ SlotSessionResult run_slot_session(
         if (config.num_spins != 0 && spin >= config.num_spins){
             break;
         }
-        if (config.start_coins != 0 && coins_estimate >= config.stop_at_coins){
+        //  With unknown starting coins (0) the estimate is what was won so far: the case holds at least that.
+        if (coins_estimate >= config.stop_at_coins){
             io.log("Coin target reached (estimate " + itos(coins_estimate) + ").", SlotLogLevel::INFO);
             break;
         }

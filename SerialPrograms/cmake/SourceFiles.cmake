@@ -2426,6 +2426,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineLogic.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h
     Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.cpp

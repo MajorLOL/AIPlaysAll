@@ -23,7 +23,7 @@ class SlotReelReader;
 
 struct SlotConfig{
     uint64_t num_spins = 0;         //  0 = unlimited
-    int64_t start_coins = 0;        //  0 = unknown (disables the coin target)
+    int64_t start_coins = 0;        //  0 = unknown (the target then counts from 0)
     int64_t stop_at_coins = 9990;
     bool fast_payout = true;
     bool save_debug_frames = false;

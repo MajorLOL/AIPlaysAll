@@ -28,9 +28,9 @@ SlotMachineFarmer_Descriptor::SlotMachineFarmer_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonFRLG:SlotMachineFarmer",
         Pokemon::STRING_POKEMON + " FRLG", "Slot Machine Farmer",
-        "Programs/PokemonFRLG/SlotMachineFarmer.html",
+        "",
         "Win Game Corner coins by timing the slot reels (LeafGreen).",
-        PanelQualityStanding::THIRD_PARTY_UNVETTED,
+        PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
         FeedbackType::REQUIRED,
         AllowCommandsWhenRunning::DISABLE_COMMANDS
@@ -73,6 +73,8 @@ std::unique_ptr<StatsTracker> SlotMachineFarmer_Descriptor::make_stats() const{
 
 SlotMachineFarmer::SlotMachineFarmer()
     : DESCRIPTION(
+        "<b>Experimental:</b> made by RidoKilos and tested by them on a Switch 2 with LeafGreen in English; not tested "
+        "in AIPlaysAll yet. FireRed does not work: its reels have other colors.<br>"
         "<b>Setup:</b> LeafGreen, sit at any Game Corner slot machine so the reels are on screen (betting phase). "
         "Have at least 3 coins. Default borders/game box. The program bets with Down (R does not bet in the "
         "default HELP button mode).<br>"
@@ -89,13 +91,13 @@ SlotMachineFarmer::SlotMachineFarmer()
         0, 0
     )
     , START_COINS(
-        "<b>Starting Coins:</b><br>Your coins when starting. Used only for the coin target below (0 = unknown).",
+        "<b>Starting Coins:</b><br>Your coins when starting, for the coin target below. With 0 the program counts "
+        "from zero and stops later than needed.",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 9999
     )
     , STOP_AT_COINS(
-        "<b>Stop at Coins:</b><br>Stop once the estimated coin total reaches this (the Coin Case holds 9,999). "
-        "Needs Starting Coins.",
+        "<b>Stop at Coins:</b><br>Stop once the estimated coin total reaches this (the Coin Case holds 9,999).",
         LockMode::UNLOCK_WHILE_RUNNING,
         9990, 3, 9999
     )

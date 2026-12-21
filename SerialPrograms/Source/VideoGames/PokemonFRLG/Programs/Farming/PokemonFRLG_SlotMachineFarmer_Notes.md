@@ -1,5 +1,9 @@
 # Slot Machine Farmer (FRLG, LeafGreen) - notes
 
+By RidoKilos (https://github.com/RidoKilos/Arduino-Source, branch frlg-slot-machine-farmer).
+The results below are theirs; AIPlaysAll has run it only against a simulated machine
+(`PokemonFRLG_SlotMachine_Tests.cpp`).
+
 Farms coins at the Celadon Game Corner slot machines by timing reel presses from the video feed.
 Written with Claude Code; tested on a Switch 2 (LeafGreen, English) with an ESP32-S3 controller and a 1080p capture card.
 

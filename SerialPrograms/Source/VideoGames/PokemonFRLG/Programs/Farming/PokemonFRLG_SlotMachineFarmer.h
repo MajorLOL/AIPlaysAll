@@ -5,6 +5,8 @@
  *  Plays the Celadon Game Corner slot machines (LeafGreen) with a solved press policy. The machine picks a
  *  hidden outcome ("bias") when the spin starts; for the cherry and Magnemite/Shellder biases reels 2 and 3 stop
  *  exactly where they are pressed, so lining up 7s there turns those spins into 7-7-7 jackpots.
+ *
+ *  By RidoKilos (https://github.com/RidoKilos/Arduino-Source, branch frlg-slot-machine-farmer).
  */
 
 #ifndef PokemonAutomation_PokemonFRLG_SlotMachineFarmer_H
