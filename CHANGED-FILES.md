@@ -757,3 +757,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceOption.cpp`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`, `Sources/VideoSource_MgbaLink.cpp`, `Sources/VideoSource_MgbaLink.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemoryTest.cpp`
+
+## Pokémon Automation's MCP server in the settings (21 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)

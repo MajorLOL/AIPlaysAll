@@ -253,6 +253,22 @@ GlobalSettings::GlobalSettings()
         LockMode::UNLOCK_WHILE_RUNNING,
         "", ""
     )
+    , MCP_SERVER(
+        "<b>MCP server for AI agents (experimental):</b><br>"
+        "Lets an AI agent on this computer, like Claude Code or Codex, see the consoles of the open page and press "
+        "their buttons while no program runs (Pokemon Automation's MCP server). Only this computer can reach it, "
+        "without a password: any program on this computer can then press buttons. Off, it takes no processor or memory. "
+        "The address is in the log when it starts.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        false
+    )
+    , MCP_PORT(
+        "<b>MCP server, port:</b><br>"
+        "20545 is Pokemon Automation's port. While it is 20545, installation 2 uses 20546, installation 3 uses 20547, "
+        "and so on, so that each installation can have the server.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        20545, 1, 65535
+    )
     , OPEN_BASE_FOLDER_BUTTON(
         "<b>Runtime Base Folder:</b>",
         "Open Folder"
@@ -433,6 +449,8 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(WATCH_PORT);
     PA_ADD_OPTION(WATCH_TOKEN);
     PA_ADD_OPTION(WATCH_PASSWORD);
+    PA_ADD_OPTION(MCP_SERVER);
+    PA_ADD_OPTION(MCP_PORT);
     PA_ADD_OPTION(OPEN_BASE_FOLDER_BUTTON);
     PA_ADD_OPTION(CHECK_FOR_UPDATES);
     PA_ADD_OPTION(STATS_FILE);

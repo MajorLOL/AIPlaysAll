@@ -1073,6 +1073,10 @@ file(GLOB LIBRARY_SOURCES
     Source/Integrations/DppIntegration/DppUtility.h
     Source/Integrations/IntegrationsAPI.cpp
     Source/Integrations/IntegrationsAPI.h
+    Source/Integrations/McpServer/McpServerHost.cpp
+    Source/Integrations/McpServer/McpServerHost.h
+    Source/Integrations/McpServer/McpServerTools.cpp
+    Source/Integrations/McpServer/McpServerTools.h
     Source/Integrations/ProgramTracker.cpp
     Source/Integrations/ProgramTracker.h
     Source/GameConsole/ConsoleHandle.cpp
@@ -1743,6 +1747,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
     Source/AIPlaysAll/AIPlaysAll_Panel.h
+    Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
+    Source/AIPlaysAll/AIPlaysAll_PaMcpServer.h
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp

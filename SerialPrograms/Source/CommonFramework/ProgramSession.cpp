@@ -30,7 +30,6 @@
 #include "CommonFramework/ResourceDownload/ProgramMissingResourceTracker.h"
 #include "CommonFramework/ResourceDownload/GlobalResourceDownloadManager.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
-#include "Integrations/ProgramTracker.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 
 namespace PokemonAutomation{
@@ -73,8 +72,6 @@ void ProgramSession::remove_listener(Listener& listener){
 
 ProgramSession::ProgramSession(const ProgramDescriptor& descriptor)
     : m_descriptor(descriptor)
-    , m_instance_id(ProgramTracker::instance().add_program(*this))
-//    , m_logger(global_logger_raw(), "Program:" + std::to_string(m_instance_id))
     , m_logger(global_logger_raw(), "Program")
     , m_last_state_change(current_time())
     , m_state(ProgramState::STOPPED)
@@ -91,7 +88,6 @@ ProgramSession::ProgramSession(const ProgramDescriptor& descriptor)
     }
 }
 ProgramSession::~ProgramSession(){
-    ProgramTracker::instance().remove_program(m_instance_id);
 //    ProgramSession::request_program_stop();
 //    join_program_thread();
 }

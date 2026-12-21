@@ -77,6 +77,7 @@
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/Assistant/Assistant_Service.h"
 #include "AIPlaysAll/AIPlaysAll_ImageShrink.h"
+#include "Integrations/ProgramTracker.h"
 #include "WindowTracker.h"
 #include "MainWindow.h"
 
@@ -763,6 +764,12 @@ void MainWindow::moveEvent(QMoveEvent* event){
 
 void MainWindow::close_panel() noexcept{
 //    cout << "close_panel(): enter: " << m_current_panel_widget << endl;
+    //  Stop Discord and the MCP server from reaching the panel before it goes
+    //  away.
+    if (m_current_panel != nullptr){
+        ProgramTracker::instance().remove_panel(m_current_panel->tracking_id());
+    }
+
     //  AIPlaysAll: player 2 over the internet lets go of the controller of
     //  this program before it goes (AIPlaysAll_RemotePlay.h).
     AIPlaysAll::RemotePlay::clear_target();
@@ -882,6 +889,13 @@ void MainWindow::load_panel(
         update_resume();
         update_controllers();
         connect_player2();
+        //  Now that the panel is fully built, let Discord and the MCP server
+        //  reach it.
+        ProgramTracker::instance().add_panel(
+            m_current_panel->tracking_id(),
+            m_current_panel->descriptor().identifier(),
+            dynamic_cast<TrackableProgram*>(m_current_panel.get())
+        );
         return;
     }catch (Exception& e){
         e.log(global_logger_tagged());
