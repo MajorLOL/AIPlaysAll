@@ -2889,6 +2889,14 @@ void grind_front(
 
     auto walk = [&](const std::vector<int32_t>& legs){
         for (int32_t leg : legs){
+            if (leg == StoryScript::LEG_SURF){
+                //  As the story's TALK_YES "Surf" and WAIT "Surf start".
+                story_talk_answer(rt, true, "Surf");
+                story_cutscene(rt, 0ms, 60000ms, false, "Surf");
+                pbf_wait(rt.context, 2000ms);
+                rt.context.wait_for_all_requests();
+                continue;
+            }
             walk_leg(rt, script, leg);
         }
     };

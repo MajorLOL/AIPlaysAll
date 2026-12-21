@@ -211,6 +211,30 @@ static Json cinnabar_quiz_steps(){
     return out;
 }
 
+//  The training before Blaine and before Giovanni. Bulbasaur and Squirtle:
+//  the Pokemon Mansion 1F, next to the Cinnabar Pokemon Center. Charmander
+//  (Charizard, FIRE): Route 21 North, the grass south of Pallet Town, with
+//  only TANGELA (GRASS) in it, level 17 to 28 (wild_encounters.json,
+//  sRoute21North_FireRed/LeafGreen). Per battle: about 534 experience
+//  (base 166) against about 457 in the Mansion, twice the encounter rate
+//  outdoors (14 against 7), and FLAMETHROWER always wins in one turn (the
+//  Mansion's GROWLITHE resists it). The members too (move-audit): Vaporeon
+//  and Lapras win in one turn with AURORA BEAM and ICE BEAM. The routes
+//  between the nurse and the grass must be plain walking: the Viridian City
+//  Pokemon Center (Route 1, Pallet Town), with Fly there and back.
+static const std::vector<std::string> MANSION_STARTERS{"BULBASAUR", "SQUIRTLE"};
+static const std::vector<std::string> ROUTE21_STARTERS{"CHARMANDER"};
+static Json cinnabar_training(const std::string& key, const std::string& mansion_label, const std::string& route21_label,
+                              const Json& after_route21){
+    Json mansion = grind_all(key, "MAP_POKEMON_MANSION_1F", rect(1, 27, 15, 32), PC("CINNABAR"), mansion_label, 5, false,
+                             MANSION_STARTERS);
+    Json route21 = L(heal(PC("VIRIDIAN"), route21_label + "ToViridianPC"))
+                 + grind_all(key, "MAP_ROUTE21_NORTH", rect(11, 5, 16, 10), PC("VIRIDIAN"), route21_label, 5, false,
+                             ROUTE21_STARTERS)
+                 + after_route21;
+    return mansion + L(only(strings(ROUTE21_STARTERS), route21)) + L(save());
+}
+
 Json CHAPTER8(){
     return {
         obj({
@@ -243,8 +267,11 @@ Json CHAPTER8(){
         }),
         obj({
             {"id", "C8_03_GRIND_BLAINE"}, {"chapter", 8},
-            {"title", "Train in the Pokemon Mansion for Blaine"},
-            {"steps", grind_all("BLAINE", "MAP_POKEMON_MANSION_1F", rect(1, 27, 15, 32), PC("CINNABAR"), "GrindMansion") + L(save())},
+            {"title", "Train in the Pokemon Mansion for Blaine (Charmander: Route 21)"},
+            //  Charmander: back to Cinnabar after the training, where the
+            //  next segment starts.
+            {"steps", cinnabar_training("BLAINE", "GrindMansion", "GrindRoute21",
+                                        L(heal(PC("CINNABAR"), "Route21ToCinnabarPC")))},
         }),
         obj({
             {"id", "C8_04_BLAINE"}, {"chapter", 8},
@@ -270,8 +297,10 @@ Json CHAPTER8(){
         }),
         obj({
             {"id", "C8_05_GRIND_GIOVANNI"}, {"chapter", 8},
-            {"title", "Train in the Pokemon Mansion for Giovanni"},
-            {"steps", grind_all("GIOVANNI", "MAP_POKEMON_MANSION_1F", rect(1, 27, 15, 32), PC("CINNABAR"), "GrindMansion2") + L(save())},
+            {"title", "Train in the Pokemon Mansion for Giovanni (Charmander: Route 21)"},
+            //  Charmander: the training ends at the Viridian City nurse,
+            //  where chapter 9 goes next.
+            {"steps", cinnabar_training("GIOVANNI", "GrindMansion2", "GrindRoute21b", arr())},
         }),
     };
 }

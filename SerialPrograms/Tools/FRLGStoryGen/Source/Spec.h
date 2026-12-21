@@ -150,7 +150,8 @@ int LEVELS(const std::string& key, const std::string& starter);
 int LEVELS_X(const std::string& key, const std::string& starter);
 Json x_items_buy(const std::string& starter);
 Json grind_all(const std::string& key, const std::string& map_id, const Json& tiles, const std::string& pc,
-               const std::string& label, int every = 5, bool candies = false);
+               const std::string& label, int every = 5, bool candies = false,
+               const std::vector<std::string>& starters = STARTERS);
 Json rect(int x0, int y0, int x1, int y1);
 const std::string& PC(const std::string& key);
 int VOLTORB_SLOT(const std::string& starter);

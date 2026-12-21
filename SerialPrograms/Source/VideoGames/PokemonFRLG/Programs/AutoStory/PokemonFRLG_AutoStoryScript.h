@@ -124,7 +124,8 @@ enum class StepType : uint8_t{
                         //  byte); 0x100: first the Rare Candies in the bag,
                         //  bits 16-23: the level with the option "X items instead of
                         //  training" (0: the same),
-                        //  legs_a = to grass, legs_b = to nurse, legs_c = back to grass;
+                        //  legs_a = to grass, legs_b = to nurse, legs_c = back to grass
+                        //  (STORY_LEG_SURF in them: Surf from where the leg before ends);
                         //  a team member: p2 = its party slot, text = its evolution
                         //  line, p3 = the highest wild level there (below it, the
                         //  member only takes part and shares the experience)
@@ -371,6 +372,12 @@ struct StoryScript{
     const StoryStep& step(const StorySegment& segment, size_t index) const{
         return steps[segment.first_step + index];
     }
+    //  In the leg lists of a GRIND step: no leg, but Surf from where the
+    //  leg before it ends, facing the water (A, YES, the scene, 2 s). The
+    //  generator writes it where the way to the grass crosses water
+    //  (Route 21 North: from Pallet Town). The same value as in the
+    //  generator (FRLGStoryGen/Source/StoryUtil.h).
+    static constexpr int32_t LEG_SURF = -2;
     std::vector<int32_t> leg_list(uint32_t offset) const{
         std::vector<int32_t> ret;
         if (offset == 0 || offset >= leg_list_size){
