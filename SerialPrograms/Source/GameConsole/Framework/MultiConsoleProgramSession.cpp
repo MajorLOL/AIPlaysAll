@@ -115,6 +115,13 @@ void MultiConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
     for (size_t console = 0; console < total_consoles; console++){
         size_t total_controllers = lenv.console(console).controllers();
 
+        //  AIPlaysAll: Start opens the board just before this: wait until it is
+        //  connected. A board that does not answer is tried for about 5 seconds,
+        //  the last 2 after waking an ESP32 from its bootloader.
+        for (size_t controller = 0; controller < total_controllers; controller++){
+            m_system[console].controller(controller).wait_for_connection(*m_scope, std::chrono::seconds(10));
+        }
+
         //  Attach all the controllers to the scope so they can be cancelled from the top.
         for (size_t controller = 0; controller < total_controllers; controller++){
             contexts.emplace_back(*m_scope, lenv.console(console).controller(controller));

@@ -198,6 +198,87 @@ ControllerConnection::Status ControllerSession::connection_status() const{
     return m_connection->status();
 }
 
+//  AIPlaysAll: see the header.
+bool ControllerSession::still_connecting() const{
+    ReadSpinLock lg(m_state_lock);
+    if (!m_connection){
+        return false;
+    }
+    switch (m_connection->status()){
+    case ControllerConnection::Status::NOT_CONNECTED:
+        return true;
+    case ControllerConnection::Status::READY:
+        //  The controller is made just after the connection is ready.
+        return !m_controller && m_connection->current_controller() != ControllerType::None;
+    default:
+        return false;
+    }
+}
+void ControllerSession::wait_for_connection(CancellableScope& scope, WallDuration timeout){
+    if (!still_connecting()){
+        return;
+    }
+    m_logger.log("Controller: the board is still connecting. The program waits for it...", COLOR_ORANGE);
+    const WallClock start = current_time();
+    while (still_connecting() && current_time() - start < timeout){
+        scope.wait_for(std::chrono::milliseconds(50));
+    }
+    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start).count();
+    const bool ok = controller_type() != ControllerType::None;
+    m_logger.log(
+        "Controller: waited " + std::to_string(waited) + " ms for the board: " +
+        (ok ? "it is connected." : "no controller."),
+        ok ? COLOR_BLUE : COLOR_RED
+    );
+}
+//  The status lines have some markup ("<br>", a link): the message box shows
+//  plain text.
+static std::string without_markup(const std::string& text){
+    std::string out;
+    for (size_t c = 0; c < text.size(); c++){
+        const size_t end = text[c] == '<' ? text.find('>', c) : std::string::npos;
+        if (end == std::string::npos){
+            out += text[c];
+            continue;
+        }
+        if (text.compare(c, 3, "<br") == 0){
+            out += '\n';
+        }
+        c = end;
+    }
+    return out;
+}
+std::string ControllerSession::why_no_controller() const{
+    std::shared_ptr<ControllerDescriptor> descriptor;
+    ControllerConnection::Status status = ControllerConnection::Status::NOT_CONNECTED;
+    std::string status_text;
+    bool opened = false;
+    {
+        ReadSpinLock lg(m_state_lock);
+        descriptor = m_descriptor;
+        if (m_connection){
+            opened = true;
+            status = m_connection->status();
+            status_text = m_connection->raw_status_text();
+        }
+    }
+    if (!opened){
+        return
+            "No board is chosen:\n\n"
+            "Plug the board into this computer, choose it in the setup or in the box below the program, "
+            "and press Start again.";
+    }
+    if (status == ControllerConnection::Status::READY){
+        return "";
+    }
+    return
+        "The board does not answer (" + descriptor->display_name() + "):\n\n" +
+        without_markup(status_text) + "\n\n"
+        "Press the reset button of the board (RST or EN), or unplug all of its USB cables "
+        "(also the one to the console) and plug them in again. Wait a few seconds and press Start again.\n\n"
+        "If it keeps happening, put the firmware on the board again (in the setup).";
+}
+
 std::shared_ptr<ControllerDescriptor> ControllerSession::descriptor() const{
     ReadSpinLock lg(m_state_lock);
     return m_descriptor;

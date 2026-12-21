@@ -709,6 +709,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
 
+## Start waits for a board that is still connecting (21 December 2026)
+
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSession.h`, `Controller.cpp`, `NullController.h`
+- M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `Framework/ConsoleProgramSession.cpp`, `Framework/MultiConsoleProgramSession.cpp`
+- A `SerialPrograms/Source/Controllers/ControllerSession_Tests.cpp`, `ControllerSession_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
+
 ## Two installations, two boards: each its own COM port (7 December 2026)
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`

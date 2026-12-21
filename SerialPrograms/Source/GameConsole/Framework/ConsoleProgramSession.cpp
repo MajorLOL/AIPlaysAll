@@ -98,6 +98,13 @@ void ConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
 
     size_t controllers = lenv.console().controllers();
 
+    //  AIPlaysAll: Start opens the board just before this: wait until it is
+    //  connected. A board that does not answer is tried for about 5 seconds,
+    //  the last 2 after waking an ESP32 from its bootloader.
+    for (size_t c = 0; c < controllers; c++){
+        m_system.controller(c).wait_for_connection(*m_scope, std::chrono::seconds(10));
+    }
+
     //  Attach all the controllers to the scope so they can be cancelled from the top.
     FixedLimitVector<ControllerContext<AbstractController>> contexts(controllers);
     for (size_t c = 0; c < controllers; c++){
