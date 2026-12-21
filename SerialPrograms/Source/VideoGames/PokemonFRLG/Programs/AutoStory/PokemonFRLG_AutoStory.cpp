@@ -4870,6 +4870,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (rt.verify_walking){
         env.log(story_still_reuse_summary(rt), COLOR_BLUE);
     }
+    env.log(
+        "Move names known from their picture as last read (not read again): " +
+        std::to_string(rt.memory.move_names_reused) + ".",
+        COLOR_BLUE
+    );
     if (rt.short_of_money || rt.short_of_balls){
         env.log(
             std::string("The POKeDEX collection is not through: ") +

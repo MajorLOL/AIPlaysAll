@@ -259,6 +259,14 @@ struct StoryBattleMemory{
     //  The lead's moves in menu order, as indexes into AutoStoryDex::moves().
     //  -1 = not known (or empty). Read from the FIGHT menu every turn.
     int moves[4] = {-1, -1, -1, -1};
+    //  What each move name looked like when it was last read, and what it
+    //  read as (read_fight_menu()): the same picture again is the same
+    //  move, without reading it again. Reading the four names took 1.2 to
+    //  1.6 seconds every turn (the log of 12 December 2026, Victory Road
+    //  training: 21:22:39.1 to 21:22:40.7 for one turn of one battle).
+    std::vector<uint8_t> move_name_look[4];
+    int move_name_read[4] = {-1, -1, -1, -1};
+    uint64_t move_names_reused = 0;
     uint64_t battles = 0;
     uint64_t lead_faints = 0;
     //  Set when "... grew to LV. X!" was seen. The grinding clears it after
@@ -419,6 +427,13 @@ struct StoryBattleMemory{
     uint64_t fast_ends = 0;
     uint64_t fast_end_misses = 0;
     uint64_t fast_end_ms = 0;
+    //  Also "Faster battles": wild battles whose end was found right after
+    //  the EXP text (a short look, then the start menu), looks after which
+    //  the start menu did not open, and the time from the last A to the
+    //  end of those found, in milliseconds.
+    uint64_t exp_ends = 0;
+    uint64_t exp_end_misses = 0;
+    uint64_t exp_end_ms = 0;
 };
 
 

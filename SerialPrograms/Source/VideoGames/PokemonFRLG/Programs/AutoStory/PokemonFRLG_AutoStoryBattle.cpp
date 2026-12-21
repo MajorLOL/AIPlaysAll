@@ -327,18 +327,79 @@ bool move_names_readable(ConsoleHandle& console){
     return false;
 }
 
-//  Read the four move names of the FIGHT menu.
+//  A move name's box as 64 by 8 cells of mean brightness: enough to tell
+//  one name from another (a letter covers some 1.5 cells across), coarse
+//  enough that the video's noise averages out.
+std::vector<uint8_t> move_name_look(const ImageViewRGB32& box){
+    const size_t W = 64, H = 8;
+    std::vector<uint8_t> out;
+    const size_t width = box.width(), height = box.height();
+    if (width < W || height < H){
+        return out;
+    }
+    out.resize(W * H);
+    for (size_t cy = 0; cy < H; cy++){
+        const size_t y0 = cy * height / H, y1 = (cy + 1) * height / H;
+        for (size_t cx = 0; cx < W; cx++){
+            const size_t x0 = cx * width / W, x1 = (cx + 1) * width / W;
+            uint64_t sum = 0, n = 0;
+            for (size_t y = y0; y < y1; y++){
+                for (size_t x = x0; x < x1; x++){
+                    const uint32_t p = box.pixel(x, y);
+                    sum += ((p >> 16) & 0xff) + ((p >> 8) & 0xff) + (p & 0xff);
+                    n += 3;
+                }
+            }
+            out[cy * W + cx] = (uint8_t)(n == 0 ? 0 : sum / n);
+        }
+    }
+    return out;
+}
+//  The same name as before: every cell within the video's noise. Another
+//  name differs by whole letters (a cell of a letter's stroke against the
+//  background: 100 and more).
+bool same_move_name_look(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b){
+    if (a.empty() || a.size() != b.size()){
+        return false;
+    }
+    uint64_t total = 0;
+    for (size_t i = 0; i < a.size(); i++){
+        const int d = std::abs((int)a[i] - (int)b[i]);
+        if (d > 40){
+            return false;
+        }
+        total += (uint64_t)d;
+    }
+    return total <= 4 * a.size();
+}
+
+//  Read the four move names of the FIGHT menu. A name that looks as it did
+//  when it was last read is that move again: not read again.
 void read_fight_menu(ConsoleHandle& console, StoryBattleMemory& memory){
     StoryMemoryScope memory_scope("reading moves");
     VideoSnapshot screen = console.video().snapshot();
     std::string log = "Moves:";
+    int reused = 0;
     for (int i = 0; i < 4; i++){
         ImageViewRGB32 box = game_box(screen, MOVE_NAME_BOXES[i]);
-        int move = read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
+        std::vector<uint8_t> look = move_name_look(box);
+        int move;
+        if (memory.move_name_read[i] >= 0 && same_move_name_look(look, memory.move_name_look[i])){
+            move = memory.move_name_read[i];
+            reused++;
+        }else{
+            move = read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
+            memory.move_name_look[i] = std::move(look);
+            memory.move_name_read[i] = move;
+        }
         memory.moves[i] = move;
         log += " [";
         log += move < 0 ? std::string("-") : std::string(AutoStoryDex::moves()[(size_t)move].name);
         log += "]";
+    }
+    if (reused > 0){
+        memory.move_names_reused += (uint64_t)reused;
+        log += " (" + std::to_string(reused) + " of 4 as last read: the same picture)";
     }
     console.log(log);
 }
@@ -560,6 +621,23 @@ const SpeciesInfo* read_opponent(
         console.log("Opponent: not read.", COLOR_ORANGE);
     }
     return info;
+}
+
+//  The same, of a picture taken before (the text may be gone from the
+//  screen by now).
+std::string read_text(const VideoSnapshot& screen, const ImageFloatBox& box, bool bright, Language language = Language::None){
+    if (language == Language::None){
+        language = story_language();
+    }
+    StoryMemoryScope memory_scope("reading text");
+    if (!screen){
+        return "";
+    }
+    ImageViewRGB32 image = game_box(screen, box);
+    ImageRGB32 bw = bright
+        ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
+        : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
+    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
 }
 
 std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
@@ -2261,6 +2339,19 @@ StoryBattleResult run_story_battle(
     //  dark, or something that keeps fading).
     int fade_misses = 0;
     int fades_seen = 0;
+    //  Also "Faster battles": a wild battle (not a catch) whose EXP text
+    //  was read has nothing left but a level up, a new move and the end.
+    //  Each of those shows within a moment of the A before it; nothing
+    //  for 1.5 seconds then is the end: the start menu is tried at once
+    //  (+ opens it only where the player is free to move; in a battle, an
+    //  evolution or a scene it does nothing, and no B is pressed before
+    //  it is seen: B stops an evolution). Before, the loop waited the
+    //  whole 6 seconds (times the wait factor: 9 in the log of 12 December
+    //  2026) for nothing of a battle, then looked: some 10 seconds a
+    //  battle, and the fade to black above was seen in 1 battle of 7.
+    bool exp_read = false;
+    int exp_looks = 0;
+    WallClock exp_last_a = WallClock::min();
     //  The battle is over: what it was.
     auto over = [&](){
         if (!shiny_caught && legendary && weaken_turns > 0 && !weakened && balls_thrown == 0){
@@ -2329,7 +2420,45 @@ StoryBattleResult run_story_battle(
             callbacks.emplace_back(stray_bag);
         }
         context.wait_for_all_requests();
-        int ret = wait_until(console, context, 6000ms, callbacks);
+        const bool exp_look = settings.fast_end && exp_read && exp_looks < 2 && !lost &&
+            balls_thrown == 0 && !shiny_catching && !shiny_caught && !legendary;
+        int ret = exp_look
+            ? wait_until(console, context, current_time() + 1500ms, callbacks)
+            : wait_until(console, context, 6000ms, callbacks);
+        if (ret < 0 && exp_look){
+            exp_looks++;
+            StartMenuWatcher start_menu(COLOR_RED);
+            const int opened = run_until<ProControllerContext>(
+                console, context,
+                [](ProControllerContext& ctx){
+                    pbf_press_button(ctx, BUTTON_PLUS, 200ms, 1300ms);
+                    pbf_press_button(ctx, BUTTON_PLUS, 200ms, 1300ms);
+                },
+                { start_menu }
+            );
+            if (opened == 0){
+                pbf_mash_button(context, BUTTON_B, 500ms);
+                context.wait_for_all_requests();
+                const uint64_t took = (uint64_t)std::chrono::duration_cast<Milliseconds>(
+                    current_time() - exp_last_a
+                ).count();
+                memory.exp_ends++;
+                memory.exp_end_ms += took;
+                console.log(
+                    "Battle over: nothing after the EXP text, and the player is free to move " +
+                    std::to_string(took) + " ms after the last A (\"Faster battles\", experimental)."
+                );
+                return over();
+            }
+            context.wait_for_all_requests();
+            memory.exp_end_misses++;
+            console.log(
+                "Nothing after the EXP text for a moment, but the start menu does not open: the battle goes on. "
+                "Going on as before.",
+                COLOR_ORANGE
+            );
+            continue;
+        }
         if (ret == level_up_index){
             seen_battle = true;
             battle_confirmed = true;
@@ -2461,6 +2590,10 @@ StoryBattleResult run_story_battle(
         }
         if (ret == 0 || ret == 1 || ret == 2){
             battle_confirmed = true;
+        }
+        if (ret == 0 || ret == 2){
+            //  The battle menu or the party menu: the battle goes on.
+            exp_read = false;
         }
         if (ret == 0 || ret == 3){
             //  The battle menu or battle text: the player's HP bar shows.
@@ -3347,12 +3480,21 @@ StoryBattleResult run_story_battle(
             settings.lead_type2 = AutoStoryDex::Type::MYSTERY;
             memory.reset_active();
             break;
-        case 3:
+        case 3:{
             last_activity = current_time();
             seen_battle = true;
+            //  The picture of the text, then the A that advances it at once
+            //  (B would cancel an evolution): the text is read while the A
+            //  goes and the next line prints. Whatever the text says, it
+            //  gets the A. (Read first, the A came 1.5 to 2 seconds after
+            //  the arrow, three or four times a battle: the log of 12
+            //  December 2026, Victory Road training.)
+            VideoSnapshot text_screen = console.video().snapshot();
+            pbf_press_button(context, BUTTON_A, 160ms, 340ms);
+            exp_last_a = current_time();
             if (!lost){
                 //  "PLAYER is out of usable POKeMON! PLAYER whited out!"
-                std::string text = read_text(console, BATTLE_TEXT_BOX, true);
+                std::string text = read_text(text_screen, BATTLE_TEXT_BOX, true);
                 note_win(text);
                 if (story_says(text, "whited") ||
                     story_says(text, "blacked") ||
@@ -3365,6 +3507,13 @@ StoryBattleResult run_story_battle(
                     memory.level_up_seen = true;
                     memory.level_ups++;
                     memory.member_moves_known = false;
+                }
+                //  "X gained 123 EXP. Points!" ("experiencia", "experience"
+                //  in Spanish and French): the foe fainted; in a wild battle
+                //  the end is near.
+                //  (Not EXPLOSION: the foe's move, and the battle goes on.)
+                if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
+                    exp_read = true;
                 }
                 if (story_says(text, "trying to learn")){
                     memory.learner = text;
@@ -3411,9 +3560,8 @@ StoryBattleResult run_story_battle(
                     memory.safari_over = true;
                 }
             }
-            //  A advances the text. (B would cancel an evolution.)
-            pbf_press_button(context, BUTTON_A, 160ms, 340ms);
             break;
+        }
         case 4:
             //  The POKeDEX page of the caught species: B closes it.
             last_activity = current_time();

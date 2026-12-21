@@ -48,6 +48,8 @@ const std::vector<StoryWord>& spanish_words(){
     {"blacked", "fuera de combate"},
     {"usable", "no le quedan"},
     {"grew to", "subio al"},
+    {"exp", "experiencia"},
+    {"explosion", "explosion"},
     {"trying to learn", "intenta aprender|quiere aprender"},
     {"evolved into", "evoluciono|evolucionado"},
     {"gotcha", "ya esta"},
@@ -549,6 +551,7 @@ std::string story_words_test_failures(){
     story_set_language(Language::English);
     check(story_says("charmander grew to lv. 12!", "grew to"), "English: grew to");
     check(!story_says("charmander subio al nivel 12!", "grew to"), "English: no Spanish words");
+    check(story_says(story_fold("CHARMANDER gained 123 EXP. Points!"), "exp"), "English: the EXP text");
     size_t length = 0;
     check(story_find("it restores the hp by 200 points", " by ", &length) == 18 && length == 4, "English: find with length");
 
@@ -557,6 +560,7 @@ std::string story_words_test_failures(){
     check(story_language() == Language::Spanish, "Spanish: set");
     check(story_says(story_fold("\xc2\xa1" "CHARMANDER subi\xc3\xb3 al nivel 12!"), "grew to"), "Spanish: grew to");
     check(story_says(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!"), "defeated"), "Spanish: defeated");
+    check(story_says(story_fold("\xc2\xa1" "CHARMANDER gan\xc3\xb3 123 puntos de experiencia!"), "exp"), "Spanish: the EXP text");
     check(story_says(story_fold("\xc2\xbf" "Usas el siguiente POK\xc3\xa9MON?"), "next"), "Spanish: next");
     check(story_says(story_fold("Medicina en spray, que cura heridas y restaura 200 PS de un POK\xc3\xa9MON."), "point"), "Spanish: point");
     length = 0;
