@@ -749,6 +749,10 @@ std::string story_scene_end_summary(const StoryRuntime& rt){
     if (rt.quick_heals > 0){
         line += " times, " + std::to_string(rt.quick_heal_ms / rt.quick_heals) + " ms each on average (by the clock: about 16 s)";
     }
+    line += ". Saves ended by the start menu: " + std::to_string(rt.quick_saves);
+    if (rt.quick_saves > 0){
+        line += ", " + std::to_string(rt.quick_save_ms / rt.quick_saves) + " ms after the YES on average (by the clock: 6 to 7 s)";
+    }
     line += ". Scenes whose end was found right after their last text: " + std::to_string(rt.scene_quick_ends);
     if (rt.scene_quick_ends > 0){
         line += ", " + std::to_string(rt.scene_quick_ms / rt.scene_quick_ends) + " ms after the last press on average";
@@ -3580,7 +3584,13 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
             );
         }
         StartMenuWatcher start_menu(COLOR_RED);
-        if (wait_until(console, context, 1000ms, { start_menu }) != 0){
+        //  An open start menu shows within a frame or two: with "Faster
+        //  battles" a fifth of a second is enough to tell (not a second
+        //  times the wait factor).
+        const int menu = rt.battle.fast_end
+            ? wait_until(console, context, current_time() + 200ms, { start_menu })
+            : wait_until(console, context, 1000ms, { start_menu });
+        if (menu != 0){
             pbf_press_button(context, BUTTON_PLUS, 200ms, 800ms);
             continue;
         }
@@ -3624,6 +3634,42 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
     }
     //  The game is saving: from here on its save is this one.
     rt.save_unnoted = true;
+    if (rt.battle.fast_end){
+        //  "Faster battles": B for "saved the game" and + now and then,
+        //  until the start menu opens (the game takes no input while it
+        //  writes). By the clock below, the end of a save took 6 to 7
+        //  seconds in the logs of December 2026. Only where the start menu
+        //  is gone while the game saves, as it should be: seen now, the
+        //  menu would tell nothing.
+        const WallClock begin = current_time();
+        StartMenuWatcher menu_now(COLOR_RED);
+        context.wait_for_all_requests();
+        if (wait_until(console, context, current_time() + 300ms, { menu_now }) != 0){
+            StartMenuWatcher start_menu(COLOR_RED);
+            const int ret = run_until<ProControllerContext>(
+                console, context,
+                [](ProControllerContext& context){
+                    pbf_wait(context, 1000ms);
+                    for (int i = 0; i < 20; i++){
+                        pbf_press_button(context, BUTTON_B, 80ms, 320ms);
+                        pbf_press_button(context, BUTTON_PLUS, 80ms, 520ms);
+                    }
+                },
+                { start_menu }
+            );
+            if (ret == 0){
+                pbf_mash_button(context, BUTTON_B, 500ms);
+                context.wait_for_all_requests();
+                rt.quick_saves++;
+                rt.quick_save_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - begin).count();
+                console.log("Saved: the start menu opened after the game's texts.");
+                return;
+            }
+            console.log("After saving: the start menu did not open; the usual way.", COLOR_ORANGE);
+        }else{
+            console.log("After saving: the start menu is still on the screen; the usual way.", COLOR_ORANGE);
+        }
+    }
     //  Let "SAVING... DON'T TURN OFF THE POWER." finish, then close the
     //  "saved the game" text.
     pbf_wait(context, 4000ms);
