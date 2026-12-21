@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <map>
 #include <tuple>
@@ -64,6 +65,8 @@ int num(const std::string& s, size_t p, size_t n){
 bool parse_line(const std::string& line, std::string& second, Stamp& stamp, std::string& body){
     size_t p = 0;
     if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) p = 3;
+    //  Builds of December 2026: a letter for the level before the time.
+    if (line.size() > p + 1 && std::strchr("VDIWEC", line[p]) != nullptr && line[p + 1] >= '0' && line[p + 1] <= '9') p++;
     if (!digits(line, p, 4) || line.size() < p + 26) return false;
     const char* shape = "dddd-dd-dd dd:dd:dd.dddddd";
     for (size_t i = 0; i < 26; i++){
@@ -351,6 +354,174 @@ int log_video_check_main(const std::vector<std::string>& argv){
             lowest = std::min(lowest, c);
         }
         std::printf("   %s   %6d   %10d   %10d   %7d\n", d.first.c_str(), (int)d.second.size(), u3500, u3590, lowest);
+    }
+    return 0;
+}
+
+
+//  log-time: where the time of AutoStory runs goes, from the program's own
+//  lines in its log. Two views:
+//
+//  1. Spans that the program marks at both ends: a battle ("Battle: ..."
+//     to "Battle over"), a heal ("Healing: ..." to the end of the nurse's
+//     scene or "Healed at"), a save ("Saving the game" to "Saved"), a
+//     scene ("Cutscene: ..." to "Cutscene over"). Count, total, mean and
+//     median of each: the numbers to compare before and after a change.
+//  2. The pauses: the time from each line of the program to the next one,
+//     summed by the kind of the line before it (digits taken out). The
+//     lines of the video and of the controller (watchers, issue_...,
+//     wait_for_all) do not count as lines here: their time goes to the
+//     program's line before them.
+//
+//  The log's lines start with the time, and in builds of December 2026 a
+//  letter for the level before it (I, W, E...).
+namespace{
+
+bool noise_line(const std::string& body){
+    static const char* const NOISE[] = {
+        "Watcher: Count =", ": Count = ", "issue_", "wait_for_all", "ConvertFrame", "cancel_all_commands",
+        "report_source_frame", "String Match Result", "Failed to rename log file",
+    };
+    for (const char* n : NOISE){
+        if (body.find(n) != std::string::npos) return true;
+    }
+    return false;
+}
+
+std::string kind_of(const std::string& body){
+    std::string out;
+    bool in_digits = false;
+    for (char c : body){
+        if (c >= '0' && c <= '9'){
+            if (!in_digits) out += '#';
+            in_digits = true;
+            continue;
+        }
+        in_digits = false;
+        out += c;
+        if (out.size() >= 70) break;
+    }
+    return out;
+}
+
+bool starts(const std::string& s, const char* prefix){
+    return s.rfind(prefix, 0) == 0;
+}
+
+struct Span{
+    const char* name;
+    std::vector<double> seconds;
+    bool open = false;
+    Stamp since = 0;
+};
+
+std::string duration_text(double s){
+    if (s >= 3600) return fmt("%d h %02d min", (int)(s / 3600), (int)(s / 60) % 60);
+    if (s >= 60) return fmt("%d min %02d s", (int)(s / 60), (int)s % 60);
+    return fmt("%.1f s", s);
+}
+
+}
+
+int log_time_main(const std::vector<std::string>& argv){
+    std::vector<std::string> paths;
+    int top = 25;
+    for (size_t i = 0; i < argv.size(); i++){
+        if (argv[i] == "--top" && i + 1 < argv.size()){
+            top = std::atoi(argv[++i].c_str());
+        }else{
+            paths.push_back(argv[i]);
+        }
+    }
+    if (paths.empty()){
+        std::printf("Usage: frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 25]\n");
+        return 1;
+    }
+    enum{ BATTLE, HEAL, SAVE, SCENE, SPANS };
+    Span spans[SPANS] = {{"Battles", {}}, {"Heals at a Pokemon Center", {}}, {"Saves", {}}, {"Scenes", {}}};
+    std::map<std::string, std::pair<double, int>> pauses;
+    double covered = 0;
+    for (const auto& path : paths){
+        std::string text = read_file(path);
+        bool have_last = false;
+        Stamp last = 0;
+        std::string last_kind;
+        for (Span& s : spans) s.open = false;
+        size_t p = 0;
+        while (p < text.size()){
+            size_t e = text.find_first_of("\r\n", p);
+            std::string line = text.substr(p, e == std::string::npos ? std::string::npos : e - p);
+            p = e == std::string::npos ? text.size() : e + 1;
+            //  The level's letter before the time.
+            if (line.size() > 1 && std::strchr("VDIWEC", line[0]) != nullptr && line[1] >= '0' && line[1] <= '9'){
+                line.erase(0, 1);
+            }
+            std::string second, body;
+            Stamp stamp;
+            if (!parse_line(line, second, stamp, body) || noise_line(body)) continue;
+            if (have_last){
+                const double gap = total_seconds(stamp, last);
+                //  A gap of more than ten minutes: the program was not
+                //  running (another day of the same log).
+                if (0 <= gap && gap < 600){
+                    auto& x = pauses[last_kind];
+                    x.first += gap;
+                    x.second++;
+                    covered += gap;
+                }else{
+                    for (Span& s : spans) s.open = false;
+                }
+            }
+            have_last = true;
+            last = stamp;
+            last_kind = kind_of(body);
+
+            auto open = [&](int i){
+                spans[i].open = true;
+                spans[i].since = stamp;
+            };
+            auto close = [&](int i){
+                if (spans[i].open){
+                    spans[i].seconds.push_back(total_seconds(stamp, spans[i].since));
+                    spans[i].open = false;
+                }
+            };
+            if (starts(body, "Battle: ")) open(BATTLE);
+            else if (starts(body, "Battle over")) close(BATTLE);
+            if (starts(body, "Healing: ")) open(HEAL);
+            else if (starts(body, "Healed at ") || starts(body, "Cutscene over: Nurse at ")) close(HEAL);
+            if (starts(body, "Saving the game")) open(SAVE);
+            else if (starts(body, "Saved")) close(SAVE);
+            if (starts(body, "Cutscene: ") && !starts(body, "Cutscene: Nurse at ")) open(SCENE);
+            else if (starts(body, "Cutscene over") && body.find("Nurse at ") == std::string::npos) close(SCENE);
+        }
+    }
+
+    std::printf("1. Spans the program marks at both ends\n");
+    std::printf("   %-28s %6s %14s %9s %9s\n", "", "count", "total", "mean", "median");
+    for (const Span& s : spans){
+        if (s.seconds.empty()){
+            std::printf("   %-28s %6d\n", s.name, 0);
+            continue;
+        }
+        double total = 0;
+        for (double x : s.seconds) total += x;
+        std::printf("   %-28s %6d %14s %8.1fs %8.1fs\n",
+            s.name, (int)s.seconds.size(), duration_text(total).c_str(),
+            total / (double)s.seconds.size(), median(s.seconds));
+    }
+
+    std::printf("\n2. The pauses after each kind of line (%s in all)\n", duration_text(covered).c_str());
+    std::vector<std::pair<double, std::pair<int, std::string>>> rows;
+    for (const auto& x : pauses){
+        rows.push_back({x.second.first, {x.second.second, x.first}});
+    }
+    std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+    for (size_t i = 0; i < rows.size() && (int)i < top; i++){
+        const auto& r = rows[i];
+        std::printf("   %12s %5.1f%% %6dx %7.1fs  %s\n",
+            duration_text(r.first).c_str(), covered > 0 ? r.first * 100 / covered : 0.0,
+            r.second.first, r.first / r.second.first, r.second.second.c_str());
     }
     return 0;
 }

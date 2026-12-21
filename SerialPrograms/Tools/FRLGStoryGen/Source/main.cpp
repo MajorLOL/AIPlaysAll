@@ -64,6 +64,9 @@ int usage(){
         "  frlg_storygen move-audit --decomp <pokefirered>\n"
         "  frlg_storygen nugget-bridge-walk <pokefirered> [--laps 20000]\n"
         "  frlg_storygen log-video-check SerialPrograms.log [more logs ...]\n"
+        "  frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 25]\n"
+        "      Where the time of AutoStory runs goes: battles, heals, saves, scenes,\n"
+        "      and the pauses after each kind of the program's lines.\n"
         "  frlg_storygen start-positions <story.json> <pokefirered> <guide_dir> [CHARMANDER] [--images-url URL]\n"
         "      Writes <guide_dir>/START-POSITIONS.md and its pictures (a plan drawn\n"
         "      from the game data) for every place the AutoStory can start from.\n"
@@ -239,6 +242,7 @@ int main(int argc, char* argv[]){
             cmd == "move-audit" ? move_audit_main :
             cmd == "nugget-bridge-walk" ? nugget_bridge_walk_main :
             cmd == "log-video-check" ? log_video_check_main :
+            cmd == "log-time" ? log_time_main :
             cmd == "start-positions" ? start_positions_main : nullptr;
         if (sim != nullptr){
             try{

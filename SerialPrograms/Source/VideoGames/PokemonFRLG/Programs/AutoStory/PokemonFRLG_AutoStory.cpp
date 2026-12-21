@@ -546,12 +546,11 @@ AutoStory::AutoStory()
         false
     )
     , FAST_BATTLES(
-        "<b>Faster battles (experimental):</b><br>Notice the end of a battle by the screen fading to black, "
-        "instead of waiting 6 seconds for nothing of a battle to show any more: about 5 seconds less per "
-        "battle (in the training runs measured, 8 of the 31 seconds of a battle were this wait). Once the "
-        "picture is back and shows nothing of a battle, the program presses + once: the start menu opens "
-        "only where the player is free to move. Not used while catching. "
-        "<b>Not tested on a console yet:</b> if battles end wrongly with it, turn it off and send the log.",
+        "<b>Faster battles (experimental):</b><br>Go by the screen instead of the clock. A battle ends right after its last text "
+        "(the EXP of a wild battle, the money of a trainer battle) or at the fade to black; a scene right after its last text; "
+        "the nurse's healing and a save when the start menu opens (+ opens it only where the player is free to move). "
+        "Also shorter looks for a move without PP. Not used while catching. "
+        "<b>Not tested on a console yet:</b> if battles, scenes or saves end wrongly with it, turn it off and send the log.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
@@ -4867,6 +4866,17 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (rt.short_grass_look){
         env.log(story_grass_look_summary(rt), COLOR_BLUE);
     }
+    if (rt.verify_walking){
+        env.log(story_still_reuse_summary(rt), COLOR_BLUE);
+    }
+    if (rt.battle.fast_end){
+        env.log(story_scene_end_summary(rt), COLOR_BLUE);
+    }
+    env.log(
+        "Move names known from their picture as last read (not read again): " +
+        std::to_string(rt.memory.move_names_reused) + ".",
+        COLOR_BLUE
+    );
     if (rt.short_of_money || rt.short_of_balls){
         env.log(
             std::string("The POKeDEX collection is not through: ") +

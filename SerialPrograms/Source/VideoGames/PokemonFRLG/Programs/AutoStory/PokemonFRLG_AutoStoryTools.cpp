@@ -27,6 +27,7 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
@@ -362,6 +363,34 @@ void wait_for_still_screen(StoryRuntime& rt){
     wait_until(rt.console, rt.context, 1000ms, { stable });
 }
 
+//  Walks one right after the other: the video of the walk before saw the
+//  player stand still at its end (150 ms without the map moving), and the
+//  program has done nothing since. Then there is nothing to wait for: the
+//  wait for a still screen (at least 100 ms of still pictures, 200 to 250
+//  ms with the inference period) only made the gap between the two walks
+//  longer. (The logs of 8 to 13 November 2026: between two walks the
+//  program took 0.8 seconds, the game needs up to a quarter of that; the
+//  pauses added up to 87 minutes of a story.)
+//  "Nothing since" is told by the time: any input waited for here lasted
+//  longer than STILL_REUSE (the shortest, a turn in place, is 4 frames held
+//  and 14 let go), and so did a battle, a menu or a text box. Used up once
+//  asked: only the walk right after it profits.
+const Milliseconds STILL_REUSE(60);
+void story_still_seen(StoryRuntime& rt){
+    rt.context.wait_for_all_requests();
+    rt.still_seen = current_time();
+}
+bool story_still_known(StoryRuntime& rt){
+    rt.context.wait_for_all_requests();
+    const WallClock seen = rt.still_seen;
+    rt.still_seen = WallClock::min();
+    if (seen == WallClock::min() || current_time() - seen > STILL_REUSE){
+        return false;
+    }
+    rt.still_reused++;
+    return true;
+}
+
 //  What ended an attempt to walk part of a run.
 enum class RunEvent{
     NONE,               //  The input was done.
@@ -453,7 +482,9 @@ RunAttempt attempt_moves(
     DpadPosition facing = rt.facing;
     RunAttempt result;
     if (track){
-        wait_for_still_screen(rt);
+        if (!story_still_known(rt)){
+            wait_for_still_screen(rt);
+        }
         VideoSnapshot frame = rt.console.video().snapshot();
         if (frame){
             ImageViewRGB32 game = extract_box_reference(*frame.frame, GameSettings::instance().GAME_BOX);
@@ -583,7 +614,15 @@ RunAttempt attempt_moves(
         //  The video lags behind the game: keep watching until the player
         //  is seen standing still.
         tracker.stop_when_still(150ms);
-        wait_until(rt.console, rt.context, 700ms, { tracker });
+        if (wait_until(rt.console, rt.context, 700ms, { tracker }) == 0 && !dark &&
+            tracker.tracker().reliable() &&
+            tracker.tracker().pixels() % AutoStoryScroll::TILE_PIXELS == 0
+        ){
+            //  Seen standing, on a whole tile, with every look at the map
+            //  clear (a still taken from pictures that did not tell is not
+            //  one to build on): the next walk can start at once.
+            story_still_seen(rt);
+        }
     }
     const AutoStoryScroll::Tracker& t = tracker.tracker();
     result.video = t.summary();
@@ -686,6 +725,12 @@ std::string story_fast_end_summary(const StoryRuntime& rt){
     }
     line += ". Fades after which the player was not free to move: " +
         std::to_string(rt.memory.fast_end_misses) + ".";
+    const uint64_t exp_ends = rt.memory.exp_ends;
+    line += " Battles whose end was found right after their last text (EXP of a wild battle, the money of a trainer battle): " + std::to_string(exp_ends);
+    if (exp_ends > 0){
+        line += ", " + std::to_string(rt.memory.exp_end_ms / exp_ends) + " ms after the last A on average";
+    }
+    line += "; looks after which the start menu did not open: " + std::to_string(rt.memory.exp_end_misses) + ".";
     return line;
 }
 
@@ -697,6 +742,29 @@ std::string story_grass_look_summary(const StoryRuntime& rt){
     }
     line += " (the others took up to " + std::to_string(rt.encounter_check.count()) + " ms).";
     return line;
+}
+
+std::string story_scene_end_summary(const StoryRuntime& rt){
+    std::string line = "Healed by what is on the screen: " + std::to_string(rt.quick_heals);
+    if (rt.quick_heals > 0){
+        line += " times, " + std::to_string(rt.quick_heal_ms / rt.quick_heals) + " ms each on average (by the clock: about 16 s)";
+    }
+    line += ". Saves ended by the start menu: " + std::to_string(rt.quick_saves);
+    if (rt.quick_saves > 0){
+        line += ", " + std::to_string(rt.quick_save_ms / rt.quick_saves) + " ms after the YES on average (by the clock: 6 to 7 s)";
+    }
+    line += ". Scenes whose end was found right after their last text: " + std::to_string(rt.scene_quick_ends);
+    if (rt.scene_quick_ends > 0){
+        line += ", " + std::to_string(rt.scene_quick_ms / rt.scene_quick_ends) + " ms after the last press on average";
+    }
+    line += "; looks after which the start menu did not open (the scene went on): " +
+        std::to_string(rt.scene_quick_misses) + ".";
+    return line;
+}
+
+std::string story_still_reuse_summary(const StoryRuntime& rt){
+    return "Walks started right after the walk before (no second wait for a still screen, about 0.2 s each): " +
+        std::to_string(rt.still_reused) + ".";
 }
 
 
@@ -1065,6 +1133,9 @@ StoryBattleResult story_grass_run(
         }else if (ret == 3){
             rt.grass_looks_short++;
             rt.grass_looks_short_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - look_start).count();
+            //  300 ms of a still screen: the next run along the grass can
+            //  start at once.
+            story_still_seen(rt);
         }
     }else if (event == RunEvent::NONE && a.lost){
         event = RunEvent::SCREEN_CHANGED;
@@ -1223,7 +1294,9 @@ bool story_take_picture(StoryRuntime& rt, AutoStoryScroll::Screen& picture){
     if (!rt.verify_walking){
         return false;
     }
-    wait_for_still_screen(rt);
+    if (!story_still_known(rt)){
+        wait_for_still_screen(rt);
+    }
     VideoSnapshot frame = rt.console.video().snapshot();
     if (!frame){
         return false;
@@ -2615,7 +2688,18 @@ bool story_cutscene(
     //  and how many times such a box stayed (A pressed on it).
     WallClock no_arrow_since = WallClock::max();
     int no_arrow_times = 0;
+    //  "Faster battles": when a page of text was pressed away, the time of
+    //  that press. Most scenes end with their last text: the player is free
+    //  the moment the box closes. So once the minimum time is over and
+    //  nothing new comes within half a second (not the usual second, times
+    //  the wait factor), + alone tells (the start menu opens only when the
+    //  player is free; in a scene it does nothing). Where the scene goes
+    //  on (someone walks off, a battle starts), the menu stays shut and the
+    //  scene is followed as before.
+    WallClock text_pressed = WallClock::min();
     while (current_time() < deadline){
+        const bool quick_look = rt.battle.fast_end && text_pressed != WallClock::min() &&
+            current_time() - start >= min_time;
         SelectionDialogWatcher yes_no(COLOR_RED);
         WhiteDialogWatcher dialog(COLOR_RED);
         BattleMenuWatcher battle_menu(COLOR_RED);
@@ -2624,10 +2708,39 @@ bool story_cutscene(
         //  last words in battle): the battle logic handles it.
         BattleDialogWatcher battle_box(COLOR_RED);
         rt.context.wait_for_all_requests();
-        int ret = wait_until(
-            rt.console, rt.context, 1000ms,
-            { yes_no, dialog, battle_menu, battle_text, battle_box }
-        );
+        int ret = quick_look
+            ? wait_until(rt.console, rt.context, current_time() + 500ms, { yes_no, dialog, battle_menu, battle_text, battle_box })
+            : wait_until(rt.console, rt.context, 1000ms, { yes_no, dialog, battle_menu, battle_text, battle_box });
+        if (ret < 0 && quick_look){
+            const WallClock last = text_pressed;
+            text_pressed = WallClock::min();
+            StartMenuWatcher start_menu(COLOR_RED);
+            BattleMenuWatcher battle_menu_now(COLOR_RED);
+            AdvanceBattleDialogWatcher battle_text_now(COLOR_RED);
+            const int seen = run_until<ProControllerContext>(
+                rt.console, rt.context,
+                [](ProControllerContext& context){
+                    pbf_press_button(context, BUTTON_PLUS, 200ms, 1300ms);
+                },
+                { start_menu, battle_menu_now, battle_text_now }
+            );
+            if (seen == 0){
+                pbf_mash_button(rt.context, BUTTON_B, 500ms);
+                rt.context.wait_for_all_requests();
+                rt.scene_quick_ends++;
+                rt.scene_quick_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - last).count();
+                rt.console.log("Cutscene over (the start menu opened right after the last text): " + what);
+                return false;
+            }
+            rt.scene_quick_misses++;
+            rt.console.log(
+                seen < 0
+                    ? "The start menu did not open after the last text: the scene goes on."
+                    : "More of the scene came while looking for its end.",
+                COLOR_ORANGE
+            );
+            continue;
+        }
         switch (ret){
         case 0:{
             bool yes = answer_yes;
@@ -2673,6 +2786,8 @@ bool story_cutscene(
             if (!answer_yes){
                 //  B advances the text (and never says YES to anything).
                 pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+                rt.context.wait_for_all_requests();
+                text_pressed = current_time();
                 break;
             }
             //  A question to say YES to may come: B on its YES/NO box is a NO
@@ -2690,6 +2805,8 @@ bool story_cutscene(
             if (screen && arrow.detect(screen)){
                 no_arrow_since = WallClock::max();
                 pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+                rt.context.wait_for_all_requests();
+                text_pressed = current_time();
                 break;
             }
             WallClock now = current_time();
@@ -2712,6 +2829,8 @@ bool story_cutscene(
                     rt.console.log("Last page of a text (no advance arrow): A. \"" + text + "\"");
                     no_arrow_since = WallClock::max();
                     pbf_press_button(rt.context, BUTTON_A, 160ms, 340ms);
+                    rt.context.wait_for_all_requests();
+                    text_pressed = current_time();
                     break;
                 }
             }
@@ -3045,12 +3164,95 @@ bool story_talk_answer(
 }
 
 
+namespace{
+//  "Faster battles": the nurse by what is on the screen instead of by the
+//  clock. heal_at_pokecenter() presses A for 8 seconds and B for 5, then
+//  the scene after it waits for the end (some 16 seconds in all, in the
+//  logs of December 2026); the game needs about half of that. Here: A to
+//  her YES/NO box, YES, then B for the texts and + now and then: the start
+//  menu opens the moment she is done. (Never A after the YES: on a free
+//  player it talks to her again.)
+//  0: no text came (the caller heals the usual way), 1: no YES/NO box
+//  seen (her texts were pressed through all the same, as before: the
+//  caller waits for the end of the scene), 2: healed, the player free.
+int story_heal_quick(StoryRuntime& rt, const std::string& where){
+    const WallClock begin = current_time();
+    {
+        WhiteDialogWatcher dialog(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                ssf_press_left_joystick(context, {0, +1}, 0ms, 10000ms);
+                ssf_mash1_button(context, BUTTON_A, 10000ms);
+            },
+            { dialog }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: no text from the nurse; the usual way.", COLOR_ORANGE);
+            pbf_mash_button(rt.context, BUTTON_B, 2000ms);
+            rt.context.wait_for_all_requests();
+            return 0;
+        }
+    }
+    {
+        SelectionDialogWatcher yes_no(COLOR_RED);
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                for (int i = 0; i < 16; i++){
+                    pbf_press_button(context, BUTTON_A, 80ms, 420ms);
+                }
+            },
+            { yes_no }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: her YES/NO box was not seen; B for the rest, as before.", COLOR_ORANGE);
+            pbf_mash_button(rt.context, BUTTON_B, 5000ms);
+            rt.context.wait_for_all_requests();
+            return 1;
+        }
+    }
+    pbf_wait(rt.context, 300ms);
+    pbf_press_button(rt.context, BUTTON_A, 160ms, 340ms);
+    {
+        StartMenuWatcher start_menu(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                for (int i = 0; i < 25; i++){
+                    pbf_press_button(context, BUTTON_B, 80ms, 320ms);
+                    pbf_press_button(context, BUTTON_PLUS, 80ms, 520ms);
+                }
+            },
+            { start_menu }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: the start menu did not open after her texts; the usual end of the scene.", COLOR_ORANGE);
+            return 1;
+        }
+    }
+    pbf_mash_button(rt.context, BUTTON_B, 500ms);
+    rt.context.wait_for_all_requests();
+    rt.quick_heals++;
+    rt.quick_heal_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - begin).count();
+    rt.console.log("Healed at " + where + " (the start menu opened after her texts).");
+    return 2;
+}
+}
+
 void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     StoryMemoryScope memory_scope("healing");
     rt.console.log("Healing: " + where);
     story_note(rt, "Healing at the Pokemon Center");
-    heal_at_pokecenter(rt.console, rt.context);
-    story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
+    const int quick = rt.battle.fast_end ? story_heal_quick(rt, where) : 0;
+    if (quick == 0){
+        heal_at_pokecenter(rt.console, rt.context);
+    }
+    if (quick < 2){
+        story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
+    }
     rt.lead_fainted = false;
     rt.memory.pp_restored();
     //  Everyone is up again, at full HP.
@@ -3382,7 +3584,13 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
             );
         }
         StartMenuWatcher start_menu(COLOR_RED);
-        if (wait_until(console, context, 1000ms, { start_menu }) != 0){
+        //  An open start menu shows within a frame or two: with "Faster
+        //  battles" a fifth of a second is enough to tell (not a second
+        //  times the wait factor).
+        const int menu = rt.battle.fast_end
+            ? wait_until(console, context, current_time() + 200ms, { start_menu })
+            : wait_until(console, context, 1000ms, { start_menu });
+        if (menu != 0){
             pbf_press_button(context, BUTTON_PLUS, 200ms, 800ms);
             continue;
         }
@@ -3426,6 +3634,42 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
     }
     //  The game is saving: from here on its save is this one.
     rt.save_unnoted = true;
+    if (rt.battle.fast_end){
+        //  "Faster battles": B for "saved the game" and + now and then,
+        //  until the start menu opens (the game takes no input while it
+        //  writes). By the clock below, the end of a save took 6 to 7
+        //  seconds in the logs of December 2026. Only where the start menu
+        //  is gone while the game saves, as it should be: seen now, the
+        //  menu would tell nothing.
+        const WallClock begin = current_time();
+        StartMenuWatcher menu_now(COLOR_RED);
+        context.wait_for_all_requests();
+        if (wait_until(console, context, current_time() + 300ms, { menu_now }) != 0){
+            StartMenuWatcher start_menu(COLOR_RED);
+            const int ret = run_until<ProControllerContext>(
+                console, context,
+                [](ProControllerContext& context){
+                    pbf_wait(context, 1000ms);
+                    for (int i = 0; i < 20; i++){
+                        pbf_press_button(context, BUTTON_B, 80ms, 320ms);
+                        pbf_press_button(context, BUTTON_PLUS, 80ms, 520ms);
+                    }
+                },
+                { start_menu }
+            );
+            if (ret == 0){
+                pbf_mash_button(context, BUTTON_B, 500ms);
+                context.wait_for_all_requests();
+                rt.quick_saves++;
+                rt.quick_save_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - begin).count();
+                console.log("Saved: the start menu opened after the game's texts.");
+                return;
+            }
+            console.log("After saving: the start menu did not open; the usual way.", COLOR_ORANGE);
+        }else{
+            console.log("After saving: the start menu is still on the screen; the usual way.", COLOR_ORANGE);
+        }
+    }
     //  Let "SAVING... DON'T TURN OFF THE POWER." finish, then close the
     //  "saved the game" text.
     pbf_wait(context, 4000ms);
