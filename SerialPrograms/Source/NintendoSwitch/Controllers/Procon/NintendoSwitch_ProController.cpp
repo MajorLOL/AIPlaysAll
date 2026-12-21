@@ -15,6 +15,7 @@
 #include "NintendoSwitch/Controllers/NintendoSwitch_VirtualControllerState.h"
 #include "NintendoSwitch_ProControllerState.h"
 #include "NintendoSwitch_ProController.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchInputState.h"
 
 //#include <iostream>
 //using std::cout;
@@ -198,6 +199,11 @@ void ProController::run_controller_input(const ControllerInputState& state){
         }
 
         execute_state(controller_state);
+        break;
+    }
+    //  AIPlaysAll: co-op sends Switch presses, as they are (no mapping).
+    case ControllerInputType::NintendoSwitch_State:{
+        execute_state(static_cast<const AIPlaysAll::SwitchInputState&>(state).controller_state);
         break;
     }
     default:

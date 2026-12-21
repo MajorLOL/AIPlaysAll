@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Controllers/NintendoSwitch_VirtualControllerState.h"
 #include "NintendoSwitch_JoyconState.h"
 #include "NintendoSwitch_Joycon.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchInputState.h"
 
 //#include <iostream>
 //using std::cout;
@@ -186,6 +187,33 @@ void JoyconController::run_controller_input(const ControllerInputState& state){
             controller_state.joystick.y = stick.y;
         }
 
+        execute_state(controller_state);
+        break;
+    }
+    //  AIPlaysAll: co-op sends Switch presses, as they are (no mapping). A
+    //  Joy-Con takes its half: the left one the Dpad and the left stick, the
+    //  right one the right stick (as the gamepad did before #2097).
+    case ControllerInputType::NintendoSwitch_State:{
+        JoyconState controller_state;
+        const ProControllerState& pro = static_cast<const AIPlaysAll::SwitchInputState&>(state).controller_state;
+        controller_state.buttons = pro.buttons;
+        if (controller_class() == ControllerClass::NintendoSwitch_LeftJoycon){
+            static constexpr Button dpad_buttons[] = {
+                BUTTON_UP,
+                BUTTON_UP | BUTTON_RIGHT,
+                BUTTON_RIGHT,
+                BUTTON_DOWN | BUTTON_RIGHT,
+                BUTTON_DOWN,
+                BUTTON_DOWN | BUTTON_LEFT,
+                BUTTON_LEFT,
+                BUTTON_UP | BUTTON_LEFT,
+                BUTTON_NONE,
+            };
+            controller_state.buttons |= dpad_buttons[pro.dpad];
+            controller_state.joystick = pro.left_joystick;
+        }else{
+            controller_state.joystick = pro.right_joystick;
+        }
         execute_state(controller_state);
         break;
     }

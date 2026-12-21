@@ -415,6 +415,7 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_InstancePaths.h
     Source/AIPlaysAll/AIPlaysAll_KeyboardState.cpp
     Source/AIPlaysAll/AIPlaysAll_KeyboardState.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchInputState.h
 )
 
 file(GLOB LIBRARY_SOURCES

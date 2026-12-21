@@ -16,6 +16,9 @@ namespace PokemonAutomation{
 enum class ControllerInputType{
     HID_Keyboard,
     StandardGamepad,
+    //  AIPlaysAll: a Switch state sent on as it is, without the gamepad
+    //  mapping (co-op, AIPlaysAll/AIPlaysAll_SwitchInputState.h).
+    NintendoSwitch_State,
 };
 
 

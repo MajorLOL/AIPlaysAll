@@ -7,7 +7,11 @@
  *  Every gamepad is read every 8 ms on a thread of its own; a change goes to
  *  the board at once, a held state again every 500 ms. Gamepads are known
  *  by their name (and which one of that name), so a seat finds its gamepad
- *  again after a restart. Experimental: not tried on a console yet.
+ *  again after a restart. The buttons of a gamepad become Switch presses with
+ *  Pokemon Automation's table in the settings (Gamepad to Controller
+ *  Mappings, Pro Controller; #2097), read when a gamepad is opened, so a
+ *  change counts the next time a gamepad is plugged in or chosen. Experimental:
+ *  not tried on a console yet.
  *
  */
 
@@ -16,8 +20,17 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
+#include "ControllerInput/Gamepad/GamepadInput_State.h"
+#include "NintendoSwitch/Controllers/NintendoSwitch_VirtualControllerState.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProControllerState.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+    class ProControllerFromGamepadTable;
+}
+}
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -25,6 +38,19 @@ namespace RemotePlay{
 
 //  Whether this build reads gamepads (SDL).
 bool local_pads_in_build();
+
+//  The rows of the gamepad table, as a flat list: read once, then used for
+//  every poll without a lock.
+struct PadMapping{
+    std::vector<std::pair<GamepadButton, NintendoSwitch::ProControllerDeltas>> rows;
+};
+PadMapping pad_mapping(const NintendoSwitch::ProControllerFromGamepadTable& table);
+//  The table of the settings.
+PadMapping pad_mapping();
+//  A gamepad as Switch presses: the mapped buttons, and the sticks as they
+//  are unless a held button moves that stick (as Pokemon Automation's Pro
+//  Controller does with a gamepad).
+NintendoSwitch::ProControllerState pad_state(const GamepadInputState& pad, const PadMapping& mapping);
 
 struct LocalPad{
     std::string key;    //  "<name>#<n>": the n-th gamepad of that name

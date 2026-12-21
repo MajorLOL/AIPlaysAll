@@ -10,6 +10,8 @@
 #include <mutex>
 #include <thread>
 #include "AIPlaysAll_RemotePlayLocalPads.h"
+#include "NintendoSwitch/NintendoSwitch_Settings.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController_from_Gamepad.h"
 #ifdef PA_SDL
 #include <SDL3/SDL.h>
 #include "ControllerInput/Gamepad/GamepadInput_SDL.h"
@@ -20,6 +22,41 @@ namespace AIPlaysAll{
 namespace RemotePlay{
 
 using NintendoSwitch::ProControllerState;
+using NintendoSwitch::ProControllerDeltas;
+
+PadMapping pad_mapping(const NintendoSwitch::ProControllerFromGamepadTable& table){
+    PadMapping mapping;
+    for (const auto& ref : table.current_refs()){
+        const auto& row = static_cast<const NintendoSwitch::ProControllerFromGamepadTableRow&>(*ref);
+        const GamepadButton button = row.gamepad_button;
+        if (button != GamepadButton::NONE){
+            mapping.rows.emplace_back(button, row.snapshot());
+        }
+    }
+    return mapping;
+}
+PadMapping pad_mapping(){
+    return pad_mapping(NintendoSwitch::ConsoleSettings::instance().GAMEPAD_MAPPINGS.PRO_CONTROLLER);
+}
+ProControllerState pad_state(const GamepadInputState& pad, const PadMapping& mapping){
+    ProControllerDeltas deltas;
+    for (const auto& [button, row] : mapping.rows){
+        if (pad.is_pressed(button)){
+            deltas += row;
+        }
+    }
+    ProControllerState state;
+    deltas.to_state(state);
+    if (deltas.left_x == 0 && deltas.left_y == 0){
+        state.left_joystick.x = pad.left_stick.x;
+        state.left_joystick.y = pad.left_stick.y;
+    }
+    if (deltas.right_x == 0 && deltas.right_y == 0){
+        state.right_joystick.x = pad.right_stick.x;
+        state.right_joystick.y = pad.right_stick.y;
+    }
+    return state;
+}
 
 namespace{
 
@@ -60,6 +97,7 @@ void pad_loop(){
         std::chrono::steady_clock::time_point repeat;
     };
     Seat seats[PAD_SEATS];
+    PadMapping mapping = pad_mapping();
     std::map<std::string, SDL_JoystickID> ids;
     auto discover = std::chrono::steady_clock::now();
     while (!p.stopping.load()){
@@ -107,10 +145,13 @@ void pad_loop(){
             if (seat.pad == nullptr && want != 0){
                 seat.pad = SDL_OpenGamepad(want);
                 seat.id = seat.pad != nullptr ? want : 0;
+                //  The table of the settings, once per gamepad opened: a
+                //  change there counts from the next gamepad on.
+                mapping = pad_mapping();
             }
             ProControllerState state;
             if (seat.pad != nullptr){
-                state = read_gamepad(seat.pad).controller_state;
+                state = pad_state(read_gamepad(seat.pad), mapping);
             }
             //  A change at once, a held state again now and then (the
             //  controller holds a state for 2 s); a gamepad that went away
