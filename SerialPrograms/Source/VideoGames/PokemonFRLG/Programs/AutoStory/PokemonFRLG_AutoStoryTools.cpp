@@ -1685,6 +1685,39 @@ bool walk_run(
                 rt.console.log("The screen changed right away: this step did not happen.", COLOR_ORANGE);
             }
         }
+        //  The video saw no move at all and could not tell (the picture
+        //  fading), yet the run was taken as timed: where wild Pokemon are,
+        //  that is a battle starting. On the water its first fades to gray
+        //  do not go black for a while, and a battle starts on the turn in
+        //  place too: no step then. (Five Island's Water Labyrinth, 20
+        //  December 2026: "Walked down: 2 of 2 (video unsure) - 0 px, 10
+        //  unsure", the battle seen only on the next run; the route went
+        //  on 2 tiles too high and never reached the TOGEPI egg's
+        //  gentleman.) A look for the battle before the run counts.
+        if (a.event == RunEvent::NONE && !a.lost && !a.measured && made > 0 &&
+            encounters && track && !leg.dark && a.video_moves == 0 &&
+            std::abs(a.pixels) < AutoStoryScroll::TILE_PIXELS / 2 &&
+            !(warp_at_end && remaining == made) && !(scene_at_end && remaining == made)
+        ){
+            BlackScreenWatcher battle_starting(COLOR_RED);
+            AdvanceBattleDialogWatcher battle_text(COLOR_RED);
+            BattleMenuWatcher battle_menu(COLOR_RED);
+            WhiteDialogWatcher dialog(COLOR_RED);
+            rt.context.wait_for_all_requests();
+            const int ret = wait_until(
+                rt.console, rt.context, 3000ms,
+                { battle_starting, battle_text, battle_menu, dialog }
+            );
+            if (ret >= 0){
+                rt.console.log(
+                    "No move seen, and a battle (or text) came: the run did not get its " +
+                    std::to_string(made) + (made == 1 ? " move." : " moves."),
+                    COLOR_ORANGE
+                );
+                made = 0;
+                a.event = ret == 3 ? RunEvent::DIALOG : RunEvent::BATTLE_START;
+            }
+        }
         const bool too_far =
             made > moves && a.measured && !scene_at_end &&
             a.pixels >= (moves * tiles_per_move) * AutoStoryScroll::TILE_PIXELS + AutoStoryScroll::TILE_PIXELS * 3 / 4;
