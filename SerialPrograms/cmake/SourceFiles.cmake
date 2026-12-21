@@ -1727,6 +1727,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
     Source/AIPlaysAll/AIPlaysAll_Panel.h
+    Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
+    Source/AIPlaysAll/AIPlaysAll_PaMcpServer.h
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp

@@ -68,6 +68,7 @@
 #include "AIPlaysAll/AIPlaysAll_Rollback.h"
 #include "AIPlaysAll/AIPlaysAll_Instances.h"
 #include "AIPlaysAll/AIPlaysAll_Intro.h"
+#include "AIPlaysAll/AIPlaysAll_PaMcpServer.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_MemoryWatch.h"
 #include "AIPlaysAll/AIPlaysAll_OldSettings.h"
@@ -787,7 +788,9 @@ int run_program(int argc, char *argv[]){
         global_logger_command_line().error("--mcp-port requires a port number");
         return 1;
     }
-    uint16_t mcp_port = Integration::MCP_SERVER_DEFAULT_PORT;
+    //  AIPlaysAll: empty when "--mcp-port" was not given (the port is then the
+    //  one of the settings, AIPlaysAll/AIPlaysAll_PaMcpServer.h).
+    std::optional<uint16_t> mcp_port;
     if (!args.mcp_port_text.empty()){
         const std::optional<uint16_t> parsed_port = parse_mcp_port(args.mcp_port_text);
         if (!parsed_port){
@@ -796,7 +799,7 @@ int run_program(int argc, char *argv[]){
             );
             return 1;
         }
-        mcp_port = *parsed_port;
+        mcp_port = parsed_port;
     }
 
     if (GlobalSettings::instance().COMMAND_LINE_TEST_MODE){
@@ -842,13 +845,12 @@ int run_program(int argc, char *argv[]){
     global_gamepad_tracker().start();
 #endif
 
-    //  The MCP server lets AI agents control the Switch, and the main window's
-    //  checkbox turns it on and off. With "--mcp", it runs from launch; if it
-    //  fails to start, the error is in the log and the app runs on without it.
-    Integration::set_up_global_mcp_server(mcp_port);
-    if (args.start_mcp_server){
-        Integration::global_mcp_server().start();
-    }
+    //  The MCP server lets AI agents control the Switch. AIPlaysAll: the option
+    //  "MCP server for AI agents" in the settings turns it on and off (Pokemon
+    //  Automation's checkbox is in a sidebar this window does not have). With
+    //  "--mcp", it runs from launch; if it fails to start, the error is in the
+    //  log and the app runs on without it.
+    AIPlaysAll::start_pa_mcp_server(args.start_mcp_server, mcp_port);
 
     //  The window is the screens of the setup (the games, the programs, the
     //  program itself). The test of the interface goes through this window
@@ -899,6 +901,7 @@ int run_program(int argc, char *argv[]){
     //  The test of the interface: pictures of every page, then exit. The
     //  settings are not written, since the test changes the theme.
     if (!args.ui_screenshots_folder.empty()){
+        AIPlaysAll::stop_pa_mcp_server();
         const int window_code = AIPlaysAll::run_ui_screenshots(application, w, args.ui_screenshots_folder);
         window.reset();
         const int app_code = AIPlaysAll::run_app_screenshots(application, args.ui_screenshots_folder + "/app");
@@ -939,7 +942,7 @@ int run_program(int argc, char *argv[]){
     std::cout << "Saving Settings..." << std::endl;
     PERSISTENT_SETTINGS().write();
 
-    Integration::shut_down_global_mcp_server();
+    AIPlaysAll::stop_pa_mcp_server();
 
     return ret;
 }

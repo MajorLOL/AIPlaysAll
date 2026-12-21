@@ -166,6 +166,9 @@ public:
     SimpleIntegerOption<uint16_t> WATCH_PORT;
     StringOption WATCH_TOKEN;
     StringOption WATCH_PASSWORD;
+    //  AIPlaysAll: Pokemon Automation's MCP server for AI agents (see AIPlaysAll/AIPlaysAll_PaMcpServer.h).
+    BooleanCheckBoxOption MCP_SERVER;
+    SimpleIntegerOption<uint16_t> MCP_PORT;
 
     ButtonOption OPEN_BASE_FOLDER_BUTTON;
     StringOption STATS_FILE;
