@@ -766,15 +766,29 @@ int parse_flash_progress(const QString& line){
     return std::max(0, std::min(100, (int)match.captured(1).toDouble()));
 }
 
-QStringList flash_arguments(const FlashTool& tool, const QString& port, const QString& file, int baud, bool underscore){
+QStringList flash_arguments(
+    const FlashTool& tool, const QString& chip,
+    const QString& port, const QString& file, int baud, bool underscore
+){
     QStringList arguments = tool.prefix;
+    arguments << "--chip" << chip;
     arguments << "--port" << port << "--baud" << QString::number(baud);
     arguments << (underscore ? "write_flash" : "write-flash") << "0x0" << file;
     return arguments;
 }
 
-EspFlashJob::EspFlashJob(const FlashTool& tool, const QString& port, const QString& file, int baud)
+QString parse_wrong_chip(const QString& log){
+    //  esptool 5: "This chip is ESP32-S3, not ESP32. Wrong chip argument?"
+    //  esptool 4: "This chip is ESP32-S3 not ESP32. Wrong --chip argument?"
+    //  It may break a long line anywhere between two words.
+    static const QRegularExpression WRONG("This\\s+chip\\s+is\\s+(ESP[\\w-]+),?\\s+not\\s+ESP");
+    const QRegularExpressionMatch match = WRONG.match(log);
+    return match.hasMatch() ? match.captured(1) : QString();
+}
+
+EspFlashJob::EspFlashJob(const FlashTool& tool, const QString& chip, const QString& port, const QString& file, int baud)
     : m_tool(tool)
+    , m_chip(chip)
     , m_port(port)
     , m_file(file)
     , m_baud(baud)
@@ -796,6 +810,7 @@ void EspFlashJob::start(){
     m_ok = false;
     m_progress = 0;
     m_error_kind.clear();
+    m_found_chip.clear();
     m_log.clear();
     m_status.clear();
     launch(false);
@@ -833,7 +848,7 @@ void EspFlashJob::launch(bool underscore){
     });
     m_running = true;
     m_status = "Connecting";
-    process->start(m_tool.program, flash_arguments(m_tool, m_port, m_file, m_baud, underscore));
+    process->start(m_tool.program, flash_arguments(m_tool, m_chip, m_port, m_file, m_baud, underscore));
 }
 
 void EspFlashJob::cancel(){
@@ -895,7 +910,10 @@ void EspFlashJob::finished(int code, bool crashed){
         m_progress = 1.0;
         return;
     }
-    if (all.contains("No module named esptool")){
+    m_found_chip = parse_wrong_chip(all);
+    if (!m_found_chip.isEmpty()){
+        m_error_kind = "chip";
+    }else if (all.contains("No module named esptool")){
         m_error_kind = "tool";
     }else if (
         all.contains("could not open port", Qt::CaseInsensitive) ||
