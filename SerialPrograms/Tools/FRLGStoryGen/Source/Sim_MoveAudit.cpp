@@ -121,8 +121,8 @@ int move_audit_main(const std::vector<std::string>& argv){
         {"ERIKA", "MAP_ROUTE7", {{"VOLTORB", 16, 25}, {"EEVEE", 25, 30}, {"LEAD", 34, 36}}},
         {"KOGA", "MAP_ROUTE15", {{"VOLTORB", 25, 33}, {"EEVEE", 30, 35}, {"LEAD", 36, 50}}},
         {"SABRINA", "MAP_ROUTE7", {{"LAPRAS", 25, 32}, {"LEAD", 50, 50}}},
-        {"BLAINE", "MAP_POKEMON_MANSION_1F", {{"VOLTORB", 33, 42}, {"EEVEE", 35, 42}, {"LAPRAS", 32, 42}, {"LEAD", 50, 52}}},
-        {"GIOVANNI", "MAP_POKEMON_MANSION_1F", {{"VOLTORB", 42, 47}, {"EEVEE", 42, 47}, {"LAPRAS", 42, 47}, {"LEAD", 52, 66}}},
+        {"BLAINE", "MAP_ROUTE21_NORTH", {{"VOLTORB", 33, 42}, {"EEVEE", 35, 42}, {"LAPRAS", 32, 42}, {"LEAD", 50, 52}}},
+        {"GIOVANNI", "MAP_ROUTE21_NORTH", {{"VOLTORB", 42, 47}, {"EEVEE", 42, 47}, {"LAPRAS", 42, 47}, {"LEAD", 52, 66}}},
         {"LEAGUE", "MAP_VICTORY_ROAD_2F", {{"VOLTORB", 47, 53}, {"EEVEE", 47, 53}, {"LAPRAS", 47, 53}, {"LEAD", 66, 74}}},
     };
     auto argmax = [](const std::vector<std::string>& moves, auto value){

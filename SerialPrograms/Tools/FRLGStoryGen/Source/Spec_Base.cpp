@@ -589,10 +589,10 @@ Json dex_owned(const std::string& starter){
 //  while one is too weak for the wild Pokemon there, the lead fights for it
 //  and gets half the experience, which counts towards its own target.
 Json grind_all(const std::string& key, const std::string& map_id, const Json& tiles, const std::string& pc,
-               const std::string& label, int every, bool candies){
+               const std::string& label, int every, bool candies, const std::vector<std::string>& starters){
     Json steps = arr();
     for (const auto& ml : TEAM_TRAINING(key)){
-        for (const std::string& v : STARTERS){
+        for (const std::string& v : starters){
             int slot;
             std::string line;
             team_member(ml.first, v, slot, line);
@@ -600,7 +600,7 @@ Json grind_all(const std::string& key, const std::string& map_id, const Json& ti
                                              {.every = every, .slot = slot, .line = line, .candies = candies}))));
         }
     }
-    for (const std::string& v : STARTERS){
+    for (const std::string& v : starters){
         steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label,
                                          {.every = every, .candies = candies, .x_level = LEVELS_X(key, v)}))));
     }
