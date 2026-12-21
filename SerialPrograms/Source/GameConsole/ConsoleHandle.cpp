@@ -98,6 +98,8 @@ AbstractController& ConsoleHandle::controller(size_t index){
     }
     AbstractController* ptr = m_data->m_session.controller(index).controller();
     if (ptr == nullptr){
+        //  AIPlaysAll: the message says why there is none.
+        m_data->m_null_controller.set_reason(m_data->m_session.controller(index).why_no_controller());
         return m_data->m_null_controller;
     }
     return *ptr;

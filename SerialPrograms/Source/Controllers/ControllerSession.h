@@ -74,6 +74,18 @@ public:
     bool ready() const;
     ControllerConnection::Status connection_status() const;
 
+    //  AIPlaysAll: a program that starts waits here until the board is
+    //  connected or has failed to, for at most "timeout". Start opens the
+    //  board and starts the program right after it: a board that did not
+    //  answer at once was "no controller", and the page closed the connection
+    //  before the board was woken up (21 December 2026).
+    //  Throws OperationCancelledException when the scope is cancelled.
+    void wait_for_connection(CancellableScope& scope, WallDuration timeout);
+    //  AIPlaysAll: why there is no controller, in plain text: no board is
+    //  chosen, or it did not connect. Empty: the board is connected (it is
+    //  just not a controller now).
+    std::string why_no_controller() const;
+
     std::shared_ptr<ControllerDescriptor> descriptor() const;
     ControllerClass controller_class() const noexcept;
     ControllerType controller_type() const noexcept;
@@ -140,6 +152,9 @@ public:
 
 
 private:
+    //  AIPlaysAll: the board is still being opened, or its controller made.
+    bool still_connecting() const;
+
     void make_controller(
         std::optional<ControllerType> change_controller,
         bool clear_settings

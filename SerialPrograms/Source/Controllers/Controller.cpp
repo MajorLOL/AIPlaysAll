@@ -48,6 +48,15 @@ void AbstractController::throw_bad_cast(const char* desired_typename){
     //  wrong kind, which did not say what to do. A board falls back to no
     //  controller when the console goes off or to sleep, so say that.
     if (std::strcmp(name(), NullController::NAME) == 0){
+        //  Or the board never connected: then it is not the console.
+        const NullController* none = dynamic_cast<const NullController*>(this);
+        const std::string reason = none == nullptr ? std::string() : none->reason();
+        if (!reason.empty()){
+            throw UserSetupError(
+                logger(),
+                reason + "\n\nThis program needs a " + desired_typename + "."
+            );
+        }
         throw UserSetupError(
             logger(),
             std::string("No controller is chosen:\n\n") +

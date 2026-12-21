@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_Controllers_NullController_H
 #define PokemonAutomation_Controllers_NullController_H
 
+#include "Common/Cpp/Concurrency/SpinLock.h"
 #include "ControllerDescriptor.h"
 //#include "ControllerConnection.h"
 
@@ -80,6 +81,17 @@ public:
         return false;
     }
 
+    //  AIPlaysAll: why there is no controller (ControllerSession::
+    //  why_no_controller()), for the message of throw_bad_cast().
+    void set_reason(std::string reason){
+        WriteSpinLock lg(m_reason_lock);
+        m_reason = std::move(reason);
+    }
+    std::string reason() const{
+        ReadSpinLock lg(m_reason_lock);
+        return m_reason;
+    }
+
     virtual void cancel_all_commands() override{}
     virtual void replace_on_next_command() override{}
     virtual bool cancel_all_and_wait(Milliseconds timeout) override{
@@ -92,6 +104,8 @@ public:
 
 private:
     Logger& m_logger;
+    mutable SpinLock m_reason_lock;
+    std::string m_reason;
 };
 
 

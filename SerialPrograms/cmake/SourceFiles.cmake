@@ -325,6 +325,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/Controllers/ControllerOption.h
     Source/Controllers/ControllerSession.cpp
     Source/Controllers/ControllerSession.h
+    Source/Controllers/ControllerSession_Tests.cpp
+    Source/Controllers/ControllerSession_Tests.h
     Source/Controllers/ControllerState.cpp
     Source/Controllers/ControllerState.h
     Source/Controllers/ControllerStatusThread.h
