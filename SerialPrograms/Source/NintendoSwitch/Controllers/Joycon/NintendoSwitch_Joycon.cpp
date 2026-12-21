@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Controllers/NintendoSwitch_VirtualControllerState.h"
 #include "NintendoSwitch_JoyconState.h"
 #include "NintendoSwitch_Joycon.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchInputState.h"
 
 //#include <iostream>
 //using std::cout;
@@ -34,6 +35,7 @@ const char RightJoycon::NAME[] = "Nintendo Switch: Right Joycon";
 struct JoyconController::Data{
     ListenerSet<RumbleListener> m_rumble_listeners;
     std::map<KeyboardKey, JoyconDeltas> m_keyboard_mapping;
+    std::map<GamepadButton, JoyconDeltas> m_gamepad_mapping;
 };
 
 
@@ -51,14 +53,24 @@ void JoyconController::remove_listener(RumbleListener& listener){
 JoyconController::JoyconController(Logger& logger, ControllerClass controller_class)
     : m_data(CONSTRUCT_TOKEN)
 {
-    std::vector<std::shared_ptr<EditableTableRow>> mapping =
+    std::vector<std::shared_ptr<EditableTableRow>> keyboard_mapping =
         controller_class == ControllerClass::NintendoSwitch_LeftJoycon
             ? ConsoleSettings::instance().KEYBOARD_MAPPINGS.LEFT_JOYCON2.current_refs()
             : ConsoleSettings::instance().KEYBOARD_MAPPINGS.RIGHT_JOYCON2.current_refs();
 
-    for (const auto& deltas : mapping){
+    for (const auto& deltas : keyboard_mapping){
         const JoyconFromKeyboardTableRow& row = static_cast<const JoyconFromKeyboardTableRow&>(*deltas);
         m_data->m_keyboard_mapping[row.key] += row.snapshot();
+    }
+
+    std::vector<std::shared_ptr<EditableTableRow>> gamepad_mapping =
+        controller_class == ControllerClass::NintendoSwitch_LeftJoycon
+            ? ConsoleSettings::instance().GAMEPAD_MAPPINGS.LEFT_JOYCON.current_refs()
+            : ConsoleSettings::instance().GAMEPAD_MAPPINGS.RIGHT_JOYCON.current_refs();
+
+    for (const auto& deltas : gamepad_mapping){
+        const JoyconFromGamepadTableRow& row = static_cast<const JoyconFromGamepadTableRow&>(*deltas);
+        m_data->m_gamepad_mapping[row.gamepad_button] += row.snapshot();
     }
 }
 JoyconController::~JoyconController(){
@@ -153,7 +165,37 @@ void JoyconController::run_controller_input(const ControllerInputState& state){
     }
     case ControllerInputType::StandardGamepad:{
         JoyconState controller_state;
-        const ProControllerState& pro = static_cast<const GamepadInputState&>(state).controller_state;
+        JoyconDeltas deltas;
+        const GamepadInputState& gstate = static_cast<const GamepadInputState&>(state);
+
+        for (const auto& [button, mapping] : m_data->m_gamepad_mapping){
+            if (gstate.is_pressed(button)){
+                deltas += mapping;
+            }
+        }
+
+        deltas.to_state(controller_state);
+
+        //  The analog stick on the Joycon's side passes through unless a mapped
+        //  button is moving the stick.
+        if (deltas.joystick_x == 0 && deltas.joystick_y == 0){
+            const GamepadStickPosition& stick =
+                controller_class() == ControllerClass::NintendoSwitch_LeftJoycon
+                    ? gstate.left_stick
+                    : gstate.right_stick;
+            controller_state.joystick.x = stick.x;
+            controller_state.joystick.y = stick.y;
+        }
+
+        execute_state(controller_state);
+        break;
+    }
+    //  AIPlaysAll: co-op sends Switch presses, as they are (no mapping). A
+    //  Joy-Con takes its half: the left one the Dpad and the left stick, the
+    //  right one the right stick (as the gamepad did before #2097).
+    case ControllerInputType::NintendoSwitch_State:{
+        JoyconState controller_state;
+        const ProControllerState& pro = static_cast<const AIPlaysAll::SwitchInputState&>(state).controller_state;
         controller_state.buttons = pro.buttons;
         if (controller_class() == ControllerClass::NintendoSwitch_LeftJoycon){
             static constexpr Button dpad_buttons[] = {
