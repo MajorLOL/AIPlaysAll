@@ -332,6 +332,21 @@ void step_onto_warp(
             wait_after_warp(rt, preview, leg_name);
             return;
         }
+        {
+            //  A text box keeps the player where they are: no step goes
+            //  while it is up. (Tanoby Ruins, 20 December 2026: in front of
+            //  the Monean Chamber's door, "A mystic POKeMON is said to
+            //  sleep inside here." stayed up through the three steps, then
+            //  the failure.) B closes it before the step again.
+            VideoSnapshot screen = rt.console.video().snapshot();
+            WhiteDialogDetector text_box(COLOR_RED);
+            if (screen && text_box.detect(screen)){
+                rt.console.log(std::string("A text box is up after the last step of ") + leg_name + ": closing it with B.", COLOR_ORANGE);
+                pbf_mash_button(rt.context, BUTTON_B, 1500ms);
+                pbf_wait(rt.context, 500ms);
+                rt.context.wait_for_all_requests();
+            }
+        }
         rt.console.log(std::string("No warp after the last step of ") + leg_name + ". Taking the step again.", COLOR_ORANGE);
     }
     OperationFailedExceptionWithScreenshot::fire(
@@ -1648,6 +1663,9 @@ bool walk_run(
     std::string recovered;  //  what they did, for the failure
     int box_talks = 0;      //  text boxes without the arrow taken for someone talking
     int no_progress = 0;    //  tries in a row that did not move, whatever stopped them
+    //  The look after a stop that was not clear, but whose best offset was
+    //  further than the count: how many moves more it said (0: none).
+    int look_more = 0;
     while (remaining > 0){
         //  After a try that did not move at all, one move at a time: if the
         //  video is wrong about it, little harm is done.
@@ -1763,9 +1781,18 @@ bool walk_run(
         //  unsure) - 128 px (8 tiles), screen changed", then three steps up
         //  out of the gate on the other side, "Stepping onto the warp did
         //  not warp".)
+        //  Where no wild Pokemon can come (Navel Rock), nothing but the
+        //  warp changes the screen at the end of a whole run: the run seen
+        //  to its end is enough. (HO-OH, 20 December 2026: "Ran up: 18 of
+        //  18 (video unsure) - 290 px, screen changed", the warp the step
+        //  after; three more steps up in the room beyond, and "Stepping
+        //  onto the warp did not warp" twice, the segment left out.)
+        const int warp_min_pixels = rt.no_wild_here
+            ? moves * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4
+            : (moves + 1) * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4;
         if (warp_step_next && remaining == 0 && made == moves && a.event == RunEvent::NONE &&
             a.lost && !a.measured && !leg.dark && !surf && tiles_per_move == 1 &&
-            std::abs(a.pixels) >= (moves + 1) * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4 &&
+            std::abs(a.pixels) >= warp_min_pixels &&
             std::abs(a.pixels) < (moves + 2) * AutoStoryScroll::TILE_PIXELS - AutoStoryScroll::TILE_PIXELS / 4
         ){
             rt.console.log(
@@ -1918,6 +1945,12 @@ bool walk_run(
                 if (offset.likely){
                     unsure_stop = false;
                 }
+                look_more = 0;
+                if (!offset.likely && tiles > 0 && tiles % tiles_per_move == 0 &&
+                    tiles / tiles_per_move > made && tiles / tiles_per_move <= moves
+                ){
+                    look_more = tiles / tiles_per_move - made;
+                }
                 if (offset.likely && tiles >= 0 && tiles % tiles_per_move == 0 && tiles / tiles_per_move <= moves){
                     const int real = tiles / tiles_per_move;
                     if (real != made){
@@ -1970,6 +2003,9 @@ bool walk_run(
             }
         }else{
             no_progress = 0;
+            if (a.event == RunEvent::NONE && !a.lost){
+                look_more = 0;
+            }
         }
 
         if (made == 0 && a.event == RunEvent::NONE){
@@ -2029,6 +2065,30 @@ bool walk_run(
                 );
                 remaining = 0;
                 rt.steps += (uint64_t)tiles_per_move;
+                continue;
+            }
+            if (!taken_as_made && look_more > 0 && not_moving >= 2 && remaining == look_more &&
+                track && !leg.dark && !surf && run.kind != RunKind::JUMP &&
+                !warp_at_end && !scene_at_end
+            ){
+                //  The screen changed on the way, the moves were counted as
+                //  not made, and the look after it was not clear but put the
+                //  player at the end of the run: now the moves left do not go
+                //  (twice). The look was right. (Six Island, 20 and 21
+                //  December 2026: the step off the water, then "left: 1 of 1
+                //  (video unsure) - 5 px, screen changed, counted as 0", the
+                //  look "(-1, 0) tiles, mismatch 17, margin 21 - unclear"
+                //  twice; then left into the cliff 20 times, three
+                //  recoveries, and the failure, both times.)
+                taken_as_made = true;
+                rt.console.log(
+                    "The moves left do not go, and the look after the stop (not clear) said they were made: "
+                    "taking them as made.",
+                    COLOR_ORANGE
+                );
+                rt.steps += (uint64_t)remaining * (uint64_t)tiles_per_move;
+                remaining = 0;
+                look_more = 0;
                 continue;
             }
             if (!taken_as_made && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
