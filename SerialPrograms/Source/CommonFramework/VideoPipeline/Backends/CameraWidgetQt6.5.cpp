@@ -8,6 +8,8 @@
 #include <QVideoSink>
 #include "Common/Qt/Redispatch.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
+#include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameQt.h"
 #include "QFormatAggregator.h"
 #include "MediaServicesQt6.h"
@@ -87,7 +89,9 @@ CameraVideoSource::CameraVideoSource(
     : VideoSource(logger, true)
     , m_logger(logger)
     , m_last_frame(logger)
-    , m_snapshot_manager(logger, m_last_frame)
+    , m_snapshot_manager(logger, m_last_frame, []() -> bool{
+        return GlobalSettings::instance().VIDEO_PIPELINE->FORCE_FULL_COLOR_RANGE;
+    })
 {
 //    cout << "desired_resolution = " << desired_resolution.width << " x " << desired_resolution.height << endl;
 //    cout << "desired_fps = " << desired_fps << endl;
@@ -182,17 +186,25 @@ void CameraVideoSource::set_video_output(QGraphicsVideoItem& item){
     }
     m_capture_session->setVideoOutput(&item);
 
-    //  Direct connection: the handler runs on the sink's emit thread (the
-    //  camera's streaming thread) and backpressures it. Keep it fast: while it
-    //  is running, frames older than the upstream ring are dropped.
+    //  Direct connection: the handler runs on whichever thread the sink emits
+    //  from, which depends on Qt's platform backend (checked in Qt 6.12):
+    //    - Windows (Media Foundation): the capture callback thread. The next
+    //      frame is only requested after the emit returns, so a slow handler
+    //      backpressures the camera.
+    //    - Linux (GStreamer): the thread that created the sink, which is the
+    //      GUI thread here. Qt queues every frame until that thread gets to
+    //      it, so a busy GUI thread delays each frame's timestamp and its
+    //      arrival in the snapshot cache, and the queue grows meanwhile.
+    //  Either way, keep it fast.
     m_metaobject->connect(
         item.videoSink(), &QVideoSink::videoFrameChanged,
         m_camera.get(), [&](const QVideoFrame& frame){
-            WallClock now = current_time();
-            if (!m_last_frame.push_frame(frame, now)){
+            if (!m_duplicate_filter.accept(frame)){
                 return;
             }
-            report_source_frame(std::make_shared<VideoFrame>(now, frame));
+            std::shared_ptr<const VideoFrame> video_frame = std::make_shared<QtVideoFrame>(current_time(), frame);
+            m_last_frame.push_frame(video_frame);
+            report_source_frame(std::move(video_frame));
         },
         Qt::DirectConnection
     );

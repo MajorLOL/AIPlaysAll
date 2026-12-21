@@ -51,9 +51,9 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C7_05_SABRINA](#c7_05_sabrina) — Defeat Sabrina (Marsh Badge)
 - [C8_01_TO_CINNABAR](#c8_01_to_cinnabar) — Via Pallet Town, surf Route 21 to Cinnabar Island
 - [C8_02_MANSION](#c8_02_mansion) — Pokemon Mansion: switches, the Secret Key
-- [C8_03_GRIND_BLAINE](#c8_03_grind_blaine) — Train in the Pokemon Mansion for Blaine
+- [C8_03_GRIND_BLAINE](#c8_03_grind_blaine) — Train in the Pokemon Mansion for Blaine (Charmander: Route 21)
 - [C8_04_BLAINE](#c8_04_blaine) — Quiz and Blaine (Volcano Badge); decline Bill's invitation
-- [C8_05_GRIND_GIOVANNI](#c8_05_grind_giovanni) — Train in the Pokemon Mansion for Giovanni
+- [C8_05_GRIND_GIOVANNI](#c8_05_grind_giovanni) — Train in the Pokemon Mansion for Giovanni (Charmander: Route 21)
 - [C9_01_TO_VIRIDIAN](#c9_01_to_viridian) — Back to Viridian City
 - [C9_02_GIOVANNI](#c9_02_giovanni) — Giovanni in the Viridian Gym (Earth Badge)
 - [C9_03_ROUTE22_ROUTE23](#c9_03_route22_route23) — Rival on Route 22, the badge guards on Route 23
@@ -791,19 +791,24 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ## C8_03_GRIND_BLAINE
 
-*Train in the Pokemon Mansion for Blaine*
+*Train in the Pokemon Mansion for Blaine (Charmander: Route 21)*
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | GRIND: GrindMansion_Voltorb |
-| **2** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion_Eevee |
-| **3** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion_Lapras |
-| **4** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion |
-| **5** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | SAVE: Save |
+| **1** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: GrindRoute21ToViridianPC_Out |
+| **6** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | GRIND: GrindRoute21_Voltorb |
+| **7** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21_Eevee |
+| **8** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21_Lapras |
+| **9** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21 |
+| **10** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | WALK: Route21ToCinnabarPC_Out |
 
-**Step 1, 2, 3, 4, 5:** Cinnabar Island Pokemon Center 1F (7, 4), facing up
+**Step 1:** Cinnabar Island Pokemon Center 1F (7, 4), facing up
 
-![C8_03_GRIND_BLAINE step 1, 2, 3, 4, 5](images/CinnabarIsland_PokemonCenter_1F_7_4_up.png)
+![C8_03_GRIND_BLAINE step 1](images/CinnabarIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 6, 7, 8, 9, 10:** Viridian City Pokemon Center 1F (7, 4), facing up
+
+![C8_03_GRIND_BLAINE step 6, 7, 8, 9, 10](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
 
 ## C8_04_BLAINE
 
@@ -824,19 +829,24 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ## C8_05_GRIND_GIOVANNI
 
-*Train in the Pokemon Mansion for Giovanni*
+*Train in the Pokemon Mansion for Giovanni (Charmander: Route 21)*
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | GRIND: GrindMansion2_Voltorb |
-| **2** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion2_Eevee |
-| **3** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion2_Lapras |
-| **4** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindMansion2 |
-| **5** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | SAVE: Save |
+| **1** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: GrindRoute21bToViridianPC_Out |
+| **6** | Viridian City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | GRIND: GrindRoute21b_Voltorb |
+| **7** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21b_Eevee |
+| **8** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21b_Lapras |
+| **9** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | GRIND: GrindRoute21b |
+| **10** | Viridian City Pokemon Center 1F | (7, 4) | up | Training done: at the nurse | SAVE: Save |
 
-**Step 1, 2, 3, 4, 5:** Cinnabar Island Pokemon Center 1F (7, 4), facing up
+**Step 1:** Cinnabar Island Pokemon Center 1F (7, 4), facing up
 
-![C8_05_GRIND_GIOVANNI step 1, 2, 3, 4, 5](images/CinnabarIsland_PokemonCenter_1F_7_4_up.png)
+![C8_05_GRIND_GIOVANNI step 1](images/CinnabarIsland_PokemonCenter_1F_7_4_up.png)
+
+**Step 6, 7, 8, 9, 10:** Viridian City Pokemon Center 1F (7, 4), facing up
+
+![C8_05_GRIND_GIOVANNI step 6, 7, 8, 9, 10](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
 
 ## C9_01_TO_VIRIDIAN
 
@@ -844,11 +854,11 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
-| **1** | Cinnabar Island Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: CinnabarToViridianPC_Out |
+| **1** | Viridian City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | HEAL: Heal at ViridianCity_PokemonCenter_1F |
 
-**Step 1:** Cinnabar Island Pokemon Center 1F (7, 4), facing up
+**Step 1:** Viridian City Pokemon Center 1F (7, 4), facing up
 
-![C9_01_TO_VIRIDIAN step 1](images/CinnabarIsland_PokemonCenter_1F_7_4_up.png)
+![C9_01_TO_VIRIDIAN step 1](images/ViridianCity_PokemonCenter_1F_7_4_up.png)
 
 ## C9_02_GIOVANNI
 

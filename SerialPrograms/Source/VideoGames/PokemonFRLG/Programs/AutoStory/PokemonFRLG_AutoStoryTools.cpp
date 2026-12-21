@@ -3678,10 +3678,13 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
         }
         StartMenuWatcher start_menu(COLOR_RED);
         //  An open start menu shows within a frame or two: with "Faster
-        //  battles" a fifth of a second is enough to tell (not a second
-        //  times the wait factor).
+        //  battles" 0.6 seconds are enough to tell (not a second times the
+        //  wait factor). Not less: the watcher only answers once it has
+        //  seen the menu for 250 ms, so the 200 ms of before never saw it,
+        //  every + closed or opened the menu again, and no save happened
+        //  for 2 minutes (test log of 21 December 2026, build 0.3.17.2).
         const int menu = rt.battle.fast_end
-            ? wait_until(console, context, current_time() + 200ms, { start_menu })
+            ? wait_until(console, context, current_time() + 600ms, { start_menu })
             : wait_until(console, context, 1000ms, { start_menu });
         if (menu != 0){
             pbf_press_button(context, BUTTON_PLUS, 200ms, 800ms);
@@ -3737,7 +3740,8 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
         const WallClock begin = current_time();
         StartMenuWatcher menu_now(COLOR_RED);
         context.wait_for_all_requests();
-        if (wait_until(console, context, current_time() + 300ms, { menu_now }) != 0){
+        //  (0.5 s: the watcher needs 250 ms of the menu to answer.)
+        if (wait_until(console, context, current_time() + 500ms, { menu_now }) != 0){
             StartMenuWatcher start_menu(COLOR_RED);
             const int ret = run_until<ProControllerContext>(
                 console, context,

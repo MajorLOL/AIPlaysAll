@@ -7,14 +7,15 @@
 #ifndef PokemonAutomation_VideoPipeline_SnapshotManager_H
 #define PokemonAutomation_VideoPipeline_SnapshotManager_H
 
+#include <functional>
 #include <map>
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/Tools/StatAccumulator.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
-#include "QVideoFrameCache.h"
-#include "VideoFrameConversion.h"
+#include "VideoFrameCache.h"
+#include "Backends/VideoFrameConversion.h"
 
 namespace PokemonAutomation{
 
@@ -23,18 +24,18 @@ class AsyncTask;
 class SnapshotManager{
 public:
     ~SnapshotManager();
-    SnapshotManager(Logger& logger, QVideoFrameCache& cache);
+    //  "force_full_range" is called for every conversion.
+    SnapshotManager(Logger& logger, VideoFrameCache& cache, std::function<bool()> force_full_range);
 
 public:
     VideoSnapshot snapshot_latest_blocking();
     VideoSnapshot snapshot_recent_nonblocking(WallClock min_time);
 
 private:
-    static QImage frame_to_image(const QVideoFrame& frame);
-    VideoSnapshot convert(QVideoFrame frame, WallClock timestamp) noexcept;
-    void convert(uint64_t seqnum, QVideoFrame frame, WallClock timestamp) noexcept;
-    bool try_dispatch_conversion(uint64_t seqnum, QVideoFrame frame, WallClock timestamp) noexcept;
-    void dispatch_conversion(uint64_t seqnum, QVideoFrame frame, WallClock timestamp) noexcept;
+    VideoSnapshot convert(std::shared_ptr<const VideoFrame> frame, WallClock timestamp) noexcept;
+    void convert(uint64_t seqnum, std::shared_ptr<const VideoFrame> frame, WallClock timestamp) noexcept;
+    bool try_dispatch_conversion(uint64_t seqnum, std::shared_ptr<const VideoFrame> frame, WallClock timestamp) noexcept;
+    void dispatch_conversion(uint64_t seqnum, std::shared_ptr<const VideoFrame> frame, WallClock timestamp) noexcept;
 
     bool push_new_screenshot(uint64_t seqnum, VideoSnapshot snapshot);
 
@@ -48,8 +49,10 @@ private:
 
 private:
     Logger& m_logger;
+    //  AIPlaysAll: converts the frames (VideoFrameConversion.h).
     VideoFrameConverter m_converter;
-    QVideoFrameCache& m_cache;
+    VideoFrameCache& m_cache;
+    std::function<bool()> m_force_full_range;
 
     Mutex m_lock;
     ConditionVariable m_cv;

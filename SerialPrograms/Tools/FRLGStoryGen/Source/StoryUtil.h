@@ -143,6 +143,29 @@ inline std::vector<int> walk_legs(const Steps& sub){
     }
     return out;
 }
+//  The routes of a GRIND step: its walks, and GRIND_LEG_SURF for a Surf
+//  start between them (the TALK_YES "Surf" and WAIT "Surf start" that
+//  Builder::walk_along() writes). The program's StoryScript::LEG_SURF.
+constexpr int GRIND_LEG_SURF = -2;
+inline bool grind_legs(const Steps& sub, std::vector<int>& out){
+    out.clear();
+    for (size_t i = 0; i < sub.size(); i++){
+        const Json& s = sub[i];
+        if (type_of(s) == "WALK"){
+            out.push_back((int)s.get("leg")->as_int());
+            continue;
+        }
+        if (type_of(s) == "TALK_YES" && s.get("label")->as_string() == "Surf" && i + 1 < sub.size() &&
+            type_of(sub[i + 1]) == "WAIT" && sub[i + 1].get("label")->as_string() == "Surf start"
+        ){
+            out.push_back(GRIND_LEG_SURF);
+            i++;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
 inline bool all_walks(const Steps& sub){
     for (const Json& s : sub){
         if (type_of(s) != "WALK"){

@@ -216,9 +216,10 @@ void Builder::grind(const Json& step, Steps& out){
     Steps sub;
     auto goal = strip_goal(map_id, at(g, "tiles"));
     walk_to(Target(goal.first), label + "_ToGrass", sub);
-    std::vector<int> legs_to_grass = walk_legs(sub);
-    if (!all_walks(sub)){
-        throw StoryError("Grind route to grass must be plain walking: " + label);
+    //  Plain walking, or walking and Surf (Route 21 North).
+    std::vector<int> legs_to_grass;
+    if (!grind_legs(sub, legs_to_grass) || legs_to_grass.empty() || legs_to_grass.back() < 0){
+        throw StoryError("Grind route to grass must be walking (and Surf): " + label);
     }
     Pos grass_pos = pos;
     int osc, length;
@@ -233,18 +234,18 @@ void Builder::grind(const Json& step, Steps& out){
 
     Steps sub2;
     walk_to(Target(nurse_goals), label + "_ToNurse", sub2);
-    std::vector<int> legs_to_nurse = walk_legs(sub2);
-    if (!all_walks(sub2)){
-        throw StoryError("Grind route to nurse must be plain walking: " + label);
+    std::vector<int> legs_to_nurse;
+    if (!grind_legs(sub2, legs_to_nurse)){
+        throw StoryError("Grind route to nurse must be walking (and Surf): " + label);
     }
     Pos nurse_pos{pos.map, pos.x, pos.y, UP};
     pos = nurse_pos;
 
     Steps sub3;
     walk_to(Target({grass_pos.point()}), label + "_BackToGrass", sub3);
-    std::vector<int> legs_back = walk_legs(sub3);
-    if (!all_walks(sub3)){
-        throw StoryError("Grind route back to grass must be plain walking: " + label);
+    std::vector<int> legs_back;
+    if (!grind_legs(sub3, legs_back)){
+        throw StoryError("Grind route back to grass must be walking (and Surf): " + label);
     }
 
     int64_t p3 = 0;

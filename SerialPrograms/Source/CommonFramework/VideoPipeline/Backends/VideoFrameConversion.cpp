@@ -435,6 +435,14 @@ void VideoFrameConverter::take_choice(const QVideoFrame& frame, int choice){
     m_choice.store(choice, std::memory_order_release);
 }
 
+ImageRGB32 VideoFrameConverter::convert(const VideoFrame& frame, const std::function<bool()>& force_full_range){
+    const QVideoFrame* qt_frame = to_QVideoFrame(frame);
+    if (qt_frame != nullptr){
+        return convert(*qt_frame);
+    }
+    return frame.to_ImageRGB32(force_full_range && force_full_range());
+}
+
 ImageRGB32 VideoFrameConverter::convert(const QVideoFrame& frame){
     //  Pokemon Automation's two options (Settings > Video Pipeline, #1622):
     //  Qt's conversion always, or full range always (a card that sends full
