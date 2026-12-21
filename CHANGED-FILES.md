@@ -235,8 +235,6 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.cpp`
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/SnapshotManager.cpp`
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/SnapshotManager.h`
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameQt.cpp`
@@ -752,3 +750,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/ControllerInput/ControllerInput.h`
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.cpp`, `NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchInputState.h`
+## Pokémon Automation's Qt-free video frames and fixed video descriptors (21 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager.h` (moved from `Backends/` by #2049; this fork's `VideoFrameConverter` makes the pictures)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`, `VideoFrameConversion.h`, `VideoFrameQt.cpp`, `VideoFrameQt.h`, `CameraWidgetQt6_QQuickWidget.cpp`, `CameraWidgetQt6_QQuickWidget.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceOption.cpp`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`, `Sources/VideoSource_MgbaLink.cpp`, `Sources/VideoSource_MgbaLink.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemoryTest.cpp`

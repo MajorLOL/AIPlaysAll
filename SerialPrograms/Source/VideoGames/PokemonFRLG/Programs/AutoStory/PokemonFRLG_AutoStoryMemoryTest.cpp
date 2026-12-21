@@ -62,6 +62,13 @@ std::string test_gigabytes(size_t bytes){
 }
 
 
+//  The frame's QVideoFrame (an empty one for a frame of another kind).
+static const QVideoFrame& qt_of(const VideoFrame& frame){
+    static const QVideoFrame EMPTY;
+    const QVideoFrame* qt_frame = to_QVideoFrame(frame);
+    return qt_frame == nullptr ? EMPTY : *qt_frame;
+}
+
 //  The newest frame of the video as it comes from the capture card, before
 //  PA turns it into a picture.
 class LatestFrame : public VideoFrameListener{
@@ -126,7 +133,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
     bool own_known = false;
     size_t own_choice = 0;
     if (std::shared_ptr<const VideoFrame> sample = latest.get()){
-        const QVideoFrame& frame = sample->frame;
+        const QVideoFrame& frame = qt_of(*sample);
         const QVideoFrameFormat format = frame.surfaceFormat();
         QImage qt_image = frame.toImage();
         console.log(
@@ -150,7 +157,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
                 continue;
             }
             last = current->timestamp;
-            QVideoFrame copy = current->frame;
+            QVideoFrame copy = qt_of(*current);
             ImageRGB32 qt = qt_frame_to_image(copy);
             if (!image_has_colors(qt)){
                 context.wait_for(Milliseconds(200));
@@ -253,7 +260,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
     //  2. Qt's conversion, on this thread.
     run_part("Qt conversion", [&](WallClock end){
         return each_frame(end, [](const std::shared_ptr<const VideoFrame>& frame){
-            QImage image = frame->frame.toImage();
+            QImage image = qt_of(*frame).toImage();
             return !image.isNull();
         });
     });
@@ -265,7 +272,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
             bool ok = false;
             AsyncTask task = GlobalThreadPools::computation_realtime().dispatch_now_blocking(
                 [&ok, frame](){
-                    QImage image = frame->frame.toImage();
+                    QImage image = qt_of(*frame).toImage();
                     ok = !image.isNull();
                 }
             );
@@ -278,7 +285,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
     //  does.
     run_part("Qt conversion after map", [&](WallClock end){
         return each_frame(end, [](const std::shared_ptr<const VideoFrame>& frame){
-            QVideoFrame copy = frame->frame;
+            QVideoFrame copy = qt_of(*frame);
             if (!copy.map(QVideoFrame::ReadOnly)){
                 return false;
             }
@@ -292,7 +299,7 @@ void story_memory_test(ConsoleHandle& console, ProControllerContext& context, ui
     if (own_known){
         run_part("own conversion", [&](WallClock end){
             return each_frame(end, [own_choice](const std::shared_ptr<const VideoFrame>& frame){
-                ImageRGB32 image = yuv_frame_to_image_mapping(frame->frame, YUV_CONVERSIONS[own_choice]);
+                ImageRGB32 image = yuv_frame_to_image_mapping(qt_of(*frame), YUV_CONVERSIONS[own_choice]);
                 return (bool)image;
             });
         });
