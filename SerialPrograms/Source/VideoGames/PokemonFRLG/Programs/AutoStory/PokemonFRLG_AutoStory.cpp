@@ -4870,6 +4870,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (rt.verify_walking){
         env.log(story_still_reuse_summary(rt), COLOR_BLUE);
     }
+    if (rt.battle.fast_end){
+        env.log(story_scene_end_summary(rt), COLOR_BLUE);
+    }
     env.log(
         "Move names known from their picture as last read (not read again): " +
         std::to_string(rt.memory.move_names_reused) + ".",

@@ -743,6 +743,16 @@ std::string story_grass_look_summary(const StoryRuntime& rt){
     return line;
 }
 
+std::string story_scene_end_summary(const StoryRuntime& rt){
+    std::string line = "Scenes whose end was found right after their last text: " + std::to_string(rt.scene_quick_ends);
+    if (rt.scene_quick_ends > 0){
+        line += ", " + std::to_string(rt.scene_quick_ms / rt.scene_quick_ends) + " ms after the last press on average";
+    }
+    line += "; looks after which the start menu did not open (the scene went on): " +
+        std::to_string(rt.scene_quick_misses) + ".";
+    return line;
+}
+
 std::string story_still_reuse_summary(const StoryRuntime& rt){
     return "Walks started right after the walk before (no second wait for a still screen, about 0.2 s each): " +
         std::to_string(rt.still_reused) + ".";
@@ -2669,7 +2679,18 @@ bool story_cutscene(
     //  and how many times such a box stayed (A pressed on it).
     WallClock no_arrow_since = WallClock::max();
     int no_arrow_times = 0;
+    //  "Faster battles": when a page of text was pressed away, the time of
+    //  that press. Most scenes end with their last text: the player is free
+    //  the moment the box closes. So once the minimum time is over and
+    //  nothing new comes within half a second (not the usual second, times
+    //  the wait factor), + alone tells (the start menu opens only when the
+    //  player is free; in a scene it does nothing). Where the scene goes
+    //  on (someone walks off, a battle starts), the menu stays shut and the
+    //  scene is followed as before.
+    WallClock text_pressed = WallClock::min();
     while (current_time() < deadline){
+        const bool quick_look = rt.battle.fast_end && text_pressed != WallClock::min() &&
+            current_time() - start >= min_time;
         SelectionDialogWatcher yes_no(COLOR_RED);
         WhiteDialogWatcher dialog(COLOR_RED);
         BattleMenuWatcher battle_menu(COLOR_RED);
@@ -2678,10 +2699,39 @@ bool story_cutscene(
         //  last words in battle): the battle logic handles it.
         BattleDialogWatcher battle_box(COLOR_RED);
         rt.context.wait_for_all_requests();
-        int ret = wait_until(
-            rt.console, rt.context, 1000ms,
-            { yes_no, dialog, battle_menu, battle_text, battle_box }
-        );
+        int ret = quick_look
+            ? wait_until(rt.console, rt.context, current_time() + 500ms, { yes_no, dialog, battle_menu, battle_text, battle_box })
+            : wait_until(rt.console, rt.context, 1000ms, { yes_no, dialog, battle_menu, battle_text, battle_box });
+        if (ret < 0 && quick_look){
+            const WallClock last = text_pressed;
+            text_pressed = WallClock::min();
+            StartMenuWatcher start_menu(COLOR_RED);
+            BattleMenuWatcher battle_menu_now(COLOR_RED);
+            AdvanceBattleDialogWatcher battle_text_now(COLOR_RED);
+            const int seen = run_until<ProControllerContext>(
+                rt.console, rt.context,
+                [](ProControllerContext& context){
+                    pbf_press_button(context, BUTTON_PLUS, 200ms, 1300ms);
+                },
+                { start_menu, battle_menu_now, battle_text_now }
+            );
+            if (seen == 0){
+                pbf_mash_button(rt.context, BUTTON_B, 500ms);
+                rt.context.wait_for_all_requests();
+                rt.scene_quick_ends++;
+                rt.scene_quick_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - last).count();
+                rt.console.log("Cutscene over (the start menu opened right after the last text): " + what);
+                return false;
+            }
+            rt.scene_quick_misses++;
+            rt.console.log(
+                seen < 0
+                    ? "The start menu did not open after the last text: the scene goes on."
+                    : "More of the scene came while looking for its end.",
+                COLOR_ORANGE
+            );
+            continue;
+        }
         switch (ret){
         case 0:{
             bool yes = answer_yes;
@@ -2727,6 +2777,8 @@ bool story_cutscene(
             if (!answer_yes){
                 //  B advances the text (and never says YES to anything).
                 pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+                rt.context.wait_for_all_requests();
+                text_pressed = current_time();
                 break;
             }
             //  A question to say YES to may come: B on its YES/NO box is a NO
@@ -2744,6 +2796,8 @@ bool story_cutscene(
             if (screen && arrow.detect(screen)){
                 no_arrow_since = WallClock::max();
                 pbf_press_button(rt.context, BUTTON_B, 160ms, 340ms);
+                rt.context.wait_for_all_requests();
+                text_pressed = current_time();
                 break;
             }
             WallClock now = current_time();
@@ -2766,6 +2820,8 @@ bool story_cutscene(
                     rt.console.log("Last page of a text (no advance arrow): A. \"" + text + "\"");
                     no_arrow_since = WallClock::max();
                     pbf_press_button(rt.context, BUTTON_A, 160ms, 340ms);
+                    rt.context.wait_for_all_requests();
+                    text_pressed = current_time();
                     break;
                 }
             }

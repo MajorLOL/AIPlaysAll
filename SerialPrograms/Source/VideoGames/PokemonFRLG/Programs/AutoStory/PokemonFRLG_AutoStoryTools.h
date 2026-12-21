@@ -497,6 +497,13 @@ struct StoryRuntime{
     //  walks started so, for the log.
     WallClock still_seen = WallClock::min();
     uint64_t still_reused = 0;
+    //  "Faster battles" in a scene: the end of a scene looked for right
+    //  after its last text (story_cutscene()), how many times that found
+    //  it, how long after the last press on average, and how many times
+    //  the start menu did not open (the scene went on).
+    uint64_t scene_quick_ends = 0;
+    uint64_t scene_quick_ms = 0;
+    uint64_t scene_quick_misses = 0;
     //  Not a run of the story (the Level Trainer): a save is just a save,
     //  there is no segment and step to go on from.
     bool standalone = false;
@@ -550,6 +557,7 @@ std::string story_grass_look_summary(const StoryRuntime& rt);
 //  How many walks started right after the one before, without a second
 //  wait for a still screen (StoryRuntime::still_seen), likewise.
 std::string story_still_reuse_summary(const StoryRuntime& rt);
+std::string story_scene_end_summary(const StoryRuntime& rt);
 
 
 //  Run a battle that just started (or is about to start). Updates the
