@@ -611,18 +611,31 @@ PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& i
         user.text = tr_ui("In use in %1").arg(CardClaim::installation_text(holder));
         return user;
     }
+    //  This installation by its number and name too (MajorLOL, 21 December
+    //  2026: the list did not say which installation that is).
+    const QString me = QString::fromStdString(current_instance());
+    QString here = tr_ui("This installation");
+    for (const InstanceInfo& info : installations){
+        if (!me.isEmpty() && info.id == me){
+            CardClaim::Holder self;
+            self.held = true;
+            self.installation = info.id;
+            self.name = info.name;
+            here = tr_ui("This installation: %1").arg(CardClaim::installation_text(self));
+            break;
+        }
+    }
     if (CardClaim::held_board_ports().contains(name, Qt::CaseInsensitive)){
         user.open = true;
         user.here = true;
-        user.text = tr_ui("This installation");
+        user.text = here;
         return user;
     }
     if (kept_board_port().compare(name, Qt::CaseInsensitive) == 0){
         user.here = true;
-        user.text = tr_ui("This installation");
+        user.text = here;
         return user;
     }
-    const QString me = QString::fromStdString(current_instance());
     for (const InstanceInfo& info : installations){
         if (info.id == me || info.board_port.compare(name, Qt::CaseInsensitive) != 0){
             continue;
