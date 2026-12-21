@@ -2371,6 +2371,8 @@ StoryBattleResult run_story_battle(
     bool legendary = false;
     bool dex_catch = false;     //  a species wanted for the POKeDEX
     bool roamer = false;        //  the roaming legendary: the MASTER BALL
+    //  The last thing done in the battle was a ball (no battle menu since).
+    bool ball_last = false;
     int last_ball_rank = 0;
     //  Weakening a legendary Pokemon (settings.weaken_legendary): its HP
     //  before the last hit, the most one hit took, the hits so far.
@@ -2434,6 +2436,18 @@ StoryBattleResult run_story_battle(
                 "of this team most likely took all its HP.",
                 COLOR_ORANGE
             );
+        }
+        if (!shiny_caught && ball_last && legendary && !roamer && !shiny_safari && !lost){
+            //  A legendary Pokemon of the story cannot flee, and nothing
+            //  else ends the battle on its turn: over right after a ball
+            //  is a catch whose text was not read. (LUGIA, 20 December
+            //  2026: four tries ended so, the "Gotcha!" not recognized, the
+            //  nickname question and the POKeDEX page pressed through
+            //  blind, and each catch was thrown away with the save loaded
+            //  again.)
+            console.log("The battle ended right after a ball, without the battle menu again: caught.", COLOR_BLUE);
+            shiny_caught = true;
+            shiny_catching = false;
         }
         if (!shiny_caught){
             return result;
@@ -2667,6 +2681,7 @@ StoryBattleResult run_story_battle(
         if (ret == 0 || ret == 2){
             //  The battle menu or the party menu: the battle goes on.
             exp_read = false;
+            ball_last = false;
         }
         if (ret == 0 || ret == 3){
             //  The battle menu or battle text: the player's HP bar shows.
@@ -3086,6 +3101,7 @@ StoryBattleResult run_story_battle(
                     switch (throw_best_ball(console, context, legendary && (settings.legendary_master || roamer), last_ball_rank, dex_catch)){
                     case BagUse::USED:
                         balls_thrown++;
+                        ball_last = true;
                         throw_failures = 0;
                         if (legendary){
                             memory.legendary_balls++;
@@ -3461,6 +3477,13 @@ StoryBattleResult run_story_battle(
                 answer(context, false);
                 break;
             case Question::NICKNAME:
+                //  Asked only for a Pokemon just caught.
+                if (balls_thrown > 0 && !shiny_caught){
+                    console.log("Caught it! (the nickname question)", COLOR_BLUE);
+                    shiny_caught = true;
+                    shiny_catching = false;
+                    deadline = std::max(deadline, current_time() + 5min);
+                }
                 answer(context, false);
                 break;
             case Question::UNKNOWN:
