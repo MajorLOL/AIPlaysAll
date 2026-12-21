@@ -1177,11 +1177,12 @@ void use_best_move(
 
         //  A move without PP shows its PP in red.
         //  (Shown the moment the cursor is on it: with "Faster battles" a
-        //  look of 0.3 s, not 0.4 s times the wait factor, up to 1.2 s a
-        //  turn.)
+        //  look of 0.5 s, not 0.4 s times the wait factor. Not less: the
+        //  watcher answers only after 250 ms of red PP, which 0.3 s hardly
+        //  left room for.)
         BattleOutOfPpWatcher no_pp(COLOR_RED);
         const int pp_seen = settings.fast_end
-            ? wait_until(console, context, current_time() + 300ms, { no_pp })
+            ? wait_until(console, context, current_time() + 500ms, { no_pp })
             : wait_until(console, context, 400ms, { no_pp });
         if (pp_seen == 0){
             console.log("That move is out of PP.", COLOR_ORANGE);
