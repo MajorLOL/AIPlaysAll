@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : l'installation reconnaît une autre carte ESP32 que celle choisie.",
+ "The connected board is an %1, not an %2. Nothing was flashed. Go back and choose %1 as your board.": "La carte connectée est un %1, pas un %2. Rien n'a été flashé. Revenez en arrière et choisissez %1 comme carte.",
+ "The connected board is an %1, which is not supported. Nothing was flashed. Use an ESP32 or an ESP32-S3.": "La carte connectée est un %1, qui n'est pas pris en charge. Rien n'a été flashé. Utilisez un ESP32 ou un ESP32-S3."
+}

@@ -277,12 +277,21 @@ FlashTool find_flash_tool(const QString& app_folder);
 //  0 to 100 from a line of esptool ("Writing at 0x00010000... (37 %)"); -1 if the line has none.
 int parse_flash_progress(const QString& line);
 //  The arguments of esptool for this file: write-flash at 0x0, as the Setup Guide says.
-QStringList flash_arguments(const FlashTool& tool, const QString& port, const QString& file, int baud, bool underscore);
+//  "chip" is esptool's name of the chip the file is for ("esp32", "esp32s3"): esptool
+//  then stops before it writes anything when another chip is connected. It cannot tell
+//  from the file: the ESP32's starts with padding, which its own check skips.
+QStringList flash_arguments(
+    const FlashTool& tool, const QString& chip,
+    const QString& port, const QString& file, int baud, bool underscore
+);
+//  The chip that is connected ("ESP32-S3") if esptool stopped because it is not the
+//  one of --chip; empty if it did not.
+QString parse_wrong_chip(const QString& log);
 
 //  Runs esptool. Needs the event loop of the program (the output arrives as events).
 class EspFlashJob{
 public:
-    EspFlashJob(const FlashTool& tool, const QString& port, const QString& file, int baud = 460800);
+    EspFlashJob(const FlashTool& tool, const QString& chip, const QString& port, const QString& file, int baud = 460800);
     ~EspFlashJob();
     void start();
     void cancel();
@@ -294,8 +303,11 @@ public:
     //  The last thing esptool said.
     const QString& status() const{ return m_status; }
     //  What went wrong: "connect" (no answer from the chip), "port" (the port
-    //  cannot be opened), "tool" (esptool does not start), "other"; empty if nothing.
+    //  cannot be opened), "tool" (esptool does not start), "chip" (another board than
+    //  the chosen one, nothing was written), "other"; empty if nothing.
     const QString& error_kind() const{ return m_error_kind; }
+    //  With "chip": the chip that is connected, "ESP32-S3".
+    const QString& found_chip() const{ return m_found_chip; }
     const QStringList& log() const{ return m_log; }
 private:
     void launch(bool underscore);
@@ -303,6 +315,7 @@ private:
     void finished(int code, bool crashed);
 private:
     FlashTool m_tool;
+    QString m_chip;
     QString m_port;
     QString m_file;
     int m_baud;
@@ -314,6 +327,7 @@ private:
     double m_progress = 0;
     QString m_status;
     QString m_error_kind;
+    QString m_found_chip;
     QStringList m_log;
     QString m_pending;
 };

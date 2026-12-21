@@ -4005,7 +4005,7 @@ private:
         }else{
             m_flash = Flash::FLASHING;
             if (!m_canvas.pretend()){
-                m_esp = std::make_unique<EspFlashJob>(m_hw.tool, m_ports.selected(), path);
+                m_esp = std::make_unique<EspFlashJob>(m_hw.tool, m_board, m_ports.selected(), path);
                 m_esp->start();
             }
         }
@@ -4101,6 +4101,7 @@ private:
                         m_flash = Flash::FAILED;
                         m_flash_error = m_esp->error_kind().isEmpty() ? QString("other") : m_esp->error_kind();
                         m_flash_log = m_esp->status();
+                        m_found_chip = m_esp->found_chip();
                     }
                     m_esp.reset();
                 }
@@ -4641,6 +4642,12 @@ private:
         if (m_flash_error == "tool"){
             return T("The flash tool did not start.");
         }
+        if (m_flash_error == "chip"){
+            if (m_found_chip == "ESP32" || m_found_chip == "ESP32-S3"){
+                return T("The connected board is an %1, not an %2. Nothing was flashed. Go back and choose %1 as your board.").arg(m_found_chip, m_kind);
+            }
+            return T("The connected board is an %1, which is not supported. Nothing was flashed. Use an ESP32 or an ESP32-S3.").arg(m_found_chip);
+        }
         return m_flash_log.isEmpty() ? T("Flashing failed.") : T("Flashing failed: %1").arg(m_flash_log);
     }
 
@@ -4732,6 +4739,7 @@ private:
     double m_flash_time = 0;
     double m_gone_for = 0;
     QString m_flash_error;
+    QString m_found_chip;
     QString m_flash_log;
     std::unique_ptr<CopyJob> m_copy;
     std::unique_ptr<EspFlashJob> m_esp;
@@ -18824,6 +18832,15 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(canvas.page_state().contains("file=PABotBase2-ESP32-S3-2026101400.bin") && canvas.page_state().contains("local=yes"),
         "the firmware of this computer is the choice");
     checker.check(canvas.page_state().contains("port=COM7"), "and the port of the known chip");
+    {
+        FlashTool tool;
+        tool.prefix << "-m" << "esptool";
+        const QStringList arguments = flash_arguments(tool, "esp32s3", "COM7", "firmware.bin", 460800, false);
+        checker.check(arguments.join(" ") == "-m esptool --chip esp32s3 --port COM7 --baud 460800 write-flash 0x0 firmware.bin", "esptool is told which chip the firmware is for");
+        checker.check(parse_wrong_chip("A fatal error occurred: This chip is ESP32-S3, not ESP32. Wrong chip argument?") == "ESP32-S3", "another chip than the chosen one is recognized (esptool 5)");
+        checker.check(parse_wrong_chip("This chip is ESP32 not\nESP32-S3. Wrong --chip argument?") == "ESP32", "also from esptool 4, and over two lines");
+        checker.check(parse_wrong_chip("Chip is ESP32-S3 (QFN56) (revision v0.2)").isEmpty(), "the right chip is not an error");
+    }
     checker.check(canvas.has_hit("dd:version") && canvas.has_hit("dd:port") && canvas.has_hit("link_open") && canvas.has_hit("link_copy") && canvas.has_hit("flash"),
         "the firmware card has its parts");
     save(canvas, folder, "setup-15-s3-firmware");
