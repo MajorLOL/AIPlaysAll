@@ -156,6 +156,7 @@ build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] 
 build-storygen/frlg_storygen move-audit --decomp pokefirered
 build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
 build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
+build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 25]
 ```
 
 - `battle-sim`, `team-sim`: simulate the big fights with the
@@ -175,6 +176,10 @@ build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
 - `log-video-check`: reads logs of runs: whether the picture falls behind
   while a video stream runs, and how many frames a minute came in. No
   decompilation needed.
+- `log-time`: reads logs of runs: where the time goes. Battles, heals,
+  saves and scenes from the program's lines at both ends (count, total,
+  mean, median: the numbers to compare before and after a change), and the
+  pauses after each kind of the program's lines. No decompilation needed.
 
 The simulations use Python's random number generator (`PyRandom`:
 MT19937, seeded as Python seeds it), so their numbers are the ones the old
