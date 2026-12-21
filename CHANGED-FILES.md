@@ -747,6 +747,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
 
+## Co-op after Pokémon Automation's gamepad mapping (21 December 2026)
+
+- M `SerialPrograms/Source/ControllerInput/ControllerInput.h`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.cpp`, `NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchInputState.h`
+
 ## Pokémon Automation's MCP server in the settings (21 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
