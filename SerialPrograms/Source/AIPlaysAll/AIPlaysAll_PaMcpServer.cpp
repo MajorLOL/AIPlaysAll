@@ -44,7 +44,7 @@ uint16_t pa_mcp_port_of_installation(uint16_t setting, const std::string& instal
 
 namespace{
 
-class PaMcpSwitch : public ConfigOption::Listener{
+class PaMcpSwitch final : public ConfigOption::Listener{
 public:
     PaMcpSwitch(bool command_line_on, std::optional<uint16_t> command_line_port)
         : m_command_line_port(command_line_port)
