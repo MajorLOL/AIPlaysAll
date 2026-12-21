@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <mutex>
 #include <cctype>
 #include <cstdlib>
 #include <functional>
@@ -518,6 +519,57 @@ std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     return text;
 }
 
+namespace{
+//  The names in the foe's HP box read before, by how they looked: a name
+//  that looks the same is the same species, not read again (the reading
+//  takes some 0.6 s, at the start of every battle; on a route the same few
+//  species come again and again). Only names that were read as a species,
+//  and never one of the two NIDORANs (the same name but for its mark).
+//  A name with another gender mark, or one taken mid-slide, looks other:
+//  it is read as before.
+struct FoeNameSeen{
+    std::vector<uint8_t> look;
+    std::string slug;
+};
+std::mutex foe_names_lock;
+std::vector<FoeNameSeen> foe_names_seen;
+const size_t FOE_NAMES_KEPT = 24;
+
+std::vector<uint8_t> foe_name_look(const ImageViewRGB32& frame){
+    ImageViewRGB32 game = extract_box_reference(frame, GameSettings::instance().GAME_BOX);
+    if (!game){
+        return {};
+    }
+    ImageViewRGB32 name = extract_box_reference(game, FOE_NAME_BOX);
+    if (!name){
+        return {};
+    }
+    return move_name_look(name);
+}
+std::string foe_name_known(const std::vector<uint8_t>& look){
+    if (look.empty()){
+        return std::string();
+    }
+    std::lock_guard<std::mutex> lg(foe_names_lock);
+    for (const FoeNameSeen& seen : foe_names_seen){
+        if (same_move_name_look(look, seen.look)){
+            return seen.slug;
+        }
+    }
+    return std::string();
+}
+void foe_name_remember(std::vector<uint8_t> look, const std::string& slug){
+    if (look.empty() || slug.empty() || slug == "nidoran-f" || slug == "nidoran-m"){
+        return;
+    }
+    std::lock_guard<std::mutex> lg(foe_names_lock);
+    if (foe_names_seen.size() >= FOE_NAMES_KEPT){
+        foe_names_seen.erase(foe_names_seen.begin());
+    }
+    foe_names_seen.push_back(FoeNameSeen{std::move(look), slug});
+}
+}
+
 //  Read the opponent's species from its HP box (top left). "mark_told": it
 //  is one of the two NIDORANs, and the mark at the end of its name told
 //  which (the mark itself, or what the text reading made of it).
@@ -530,6 +582,16 @@ const SpeciesInfo* read_opponent(
         *mark_told = false;
     }
     VideoSnapshot screen = console.video().snapshot();
+    std::vector<uint8_t> look = screen ? foe_name_look(screen) : std::vector<uint8_t>();
+    const std::string seen_before = known.empty() ? foe_name_known(look) : std::string();
+    if (!seen_before.empty()){
+        const SpeciesInfo* info = find_species(seen_before);
+        if (info != nullptr){
+            slug = seen_before;
+            console.log(std::string("Opponent: ") + info->name + " (as last read: the same picture).");
+            return info;
+        }
+    }
     WildEncounterReader reader(COLOR_RED);
     PokemonFRLG_WildEncounter encounter = reader.read_encounter_with_reader(
         console.logger(), story_language(), screen, species_name_reader()
@@ -617,6 +679,9 @@ const SpeciesInfo* read_opponent(
     const SpeciesInfo* info = find_species(slug);
     if (info != nullptr){
         console.log(std::string("Opponent: ") + info->name);
+        if (known.empty()){
+            foe_name_remember(std::move(look), slug);
+        }
     }else{
         console.log("Opponent: not read.", COLOR_ORANGE);
     }
