@@ -4402,7 +4402,26 @@ private:
                     const double width = draw_chip(painter, port.chip, right, row.center().y(), ChipKind::ORANGE_RING, a, 20, 34, 14);
                     right -= width + 12;
                 }
-                draw_elided(painter, port.description, row.left() + 150, row.center().y(), right - row.left() - 160, ui_font(22, 500), white(0.58 * a));
+                //  Which installation uses the port (MajorLOL, 21 December
+                //  2026: this list did not say it, only the list of the
+                //  firmware step did). Shortened when the name is long; the
+                //  description gives way first.
+                const auto user = m_users.find(port.name);
+                if (user != m_users.end() && !user->second.text.isEmpty()){
+                    const ChipKind kind = user->second.here ? ChipKind::ORANGE_RING
+                        : user->second.open ? ChipKind::YELLOW_FILL : ChipKind::DIM;
+                    const double room = right - row.left() - 150;
+                    const double pad = 12;
+                    QString text = user->second.text;
+                    if (draw_chip(painter, text, 0, 0, kind, 0, 19, 34, pad, true) > room){
+                        text = QFontMetricsF(ui_font(19, 600)).elidedText(text, Qt::ElideRight, std::max(40.0, room - 2 * pad));
+                    }
+                    const double width = draw_chip(painter, text, right, row.center().y(), kind, a, 19, 34, pad);
+                    right -= width + 12;
+                }
+                if (right - row.left() - 160 >= 60){
+                    draw_elided(painter, port.description, row.left() + 150, row.center().y(), right - row.left() - 160, ui_font(22, 500), white(0.58 * a));
+                }
                 y += 66;
             }
         }
