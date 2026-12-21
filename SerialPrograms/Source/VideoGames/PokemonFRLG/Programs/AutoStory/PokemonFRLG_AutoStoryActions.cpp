@@ -5473,7 +5473,7 @@ void story_daycare_take(StoryRuntime& rt, const std::string& label){
 //
 //  PORYGON is a prize for 9999 COINS. The packs of COINS are bought at the clerk
 //  (the same keys for a pack, or for the clerk's "you can't afford that"), the
-//  slot machine is played with the bet of 3 (R), the reels are stopped with A
+//  slot machine is played with the bet of 3 (DOWN three times), the reels are stopped with A
 //  (the machine's bias decides what comes up, whatever the timing is: a Python
 //  port of slot_machine.c pays 7.6 COINS for 3 on average), and the prizes'
 //  clerk is asked for the PORYGON after each series of games. The program does
@@ -5674,11 +5674,11 @@ bool coins_machine_left(StoryRuntime& rt){
 
 //  Up to "games" games of a slot machine, then out of it. "Do you want to
 //  play the slot machine?" YES; the machine's picture comes up after a little
-//  face over the player's head and a fade. A game: R (the bet: three COINS,
-//  the reels start by themselves), A for each of the three reels, START now
+//  face over the player's head and a fade. A game: DOWN three times (the bet: three
+//  COINS, the reels start by themselves), A for each of the three reels, START now
 //  and then (when the fanfare of a win is over, START adds the whole payout at
 //  once; before that it does nothing). A key that comes too early or too late
-//  does nothing harmful: R is only taken when a game can start, A only stops a
+//  does nothing harmful: DOWN is only taken when a game can start, A only stops a
 //  reel or starts one. Out: B (the question to quit, in the betting phase
 //  only), A (YES: the cursor is on it).
 //  "bet" 1 (build 57): DOWN puts one COIN on the middle line (the machine goes
@@ -5695,6 +5695,9 @@ bool coins_machine_left(StoryRuntime& rt){
 //  is waiting for it (a reel being stopped, the little animation after the
 //  start), so one A at fixed times lost some: A now every half second for the
 //  whole game; with no bet or no reel waiting an A does nothing.
+//  The bet of 3 was R before: with "Button Mode: Help" (the game's own setting,
+//  which the AutoStory leaves as it is) R opens the help of the game instead
+//  (help_system_util.c), and no game was played. DOWN bets with every setting.
 void coins_play(StoryRuntime& rt, int games, const std::string& label, int bet = 3){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
@@ -5714,7 +5717,9 @@ void coins_play(StoryRuntime& rt, int games, const std::string& label, int bet =
         if (bet == 1){
             dpad(context, DPAD_DOWN, 600ms);
         }else{
-            press(context, BUTTON_R, 900ms);
+            dpad(context, DPAD_DOWN, 340ms);
+            dpad(context, DPAD_DOWN, 340ms);
+            dpad(context, DPAD_DOWN, 740ms);
         }
         for (int i = 0; i < 12; i++){
             press(context, BUTTON_A, 500ms);
