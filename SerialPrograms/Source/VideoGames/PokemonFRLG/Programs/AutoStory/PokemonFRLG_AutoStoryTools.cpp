@@ -27,6 +27,7 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
@@ -744,7 +745,11 @@ std::string story_grass_look_summary(const StoryRuntime& rt){
 }
 
 std::string story_scene_end_summary(const StoryRuntime& rt){
-    std::string line = "Scenes whose end was found right after their last text: " + std::to_string(rt.scene_quick_ends);
+    std::string line = "Healed by what is on the screen: " + std::to_string(rt.quick_heals);
+    if (rt.quick_heals > 0){
+        line += " times, " + std::to_string(rt.quick_heal_ms / rt.quick_heals) + " ms each on average (by the clock: about 16 s)";
+    }
+    line += ". Scenes whose end was found right after their last text: " + std::to_string(rt.scene_quick_ends);
     if (rt.scene_quick_ends > 0){
         line += ", " + std::to_string(rt.scene_quick_ms / rt.scene_quick_ends) + " ms after the last press on average";
     }
@@ -3155,12 +3160,95 @@ bool story_talk_answer(
 }
 
 
+namespace{
+//  "Faster battles": the nurse by what is on the screen instead of by the
+//  clock. heal_at_pokecenter() presses A for 8 seconds and B for 5, then
+//  the scene after it waits for the end (some 16 seconds in all, in the
+//  logs of December 2026); the game needs about half of that. Here: A to
+//  her YES/NO box, YES, then B for the texts and + now and then: the start
+//  menu opens the moment she is done. (Never A after the YES: on a free
+//  player it talks to her again.)
+//  0: no text came (the caller heals the usual way), 1: no YES/NO box
+//  seen (her texts were pressed through all the same, as before: the
+//  caller waits for the end of the scene), 2: healed, the player free.
+int story_heal_quick(StoryRuntime& rt, const std::string& where){
+    const WallClock begin = current_time();
+    {
+        WhiteDialogWatcher dialog(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                ssf_press_left_joystick(context, {0, +1}, 0ms, 10000ms);
+                ssf_mash1_button(context, BUTTON_A, 10000ms);
+            },
+            { dialog }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: no text from the nurse; the usual way.", COLOR_ORANGE);
+            pbf_mash_button(rt.context, BUTTON_B, 2000ms);
+            rt.context.wait_for_all_requests();
+            return 0;
+        }
+    }
+    {
+        SelectionDialogWatcher yes_no(COLOR_RED);
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                for (int i = 0; i < 16; i++){
+                    pbf_press_button(context, BUTTON_A, 80ms, 420ms);
+                }
+            },
+            { yes_no }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: her YES/NO box was not seen; B for the rest, as before.", COLOR_ORANGE);
+            pbf_mash_button(rt.context, BUTTON_B, 5000ms);
+            rt.context.wait_for_all_requests();
+            return 1;
+        }
+    }
+    pbf_wait(rt.context, 300ms);
+    pbf_press_button(rt.context, BUTTON_A, 160ms, 340ms);
+    {
+        StartMenuWatcher start_menu(COLOR_RED);
+        rt.context.wait_for_all_requests();
+        const int ret = run_until<ProControllerContext>(
+            rt.console, rt.context,
+            [](ProControllerContext& context){
+                for (int i = 0; i < 25; i++){
+                    pbf_press_button(context, BUTTON_B, 80ms, 320ms);
+                    pbf_press_button(context, BUTTON_PLUS, 80ms, 520ms);
+                }
+            },
+            { start_menu }
+        );
+        if (ret < 0){
+            rt.console.log("Healing: the start menu did not open after her texts; the usual end of the scene.", COLOR_ORANGE);
+            return 1;
+        }
+    }
+    pbf_mash_button(rt.context, BUTTON_B, 500ms);
+    rt.context.wait_for_all_requests();
+    rt.quick_heals++;
+    rt.quick_heal_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - begin).count();
+    rt.console.log("Healed at " + where + " (the start menu opened after her texts).");
+    return 2;
+}
+}
+
 void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     StoryMemoryScope memory_scope("healing");
     rt.console.log("Healing: " + where);
     story_note(rt, "Healing at the Pokemon Center");
-    heal_at_pokecenter(rt.console, rt.context);
-    story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
+    const int quick = rt.battle.fast_end ? story_heal_quick(rt, where) : 0;
+    if (quick == 0){
+        heal_at_pokecenter(rt.console, rt.context);
+    }
+    if (quick < 2){
+        story_cutscene(rt, 0ms, 30s, false, "Nurse at " + where);
+    }
     rt.lead_fainted = false;
     rt.memory.pp_restored();
     //  Everyone is up again, at full HP.
