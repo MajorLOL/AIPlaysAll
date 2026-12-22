@@ -1,0 +1,9 @@
+{
+ "<b>Device Aliases:</b><br>Choose names for what this installation uses: its board or phone, its capture card and the sound of that. They are added when Global Settings opens. Devices of other installations are not listed; a name they were given here is kept.<br>An empty alias uses the original name.": "<b>Gerätenamen:</b><br>Wähle Namen für das, was diese Installation benutzt: das Board oder das Handy, die Capture Card und deren Ton. Sie kommen hinzu, wenn die globalen Einstellungen geöffnet werden. Geräte anderer Installationen stehen nicht in der Liste; ein Name, den sie hier bekommen haben, bleibt erhalten.<br>Ohne eigenen Namen gilt der ursprüngliche Name.",
+ "Device Type": "Gerätetyp",
+ "Device ID": "Geräte-ID",
+ "Original Name": "Ursprünglicher Name",
+ "Alias": "Eigener Name",
+ "Use original name": "Ursprünglichen Namen verwenden",
+ "Serial": "Seriell"
+}

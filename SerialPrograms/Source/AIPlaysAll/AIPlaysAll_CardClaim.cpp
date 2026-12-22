@@ -377,6 +377,25 @@ bool holds_a_card(){
     }
     return any_card(claimed);
 }
+QList<QByteArray> cards(const QList<QByteArray>& claimed){
+    QList<QByteArray> found;
+    for (const QByteArray& key : claimed){
+        if (!key.isEmpty() && !key.startsWith("board-port:")){
+            found << key;
+        }
+    }
+    return found;
+}
+QList<QByteArray> held_cards(){
+    QList<QByteArray> claimed;
+    {
+        std::lock_guard<std::mutex> lg(g_lock);
+        for (const auto& item : g_claims){
+            claimed << item.first;
+        }
+    }
+    return cards(claimed);
+}
 QStringList board_ports(const QList<QByteArray>& claimed){
     QStringList ports;
     for (const QByteArray& key : claimed){

@@ -191,6 +191,8 @@ int card_audio_index(
 //  The audio input (QAudioDevice::id()) of the setup page's card, which a
 //  program also takes when its own audio input was never chosen. Empty: none.
 std::string setup_card_audio_id();
+//  The audio input of any card. Empty: none.
+std::string card_audio_id(const SetupCard& card);
 
 
 //  The checks of this file: the number that failed, what failed in "report".

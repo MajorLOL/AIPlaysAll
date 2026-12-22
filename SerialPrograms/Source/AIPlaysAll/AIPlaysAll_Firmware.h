@@ -253,6 +253,14 @@ struct PortUser{
     bool open = false;      //  open now (in this or in another installation)
 };
 PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& installations);
+//  A phone on USB has a COM port too ("SAMSUNG Mobile USB Modem"). AIPlaysAll
+//  does not open that port (it talks to the phone through adb), so there is no
+//  claim on it: the installation that uses the phone says so in its status
+//  (MajorLOL, 22 December 2026: COM6 did not say that installation 1 used it).
+bool is_phone_port(const PortInfo& port);
+PortUser phone_port_user(const std::vector<InstanceInfo>& installations);
+//  Either of the two, by what is on the port.
+PortUser port_user(const PortInfo& port, const std::vector<InstanceInfo>& installations);
 //  The board of this installation: the port it has open, else the one it
 //  used last. Empty: none.
 QString own_board_port();

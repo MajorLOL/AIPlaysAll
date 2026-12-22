@@ -3834,7 +3834,7 @@ private:
             const std::vector<InstanceInfo> installations = InstanceRegistry(shared_base_path())
                 .list(QDateTime::currentMSecsSinceEpoch(), false);
             for (const PortInfo& port : m_hw.ports){
-                m_users[port.name] = board_port_user(port.name, installations);
+                m_users[port.name] = port_user(port, installations);
             }
         }
         std::vector<DropItem> items;

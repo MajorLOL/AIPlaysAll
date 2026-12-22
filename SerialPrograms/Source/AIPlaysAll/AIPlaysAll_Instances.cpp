@@ -43,6 +43,7 @@
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_OldSettings.h"
 
 #ifdef _WIN32
@@ -263,6 +264,7 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
             info.title = status.value("title").toString();
             info.board_port = status.value("board_port").toString();
             info.board_open = !info.board_port.isEmpty();
+            info.phone_open = status.value("phone").toBool();
         }
     }
     if (info.running){
@@ -276,6 +278,10 @@ InstanceInfo InstanceRegistry::read(const QString& id, qint64 now, bool with_pic
         //  Not open now: the board it used last (remember_board_port()).
         info.board_port = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
             .value(instance_setting_key_for("board_port", id.toStdString())).toString().trimmed();
+    }
+    if (!g_test_run){
+        info.phone_used = QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+            .value(instance_setting_key_for("phone_used", id.toStdString())).toLongLong();
     }
     info.starting = !info.running && !has_status && created > 0 && now - created >= 0 && now - created < INSTANCE_STARTING_MSEC;
 
@@ -492,6 +498,8 @@ bool write_instance_report_to(
     status["title"] = title;
     //  The boards that it has open, for the tile on the overview.
     status["board_port"] = CardClaim::held_board_ports().join(", ");
+    //  And whether it uses the phone (the list of ports in the setup).
+    status["phone"] = PhoneUsb::in_use();
     bool fine = write_object(folder + "status.json", status);
     if (!picture.isNull()){
         QSaveFile file(folder + "miniature.jpg");
@@ -509,6 +517,15 @@ void write_instance_report(const QString& state, const QString& title, const QIm
     if (g_test_run){
         return;
     }
+    //  Kept for when it does not run ("Used last by"): each time that it
+    //  begins to use the phone.
+    static bool phone = false;
+    const bool phone_now = PhoneUsb::in_use();
+    if (phone_now && !phone){
+        QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+            .setValue(instance_setting_key("phone_used"), QDateTime::currentMSecsSinceEpoch());
+    }
+    phone = phone_now;
     write_instance_report_to(
         to_qt(instance_meta_path(shared_base_path(), current_instance())),
         0, now, state, title, picture
@@ -1179,9 +1196,11 @@ int run_instances_checks(Logger& logger){
             //  A status that says which board it has open (the tile shows it).
             QJsonObject status = read_object(folder + "status.json");
             status["board_port"] = "COM8";
+            status["phone"] = true;
             write_object(folder + "status.json", status);
             const InstanceInfo with_board = registry.read("2", NOW + 20500, false);
             check(with_board.board_open && with_board.board_port == "COM8", "the board that it has open is on its tile");
+            check(with_board.phone_open, "and that it uses the phone is known");
             check(!registry.read("2", NOW + 20000 + INSTANCE_ALIVE_MSEC + 1000, false).board_open, "not when it does not run");
         }
 

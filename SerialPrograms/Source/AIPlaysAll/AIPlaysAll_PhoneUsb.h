@@ -82,6 +82,10 @@ int local_port(QString* error = nullptr, bool now = false);
 //  allow USB debugging; empty: nothing.
 QString status();
 
+//  This program uses the phone now: a request to the agent of this computer (a
+//  picture stream, a touch) is being answered, or was a moment ago.
+bool in_use();
+
 //  Gets everything ready on a thread of its own (the setup's page of the phone
 //  on USB calls it when it opens): adb found or downloaded, scrcpy's server,
 //  the agent, and then "adb devices", so that the phone asks "Allow USB

@@ -1,0 +1,9 @@
+{
+ "<b>Device Aliases:</b><br>Choose names for what this installation uses: its board or phone, its capture card and the sound of that. They are added when Global Settings opens. Devices of other installations are not listed; a name they were given here is kept.<br>An empty alias uses the original name.": "<b>Apparaatnamen:</b><br>Kies namen voor wat deze installatie gebruikt: het board of de telefoon, de capture card en het geluid daarvan. Ze komen erbij als de algemene instellingen opengaan. Apparaten van andere installaties staan er niet bij; een naam die ze hier hebben gekregen, blijft bewaard.<br>Zonder eigen naam geldt de oorspronkelijke naam.",
+ "Device Type": "Soort apparaat",
+ "Device ID": "Apparaat-ID",
+ "Original Name": "Oorspronkelijke naam",
+ "Alias": "Eigen naam",
+ "Use original name": "Oorspronkelijke naam gebruiken",
+ "Serial": "Serieel"
+}

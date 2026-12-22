@@ -1865,6 +1865,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.h
     Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp
     Source/AIPlaysAll/AIPlaysAll_OldSettings.h
+    Source/AIPlaysAll/AIPlaysAll_OwnDevices.cpp
+    Source/AIPlaysAll/AIPlaysAll_OwnDevices.h
     Source/AIPlaysAll/AIPlaysAll_Packages.cpp
     Source/AIPlaysAll/AIPlaysAll_Packages.h
     Source/AIPlaysAll/AIPlaysAll_ShinyClip.cpp
