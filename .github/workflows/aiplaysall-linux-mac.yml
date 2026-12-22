@@ -165,7 +165,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: '030bc839067801c951eae22a06fd0a68c8f9e50e'  # the same as the Windows build; move them together
+          ref: 'b0610efa9310d64a5b3aa8dd73b0907292d9543a'  # the same as the Windows build; move them together
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt
@@ -387,7 +387,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: 'a690c494e52234f07a4fd5bc1ce7268f2fbe7722'  # the same as the Windows build
+          ref: '430b560e0571b0db75620e571a12b66c126335fd'  # the same as the Windows build
           path: 'CommandLineTests'
 
       #  The FRLG readers taken from dayfine's fork have their pictures in
