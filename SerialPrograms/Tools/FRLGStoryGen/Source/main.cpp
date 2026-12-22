@@ -54,6 +54,9 @@ int usage(){
         "      Writes PokemonFRLG_AutoStoryDexCollection.h: every Pokemon one save can\n"
         "      register, per game and starter; --md the page Pokedex-Availability.md,\n"
         "      --json the same as JSON.\n"
+        "  frlg_storygen gen-maps --decomp <pokefirered> --out <file>\n"
+        "      Writes PokemonFRLG_AutoStoryMapsData.h: how bright each quarter of each\n"
+        "      tile of the maps is, to find where the player stands from the picture.\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
         "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters;\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
@@ -299,9 +302,9 @@ int main(int argc, char* argv[]){
         if (cmd == "generate" && !decomp.empty() && !out.empty()){
             return game == Game::EMERALD ? generate_emerald(decomp, out, variants) : generate(decomp, out, variants, images);
         }
-        if (cmd == "gen-dex" && !decomp.empty() && !out.empty()){
+        if ((cmd == "gen-dex" || cmd == "gen-maps") && !decomp.empty() && !out.empty()){
             std::string summary;
-            std::string text = dex_header(decomp, summary);
+            std::string text = cmd == "gen-dex" ? dex_header(decomp, summary) : maps_header(decomp, summary);
             std::ofstream f(out, std::ios::binary);
             f << text;
             if (!f){

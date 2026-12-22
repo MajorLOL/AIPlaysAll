@@ -49,6 +49,7 @@
 #include "PokemonFRLG_AutoStoryCollection.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
+#include "PokemonFRLG_AutoStoryPlace.h"
 #include "PokemonFRLG_AutoStorySlowSteps.h"
 #include "PokemonFRLG_AutoStorySmallRoom.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -1666,6 +1667,124 @@ bool walk_run(
     //  The look after a stop that was not clear, but whose best offset was
     //  further than the count: how many moves more it said (0: none).
     int look_more = 0;
+
+    //  (22 December 2026) Where the player really stands, by the map (see
+    //  AutoStoryPlace), when the count of this run or of one before it may
+    //  be off: the video says how far the player went, and a tile it gets
+    //  wrong stays wrong until something is in the way. A place that is off
+    //  is put right here: tiles along the run change what is left of it,
+    //  tiles beside it are walked back.
+    enum class Looked{
+        UNCLEAR,    //  The picture does not tell: go on as before.
+        RIGHT,      //  The player is where the route expects.
+        CORRECTED,  //  The player was somewhere else, and no longer is.
+    };
+    int corrections = 0;
+    //  Stopped at the right place: someone or something is in the way.
+    bool place_right = false;
+    //  Steps to put the place right. Returns how many went. "disturbed":
+    //  something else came up on the way.
+    bool disturbed = false;
+    auto correct_by = [&](DpadPosition direction, int tiles){
+        for (int i = 0; i < tiles; i++){
+            RunAttempt step = attempt_moves(rt, direction, 1, WALK_FRAMES, 1, false, false, true, encounters);
+            if (step.event == RunEvent::BATTLE_START || step.event == RunEvent::BATTLE_TEXT){
+                story_battle(rt, battle_kind, label);
+            }else if (step.event == RunEvent::DIALOG && !story_close_repel_text(rt)){
+                story_battle(rt, StoryBattleKind::TRAINER, label);
+                rt.facing = DPAD_NONE;
+            }
+            if (step.event != RunEvent::NONE || step.lost){
+                disturbed = true;
+                return i;
+            }
+            if (step.moves != 1){
+                return i;
+            }
+        }
+        return tiles;
+    };
+    auto look_at_place = [&](){
+        if (!track || leg.dark || surf || approach || run.kind == RunKind::JUMP ||
+            rt.run_end_map.empty() || corrections >= 3
+        ){
+            return Looked::UNCLEAR;
+        }
+        auto step_x = [](DpadPosition d){ return d == DPAD_LEFT ? -1 : (d == DPAD_RIGHT ? 1 : 0); };
+        auto step_y = [](DpadPosition d){ return d == DPAD_UP ? -1 : (d == DPAD_DOWN ? 1 : 0); };
+        const int dx = step_x(run.direction);
+        const int dy = step_y(run.direction);
+        //  (A walk around someone made the first steps of the next run.)
+        const int x = rt.run_end_x - dx * remaining + step_x(next_direction) * (int)next_reduce;
+        const int y = rt.run_end_y - dy * remaining + step_y(next_direction) * (int)next_reduce;
+        AutoStoryScroll::Screen now;
+        if (!story_take_picture(rt, now)){
+            return Looked::UNCLEAR;
+        }
+        const AutoStoryPlace::Place place = AutoStoryPlace::find_place(now, rt.run_end_map, x, y);
+        rt.console.log(
+            "Place on the map: expected " + rt.run_end_map + " (" + std::to_string(x) + ", " + std::to_string(y) +
+            "), the player is " + place.summary()
+        );
+        if (!place.clear){
+            return Looked::UNCLEAR;
+        }
+        if (place.x == 0 && place.y == 0){
+            return Looked::RIGHT;
+        }
+        const int along = place.x * dx + place.y * dy;
+        const int left = remaining - along;
+        if (scene_at_end && left <= 0){
+            //  On or past the trigger, and no scene came: that is not so.
+            return Looked::UNCLEAR;
+        }
+        corrections++;
+        disturbed = false;
+        const int aside = dx != 0 ? place.y : place.x;
+        if (aside != 0){
+            const DpadPosition way = dx != 0
+                ? (aside > 0 ? DPAD_UP : DPAD_DOWN)
+                : (aside > 0 ? DPAD_LEFT : DPAD_RIGHT);
+            const int tiles = std::abs(aside);
+            rt.console.log(
+                "The player is " + std::to_string(tiles) + (tiles == 1 ? " tile" : " tiles") +
+                " beside the route. Going back onto it: " + dpad_name(way) + ".",
+                COLOR_ORANGE
+            );
+            const int went = correct_by(way, tiles);
+            if (went < tiles){
+                rt.console.log(
+                    "Only " + std::to_string(went) + " of " + std::to_string(tiles) + " went.",
+                    COLOR_ORANGE
+                );
+                //  (Looked at again when the run does not go.)
+                if (went == 0 && !disturbed){
+                    return Looked::UNCLEAR;
+                }
+            }
+        }
+        if (along != 0){
+            rt.console.log(
+                "The player is " + std::to_string(std::abs(along)) + (std::abs(along) == 1 ? " tile " : " tiles ") +
+                (along > 0 ? "further" : "less far") + " than counted: " + std::to_string(std::max(0, left)) +
+                " to go, not " + std::to_string(remaining) + ".",
+                COLOR_ORANGE
+            );
+            remaining = std::max(0, left);
+            if (left < 0){
+                //  Past the end of the run.
+                const int went = correct_by(opposite(run.direction), -left);
+                if (went < -left){
+                    rt.console.log(
+                        "Only " + std::to_string(went) + " of " + std::to_string(-left) + " steps back went.",
+                        COLOR_ORANGE
+                    );
+                }
+            }
+        }
+        return Looked::CORRECTED;
+    };
+
     while (remaining > 0){
         //  After a try that did not move at all, one move at a time: if the
         //  video is wrong about it, little harm is done.
@@ -1677,7 +1796,7 @@ bool walk_run(
         //  The steps of this try on rock stairs (23 frames each, not 16).
         const int on_stairs = surf || run.kind == RunKind::JUMP
             ? 0
-            : AutoStorySlowSteps::slow_steps(run.slow, (int)first + ((int)count - remaining), moves);
+            : AutoStorySlowSteps::slow_steps(run.slow, std::max(0, (int)first + ((int)count - remaining)), moves);
         RunAttempt a = attempt_moves(
             rt, run.direction, moves, frames, tiles_per_move, surf, leg.dark, track, encounters,
             trainer ? rt.trainer_check : Milliseconds(0), running, on_stairs
@@ -2024,6 +2143,19 @@ bool walk_run(
         if (trainer_came(battle)){
             return false;
         }
+        if (off != 0 && remaining == 0){
+            //  The end of the run by a count that may be off: the map tells,
+            //  before the next run starts from the wrong tile. (Route 10
+            //  after Zapdos: 2 tiles too far left, and the run down missed
+            //  the gap in the fence.)
+            Looked looked;
+            do{
+                looked = look_at_place();
+            }while (looked == Looked::CORRECTED);
+            if (looked == Looked::RIGHT){
+                off = 0;
+            }
+        }
         if (made == 0){
             no_progress++;
             if (no_progress >= 15){
@@ -2077,7 +2209,25 @@ bool walk_run(
                 continue;
             }
             not_moving++;
-            if (!taken_as_made && run.wall_end && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
+            if (not_moving == 2 || not_moving == 4 || not_moving == 7){
+                //  Before any guess: does the player stand where the route
+                //  expects? (Mt. Moon, 5 December 2026: a tile beside the
+                //  ladder, and "The player does not move".)
+                const Looked looked = look_at_place();
+                if (looked == Looked::CORRECTED){
+                    off = 0;
+                    place_right = false;
+                    not_moving = 0;
+                    no_progress = 0;
+                    look_more = 0;
+                    continue;
+                }
+                place_right = looked == Looked::RIGHT;
+                if (place_right){
+                    rt.console.log("The player is on the route: something is in the way.", COLOR_ORANGE);
+                }
+            }
+            if (!place_right && !taken_as_made && run.wall_end && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP &&
                 !warp_at_end && !scene_at_end
             ){
@@ -2100,7 +2250,7 @@ bool walk_run(
                 rt.steps += (uint64_t)tiles_per_move;
                 continue;
             }
-            if (!taken_as_made && look_more > 0 && not_moving >= 2 && remaining == look_more &&
+            if (!place_right && !taken_as_made && look_more > 0 && not_moving >= 2 && remaining == look_more &&
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP &&
                 !warp_at_end && !scene_at_end
             ){
@@ -2124,7 +2274,7 @@ bool walk_run(
                 look_more = 0;
                 continue;
             }
-            if (!taken_as_made && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
+            if (!place_right && !taken_as_made && not_moving >= 2 && remaining == 1 && remaining < (int)count &&
                 moved_frames > 0 && moved_unsure * 10 >= moved_frames &&
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP &&
                 !warp_at_end && !scene_at_end
@@ -2143,7 +2293,7 @@ bool walk_run(
                 off = 1;
                 continue;
             }
-            if (!stepped_back && not_moving >= 2 && remaining == count && off_before != 0 &&
+            if (!place_right && !stepped_back && not_moving >= 2 && remaining == count && off_before != 0 &&
                 direction_before != DPAD_NONE && direction_before != run.direction &&
                 direction_before != opposite(run.direction) &&
                 track && !leg.dark && !surf && run.kind != RunKind::JUMP
@@ -2283,6 +2433,7 @@ bool walk_run(
             rt.context.wait_for_all_requests();
         }else{
             not_moving = 0;
+            place_right = false;
         }
     }
     return false;
@@ -2542,6 +2693,10 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
     //  stops it in the middle (from the route's map data).
     int at_x = leg.start_x;
     int at_y = leg.start_y;
+    //  The same for AutoStoryPlace: as long as each run's tiles are known.
+    //  Not after a spinner (it carries the player around corners: its count
+    //  is a time) and a run until the way is shut.
+    bool place_known = leg.start_map < script.map_name_count;
     auto plain_run = [](RunKind kind){
         return kind == RunKind::WALK || kind == RunKind::CHECKED || kind == RunKind::JUMP;
     };
@@ -2587,6 +2742,12 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             default:            break;
             }
         }
+        if (run.kind == RunKind::SPIN || run.kind == RunKind::SURF_BUMP){
+            place_known = false;
+        }
+        rt.run_end_map = place_known ? script.map_names[leg.start_map] : "";
+        rt.run_end_x = at_x;
+        rt.run_end_y = at_y;
         switch (run.kind){
         case RunKind::WALK:
         case RunKind::JUMP:
@@ -2607,6 +2768,11 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
             const bool scene_at_end = last && leg.end == LegEnd::TRIGGER;
             const bool warp_at_end = last && leg.end == LegEnd::WARP_PUSH;
             const DpadPosition next_direction = last ? DPAD_NONE : runs[r + 1].direction;
+            if (onto_warp){
+                //  (walk_run() ends one tile before the warp.)
+                rt.run_end_x -= run.direction == DPAD_RIGHT ? 1 : (run.direction == DPAD_LEFT ? -1 : 0);
+                rt.run_end_y -= run.direction == DPAD_DOWN ? 1 : (run.direction == DPAD_UP ? -1 : 0);
+            }
             if (count > 0){
                 warped_early = walk_run(
                     rt, leg, run, count, track, scene_at_end, warp_at_end, leg.name,

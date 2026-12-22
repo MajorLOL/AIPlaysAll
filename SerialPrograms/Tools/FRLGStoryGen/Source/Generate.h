@@ -40,6 +40,9 @@ std::string story_markdown(
     const LegImages& images = LegImages()
 );
 
+//  VermilionCity_PokemonCenter_1F -> Vermilion City Pokemon Center 1F.
+std::string readable_map_name(const std::string& name);
+
 //  The lower-case hex SHA-1 of the bytes.
 std::string sha1_hex(const std::string& data);
 

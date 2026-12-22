@@ -19,6 +19,7 @@ removed.
 | `PokemonFRLG_AutoStoryData.h` | `generate` | The story for each starter: segments, steps, and every walk as straight runs |
 | `PokemonFRLG_AutoStoryDex.h` | `gen-dex` | Moves, species and the type chart, for the battle logic |
 | `PokemonFRLG_AutoStoryDexCollection.h` | `gen-collection` | Every species one save can register per game and starter (no trading), how many to catch, where and how: the program's Pokedex collection table |
+| `PokemonFRLG_AutoStoryMapsData.h` | `gen-maps` | How bright each quarter of each tile of the maps is (no graphics): with it the program sees on which tile the player stands (`PokemonFRLG_AutoStoryPlace.h`) |
 | `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (part 1: the truck to Roxanne) |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
 | `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` and its pictures | `start-positions` | Where to stand (and face) for every place the program can start from |

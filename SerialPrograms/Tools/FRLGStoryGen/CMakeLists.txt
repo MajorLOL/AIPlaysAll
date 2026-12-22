@@ -53,6 +53,7 @@ add_executable(frlg_storygen
     Source/Story_Steps.cpp
     Source/Render.cpp
     Source/Render.h
+    Source/MapShades.cpp
     Source/main.cpp
     Source/Sim.cpp
     Source/Sim.h

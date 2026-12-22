@@ -98,6 +98,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryFerryTalk.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryFishing.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
@@ -4794,6 +4795,124 @@ int check_look_after_stop(Logger& logger){
 }
 
 
+//  Where the player stands, by the map (AutoStoryPlace): the count of the
+//  tiles can be off, the map tells. The screens are drawn from the map data
+//  itself, darker and with noise and people on them.
+int check_place(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    using AutoStoryPlace::CELLS_X;
+    using AutoStoryPlace::CELLS_Y;
+    using AutoStoryPlace::CELL_PIXELS;
+    using AutoStoryPlace::Place;
+    using AutoStoryScroll::Screen;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory test: failed: " + what, COLOR_RED);
+        }
+    };
+    uint32_t dice = 7;
+    auto below = [&](int n){
+        dice = dice * 1664525u + 1013904223u;
+        return (int)((dice >> 8) % (uint32_t)n);
+    };
+    //  The screen with the player on (x, y): the player, "people" others.
+    auto draw = [&](Screen& screen, const std::string& map, int x, int y, int people){
+        int16_t cells[CELLS_X * CELLS_Y];
+        if (!AutoStoryPlace::view_from(cells, map, x, y)){
+            return false;
+        }
+        auto person = [&](int cell_x, int cell_y){
+            for (int cy = cell_y; cy < cell_y + 3; cy++){
+                for (int cx = cell_x; cx < cell_x + 2; cx++){
+                    cells[cy * CELLS_X + cx] = (int16_t)(60 + below(120));
+                }
+            }
+        };
+        person(14, 8);
+        for (int i = 0; i < people; i++){
+            person(below(CELLS_X - 1), below(CELLS_Y - 2));
+        }
+        for (int py = 0; py < AutoStoryScroll::SCREEN_HEIGHT; py++){
+            for (int px = 0; px < AutoStoryScroll::SCREEN_WIDTH; px++){
+                const int cell = cells[(py / CELL_PIXELS) * CELLS_X + px / CELL_PIXELS];
+                const int v = std::max(0, cell) * 8 / 10 + 20 + below(21) - 10;
+                screen.pixels[(size_t)(py * AutoStoryScroll::SCREEN_WIDTH + px)] = (uint8_t)std::min(255, std::max(0, v));
+            }
+        }
+        return true;
+    };
+
+    struct Case{
+        const char* what;
+        const char* map;
+        int x;          //  where the route expects the player
+        int y;
+        int off_x;      //  where the player is, from there
+        int off_y;
+    };
+    const Case CASES[] = {
+        {"Route 10, above the gap in the fence, 2 tiles too far", "Route 10", 5, 4, -2, 0},
+        {"Route 10, above the gap in the fence, 2 tiles short", "Route 10", 5, 4, 2, 0},
+        {"Mt. Moon, a row too high", "Mt Moon 1F", 18, 9, 0, -1},
+        {"Mt. Moon, at the right place", "Mt Moon 1F", 18, 9, 0, 0},
+        {"a Pokemon Center, a tile beside the nurse", "Celadon City Pokemon Center 1F", 7, 4, 1, 0},
+    };
+    for (const Case& c : CASES){
+        Screen screen;
+        if (!draw(screen, c.map, c.x + c.off_x, c.y + c.off_y, 4)){
+            check(false, std::string("no such map: ") + c.map);
+            continue;
+        }
+        const Place place = AutoStoryPlace::find_place(screen, c.map, c.x, c.y);
+        logger.log(std::string("AutoStory test: place on the map, ") + c.what + ": " + place.summary());
+        check(
+            place.clear && place.x == c.off_x && place.y == c.off_y,
+            std::string("the place on the map, ") + c.what + " (" + place.summary() + ")"
+        );
+    }
+
+    //  Pictures that must not tell: another place (more than the reach away),
+    //  a map that is not there, a black screen.
+    {
+        Screen screen;
+        check(draw(screen, "Mt Moon 1F", 18, 9, 0), "the picture of Mt. Moon");
+        Place place = AutoStoryPlace::find_place(screen, "Route 10", 5, 4);
+        check(!place.clear, "Mt. Moon passed for Route 10 (" + place.summary() + ")");
+        place = AutoStoryPlace::find_place(screen, "Mt Moon 1F", 35, 10);
+        check(!place.clear, "another part of Mt. Moon passed for this one (" + place.summary() + ")");
+        place = AutoStoryPlace::find_place(screen, "No such map", 5, 4);
+        check(!place.known && !place.clear, "a map that is not there");
+        const Screen black;
+        place = AutoStoryPlace::find_place(black, "Mt Moon 1F", 18, 9);
+        check(!place.clear, "a black screen passed for Mt. Moon (" + place.summary() + ")");
+    }
+
+    //  Every map a leg starts on is in the map data, under the same name.
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        for (size_t i = 0; i < script->map_name_count; i++){
+            int16_t cells[CELLS_X * CELLS_Y];
+            check(
+                AutoStoryPlace::view_from(cells, script->map_names[i], 0, 0),
+                std::string("not in the map data: ") + script->map_names[i]
+            );
+        }
+    }
+
+    logger.log(
+        "AutoStory test: the player's place on the map: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's video tracker (AutoStoryScroll) and the flash of a
 //  poisoned Pokemon: every five steps the map is drawn as a mosaic for 10
 //  frames, and the player walks on through it (FldEffPoison_Start()). The
@@ -8330,6 +8449,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_slow_steps(logger);
         failed += check_poison_flash(logger);
         failed += check_look_after_stop(logger);
+        failed += check_place(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);
