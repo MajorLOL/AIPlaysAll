@@ -30,6 +30,7 @@
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Panels.h"
 #include "VideoGames/PokemonHome/PokemonHome_Panels.h"
 #include "PokemonBDSP/PokemonBDSP_Panels.h"
+#include "VideoGames/PokemonChampions/PokemonChampions_Panels.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Panels.h"
 #include "VideoGames/PokemonLA/PokemonLA_Panels.h"
 #include "VideoGames/PokemonLGPE/PokemonLGPE_Panels.h"
@@ -71,6 +72,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonLZA::PanelListFactory>());
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonFRLG::PanelListFactory>());
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonPokopia::PanelListFactory>());
+    lists.emplace_back(std::make_unique<NintendoSwitch::PokemonChampions::PanelListFactory>());
     //  AIPlaysAll: Ruby, Sapphire and Emerald for everyone (upstream shows them
     //  in developer mode only): the Emerald AutoStory is there (MajorLOL chose
     //  this on 4 December 2026). Its programs are marked experimental.

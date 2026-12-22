@@ -96,6 +96,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Arceus",          0xff5c6ea8, 0xff5c6ea8},
         {"Z-A",             0xff27a587, 0xff27a587},
         {"Pokopia",         0xffe2875c, 0xffe2875c},
+        {"Champions",       0xff5a4be0, 0xffc81e50},
         {"Home",            0xff2c9c93, 0xff2c9c93},
         {"Zelda",           0xff4c8c68, 0xff4c8c68},
         {"Splatoon",        0xffe6d21c, 0xff5b2bd6},
