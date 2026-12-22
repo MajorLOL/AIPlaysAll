@@ -18,7 +18,8 @@ The first start leads you through it. Have the console, the board and the captur
 1. **Language.**
 2. **Console.** For the Switch, the programs detect the console themselves; the choice is only kept.
 3. **Board** (the microcontroller that acts as the controller: Pico W, Pico 2 W, ESP32 or ESP32-S3). Pick it, follow the steps, and let the setup install the drivers and flash the firmware. Pick the board's serial port. On a Switch whose board already works, the setup says "Everything is already set up" and skips this.
-4. **Game.** Its programs open right away.
+4. **Capture card.** Pick the card that shows this console; its live picture is next to the list. Each installation keeps its own card. (Not asked for a phone, a console over the network or Remote Play.)
+5. **Game.** Its programs open right away.
 
 After the setup a short tour points at the buttons of the screen, and the first time you open a game, at the page with its programs. Skip it with Esc; **Consoles**, then **Show the tour**, shows it again.
 

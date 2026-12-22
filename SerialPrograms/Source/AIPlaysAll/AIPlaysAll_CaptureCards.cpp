@@ -495,6 +495,13 @@ QByteArray audio_container(const QByteArray& audio_id){
 
 
 
+namespace{
+//  A capture card by its name, not a webcam or a virtual camera.
+bool is_capture_card(const QString& name){
+    const KnownCaptureCard* card = recognize_capture_card(name);
+    return card != nullptr && card->link != CaptureLink::CAMERA && card->link != CaptureLink::VIRTUAL;
+}
+}
 int setup_card_index(const QStringList& names, const QString& wanted){
     if (!wanted.isEmpty()){
         const int index = (int)names.indexOf(wanted);
@@ -503,12 +510,19 @@ int setup_card_index(const QStringList& names, const QString& wanted){
         }
     }
     for (int c = 0; c < (int)names.size(); c++){
-        const KnownCaptureCard* card = recognize_capture_card(names[c]);
-        if (card != nullptr && card->link != CaptureLink::CAMERA && card->link != CaptureLink::VIRTUAL){
+        if (is_capture_card(names[c])){
             return c;
         }
     }
     return names.isEmpty() ? -1 : 0;
+}
+int free_card_index(const QStringList& names, const QList<bool>& in_use){
+    for (int c = 0; c < (int)names.size(); c++){
+        if (is_capture_card(names[c]) && !(c < (int)in_use.size() && in_use[c])){
+            return c;
+        }
+    }
+    return setup_card_index(names, QString());
 }
 int setup_card_index(
     const QStringList& names, const QString& wanted,
@@ -768,6 +782,10 @@ int capture_card_tests(QStringList& report){
         check(setup_card_index(two, "USB3 Video", ids, "usb#a") == 1, "two cards with the same name: the other one too");
         check(setup_card_index(two, "USB3 Video", ids, "gone") == 1, "the chosen id is not there: by name");
         check(setup_card_index(two, "USB3 Video", ids, QByteArray()) == 1, "no id kept (an older choice): by name");
+        check(free_card_index(two, {false, true, false}) == 2, "the setup offers the card that no other installation has open");
+        check(free_card_index(two, {false, false, false}) == 1, "all cards free: the first capture card");
+        check(free_card_index(two, {false, true, true}) == 1, "all cards in use: the first capture card, not the webcam");
+        check(free_card_index({}, {}) == -1, "no card to offer");
     }
 
     //  The sound of the card.

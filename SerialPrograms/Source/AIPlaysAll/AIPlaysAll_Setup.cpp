@@ -479,6 +479,9 @@ public:
     virtual void paint(Canvas& canvas, QPainter& painter, double t) = 0;
     virtual void step(double dt){
     }
+    //  The setup is over: the page stays on the screen until the main window
+    //  is there, and lets go of what that window needs (a capture card).
+    virtual void leave(){}
     //  Nothing on the page moves by itself at time t (no animation): the
     //  window then draws it a few times a second, not sixty (see
     //  Canvas::tick()). A hover, a click, a key still draw it at once.
@@ -1299,6 +1302,23 @@ public:
     void go_guide();
     void go_other();
     void go_done(const QString& board);
+    //  Which capture card shows the console: "back" and "next" are where Back
+    //  and Continue lead.
+    void go_card(std::function<void()> back, std::function<void()> next);
+    //  The capture card is asked, and this console has one.
+    bool wants_card() const;
+    //  The board is done or skipped: the capture card, when it is asked, and
+    //  then "next".
+    void end_board(std::function<void()> back, std::function<void()> next){
+        if (wants_card()){
+            go_card(std::move(back), std::move(next));
+        }else{
+            next();
+        }
+    }
+    void end_board(std::function<void()> back){
+        end_board(std::move(back), [this]{ end_installation(); });
+    }
     //  The last step after the page of the phone on USB (the console is a phone).
     void go_done_phone();
     //  "selected": the game that is picked already (-1: none).
@@ -2739,7 +2759,7 @@ public:
             canvas.go_net("sysbot");
         }else if (id == "skip"){
             canvas.result().board_done = true;
-            canvas.end_installation();
+            canvas.end_board([&canvas]{ canvas.go_board(); });
         }
     }
     virtual void hover(Canvas& canvas, const QString& id) override{
@@ -3629,7 +3649,11 @@ public:
         }
         if (id == "next"){
             if (m_current >= (int)m_spec.count - 1){
-                canvas.go_done(m_board);
+                const QString board = m_board;
+                canvas.end_board(
+                    [&canvas, board]{ canvas.go_steps(board); },
+                    [&canvas, board]{ canvas.go_done(board); }
+                );
             }else{
                 set_current(m_current + 1);
             }
@@ -3642,7 +3666,8 @@ public:
         }else if (id == "skip"){
             canvas.result().board_done = true;
             canvas.result().board = m_board;
-            canvas.end_installation();
+            const QString board = m_board;
+            canvas.end_board([&canvas, board]{ canvas.go_steps(board); });
         }else if (id == "video"){
             canvas.play_video(m_board);
         }else if (id.startsWith("step:")){
@@ -4866,7 +4891,7 @@ public:
             canvas.go_board();
         }else if (id == "skip"){
             canvas.result().board_done = true;
-            canvas.end_installation();
+            canvas.end_board([&canvas]{ canvas.go_guide(); });
         }else if (id == "web"){
             canvas.open_url(URL_GUIDE);
         }else if (id.startsWith("row:")){
@@ -4931,7 +4956,7 @@ public:
         }else if (id == "skip"){
             canvas.result().board_done = true;
             canvas.result().board = "other";
-            canvas.end_installation();
+            canvas.end_board([&canvas]{ canvas.go_other(); });
         }
     }
     virtual void enter_pressed(Canvas& canvas) override{
@@ -5734,11 +5759,23 @@ bool looks_like_color_bars(const QImage& image){
 
 class LiveInput{
 public:
-    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource())
+    //  "choosing": the page of the setup that asks for the capture card. The
+    //  other pages of this process (the main window's, when the setup is
+    //  opened from the settings) let go of their card as long as it is there,
+    //  and take the one that was chosen afterwards. Without a choice yet it
+    //  starts on a card that no other installation has open.
+    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false)
         : m_synthetic(synthetic)
         , m_phone_mode(phone.active)
+        , m_choosing(choosing)
     {
         m_clock.start();
+        if (m_choosing){
+            for (LiveInput* input : inputs()){
+                input->suspend();
+            }
+        }
+        inputs().push_back(this);
         if (m_phone_mode){
             //  One source, the phone: its live picture is asked of its agent, a picture of the
             //  test is made up. Its sound comes from the agent too (step_phone_sound()).
@@ -5762,7 +5799,10 @@ public:
             m_video_index = 0;
             m_device_ids.clear();
             m_device_ids << QByteArray() << QByteArray();
-            synthetic_advice(0);
+            if (m_choosing){
+                m_video_index = start_index();
+            }
+            synthetic_advice(m_video_index);
             return;
         }
         //  A program of another installation that needs the card asks this
@@ -5772,14 +5812,51 @@ public:
         });
         //  (Each installation remembers its own capture card.) A program whose
         //  video input was never chosen takes the same one (VideoSession.cpp).
-        select_video(std::max(0, setup_card_index(m_video_names, setup_card_name(), m_device_ids, setup_card_id())), false);
+        select_video(start_index(), false);
     }
     ~LiveInput(){
+        std::vector<LiveInput*>& all = inputs();
+        all.erase(std::remove(all.begin(), all.end(), this), all.end());
         if (m_let_go != 0){
             CardClaim::remove_let_go(m_let_go);
         }
         stop_phone_sound();
         stop();
+        if (m_choosing){
+            for (LiveInput* input : all){
+                input->resume();
+            }
+        }
+    }
+    //  A program that is open uses the card of one of the pages.
+    static bool any_borrowed(){
+        for (const LiveInput* input : inputs()){
+            if (input->m_borrowed){
+                return true;
+            }
+        }
+        return false;
+    }
+    //  Who else has this card open (not held: nobody). The test's first card
+    //  is in use in another installation.
+    CardClaim::Holder holder_of(int index) const{
+        if (m_synthetic){
+            CardClaim::Holder holder;
+            holder.held = index == 0;
+            holder.installation = "2";
+            return holder;
+        }
+        return index >= 0 && index < m_device_ids.size() ? CardClaim::other_holder(m_device_ids[index]) : CardClaim::Holder();
+    }
+    //  Keeps the card that is used now as the choice of this installation.
+    void keep_choice() const{
+        if (m_synthetic || m_phone_mode || m_video_index < 0 || m_video_index >= m_video_names.size()){
+            return;
+        }
+        //  The id too: two cards of the same kind have the same name.
+        QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+        settings.setValue(instance_setting_key("capture_device"), m_video_names[m_video_index]);
+        settings.setValue(instance_setting_key("capture_device_id"), m_video_index < m_device_ids.size() ? m_device_ids[m_video_index] : QByteArray());
     }
     //  The card is open in another installation: what this page says over
     //  its picture (shown from there). Empty: the card is open here.
@@ -5839,10 +5916,7 @@ public:
             return;
         }
         if (remember){
-            //  The id too: two cards of the same kind have the same name.
-            QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
-            settings.setValue(instance_setting_key("capture_device"), m_video_names[index]);
-            settings.setValue(instance_setting_key("capture_device_id"), index < m_device_ids.size() ? m_device_ids[index] : QByteArray());
+            keep_choice();
         }
         start_video(index);
         start_audio(index);
@@ -5889,6 +5963,7 @@ public:
             return;
         }
         stop_video();
+        m_suspended = false;
         m_borrowed = std::move(source);
         m_since_borrow = 0;
         m_fps = 0;
@@ -6025,6 +6100,9 @@ public:
             poll_audio(dt);
             return;
         }
+        if (m_suspended){
+            return;
+        }
         if (m_since_fps >= 1.0){
             m_fps = (double)m_window_frames / m_since_fps;
             m_window_frames = 0;
@@ -6055,12 +6133,44 @@ public:
                         index = c;
                     }
                 }
-                select_video(index >= 0 ? index : (m_video_names.isEmpty() ? -1 : 0), false);
+                select_video(index >= 0 ? index : m_choosing ? start_index() : (m_video_names.isEmpty() ? -1 : 0), false);
             }
         }
     }
 
 private:
+    //  Every LiveInput of this process (only the window's thread uses them).
+    static std::vector<LiveInput*>& inputs(){
+        static std::vector<LiveInput*> all;
+        return all;
+    }
+    void suspend(){
+        if (m_phone_mode || m_synthetic || m_borrowed || m_suspended){
+            return;
+        }
+        stop();
+        m_suspended = true;
+    }
+    void resume(){
+        if (!m_suspended){
+            return;
+        }
+        m_suspended = false;
+        refresh_devices();
+        select_video(start_index(), false);
+    }
+    //  The card to start on: the one that was chosen for this installation.
+    int start_index() const{
+        if (m_choosing && (m_synthetic || (setup_card_name().isEmpty() && setup_card_id().isEmpty()))){
+            QList<bool> in_use;
+            for (int c = 0; c < m_video_names.size(); c++){
+                in_use << holder_of(c).held;
+            }
+            return free_card_index(m_video_names, in_use);
+        }
+        return setup_card_index(m_video_names, setup_card_name(), m_device_ids, setup_card_id());
+    }
+
     //  The program's picture, about fifteen times a second; eight while
     //  this installation streams without OBS (13 December 2026: the PC was
     //  full while streaming, and the stream shows the game anyway).
@@ -6583,6 +6693,9 @@ private:
     bool m_synthetic;
     //  The picture is the phone's (see PhoneSource).
     bool m_phone_mode = false;
+    //  The page that asks for the card, and a page that waits for it.
+    bool m_choosing = false;
+    bool m_suspended = false;
     std::unique_ptr<MobileVideo> m_phone_video;
     std::shared_ptr<MobileAudio> m_phone_audio;
     quint64 m_phone_sound_at = 0;
@@ -12779,7 +12892,7 @@ public:
             result.board_done = true;
             result.board_ready = true;
             result.board_port = m_port;
-            canvas.end_installation();
+            canvas.end_board([&canvas]{ canvas.go_ready(); });
         }else if (id == "ready-again" && m_stage == 3){
             start_check();
             m_canvas->set_focus_id("ready-skip");
@@ -12815,6 +12928,251 @@ private:
     double m_clock = 0;
     double m_since = 0;
     bool m_left = false;
+};
+
+
+//  ---------------------------------------------------------------------
+//  Which capture card shows the console
+//  ---------------------------------------------------------------------
+
+//  A console whose picture comes from a capture card: not the phone, not those
+//  over the network, and not Remote Play (a window on this computer).
+bool console_has_card(const QString& code){
+    return code != "mobile" && code != "psremote" && code != "xboxremote" && !is_net_console(code);
+}
+
+//  After the board: the capture cards that the computer sees, with the live
+//  picture of the one that is picked, so that two of the same kind can be told
+//  apart. Before, the setup did not ask, and an installation took the first
+//  card without a word (22 December 2026).
+class CardPage : public Page{
+public:
+    CardPage(Canvas& canvas, std::function<void()> back, std::function<void()> next)
+        : m_back(std::move(back))
+        , m_next(std::move(next))
+        , m_input(new LiveInput(canvas.test_mode(), PhoneSource(), true))
+    {
+        look_at_holders();
+        canvas.set_focus_id("continue");
+    }
+
+    virtual const char* name() const override{
+        return "card";
+    }
+    virtual QString state() const override{
+        return QString("cards=%1;card=%2").arg(m_input ? m_input->video_names().size() : 0).arg(m_input ? m_input->video_index() : -1);
+    }
+    virtual void leave() override{
+        //  The last picture stays while the page fades away.
+        if (m_input){
+            m_last = m_input->picture();
+            m_names = m_input->video_names();
+            m_index = m_input->video_index();
+            m_input.reset();
+        }
+    }
+    virtual void step(double dt) override{
+        if (!m_input){
+            return;
+        }
+        m_input->step(dt);
+        m_since_holders += dt;
+        if (m_since_holders >= 1.0 || m_holders.size() != (size_t)m_input->video_names().size()){
+            look_at_holders();
+        }
+    }
+
+    virtual void paint(Canvas& canvas, QPainter& painter, double t) override{
+        const Intro in = intro_for(canvas);
+        const int states[3] = {0, 0, 1};
+        draw_stepper(canvas, painter, states, prog(t, in.head - 0.05, in.head + 0.7));
+        const QStringList& names = m_input ? m_input->video_names() : m_names;
+        const int picked = m_input ? m_input->video_index() : m_index;
+
+        const QString heading = T("Which capture card shows your console?");
+        draw_heading(painter, heading, 140, 160, 72, prog(t, in.head, in.head + 0.9), 1.0, 1640);
+        const QString sub = names.isEmpty()
+            ? T("Plug the capture card into this computer: it shows here by itself. You can also go on and choose it later.")
+            : T("Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.");
+        const double sub_y = 160 + heading_height(heading, 72, 1640) + 16;
+        draw_sub(painter, sub, 140, sub_y, prog(t, in.sub, in.sub + 0.8), 1.0, 30, 1640);
+
+        const double a = eo(prog(t, in.bar, in.bar + 0.6));
+        const double top = sub_y + sub_height(sub, 30, 1640) + 34;
+        paint_cards(canvas, painter, names, picked, top, a);
+        paint_picture(canvas, painter, QRectF(900, top, 880, 495), a);
+
+        const double b = eo(prog(t, in.buttons, in.buttons + 0.5));
+        draw_button(canvas, painter, "back", T("Back"), 136 + 26, 960, ButtonKind::LINK, std::min(1.0, b * 1.35));
+        draw_chevron_back(painter, QPointF(136 + 8, 982), white(0.7 * b));
+        if (!names.isEmpty()){
+            draw_button(canvas, painter, "later", T("Choose later"), 136 + 26 + button_width(T("Back"), ButtonKind::LINK) + 40, 960,
+                ButtonKind::LINK, std::min(1.0, b * 1.35));
+        }
+        const QString text = T("Continue");
+        draw_button(canvas, painter, "continue", text, 1780 - button_width(text, ButtonKind::PRIMARY), 950, ButtonKind::PRIMARY, b);
+    }
+
+    virtual void activate(Canvas& canvas, const QString& id) override{
+        if (!m_input){
+            return;
+        }
+        if (id.startsWith("card:")){
+            const int index = id.mid(5).toInt();
+            if (index >= 0 && index < m_input->video_names().size()){
+                if (index != m_input->video_index()){
+                    m_input->select_video(index, false);
+                }
+                canvas.set_focus_id("continue");
+            }
+        }else if (id == "continue"){
+            const int index = m_input->video_index();
+            if (index >= 0){
+                m_input->keep_choice();
+                global_logger_tagged().log("Setup: the capture card is " + m_input->video_names()[index].toStdString() + ".");
+            }
+            leave();
+            m_next();
+        }else if (id == "later"){
+            leave();
+            m_next();
+        }else if (id == "back"){
+            leave();
+            m_back();
+        }
+    }
+    //  The first click picked the card, the second goes on, as Continue does.
+    virtual void double_activate(Canvas& canvas, const QString& id) override{
+        if (m_input && id == "card:" + QString::number(m_input->video_index())){
+            activate(canvas, "continue");
+        }
+    }
+    virtual void escape_pressed(Canvas& canvas) override{
+        activate(canvas, "back");
+    }
+    virtual void enter_pressed(Canvas& canvas) override{
+        activate(canvas, "continue");
+    }
+    virtual bool key(Canvas& canvas, QKeyEvent& event) override{
+        const int step = event.key() == Qt::Key_Up ? -1 : event.key() == Qt::Key_Down ? +1 : 0;
+        const int count = m_input ? shown_cards(m_input->video_names()) : 0;
+        if (step == 0 || count == 0){
+            return false;
+        }
+        const QString focus = canvas.focus_id();
+        const int current = focus.startsWith("card:") ? focus.mid(5).toInt() + step : m_input->video_index();
+        canvas.set_focus_id("card:" + QString::number(std::clamp(current, 0, count - 1)));
+        return true;
+    }
+
+private:
+    static constexpr double ROW = 78;
+    static int shown_cards(const QStringList& names){
+        return std::min((int)names.size(), 7);
+    }
+
+    void look_at_holders(){
+        m_since_holders = 0;
+        m_holders.clear();
+        for (int c = 0; c < m_input->video_names().size(); c++){
+            m_holders.push_back(m_input->holder_of(c));
+        }
+    }
+
+    void paint_cards(Canvas& canvas, QPainter& painter, const QStringList& names, int picked, double top, double a){
+        if (names.isEmpty()){
+            draw_text(painter, T("No capture card"), 144, top, ui_font(30, 600), white(0.9 * a));
+            const QFont font = ui_font(25, 500);
+            double y = top + 54;
+            for (const QString& text : {
+                T("Windows shows no video input. A card that needs no driver shows as soon as it is plugged in: use a USB 3 port (blue, or USB-C)."),
+                T("These cards need the maker's driver first: %1.").arg(cards_that_need_a_driver()),
+            }){
+                for (const QString& line : wrap_text(font, text, 700)){
+                    draw_text(painter, line, 144, y, font, white(0.74 * a));
+                    y += 33;
+                }
+                y += 14;
+            }
+            return;
+        }
+        for (int c = 0; c < shown_cards(names); c++){
+            const QString id = "card:" + QString::number(c);
+            const QRectF row(140, top + c * (ROW + 10), 720, ROW);
+            if (c == picked){
+                panel(painter, row, 20, with_alpha(ORANGE, 0.20 * a), with_alpha(ORANGE, 0.95 * a), 2.0);
+            }else{
+                panel(painter, row, 20, with_alpha(PANEL, 0.88 * a), white((canvas.hovered(id) ? 0.5 : 0.2) * a), 1.6);
+            }
+            if (canvas.focused(id)){
+                panel(painter, row.adjusted(-5, -5, 5, 5), 24, QColor(), with_alpha(YELLOW, 0.9 * a), 2.2);
+            }
+            double right = row.right() - 20;
+            if (c < (int)m_holders.size() && m_holders[c].held){
+                const QString where = CardClaim::installation_text(m_holders[c]);
+                right -= draw_chip(painter, T("In use: %1").arg(where), right, row.center().y(), ChipKind::RING, a, 20, 36, 14) + 14;
+            }
+            const QFont font = ui_font(28, 600);
+            const QString shown = QFontMetricsF(font).elidedText(names[c], Qt::ElideRight, right - row.left() - 24);
+            draw_text_cy(painter, shown, row.left() + 24, row.center().y() + 1, font, white(a));
+            canvas.add_hit(id, row, true, true);
+        }
+    }
+
+    void paint_picture(Canvas& canvas, QPainter& painter, const QRectF& box, double a){
+        if (m_input){
+            m_input->set_preview_width((int)std::ceil(box.width() * canvas.window_scale() * canvas.devicePixelRatioF()));
+        }
+        const QImage& image = m_input ? m_input->picture() : m_last;
+        QPainterPath outline;
+        outline.addRoundedRect(box, 24, 24);
+        painter.save();
+        painter.setClipPath(outline, Qt::IntersectClip);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(with_alpha(QColor(6, 6, 8), 0.92 * a));
+        painter.drawRect(box);
+        if (!image.isNull()){
+            //  The whole picture, never cut: it is there to be recognized.
+            const double scale = std::min(box.width() / image.width(), box.height() / image.height());
+            const double w = image.width() * scale;
+            const double h = image.height() * scale;
+            const double base = painter.opacity();
+            painter.setOpacity(base * a);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter.drawImage(QRectF(box.center().x() - w / 2.0, box.center().y() - h / 2.0, w, h), image);
+            painter.setOpacity(base);
+        }else{
+            const QString text = !m_input || m_input->video_names().isEmpty() ? T("Connect a capture card.")
+                : m_input->error().isEmpty() ? T("Waiting for the card.") : m_input->error();
+            draw_text_cy(painter, T("No picture"), box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
+            double y = box.center().y() + 24;
+            for (const QString& line : wrap_text(ui_font(21, 500), text, box.width() - 80)){
+                draw_text_cy(painter, line, box.center().x(), y, ui_font(21, 500), white(0.5 * a), Qt::AlignHCenter);
+                y += 28;
+            }
+        }
+        painter.restore();
+        panel(painter, box, 24, QColor(), white(0.26 * a), 1.6);
+
+        //  Under the picture: colour bars, or a card that is open elsewhere.
+        const QString notice = m_input && !image.isNull() ? m_input->card_notice() : QString();
+        double y = box.bottom() + 28;
+        for (const QString& line : notice.isEmpty() ? QStringList() : wrap_text(ui_font(21, 500), notice, box.width() - 20)){
+            draw_text_cy(painter, line, box.left() + 10, y, ui_font(21, 500), with_alpha(WARN_AMBER, a));
+            y += 28;
+        }
+    }
+
+private:
+    std::function<void()> m_back;
+    std::function<void()> m_next;
+    std::unique_ptr<LiveInput> m_input;
+    std::vector<CardClaim::Holder> m_holders;
+    double m_since_holders = 0;
+    //  What stays on the screen once the card is let go of (leave()).
+    QImage m_last;
+    QStringList m_names;
+    int m_index = -1;
 };
 
 
@@ -13839,7 +14197,10 @@ private:
             }
         }
         canvas.setFocus();
-        canvas.end_installation();
+        //  (sys-botbase takes the place of the board only: the picture of the
+        //  Switch still comes from a capture card.)
+        const QString route = m_console == "sysbot" ? m_console : QString();
+        canvas.end_board([&canvas, route]{ canvas.go_net(route); });
     }
 
     //  A panel with numbered lines (the steps, or what to try), as tall as
@@ -15215,6 +15576,16 @@ void Canvas::go_done(const QString& board){
         return std::unique_ptr<Page>(new DonePage(*this, board));
     });
 }
+void Canvas::go_card(std::function<void()> back, std::function<void()> next){
+    queue_page([this, back, next]{
+        return std::unique_ptr<Page>(new CardPage(*this, back, next));
+    });
+}
+bool Canvas::wants_card() const{
+    //  (Opened from the settings while a program is open: its page has the
+    //  card, and a list of its own to choose another.)
+    return m_request.ask_card && console_has_card(console_code()) && !LiveInput::any_borrowed();
+}
 void Canvas::go_done_phone(){
     queue_page([this]{
         return std::unique_ptr<Page>(new DonePage(*this, QString(), true));
@@ -15450,6 +15821,9 @@ void Canvas::finish(){
     }
     if (m_finished){
         return;
+    }
+    if (m_page){
+        m_page->leave();
     }
     m_finished = true;
     m_timer.stop();
@@ -19281,6 +19655,82 @@ int run_setup_test(QApplication& application, const QString& folder){
         fourth.wait(0.2);
         checker.check(fourth.finished() && fourth.result().game.isEmpty() && fourth.result().board == "esp32",
             "without games Start ends the setup");
+    }
+
+    //  ---- the capture card: asked after the board, also when that is skipped
+    {
+        const auto card_request = [](const char* console){
+            SetupRequest r;
+            r.ask_console = true;
+            r.ask_board = true;
+            r.ask_card = true;
+            r.console_code = console;
+            r.games = test_games_with_consoles();
+            return r;
+        };
+        const auto to_card = [](Canvas& c){
+            c.wait(2.5);
+            c.click("continue");
+            c.wait(2.8);
+            c.click("skip");
+            c.wait(2.8);
+        };
+        {
+            const SetupRequest r = card_request("switch");
+            Canvas card(r, true);
+            card.resize(1280, 720);
+            QEventLoop card_loop;
+            card.start(&card_loop);
+            card.show();
+            to_card(card);
+            checker.check(card.page_name() == "card", "the capture card is asked, also when the board is skipped");
+            checker.check(card.page_state() == "cards=2;card=1", "it starts on the card that no other installation has (" + card.page_state() + ")");
+            checker.check(card.has_hit("card:0") && card.has_hit("card:1") && card.has_hit("later") && card.has_hit("back"),
+                "with the cards, Choose later and Back");
+            save(card, folder, "setup-73-capture-card");
+            save_preview(card, folder, "preview-capture-card");
+            card.click("card:0");
+            card.wait(0.5);
+            checker.check(card.page_state() == "cards=2;card=0", "a click picks another card");
+            card.press_key(Qt::Key_Down);
+            card.press_key(Qt::Key_Down);
+            card.press_key(Qt::Key_Return);
+            card.wait(0.5);
+            checker.check(card.page_state() == "cards=2;card=1" && card.focus_id() == "continue", "and so do the arrow keys with Enter");
+            card.click("back");
+            card.wait(2.8);
+            checker.check(card.page_name() == "board", "Back leads to the board");
+            card.click("skip");
+            card.wait(2.8);
+            card.click("continue");
+            card.wait(2.8);
+            checker.check(card.page_name() == "games", "Continue goes on to the games");
+        }
+        {
+            const SetupRequest r = card_request("switch");
+            Canvas steps(r, true);
+            steps.resize(1280, 720);
+            QEventLoop steps_loop;
+            steps.start(&steps_loop);
+            steps.show();
+            steps.wait(2.5);
+            steps.end_board([&steps]{ steps.go_steps("esp32s3"); }, [&steps]{ steps.go_done("esp32s3"); });
+            steps.wait(2.8);
+            checker.check(steps.page_name() == "card", "after the steps of the board comes the capture card");
+            steps.double_click("card:1");
+            steps.wait(2.8);
+            checker.check(steps.page_name() == "done", "and then the end; a double click on a card goes on as Continue does");
+        }
+        {
+            const SetupRequest r = card_request("psremote");
+            Canvas remote(r, true);
+            remote.resize(1280, 720);
+            QEventLoop remote_loop;
+            remote.start(&remote_loop);
+            remote.show();
+            to_card(remote);
+            checker.check(remote.page_name() == "games", "Remote Play has no capture card: it is not asked");
+        }
     }
 
     //  ---- the game choice at the start: a screen of its own, no installation

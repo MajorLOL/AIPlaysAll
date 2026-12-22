@@ -149,6 +149,11 @@ int setup_card_index(
     const QList<QByteArray>& ids, const QByteArray& wanted_id
 );
 
+//  The card that the setup offers first when none was chosen yet for this
+//  installation: the first capture card that no other installation has open
+//  ("in_use", one for each of "names"), else as setup_card_index() does.
+int free_card_index(const QStringList& names, const QList<bool>& in_use);
+
 //  The name and the id of the card chosen on the setup page (of this
 //  installation). The id is empty for a choice from before 10 December 2026.
 QString setup_card_name();
