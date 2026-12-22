@@ -15,6 +15,7 @@
 #include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
+#include "AIPlaysAll_PokemonGoVision.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -56,6 +57,21 @@ std::optional<Spot> find_battle(const std::vector<Spot>& words, int h){
     for (const Spot& spot : words){
         if (spot.word == "BATTLE" && spot.y > BATTLE_FROM * h){
             return spot;
+        }
+    }
+    return std::nullopt;
+}
+
+//  The button of the screen before the fight, seen in the picture instead of read.  On a wide screen (a phone that is unfolded) the round X stands over
+//  the middle of its label: 'B', the X and 'E', which no text reader makes BATTLE of.  The name plate above it says Team GO Rocket, and that is read.
+//  (Not in the Python code: there, and here until 22 December 2026, such a screen was not known and every fight on that phone was given up.)
+std::optional<double> see_battle(const cv::Mat& shot, const std::vector<Spot>& words){
+    if (!find_word(words, "ROCKET").has_value()){
+        return std::nullopt;
+    }
+    for (const Vision::Button& button : Vision::wide_buttons(shot, BATTLE_FROM)){
+        if (button.color == "green" && button.x0 < BATTLE_X && BATTLE_X < button.x1){
+            return (button.y0 + button.y1) / 2;
         }
     }
     return std::nullopt;
@@ -178,6 +194,9 @@ QString rocket_battle(Host& host){
             const Spot battle = *find_battle(ws, h);
             host.log("rocket: BATTLE");
             tap_canvas(host, shot, BATTLE_X * w, battle.y);
+        }else if (const std::optional<double> battle_y = fought ? std::nullopt : see_battle(shot, ws)){
+            host.log("rocket: BATTLE (the green button: the round X is over its label)");
+            tap_canvas(host, shot, BATTLE_X * w, *battle_y * h);
         }else{                                              //  speech bubbles, the rewards, the VS screen
             unknown++;
             if (unknown > UNKNOWN_SCREENS){
