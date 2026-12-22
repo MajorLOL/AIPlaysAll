@@ -51,6 +51,8 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | **A watch page in the browser** for every run | **Done, experimental**: setting *Watch page in the browser* opens `http://127.0.0.1:8770/` with the picture, the log and Stop. Since 5 December 2026 also Open and Start, and a sign-in with a password on `/login`. **Linux and macOS builds** (experimental, built and tested without a screen): [docs/LINUX-MAC.md](../LINUX-MAC.md). | - |
 | **A status page for the phone** | **Done** (issue #13): the agent serves it at `/` and `/status`. | - |
 
-Left out on purpose: automating online battles on the Switch (Pokémon Champions is built around them), because that is unfair to the people on the other side. The one exception is the GO Battle League program of the phone (see [A phone as a console](03b-phone-as-console.md)).
+For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
+
+Left out on purpose: automating online battles on the Switch, because that is unfair to the people on the other side. The one exception is the GO Battle League program of the phone (see [A phone as a console](03b-phone-as-console.md)).
 
 pokebot-gen3 is under the GPL, which Pokémon Automation's license terms do not accept, so only its ideas can be used, not its code.
