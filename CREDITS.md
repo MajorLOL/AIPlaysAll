@@ -43,6 +43,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [vanilla-wiiu/vanilla](https://github.com/vanilla-wiiu/vanilla), GPL-2.0. Only the separate bridge in [WiiU/vanilla-bridge](WiiU/vanilla-bridge) uses it, which is GPL-2.0 for that reason; it is not part of the builds.
 
+- **island-finder**: how the Island Finder for Animal Crossing: New Horizons reads the maps and gets to them
+
+  From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:

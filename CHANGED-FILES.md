@@ -380,6 +380,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Intro.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Intro.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinder.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinder.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderKeyboard.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderMap.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderMap.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeyboardState.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeyboardState.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp`

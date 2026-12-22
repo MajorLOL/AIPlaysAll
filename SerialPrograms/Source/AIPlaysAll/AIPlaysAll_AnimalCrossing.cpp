@@ -13,6 +13,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll_IslandFinder.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -123,6 +124,7 @@ void add_tests_AnimalCrossing(UnitTestDatabase& database){
 
 void add_animal_crossing_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- Animal Crossing ----");
+    list.emplace_back(std::make_unique<AcIslandFinder_Descriptor>());
     list.emplace_back(std::make_unique<AcWishOnStars_Descriptor>());
     list.emplace_back(std::make_unique<AcCraftInBulk_Descriptor>());
 }
