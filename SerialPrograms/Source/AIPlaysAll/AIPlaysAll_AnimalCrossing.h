@@ -6,6 +6,7 @@
  *  The programs of Animal Crossing: New Horizons, in its own tile
  *  (ClaudePlays::GameOnlyList), next to AI Plays and Macro:
  *
+ *    - Island Finder: in files of its own (AIPlaysAll_IslandFinder).
  *    - Wish on stars: on a night with shooting stars, the right stick is held
  *      up (the player looks at the sky) and A is pressed now and then; a
  *      press while a star goes by is a wish, and every wish leaves a star
@@ -16,7 +17,7 @@
  *      A says "Craft it!", the crafting is waited out and B closes what is
  *      said. Only one at a time: the waits are options.
  *
- *  The program does not look at the screen: it presses, as a macro would,
+ *  The last two do not look at the screen: they press, as a macro would,
  *  with the times as options. The catalogue (wchill's ACNHAutoCataloger reads
  *  Nook Shopping with OCR) is not here yet: see docs/roadmap.
  *

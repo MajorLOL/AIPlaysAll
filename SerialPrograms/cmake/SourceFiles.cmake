@@ -1841,6 +1841,13 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp
     Source/AIPlaysAll/AIPlaysAll_Instances.h
+    Source/AIPlaysAll/AIPlaysAll_IslandFinder.cpp
+    Source/AIPlaysAll/AIPlaysAll_IslandFinder.h
+    Source/AIPlaysAll/AIPlaysAll_IslandFinderKeyboard.h
+    Source/AIPlaysAll/AIPlaysAll_IslandFinderMap.cpp
+    Source/AIPlaysAll/AIPlaysAll_IslandFinderMap.h
+    Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.h
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp
     Source/AIPlaysAll/AIPlaysAll_LASeedFinder.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
