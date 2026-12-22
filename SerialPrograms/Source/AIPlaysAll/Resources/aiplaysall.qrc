@@ -39,5 +39,7 @@
         <file>setup/Fredoka-Medium.ttf</file>
         <file>setup/Fredoka-SemiBold.ttf</file>
         <file>setup/Fredoka-Bold.ttf</file>
+        <file alias="firmware/switch-wake-esp32.bin">../../../../SwitchWake/bin/switch-wake-esp32.bin</file>
+        <file alias="firmware/switch-wake-esp32s3.bin">../../../../SwitchWake/bin/switch-wake-esp32s3.bin</file>
     </qresource>
 </RCC>

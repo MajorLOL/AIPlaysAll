@@ -1,0 +1,50 @@
+name: Switch Wake firmware
+
+# Builds the firmware of SwitchWake/ (wakes a sleeping Switch 2) for both
+# boards when it changes, with Espressif's own image. The files are for
+# SwitchWake/bin, which goes into the program: take them from the run after a
+# change of the firmware.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SwitchWake/**'
+      - '.github/workflows/switch-wake.yml'
+  pull_request:
+    paths:
+      - 'SwitchWake/**'
+      - '.github/workflows/switch-wake.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (${{ matrix.chip }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: espressif/idf:v5.4.2
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [esp32, esp32s3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Build
+        shell: bash
+        working-directory: SwitchWake
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py set-target "${{ matrix.chip }}"
+          idf.py build
+          idf.py merge-bin -o "switch-wake-${{ matrix.chip }}.bin"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: switch-wake-${{ matrix.chip }}
+          path: SwitchWake/build/switch-wake-${{ matrix.chip }}.bin

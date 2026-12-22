@@ -424,6 +424,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchWake.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchWake.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Theme.cpp`
@@ -815,3 +817,15 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## Device Aliases per installation (22 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)
+
+## Wake the Switch 2 (22 December 2026)
+
+- A `.github/workflows/switch-wake.yml`
+- A `SwitchWake/README.md`
+- A `SwitchWake/CMakeLists.txt`
+- A `SwitchWake/sdkconfig.defaults`
+- A `SwitchWake/main/CMakeLists.txt`
+- A `SwitchWake/main/switch_wake.c`
+- A `SwitchWake/main/wake_advert.h`
+- A `SwitchWake/bin/switch-wake-esp32.bin`
+- A `SwitchWake/bin/switch-wake-esp32s3.bin`

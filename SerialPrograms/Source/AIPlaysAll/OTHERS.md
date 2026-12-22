@@ -74,6 +74,15 @@ What it does that is worth knowing:
 | bdsp-automation (MIT, Python) | One script: a starter reset for Brilliant Diamond | Every stage has a time limit, and past it the game is closed and started again; a crash of the game is noticed by the HOME menu showing. Advice: take the console offline for long runs, an update prompt derails them. | During a run the AutoStory resets inside the game and does not pass the HOME menu, where such prompts come. Its waits have limits and its failed steps start over from the last save. |
 | AutoTableTurf (GPL, Python) | Splatoon 3's card game: recognises the board, picks the move | Recognition and game flow are tested apart, on stored pictures. Its boxes are in pixels of one resolution and it was tested on one capture card; after a change of the game's screens "all detection box positions must be updated". One of its fixes: a loop without an end got 20 tries. | Boxes here are fractions of the picture. Stored pictures for the AutoStory's own readers: done for the ball mark and the HP bars (`PokemonFRLG_AutoStoryReaders_Tests.cpp`), not yet for the load menu and the naming screen. |
 
+## Waking a sleeping Switch 2
+
+Read for facts and ideas in December 2026; no code was taken. `SwitchWake/` is AIPlaysAll's own.
+
+| Project | What it is | What it shows | Here |
+|---|---|---|---|
+| [switch-bcon](https://github.com/Moi-poke/Switch-bcon) (PolyForm Noncommercial, so ideas only) | A Pico 2 W as a Switch 2 controller | A sleeping Switch 2 wakes from the advertisement of a controller it knows, sent from that controller's address | *Wake the Switch 2*, with a second ESP32 |
+| [switch2-wake-up](https://github.com/tv/switch2-wake-up) (no license, so facts only) | Wakes a Switch 2 with a Bluetooth board | Which bytes of the advertisement ask the console to wake | As above |
+
 ## Pokémon Automation's own FRLG fixes
 
 Pokémon Automation's plan for an FRLG AutoStory of its own ([#1827](https://github.com/PokemonAutomation/Arduino-Source/issues/1827)) has, in `main`, a shared list for choosing where a story starts and ends (#1828) and no story yet. Its FRLG fixes of October and November 2026 are all in the code this fork is built on:
