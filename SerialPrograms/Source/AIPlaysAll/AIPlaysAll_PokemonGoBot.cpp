@@ -216,6 +216,9 @@ QString PhoneBot::shell(const QStringList& args){
     if (!words.isEmpty() && words.front() == "shell"){
         words.pop_front();
     }
+    //  A command comes as one word for each part, or whole as one word (`"input keyevent 123 67 67"`, as gamebot.py gives it to the shell).
+    const QString line = words.join(' ');
+    words = line.split(' ', Qt::SkipEmptyParts);
     QString error;
     if (words.size() == 3 && words[0] == "am" && words[1] == "force-stop"){
         if (words[2] != m_phone.package()){
@@ -229,7 +232,7 @@ QString PhoneBot::shell(const QStringList& args){
     //  `input keyevent <key> [<key> ...]`: each key by its number or as KEYCODE_<name>, one after the other.  (gamebot.py sends keys by number:
     //  `input keyevent 66` for Enter, and the search field of the teams and the shiny look is emptied with `input keyevent 123 67 67 ...` (end,
     //  then 40 x delete).  Build 0.3.0.33 stopped at the first, build 0.3.12.4 at the second with "not a command that the agent can give the
-    //  phone": only one key, by a name the agent knew, got through.)
+    //  phone": only one key, by a name the agent knew, got through.  It still did in build 0.3.18.3: the 41 keys come whole, as one word.)
     if (words.size() >= 3 && words[0] == "input" && words[1] == "keyevent"){
         std::vector<QString> names;
         std::vector<int> codes;
@@ -261,7 +264,6 @@ QString PhoneBot::shell(const QStringList& args){
     }
     //  `input text '<text>'` (the search of the Pokémon storage, the name of a tag; gamebot._type_text()): /v1/text of the agent, which takes
     //  letters, digits, spaces and . , _ @ : / + - & (the & of a search from agent 0.5.5 on).  What it does not take is left out.
-    const QString line = words.join(' ');
     if (line.startsWith("input text ")){
         QString typed = line.mid(11).trimmed();
         if (typed.size() >= 2 && typed.startsWith('\'') && typed.endsWith('\'')){
