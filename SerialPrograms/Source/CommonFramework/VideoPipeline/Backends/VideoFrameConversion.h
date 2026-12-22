@@ -53,7 +53,8 @@ constexpr size_t YUV_CONVERSION_COUNT = 8;
 extern const YuvConversion YUV_CONVERSIONS[YUV_CONVERSION_COUNT];
 
 //  A mapped YUV frame as an ARGB32 picture. Empty for other formats.
-ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& conversion);
+//  ("allow_avx2" off: the test, which compares both ways.)
+ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& conversion, bool allow_avx2 = true);
 //  The same, mapping the frame for it (empty if it cannot be mapped).
 ImageRGB32 yuv_frame_to_image_mapping(QVideoFrame frame, const YuvConversion& conversion);
 

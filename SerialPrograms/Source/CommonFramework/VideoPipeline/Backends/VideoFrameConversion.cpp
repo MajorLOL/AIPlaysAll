@@ -19,11 +19,14 @@
 #endif
 #include <QVideoFrameFormat>
 #include "Common/Cpp/Logging/AbstractLogger.h"
+#include "Common/Cpp/CpuId/CpuId.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "VideoFrameBufferCache.h"
 #include "VideoFrameQt.h"
 #include "VideoFrameConversion.h"
+#include "VideoFrameConversion_x64_AVX2.h"
 
 namespace PokemonAutomation{
 
@@ -79,21 +82,6 @@ inline ChromaTap chroma_tap(int pixel, int samples, bool subsampled, bool biline
     }
     return {k, std::min(k + 1, samples - 1), 3, 1};
 }
-
-//  Y(row, column), and the color samples: U and V of a sample row, as
-//  pointers with a step.
-struct YuvLayout{
-    const uchar* y = nullptr;
-    int y_stride = 0;
-    int y_step = 1;
-    const uchar* u = nullptr;
-    const uchar* v = nullptr;
-    int uv_stride = 0;
-    int uv_step = 1;
-    int uv_width = 0;
-    int uv_height = 0;
-    bool vertical_subsampled = true;
-};
 
 bool yuv_layout(const QVideoFrame& frame, YuvLayout& layout){
     const int width = frame.width();
@@ -265,13 +253,31 @@ void chroma_row(const int* line, int samples, int16_t* out, int width, bool bili
 
 
 
-ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& conversion){
+ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& conversion, bool allow_avx2){
     YuvLayout layout;
     if (!yuv_layout(mapped, layout)){
         return ImageRGB32();
     }
     const int width = mapped.width();
     const int height = mapped.height();
+
+    //  The memory of a picture that is gone, used again (as Pokemon
+    //  Automation's own conversion does, YUVFrameConversion.cpp): 8 MB of new
+    //  memory for every picture is 2,000 pages that Windows has to clear and
+    //  hand out, each time.
+    ImageRGB32 image = VideoFrameBufferCache::instance().make(Resolution((size_t)width, (size_t)height));
+
+#ifdef PA_AutoDispatch_x64_13_Haswell
+    if (conversion.bilinear && allow_avx2 && (size_t)width >= YUV_AVX2_MIN_WIDTH && CPU_CAPABILITY_CURRENT.OK_13_Haswell){
+        yuv_to_rgb32_bilinear_x64_AVX2(
+            layout, conversion, (size_t)width, (size_t)height,
+            image.data(), image.bytes_per_row()
+        );
+        return image;
+    }
+#else
+    (void)allow_avx2;
+#endif
 
     //  The color samples of the row, mixed from the two sample rows (times
     //  4), and the Y, U and V of each pixel of the row. (8 more: the SSE2
@@ -282,7 +288,6 @@ ImageRGB32 yuv_frame_to_image(const QVideoFrame& mapped, const YuvConversion& co
     std::vector<int16_t> u_px((size_t)width + 8);
     std::vector<int16_t> v_px((size_t)width + 8);
 
-    ImageRGB32 image((size_t)width, (size_t)height);
     ChromaTap last{-1, -1, 0, 0};
     for (int row = 0; row < height; row++){
         const ChromaTap rows = chroma_tap(row, layout.uv_height, layout.vertical_subsampled, conversion.bilinear);
