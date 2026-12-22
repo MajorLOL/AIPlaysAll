@@ -49,7 +49,8 @@ AIPlaysAll looked things up here, or checks its answers against them:
 
 | **Source** | **What for** |
 | --- | --- |
-| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them |
+| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands |
+| [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |

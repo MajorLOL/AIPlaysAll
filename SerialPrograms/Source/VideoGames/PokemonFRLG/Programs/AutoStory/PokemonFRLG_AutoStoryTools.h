@@ -148,6 +148,12 @@ struct StoryRuntime{
     //  or a last move taken as made), 0 not known to be off.
     DpadPosition last_run_direction = DPAD_NONE;
     int last_run_off = 0;
+    //  Where the run being walked ends by the map data (see AutoStoryPlace):
+    //  the tile counted from the top left corner of the leg's first map. Not
+    //  known (an empty name) after a run whose tiles are not counted.
+    std::string run_end_map;
+    int run_end_x = 0;
+    int run_end_y = 0;
 
     //  The team for the Elite Four (party slot order), by starter. Copied
     //  into "battle.team" for the battles the whole team fights.

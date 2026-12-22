@@ -27,6 +27,7 @@ class Renderer{
 public:
     explicit Renderer(const Decomp& decomp);
     Image render_map(const MapData& m, int scale = 2);
+    const Image& metatile_image(const Layout& layout, int metatile);
 
 private:
     struct Gfx{
@@ -40,7 +41,6 @@ private:
     };
     std::string gfx_folder(const std::string& symbol);
     const Gfx& gfx(const std::string& symbol);
-    const Image& metatile_image(const Layout& layout, int metatile);
 
     const Decomp& d;
     std::map<std::string, std::unique_ptr<Gfx>> m_gfx;
@@ -55,6 +55,11 @@ private:
 LegImages render_images(
     const Decomp& decomp, const std::vector<VariantStory>& results, const std::string& out_dir
 );
+
+//  frlg_storygen gen-maps: PokemonFRLG_AutoStoryMapsData.h, how bright each
+//  quarter of each tile of each map is (AutoStoryPlace looks with it where the
+//  player stands). "summary": a line for the console.
+std::string maps_header(const std::string& decomp_root, std::string& summary);
 
 //  start_positions.py: frlg_storygen start-positions <story.json> <pokefirered> <guide_dir>
 //  [CHARMANDER] [--images-url URL]

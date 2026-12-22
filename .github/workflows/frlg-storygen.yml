@@ -19,6 +19,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
@@ -29,6 +30,7 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDex.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
@@ -116,6 +118,14 @@ jobs:
           "$exe" gen-collection --decomp pokefirered --out collection.h --md availability.md
           cmp collection.h \
               SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h
+
+      - name: How bright the maps are
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" gen-maps --decomp pokefirered --out maps.h
+          cmp maps.h SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h
 
       - name: Emerald
         shell: bash

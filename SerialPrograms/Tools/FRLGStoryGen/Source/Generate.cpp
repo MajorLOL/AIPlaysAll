@@ -126,6 +126,8 @@ bool is_lower(char c){ return c >= 'a' && c <= 'z'; }
 bool is_upper(char c){ return c >= 'A' && c <= 'Z'; }
 bool is_digit(char c){ return c >= '0' && c <= '9'; }
 
+}
+
 //  VermilionCity_PokemonCenter_1F -> Vermilion City Pokemon Center 1F.
 std::string readable_map_name(const std::string& name){
     std::vector<std::string> words;
@@ -158,6 +160,8 @@ std::string readable_map_name(const std::string& name){
     }
     return out;
 }
+
+namespace{
 
 int64_t int_of(const Json& st, const char* key, int64_t fallback){
     const Json* v = st.get(key);
