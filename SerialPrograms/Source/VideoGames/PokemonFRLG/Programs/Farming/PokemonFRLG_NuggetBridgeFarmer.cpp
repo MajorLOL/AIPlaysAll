@@ -251,7 +251,7 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
             );
         }
 
-        env.console.log("Loosing battle...");
+        env.console.log("Losing battle...");
         wait_start = current_time();
         while (true){
             BlackScreenWatcher battle_lost(COLOR_RED);

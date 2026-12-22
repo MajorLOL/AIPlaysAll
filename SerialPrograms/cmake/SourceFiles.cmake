@@ -469,8 +469,6 @@ file(GLOB LIBRARY_SOURCES
     ../Common/Cpp/Options/RandomCodeOption.h
     ../Common/Cpp/Options/TextEditOption.cpp
     ../Common/Cpp/Options/TextEditOption.h
-    ../Common/Cpp/Options/TimeExpressionOption.cpp
-    ../Common/Cpp/Options/TimeExpressionOption.h
     ../Common/Cpp/PixelRGB32.h
     ../Common/Cpp/PrintDebuggers.h
     ../Common/Cpp/Rectangle.h
@@ -569,8 +567,6 @@ file(GLOB LIBRARY_SOURCES
     ../Common/Qt/Options/TextEditWidget.h
     ../Common/Qt/Options/TimeDurationWidget.cpp
     ../Common/Qt/Options/TimeDurationWidget.h
-    ../Common/Qt/Options/TimeExpressionWidget.cpp
-    ../Common/Qt/Options/TimeExpressionWidget.h
     ../Common/Qt/QtThreadPool.cpp
     ../Common/Qt/QtThreadPool.h
     ../Common/Qt/QtThreadPool_Tests.cpp
@@ -817,8 +813,6 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.5.h
     Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.cpp
     Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6.h
-    Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickView.cpp
-    Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickView.h
     Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.cpp
     Source/CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h
     Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h
@@ -1052,7 +1046,6 @@ file(GLOB LIBRARY_SOURCES
     Source/Controllers/NullControllerWidget.h
     Source/Controllers/PABotBase2/SerialPABotBase2_SelectorWidget.cpp
     Source/Controllers/PABotBase2/SerialPABotBase2_SelectorWidget.h
-    Source/Controllers/PABotBase2/SerialPABotBase_StatusThread.h
     Source/Controllers/SerialPort/SerialPortPollerQt.cpp
     Source/Controllers/SerialPort/SerialPortPollerQt.h
     Source/Integrations/DiscordIntegrationSettings.cpp
@@ -1236,7 +1229,6 @@ file(GLOB LIBRARY_SOURCES
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x16_x64_AVX2.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x32_x64_AVX512.h
-    Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x4_Default.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x64_x64_AVX512.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x8_arm64_NEON.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Arch_64x8_x64_SSE42.h
@@ -1258,7 +1250,6 @@ file(GLOB LIBRARY_SOURCES
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrixTile_64x8_x64_SSE42.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrixTile_64xH_Default.h
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrixTile_Debugging.h
-    Source/Kernels/BinaryMatrix/Kernels_PackedBinaryMatrix.h
     Source/Kernels/BinaryMatrix/Kernels_PackedBinaryMatrixCore.h
     Source/Kernels/BinaryMatrix/Kernels_PackedBinaryMatrixCore.tpp
     Source/Kernels/BinaryMatrix/Kernels_SparseBinaryMatrixCore.h
@@ -2123,8 +2114,6 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Options/PokemonBDSP_LearnMove.h
     Source/PokemonBDSP/Options/PokemonBDSP_ShortcutDirection.cpp
     Source/PokemonBDSP/Options/PokemonBDSP_ShortcutDirection.h
-    Source/PokemonBDSP/Panels_PokemonBDSP.cpp
-    Source/PokemonBDSP/Panels_PokemonBDSP.h
     Source/PokemonBDSP/PokemonBDSP_Panels.cpp
     Source/PokemonBDSP/PokemonBDSP_Panels.h
     Source/PokemonBDSP/PokemonBDSP_Settings.cpp
@@ -2680,8 +2669,6 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLA/Options/PokemonLA_TravelLocation.h
     Source/VideoGames/PokemonLA/Options/QtWidgets/PokemonLA_CustomPathTableWidget.cpp
     Source/VideoGames/PokemonLA/Options/QtWidgets/PokemonLA_CustomPathTableWidget.h
-    Source/VideoGames/PokemonLA/Panels_PokemonLA.cpp
-    Source/VideoGames/PokemonLA/Panels_PokemonLA.h
     Source/VideoGames/PokemonLA/PokemonLA_Locations.cpp
     Source/VideoGames/PokemonLA/PokemonLA_Locations.h
     Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp
@@ -2910,8 +2897,6 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_HyperspaceNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_HyperspaceNavigation.h
-    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MegaShardFarmer.cpp
-    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MegaShardFarmer.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PostKillCatcher.cpp
