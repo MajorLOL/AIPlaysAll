@@ -26,6 +26,7 @@
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocalSocket>
@@ -1971,9 +1972,70 @@ void start(){
 
 namespace{
 
+//  A row of the table of webhooks, and what Discord answered to its test.
+struct WebhookRow{
+    size_t row = 0;             //  as the table counts: from 1
+    std::string label;
+    std::string tags;
+    std::string channel;        //  the ID of the channel it posted in
+    std::string webhook;        //  the name of the webhook in Discord
+};
+
+std::string webhook_row_name(const WebhookRow& row){
+    return std::to_string(row.row) + " (" + (row.label.empty() ? std::string("no description") : row.label) + ")";
+}
+
+//  The test message: which row sent it, so a row with the address of another
+//  channel shows at once.
+JsonObject webhook_test_embed(const WebhookRow& row){
+    return make_embed(
+        "Test from AIPlaysAll", COLOR_TEST,
+        {
+            {"Row in the table:", webhook_row_name(row)},
+            {"Tags:", row.tags.empty() ? std::string("none") : row.tags},
+            {"Message:", "This channel gets AIPlaysAll's messages with these tags. Not the channel you meant? "
+                "Then this row has the webhook URL of another channel."},
+        }
+    );
+}
+
+//  Discord's answer to a message sent with wait=true: the message, with the
+//  channel and the webhook's name as its author.
+void read_webhook_answer(WebhookRow& row, const QByteArray& answer){
+    const QJsonObject message = QJsonDocument::fromJson(answer).object();
+    row.channel = message.value("channel_id").toString().toStdString();
+    row.webhook = message.value("author").toObject().value("username").toString().toStdString();
+}
+
+//  The rows that post in the same channel, each group as "1 (a) + 4 (b)".
+std::vector<std::string> rows_with_one_channel(const std::vector<WebhookRow>& rows){
+    std::map<std::string, std::vector<WebhookRow>> channels;
+    for (const WebhookRow& row : rows){
+        if (!row.channel.empty()){
+            channels[row.channel].push_back(row);
+        }
+    }
+    std::vector<std::string> out;
+    for (auto& channel : channels){
+        std::vector<WebhookRow>& group = channel.second;
+        if (group.size() < 2){
+            continue;
+        }
+        //  The answers come in any order.
+        std::sort(group.begin(), group.end(), [](const WebhookRow& a, const WebhookRow& b){ return a.row < b.row; });
+        std::string text;
+        for (const WebhookRow& row : group){
+            text += (text.empty() ? "" : " + ") + webhook_row_name(row);
+        }
+        out.push_back(std::move(text));
+    }
+    return out;
+}
+
 class WebhookTest : public QObject{
 public:
-    explicit WebhookTest(std::function<void(bool ok)> done)
+    //  "same_channel": the rows that post in one channel (empty: none do).
+    explicit WebhookTest(std::function<void(bool ok, const std::string& same_channel)> done)
         : QObject(QCoreApplication::instance())
         , m_network(new QNetworkAccessManager(this))
         , m_done(std::move(done))
@@ -1987,12 +2049,9 @@ public:
             finish(false);
             return;
         }
-        JsonArray embeds;
-        embeds.push_back(make_embed(
-            "Test from AIPlaysAll", COLOR_TEST,
-            {{"Message:", "This channel gets AIPlaysAll's messages with its tags."}}
-        ));
+        size_t index = 0;
         for (const auto& url : settings.webhooks.urls.copy_snapshot()){
+            index++;
             if (!url->enabled){
                 continue;
             }
@@ -2018,16 +2077,28 @@ public:
             QNetworkRequest request(target);
             request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
             request.setTransferTimeout(15000);
+            WebhookRow row;
+            row.row = index;
+            row.label = (std::string)url->label;
+            row.tags = (std::string)url->tags_text;
+            JsonArray embeds;
+            embeds.push_back(webhook_test_embed(row));
             JsonObject body;
-            body["embeds"] = embeds.clone();
+            body["embeds"] = std::move(embeds);
             QNetworkReply* reply = m_network->post(request, QByteArray::fromStdString(body.dump()));
             m_waiting++;
-            const std::string tags = (std::string)url->tags_text;
-            connect(reply, &QNetworkReply::finished, this, [this, reply, name, tags]{
+            connect(reply, &QNetworkReply::finished, this, [this, reply, name, row]{
                 reply->deleteLater();
                 const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                 if (status == 200 || status == 204){
-                    note(name + ": Discord took the message. Tags: " + (tags.empty() ? std::string("none") : tags) + ".");
+                    WebhookRow answered = row;
+                    read_webhook_answer(answered, reply->readAll());
+                    note(
+                        name + ": Discord took the message" +
+                        (answered.webhook.empty() ? std::string() : ", posted by the webhook \"" + answered.webhook + "\"") +
+                        ". Tags: " + (row.tags.empty() ? std::string("none") : row.tags) + "."
+                    );
+                    m_answered.push_back(std::move(answered));
                 }else if (status == 401 || status == 404){
                     note(name + ": Discord does not know this webhook (HTTP " + std::to_string(status) + "): it was deleted, or the address is not whole.", true);
                     m_failed = true;
@@ -2053,8 +2124,13 @@ public:
 
 private:
     void finish(bool ok){
+        std::string same_channel;
+        for (const std::string& rows : rows_with_one_channel(m_answered)){
+            note("These rows post in the same channel: " + rows + ".", true);
+            same_channel += (same_channel.empty() ? "" : "; ") + rows;
+        }
         if (m_done){
-            m_done(ok);
+            m_done(ok, same_channel);
             m_done = nullptr;
         }
         deleteLater();
@@ -2062,7 +2138,8 @@ private:
 
 private:
     QNetworkAccessManager* m_network;
-    std::function<void(bool ok)> m_done;
+    std::function<void(bool ok, const std::string& same_channel)> m_done;
+    std::vector<WebhookRow> m_answered;
     int m_waiting = 0;
     bool m_failed = false;
 };
@@ -2225,14 +2302,19 @@ QWidget* channels_page(QWidget* parent){
             verdict_ptr->setText(tr_ui("Sending..."));
             verdict_ptr->setVisible(true);
         }
-        (new WebhookTest([test_ptr, verdict_ptr](bool ok){
+        (new WebhookTest([test_ptr, verdict_ptr](bool ok, const std::string& same_channel){
             if (test_ptr){
                 test_ptr->setEnabled(true);
             }
             if (verdict_ptr){
-                verdict_ptr->setText(ok
+                QString text = ok
                     ? tr_ui("Discord took the message on every webhook: look in your channels.")
-                    : tr_ui("Not every webhook took it: the tab Debug says which, and why."));
+                    : tr_ui("Not every webhook took it: the tab Debug says which, and why.");
+                if (!same_channel.empty()){
+                    text += "\n" + tr_ui("These rows post in the same channel: %1. Not meant? Copy the webhook URL of the right channel again.")
+                        .arg(QString::fromStdString(same_channel));
+                }
+                verdict_ptr->setText(text);
             }
         }))->start();
     });
@@ -2905,6 +2987,35 @@ int run_discord_self_check(QString& log){
         const std::string text = embed.dump();
         check(text.find("Powered By:") != std::string::npos && text.find("\"Stream live\"") != std::string::npos,
             "the title and Powered By are in the message");
+    }
+
+    //  The test of the webhooks: which row sent it, and rows with one channel.
+    {
+        WebhookRow stream;
+        stream.row = 1;
+        stream.label = "#stream";
+        stream.tags = "Stream, AIPlays";
+        const std::string text = webhook_test_embed(stream).dump();
+        check(text.find("1 (#stream)") != std::string::npos && text.find("Stream, AIPlays") != std::string::npos,
+            "the test of a webhook says its row and its tags");
+        read_webhook_answer(stream, "{\"channel_id\":\"111\",\"author\":{\"username\":\"Releases\"}}");
+        check(stream.channel == "111" && stream.webhook == "Releases",
+            "the answer to the test: the channel and the webhook's name");
+        WebhookRow updates;
+        updates.row = 4;
+        updates.channel = "111";
+        WebhookRow shiny;
+        shiny.row = 3;
+        shiny.channel = "333";
+        WebhookRow unknown;
+        unknown.row = 5;
+        read_webhook_answer(unknown, "not JSON");
+        WebhookRow unknown2 = unknown;
+        unknown2.row = 6;
+        const std::vector<std::string> same = rows_with_one_channel({updates, shiny, unknown, stream, unknown2});
+        check(same.size() == 1 && same[0] == "1 (#stream) + 4 (no description)",
+            "two rows with one channel are named, in the order of the table; an unknown channel is not");
+        check(rows_with_one_channel({stream, shiny}).empty(), "each row its own channel: nothing to say");
     }
     return failed;
 }

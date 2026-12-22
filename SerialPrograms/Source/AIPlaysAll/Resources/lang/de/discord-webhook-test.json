@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: the test of the Discord webhooks says which rows post in the same channel.",
+ "These rows post in the same channel: %1. Not meant? Copy the webhook URL of the right channel again.": "Diese Zeilen posten im selben Kanal: %1. Nicht beabsichtigt? Kopiere die Webhook-URL des richtigen Kanals erneut."
+}

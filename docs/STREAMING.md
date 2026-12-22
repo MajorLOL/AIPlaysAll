@@ -129,7 +129,7 @@ A text for the panel under the stream (Twitch: *Edit panels*), to copy:
 
 The **Discord logo** in the top bar, beside Twitch, opens a panel with three tabs:
 
-- **Channels**: a table of webhooks, one row per Discord channel, with the steps to make a webhook. Each row has its tags (a list with commas, such as `Programs, Story`); a message goes to every row that is on and shares one of its tags. **Send a test message** posts to every webhook that is on.
+- **Channels**: a table of webhooks, one row per Discord channel, with the steps to make a webhook. Each row has its tags (a list with commas, such as `Programs, Story`); a message goes to every row that is on and shares one of its tags. **Send a test message** posts to every webhook that is on. The message says which row sent it and that row's tags, and the panel warns when two rows post in the same channel.
 - **Status**: what you play, shown under your name in Discord (Rich Presence): the program by its own name, how it goes and the stream, with a button to Twitch while you are live. A story program shows its chapter, step, badges and resets; a stopped one keeps showing where it stopped. With two installations at once, one status shows both programs. Off until you switch it on; it needs the Discord app on the same computer. Tried with a real Discord on 11 December 2026.
 - **Debug**: what was sent, and what Discord answered.
 
