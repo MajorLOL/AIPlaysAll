@@ -102,6 +102,7 @@ PrizeCornerReset::PrizeCornerReset()
     PA_ADD_OPTION(NUM_REDEEM);
     PA_ADD_OPTION(WARNING);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -209,6 +210,9 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
 
     bool shiny_found = false;
 
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "FRLG-PrizeCornerReset", RESET_PICTURES);
+
     while (!shiny_found){
         for (uint16_t i = 0; i < NUM_REDEEM; i++){
             env.log("Obtaining prize.");
@@ -220,6 +224,7 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
         env.log("Checking prizes.");
         for (uint16_t i = 0; i < NUM_REDEEM; i++){
             VideoSnapshot screen = env.console.video().snapshot();
+            pictures.add(screen);
 
             ShinySymbolDetector shiny_checker(COLOR_YELLOW);
             bool check = shiny_checker.read(env.console.logger(), screen);

@@ -37,6 +37,7 @@
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
 #include "AIPlaysAll/AIPlaysAll_IslandFinder.h"
@@ -151,6 +152,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
+    AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);
     AIPlaysAll::add_tests_IslandFinder(ret);

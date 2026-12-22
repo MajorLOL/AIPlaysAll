@@ -87,6 +87,7 @@ GiftReset::GiftReset()
 {
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -454,6 +455,9 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     bool shiny_starter = false;
 
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "FRLG-GiftReset", RESET_PICTURES);
+
     while (!shiny_starter){
         if (TARGET != Target::lapras && TARGET != Target::fossils){
             obtain_pokemon(env, context);
@@ -463,6 +467,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         stats.errors += open_summary(env, context);
 
         VideoSnapshot screen = env.console.video().snapshot();
+        pictures.add(screen);
 
         ShinySymbolDetector shiny_checker(COLOR_YELLOW);
         shiny_starter = shiny_checker.read(env.console.logger(), screen);

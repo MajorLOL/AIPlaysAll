@@ -81,6 +81,7 @@ LegendaryReset::LegendaryReset()
     })
 {
     PA_ADD_OPTION(TARGET);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -168,6 +169,9 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, CancellableSco
 
     size_t consecutive_failures = 0;
 
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "LGPE-LegendaryReset", RESET_PICTURES);
+
     while (true){
         env.update_stats();
 
@@ -181,6 +185,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, CancellableSco
 
         try{
             bool encounter_battle = run_encounter(env, context);
+            pictures.add(env.console.video().snapshot());
             if (encounter_battle){
                 stats.shinies++;
                 env.update_stats();

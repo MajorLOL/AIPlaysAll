@@ -83,6 +83,7 @@ StarterReset::StarterReset()
     })
 {
     PA_ADD_OPTION(TARGET);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -105,6 +106,9 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     * 
     * WARNING: Timings in Emerald for the battle menu are slightly different. This won't work with Emerald at all.
     */
+
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "RSE-StarterReset", RESET_PICTURES);
 
     bool shiny_starter = false;
     while (!shiny_starter){
@@ -182,6 +186,7 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
         context.wait_for_all_requests();
 
         VideoSnapshot screen = env.console.video().snapshot();
+        pictures.add(screen);
         ShinyNumberDetector shiny_checker(COLOR_YELLOW);
         shiny_starter = shiny_checker.read(env.console.logger(), screen);
 

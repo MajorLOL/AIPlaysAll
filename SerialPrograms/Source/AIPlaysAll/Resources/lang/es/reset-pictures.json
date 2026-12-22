@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: una imagen de cada reinicio de una caza de shiny.",
+ "@quality": "machine translation",
+ "<b>Picture of Every Reset:</b><br>How many pictures to keep, one of each look for a shiny, to check afterwards that none was missed. The oldest go first; 0 keeps none. They are in Screenshots/ResetPictures, with a page (index.html) that shows them all.": "<b>Imagen de cada reinicio:</b><br>Cuántas imágenes guardar, una por cada vez que se busca un shiny, para comprobar después que no se ha pasado ninguno por alto. Las más antiguas se borran primero; 0 no guarda ninguna. Están en Screenshots/ResetPictures, con una página (index.html) que las muestra todas."
+}

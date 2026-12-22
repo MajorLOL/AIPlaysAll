@@ -83,6 +83,7 @@ GiftReset::GiftReset()
 {
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -388,6 +389,9 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     bool shiny_found = false;
 
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "RSE-GiftReset", RESET_PICTURES);
+
     while (!shiny_found){
         if (TARGET != Target::fossils && TARGET != Target::castform){
             obtain_pokemon(env, context);
@@ -397,6 +401,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         stats.errors += open_summary(env, context);
 
         VideoSnapshot screen = env.console.video().snapshot();
+        pictures.add(screen);
 
         ShinyNumberDetector shiny_checker(COLOR_YELLOW);
         shiny_found = shiny_checker.read(env.console.logger(), screen);

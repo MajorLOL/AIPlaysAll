@@ -78,6 +78,7 @@ LegendaryReset::LegendaryReset()
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -86,6 +87,9 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
     LegendaryReset_Descriptor::Stats& stats = env.current_stats<LegendaryReset_Descriptor::Stats>();
 
     home_black_border_check(env.console, context);
+
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "RSE-LegendaryReset", RESET_PICTURES);
 
     while (true){
         //Mash B until black screen detected but not over (entered battle)
@@ -132,6 +136,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
         }
 
         bool legendary_shiny = handle_encounter(env.console, context, false);
+        pictures.add(env.console.video().snapshot());
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();

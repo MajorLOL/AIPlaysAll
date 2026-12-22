@@ -76,6 +76,7 @@ AlolanTrade::AlolanTrade()
     })
 {
     PA_ADD_OPTION(NUM_TRADES);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -166,6 +167,9 @@ void AlolanTrade::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     */
 
     bool shiny_found = false;
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "LGPE-AlolanTrade", RESET_PICTURES);
+
     while (!shiny_found){
         //Run trades
         for (uint32_t i = 0; i < NUM_TRADES; i++){
@@ -230,6 +234,7 @@ void AlolanTrade::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         env.log_info("Checking received Pokemon.");
         for (uint32_t i = 0; i < NUM_TRADES; i++){
             VideoSnapshot screen = env.console.video().snapshot();
+            pictures.add(screen);
             ShinySymbolDetector shiny_checker(COLOR_YELLOW);
             bool check = shiny_checker.read(env.console.logger(), screen);
 

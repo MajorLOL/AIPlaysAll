@@ -8,7 +8,8 @@
  *  itself keeps grows with every run: the pictures of the Pokemon GO sight
  *  diary (PokemonGo/sight/<day>/, 200-500 MB a day, stopped at 1 GB), the
  *  pictures of the GO bot, the error pictures and error reports (a video of
- *  17 MB each), the pictures of failed AutoStory steps, crash reports, test
+ *  17 MB each), the pictures of failed AutoStory steps, the pictures of every
+ *  reset of a shiny hunt (AIPlaysAll_ResetPictures.h), crash reports, test
  *  log zips and the logs that were rotated at 50 MB.
  *
  *  At every start (a few minutes after, in the background) and then once a

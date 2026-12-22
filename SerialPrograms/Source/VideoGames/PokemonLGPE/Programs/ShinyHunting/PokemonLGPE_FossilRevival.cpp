@@ -88,6 +88,7 @@ FossilRevival::FossilRevival()
 {
     PA_ADD_OPTION(SLOT);
     PA_ADD_OPTION(NUM_REVIVALS);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -185,6 +186,9 @@ void FossilRevival::program(SingleSwitchProgramEnvironment& env, CancellableScop
     */
 
     bool shiny_found = false;
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "LGPE-FossilRevival", RESET_PICTURES);
+
     while (!shiny_found){
         //Run revives
         for (uint32_t i = 0; i < NUM_REVIVALS; i++){
@@ -238,6 +242,7 @@ void FossilRevival::program(SingleSwitchProgramEnvironment& env, CancellableScop
         env.log_info("Checking received Pokemon.");
         for (uint32_t i = 0; i < NUM_REVIVALS; i++){
             VideoSnapshot screen = env.console.video().snapshot();
+            pictures.add(screen);
             ShinySymbolDetector shiny_checker(COLOR_YELLOW);
             bool check = shiny_checker.read(env.console.logger(), screen);
 

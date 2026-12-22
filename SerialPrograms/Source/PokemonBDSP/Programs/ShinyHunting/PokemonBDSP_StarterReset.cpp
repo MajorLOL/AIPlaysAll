@@ -8,6 +8,7 @@
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/VisualDetectors/ImageMatchDetector.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
@@ -96,6 +97,7 @@ StarterReset::StarterReset()
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(USE_SOUND_DETECTION);
     PA_ADD_OPTION(VIDEO_ON_SHINY);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -111,6 +113,9 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
     //  Connect the controller.
     require_player(env.console, context, BUTTON_B);
+
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "BDSP-StarterReset", RESET_PICTURES);
 
     size_t consecutive_failures = 0;
 
@@ -210,6 +215,7 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
             std::chrono::seconds(30),
             USE_SOUND_DETECTION
         );
+        pictures.add(env.console.video().snapshot());
 
 //        if (result_wild.shiny_type == ShinyType::UNKNOWN || result_own.shiny_type == ShinyType::UNKNOWN){
         if (result_own.shiny_type == ShinyType::UNKNOWN){

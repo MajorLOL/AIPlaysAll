@@ -16,6 +16,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
+#include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -52,6 +53,7 @@ private:
     PokemonLA::ShinyRequiresAudioText SHINY_REQUIRES_AUDIO;
     BooleanCheckBoxOption TAKE_VIDEO;
 
+    AIPlaysAll::ResetPicturesOption RESET_PICTURES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_SHINY;

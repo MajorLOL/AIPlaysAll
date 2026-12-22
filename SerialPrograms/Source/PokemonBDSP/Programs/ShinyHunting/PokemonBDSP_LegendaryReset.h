@@ -13,6 +13,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_EncounterBotOptions.h"
 #include "PokemonBDSP/Options/PokemonBDSP_EncounterBotCommon.h"
+#include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -41,6 +42,7 @@ private:
     Pokemon::EncounterBotLanguage LANGUAGE;
 
     BooleanCheckBoxOption WALK_UP;
+    AIPlaysAll::ResetPicturesOption RESET_PICTURES;
 
     EncounterBotCommonOptions ENCOUNTER_BOT_OPTIONS;
 
