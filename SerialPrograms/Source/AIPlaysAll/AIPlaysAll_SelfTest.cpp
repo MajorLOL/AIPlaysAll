@@ -1685,6 +1685,77 @@ int check_missing_audio_devices(Logger& logger){
 
 
 
+//  The table "Device Aliases" shows the devices of this installation. The rows
+//  of the others are hidden, and nothing of them is lost.
+int check_device_aliases(Logger& logger){
+    int failed = 0;
+    auto check = [&](bool ok, const char* what){
+        if (!ok){
+            failed++;
+            logger.log(std::string("Device alias test: failed: ") + what + ".", COLOR_RED);
+        }
+    };
+    using Table = DeviceDropdownAliases;
+    const auto SERIAL = DeviceAliasType::SERIAL;
+    const auto VIDEO = DeviceAliasType::VIDEO;
+    auto set_alias = [](Table& table, const std::string& id, const std::string& alias){
+        table.run_on_all_rows([&](DeviceAliasRow& row){
+            if (std::string(row.device_id) != id){
+                return false;
+            }
+            row.alias.set(alias);
+            return true;
+        });
+    };
+
+    Table table;
+    table.add_device(SERIAL, "COM4", "CH343");
+    table.add_device(SERIAL, "COM8", "ESP32-S3");
+    table.add_device(VIDEO, "card", "USB3 Video");
+    set_alias(table, "COM4", "Switch board");
+
+    table.show_only({Table::device_key(SERIAL, "com8")});
+    check(table.current_rows() == 1, "only the installation's own board is shown");
+    check(table.lookup(SERIAL, "COM4") == std::optional<std::string>("Switch board"), "a hidden device keeps its alias");
+    check(table.known_name(VIDEO, "card") == std::optional<std::string>("USB3 Video"), "a hidden device keeps its name");
+    table.add_device(SERIAL, "COM4", "CH343 again");
+    check(table.current_rows() == 1, "a hidden device that is connected gets no second row");
+
+    //  Saved and loaded, as at the next start.
+    const JsonValue saved = table.to_json();
+    check(saved.to_array() != nullptr && saved.to_array()->size() == 3, "the hidden rows are saved");
+    Table again;
+    again.load_json(saved);
+    check(again.lookup(SERIAL, "COM4") == std::optional<std::string>("Switch board"), "the alias is there after a restart");
+
+    again.show_only({});
+    check(again.current_rows() == 0, "an installation with a phone shows none");
+    again.load_json(saved);
+    check(again.current_rows() == 0, "a table that is loaded shows no others either");
+    again.restore_defaults();
+    check(again.lookup(SERIAL, "COM4").has_value(), "clearing the table leaves the hidden rows");
+
+    again.show_only({Table::device_key(SERIAL, "COM4")});
+    check(
+        again.current_rows() == 1 && again.lookup(SERIAL, "COM4") == std::optional<std::string>("Switch board"),
+        "a device that is used here again comes back with its alias"
+    );
+    set_alias(again, "COM4", "");
+    again.show_only({});
+    check(!again.lookup(SERIAL, "COM4"), "an alias that was taken away stays away");
+    check(again.to_json().to_array()->size() == 3, "no device is saved twice");
+
+    logger.log(
+        failed == 0
+            ? std::string("Device alias test: the table shows the devices of this installation and keeps the rest.")
+            : "Device alias test: " + std::to_string(failed) + " checks failed.",
+        failed == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return failed;
+}
+
+
+
 //  The parts of the assistant that need no connection: reading the API's
 //  stream, the prices, line ends, and the file with the keys (on Windows:
 //  that it really is encrypted, and comes back).
@@ -8240,6 +8311,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_settings_file(window, logger);
         failed += check_older_audio_settings(logger);
         failed += check_missing_audio_devices(logger);
+        failed += check_device_aliases(logger);
         failed += check_assistant(out, logger);
         failed += check_name_mark(logger);
         failed += check_updates(logger);

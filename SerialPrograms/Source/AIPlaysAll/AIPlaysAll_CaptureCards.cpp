@@ -607,7 +607,9 @@ int card_audio_index(
     return best;
 }
 std::string setup_card_audio_id(){
-    const SetupCard card = setup_capture_card();
+    return card_audio_id(setup_capture_card());
+}
+std::string card_audio_id(const SetupCard& card){
     if (card.id.empty()){
         return std::string();
     }

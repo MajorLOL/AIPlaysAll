@@ -781,3 +781,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
+
+## Device Aliases per installation (22 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)

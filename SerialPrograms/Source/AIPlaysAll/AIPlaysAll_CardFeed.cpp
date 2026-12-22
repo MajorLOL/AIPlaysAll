@@ -757,6 +757,25 @@ int run_card_feed_self_check(QString& log){
         check(board_port_holder(QString::fromStdString(port)).isEmpty(), "board claim: what this installation has is not held by another");
         release_board_port(port);
         check(board_port_holder(QString::fromStdString(port)).isEmpty(), "board claim: free again after the release");
+
+        //  The port of a phone: who uses the phone, not who opened the port.
+        PortInfo phone;
+        phone.name = "COM6";
+        phone.vendor = 0x04E8;
+        check(is_phone_port(phone) && !is_board_port(phone) && !is_phone_port(board), "phone port: a phone is no board");
+        InstanceInfo first;
+        first.id = "test-1";
+        first.name = "GO";
+        InstanceInfo second;
+        second.id = "test-2";
+        check(port_user(phone, {first, second}).text.isEmpty(), "phone port: nobody used the phone");
+        first.phone_used = 1000;
+        second.phone_used = 2000;
+        PortUser user = port_user(phone, {first, second});
+        check(!user.open && !user.here && user.text.contains("test-2"), "phone port: the one that used it last");
+        first.phone_open = true;
+        user = port_user(phone, {second, first});
+        check(user.open && !user.here && user.text.contains("GO"), "phone port: the one that uses it now goes first");
     }
     return failed;
 }

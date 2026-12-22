@@ -72,6 +72,10 @@ void release(const QByteArray& card, bool program);
 bool holds_a_card();
 //  The same of a list of what is claimed (for the self-check).
 bool any_card(const QList<QByteArray>& claimed);
+//  The capture cards in a list of what is claimed (their ids), and those that
+//  this process has open.
+QList<QByteArray> cards(const QList<QByteArray>& claimed);
+QList<QByteArray> held_cards();
 //  The COM ports of the boards in a list of what is claimed ("COM4"), and
 //  those that this process has open (written into status.json, so the
 //  overview of the installations shows which board each one uses).

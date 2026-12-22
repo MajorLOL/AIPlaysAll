@@ -181,6 +181,11 @@ struct InstanceInfo{
     //  it used last ("board_port" in the store Setup), when there is one.
     QString board_port;
     bool board_open = false;
+    //  It uses the phone on this computer's USB now (its status.json says so),
+    //  and when it did last (ms since the epoch, "phone_used" in the store
+    //  Setup; 0: never).
+    bool phone_open = false;
+    qint64 phone_used = 0;
 };
 
 //  How old the numbers of usage.json may be (written every 10 s).

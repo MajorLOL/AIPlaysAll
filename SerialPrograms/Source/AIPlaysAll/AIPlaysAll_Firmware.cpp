@@ -31,6 +31,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Firmware.h"
 
 namespace PokemonAutomation{
@@ -599,6 +600,22 @@ QString own_board_port(){
     return open.isEmpty() ? kept_board_port() : open.front();
 }
 
+namespace{
+QString this_installation_text(const std::vector<InstanceInfo>& installations){
+    const QString me = QString::fromStdString(current_instance());
+    for (const InstanceInfo& info : installations){
+        if (!me.isEmpty() && info.id == me){
+            CardClaim::Holder self;
+            self.held = true;
+            self.installation = info.id;
+            self.name = info.name;
+            return tr_ui("This installation: %1").arg(CardClaim::installation_text(self));
+        }
+    }
+    return tr_ui("This installation");
+}
+}
+
 PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& installations){
     PortUser user;
     const QString name = board_port_name(port);
@@ -614,17 +631,7 @@ PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& i
     //  This installation by its number and name too (MajorLOL, 21 December
     //  2026: the list did not say which installation that is).
     const QString me = QString::fromStdString(current_instance());
-    QString here = tr_ui("This installation");
-    for (const InstanceInfo& info : installations){
-        if (!me.isEmpty() && info.id == me){
-            CardClaim::Holder self;
-            self.held = true;
-            self.installation = info.id;
-            self.name = info.name;
-            here = tr_ui("This installation: %1").arg(CardClaim::installation_text(self));
-            break;
-        }
-    }
+    const QString here = this_installation_text(installations);
     if (CardClaim::held_board_ports().contains(name, Qt::CaseInsensitive)){
         user.open = true;
         user.here = true;
@@ -651,6 +658,60 @@ PortUser board_port_user(const QString& port, const std::vector<InstanceInfo>& i
         return user;
     }
     return user;
+}
+
+bool is_phone_port(const PortInfo& port){
+    switch (port.vendor){
+    case 0x04E8:    //  Samsung
+    case 0x18D1:    //  Google
+    case 0x2717:    //  Xiaomi
+    case 0x2A70:    //  OnePlus
+    case 0x22D9:    //  Oppo, Realme
+    case 0x22B8:    //  Motorola
+    case 0x0FCE:    //  Sony
+        return true;
+    default:
+        return false;
+    }
+}
+PortUser phone_port_user(const std::vector<InstanceInfo>& installations){
+    PortUser user;
+    const QString me = QString::fromStdString(current_instance());
+    if (PhoneUsb::in_use()){
+        user.open = true;
+        user.here = true;
+        user.text = this_installation_text(installations);
+        return user;
+    }
+    //  Another one that uses it now, else the one that did last.
+    const InstanceInfo* found = nullptr;
+    for (const InstanceInfo& info : installations){
+        if (info.phone_open && info.id != me){
+            found = &info;
+            user.open = true;
+            break;
+        }
+        if (info.phone_used > (found == nullptr ? 0 : found->phone_used)){
+            found = &info;
+        }
+    }
+    if (found == nullptr){
+        return user;
+    }
+    if (found->id == me){
+        user.here = true;
+        user.text = this_installation_text(installations);
+        return user;
+    }
+    CardClaim::Holder other;
+    other.held = true;
+    other.installation = found->id;
+    other.name = found->name;
+    user.text = (user.open ? tr_ui("In use in %1") : tr_ui("Used last by %1")).arg(CardClaim::installation_text(other));
+    return user;
+}
+PortUser port_user(const PortInfo& port, const std::vector<InstanceInfo>& installations){
+    return is_phone_port(port) ? phone_port_user(installations) : board_port_user(port.name, installations);
 }
 
 QString setup_board_port(){

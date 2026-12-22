@@ -66,6 +66,12 @@ bool is_usb(const QString& host){
 
 namespace{
 
+//  For in_use(): the requests being answered now, and when the last one ended.
+//  Not under g_lock: that is held while adb is downloaded.
+std::atomic<int> g_requests(0);
+std::atomic<qint64> g_request_ended(0);
+constexpr qint64 IN_USE_MSEC = 30000;
+
 //  What the agent of this computer says of itself (GET /v1/ping): the version of the agent whose protocol it speaks.
 //  (0.7.0 added TLS on the network; on this computer's own 127.0.0.1 there is nothing to encrypt, so it has no "tls".)
 const char* const VERSION = "0.7.0";
@@ -962,7 +968,10 @@ private:
                     m_handlers++;
                 }
                 std::thread([this, descriptor]{
+                    g_requests++;
                     handle(descriptor);
+                    g_request_ended = QDateTime::currentMSecsSinceEpoch();
+                    g_requests--;
                     std::lock_guard<std::mutex> lock(m_handlers_lock);
                     m_handlers--;
                     m_handlers_done.notify_all();
@@ -1877,6 +1886,10 @@ int local_port(QString* error, bool now){
 QString status(){
     std::lock_guard<std::mutex> lock(g_status_lock);
     return g_status;
+}
+
+bool in_use(){
+    return g_requests > 0 || QDateTime::currentMSecsSinceEpoch() - g_request_ended < IN_USE_MSEC;
 }
 
 void prepare(){
