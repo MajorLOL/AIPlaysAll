@@ -2,6 +2,5 @@
  "@what": "AIPlaysAll : l'étape de la configuration qui demande quelle carte d'acquisition montre la console, dans cette langue.",
  "Which capture card shows your console?": "Quelle carte d'acquisition montre votre console ?",
  "Plug the capture card into this computer: it shows here by itself. You can also go on and choose it later.": "Branchez la carte d'acquisition sur cet ordinateur : elle apparaît ici toute seule. Vous pouvez aussi continuer et la choisir plus tard.",
- "Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.": "Choisissez la carte et regardez l'image : ce doit être la console de cette installation. Chaque installation garde sa propre carte.",
- "In use: %1": "Utilisée : %1"
+ "Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.": "Choisissez la carte et regardez l'image : ce doit être la console de cette installation. Chaque installation garde sa propre carte."
 }
