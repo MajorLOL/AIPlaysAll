@@ -68,7 +68,7 @@ The game is closed and started again. While it starts, a news card is dismissed,
 
 **Picture:** none
 
-**Then:** The layout check, then the bag and the battles (only on the battle app) or the GO Pass, the bag and the gifts.
+**Then:** The layout check, then the bag and the battles (only when chosen) or the GO Pass, the bag and the gifts.
 
 **If it stops here:** Open the app by hand, close what is in front of the map, and press Start. The run starts from the map; nothing of the app has been done yet.
 
@@ -112,7 +112,7 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 ### GO Battle League
 
-**When:** *GO Battle League: fight the battles first* is on: before anything else, on the app chosen under *Pokémon GO app* (that app is played first).
+**When:** *GO Battle League: fight the battles first* is on: before anything else, on each app (the app under *Pokémon GO app* is played first).
 
 From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
@@ -150,7 +150,7 @@ Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY
 
 <img src="images/go-autoplay/g_bag_menu.jpg" width="220" alt="g_bag_menu.png"> <img src="images/go-autoplay/g_bag_s1.jpg" width="150" alt="g_bag_s1.png"> <img src="images/go-autoplay/g_bag_discard_1.jpg" width="150" alt="g_bag_discard_1.png">
 
-**When:** Before the battles (on the battle app, so the rewards fit), otherwise the first map of a run and of each app, when *Clean up a full bag* is on.
+**When:** Before the battles (when they are chosen, so the rewards fit), otherwise the first map of a run and of each app, when *Clean up a full bag* is on.
 
 The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you set under *What a clean-up keeps* and throws the rest away, never more. It goes on until 50 places are free (or nothing more may go).
 

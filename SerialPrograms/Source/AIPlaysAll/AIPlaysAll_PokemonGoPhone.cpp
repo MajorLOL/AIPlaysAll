@@ -1014,8 +1014,11 @@ QString today_text(){
 }
 
 void AgentHost::mark_battles_done(){
-    QJsonObject object;
-    object["day"] = today_text();
+    //  Per app (each one is another account with battles of its own): {package: day}.
+    bool ok = false;
+    QJsonObject object = read_object(m_options.folder + "/battle_done.json", ok);
+    object.remove("day");                               //  (the file of an older version: one day for all the apps)
+    object[m_options.package] = today_text();
     if (!write_object(m_options.folder + "/battle_done.json", object)){
         log("battle: could not write down that the battles of today are done");
     }
@@ -1024,7 +1027,7 @@ void AgentHost::mark_battles_done(){
 bool AgentHost::battles_done_today() const{
     bool ok = false;
     const QJsonObject object = read_object(m_options.folder + "/battle_done.json", ok);
-    return ok && object.value("day").toString() == today_text();
+    return ok && object.value(m_options.package).toString() == today_text();
 }
 
 std::vector<Battle::Mon> AgentHost::load_team() const{

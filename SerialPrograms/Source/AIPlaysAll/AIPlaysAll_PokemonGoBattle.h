@@ -28,6 +28,7 @@
 #include <optional>
 #include <utility>
 #include <vector>
+#include <QJsonArray>
 #include <QString>
 #include <QStringList>
 
@@ -166,6 +167,8 @@ std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QStr
 QString team_file();
 std::vector<TeamEntry> default_team();
 std::vector<Mon> load_team(const QString& path = QString());
+//  The team of these entries, read as those of battle_team.json (the same errors).
+std::vector<Mon> team_of(const QJsonArray& entries);
 
 //  A guessed opponent from the name on the screen; false when it is not known.
 bool foe_from_text(const QString& name, bool shadow, Mon& out);

@@ -297,8 +297,11 @@ public:
     QJsonValue setting_value(const QString& key) override;
     //  The apps that the agent lists (agent 0.2.3), the Play Store one first; the Play Store one alone when it cannot.
     QStringList game_packages() override;
+    //  Are battles chosen (every app fights its own), and the app that is played first then.
     bool battle_wanted() override;
     QString battle_app() override;
+    //  The team that the app that is played fights with: made from its own Pokémon, never that of another app.
+    std::vector<Battle::Mon> battle_team();
     void set_package(const QString& package) override{ m_phone.set_package(package); }
     void reset_for_game() override;
     //  `am force-stop`, then the recent apps ("close all"), then the home screen: the game is gone, not running in the background.

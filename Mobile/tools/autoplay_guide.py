@@ -127,8 +127,8 @@ POINTS = [
     },
     {
         "part": "battles", "key": "gbl", "title": "GO Battle League",
-        "when": "*GO Battle League: fight the battles first* is on: before anything else, on the app chosen "
-                "under *Pokémon GO app* (that app is played first).",
+        "when": "*GO Battle League: fight the battles first* is on: before anything else, on each app (the app "
+                "under *Pokémon GO app* is played first).",
         "does": "From the map to the party screen of the league (rewards of a finished set and a new rank are "
                 "collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey "
                 "the battles of today are done. A Pokémon as a reward is caught by the normal play, then the "
@@ -160,7 +160,7 @@ POINTS = [
     },
     {
         "part": "first", "key": "bag", "title": "The bag first",
-        "when": "Before the battles (on the battle app, so the rewards fit), otherwise the first map of a run and of each "
+        "when": "Before the battles (when they are chosen, so the rewards fit), otherwise the first map of a run and of each "
                 "app, when *Clean up a full bag* is on.",
         "does": "The main menu is opened to see whether the bag is full (the menu marks ITEMS as FULL). When "
                 "it is, the bag is cleaned up: of each potion, revive, ball and berry it keeps the number you "
@@ -355,7 +355,7 @@ MORE = {
 NEXT = {
     "program-start": "Waiting for the start time, or straight to the battles / starting the app.",
     "daily-wait": "Starting the app (the first app that is not done today).",
-    "app-start": "The layout check, then the bag and the battles (only on the battle app) or the GO Pass, the bag and the gifts.",
+    "app-start": "The layout check, then the bag and the battles (only when chosen) or the GO Pass, the bag and the gifts.",
     "layout": "The GO Pass, the bag and the gifts.",
     "parties": "The battles (only when chosen), then the GO Pass, the bag and the gifts.",
     "gbl": "Starting the app again for the normal play of this app.",

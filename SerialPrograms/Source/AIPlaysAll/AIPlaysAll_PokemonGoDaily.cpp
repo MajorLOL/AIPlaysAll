@@ -542,7 +542,7 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
     }
     const QStringList pkgs_now = host.game_packages();
     if (host.battle_wanted() && package == pkgs_now.value(0) && !pkgs_now.contains(host.battle_app())){      //  (said once per run)
-        host.log(QString("battle: the chosen app %1 is not installed - no battles in this run").arg(host.battle_app()));
+        host.log(QString("battle: the chosen app %1 is not installed - the apps fight in their own order").arg(host.battle_app()));
     }
     std::optional<double> turn_end;                     //  a run of an event: the apps that are left share the rest of its time
     if (truthy(daily.value("event_run"))){

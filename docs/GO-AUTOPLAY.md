@@ -25,7 +25,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
 
 ## What it does, in order
 
-1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). Each team is then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. Then **the battles** (only with *GO Battle League* on). The app chosen under *Pokémon GO app* is played first: the GO Battle League battles of that run, as many as *Battles*. When the BATTLE button is grey, today's battles are done.
+1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). Each team is then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. Then **the battles** (only with *GO Battle League* on). Each app fights its own GO Battle League battles at the start of its turn, as many as *Battles*, with the team made from its own Pokémon; the app under *Pokémon GO app* is played first. When the BATTLE button is grey, today's battles of that app are done.
 2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
 3. **On the first map of the app**, before anything else:
    1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later). A reward that is a Pokémon is met with START ENCOUNTER and caught.
@@ -59,10 +59,10 @@ All options, as the program shows them, with their defaults:
 
 | Option, as the program shows it | Default |
 |---|---|
-| GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
+| GO Battle League: fight the battles first, in every Pokémon GO app (each account its own battles). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
 | **League:** The league as the game names it (Great League, Ultra League, Master League, ...). | Great League |
-| **Battles:** How many battles in one run. | 5 |
-| **Pokémon GO app:** Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares. | (empty) |
+| **Battles:** How many battles in one run, for each Pokémon GO app that fights. | 5 |
+| **Pokémon GO app:** In Auto play every Pokémon GO app fights (each one is another account): this is the one that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app, like com.nianticlabs.pokemongo.ares. | (empty) |
 | Give up a battle that is lost (when the last Pokémon cannot win any more) | on |
 | Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards) | off |
 | Spin PokéStops | on |
