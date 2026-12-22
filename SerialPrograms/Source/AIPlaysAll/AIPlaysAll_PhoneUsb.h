@@ -108,6 +108,10 @@ bool choose_adb(const QString& path, QString& error);
 //  The same with given tools (the test). A second call gives the same agent.
 int start(const Tools& tools, QString& error);
 
+//  The test (--mobile-test): several swipes and presses in one command, as
+//  they are sent to the phone. What is wrong; empty: nothing.
+QString check_strokes();
+
 
 }
 }

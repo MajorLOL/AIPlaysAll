@@ -2083,6 +2083,11 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(differ == 0, text.isEmpty() ? QString("the text reader reads the table of Tesseract as gamebot.py does") : text.mid(qMax<qsizetype>(0, text.size() - 2)).join("; "));
     }
+    //  Several presses in one command: each a press of its own for the game (the agent of a phone on this computer's USB).
+    {
+        const QString strokes = PhoneUsb::check_strokes();
+        check(strokes.isEmpty(), strokes.isEmpty() ? QString("presses in a row have a pause between them, swipes have none") : strokes);
+    }
     //  The phone side of the fight loop (issue #30), what needs no phone: the pictures of the agent as pictures of OpenCV, the
     //  canvas and the real screen, the files of what the bot learns (in the format of gamebot.py).
     {

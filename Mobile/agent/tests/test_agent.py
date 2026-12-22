@@ -1233,6 +1233,22 @@ class ScrcpyControlTest(unittest.TestCase):
         last_move = struct.unpack(">BBqii", swipe[-2][1][:18])
         self.assertEqual(last_move[3:5], (160, 800), "the finger is at the end before it goes up")
 
+    def test_presses_in_a_row_are_presses_of_their_own(self):
+        def gaps(plan):
+            clock, up, out = 0.0, None, []
+            for wait, message in plan:
+                clock += wait
+                action = struct.unpack(">BBqii", message[:18])[1]
+                if action == agent.MOTION_DOWN and up is not None:
+                    out.append(round((clock - up) * 1000))
+                elif action == agent.MOTION_UP:
+                    up = clock
+            return out
+        press = (500, 900, 500, 900, 70)
+        self.assertEqual(gaps(agent.strokes_plan([press] * 40)), [agent.PRESS_GAP_MS] * 39)
+        self.assertEqual(gaps(agent.strokes_plan([(1, 2, 3, 4, 100), (5, 6, 7, 8, 100), press])), [0, agent.PRESS_GAP_MS])
+        self.assertEqual(agent.strokes_plan([press]), agent.swipe_plan(*press))
+
     def test_a_tap_goes_through_the_server_not_input(self):
         phone, adb, there = self.phone()
         phone.tap({"x": 500, "y": 900, "kind": "tap"})
