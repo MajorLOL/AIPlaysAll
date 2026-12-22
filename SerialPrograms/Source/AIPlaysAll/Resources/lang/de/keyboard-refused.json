@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: die Konsole nimmt den Controller der Tastatur nicht an, in dieser Sprache.",
+ "The console gets your keys but does not take this controller. Usually another controller is player 1: slide the Joy-Cons off the console or turn off the other controllers, then press a key again.": "Die Konsole bekommt deine Tasten, nimmt diesen Controller aber nicht an. Meist ist ein anderer Controller Spieler 1: Zieh die Joy-Cons von der Konsole ab oder schalte die anderen Controller aus und drück dann wieder eine Taste."
+}

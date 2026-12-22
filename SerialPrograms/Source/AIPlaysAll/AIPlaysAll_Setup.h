@@ -383,10 +383,14 @@ struct AppController{
     //  Why it could not connect (FAILED), as the program says it, without
     //  the markup. Empty otherwise.
     QString error;
+    //  The place the console gives it, as it last said (the player lights):
+    //  1 is player 1, 0 is no place (not asked for one, or refused).
+    //  Below 0: not known (this controller does not hear it, or not yet).
+    int player = -1;
 
     bool operator==(const AppController& x) const{
         return console == x.console && device == x.device && interface_name == x.interface_name
-            && type == x.type && status == x.status && error == x.error;
+            && type == x.type && status == x.status && error == x.error && player == x.player;
     }
     bool operator!=(const AppController& x) const{
         return !(*this == x);

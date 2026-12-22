@@ -32,6 +32,8 @@
 #include "Controllers/Controller.h"
 #include "ControllerInput/ControllerInput.h"
 #include "Controllers/ControllerTypeStrings.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_OemController.h"
 #include "CommonFramework/ProgramSession.h"
 #include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
@@ -1120,6 +1122,31 @@ void MainWindow::update_resume(){
     m_program_list->persistent_panel(game, program);
     m_app->set_resume(QString::fromStdString(game), QString::fromStdString(program));
 }
+//  AIPlaysAll: the place the console gives this controller (see
+//  AppController::player), for the controllers that read their player lights.
+static int console_player(ControllerSession& session){
+    using NintendoSwitch::ControllerPlayerNumber;
+    ControllerPlayerNumber number = ControllerPlayerNumber::UNKNOWN;
+    session.try_run<AbstractController>([&](AbstractController& controller){
+        if (auto* ns1 = dynamic_cast<NintendoSwitch::PABotBase2_OemController*>(&controller)){
+            number = ns1->last_player_number();
+        }else if (auto* ns2 = dynamic_cast<NintendoSwitch2::PABotBase2_OemController*>(&controller)){
+            number = ns2->last_player_number();
+        }
+    });
+    switch (number){
+    case ControllerPlayerNumber::DISCONNECTED: return 0;
+    case ControllerPlayerNumber::PLAYER1: return 1;
+    case ControllerPlayerNumber::PLAYER2: return 2;
+    case ControllerPlayerNumber::PLAYER3: return 3;
+    case ControllerPlayerNumber::PLAYER4: return 4;
+    case ControllerPlayerNumber::PLAYER5: return 5;
+    case ControllerPlayerNumber::PLAYER6: return 6;
+    case ControllerPlayerNumber::PLAYER7: return 7;
+    case ControllerPlayerNumber::PLAYER8: return 8;
+    default: return -1;
+    }
+}
 void MainWindow::update_controllers(){
     if (m_app == nullptr){
         return;
@@ -1157,6 +1184,7 @@ void MainWindow::update_controllers(){
                 switch (session.connection_status()){
                 case ControllerConnection::Status::READY:
                     controller.status = AIPlaysAll::AppController::Status::READY;
+                    controller.player = console_player(*entry.session);
                     break;
                 case ControllerConnection::Status::FAILED_TO_CONNECT:{
                     controller.status = AIPlaysAll::AppController::Status::FAILED;

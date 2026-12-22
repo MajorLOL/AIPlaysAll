@@ -46,6 +46,11 @@ public:
     );
 
     ControllerPlayerNumber get_player_number(Cancellable& cancellable);
+    //  AIPlaysAll: the same as the status thread last read it (once a second),
+    //  without asking the board: for the window, which must not wait for it.
+    ControllerPlayerNumber last_player_number() const{
+        return m_player_number.load(std::memory_order_relaxed);
+    }
 
 
 protected:
