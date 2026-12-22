@@ -80,6 +80,7 @@ The name in the last column is the file with the full license text, in the folde
 | inih by Ben Hoyt, inside mGBA | New BSD | `mGBA-inih-BSD-3-Clause.txt` |
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 by Paul-Louis Ageneau and contributors (co-op over the internet), with [libjuice](https://github.com/paullouisageneau/libjuice) | MPL 2.0 | `libdatachannel-libjuice-MPL-2.0.txt` |
 | [usrsctp](https://github.com/sctplab/usrsctp), inside libdatachannel | BSD 3-Clause | `usrsctp-BSD-3-Clause.txt` |
+| [ESP-IDF](https://github.com/espressif/esp-idf) 5.4.2 by Espressif Systems, with its Bluetooth controller and FreeRTOS (MIT) (in the firmware `SwitchWake/bin`, which the program puts on a second board) | Apache 2.0 | `ESP-IDF-Apache-2.0.txt` |
 | [plog](https://github.com/SergiusTheBest/plog) by Sergey Podobry, inside libdatachannel | MIT | `plog-MIT.txt` |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 (the encryption of that connection) | Apache 2.0 (or GPL 2.0 or later) | `MbedTLS-Apache-2.0.txt` |
 | [OpenH264](https://github.com/cisco/openh264) 2.6 by Cisco (only its headers, in `3rdParty/OpenH264-2.6`; Linux loads the library that is on the computer) | BSD 2-Clause | in that folder |
