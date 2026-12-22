@@ -11,6 +11,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_NameSelectOption.h"
+#include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -46,6 +47,7 @@ private:
 
     BooleanCheckBoxOption USE_SOUND_DETECTION;
     BooleanCheckBoxOption VIDEO_ON_SHINY;
+    AIPlaysAll::ResetPicturesOption RESET_PICTURES;
     EventNotificationOption NOTIFICATION_NONSHINY;
     EventNotificationOption NOTIFICATION_SHINY;
     EventNotificationsOption NOTIFICATIONS;

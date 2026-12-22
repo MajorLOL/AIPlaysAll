@@ -5,6 +5,7 @@
  */
 
 #include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -62,6 +63,7 @@ LegendaryReset::LegendaryReset()
     PA_ADD_OPTION(WALK_UP);
 
     PA_ADD_OPTION(ENCOUNTER_BOT_OPTIONS);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -81,6 +83,9 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
 
     //  Connect the controller.
     require_player(env.console, context, BUTTON_B);
+
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "BDSP-LegendaryReset", RESET_PICTURES);
 
     bool reset = false;
     while (true){
@@ -137,6 +142,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
             std::chrono::seconds(30),
             ENCOUNTER_BOT_OPTIONS.USE_SOUND_DETECTION
         );
+        pictures.add(env.console.video().snapshot());
 
         bool stop = handler.handle_standard_encounter(result_wild);
         if (stop){

@@ -10,6 +10,7 @@
 //#include "Common/Cpp/Options/TimeDurationOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -42,6 +43,8 @@ private:
     EnumDropdownOption<Target> TARGET;
 
 //    MillisecondsOption STARTER_WAIT0;
+
+    AIPlaysAll::ResetPicturesOption RESET_PICTURES;
 
     EventNotificationOption NOTIFICATION_SHINY_STARTER;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

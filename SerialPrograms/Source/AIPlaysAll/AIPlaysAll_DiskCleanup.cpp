@@ -228,7 +228,7 @@ DiskCleanupResult clean_old_files(const QString& base_folder, int64_t now_msec, 
         result.kinds.push_back(DiskCleanupKind{name, folder});
         return result.kinds.back();
     };
-    result.kinds.reserve(10);
+    result.kinds.reserve(12);
 
     //  The sight diary of Pokemon GO: a folder of pictures for each day
     //  (yyyyMMdd/). Its yyyyMMdd.jsonl (small, the numbers) stays.
@@ -242,6 +242,9 @@ DiskCleanupResult clean_old_files(const QString& base_folder, int64_t now_msec, 
     clean_folders(base, kind("error reports", "ErrorReportsLocal/"), any, cutoff, result);
     //  Only the failures: saves/ holds the picture of each save of the story.
     clean_files(base, kind("pictures of failed AutoStory steps", "Screenshots/AutoStory/failures/"), picture, cutoff, result);
+    //  The pictures of every reset of a shiny hunt: a folder a run, with a page
+    //  that shows them (AIPlaysAll_ResetPictures.h).
+    clean_folders(base, kind("reset pictures", "Screenshots/ResetPictures/"), any, cutoff, result);
     clean_folders(base, kind("crash reports", "Debug/"), exact("Crash-.*"), cutoff, result);
     clean_files(base, kind("test log zips", "Debug/"), exact("AIPlaysAll-testlog-.*\\.zip"), cutoff, result);
     //  The logs that were rotated at 50 MB: <name>-yyyyMMdd-<time>.log. The
@@ -385,6 +388,7 @@ int check_disk_cleanup(const QString& out, Logger& logger){
         "ErrorReportsLocal/20261101-010000/Video.mp4",
         "ErrorReportsLocal/20261101-010000/Report.json",
         "Screenshots/AutoStory/failures/20261101-010000_C2_02_MT_MOON.jpg",
+        "Screenshots/ResetPictures/FRLG-GiftReset-20261101-010000/000001.jpg",
         "Debug/Crash-20261101-010000/Crash.md",
         "Debug/AIPlaysAll-testlog-20261101-010000.zip",
         "AIPlaysAll-20261101-010000123456.log",
@@ -412,6 +416,7 @@ int check_disk_cleanup(const QString& out, Logger& logger){
         "PokemonGo/pictures/g_ring_1.png",
         "ErrorDumps/20261211-010000-AIPlaysAll-PlayerDoesNotMove.png",
         "ErrorReportsLocal/20261211-010000/Video.mp4",
+        "Screenshots/ResetPictures/FRLG-GiftReset-20261211-010000/000001.jpg",
         "Debug/Crash-20261211-010000/Crash.md",
         "AIPlaysAll-20261211-010000123456.log",
     };
@@ -459,7 +464,7 @@ int check_disk_cleanup(const QString& out, Logger& logger){
     check(QFileInfo::exists(T + "ErrorReportsLocal/20261210-010000/Video.mp4"), "a report with a new file in it stays whole");
     check(result.files == (int)gone.size() && result.bytes == (int64_t)gone.size() * 1000 && result.failed == 0,
           "the result counts what was removed");
-    check(result.summary().startsWith("removed 11 files (11 KB) older than 14 days: 2 sight pictures"),
+    check(result.summary().startsWith("removed 12 files (12 KB) older than 14 days: 2 sight pictures"),
           "the log line says what was removed");
 
     const DiskCleanupResult again = clean_old_files(T, now);

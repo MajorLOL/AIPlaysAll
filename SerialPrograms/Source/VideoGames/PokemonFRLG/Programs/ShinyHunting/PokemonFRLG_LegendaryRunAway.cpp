@@ -103,6 +103,7 @@ LegendaryRunAway::LegendaryRunAway()
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
@@ -284,6 +285,9 @@ void LegendaryRunAway::program(SingleSwitchProgramEnvironment& env, ProControlle
     * This is the same as RSE resets.
     */
 
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "FRLG-LegendaryRunAway", RESET_PICTURES);
+
     while (true){
         if (TARGET == Target::hooh){
             //Step forward to start the encounter.
@@ -298,6 +302,7 @@ void LegendaryRunAway::program(SingleSwitchProgramEnvironment& env, ProControlle
         );
         
         bool legendary_shiny = handle_encounter(env.console, context, true);
+        pictures.add(env.console.video().snapshot());
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();

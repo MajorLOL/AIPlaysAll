@@ -72,6 +72,7 @@ GiftReset::GiftReset()
     })
 {
     PA_ADD_OPTION(EXTRA_DIALOG);
+    PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -94,6 +95,9 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
     */
 
     bool shiny_found = false;
+    //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
+    AIPlaysAll::ResetPictures pictures(env.console, "LGPE-GiftReset", RESET_PICTURES);
+
     while (!shiny_found){
         //Purchase Magikarp
         BlackScreenOverWatcher gift_obtained(COLOR_RED);
@@ -164,6 +168,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, CancellableScope& s
 
         //Now check for shinies. Check everything that was traded.
         VideoSnapshot screen = env.console.video().snapshot();
+        pictures.add(screen);
         ShinySymbolDetector shiny_checker(COLOR_YELLOW);
         bool check = shiny_checker.read(env.console.logger(), screen);
 
