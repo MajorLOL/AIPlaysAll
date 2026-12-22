@@ -23,6 +23,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include "ML/Models/ML_OrtEnv.h"
+#include "AIPlaysAll_ModelMemory.h"
 #include "AIPlaysAll_PokemonGoModels.h"
 
 namespace PokemonAutomation{
@@ -126,10 +127,13 @@ public:
 
 private:
     static Ort::Session make_session(const QString& path){
+        //  The program's one ONNX Runtime has its own pool of threads (global_ort_env), and one memory for all models:
+        //  with an arena of its own each network kept the most it ever needed, 170 MB together.
+        Ort::Env& env = global_ort_env();
         Ort::SessionOptions options;
-        //  The program's one ONNX Runtime has its own pool of threads (global_ort_env).
         options.DisablePerSessionThreads();
-        return Ort::Session(global_ort_env(), ort_path(path).c_str(), options);
+        use_shared_model_memory(options, true);
+        return Ort::Session(env, ort_path(path).c_str(), options);
     }
 
     Ort::Session m_session;

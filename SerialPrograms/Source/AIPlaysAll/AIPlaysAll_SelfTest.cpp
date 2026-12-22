@@ -84,6 +84,7 @@
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/Windows/MainWindow.h"
+#include "AIPlaysAll/AIPlaysAll_ModelMemory.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
@@ -2860,6 +2861,105 @@ int check_periodic_runner(Logger& logger){
 
     logger.log(
         "Periodic runner test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The memory that the AI models share (AIPlaysAll_ModelMemory.h): a block comes
+//  back for the next one of about its size, nobody gets a block that another
+//  still has, and what is not used any more goes back to the system.
+int check_model_memory(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("Model memory test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+    constexpr size_t MB = 1024 * 1024;
+
+    ModelMemory memory;
+    bool aligned = true;
+    for (size_t bytes : {(size_t)1, (size_t)64, (size_t)65535, (size_t)65536, (size_t)100001, 3 * MB + 7}){
+        char* block = static_cast<char*>(memory.take(bytes));
+        aligned = aligned && block != nullptr && (uintptr_t)block % 64 == 0;
+        if (block != nullptr){
+            block[0] = 1;
+            block[bytes - 1] = 1;
+        }
+        memory.give_back(block);
+    }
+    check(aligned, "every block starts at a multiple of 64");
+    check(memory.stats().in_use == 0 && memory.stats().kept > 3 * MB, "the large blocks are kept when they come back");
+    memory.trim();
+    check(memory.stats().kept == 0, "and go back to the system when they are not used");
+
+    const uint64_t made = memory.stats().made;
+    void* first = memory.take(MB);
+    memory.give_back(first);
+    void* again = memory.take(MB - 100000);
+    check(again == first && memory.stats().made == made + 1 && memory.stats().used_again == 1, "a block is there for the next one of about its size");
+    void* second = memory.take(MB);
+    check(second != nullptr && second != again && memory.stats().made == made + 2, "a block that is in use is not given twice");
+    memory.give_back(again);
+    void* small = memory.take(100000);
+    check(small != first, "a small one does not get a block that is far too large");
+    memory.trim();
+    check(memory.stats().kept == 0 && memory.stats().in_use > MB, "what is in use stays");
+    memory.trim(std::chrono::hours(1));
+    memory.give_back(small);
+    memory.give_back(second);
+    memory.give_back(nullptr);
+    check(memory.stats().in_use == 0, "everything came back");
+    memory.trim(std::chrono::hours(1));
+    check(memory.stats().kept > MB, "a block that was used a moment ago stays for the next one");
+
+    //  Four models at once: each finds in its blocks what it wrote there.
+    std::atomic<int> spoiled{0};
+    std::vector<std::thread> threads;
+    for (int id = 0; id < 4; id++){
+        threads.emplace_back([&memory, &spoiled, id]{
+            uint32_t state = (uint32_t)id + 1;
+            std::vector<std::pair<uint32_t*, size_t>> mine;
+            for (int c = 0; c < 3000; c++){
+                state = state * 1664525u + 1013904223u;
+                if (mine.size() < 8 && (state >> 24) % 3 != 0){
+                    const size_t words = 1000 + (state >> 8) % 60000;
+                    uint32_t* block = static_cast<uint32_t*>(memory.take(words * sizeof(uint32_t)));
+                    if (block == nullptr){
+                        spoiled++;
+                        continue;
+                    }
+                    block[0] = block[words / 2] = block[words - 1] = state;
+                    mine.emplace_back(block, words);
+                }else if (!mine.empty()){
+                    const auto [block, words] = mine.back();
+                    mine.pop_back();
+                    if (block[0] != block[words - 1] || block[words / 2] != block[0]){
+                        spoiled++;
+                    }
+                    memory.give_back(block);
+                }
+            }
+            for (const auto& [block, words] : mine){
+                if (block[0] != block[words - 1] || block[words / 2] != block[0]){
+                    spoiled++;
+                }
+                memory.give_back(block);
+            }
+        });
+    }
+    for (std::thread& thread : threads){
+        thread.join();
+    }
+    check(spoiled == 0 && memory.stats().in_use == 0, "four at once do not get each other's blocks");
+
+    logger.log(
+        "Model memory test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -8440,6 +8540,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_shiny_clip(logger);
         failed += check_history_frames(logger);
         failed += check_periodic_runner(logger);
+        failed += check_model_memory(logger);
         failed += check_old_settings(logger);
         failed += run_instances_checks(logger);
         failed += check_collection_lists(out, logger);
