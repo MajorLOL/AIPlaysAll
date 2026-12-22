@@ -355,7 +355,7 @@ CheckResult check_own_tests(){
     {
         QStringList report;
         if (testers_tests(report) != 0){
-            failed += "the list of the testers in About";
+            failed += "the testers and the credits in About";
             for (const QString& line : report){
                 tell(line.toStdString());
             }

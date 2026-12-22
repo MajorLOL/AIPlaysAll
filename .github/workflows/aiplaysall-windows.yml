@@ -421,6 +421,8 @@ jobs:
           #  The licenses: of Pokemon Automation, which AIPlaysAll is built
           #  on, and of what AIPlaysAll adds.
           Copy-Item -Recurse "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Licenses" "$out/Licenses"
+          Copy-Item "Arduino-Source/CREDITS.md" "$out/Licenses/CREDITS.md"
+          Copy-Item "Arduino-Source/Mobile/NOTICE.md" "$out/Licenses/PokemonGO-NOTICE.md"
           Copy-Item "Arduino-Source/LICENSE" "$out/Licenses/PokemonAutomation-MIT-License.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt" "$out/Licenses/Jersey20-OFL.txt"
           Copy-Item "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Resources/setup/Newsreader-OFL.txt" "$out/Licenses/Newsreader-OFL.txt"

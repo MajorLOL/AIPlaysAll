@@ -1,0 +1,115 @@
+# AIPlaysAll: credits
+
+Whose work is in AIPlaysAll: the projects it is built on, the code and data taken from others, and every library, typeface and tool that comes along, with its license. **This is the one place where credits are kept:** the README, the window **About** and the `Licenses` folder of the builds all point here. The people who tested it have a list of their own: [docs/TESTERS.md](docs/TESTERS.md).
+
+Is something of yours missing here, or is it credited wrongly? Please [open an issue](https://github.com/MajorLOL/AIPlaysAll/issues): it will be corrected.
+
+## Built on Pokémon Automation
+
+AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms, Copyright (c) 2021 Alexander J. Yee, MIT license ([LICENSE](LICENSE)). The programs for the Switch games, the image reading, the firmware of the boards and most of the framework are the work of that team and its contributors. AIPlaysAll's own changes and additions are Copyright (c) 2026 MajorLOL, under the same license; [CHANGES.md](CHANGES.md) says what differs.
+
+- The pictures and models the programs read the games with, and the firmware of the boards, come from its repository [Packages](https://github.com/PokemonAutomation/Packages). They are **for non-commercial use**. The program downloads what is not in its build from Pokémon Automation's GitHub and checks each file by its SHA-256.
+- The Legends: Arceus Seed Finder is a port of the PLA-SeedFinder by Mysticial, in [PokemonAutomation/Experimental](https://github.com/PokemonAutomation/Experimental): BSD 3-Clause, Copyright (c) 2022 Pokémon Automation (`PLA-SeedFinder-BSD-3-Clause.txt`).
+- A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.
+
+## Code and data from other projects
+
+<!-- For a maintainer: one entry per project or person, "- **name**: what it is",
+     with the source, the license and the files on the indented lines below it.
+     The program reads the names of the lines of this form under this heading for
+     About (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Testers.cpp). Add the
+     entry in the same PR that takes the code. -->
+
+- **dayfine**: the bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, and the RNG target search
+
+  From [dayfine/Arduino-Source](https://github.com/dayfine/Arduino-Source), a fork of Pokémon Automation, with ideas from [GamePilot](https://github.com/dayfine/GamePilot). MIT (`dayfine-MIT-License.txt`).
+  - The mGBA bridge and controller: the folder [mGBA](mGBA/README.md), `Controllers/MgbaLink`, `NintendoSwitch/Controllers/MgbaLink`, `VideoSource_MgbaLink` (branches `agents` and `lab/mgba-frlg`).
+  - The screen readers in `PokemonFRLG/Inference` and `Overworld` (branch `frlg/mail-glitch-activation`): PcScreenReader, ItemListReader, MoneyBoxReader, NamingScreenDetector, OptionMenuReader, PartyMemberMenuReader, SaveCardReader, SummaryMovesReader, TeachScreenReader, TeachTextReader, BattleFlashWatcher, BattleHpBarReader, BattleScreenDetector, BattleTextBoxDetector and PokemonCenterFloorReader. They are tested on pictures from [dayfine/CommandLineTests](https://github.com/dayfine/CommandLineTests).
+  - RngTargetSearch, RngPlan and RngPlanTracker in `PokemonFRLG/Programs/RngManipulation`.
+
+- **RidoKilos**: the Slot Machine Farmer for LeafGreen
+
+  From [RidoKilos/Arduino-Source](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer), a fork of Pokémon Automation, branch `frlg-slot-machine-farmer`, commit `63db798d`. MIT, the same license text as Pokémon Automation's. The files: `PokemonFRLG_SlotMachine*` and `PokemonFRLG_SlotReelReader.*`; AIPlaysAll added the tests, the translations and a change to the coin target.
+
+- **RegiBot**: the models that find things on the screen of Pokémon GO
+
+  From [Juancavr6/RegiBot](https://github.com/Juancavr6/RegiBot), MIT, Copyright (c) 2025 Juancavr6. The program downloads them, converted to ONNX, from a release of AIPlaysAll. The license text: [Mobile/NOTICE.md](Mobile/NOTICE.md) (`PokemonGO-NOTICE.md`).
+
+- **PvPoke**: the species, moves and rankings for the Pokémon GO battles
+
+  From [pvpoke/pvpoke](https://github.com/pvpoke/pvpoke), MIT, Copyright (c) 2019 pvpoke. In `Mobile/models/battle_data.json`, which the program carries. The license text: [Mobile/NOTICE.md](Mobile/NOTICE.md) (`PokemonGO-NOTICE.md`).
+
+- **Vanilla**: the library that lets a Raspberry Pi be the GamePad of a Wii U
+
+  From [vanilla-wiiu/vanilla](https://github.com/vanilla-wiiu/vanilla), GPL-2.0. Only the separate bridge in [WiiU/vanilla-bridge](WiiU/vanilla-bridge) uses it, which is GPL-2.0 for that reason; it is not part of the builds.
+
+## Sources of facts about the games
+
+AIPlaysAll looked things up here, or checks its answers against them:
+
+| **Source** | **What for** |
+| --- | --- |
+| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them |
+| [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
+| [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
+| [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
+| [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events, read while the program runs |
+
+Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
+
+## Libraries
+
+The name in the last column is the file with the full license text, in the folder `Licenses` of the builds ([in the source](SerialPrograms/Source/AIPlaysAll/Licenses)).
+
+| **Library** | **License** | **License text** |
+| --- | --- | --- |
+| [Qt 6](https://www.qt.io/) (unmodified, as separate libraries that can be replaced by other builds of the same version; [its source](https://download.qt.io/official_releases/qt/)) | LGPL 3.0 | `Qt-LGPL-3.0.txt`, `Qt-GPL-3.0.txt` |
+| [FFmpeg](https://ffmpeg.org/) 7.1 (the libraries that come with Qt Multimedia, unmodified and separate; also used by "Stream without OBS"; its source: [releases](https://ffmpeg.org/releases/), and [Qt's build steps](https://code.qt.io/cgit/qt/qtmultimedia.git)) | LGPL 2.1 or later | `FFmpeg-LGPL-2.1.txt` |
+| [QDarkStyleSheet](https://github.com/ColinDuquesnoy/QDarkStyleSheet) (its pictures: QDarkStyle (c) 2013-2019 Colin Duquesnoy, (c) 2019 Daniel Cosmo Pizetta, with small changes by Pokémon Automation) | MIT (code), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (pictures) | `QDarkStyleSheet-MIT-CC-BY-4.0.txt` |
+| [Qt Wav Reader](https://code.qt.io/cgit/qt/qtmultimedia.git/tree/examples/multimedia/spectrum/app/wavfile.cpp?h=5.15) | BSD | `QtWavFile-BSD.txt` |
+| [nlohmann json](https://github.com/nlohmann/json) | MIT | `nlohmann-json-MIT.txt` |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) (on Windows built after [Tesseract for Windows](https://github.com/peirick/Tesseract-OCR_for_Windows)) | Apache 2.0 | `Tesseract-Apache-2.0.txt` |
+| [OpenCV](https://github.com/opencv/opencv) | Apache 2.0 | `OpenCV-Apache-2.0.txt` |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT | `ONNXRuntime-MIT.txt`, `ONNXRuntime-ThirdPartyNotices.txt` |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models, as Pokémon Automation converted them for ONNX Runtime) | Apache 2.0 | `PaddleOCR-Apache-2.0.txt` |
+| [SDL 3](https://github.com/libsdl-org/SDL) | zlib | `SDL3-zlib.txt` |
+| [miniz](https://github.com/richgel999/miniz) | MIT | `miniz-MIT.txt` |
+| [Monocypher](https://monocypher.org/) 4.0.2 (checks the signature of an update; unmodified, in `3rdParty/Monocypher-4.0.2`) | CC0 or BSD 2-Clause | `Monocypher-BSD-2-Clause-CC0.txt` |
+| [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, only its Game Boy Advance core, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
+| blip_buf by Shay Green, inside mGBA | LGPL 2.1 or later | `mGBA-blip_buf-LGPL-2.1.txt` |
+| inih by Ben Hoyt, inside mGBA | New BSD | `mGBA-inih-BSD-3-Clause.txt` |
+| [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 by Paul-Louis Ageneau and contributors (co-op over the internet), with [libjuice](https://github.com/paullouisageneau/libjuice) | MPL 2.0 | `libdatachannel-libjuice-MPL-2.0.txt` |
+| [usrsctp](https://github.com/sctplab/usrsctp), inside libdatachannel | BSD 3-Clause | `usrsctp-BSD-3-Clause.txt` |
+| [plog](https://github.com/SergiusTheBest/plog) by Sergey Podobry, inside libdatachannel | MIT | `plog-MIT.txt` |
+| [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 (the encryption of that connection) | Apache 2.0 (or GPL 2.0 or later) | `MbedTLS-Apache-2.0.txt` |
+| [OpenH264](https://github.com/cisco/openh264) 2.6 by Cisco (only its headers, in `3rdParty/OpenH264-2.6`; Linux loads the library that is on the computer) | BSD 2-Clause | in that folder |
+| [D++](https://github.com/brainboxdotcc/DPP) (in the source; the Windows build leaves it out) | Apache 2.0 | |
+| [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) (Linux) | LGPL 2.1 | |
+
+mGBA, libdatachannel and Mbed TLS are not kept in this repository: the build downloads the release tags named in [Mgba.cmake](SerialPrograms/cmake/Mgba.cmake) and [DataChannel.cmake](SerialPrograms/cmake/DataChannel.cmake) and links them, unmodified, into the program. Their source is there for whoever gets a build (MPL 2.0, section 3.2). AIPlaysAll's whole source is open, so it can be built again with a changed blip_buf. The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
+
+## Tools
+
+Separate programs that AIPlaysAll starts:
+
+| **Tool** | **License** |
+| --- | --- |
+| [esptool](https://github.com/espressif/esptool) by Espressif Systems: flashes the ESP32 boards. In the Windows builds, in `Tools/esptool`, with its license and where its source is in `Licenses` | GPL 2.0 or later |
+| [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile: the picture of an Android phone. Downloaded when you use a phone | Apache 2.0 |
+| [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare: the link for co-op over the internet. Downloaded on the first invitation | Apache 2.0 |
+
+## Typefaces
+
+All under the SIL Open Font License 1.1:
+
+- Jersey 20 by Sarah Cadigan-Fried, Copyright 2023 The Soft Type Project Authors: the name and the headings ([license](SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt)).
+- Newsreader, Copyright 2020 The Newsreader Project Authors: the headings of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Newsreader-OFL.txt)).
+- Fredoka, Copyright 2016 The Fredoka Project Authors: the other texts of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-OFL.txt)).
+
+## Names and logos
+
+The logo and the intro are AIPlaysAll's own; they use no logo of Anthropic. "Claude" is the name of Anthropic's AI, which the program talks to. AIPlaysAll is not made or endorsed by Anthropic, Nintendo, Game Freak, Creatures, The Pokémon Company or Pokémon Automation (see the notice in the [README](README.md#at-your-own-risk)). The program AI Plays was called "Claude Plays" until December 2026; it was renamed so that it is not mistaken for Anthropic's own stream of Claude playing Pokémon. The names of the games belong to their owners and are used only to say which game a program is for.
+
+## Use of the builds
+
+The source is under the MIT license. The builds bring along resources of Pokémon Automation that are for non-commercial use, so use the builds for non-commercial purposes only. Each release also carries a software bill of materials, `AIPlaysAll-Windows.sbom.cdx.json` (CycloneDX 1.6): the components of the zip with their versions, licenses and the SHA-256 of the precompiled files, made by [.github/scripts/sbom.py](.github/scripts/sbom.py).

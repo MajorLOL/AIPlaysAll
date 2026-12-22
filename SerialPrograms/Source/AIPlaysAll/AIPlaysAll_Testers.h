@@ -9,6 +9,9 @@
  *  there is in About in the next build, and in its release notes
  *  (.github/scripts/release_notes.py).
  *
+ *  The same for the projects whose code or data is in AIPlaysAll: they come
+ *  from CREDITS.md (":/aiplaysall/credits.md").
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_Testers_H
@@ -35,7 +38,12 @@ std::vector<Tester> parse_testers(const QString& markdown);
 //  The testers of this build (from the resource), empty when it is missing.
 std::vector<Tester> build_testers();
 
-//  The checks of parse_testers() and of the list in this build, for the
+//  The projects and people whose code or data is in this build: the lines of the
+//  same form in CREDITS.md, under "## Code and data from other projects".
+std::vector<Tester> parse_credits(const QString& markdown);
+std::vector<Tester> build_credits();
+
+//  The checks of parse_testers(), parse_credits() and of the lists in this build, for the
 //  program's own checks (AIPlaysAll_Checkup.cpp). Returns the number of
 //  failed checks; "report" gets a line for each.
 int testers_tests(QStringList& report);

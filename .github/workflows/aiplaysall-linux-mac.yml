@@ -499,6 +499,13 @@ jobs:
           mv "AIPlaysAll-$ARCH.AppImage" package/AIPlaysAll/AIPlaysAll.AppImage
           cp -r Resources Firmware Scripts package/AIPlaysAll/
           cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
+          #  The credits and the licenses, as in the Windows build.
+          SRC="$GITHUB_WORKSPACE/Arduino-Source"
+          cp -R "$SRC/SerialPrograms/Source/AIPlaysAll/Licenses" package/AIPlaysAll/Licenses
+          cp "$SRC/CREDITS.md" package/AIPlaysAll/Licenses/CREDITS.md
+          cp "$SRC/Mobile/NOTICE.md" package/AIPlaysAll/Licenses/PokemonGO-NOTICE.md
+          cp "$SRC/LICENSE" package/AIPlaysAll/Licenses/PokemonAutomation-MIT-License.txt
+          cp "$SRC/SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt" "$SRC"/SerialPrograms/Source/AIPlaysAll/Resources/setup/*-OFL.txt package/AIPlaysAll/Licenses/
           tar -C package -czf "AIPlaysAll-Linux-$ARCH.tar.gz" AIPlaysAll
           sha256sum "AIPlaysAll-Linux-$ARCH.tar.gz" | tee "AIPlaysAll-Linux-$ARCH.tar.gz.sha256"
           #  The same as a zip, for the update from inside the program (which
@@ -524,6 +531,13 @@ jobs:
           cp -R SerialPrograms.app package/AIPlaysAll/AIPlaysAll.app
           cp -R Resources Firmware Scripts package/AIPlaysAll/
           cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
+          #  The credits and the licenses, as in the Windows build.
+          SRC="$GITHUB_WORKSPACE/Arduino-Source"
+          cp -R "$SRC/SerialPrograms/Source/AIPlaysAll/Licenses" package/AIPlaysAll/Licenses
+          cp "$SRC/CREDITS.md" package/AIPlaysAll/Licenses/CREDITS.md
+          cp "$SRC/Mobile/NOTICE.md" package/AIPlaysAll/Licenses/PokemonGO-NOTICE.md
+          cp "$SRC/LICENSE" package/AIPlaysAll/Licenses/PokemonAutomation-MIT-License.txt
+          cp "$SRC/SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt" "$SRC"/SerialPrograms/Source/AIPlaysAll/Resources/setup/*-OFL.txt package/AIPlaysAll/Licenses/
           hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO "AIPlaysAll-macOS-$ARCH.dmg"
           shasum -a 256 "AIPlaysAll-macOS-$ARCH.dmg" | tee "AIPlaysAll-macOS-$ARCH.dmg.sha256"
           #  The same folder as a zip, for the update from inside the program:

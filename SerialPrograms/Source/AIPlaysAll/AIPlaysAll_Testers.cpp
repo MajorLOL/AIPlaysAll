@@ -13,7 +13,10 @@ namespace PokemonAutomation{
 namespace AIPlaysAll{
 
 
-std::vector<Tester> parse_testers(const QString& markdown){
+namespace{
+
+//  The lines "- **name**: what" under the heading "section".
+std::vector<Tester> parse_names(const QString& markdown, const QString& section){
     static const QRegularExpression HEADING(QStringLiteral("^#{1,6}\\s*(.*?)\\s*$"));
     static const QRegularExpression LINE(QStringLiteral("^\\s*[-*]\\s+\\*\\*(.+?)\\*\\*\\s*(?::\\s*(.*?))?\\s*$"));
     std::vector<Tester> testers;
@@ -35,7 +38,7 @@ std::vector<Tester> parse_testers(const QString& markdown){
         }
         QRegularExpressionMatch heading = HEADING.match(line);
         if (heading.hasMatch()){
-            inside = heading.captured(1).compare("The list", Qt::CaseInsensitive) == 0;
+            inside = heading.captured(1).compare(section, Qt::CaseInsensitive) == 0;
             continue;
         }
         if (!inside){
@@ -56,12 +59,29 @@ std::vector<Tester> parse_testers(const QString& markdown){
     return testers;
 }
 
-std::vector<Tester> build_testers(){
-    QFile file(QStringLiteral(":/aiplaysall/testers.md"));
+QString read_resource(const QString& path){
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly)){
-        return {};
+        return QString();
     }
-    return parse_testers(QString::fromUtf8(file.readAll()));
+    return QString::fromUtf8(file.readAll());
+}
+
+}
+
+
+std::vector<Tester> parse_testers(const QString& markdown){
+    return parse_names(markdown, QStringLiteral("The list"));
+}
+std::vector<Tester> build_testers(){
+    return parse_testers(read_resource(QStringLiteral(":/aiplaysall/testers.md")));
+}
+
+std::vector<Tester> parse_credits(const QString& markdown){
+    return parse_names(markdown, QStringLiteral("Code and data from other projects"));
+}
+std::vector<Tester> build_credits(){
+    return parse_credits(read_resource(QStringLiteral(":/aiplaysall/credits.md")));
 }
 
 int testers_tests(QStringList& report){
@@ -102,6 +122,16 @@ int testers_tests(QStringList& report){
     for (const Tester& tester : built){
         check(!names.contains(tester.name, Qt::CaseInsensitive), "\"" + tester.name + "\" is on the list twice");
         names += tester.name;
+    }
+
+    //  The credits in this build: there, each with what it is, none twice.
+    const std::vector<Tester> credits = build_credits();
+    check(!credits.empty(), "the credits of this build (CREDITS.md) are missing or name nobody");
+    names.clear();
+    for (const Tester& credit : credits){
+        check(!credit.what.isEmpty(), "the credit of \"" + credit.name + "\" does not say what for");
+        check(!names.contains(credit.name, Qt::CaseInsensitive), "\"" + credit.name + "\" is in the credits twice");
+        names += credit.name;
     }
     return failed;
 }
