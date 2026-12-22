@@ -6021,12 +6021,18 @@ public:
             }catch (...){}
         }).detach();
     }
-    //  A picture came in the last two seconds.
+    //  A picture came in the last two seconds, or it is the phone's and its
+    //  screen stands still: the phone sends one only when something changes.
+    //  (Until 22 December 2026 the picture went dark after two still seconds,
+    //  with "No signal", and could not be touched.)
     bool live() const{
         if (m_synthetic){
             return m_video_index >= 0;
         }
-        return m_has_picture && (double)m_clock.elapsed() / 1000.0 - m_last_frame < 2.0;
+        return m_has_picture && (
+            (double)m_clock.elapsed() / 1000.0 - m_last_frame < 2.0 ||
+            (m_phone_mode && m_phone_video != nullptr && m_phone_video->follows_screen())
+        );
     }
     const QImage& picture() const{
         return m_picture;
@@ -9646,7 +9652,7 @@ private:
             painter.drawEllipse(QPointF(badge.left() + 20, badge.center().y()), 6, 6);
             draw_text_cy(painter, text, badge.left() + 34, badge.center().y() + 1, font, white(a));
             if (live){
-                const QString size = QString::number(m_input.picture_size().height()) + "p, " + QString::number((int)std::lround(m_input.fps())) + " fps";
+                const QString size = picture_note();
                 const double sw = text_width(font, size) + 32;
                 const QRectF pill(box.right() - 16 - 46 - sw, box.top() + 16, sw, 38);
                 panel(painter, pill, 19, with_alpha(QColor(20, 20, 22), 0.85 * a));
@@ -9973,7 +9979,7 @@ private:
             draw_text_cy(painter, text, badge.left() + 38, badge.center().y() + 1, font, white(a));
             x += w + 12;
             if (live){
-                const QString size = QString::number(m_input.picture_size().height()) + "p, " + QString::number((int)std::lround(m_input.fps())) + " fps";
+                const QString size = picture_note();
                 const double sw = text_width(font, size) + 36;
                 const QRectF pill(x, top, sw, 42);
                 panel(painter, pill, 21, ground);
@@ -10549,9 +10555,22 @@ private:
         return white(0.5 * a);
     }
 
+    //  A phone sends a picture only when its screen changes: none is no fault.
+    bool phone_stands_still() const{
+        return m_input.phone() && m_input.live() && std::lround(m_input.fps()) <= 0;
+    }
+    //  Over the live picture: "1080p, 60 fps".
+    QString picture_note() const{
+        const QString size = QString::number(m_input.picture_size().height()) + "p";
+        return phone_stands_still() ? size : size + ", " + QString::number((int)std::lround(m_input.fps())) + " fps";
+    }
+
     QString lane_note(Lane lane) const{
         switch (lane){
         case Lane::VIDEO:
+            if (phone_stands_still()){
+                return T("the screen stands still");
+            }
             return m_input.live() ? tr_ui("%1 fps").arg((int)std::lround(m_input.fps())) : T("no picture");
         case Lane::AUDIO:
             return m_input.audio_ok() ? tr_ui("%1 dB").arg((int)std::lround(m_input.level_db())) : T("no sound");

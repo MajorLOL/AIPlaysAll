@@ -233,6 +233,14 @@ public:
     QString error() const;
     //  Where the pictures come from now: "H.264" or "JPEG" (empty before the first).
     QString source() const;
+    //  The H.264 connection is open and gave its first picture. The phone sends
+    //  one whenever its screen changes: no newer picture is a screen that stands
+    //  still, and latest() is what it shows. False for JPEG (the agent sends one
+    //  every second, also of a still screen) and while there is no connection.
+    bool follows_screen() const;
+    //  latest() is what the phone shows now: as above, or it came in the last
+    //  "msec" milliseconds.
+    bool live(int msec = 2000) const;
 
 private:
     friend struct MobileH264Shared;
@@ -263,6 +271,7 @@ private:
     QByteArray m_jpeg;
     quint64 m_serial = 0;
     double m_time = 0;
+    bool m_follows = false;         //  see follows_screen()
     QString m_error;
     std::atomic<bool> m_stop{false};
     std::thread m_thread;
