@@ -5,7 +5,7 @@
 # tag below from mGBA's own repository and builds only the library with the GBA core
 # (LIBMGBA_ONLY: no Game Boy core, no frontends, no scripting, no debugger, no
 # third-party libraries such as zlib, libpng or SQLite). The program links it
-# statically; the license and where to get the source are in docs/LICENSES.md.
+# statically; the license and where to get the source are in CREDITS.md.
 #
 # Defines the target "aiplaysall_mgba" and AIPLAYSALL_MGBA_FOUND, or leaves both out
 # with -DAIPLAYSALL_MGBA=OFF (the program then says the built-in mGBA is not in this

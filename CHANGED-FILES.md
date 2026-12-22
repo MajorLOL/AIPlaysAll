@@ -41,6 +41,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 - M `.gitignore`
 - A `CHANGES.md`
+- A `CREDITS.md`
 - A `GITHUB-SETUP.md`
 - M `README.md`
 - A `ROADMAP.md`

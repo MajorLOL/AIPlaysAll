@@ -149,6 +149,29 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
         ).arg(info.name, QString::fromLatin1(qVersion()))
     ));
 
+    //  The projects whose code or data is in here (CREDITS.md): their names,
+    //  not translated. What each one made is on the page.
+    {
+        QStringList names;
+        for (const Tester& credit : build_credits()){
+            names += "<b>" + credit.name.toHtmlEscaped() + "</b>";
+        }
+        if (!names.isEmpty()){
+            QLabel* credits = paragraph(dialog,
+                tr_ui(
+                    "<b>Credits.</b> %1 also uses code or data of %2. What each of them made, and every "
+                    "library and license: %3."
+                ).arg(
+                    info.name,
+                    names.join(", "),
+                    link(info.project_url + "/CREDITS.md", tr_ui("the credits"), link_color)
+                )
+            );
+            credits->setObjectName("ppAboutCredits");
+            layout->addWidget(credits);
+        }
+    }
+
     //  The testers (docs/TESTERS.md): their names as they gave them, not
     //  translated; what they tested is in English, as in the list.
     {

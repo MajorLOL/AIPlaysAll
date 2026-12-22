@@ -92,6 +92,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   what was already here and what was left out in `CHANGES.md` section 1. The steps: start
   from a fresh `origin/main`, take the commits in order, stop at the first conflict and name
   the upstream commit, and list the follow-ups afterwards.
+- **Credits:** code, data or a library taken from someone else gets its entry in
+  [CREDITS.md](CREDITS.md) in the same PR (the one place for credits: README, About and the
+  builds point to it), and its license text in `SerialPrograms/Source/AIPlaysAll/Licenses/`.
 - **Documentation of changes:** a change to upstream's files goes in `CHANGES.md` (and
   `CHANGED-FILES.md`); a new idea or its status goes in the right `docs/roadmap/` file.
 - **Pokémon GO is C++ only:** the Python bot is gone (12 December 2026); the golden files

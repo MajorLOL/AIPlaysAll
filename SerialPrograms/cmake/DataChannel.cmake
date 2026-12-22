@@ -8,7 +8,7 @@
 # below and builds static libraries with data channels only (NO_MEDIA: the picture
 # goes as H.264 over a data channel and the browser decodes it with WebCodecs;
 # NO_WEBSOCKET: the offer and the answer go through AIPlaysAll's own web server).
-# The licenses and where to get the source are in docs/LICENSES.md.
+# The licenses and where to get the source are in CREDITS.md.
 #
 # Defines the target "aiplaysall_datachannel" and AIPLAYSALL_DATACHANNEL_FOUND, or
 # leaves both out with -DAIPLAYSALL_DATACHANNEL=OFF (the program then says that

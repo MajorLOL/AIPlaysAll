@@ -128,6 +128,6 @@ Resolve the conflicts (they are in the few files of [CHANGES.md](CHANGES.md), se
 
 ## 10. Licenses and what to say
 
-- The source is MIT (Pokémon Automation's license file stays, with its Copyright line; add yours below it, not instead). [`SerialPrograms/Source/AIPlaysAll/Licenses/README.txt`](SerialPrograms/Source/AIPlaysAll/Licenses/README.txt) lists the typefaces and the other licenses that come along.
+- The source is MIT (Pokémon Automation's license file stays, with its Copyright line; add yours below it, not instead). [CREDITS.md](CREDITS.md) lists the code, libraries and typefaces of others that come along, with their licenses.
 - The builds bring Pokémon Automation's precompiled libraries and resources (`Packages`), which that project gives **for non-commercial use only**: the readme and every release say to use the builds for non-commercial purposes. Keep that sentence.
 - The readme says that this is not made, endorsed or supported by Nintendo, Game Freak, Creatures, The Pokémon Company, Anthropic or the Pokémon Automation project, and that questions go to this repository's issues, not to theirs. Keep that too.

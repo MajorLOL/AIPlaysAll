@@ -13,7 +13,7 @@ it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked
 ## The easy way: mGBA built into AIPlaysAll
 
 Since December 2026 AIPlaysAll has mGBA's Game Boy Advance core inside it (libmgba 0.10, see
-[docs/LICENSES.md](../docs/LICENSES.md)). Nothing else to install, no script to load:
+[CREDITS.md](../CREDITS.md)). Nothing else to install, no script to load:
 
 1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba` file
    of your own; AIPlaysAll does not include or download one). Pick it again to choose another game.

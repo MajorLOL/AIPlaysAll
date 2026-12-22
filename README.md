@@ -71,11 +71,12 @@ In the program, **About** chooses which channel it follows. A build is called `0
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
+| [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
 | [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck |
 
 <details>
-<summary>More: streaming, Linux and macOS, the phone, Claude, licenses</summary>
+<summary>More: streaming, Linux and macOS, the phone, Claude</summary>
 
 | | |
 |---|---|
@@ -85,7 +86,6 @@ In the program, **About** chooses which channel it follows. A build is called `0
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
-| [Licenses](docs/LICENSES.md) | The licenses of the code, the fonts and the libraries |
 
 </details>
 
@@ -101,6 +101,21 @@ AIPlaysAll presses buttons for you, and a game or a console maker can see that a
 
 AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by Twitch or Discord, nor by the Pokémon Automation project. Nintendo Switch, Pokémon, Pokémon GO, Claude, Twitch, Discord and the names of the consoles and games are trademarks of their owners, used here only to say what AIPlaysAll works with.
 
+## Credits
+
+AIPlaysAll stands on the work of others. Thank you:
+
+| | |
+|---|---|
+| [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
+| [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, and the RNG target search |
+| [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
+| [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke) | The screen models and the battle data for Pokémon GO |
+| [mGBA](https://mgba.io/) and [Vanilla](https://github.com/vanilla-wiiu/vanilla) | The built-in Game Boy Advance emulator, and the link to the Wii U |
+| [The testers](docs/TESTERS.md) | They ran it on their own consoles and told us what went wrong |
+
+Everyone, with every library, typeface and license: **[CREDITS.md](CREDITS.md)**.
+
 ## License
 
-MIT: see [LICENSE](LICENSE). Pokémon Automation's code is Copyright (c) 2021 Alexander J. Yee; AIPlaysAll's own changes and additions are Copyright (c) 2026 MajorLOL. Folders with a license of their own keep it, and the board firmware and resources the program downloads are Pokémon Automation's, for non-commercial use. Everything else: [docs/LICENSES.md](docs/LICENSES.md).
+MIT: see [LICENSE](LICENSE). Pokémon Automation's code is Copyright (c) 2021 Alexander J. Yee; AIPlaysAll's own changes and additions are Copyright (c) 2026 MajorLOL. Folders with a license of their own keep it, and the board firmware and resources the program downloads are Pokémon Automation's, for non-commercial use. Everything else: [CREDITS.md](CREDITS.md).
