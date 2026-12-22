@@ -96,6 +96,8 @@ public:
     bool healthy() override;
     bool starting() override;
     bool wait_new(long long seq, double timeout, double not_before, long long& seq_out, double& t, cv::Mat& small) override;
+    //  As wait_new() without the picture: for a wait until the screen changes.
+    bool wait_change(long long seq, double timeout, double not_before, long long& seq_out, double& t);
     //  As wait_new(), with the picture as the agent sent it (not made 704 x 880): for a look of the bot in place of a screenshot.
     bool wait_picture(long long seq, double timeout, long long& seq_out, double& t, cv::Mat& bgr);
     //  The newest picture as the agent sent it; false: none yet.

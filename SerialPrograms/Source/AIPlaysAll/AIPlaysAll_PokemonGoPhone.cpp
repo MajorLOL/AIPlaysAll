@@ -57,10 +57,11 @@ cv::Mat mat_of(const QImage& picture){
     if (picture.isNull()){
         return cv::Mat();
     }
-    const QImage rgb = picture.convertToFormat(QImage::Format_RGB888);
-    cv::Mat shared(rgb.height(), rgb.width(), CV_8UC3, const_cast<uchar*>(rgb.constBits()), (size_t)rgb.bytesPerLine());
+    //  RGB32 (what the pictures of the phone are) is B, G, R, x in memory.
+    const QImage rgb = picture.convertToFormat(QImage::Format_RGB32);
+    cv::Mat shared(rgb.height(), rgb.width(), CV_8UC4, const_cast<uchar*>(rgb.constBits()), (size_t)rgb.bytesPerLine());
     cv::Mat bgr;
-    cv::cvtColor(shared, bgr, cv::COLOR_RGB2BGR);
+    cv::cvtColor(shared, bgr, cv::COLOR_BGRA2BGR);
     return bgr;
 }
 
@@ -93,10 +94,8 @@ bool AgentStream::healthy(){
     if (m_closed){
         return false;
     }
-    QImage picture;
-    quint64 serial = 0;
     double when = 0;
-    if (!m_video.latest(picture, &serial, &when)){
+    if (m_video.newest(&when) == 0){
         return m_video.error().isEmpty();       //  (starting up: wait_new() has a time-out of its own)
     }
     return now_seconds() - when < 2.5;
@@ -106,10 +105,8 @@ bool AgentStream::starting(){
     if (m_closed){
         return false;
     }
-    QImage picture;
-    quint64 serial = 0;
     double when = 0;
-    if (!m_video.latest(picture, &serial, &when)){
+    if (m_video.newest(&when) == 0){
         return now_seconds() - m_started < 4.0;
     }
     //  (the agent starts screenrecord again every three minutes: its pictures are back in a second or two)
@@ -146,6 +143,31 @@ bool AgentStream::wait_new(long long seq, double timeout, double not_before, lon
         seq_out = (long long)serial;
         t = when;
         small = bgr;
+        return true;
+    }
+}
+
+bool AgentStream::wait_change(long long seq, double timeout, double not_before, long long& seq_out, double& t){
+    const double end = now_seconds() + timeout;
+    quint64 after = seq < 0 ? 0 : (quint64)seq;
+    for (;;){
+        const double left = end - now_seconds();
+        if (m_closed || left <= 0 || (m_stop && m_stop())){
+            return false;
+        }
+        quint64 serial = 0;
+        double when = 0;
+        if (!m_video.wait_newer(after, (int)std::min(200.0, left * 1000.0) + 1, &serial, &when)){
+            continue;
+        }
+        after = serial;
+        if (when < not_before){
+            continue;
+        }
+        m_frames++;
+        m_last = when;
+        seq_out = (long long)serial;
+        t = when;
         return true;
     }
 }
@@ -196,10 +218,7 @@ bool AgentStream::latest_picture(long long& seq_out, double& t, cv::Mat& bgr){
 }
 
 QString AgentStream::describe(){
-    QImage picture;
-    quint64 serial = 0;
-    m_video.latest(picture, &serial);
-    QString text = QString("%1 pictures of the live video of the agent, as %2").arg((qulonglong)serial).arg(m_video.source());
+    QString text = QString("%1 pictures of the live video of the agent, as %2").arg((qulonglong)m_video.newest()).arg(m_video.source());
     const QString error = m_video.error();
     if (!error.isEmpty()){
         text += ", " + error;
@@ -526,11 +545,11 @@ void AgentHost::settle(double seconds){
             return;
         }
         //  The agent sends a new picture only when the screen changed: a picture after the touch is a change, and no new
-        //  picture for a moment is a screen that stands still.
+        //  picture for a moment is a screen that stands still.  (Only that it came: a third of a run is waits like this, and
+        //  every picture of them was made, 20 a second, for nobody to look at.)
         long long next = 0;
         double when = 0;
-        cv::Mat small;
-        if (m_stream->wait_new(seq, std::min(0.1, end - now), touch, next, when, small)){
+        if (m_stream->wait_change(seq, std::min(0.1, end - now), touch, next, when)){
             seq = next;
             changed = true;
             last_picture = now_seconds();

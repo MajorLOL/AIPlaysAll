@@ -1381,11 +1381,17 @@ private:
         return value;
     }
 
+    //  The bits a second for a video of this size (its longest side). Unpacking takes time for every bit, and 8 Mbit/s for the
+    //  704 x 880 of the GO bot is far more than its picture needs: it is asked for 4.6. A phone that is long and narrow, or a
+    //  picture for the stream, stays at 8.
+    static int video_bit_rate(int size){
+        return std::clamp(size * size * 6, 3000000, 8000000);
+    }
     QStringList video_options(int fps, int size) const{
         //  The last one asks the phone's video chip for real-time priority, and to give each picture as soon as it has it
         //  instead of keeping a few. scrcpy asks both itself since 4.0 (SurfaceEncoder.createFormat()).
         return {"audio=false", "control=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
-                "video_codec=h264", "video_bit_rate=8000000", QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps),
+                "video_codec=h264", QString("video_bit_rate=%1").arg(video_bit_rate(size)), QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps),
                 "video_codec_options=priority=0,latency=1"};
     }
 
@@ -1469,10 +1475,10 @@ private:
         QElapsedTimer since;
         since.start();
         qint64 sent_at = -100000;
-        QImage newest;
+        std::shared_ptr<const PhoneFrame> newest;
         bool fresh = false;
         while (!m_stop){
-            if (!data.isEmpty() && !decoder.feed(data.constData(), data.size(), width, [&](const QImage& picture, double){
+            if (!data.isEmpty() && !decoder.feed(data.constData(), data.size(), [&](const std::shared_ptr<const PhoneFrame>& picture, double){
                 newest = picture;
                 fresh = true;
             }, error)){
@@ -1480,8 +1486,11 @@ private:
             }
             data.clear();
             const qint64 now = since.elapsed();
-            if (!newest.isNull() && ((fresh && now - sent_at >= 1000 / fps) || now - sent_at >= 1000)){
-                const QByteArray jpeg = jpeg_of(newest, 80);
+            if (newest && ((fresh && now - sent_at >= 1000 / fps) || now - sent_at >= 1000)){
+                const QByteArray jpeg = jpeg_of(newest->picture(width), 80);
+                if (jpeg.isEmpty()){
+                    return;
+                }
                 const QByteArray part = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + QByteArray::number(jpeg.size()) + "\r\n\r\n" + jpeg + "\r\n";
                 if (socket.write(part) != part.size() || !socket.waitForBytesWritten(10000)){
                     return;

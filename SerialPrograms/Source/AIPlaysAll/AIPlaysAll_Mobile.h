@@ -40,6 +40,9 @@ namespace PokemonAutomation{
 namespace AIPlaysAll{
 
 
+class PhoneFrame;               //  AIPlaysAll_PhoneH264.h
+
+
 extern const char* const MOBILE_TEST_OPTION;    //  --mobile-test <folder of the agent>
 
 //  The phone, as the agent says it.
@@ -222,10 +225,16 @@ public:
 
     //  The newest picture; "serial" counts up with each one that came (0 before the
     //  first). False: none yet.  "when": the moment it came in, in seconds of the steady clock
-    //  (std::chrono::steady_clock since its epoch).
+    //  (std::chrono::steady_clock since its epoch). The pixels of an H.264 picture are made
+    //  here, the first time it is asked for: who only wants to know whether there is a
+    //  newer one asks newest().
     bool latest(QImage& picture, quint64* serial = nullptr, double* when = nullptr) const;
+    //  The serial of the newest picture (0: none yet) and when it came in, without the picture.
+    quint64 newest(double* when = nullptr) const;
     //  Waits up to "msec" milliseconds for a picture newer than "after". False: none came.
     bool wait_newer(QImage& picture, quint64 after, int msec, quint64* serial = nullptr, double* when = nullptr) const;
+    //  The same for who only wants to know that one came: its picture is not made.
+    bool wait_newer(quint64 after, int msec, quint64* serial = nullptr, double* when = nullptr) const;
     //  The newest picture as the agent sent it (JPEG bytes), for passing it on
     //  without making it again. False: none yet.
     bool latest_jpeg(QByteArray& jpeg, quint64* serial = nullptr) const;
@@ -250,9 +259,11 @@ private:
     //  The pictures from the H.264 connection that all MobileVideos of the agent
     //  share, until stop(): true. False when there is none ("why").
     bool run_h264(QString& why);
-    //  A picture of that connection (of the widest of them all).
-    void h264_picture(const QImage& picture, double when);
+    //  A picture of that connection.
+    void h264_picture(const std::shared_ptr<const PhoneFrame>& picture, double when);
     void h264_error(const QString& error);
+    //  The newest picture, for latest() and wait_newer(). Lets "lock" go while its pixels are made.
+    bool take_picture(std::unique_lock<std::mutex>& lock, QImage& picture) const;
 
     QString m_host;
     int m_port;
@@ -267,7 +278,8 @@ private:
 
     mutable std::mutex m_lock;
     mutable std::condition_variable m_changed;
-    QImage m_picture;
+    std::shared_ptr<const PhoneFrame> m_frame;      //  the newest picture of the H.264 video, else null:
+    QImage m_picture;                               //  the newest JPEG, unpacked
     QByteArray m_jpeg;
     quint64 m_serial = 0;
     double m_time = 0;

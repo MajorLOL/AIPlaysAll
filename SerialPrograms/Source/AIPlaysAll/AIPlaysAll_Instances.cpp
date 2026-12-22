@@ -24,7 +24,6 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QPainter>
-#include <QBuffer>
 #include <QProcess>
 #include <QSaveFile>
 #include <QSettings>
@@ -537,11 +536,7 @@ void write_instance_report(const QString& state, const QString& title, const QIm
     const QString folder = to_qt(instance_meta_path(shared_base_path(), current_instance()));
     own_status().write(folder + "status.json", QJsonDocument(instance_status(0, now, state, title)).toJson(QJsonDocument::Compact));
     if (!picture.isNull()){
-        QByteArray jpeg;
-        QBuffer buffer(&jpeg);
-        if (buffer.open(QIODevice::WriteOnly) && picture.save(&buffer, "JPG", 80)){
-            own_miniature().write(folder + "miniature.jpg", jpeg);
-        }
+        own_miniature().write(folder + "miniature.jpg", jpeg_of(picture, 80));
     }
 }
 

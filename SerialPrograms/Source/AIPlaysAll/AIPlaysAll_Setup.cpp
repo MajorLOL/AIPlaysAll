@@ -6275,12 +6275,24 @@ private:
         if (m_phone_video == nullptr){
             return;
         }
+        const quint64 newest = m_phone_video->newest();
+        if (newest > m_phone_counted){
+            m_window_frames += (int)(newest - m_phone_counted);
+            m_phone_counted = newest;
+            m_last_frame = (double)m_clock.elapsed() / 1000.0;
+        }
+        //  The pixels of a picture are made when it is asked for: about
+        //  fifteen times a second for the page, once a second for the
+        //  miniature on the overview while the page is not on the screen.
+        //  (22 December 2026: every picture of the phone was made for a page
+        //  that nobody saw, about 3% of a 6-core PC.)
+        m_since_phone += dt;
+        const double wait = g_window_on_screen.load(std::memory_order_relaxed) ? 1.0 / 15 : 1.0;
         QImage picture;
         quint64 serial = 0;
-        if (m_phone_video->latest(picture, &serial) && serial != m_phone_serial && !picture.isNull()){
+        if (newest > m_phone_serial && (!m_has_picture || m_since_phone >= wait) && m_phone_video->latest(picture, &serial)){
             m_phone_serial = serial;
-            m_window_frames++;
-            m_last_frame = (double)m_clock.elapsed() / 1000.0;
+            m_since_phone = 0;
             m_size = picture.size();
             m_picture = picture;
             m_picture_serial++;
@@ -6762,7 +6774,9 @@ private:
     double m_since_ask = 0;
     bool m_asked = false;
     QString m_phone_reason;
-    quint64 m_phone_serial = 0;
+    quint64 m_phone_serial = 0;         //  the picture that is shown
+    quint64 m_phone_counted = 0;        //  the newest one that came
+    double m_since_phone = 0;
     double m_synthetic_time = 0;
     QObject m_context;
     QElapsedTimer m_clock;
