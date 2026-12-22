@@ -829,3 +829,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - A `SwitchWake/main/wake_advert.h`
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
+
+## The console does not take the keyboard's controller (22 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)

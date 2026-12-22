@@ -6963,6 +6963,7 @@ public:
         }
         m_probe.step(dt, m_test_probe);
         step_run(dt);
+        step_refused(dt);
         step_options(dt);
         if (m_since_poll >= 0.5){
             m_since_poll = 0;
@@ -7416,6 +7417,7 @@ public:
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";run=" + run_state_name() + ";running=" + m_run_program +
             ";keys=" + (m_keys_on ? "console" : "page") + ";keys_sent=" + QString::number(m_keys_sent) +
+            ";refused=" + (m_refused ? "yes" : "no") +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -7799,6 +7801,55 @@ private:
         m_run_wait = 0;
         if (canvas.app().stop_program){
             canvas.app().stop_program();
+        }
+    }
+    //  The console hears the keys but does not take the controller: with
+    //  another controller as player 1 (Joy-Cons on the console, say) the Switch
+    //  gave the board place 2 and took it back at every key, 88 times in a row,
+    //  and nothing said why nothing moved (MajorLOL, 22 December 2026, build
+    //  0.3.18.8, the picture in full screen). Said over the picture after a
+    //  few keys; gone once the console keeps the controller.
+    void step_refused(double dt){
+        int player = -1;
+        if (m_keys_on && m_canvas != nullptr){
+            for (const AppController& controller : m_canvas->app_controllers()){
+                if (controller.console == 1){
+                    player = controller.player;
+                    break;
+                }
+            }
+        }
+        if (player < 0){
+            //  Not known (yet): only the keys from here on count.
+            m_refused = false;
+            m_refused_for = 0;
+            m_taken_for = 0;
+            m_refused_from = m_keys_sent;
+            return;
+        }
+        if (player > 0){
+            //  The place it gets for a moment may just be what was read.
+            m_taken_for += dt;
+            if (m_taken_for >= 2.5){
+                m_refused = false;
+                m_refused_for = 0;
+                m_refused_from = m_keys_sent;
+            }
+            return;
+        }
+        m_taken_for = 0;
+        const int keys = m_keys_sent - m_refused_from;
+        if (keys <= 0){
+            return;
+        }
+        //  (The place is read once a second: the first key needs that long.)
+        m_refused_for += dt;
+        if (!m_refused && keys >= 3 && m_refused_for >= 2.5){
+            m_refused = true;
+            if (!m_canvas->test_mode()){
+                global_logger_tagged().log("Keyboard: the console does not take the controller (no player place after " +
+                    std::to_string(keys) + " keys). Another controller is probably player 1.", COLOR_RED);
+            }
         }
     }
     void step_run(double dt){
@@ -9723,11 +9774,14 @@ private:
             m_canvas->set_focus_id("video-exit");
         }
     }
-    //  The card is open in another installation (AIPlaysAll_CardClaim.h):
+    //  The console does not take the keyboard's controller (step_refused()), or
+    //  the card is open in another installation (AIPlaysAll_CardClaim.h):
     //  said over the picture that comes from there, above "gap" from the
     //  bottom of "box". Without a picture the page says it in its place.
     void paint_card_notice(QPainter& painter, const QRectF& box, double a, double gap){
-        const QString text = m_input.card_notice();
+        const QString text = m_refused
+            ? T("The console gets your keys but does not take this controller. Usually another controller is player 1: slide the Joy-Cons off the console or turn off the other controllers, then press a key again.")
+            : m_input.card_notice();
         if (text.isEmpty() || !m_input.has_picture() || a < 0.004){
             return;
         }
@@ -10746,6 +10800,11 @@ private:
     bool m_keys_on = false;
     bool m_keys_given = false;
     int m_keys_sent = 0;
+    //  The console does not take the controller of the keyboard (step_refused()).
+    bool m_refused = false;
+    double m_refused_for = 0;
+    double m_taken_for = 0;
+    int m_refused_from = 0;
     QString m_run_program;
     //  When the last run here started (ms since the epoch): the test log
     //  takes the pictures from then on. 0: none yet.
@@ -21656,6 +21715,34 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.3);
             checker.check(window_screen.page_state().contains(";full=yes;") && record.keys.endsWith("+ - "),
                 "and so does the space bar");
+            //  Another controller is player 1: the console takes the board's
+            //  place back at every key (MajorLOL, 22 December 2026).
+            {
+                AppController board;
+                board.device = "COM9";
+                board.status = AppController::Status::READY;
+                board.player = 0;
+                window_screen.set_controllers({board});
+                window_screen.wait(3.0);
+                checker.check(window_screen.page_state().contains(";refused=no;"), "a controller without a place is no problem before a key is pressed");
+                for (int c = 0; c < 3; c++){
+                    send(QEvent::KeyPress, Qt::Key_W, "w");
+                    send(QEvent::KeyRelease, Qt::Key_W, "w");
+                }
+                window_screen.wait(3.0);
+                checker.check(window_screen.page_state().contains(";full=yes;") && window_screen.page_state().contains(";refused=yes;"),
+                    "keys the console does not take the controller for: said over the picture, in full screen too");
+                save(window_screen, folder, "setup-61-keys-refused");
+                board.player = 2;
+                window_screen.set_controllers({board});
+                window_screen.wait(1.0);
+                checker.check(window_screen.page_state().contains(";refused=yes;"), "a place for a moment does not take the message away");
+                board.player = 1;
+                window_screen.set_controllers({board});
+                window_screen.wait(3.0);
+                checker.check(window_screen.page_state().contains(";refused=no;"), "once the console keeps the controller the message is gone");
+                window_screen.set_controllers({});
+            }
             window_screen.press_key(Qt::Key_Escape);
             window_screen.wait(0.3);
             window_screen.press_key(Qt::Key_Escape);
