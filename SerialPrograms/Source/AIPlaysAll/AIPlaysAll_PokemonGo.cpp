@@ -347,8 +347,8 @@ public:
             part_index("refresh")
         )
         , BATTLE_AUTO(
-            "GO Battle League: fight the battles first (the app below, then the rest). Against real trainers: the likeliest to be "
-            "reported and banned, and never on a stream",
+            "GO Battle League: fight the battles first, in every Pokémon GO app (each account its own battles). Against real trainers: "
+            "the likeliest to be reported and banned, and never on a stream",
             LockMode::LOCK_WHILE_RUNNING, false
         )
         , SCHEDULE_ON(
@@ -364,15 +364,15 @@ public:
             "Great League", "Great League"
         )
         , BATTLE_COUNT(
-            "<b>Battles:</b><br>How many battles in one run.",
+            "<b>Battles:</b><br>How many battles in one run, for each Pokémon GO app that fights.",
             LockMode::LOCK_WHILE_RUNNING,
             5, 1, 50
         )
         , BATTLE_APP(
             false,
-            "<b>Pokémon GO app:</b><br>Which of the Pokémon GO apps on the phone fights (each one is another "
-            "account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, "
-            "like com.nianticlabs.pokemongo.ares.",
+            "<b>Pokémon GO app:</b><br>In Auto play every Pokémon GO app fights (each one is another account): this is the one "
+            "that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). "
+            "Otherwise the name of the app, like com.nianticlabs.pokemongo.ares.",
             LockMode::LOCK_WHILE_RUNNING,
             "", "com.nianticlabs.pokemongo"
         )
@@ -693,6 +693,9 @@ public:
                 "to lose. Do not show this on a stream: Twitch does not allow cheating in online games either.",
                 COLOR_ORANGE
             );
+            if (battles_on()){
+                env.log("Every Pokémon GO app of the phone fights its own battles, so this goes for each of its accounts.", COLOR_ORANGE);
+            }
         }
         if (m_preset.kind == Kind::BATTLES){
             run_battles(env, scope, host, port);
@@ -1064,7 +1067,7 @@ private:
             add_part("also plays during Community Day and Spotlight Hour (the calendar of LeekDuck)");
         }
         if (switches["battle"]){
-            add_part("fights GO Battle League battles first");
+            add_part("fights GO Battle League battles first, in each app");
         }
         if (switches["spin"]){
             add_part("spins the PokéStops");

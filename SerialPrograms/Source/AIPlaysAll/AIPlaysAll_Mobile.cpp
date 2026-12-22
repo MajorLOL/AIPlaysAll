@@ -2702,13 +2702,23 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile done(options.folder + "/battle_done.json");
             check(done.open(QIODevice::ReadOnly), "in battle_done.json");
             const QJsonObject done_object = QJsonDocument::fromJson(done.readAll()).object();
-            check(done_object.size() == 1 && done_object.value("day").toString() == PokemonGo::Phone::today_text()
-                  && QDate::fromString(done_object.value("day").toString(), "yyyy-MM-dd").isValid(), "as the day, like \"2026-11-22\"");
+            check(done_object.size() == 1 && done_object.value(host.package()).toString() == PokemonGo::Phone::today_text()
+                  && QDate::fromString(done_object.value(host.package()).toString(), "yyyy-MM-dd").isValid(), "as the day of the app, like \"2026-11-22\"");
             done.close();
+            {
+                //  Each app is another account: the battles of one are done, those of the other are not.
+                const QString first = host.package();
+                host.set_package(first + ".ares");
+                check(!host.battles_done_today(), "the battles of another app are not done with those of this one");
+                host.mark_battles_done();
+                check(host.battles_done_today(), "until its own BATTLE button is grey");
+                host.set_package(first);
+                check(host.battles_done_today(), "and those of the first app stay done");
+            }
             {
                 QFile out(options.folder + "/battle_done.json");
                 check(out.open(QIODevice::WriteOnly | QIODevice::Truncate), "the file of another day can be written");
-                out.write("{\"day\": \"2001-01-01\"}");
+                out.write(QJsonDocument(QJsonObject{{host.package(), "2001-01-01"}}).toJson());
             }
             check(!host.battles_done_today(), "a day that is gone is not today");
             {
@@ -3129,8 +3139,43 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(daily.battle_wanted() && daily.battle_app() == other_app, "the battles are wanted in the app that was chosen");
                     check(!by_button.battle_wanted() && by_button.battle_app() == main_app, "and not when they were not asked for (the first app when none was chosen)");
                     host.mark_battles_done();
-                    check(!daily.battle_wanted(), "and not when the Battle screen said that they are done for today");
+                    check(daily.battle_wanted(), "an app that is done for today does not change the order, the other app still fights");
+                    {
+                        const PokemonGo::Start::AutoBattle none = daily.auto_battle(host.package(), []{}, []{ return false; }, []{ return false; });
+                        check(none.fought == 0 && !none.resume.has_value(), "and no battle is started in the app that is done");
+                    }
                     QFile::remove(options.folder + "/battle_done.json");
+                    {
+                        //  Each app fights with the team of its own Pokémon.
+                        const QString played = host.package();
+                        const auto keep = [&](const QString& path, const QByteArray& text){
+                            QFile file(path);
+                            check(file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(text) == text.size(), "a file of a team is written");
+                        };
+                        PokemonGo::Bot::PhoneBot fighter(host, PokemonGo::Bot::Switches{{"daily_cycle", true}, {"battle", true}},
+                                                         {{"battle_app", other_app}}, options.folder);
+                        keep(options.folder + "/battle_team.json", "[{\"species\": \"lanturn\"}]");
+                        host.set_package(other_app);
+                        const auto chosen = fighter.battle_team();
+                        check(chosen.size() == 1 && chosen[0].species == "lanturn", "the app that was chosen fights with battle_team.json when no team was made from its Pokemon");
+                        host.set_package(main_app);
+                        check(fighter.battle_team().size() == 3, "another app without a team of its own fights with the preset, not with the team of the chosen app");
+                        QJsonArray three;
+                        for (const char* species : {"medicham", "azumarill", "lanturn"}){
+                            three.append(QJsonObject{
+                                {"eval", QJsonObject{{"form", species}, {"level", 20}, {"moveset", QJsonArray()}}},
+                                {"mon", QJsonObject{{"shadow", false}, {"ivs", QJsonArray{0, 15, 15}}}},
+                            });
+                        }
+                        const QJsonObject made{{"teams", QJsonObject{{"Great League", QJsonObject{{"team", three}}}}}};
+                        const QString own_file = PokemonGo::Teams::teams_file(options.folder, main_app);
+                        keep(own_file, QJsonDocument(made).toJson());
+                        const auto own = fighter.battle_team();
+                        check(own.size() == 3 && own[0].species == "medicham" && own[2].species == "lanturn", "and with its own team once that was made");
+                        QFile::remove(own_file);
+                        host.set_package(played);
+                        QFile::remove(options.folder + "/battle_team.json");
+                    }
                     check(!daily.teams_due(main_app), "the weekly teams are never due (they are not ported)");
                     //  The file of the run: in the memory of the program, or in the folder of the bot.
                     QJsonObject written;

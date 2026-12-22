@@ -232,7 +232,7 @@ public:
 
     //  What the program knows (see Hooks); set it before the bot runs.
     void set_hooks(const Hooks& hooks){ m_hooks = hooks; }
-    //  Did the Battle screen show a grey BATTLE button today (battle_done.json of the folder of the bot)?
+    //  Did the Battle screen show a grey BATTLE button of this app today (battle_done.json of the folder of the bot: package -> day)?
     bool battles_done_today() const;
     //  The team to fight with: battle_team.json of the folder of the bot (the preset when there is none; Battle::load_team() says what
     //  a file that cannot be used does).  What Start::auto_battle() is given as its TeamLoader: [&]{ return host.load_team(); }.

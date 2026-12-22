@@ -1115,13 +1115,38 @@ TeamEntry team_entry(const QJsonValue& item){
 }
 
 
-std::vector<Mon> load_team(const QString& given){
-    //  (build 0.3.0.6: the program never loaded the data of the Pokémon and moves, so every team, the preset too, was "not in the
-    //  data" and no battle was fought.  The data is in the program itself: Mobile/models/battle_data.json, from PvPoke, MIT.)
+namespace{
+
+//  (build 0.3.0.6: the program never loaded the data of the Pokémon and moves, so every team, the preset too, was "not in the
+//  data" and no battle was fought.  The data is in the program itself: Mobile/models/battle_data.json, from PvPoke, MIT.)
+void need_data(){
     QString data_error;
     if (!data_loaded() && !load_data(BUILT_IN_DATA, data_error)){
         throw std::runtime_error(("the data of the battles could not be loaded: " + data_error).toStdString());
     }
+}
+
+std::vector<Mon> whole_team(const std::vector<TeamEntry>& entries){
+    std::vector<Mon> team = build_team(entries);
+    if (team.size() != entries.size()){
+        unusable("a Pokémon or a move that is not in the data");
+    }
+    return team;
+}
+
+}
+
+std::vector<Mon> team_of(const QJsonArray& items){
+    need_data();
+    std::vector<TeamEntry> entries;
+    for (const QJsonValue& item : items){
+        entries.push_back(team_entry(item));
+    }
+    return whole_team(entries);
+}
+
+std::vector<Mon> load_team(const QString& given){
+    need_data();
     const QString path = given.isEmpty() ? team_file() : given;
     std::vector<TeamEntry> entries = default_team();
     QFile file(path);
@@ -1146,11 +1171,7 @@ std::vector<Mon> load_team(const QString& given){
             }
         }
     }
-    const std::vector<Mon> team = build_team(entries);
-    if (team.size() != entries.size()){
-        unusable("a Pokémon or a move that is not in the data");
-    }
-    return team;
+    return whole_team(entries);
 }
 
 bool foe_from_text(const QString& name, bool shadow, Mon& out){

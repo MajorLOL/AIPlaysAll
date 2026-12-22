@@ -404,7 +404,7 @@ Start::Settings PhoneBot::battle_settings(){
 }
 
 bool PhoneBot::battle_wanted(){
-    return Start::choose(battle_settings(), m_phone.battles_done_today()).wanted;
+    return battle_settings().battle;                    //  (the order of the apps stays the same when one is done for today)
 }
 
 QString PhoneBot::battle_app(){
@@ -486,14 +486,32 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
         ~Hooked(){ phone.set_hooks(Phone::Hooks()); }
     } hooked{m_phone};
     m_phone.set_hooks(hooks);
-    return Start::auto_battle(m_phone, package, battle_settings(), m_phone.battles_done_today(), [&]{
-        const std::vector<Battle::Mon> team = m_phone.load_team();
+    //  Every app of the run fights its own battles (MajorLOL, 22 December 2026); 'battle_app' says which one goes first.
+    Start::Settings settings = battle_settings();
+    settings.app = package;
+    return Start::auto_battle(m_phone, package, settings, m_phone.battles_done_today(), [&]{
+        const std::vector<Battle::Mon> team = battle_team();
         m_team_names.clear();
         for (const Battle::Mon& mon : team){
             m_team_names << mon.name;
         }
         return team;
     }, Start::Runner(), [this]{ Map::bag_before_battles(*this, m_map); });
+}
+
+std::vector<Battle::Mon> PhoneBot::battle_team(){
+    //  The team that was made for this app; else battle_team.json, which is that of the app that was chosen; else the preset.
+    const QString app = package();
+    const Start::Choice choice = Start::choose(battle_settings(), false);
+    const QJsonArray entries = Teams::battle_team_from_file(load_teams(), choice.league);
+    if (!entries.isEmpty()){
+        return Battle::team_of(entries);
+    }
+    if (app == choice.app){
+        return m_phone.load_team();
+    }
+    log("battle: no team of " + app + " for '" + choice.league + "' yet (Your Pokémon and teams makes one) - the preset team is used");
+    return Battle::build_team(Battle::default_team());
 }
 
 bool PhoneBot::teams_due(const QString&){
