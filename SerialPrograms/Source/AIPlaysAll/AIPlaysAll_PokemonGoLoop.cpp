@@ -67,6 +67,8 @@ static const double FIGHT_PICTURE_HIDE = 0.04;      //  ... with the top of it b
 static const int FIGHT_PICTURES = 12;               //  ... numbered on through the battles of a run (build 0.3.0.25: the second battle wrote over the first)
 static const int QUESTION_PICTURES = 12;            //  every question that is answered is kept too: g_battle_question_1.png ... _12
 static const double FIGHT_WAIT_LOOK = 8.0;
+//  USE THIS PARTY was tapped again three times and the party screen is still there at this many looks after that: the fight does not come.
+static const int PARTY_STAYS = 2;
 static const double SWEEP_SECONDS = 0.6;
 static const int FOE_CHECK_EVERY = 3;
 static const int SHIELDS_BACK = 6;
@@ -1052,6 +1054,7 @@ private:
     int unknown_ring = 0;
     struct{ double t = 0.0; int n = 0; } look_;
     int party_taps = 0;
+    int party_stays = 0;
     int result_seen = 0;
     int errors = 0;
     std::optional<double> result_at;
@@ -1871,6 +1874,10 @@ Result Battle_Loop::run(){
                         }else if (now - look_.t >= FIGHT_WAIT_LOOK){
                             look_.t = now;
                             log("battle: waiting - a green button, no result (" + Nav::reads(lines, 90) + ")");
+                            if (!started.has_value() && party_taps >= 3 && battle_kind(real, lines) == "party" && ++party_stays >= PARTY_STAYS){
+                                out.why = "the party screen stays (USE THIS PARTY does nothing)";
+                                break;
+                            }
                         }
                         continue;
                     }
@@ -1931,6 +1938,9 @@ Result Battle_Loop::run(){
                         party_taps++;
                         log(QString("battle: still on the party screen - tapping USE THIS PARTY at (%1, %2)").arg(p.x).arg(p.y));
                         tapper.tap(p.x, p.y);
+                    }else if (kind == "party" && !started.has_value() && party_taps >= 3 && ++party_stays >= PARTY_STAYS){
+                        out.why = "the party screen stays (USE THIS PARTY does nothing)";
+                        break;
                     }else if (kind == "home" || kind == "league" || kind == "menu" || kind == "map"){
                         out.why = "back on the " + kind + " screen";
                         break;

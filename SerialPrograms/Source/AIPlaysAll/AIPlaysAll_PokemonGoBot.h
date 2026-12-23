@@ -51,6 +51,7 @@
 #include <vector>
 #include <opencv2/core.hpp>
 #include <QByteArray>
+#include <QHash>
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
@@ -398,6 +399,8 @@ private:
     std::optional<QByteArray> read_file(const QString& file);
     bool write_file(const QString& file, const QByteArray& data);
     Start::Settings battle_settings();
+    //  When the daily run started that goes on now (0: none).
+    double daily_start();
     //  A command of the throw for the phone, sent to the agent: what the phone wrote (throws std::runtime_error when the agent says no).
     QString send(const QStringList& args);
     struct Running{
@@ -436,6 +439,7 @@ private:
     int m_lost = 0;
     bool m_told_packages = false;
     bool m_told_teams = false;
+    QHash<QString, double> m_parties_tried;             //  the start of the daily run in which the battle parties of an app were made, or tried
     std::mt19937_64 m_random;
     std::optional<double> m_spin_at;
     std::optional<double> m_catch_at;

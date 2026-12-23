@@ -19,6 +19,7 @@
 #include "AIPlaysAll_PokemonGoBattle.h"
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoPy.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoVision.h"
@@ -1333,6 +1334,26 @@ std::vector<std::pair<QString, QJsonObject>> members_of(const QJsonObject& teams
     return out;
 }
 
+//  members_of() and, after them, those of the teams that can fight now ("ready") that are not in it.
+std::vector<std::pair<QString, QJsonObject>> members_to_read(const QJsonObject& teams){
+    std::vector<std::pair<QString, QJsonObject>> out = members_of(teams);
+    QStringList ids;
+    for (const std::pair<QString, QJsonObject>& e : out){
+        ids << e.second.value("mon").toObject().value("id").toString();
+    }
+    const QJsonObject ready = teams.value("ready").toObject();
+    for (const QString& title : team_titles(teams)){
+        for (const QJsonValue& e : ready.value(title).toObject().value("team").toArray()){
+            const QString id = e.toObject().value("mon").toObject().value("id").toString();
+            if (!ids.contains(id)){
+                ids << id;
+                out.emplace_back(title, e.toObject());
+            }
+        }
+    }
+    return out;
+}
+
 }
 
 int check_team(Host& host, const Stop& stop){
@@ -1345,7 +1366,7 @@ int check_team(Host& host, const Stop& stop){
     }
     const Collection::Table& table = host.table();
     int done = 0;
-    for (const std::pair<QString, QJsonObject>& e : members_of(t)){
+    for (const std::pair<QString, QJsonObject>& e : members_to_read(t)){
         if (stop && stop()){
             break;                                          //  (Python stops the members of this league; the next league asks again)
         }
@@ -1584,19 +1605,33 @@ std::optional<std::pair<cv::Mat, Nav::Lines>> party_tab(Host& host, const Beat& 
     return std::nullopt;
 }
 
+//  Is the PARTY tab on the screen?  Scrolled to the middle of a section only the names of the two tabs say so.
+bool on_party_tab(const Nav::Lines& lines, int h){
+    const QString kind = Nav::party_screen(lines, h);
+    return kind == "tab" || (kind.isEmpty() && Nav::battle_tabs(lines));
+}
+
+const int SECTION_SWIPES = 12;          //  a section of the PARTY tab is looked for with this many swipes at most
+
+const int CARD_SWIPES = 6;              //  ... and a card of it with this many
+const double CARD_ROOM = 0.5;           //  from the name of a card to the name of what comes under it, at most (part of the height)
+
 struct SectionView{
-    cv::Mat shot;
-    Nav::Lines lines;
     int top = 0;
     int bottom = 0;
+    bool ends = false;                  //  the next section is on the screen too
 };
 
-std::optional<SectionView> party_section(Host& host, const QString& name, cv::Mat shot, Nav::Lines lines, const Beat& beat){
+//  Scrolls the PARTY tab to a section.  `shot` and `lines`: what is on the screen, also when the section is not found: the next section is looked for
+//  from there (23 December: the picture from before the scrolling was used, and the + of GYMS & RAIDS was tapped for the Great League).
+std::optional<SectionView> party_section(Host& host, const QString& name, cv::Mat& shot, Nav::Lines& lines, const Beat& beat){
     QStringList order;
     for (const auto& s : Nav::party_section_names()){
         order.append(s.first);
     }
-    for (int i = 0; i < 8; i++){
+    double reach = 1.0;                 //  halved at every turn: a swipe rolls on, and the section was jumped over in both directions
+    int way = 0;                        //  the last swipe: 1 = further down the page, -1 = back up
+    for (int i = 0; i < SECTION_SWIPES; i++){
         const int h = shot.rows;
         const int w = shot.cols;
         const std::vector<Nav::PartySection> secs = Nav::party_sections(lines);
@@ -1618,7 +1653,7 @@ std::optional<SectionView> party_section(Host& host, const QString& name, cv::Ma
             }
         }
         if (here != nullptr && (here->y + 0.42 * h < h * 0.95 || below)){
-            return SectionView{shot, lines, here->y, lower.has_value() ? *lower : (int)(0.95 * h)};
+            return SectionView{here->y, lower.has_value() ? *lower : (int)(0.95 * h), lower.has_value()};
         }
         bool all_later = !secs.empty();
         for (const Nav::PartySection& s : secs){
@@ -1626,12 +1661,17 @@ std::optional<SectionView> party_section(Host& host, const QString& name, cv::Ma
                 all_later = false;
             }
         }
+        const int next = here == nullptr && (all_later || (secs.empty() && way < 0)) ? -1 : 1;     //  (between two sections: on as before)
+        if (way != 0 && next != way){
+            reach = std::max(0.5 * reach, 0.25);
+        }
+        way = next;
         if (here != nullptr){
-            host.swipe(w / 2, here->y, w / 2, (int)(0.2 * h), 600);
-        }else if (all_later){
-            host.swipe(w / 2, (int)(0.3 * h), w / 2, (int)(0.8 * h), 600);
+            host.swipe(w / 2, here->y, w / 2, here->y - (int)(reach * (here->y - (int)(0.2 * h))), 600);
+        }else if (next < 0){
+            host.swipe(w / 2, (int)(0.3 * h), w / 2, (int)((0.3 + 0.5 * reach) * h), 600);
         }else{
-            host.swipe(w / 2, (int)(0.8 * h), w / 2, (int)(0.35 * h), 600);
+            host.swipe(w / 2, (int)(0.8 * h), w / 2, (int)((0.8 - 0.45 * reach) * h), 600);
         }
         shot = Flow::settled(host, 1.2);
         lines = host.ocr_lines(shot, 0, std::nullopt);
@@ -1641,6 +1681,53 @@ std::optional<SectionView> party_section(Host& host, const QString& name, cv::Ma
     }
     host.log(QString("party: the section %1 is not found on the PARTY tab (%2)").arg(name, reads_of(lines, 80)));
     return std::nullopt;
+}
+
+//  The slots of a card are on the screen too, not only its name.
+bool whole_card(const Nav::PartyCard& card, int h){
+    return card.y + Nav::PARTY_SLOT_BELOW * h < 0.95 * h;
+}
+
+//  The first card of the section that `is_it` takes: scrolls on through the section until the next one comes, or nothing more does.  `shot`, `lines`
+//  and `view` go along; `moved`: the name of the section and its + can be off the screen now.
+std::optional<Nav::PartyCard> party_card(
+    Host& host, const QString& section, cv::Mat& shot, Nav::Lines& lines, SectionView& view, bool& moved,
+    const std::function<bool(const Nav::PartyCard&)>& is_it, const Beat& beat
+){
+    const auto& order = Nav::party_section_names();
+    const auto place = [&](const QString& name){
+        return std::find_if(order.begin(), order.end(), [&](const auto& s){ return s.first == name; }) - order.begin();
+    };
+    for (int i = 0;; i++){
+        const int h = shot.rows;
+        int last = view.top;
+        for (const Nav::PartyCard& card : Nav::party_cards(lines, view.top, view.bottom, h)){
+            if (whole_card(card, h) && is_it(card)){
+                return card;
+            }
+            last = card.y;
+        }
+        if (view.ends || last + CARD_ROOM * h < 0.95 * h || i >= CARD_SWIPES){
+            return std::nullopt;
+        }
+        host.swipe(shot.cols / 2, (int)(0.7 * h), shot.cols / 2, (int)(0.45 * h), 600);
+        moved = true;
+        shot = Flow::settled(host, 1.2);
+        lines = host.ocr_lines(shot, 0, std::nullopt);
+        if (beat){
+            beat();
+        }
+        view = SectionView{(int)(0.1 * h), (int)(0.95 * h), false};
+        for (const Nav::PartySection& s : Nav::party_sections(lines)){         //  (from the top of the screen to its bottom)
+            if (s.name == section){
+                view.top = s.y;
+            }else if (place(s.name) > place(section)){
+                view.bottom = s.y;
+                view.ends = true;
+                break;
+            }
+        }
+    }
 }
 
 bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members, const Beat& beat){
@@ -1693,30 +1780,63 @@ bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
     return true;
 }
 
-bool party_rename(Host& host, int card_y){
-    cv::Mat shot = host.screenshot();
+//  The keyboard of the phone is open: many keys of one letter in the lower part of the screen.
+bool keyboard_open(const Nav::Lines& lines, int h){
+    int keys = 0;
+    for (const Word& word : words_of(lines)){
+        keys += word.y > 0.6 * h && word.w.size() == 1 && word.w[0].isLetter() ? 1 : 0;
+    }
+    return keys >= 8;
+}
+
+//  Types our name in 'Set battle party name' and closes it.  `shot` and `lines`: that dialog, and then the screen after it.
+void party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines){
+    const int h = shot.rows;
+    if (!keyboard_open(lines, h)){                      //  (with the keyboard open the field has the focus already)
+        tap_at(host, xy_of(shot, Nav::PARTY_NAME_FIELD));
+        host.sleep(1.2);
+    }
+    party_clear_and_type(host, Nav::PARTY_NAME);
+    host.shell({"shell", "input", "keyevent", "66"});
+    shot = Flow::settled(host, 1.5);
+    lines = host.ocr_lines(shot, 0, std::nullopt);
+    for (int i = 0; i < 3; i++){
+        if (Nav::party_screen(lines, h) == "name"){     //  (ENTER only closed the keyboard: OK)
+            std::pair<int, int> ok = green_or(shot, 0.3, Nav::PARTY_NAME_OK);
+            if (keyboard_open(lines, h)){               //  (the keyboard is over the green button: the OK next to what is typed)
+                for (const Word& word : words_of(lines)){
+                    if (word.w == "OK" && word.x > 0.8 * shot.cols && word.y > 0.4 * h && word.y < 0.7 * h){
+                        ok = {word.x, word.y};
+                        break;
+                    }
+                }
+            }
+            tap_at(host, ok);
+            host.sleep(1.5);
+        }
+        shot = Flow::settled(host, 1.0);
+        lines = host.ocr_lines(shot, 0, std::nullopt);
+        if (Nav::party_screen(lines, h) != "name"){
+            break;
+        }
+    }
+}
+
+//  Gives a card our name.  `shot` and `lines`: the screen after it.
+bool party_rename(Host& host, int card_y, cv::Mat& shot, Nav::Lines& lines){
+    shot = host.screenshot();
     const int h = shot.rows;
     const int w = shot.cols;
-    host.tap((int)(Nav::PARTY_PENCIL_X * w), card_y);
+    const std::optional<Nav::Spot> pencil = Party::pencil_spot(shot, card_y);
+    host.tap(pencil.has_value() ? pencil->first : (int)(Nav::PARTY_PENCIL_X * w), card_y);
     shot = Flow::settled(host, 1.5);
-    Nav::Lines lines = host.ocr_lines(shot, 0, std::nullopt);
+    lines = host.ocr_lines(shot, 0, std::nullopt);
     if (Nav::party_screen(lines, h) != "name"){
         host.save_picture("g_party_name.png", shot);
         host.log(QString("party: the pencil did not open 'Set battle party name' (%1) - see debug/g_party_name.png").arg(reads_of(lines, 80)));
         return false;
     }
-    tap_at(host, xy_of(shot, Nav::PARTY_NAME_FIELD));
-    host.sleep(1.2);
-    party_clear_and_type(host, Nav::PARTY_NAME);
-    host.shell({"shell", "input", "keyevent", "66"});
-    shot = Flow::settled(host, 1.5);
-    lines = host.ocr_lines(shot, 0, std::nullopt);
-    if (Nav::party_screen(lines, h) == "name"){         //  (ENTER only closed the keyboard: OK)
-        tap_at(host, green_or(shot, 0.3, Nav::PARTY_NAME_OK));
-        host.sleep(1.5);
-    }
-    shot = Flow::settled(host, 1.0);
-    lines = host.ocr_lines(shot, 0, std::nullopt);
+    party_type_name(host, shot, lines);
     QStringList close_by;
     bool own = false;
     for (const Nav::Line& line : lines){
@@ -1753,10 +1873,19 @@ QString members_text(const std::vector<std::pair<QString, int>>& members){
 
 }   //  namespace
 
-std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table){
+QJsonArray team_to_play(const QJsonObject& teams, const QString& title){
+    for (const char* kind : {"ready", "teams"}){
+        const QJsonArray team = teams.value(kind).toObject().value(title).toObject().value("team").toArray();
+        if (team.size() >= 3){
+            return team;
+        }
+    }
+    return QJsonArray();
+}
+
+std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready){
     static const QRegularExpression form(" [(].*", UCP);
     std::vector<PartyWant> out;
-    const QJsonObject all = teams.value("teams").toObject();
     for (const QString& title : team_titles(teams)){
         const int cap = Nav::section_cap(title);
         QString name;
@@ -1766,7 +1895,7 @@ std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::
                 break;
             }
         }
-        const QJsonArray team = all.value(title).toObject().value("team").toArray();
+        const QJsonArray team = team_to_play(teams, title);
         bool seen = false;
         for (const PartyWant& p : out){
             seen = seen || p.section == name;
@@ -1775,12 +1904,23 @@ std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::
             continue;
         }
         PartyWant want{name, title, {}};
+        QStringList weak;
         for (qsizetype i = 0; i < 3; i++){
             const QJsonObject m = team.at(i).toObject().value("mon").toObject();
+            const QJsonObject becomes = team.at(i).toObject().value("eval").toObject();
             const Collection::Species* row = table.get(m.value("species").toString());
             QString search = row != nullptr ? row->name : m.value("name").toString();
             search.replace(form, "");
             want.members.emplace_back(search, m.value("cp").toInt());
+            if (becomes.value("evolve").toBool() || m.value("cp").toInt() < PARTY_READY * becomes.value("cp").toInt()){
+                weak << QString("%1 CP %2 of %3").arg(search).arg(m.value("cp").toInt()).arg(becomes.value("cp").toInt());
+            }
+        }
+        if (!weak.isEmpty()){
+            if (not_ready != nullptr){
+                not_ready->append(name + ": " + weak.join(", "));
+            }
+            continue;
         }
         out.push_back(want);
     }
@@ -1796,7 +1936,11 @@ bool parties_due(Host& host){
 }
 
 int make_battle_parties(Host& host, const QJsonObject& teams, const std::function<void()>& beat, const Stop& stop){
-    const std::vector<PartyWant> want = party_wanted(teams, host.table());
+    QStringList not_ready;
+    const std::vector<PartyWant> want = party_wanted(teams, host.table(), &not_ready);
+    for (const QString& who : not_ready){
+        host.log(QString("party: no party for %1 - first evolve and power them up (until then the battles are fought with the party of the game)").arg(who));
+    }
     if (want.empty()){
         return 0;
     }
@@ -1808,52 +1952,66 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
     cv::Mat shot = got->first;
     Nav::Lines lines = got->second;
     QJsonObject made;
+    bool lost = false;                                      //  the last party was given up: what is on the screen is not known
     with_way_back(host, [&]{
         for (const PartyWant& p : want){
             if (stop && stop()){
                 break;
+            }
+            if (lost){
+                lost = false;
+                shot = Flow::settled(host, 1.0);
+                lines = host.ocr_lines(shot, 0, std::nullopt);
+                if (!on_party_tab(lines, shot.rows)){
+                    Bag::bag_to_map(host);
+                    std::optional<std::pair<cv::Mat, Nav::Lines>> again = party_tab(host, beat);
+                    if (!again.has_value()){
+                        break;
+                    }
+                    shot = again->first;
+                    lines = again->second;
+                }
             }
             std::vector<int> cps;
             for (const auto& m : p.members){
                 cps.push_back(m.second);
             }
             std::sort(cps.begin(), cps.end());
+            bool ours = false;                              //  the card that is filled has our name already
             for (int attempt = 0; attempt < 2; attempt++){
-                const std::optional<SectionView> sec = party_section(host, p.section, shot, lines, beat);
+                std::optional<SectionView> sec = party_section(host, p.section, shot, lines, beat);
                 if (!sec.has_value()){
+                    lost = !on_party_tab(lines, shot.rows);
                     break;
                 }
-                shot = sec->shot;
-                lines = sec->lines;
-                const int top = sec->top;
-                const int bottom = sec->bottom;
                 const int h = shot.rows;
                 const int w = shot.cols;
-                const std::vector<Nav::PartyCard> cards = Nav::party_cards(lines, top, bottom, h);
-                std::vector<Nav::PartyCard> own;
-                std::vector<Nav::PartyCard> same;
-                for (const Nav::PartyCard& c : cards){
-                    if (Nav::is_own_party(c.name)){
-                        own.push_back(c);
-                    }
+                const auto holds = [&](const Nav::PartyCard& c){
                     std::vector<int> have = c.cps;
                     std::sort(have.begin(), have.end());
-                    if (have == cps){
-                        same.push_back(c);
+                    return have == cps;
+                };
+                //  Our card; after DONE the card with the team, which can still have the name of the game (the last one: the new card comes last).
+                bool moved = false;
+                std::optional<Nav::PartyCard> card = party_card(host, p.section, shot, lines, *sec, moved,
+                    [&](const Nav::PartyCard& c){ return attempt == 0 ? Nav::is_own_party(c.name) : holds(c) && (!ours || Nav::is_own_party(c.name)); }, beat);
+                if (card.has_value() && attempt > 0){
+                    for (const Nav::PartyCard& c : Nav::party_cards(lines, sec->top, sec->bottom, h)){
+                        if (holds(c) && !Nav::is_own_party(card->name)){
+                            card = c;
+                        }
                     }
                 }
-                bool right = false;
-                for (const Nav::PartyCard& c : same){
-                    right = right || Nav::is_own_party(c.name);
-                }
-                if (right){
+                if (card.has_value() && Nav::is_own_party(card->name) && holds(*card)){
                     host.log(QString("party: %1: the party %2 holds the team of %3 already").arg(p.section, Nav::PARTY_NAME, p.title));
                     made[p.section] = cps_json(p.members);
                     break;
                 }
-                if (!same.empty() && attempt > 0){      //  (just filled: the new card still has the game's name)
-                    if (party_rename(host, same.back().y)){
+                if (card.has_value() && attempt > 0){   //  (just filled: the new card still has the game's name)
+                    if (party_rename(host, card->y, shot, lines)){
                         made[p.section] = cps_json(p.members);
+                    }else{
+                        lost = !on_party_tab(lines, h);
                     }
                     break;
                 }
@@ -1863,25 +2021,51 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                         .arg(p.section, py_ints(cps), reads_of(lines, 100)));
                     break;
                 }
-                if (!own.empty()){
+                if (card.has_value()){
                     host.log(QString("party: %1: filling the party %2 with %3").arg(p.section, Nav::PARTY_NAME, members_text(p.members)));
-                    tap_at(host, Nav::slot_spots(own[0].y, w, h)[0]);
+                    tap_at(host, Nav::slot_spots(card->y, w, h)[0]);
+                    ours = true;
                 }else{
+                    if (moved){                         //  (back to the + of the section)
+                        sec = party_section(host, p.section, shot, lines, beat);
+                        if (!sec.has_value()){
+                            lost = !on_party_tab(lines, h);
+                            break;
+                        }
+                    }
+                    const int top = sec->top;
                     host.log(QString("party: %1: a new party (the + of the section) for %2").arg(p.section, members_text(p.members)));
-                    host.tap((int)(Nav::PARTY_PLUS_X * w), top);
-                    const cv::Mat nxt = Flow::settled(host, 1.8);
-                    const Nav::Lines nl = host.ocr_lines(nxt, 0, std::nullopt);
-                    if (Nav::party_screen(nl, h) == "tab"){     //  (the + made an empty card: its first slot)
-                        std::optional<Nav::PartyCard> empty;
-                        for (const Nav::PartyCard& c : Nav::party_cards(nl, top - 0.02 * h, bottom + 0.3 * h, h)){
-                            if (c.cps.empty() && !Nav::is_own_party(c.name)){
-                                empty = c;
+                    const std::optional<Nav::Spot> plus = Party::plus_spot(shot, top);
+                    if (plus.has_value()){
+                        tap_at(host, *plus);
+                    }else{
+                        host.tap((int)(Nav::PARTY_PLUS_X * w), top);
+                    }
+                    cv::Mat nxt = Flow::settled(host, 1.8);
+                    Nav::Lines nl = host.ocr_lines(nxt, 0, std::nullopt);
+                    if (Nav::party_screen(nl, h) == "name"){    //  (23 December: the + asks for the name first)
+                        host.log(QString("party: %1: the + asks for the name of the new party - %2").arg(p.section, Nav::PARTY_NAME));
+                        party_type_name(host, nxt, nl);
+                        ours = true;
+                    }
+                    if (on_party_tab(nl, h)){               //  (the + made an empty card: its first slot)
+                        SectionView view{(int)(top - 0.02 * h), (int)(0.95 * h), false};
+                        for (const Nav::PartySection& s : Nav::party_sections(nl)){
+                            if (s.name == p.section){           //  (the page can have moved)
+                                view.top = s.y;
+                            }else if (s.y > view.top){
+                                view.bottom = s.y;
+                                view.ends = true;
                                 break;
                             }
                         }
+                        const std::optional<Nav::PartyCard> empty = party_card(host, p.section, nxt, nl, view, moved,
+                            [&](const Nav::PartyCard& c){ return c.cps.empty() && ours == Nav::is_own_party(c.name); }, beat);
                         if (!empty.has_value()){
                             host.save_picture("g_party_plus.png", nxt);
                             host.log(QString("party: %1: the + made no empty card (%2) - see debug/g_party_plus.png").arg(p.section, reads_of(nl, 100)));
+                            shot = nxt;
+                            lines = nl;
                             break;
                         }
                         tap_at(host, Nav::slot_spots(empty->y, w, h)[0]);
@@ -1892,13 +2076,21 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                 if (Nav::party_screen(pl, h) != "picker"){
                     host.save_picture("g_party_picker.png", pick);
                     host.log(QString("party: %1: the list of the Pokémon did not open (%2) - see debug/g_party_picker.png").arg(p.section, reads_of(pl, 100)));
+                    lost = true;
                     break;
                 }
                 if (!party_fill(host, p.members, beat)){
+                    lost = true;
                     break;
                 }
                 shot = Flow::settled(host, 1.8);
                 lines = host.ocr_lines(shot, 0, std::nullopt);
+                if (!on_party_tab(lines, h)){               //  (DONE was not taken, or something is asked: no swipes on that)
+                    host.save_picture("g_party_tab.png", shot);
+                    host.log(QString("party: %1: the PARTY tab is not there after DONE (%2) - see debug/g_party_tab.png").arg(p.section, reads_of(lines, 100)));
+                    lost = true;
+                    break;
+                }
             }
         }
     });
@@ -1949,7 +2141,7 @@ QJsonArray battle_team_from_file(const QJsonObject& teams, const QString& league
             break;
         }
     }
-    const QJsonArray team = teams.value("teams").toObject().value(title).toObject().value("team").toArray();
+    const QJsonArray team = team_to_play(teams, title);
     if (title.isEmpty() || team.size() < 3){
         return out;
     }

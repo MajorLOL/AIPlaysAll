@@ -1848,6 +1848,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParty.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParty.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoPartyCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPy.h
