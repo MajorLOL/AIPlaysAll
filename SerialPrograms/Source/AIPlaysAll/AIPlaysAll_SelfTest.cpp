@@ -5487,7 +5487,7 @@ int check_safari_table(Logger& logger){
     bool nidoran_balls_only = false;
     std::string problem;
     for (const Safari::Species& one : Safari::species()){
-        const std::string path = folder + one.name + ".json";
+        const std::string path = folder + safari_table_file(one.name);
         std::vector<std::vector<Safari::Action>> table;
         try{
             JsonValue json = load_json_file(path);

@@ -834,3 +834,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
+
+## The tables of the Safari Zone on Linux (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp`, `PokemonFRLG_SafariOptimalAction.h` (`safari_table_file()`)
