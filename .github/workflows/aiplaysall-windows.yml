@@ -1744,12 +1744,34 @@ jobs:
           if [ -f AIPlaysAll-Windows.sbom.cdx.json ]; then
             FILES+=(AIPlaysAll-Windows.sbom.cdx.json)
           fi
-          gh release create "$TAG" "${FILES[@]}" \
-            --repo "$REPO" \
-            --target "${{ github.sha }}" \
-            --prerelease \
-            --title "AIPlaysAll - V $BUILD_NUMBER" \
-            --notes-file release-notes.md
+          #  The tag is on this commit already (the job "number" made it), so the
+          #  release is not told the commit a second time (--target). With it
+          #  GitHub refused ten builds between 4 and 22 December 2026
+          #  ("403 Resource not accessible by integration"), each of them while a
+          #  merge into main had changed a workflow file during the build: a
+          #  release on such a commit asks for the right to change workflows,
+          #  which this token does not have. A second and a third try are for the
+          #  errors of GitHub itself (500).
+          for TRY in 1 2 3; do
+            if gh release create "$TAG" "${FILES[@]}" \
+              --repo "$REPO" \
+              --verify-tag \
+              --prerelease \
+              --title "AIPlaysAll - V $BUILD_NUMBER" \
+              --notes-file release-notes.md; then
+              break
+            fi
+            #  An error, and yet it is there: then it is done.
+            if [ "$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets | length' 2> /dev/null)" = "${#FILES[@]}" ]; then
+              break
+            fi
+            if [ "$TRY" = 3 ]; then
+              echo "::error::$TAG could not be published."
+              exit 1
+            fi
+            echo "::warning::Try $TRY of 3 to publish $TAG failed."
+            sleep $((TRY * 20))
+          done
 
   #  A reserved number whose build was not published (it failed, was
   #  stopped, or "Publish pre-release" failed) gives its tag back, so that
