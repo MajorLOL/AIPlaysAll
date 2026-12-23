@@ -1652,6 +1652,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardColors.h
     Source/AIPlaysAll/AIPlaysAll_CardFeed.cpp
     Source/AIPlaysAll/AIPlaysAll_CardFeed.h
+    Source/AIPlaysAll/AIPlaysAll_CardReader.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardReader.h
+    Source/AIPlaysAll/AIPlaysAll_CardStream.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardStream.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp

@@ -834,6 +834,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)
 
+## The capture card without Qt's camera (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Wake the Switch 2 (22 December 2026)
 
 - A `.github/workflows/switch-wake.yml`
