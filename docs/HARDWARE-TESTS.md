@@ -103,6 +103,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **5.7 Your Pokémon and teams** (Who plays: AIPlaysAll). Do: run it once. Expect: it searches the storage, and the log gives the best team for each league; a GO Battle League run then uses that team.
 - [ ] **5.8 GO Battle League party.** Do: run *GO Battle League* with a party that has a Pokémon with only one charged attack. Expect: the log names the Pokémon of the party screen, and that charged attack (the one button in the middle) is thrown.
 - [ ] **5.9 Unplug and plug in again.** Do: during *Auto play*, pull the phone's USB cable out for a few seconds and put it back. Expect: the run says the phone is gone, then goes on (or stops with a clear message) without hanging.
+- [ ] **5.10 Touches with the window minimized.** Do: run *Auto play* for at least 20 minutes on an account with gifts to send, with AIPlaysAll minimized. Expect: the log has a line like *Phone (USB): 300 touches took 1.2 ms longer than asked for on average* every ten minutes (a few ms at most), and every gift that is chosen is sent (no *SEND button not found*).
 
 ## 6. Other consoles
 

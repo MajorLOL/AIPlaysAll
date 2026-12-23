@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -44,6 +45,7 @@
 #include <QThread>
 #include <QTimer>
 #include "miniz-3.1.1/miniz.h"
+#include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -51,6 +53,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
+#include "AIPlaysAll_PreciseWait.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -82,6 +85,7 @@ constexpr int SCRCPY_CONNECT_MSEC = 10000;
 constexpr int ADB_TIMEOUT_MSEC = 30000;
 constexpr int CONTROL_IDLE_SECONDS = 300;
 constexpr int CONTROL_RETRY_SECONDS = 30;
+constexpr int TOUCHES_LOG_SECONDS = 600;
 constexpr qint64 MAX_BODY = 64 * 1024;
 constexpr int MAX_COORDINATE = 20000;
 constexpr int MAX_MS = 10000;
@@ -753,6 +757,51 @@ Plan strokes_plan(const std::vector<Stroke>& strokes){
     return plan;
 }
 
+//  Sends the events of a plan, each at its own time. A finger goes down when
+//  the time that it waits first is over; its moves and its going up are
+//  counted from the moment that this was sent, and a move that is late is left
+//  out when the next move is due as well: a touch lasts as long as it was
+//  meant to. False when "send" could not send.
+//  (Until 23 December 2026 every event waited by itself, 25 times 8 ms for a
+//  press of 200 ms. On Windows a wait ends at a tick of the system's clock,
+//  and those are 15.6 ms apart once the window of the program is minimized:
+//  the press lasted 390 ms, too long for Pokemon GO to take it for a touch on
+//  a gift, and the touches of two hours took up to 20 minutes more.)
+bool play_plan(const Plan& plan, PreciseWait& timer, const std::function<bool(const QByteArray&)>& send){
+    using Clock = PreciseWait::Clock;
+    const auto duration = [](double seconds){
+        return std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
+    };
+    const auto is_touch = [](const QByteArray& message, int action){
+        return message.size() > 1 && message[0] == 2 && message[1] == action;
+    };
+    Mutex mutex;
+    std::unique_lock<Mutex> lock(mutex);
+    Clock::time_point due = Clock::now();
+    for (size_t k = 0; k < plan.size(); k++){
+        const QByteArray& message = plan[k].second;
+        const bool move = is_touch(message, MOVE);
+        const bool begins = !move && !is_touch(message, UP);
+        if (begins){
+            due = Clock::now();
+        }
+        due += duration(plan[k].first);
+        if (move && k + 1 < plan.size() && is_touch(plan[k + 1].second, MOVE) && Clock::now() >= due + duration(plan[k + 1].first)){
+            continue;
+        }
+        while (Clock::now() < due){
+            timer.wait_until(lock, due);
+        }
+        if (!send(message)){
+            return false;
+        }
+        if (begins){
+            due = Clock::now();
+        }
+    }
+    return true;
+}
+
 
 //  The touches through scrcpy's server, in a thread of its own that owns the connection.
 class Control{
@@ -801,8 +850,39 @@ private:
         std::promise<Result> done;
     };
 
+    //  How much longer the touches took than they were meant to: a line in the
+    //  log every ten minutes that there are touches.
+    struct Times{
+        std::chrono::steady_clock::time_point since;
+        size_t touches = 0;
+        double late = 0;
+        double worst = 0;
+
+        void add(const Plan& plan, std::chrono::steady_clock::time_point begin, std::chrono::steady_clock::time_point end){
+            double meant = 0;
+            for (const auto& step : plan){
+                meant += step.first;
+            }
+            const double more = std::chrono::duration<double>(end - begin).count() - meant;
+            if (touches == 0){
+                since = begin;
+            }
+            touches++;
+            late += more;
+            worst = std::max(worst, more);
+            if (end - since < std::chrono::seconds(TOUCHES_LOG_SECONDS)){
+                return;
+            }
+            log(QString("%1 touches took %2 ms longer than asked for on average (the worst %3 ms).")
+                .arg(touches).arg(late * 1000 / (double)touches, 0, 'f', 1).arg(worst * 1000, 0, 'f', 1));
+            *this = Times();
+        }
+    };
+
     void run(){
         ScrcpyLink link;
+        PreciseWait timer;
+        Times times;
         auto used = std::chrono::steady_clock::now();
         std::unique_lock<std::mutex> lock(m_lock);
         while (!m_stop){
@@ -832,21 +912,21 @@ private:
                 m_jobs.pop_front();
                 lock.unlock();
                 bool started = false;
-                bool ok = true;
-                for (const auto& step : job->plan){
-                    if (step.first > 0){
-                        std::this_thread::sleep_for(std::chrono::duration<double>(step.first));
-                    }
+                const auto begin = std::chrono::steady_clock::now();
+                const bool ok = play_plan(job->plan, timer, [&](const QByteArray& message){
                     (void)link.socket->readAll();     //  (it sends nothing that is asked for; read away what comes)
                     if (link.socket->state() != QAbstractSocket::ConnectedState ||
-                        link.socket->write(step.second) != step.second.size() || !link.socket->waitForBytesWritten(2000)
+                        link.socket->write(message) != message.size() || !link.socket->waitForBytesWritten(2000)
                     ){
-                        ok = false;
-                        break;
+                        return false;
                     }
                     started = true;
-                }
+                    return true;
+                });
                 used = std::chrono::steady_clock::now();
+                if (ok){
+                    times.add(job->plan, begin, used);
+                }
                 lock.lock();
                 if (!ok){
                     m_ready = false;
@@ -1961,6 +2041,54 @@ QString check_strokes(){
     }
     if (strokes_plan({press}).front().first != 0){
         return "a press on its own waits";
+    }
+    return QString();
+}
+
+QString check_touch_time(){
+    using Clock = PreciseWait::Clock;
+    PreciseWait timer;
+    int sent = 0;
+    QByteArray last_move;
+    int stall_at = -1;
+    //  How long the finger is on the screen, in ms.
+    const auto play = [&](const Plan& plan){
+        Clock::time_point down;
+        Clock::time_point up;
+        sent = 0;
+        play_plan(plan, timer, [&](const QByteArray& message){
+            if (sent++ == stall_at){
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            }
+            switch ((int)message[1]){
+            case DOWN: down = Clock::now(); break;
+            case MOVE: last_move = message; break;
+            default: up = Clock::now();
+            }
+            return true;
+        });
+        return std::chrono::duration<double, std::milli>(up - down).count();
+    };
+    //  (The best of some tries: this computer can be busy.)
+    const auto shortest = [&](const Plan& plan, double meant){
+        double took = play(plan);
+        for (int k = 0; k < 9 && took > meant + 20; k++){
+            took = std::min(took, play(plan));
+        }
+        return took;
+    };
+    const double press = shortest(swipe_plan(340, 900, 340, 900, 200), 200);
+    if (press < 180 || press > 220){
+        return QString("a press of 200 ms lasted %1 ms").arg(press, 0, 'f', 1);
+    }
+    //  Something else holds the program up for 150 ms, halfway a swipe.
+    stall_at = 20;
+    const double swipe = shortest(swipe_plan(884, 1800, 884, 900, 400), 400);
+    if (swipe < 380 || swipe > 420 || sent > 45){
+        return QString("a swipe of 400 ms with a pause in it lasted %1 ms (%2 events)").arg(swipe, 0, 'f', 1).arg(sent);
+    }
+    if (last_move != touch_message(MOVE, 884, 900, true)){
+        return "a swipe with a pause in it did not end at its place";
     }
     return QString();
 }
