@@ -16,6 +16,11 @@
  *  first frames with colors and takes over only when the colors match.
  *  The environment variable PA_QT_FRAME_CONVERSION=1 keeps toImage().
  *
+ *  What matched is kept for the next start (AIPlaysAll-VideoColors.json in the
+ *  settings folder), which then does not call toImage() at all: the QRhi that
+ *  it makes stays as long as the thread, with the memory of the frames it
+ *  converted (109 MB after 8 frames of 1920 x 1080 on that Intel UHD 630).
+ *
  */
 
 #ifndef PokemonAutomation_VideoPipeline_VideoFrameConversion_H
@@ -24,6 +29,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <string>
 #include <QVideoFrame>
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
@@ -60,6 +66,10 @@ ImageRGB32 yuv_frame_to_image_mapping(QVideoFrame frame, const YuvConversion& co
 //  QVideoFrame::toImage() as an ARGB32 picture.
 ImageRGB32 qt_frame_to_image(const QVideoFrame& frame);
 
+//  The conversion that the shaders of Qt use for what a frame says of its colors
+//  (BT.601 or BT.709, and the range). nullptr when it says something else.
+const YuvConversion* declared_conversion(const QVideoFrame& frame);
+
 //  The mean and the largest difference of the color channels. False if the
 //  sizes differ.
 bool compare_images(const ImageViewRGB32& a, const ImageViewRGB32& b, double& mean, int& largest);
@@ -87,6 +97,12 @@ public:
     static constexpr int DECIDING = -1;
     static constexpr int USE_QT = -2;
 
+    //  The conversions that matched, in a file and back (read: how many it
+    //  added). A file of another version of Qt is not used. The program reads
+    //  and writes its own file by itself.
+    static size_t read_known(const std::string& path);
+    static bool write_known(const std::string& path);
+
 private:
     void compare(const QVideoFrame& frame, const ImageRGB32& qt);
     bool matches(const QVideoFrame& frame) const;
@@ -102,6 +118,8 @@ private:
     std::atomic<int> m_width{0};
     std::atomic<int> m_height{0};
     std::atomic<int> m_format{0};
+    std::atomic<int> m_space{0};
+    std::atomic<int> m_range{0};
 };
 
 

@@ -1353,6 +1353,20 @@ public:
     const QString& intro_note() const{
         return m_intro_note;
     }
+    //  The test: how far the picture that is held after the film is from the one
+    //  that Qt makes of the same frame (the mean of the colors; -1: there is none).
+    double intro_still_difference() const{
+        double mean = -1;
+        int largest = 0;
+        if (m_intro_still.isNull() || m_intro_image.isNull() || !compare_images(
+            QImage_to_ImageRGB32(m_intro_still.convertToFormat(QImage::Format_ARGB32)),
+            QImage_to_ImageRGB32(m_intro_image.convertToFormat(QImage::Format_ARGB32)),
+            mean, largest
+        )){
+            return -1;
+        }
+        return mean;
+    }
 
     //  ---- after the end: the screen stays up (the page fades out, the
     //  background stays) until it is released, then the window fades away.
@@ -16069,6 +16083,22 @@ void Canvas::drop_intro_player(){
     m_intro_overlay.reset();
 }
 
+namespace{
+//  A picture of the film. Not QVideoFrame::toImage() for it: Qt makes a graphics
+//  device for the thread of the window then, for this one picture, and keeps it
+//  until the program ends.
+QImage film_picture(const QVideoFrame& frame){
+    const YuvConversion* conversion = declared_conversion(frame);
+    if (conversion != nullptr){
+        const ImageRGB32 image = yuv_frame_to_image_mapping(frame, *conversion);
+        if (image){
+            return to_QImage_owning(image);
+        }
+    }
+    return frame.toImage();
+}
+}
+
 void Canvas::end_intro(const QString& note){
     if (m_intro != IntroState::FILM){
         return;
@@ -16088,7 +16118,7 @@ void Canvas::end_intro(const QString& note){
     //  away and this picture is drawn in its place, the same, and fades out.
     m_intro_still = QImage();
     if (m_intro_last.isValid()){
-        m_intro_still = m_intro_last.toImage();
+        m_intro_still = film_picture(m_intro_last);
     }else if (!m_intro_image.isNull()){
         m_intro_still = m_intro_image;
     }
@@ -19886,6 +19916,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         bool saw_fade = false;
         bool preview_film = false;
         bool preview_fade = false;
+        double still_difference = -1;
         QElapsedTimer since_picture;
         since_picture.start();
         QElapsedTimer fade_clock;
@@ -19894,6 +19925,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             if (state == "fade" && !saw_fade){
                 saw_fade = true;
                 fade_clock.start();
+                still_difference = fifth.intro_still_difference();
             }
             if (state == "none"){
                 return true;
@@ -19924,6 +19956,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(intro_note == "it played to the end", "the film plays to the end on the window (" + intro_note + ")");
             checker.check(fifth.intro_frames() >= 150, "the film has its pictures (" + QString::number(fifth.intro_frames()) + ")");
             checker.check(saw_fade, "the last picture of the film fades over into the first question");
+            checker.check(still_difference >= 0 && still_difference <= 1.5,
+                "that picture is made without the graphics card, in the colors of the film (" + QString::number(still_difference, 'f', 2) + " apart)");
             checker.check(pictures >= 20 && empty_pictures == 0,
                 "no empty window between film and question (" + QString::number(empty_pictures) + " of " + QString::number(pictures) + ")");
         }

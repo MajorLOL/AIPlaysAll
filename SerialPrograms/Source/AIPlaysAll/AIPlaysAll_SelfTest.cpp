@@ -83,6 +83,14 @@
 #include "CommonFramework/Logging/LoggerWindow.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Sources/VideoSource_Null.h"
+#include "CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayOption.h"
+#include "CommonFramework/VideoPipeline/VideoOverlaySession.h"
+#include "CommonFramework/VideoPipeline/VideoSession.h"
+#include "CommonFramework/VideoPipeline/VideoSource.h"
+#include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
+#include "CommonFramework/VideoPipeline/VideoSourceOption.h"
 #include "CommonFramework/Windows/MainWindow.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -2637,6 +2645,263 @@ int check_shiny_clip(Logger& logger){
 
     logger.log(
         "Shiny clip test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The conversion that matched is kept for the next start
+//  (VideoFrameConverter::read_known()): a converter that finds it there does not
+//  ask Qt at all.
+int check_known_video_colors(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("Known video colors test: FAILED: " + what, COLOR_RED);
+        }
+    };
+    QTemporaryDir folder;
+    const std::string path = folder.filePath("colors.json").toStdString();
+
+    //  A frame of a size that no other test has, in strong colors.
+    QVideoFrameFormat format(QSize(66, 50), QVideoFrameFormat::Format_NV12);
+    format.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
+    format.setColorRange(QVideoFrameFormat::ColorRange_Video);
+    const auto fill = [](QVideoFrame& picture) -> bool{
+        if (!picture.isValid() || !picture.map(QVideoFrame::WriteOnly) || picture.planeCount() < 2){
+            return false;
+        }
+        for (int plane = 0; plane < 2; plane++){
+            for (int row = 0; row < (plane == 0 ? 50 : 25); row++){
+                uchar* line = picture.bits(plane) + (ptrdiff_t)row * picture.bytesPerLine(plane);
+                for (int x = 0; x < 66; x++){
+                    line[x] = plane == 0 ? (uchar)(60 + 2 * row + x) : (uchar)(x % 2 == 0 ? 90 : 200);
+                }
+            }
+        }
+        picture.unmap();
+        return true;
+    };
+    QVideoFrame frame(format);
+    if (!fill(frame)){
+        logger.log("Known video colors test: FAILED: no NV12 frame could be made to test with", COLOR_RED);
+        return 1;
+    }
+
+    const auto write = [&](const std::string& qt, const std::string& conversion){
+        JsonObject video;
+        video["Width"] = 66;
+        video["Height"] = 50;
+        video["Pixels"] = (int)QVideoFrameFormat::Format_NV12;
+        video["Space"] = (int)frame.surfaceFormat().colorSpace();
+        video["Range"] = (int)frame.surfaceFormat().colorRange();
+        video["Conversion"] = conversion;
+        JsonArray videos;
+        videos.push_back(std::move(video));
+        JsonObject root;
+        root["Qt"] = qt;
+        root["Videos"] = std::move(videos);
+        root.dump(path);
+    };
+    check(VideoFrameConverter::read_known(path) == 0, "no file: nothing is known");
+    Filesystem::create_directories(Filesystem::Path(folder.path().toStdString()));
+    string_to_file(path, "{\"Qt\": ");
+    check(VideoFrameConverter::read_known(path) == 0, "half a file: nothing is known");
+    //  (Not the conversion that Qt has for these colors, to tell them apart.)
+    write("5.0.0", YUV_CONVERSIONS[7].name);
+    check(VideoFrameConverter::read_known(path) == 0, "a file of another Qt is not used");
+    write(qVersion(), "no such conversion");
+    check(VideoFrameConverter::read_known(path) == 0, "nor a conversion that does not exist");
+    {
+        VideoFrameConverter converter(logger);
+        double mean = 0;
+        int largest = 0;
+        check(
+            compare_images(converter.convert(frame), qt_frame_to_image(frame), mean, largest) && largest == 0,
+            "a video that is not known is converted by Qt at first"
+        );
+    }
+    write(qVersion(), YUV_CONVERSIONS[7].name);
+    check(VideoFrameConverter::read_known(path) == 1, "a file of this Qt is used");
+    check(VideoFrameConverter::read_known(path) == 0, "what is known already is not taken again");
+    {
+        VideoFrameConverter converter(logger);
+        double mean = 0;
+        int largest = 0;
+        check(
+            compare_images(converter.convert(frame), yuv_frame_to_image_mapping(frame, YUV_CONVERSIONS[7]), mean, largest) && largest == 0,
+            "the first frame has the conversion of the file"
+        );
+        check(
+            compare_images(converter.convert(frame), qt_frame_to_image(frame), mean, largest) && mean > 3,
+            "which is not Qt's here"
+        );
+        QVideoFrameFormat other = format;
+        other.setColorRange(QVideoFrameFormat::ColorRange_Full);
+        QVideoFrame full(other);
+        check(
+            fill(full) && compare_images(converter.convert(full), qt_frame_to_image(full), mean, largest) && largest == 0,
+            "the same size with other colors is another video, that Qt converts at first"
+        );
+    }
+    const std::string copy = folder.filePath("copy.json").toStdString();
+    check(VideoFrameConverter::write_known(copy), "what is known is written");
+    try{
+        const JsonValue json = load_json_file(copy);
+        const JsonObject& root = json.to_object_throw(copy);
+        bool there = false;
+        for (const JsonValue& item : root.get_array_throw("Videos", copy)){
+            const JsonObject& video = item.to_object_throw(copy);
+            there = there || (
+                video.get_string_default("Video") == "NV12 66 x 50" && video.get_integer_default("Width") == 66 &&
+                video.get_integer_default("Height") == 50 && video.get_string_default("Conversion") == YUV_CONVERSIONS[7].name
+            );
+        }
+        check(there && root.get_string_default("Qt") == qVersion(), "with the version of Qt, the video and its conversion");
+    }catch (...){
+        check(false, "the file that was written can be read");
+    }
+
+    //  What a frame says of its colors.
+    const auto declared = [](int height, QVideoFrameFormat::ColorSpace space, QVideoFrameFormat::ColorRange range) -> std::string{
+        QVideoFrameFormat video(QSize(64, height), QVideoFrameFormat::Format_NV12);
+        video.setColorSpace(space);
+        video.setColorRange(range);
+        const YuvConversion* conversion = declared_conversion(QVideoFrame(video));
+        return conversion == nullptr ? "" : conversion->name;
+    };
+    using Format = QVideoFrameFormat;
+    check(declared(64, Format::ColorSpace_BT601, Format::ColorRange_Video) == "BT.601 limited, bilinear", "BT.601");
+    check(declared(64, Format::ColorSpace_BT709, Format::ColorRange_Video) == "BT.709 limited, bilinear", "BT.709");
+    check(declared(64, Format::ColorSpace_BT601, Format::ColorRange_Full) == "BT.601 full, bilinear", "BT.601 in full range");
+    check(declared(64, Format::ColorSpace_BT709, Format::ColorRange_Full) == "BT.709 full, bilinear", "BT.709 in full range");
+    check(declared(576, Format::ColorSpace_Undefined, Format::ColorRange_Unknown) == "BT.601 limited, bilinear", "a small video that says nothing");
+    check(declared(720, Format::ColorSpace_Undefined, Format::ColorRange_Unknown) == "BT.709 limited, bilinear", "a large one that says nothing");
+    check(declared(720, Format::ColorSpace_BT2020, Format::ColorRange_Video).empty(), "a color space that is not ours");
+
+    logger.log(
+        "Known video colors test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The display of a program's video is made when it is shown, not for a panel
+//  that is kept out of sight (VideoDisplayWidget.h): on Windows it draws with
+//  the graphics card, and one in the window made the whole window go that way.
+class CountedVideoSource : public VideoSource{
+public:
+    CountedVideoSource(Logger& logger, int& displays)
+        : VideoSource(logger, false)
+        , m_displays(displays)
+    {}
+    virtual Resolution current_resolution() const override{ return Resolution(1280, 720); }
+    virtual VideoFormat current_format() const override{ return VideoFormat::OTHER; }
+    virtual FramesPerSecond current_fps() const override{ return 60; }
+    virtual const VideoFormatSet& supported_formats() const override{ return m_formats; }
+    virtual VideoSnapshot snapshot_latest_blocking() override{ return VideoSnapshot(); }
+    virtual VideoSnapshot snapshot_recent_nonblocking(WallClock) override{ return VideoSnapshot(); }
+    virtual QWidget* make_display_QtWidget(QWidget* parent) override{
+        m_displays++;
+        QWidget* display = new QWidget(parent);
+        display->setObjectName("CountedDisplay");
+        return display;
+    }
+private:
+    int& m_displays;
+    VideoFormatSet m_formats;
+};
+class CountedVideoDescriptor : public VideoSourceDescriptor{
+public:
+    CountedVideoDescriptor(int& displays)
+        : VideoSourceDescriptor(VideoSourceType::VideoPlayback)
+        , m_displays(displays)
+    {}
+    virtual bool operator==(const VideoSourceDescriptor& x) const override{ return this == &x; }
+    virtual std::string display_name() const override{ return "Counted"; }
+    virtual JsonValue to_json() const override{ return JsonValue(); }
+    virtual std::unique_ptr<VideoSource> make_VideoSource(
+        Logger& logger, Resolution, VideoFormat, FramesPerSecond
+    ) const override{
+        return std::make_unique<CountedVideoSource>(logger, m_displays);
+    }
+private:
+    int& m_displays;
+};
+int check_video_display(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("Video display test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+    const auto events = []{
+        for (int c = 0; c < 5; c++){
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+    };
+
+    int displays = 0;
+    VideoSourceOption source_option;
+    source_option.set_descriptor(std::make_shared<const CountedVideoDescriptor>(displays));
+    VideoOverlayOption overlay_option;
+    {
+        VideoSession session(logger, source_option);
+        VideoOverlaySession overlay(logger, overlay_option);
+        QWidget window;
+        window.setAttribute(Qt::WA_DontShowOnScreen, true);
+        window.resize(800, 600);
+        QWidget* panel = new QWidget(&window);
+        panel->resize(640, 480);
+        panel->hide();
+        QVBoxLayout* layout = new QVBoxLayout(panel);
+        layout->setContentsMargins(0, 0, 0, 0);
+        VideoDisplayWidget* display = new VideoDisplayWidget(*panel, *layout, 0, session, overlay);
+        layout->addWidget(display);
+        const auto shown = [&]() -> QWidget*{
+            return display->findChild<QWidget*>("CountedDisplay");
+        };
+
+        window.show();
+        events();
+        check(session.current_source() != nullptr && displays == 0 && !*display, "a panel out of sight has a source and no display");
+        session.reset();
+        events();
+        check(displays == 0 && !*display, "nor after the video is opened again");
+
+        panel->show();
+        events();
+        check(displays == 1 && *display && shown() != nullptr && shown()->isVisible(), "it is made when the panel is shown");
+        check(shown() != nullptr && shown()->size() == display->overlay().size() && shown()->width() == 640, "in the size of the video");
+        panel->hide();
+        panel->show();
+        events();
+        check(displays == 1, "once");
+        session.reset();
+        events();
+        check(displays == 2 && shown() != nullptr && shown()->isVisible(), "a video that is opened again gets its own at once");
+        panel->hide();
+        session.reset();
+        events();
+        check(displays == 2 && shown() == nullptr, "and none when the panel is out of sight by then");
+        panel->show();
+        events();
+        check(displays == 3 && shown() != nullptr, "until it is shown again");
+        session.set_source(std::make_shared<const VideoSourceDescriptor_Null>());
+        events();
+        check(displays == 3 && shown() == nullptr && !*display, "no video: no display");
+    }
+
+    logger.log(
+        "Video display test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -8438,6 +8703,8 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_disk_cleanup(out, logger);
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
+        failed += check_known_video_colors(logger);
+        failed += check_video_display(logger);
         failed += check_history_frames(logger);
         failed += check_periodic_runner(logger);
         failed += check_old_settings(logger);
