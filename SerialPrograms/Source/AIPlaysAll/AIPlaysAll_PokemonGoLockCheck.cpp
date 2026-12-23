@@ -119,6 +119,25 @@ int run_lock_checks(const QString& golden, QStringList& report, bool stop_at_fir
             }
         }
     }
+    {
+        //  (only in C++) The lock with its text on it: the ground of the dimmed game, 28,600 white pixels of text (0.7 %) and the blue lock.
+        const auto dimmed = [&](const char* what, cv::Scalar ground, cv::Scalar lock, bool wanted){
+            cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, ground);
+            img(cv::Rect(800, 360, 160, 60)) = cv::Scalar(255, 255, 255);
+            img(cv::Rect(430, 940, 900, 20)) = cv::Scalar(255, 255, 255);
+            img(cv::Rect(555, 1830, 50, 20)) = cv::Scalar(255, 255, 255);
+            img(cv::Rect(862, 1162, 44, 58)) = lock;
+            if (is_dimmed(img) != wanted){
+                report << QString("FAILED: %1 is %2dimmed").arg(what, wanted ? QString("not ") : QString());
+                failed++;
+            }
+        };
+        const cv::Scalar blue(255, 143, 89);
+        dimmed("the lock with its text on it", cv::Scalar(40, 30, 28), blue, true);
+        dimmed("a dark screen with text and no lock", cv::Scalar(40, 30, 28), cv::Scalar(40, 30, 28), false);
+        dimmed("a dark screen with a white button in that place", cv::Scalar(40, 30, 28), cv::Scalar(255, 255, 255), false);
+        dimmed("the map with a blue PokeStop in that place", cv::Scalar(120, 150, 90), blue, false);
+    }
     if (cases.isEmpty()){
         report << "FAILED: the file of the lock screen has no stories";
         return failed + 1;

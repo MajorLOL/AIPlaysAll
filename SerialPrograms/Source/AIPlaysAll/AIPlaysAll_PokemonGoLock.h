@@ -7,6 +7,9 @@
  *
  *  is_dimmed(): is the picture dimmed by the game's own lock?  Even the whitest pixels are grey then: the brightest 0.5 % of the pixels (the 99.5th
  *  percentile of the brightness, as numpy's linear one takes it) are below 120.  A night scene with white buttons is not dimmed.
+ *  Only in C++: the lock with its own text on it (the time, the battery and "drag the lock to unlock", in the first seconds and after a touch) is
+ *  dimmed too.  That white text covers 0.8 % of the screen; 98 % of it is as dark as ever, and the blue lock is in the middle.  Without this
+ *  the screen was taken for Team GO Rocket (four times on 23 December 2026), which then counted as a battle that failed.
  *
  *  unlock(): the swipe lock screen of the phone (no PIN): when the phone shows it, dismiss it, swipe it away like by hand, and say when it stays.
  *
@@ -37,6 +40,8 @@ namespace Lock{
 
 
 inline constexpr int DARK_LIMIT = 120;                  //  the brightest pixels (99.5 %) below this: a dimmed screen (normally 255, dimmed about 50)
+inline constexpr int LOCK_DARK = 90;                    //  with the text of the lock on it: 98 % of the pixels below this (51 there, 189 on the darkest screen of the game)
+inline constexpr int LOCK_BLUE = 800;                   //  and this many blue pixels of the lock (it has 1,686 of them)
 
 
 class Host : public virtual Map::Host{
@@ -48,7 +53,7 @@ public:
 };
 
 
-//  The 99.5th percentile of the brightness of the picture is below DARK_LIMIT.
+//  The 99.5th percentile of the brightness of the picture is below DARK_LIMIT, or it is the lock with its text on it.
 bool is_dimmed(const cv::Mat& img);
 //  Remove the swipe lock screen of the phone; says whether it is gone (false: it was not there to begin with, or it stays).
 bool unlock(Host& host);
