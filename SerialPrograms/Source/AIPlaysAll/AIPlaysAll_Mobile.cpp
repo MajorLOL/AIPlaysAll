@@ -2803,6 +2803,40 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(PokemonGo::Sight::band(0.39) == "0.25-0.4" && PokemonGo::Sight::band(0.7) == "0.7+", "the bands of how sure");
                     }
                     {
+                        //  A full diary: the pictures of the oldest day make room for those of now.
+                        QTemporaryDir full;
+                        const QString sight = full.path() + "/sight";
+                        const auto put = [&](const QString& name, int bytes){
+                            QFile out(sight + "/" + name);
+                            return out.open(QIODevice::WriteOnly) && out.write(QByteArray(bytes, 'x')) == bytes;
+                        };
+                        check(QDir().mkpath(sight + "/20261209") && QDir().mkpath(sight + "/20261210") && QDir().mkpath(sight + "/mine")
+                              && put("20261209/005207_343_1.jpg", 40000) && put("20261209/005307_343_2.jpg", 40000) && put("20261210/010000_000_1.jpg", 40000)
+                              && put("mine/a.jpg", 1000) && put("20261209.jsonl", 10), "a full diary is made");
+                        QStringList lines;
+                        const cv::Mat light(400, 300, CV_8UC3, cv::Scalar(200, 200, 200));
+                        const auto look = [&](PokemonGo::Sight::Diary& diary){
+                            diary.look(1.0, light, {}, false);
+                            diary.event("tap", 100, 200, 0.45);
+                            diary.outcome(2.0, true, "encounterScreen");
+                        };
+                        const QString today = sight + "/" + QDate::currentDate().toString("yyyyMMdd");
+                        {
+                            PokemonGo::Sight::Diary diary(full.path(), [&](const QString& line){ lines.append(line); }, 100000);
+                            look(diary);
+                        }
+                        check(!QDir(sight + "/20261209").exists() && QFile::exists(sight + "/20261210/010000_000_1.jpg") && QFile::exists(sight + "/20261209.jsonl")
+                              && QFile::exists(sight + "/mine/a.jpg") && QDir(today).entryList(QStringList{"*.jpg"}).size() == 1,
+                              "the pictures of the oldest day made room for a new one (" + lines.join(" | ") + ")");
+                        lines.clear();
+                        {
+                            PokemonGo::Sight::Diary diary(full.path(), [&](const QString& line){ lines.append(line); }, 10);
+                            look(diary);
+                        }
+                        check(QDir(today).entryList(QStringList{"*.jpg"}).size() == 1 && QFile::exists(sight + "/mine/a.jpg")
+                              && lines.join(" ").contains("no more pictures today"), "the pictures of today stay, and no new one comes (" + lines.join(" | ") + ")");
+                    }
+                    {
                         const QString file = home_folder + "/sight-thresholds.json";
                         QFile out(file);
                         check(out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write("{\"pokemon\": 0.45, \"vote\": 2}") > 0,

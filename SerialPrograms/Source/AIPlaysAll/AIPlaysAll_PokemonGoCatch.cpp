@@ -83,6 +83,14 @@ void mark_caught(Host& host, State& state){
 }
 
 
+std::pair<QString, double> believed(const std::pair<QString, double>& seen, const cv::Mat& img){
+    if (seen.second < TH_CLASS && img.cols == Loop::REF_W && img.rows == Loop::REF_H && Throw::ball_ready(img)){
+        return {QString("encounterScreen"), TH_CLASS};
+    }
+    return seen;
+}
+
+
 std::optional<Point> catch_result_button(Host& host, State& state, const cv::Mat& img){
     if (state.enc.throws <= 0){
         return std::nullopt;

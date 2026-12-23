@@ -218,9 +218,11 @@ POINTS = [
         "part": "map", "key": "find-pokemon", "title": "A Pokémon on the map",
         "when": "*Catch wild Pokémon* is on and the map shows a Pokémon.",
         "does": "The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone "
-                "then) and tapped. When no catch screen opens (your buddy, a Pokémon that left), that place is "
-                "left alone for 5 minutes.",
-        "log": ["Pokémon on map (", "gone at second look", "no encounter after tapping"],
+                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A "
+                "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
+                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
+        "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",
+                "no encounter after tapping"],
         "pictures": ["g_pokemon_kaart", "g_look1", "g_look2", "g_pokemon_na_tik"],
         "funcs": ["do_map"],
         "stop": "Close what is open and press Start: the bot looks at the map again.",
@@ -414,7 +416,7 @@ SCREEN_TEXT = {
     "rewardScreen": "a reward or result with a button (TOTAL XP after a catch, ...)",
     "rocketScreen": "Team GO Rocket",
     "summaryScreen": "the Pokémon's page after a catch",
-    "unknown screen": "a screen the classifier is not sure of",
+    "unknown screen": "a screen the classifier is not sure of (with a ball ready to throw it counts as the catch screen)",
 }
 
 

@@ -58,6 +58,9 @@ inline constexpr double MISS_MEMORY = 60 * 60;          //  s: (build 0.3.0.32: 
 inline constexpr double NEAR_BLOCK = 20 * 60;           //  s: after a tap next to the trainer did nothing (the buddy?), leave that area alone
 inline constexpr double ROCKET_COOLDOWN = 30 * 60;      //  s: Team GO Rocket at a stop: leave that stop alone this long
 inline constexpr double STORAGE_FULL_WAIT = 30 * 60;    //  s: the storage is full: do not catch for this long
+inline constexpr double OPENING_TIME = 10;              //  s: an unknown screen this soon after a catch screen that was still opening is that one
+inline constexpr int OPENING_LOOKS = 3;                 //  look again this many times before an unknown screen after a tap on a Pokémon is left
+inline constexpr double OPENING_WAIT = 1.0;             //  s between two of those looks
 inline constexpr Point PARTY_CLOSE_BTN{884, 1990};      //  X at the bottom of the Weekly Challenge / group screen
 inline constexpr Point CENTER{884, 1104};               //  the middle of the screen (tap through eggs and notifications)
 
@@ -77,10 +80,15 @@ struct SameScreen{
     std::optional<QString> name;
     int count = 0;
 };
+struct Opening{                         //  (only in C++, with the switch "sight_filters") the catch screen after a tap on a Pokémon
+    double seen = -1e9;                 //  when it was last seen without a ball to throw yet
+    int looks = 0;                      //  unknown screens in a row that were waited for
+};
 struct State{
     Heat heat;
     Health health;
     SameScreen same_screen;
+    Opening opening;
     std::optional<double> away_since;   //  away['since']: since when it has not been on the map, the catch screen or a stop
 };
 

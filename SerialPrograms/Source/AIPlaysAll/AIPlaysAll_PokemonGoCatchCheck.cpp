@@ -291,6 +291,27 @@ int run_catch_checks(const QString& golden, QStringList& report, bool stop_at_fi
             }
         }
     }
+    {
+        //  (only in C++) believed(): a catch screen that the classifier is not sure about shows itself by its ball and buttons.
+        const auto drawn = [](const char* scene){ return Throw::make_check_scene(QJsonDocument::fromJson(scene).array()); };
+        const cv::Mat snow = drawn("[[\"fill\",188,65,16],[\"circle\",212,1840,122,-1,[225,172,148]],[\"circle\",1539,1840,122,-1,[225,172,148]]]");
+        const cv::Mat ball = drawn("[[\"fill\",161,91,42],[\"circle\",877,2017,200,-1,[90,90,220]]]");
+        const cv::Mat ground = drawn("[[\"fill\",188,65,16]]");
+        const auto is = [&](const char* what, const cv::Mat& img, const char* name, double score, const char* wanted, double sure){
+            const std::pair<QString, double> got = believed({QString(name), score}, img);
+            if (got.first != wanted || got.second != sure){
+                report << QString("FAILED: %1: '%2' (%3), not '%4'").arg(what, got.first).arg(got.second).arg(wanted);
+                failed++;
+            }
+        };
+        is("an unsure look at the buttons on blue snow", snow, "eggScreen", 0.31, "encounterScreen", TH_CLASS);
+        is("an unsure look at the ball", ball, "eggScreen", 0.31, "encounterScreen", TH_CLASS);
+        is("an unsure catch screen", snow, "encounterScreen", 0.29, "encounterScreen", TH_CLASS);
+        is("a sure look at another screen", snow, "menusScreen", 0.5, "menusScreen", 0.5);
+        is("a sure catch screen", snow, "encounterScreen", 0.9, "encounterScreen", 0.9);
+        is("an unsure look at a screen without ball and buttons", ground, "eggScreen", 0.31, "eggScreen", 0.31);
+        is("a picture of another size", cv::Mat(100, 100, CV_8UC3, cv::Scalar(90, 90, 220)), "eggScreen", 0.31, "eggScreen", 0.31);
+    }
     if (cases.isEmpty()){
         report << "FAILED: the file of the catch screen has no stories";
         return failed + 1;

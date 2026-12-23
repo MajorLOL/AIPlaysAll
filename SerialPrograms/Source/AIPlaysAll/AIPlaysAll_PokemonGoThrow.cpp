@@ -24,6 +24,9 @@ namespace{
 
 const double PI = 3.14159265358979323846;
 
+const double TINT_COLOUR = 80.0;            //  the buttons of the catch screen: a scene this coloured (lightest less darkest channel) tints them ...
+const int TINT_LIFT = 40;                   //  ... and they are this much lighter than the scene in their darkest channel
+
 
 //  ---- the arithmetic of numpy (the Python code does its sums with it; the port must come to the same numbers, to the last bit)
 
@@ -581,6 +584,47 @@ std::optional<int> landing_x(const std::vector<cv::Mat>& imgs, const cv::Mat& be
 
 //  ---- the catch screen
 
+namespace{
+
+//  A round button of the catch screen in coloured light.  The disc is a veil of white over the scene, so on the blue snow of the holiday background
+//  (22 December 2026) it is light blue: too coloured for the test of enc_buttons().  White lifts the darkest channel most, though: 16 around the
+//  disc and 148 in it (42 and 102 while the screen is still fading in).  Only for a scene that is coloured itself.
+bool tinted_button(const cv::Mat& part, const bool (*inside)[330], const bool (*outside)[330], int n_ring, int n_out){
+    const auto darkest = [](const cv::Vec3b& px){ return std::min({(int)px[0], (int)px[1], (int)px[2]}); };
+    int seen[256] = {};
+    int64_t colour = 0;
+    for (int y = 0; y < 330; y++){
+        const cv::Vec3b* row = part.ptr<cv::Vec3b>(y);
+        for (int x = 0; x < 330; x++){
+            if (outside[y][x]){
+                seen[darkest(row[x])]++;
+                colour += std::max({(int)row[x][0], (int)row[x][1], (int)row[x][2]}) - darkest(row[x]);
+            }
+        }
+    }
+    if ((double)colour / n_out < TINT_COLOUR){
+        return false;
+    }
+    int around = 0;                         //  the median of the darkest channel around the disc
+    for (int below = seen[0]; 2 * below < n_out; below += seen[around]){
+        around++;
+    }
+    int lifted_ring = 0;
+    int lifted_out = 0;
+    for (int y = 0; y < 330; y++){
+        const cv::Vec3b* row = part.ptr<cv::Vec3b>(y);
+        for (int x = 0; x < 330; x++){
+            if (darkest(row[x]) > around + TINT_LIFT){
+                lifted_ring += inside[y][x] ? 1 : 0;
+                lifted_out += outside[y][x] ? 1 : 0;
+            }
+        }
+    }
+    return (double)lifted_ring / n_ring >= 0.8 && (double)lifted_out / n_out <= 0.1;
+}
+
+}
+
 bool enc_buttons(const cv::Mat& img){
     //  the disc is ~122 px in radius
     bool inside[330][330];
@@ -597,8 +641,9 @@ bool enc_buttons(const cv::Mat& img){
         }
     }
     for (const Point& at : {ENC_BERRY_BTN, ENC_BALL_BTN}){
+        const cv::Mat part = img(cv::Rect(at.x - 165, at.y - 165, 330, 330));
         cv::Mat hsv;
-        cv::cvtColor(img(cv::Rect(at.x - 165, at.y - 165, 330, 330)), hsv, cv::COLOR_BGR2HSV);
+        cv::cvtColor(part, hsv, cv::COLOR_BGR2HSV);
         int light_ring = 0;
         int light_out = 0;
         for (int y = 0; y < 330; y++){
@@ -611,7 +656,8 @@ bool enc_buttons(const cv::Mat& img){
             }
         }
         //  a light disc on a darker scene
-        if ((double)light_ring / (double)n_ring < 0.4 || (double)light_out / (double)n_out > 0.3){
+        const bool light = (double)light_ring / (double)n_ring >= 0.4 && (double)light_out / (double)n_out <= 0.3;
+        if (!light && !tinted_button(part, inside, outside, n_ring, n_out)){
             return false;
         }
     }
