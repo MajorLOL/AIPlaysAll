@@ -4,6 +4,7 @@
  *
  */
 
+#include <cstdio>
 #include <thread>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/GlobalAutoPaths.h"
@@ -130,7 +131,7 @@ void UnitTestRunner::run(){
 
         //  We are over the resource limit. Don't run anything.
         if (m_current_memory >= m_max_memory || m_current_threads >= m_max_threads){
-            m_cv.wait(lg);
+            wait_for_test(lg);
             continue;
         }
 
@@ -159,20 +160,31 @@ void UnitTestRunner::run(){
         }
 
         //  Can't run anything.
-        m_cv.wait(lg);
+        wait_for_test(lg);
     }
 
     //  Wait for everything running to finish.
-    m_cv.wait(lg, [this]{
-        if (!m_currently_running.empty()){
-            return false;
-        }
-        if (!cancelled() && !m_test_by_name.empty()){
-            return false;
-        }
-        return true;
-    });
+    while (!m_currently_running.empty() || (!cancelled() && !m_test_by_name.empty())){
+        wait_for_test(lg);
+    }
     m_completed.clear();
+}
+
+void UnitTestRunner::wait_for_test(std::unique_lock<Mutex>& lg){
+    if (m_cv.wait_for(lg, SILENCE_TO_LOG) == std::cv_status::no_timeout || m_currently_running.empty()){
+        return;
+    }
+    std::string names;
+    for (const auto& item : m_currently_running){
+        names += "\n    " + item.first;
+    }
+    m_logger.log(
+        "No test has finished for " + std::to_string(SILENCE_TO_LOG.count()) + " seconds. Still running:" + names,
+        COLOR_ORANGE,
+        LogLevel::Warning
+    );
+    //  The run may be stopped from outside, and what is still in the buffer is lost.
+    std::fflush(stdout);
 }
 
 bool UnitTestRunner::cancel(std::exception_ptr reason) noexcept{
