@@ -172,6 +172,7 @@ QJsonObject make_teams_file(const QString& folder, const QString& package, const
     const Collection::Table& table = pvpoke.table();
     const Collection::Ranks ranks = pvpoke.ranks(leagues);
     QJsonObject out = Collection::make_teams(collection, leagues, table, ranks, simulate);
+    out["ready"] = Collection::ready_teams(collection, leagues, table, ranks, simulate);
     out["made"] = now;
     const QString game = collection.value("game").toString();
     out["game"] = !game.isEmpty() ? game : (!package.isEmpty() ? package : QString(MAIN_PACKAGE));

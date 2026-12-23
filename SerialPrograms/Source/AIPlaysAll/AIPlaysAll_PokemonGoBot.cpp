@@ -624,25 +624,46 @@ bool PhoneBot::teams_due(const QString&){
 }
 
 void PhoneBot::teams_refresh(const QString&, const Daily::Ask& stop){
-    counted(Parts::TEAMS, PartCounts::Kind::NORMAL, [&]{ return Teams::teams_refresh(*this, [&]{ return stop && stop(); }); },
+    const bool made = counted(Parts::TEAMS, PartCounts::Kind::NORMAL, [&]{ return Teams::teams_refresh(*this, [&]{ return stop && stop(); }); },
         [&](bool done, const QStringList& lines){ return Parts::teams_result(done, stop && stop(), lines); }
     );
+    if (made && !(stop && stop())){
+        m_parties_tried[package()] = daily_start();     //  (the round made the battle parties too, or could not)
+    }
+}
+
+double PhoneBot::daily_start(){
+    const std::optional<QJsonObject> daily = read_daily();
+    return daily.has_value() ? daily->value("start").toDouble() : 0;
 }
 
 bool PhoneBot::parties_due(const QString&){
-    if (!wanted("battle_parties") || m_pvpoke == nullptr){
+    //  (once per daily run and app: the program goes on for days, and a screen that was not read today can be read tomorrow)
+    if (!wanted("battle_parties") || m_pvpoke == nullptr || m_parties_tried.value(package(), -1) == daily_start()){
         return false;
+    }
+    const QJsonObject teams = load_teams();
+    if (!teams.isEmpty() && !teams.contains("ready") && !m_pvpoke->table().empty()){    //  (made by a build that did not know the teams to play with now)
+        try{
+            make_teams(load_collection());
+        }catch (const std::exception& e){
+            log(QString("teams: error %1").arg(QString::fromUtf8(e.what())));
+        }
     }
     return Teams::parties_due(*this);
 }
 
 void PhoneBot::make_parties(const QString&, const Daily::Beat& beat, const Daily::Ask& stop){
+    m_parties_tried[package()] = daily_start();
     counted(Parts::PARTY, PartCounts::Kind::NORMAL,
         [&]{ return Teams::make_battle_parties(*this, load_teams(), [&]{ if (beat){ beat(); } }, [&]{ return stop && stop(); }); },
         [&](int made, const QStringList& lines){
             return Parts::party_result(made, (int)Teams::party_wanted(load_teams(), table()).size(), stop && stop(), lines);
         }
     );
+    if (stop && stop()){
+        m_parties_tried.remove(package());              //  (cut short: the next turn goes on with it)
+    }
 }
 
 
@@ -684,7 +705,9 @@ void PhoneBot::make_teams(const QJsonObject& collection){
         throw std::runtime_error("the teams cannot be made without PvPoke's data");
     }
     const std::vector<Collection::League> leagues = Collection::leagues_from(collection.value("leagues").toArray());
-    QJsonObject out = Collection::make_teams(collection, leagues, m_pvpoke->table(), m_pvpoke->ranks(leagues));
+    const Collection::Ranks ranks = m_pvpoke->ranks(leagues);
+    QJsonObject out = Collection::make_teams(collection, leagues, m_pvpoke->table(), ranks);
+    out["ready"] = Collection::ready_teams(collection, leagues, m_pvpoke->table(), ranks);
     out["made"] = now_text();
     const QString game_of = collection.value("game").toString();
     out["game"] = game_of.isEmpty() ? package() : game_of;

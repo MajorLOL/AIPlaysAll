@@ -121,9 +121,12 @@ POINTS = [
         "does": "The game fights with the saved party of a league; without one it makes a \"Recommended Battle "
                 "Party\" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra "
                 "and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the "
-                "section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE "
-                "and the name. Your own parties are left alone.",
-        "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of "],
+                "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
+                "searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties "
+                "are left alone. This is tried once per run and app. Without three that can fight now there is no party: "
+                "the battles are fought with the party of the game.",
+        "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
+                "party: no party for "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
                      "g_party_search", "g_party_name"],
         "funcs": ["make_battle_parties", "parties_due"],
@@ -137,15 +140,17 @@ POINTS = [
                 "under *Pokémon GO app* is played first).",
         "does": "From the map to the party screen of the league (rewards of a finished set and a new rank are "
                 "collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey "
-                "the battles of today are done. A Pokémon as a reward is caught by the normal play, then the "
-                "battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with "
-                "its X and there are no battles until the bag has room.",
-        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: battle ",
+                "the battles of today are done. When the league does not take a Pokémon of the party (a cup with only "
+                "some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A "
+                "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
+                "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
+                "bag has room.",
+        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
                 "battle: could not get back to the map - restarting the game"],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
-                     "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_wait", "g_battle_bars",
+                     "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_swap", "g_battle_wait", "g_battle_bars",
                      "g_battle_fight_N", "g_battle_question_N", "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
         "funcs": ["auto_battle", "battle_run", "battle_open_menu", "fight_battle"],
         "stop": "Start again: battles that were fought count for today (the BATTLE button turns grey after the "

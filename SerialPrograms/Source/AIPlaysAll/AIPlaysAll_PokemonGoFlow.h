@@ -22,6 +22,7 @@
 #define PokemonAutomation_AIPlaysAll_PokemonGoFlow_H
 
 #include <exception>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -116,7 +117,9 @@ bool to_map(Host& host, bool leaving_setup = false);
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
 //  stay: wait on the party screen; restart: when the way back to the map fails, restart the game; leagues_only: stop at the league
 //  list, read the leagues on it and go back.
-Info open_menu(Host& host, bool restart = false, bool stay = false, bool leagues_only = false);
+//  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon (Party::swap_out())?  Without it the party
+//  stays as it is.
+Info open_menu(Host& host, bool restart = false, bool stay = false, bool leagues_only = false, const std::function<bool(const Info&)>& may_change = {});
 
 struct Run{
     int fought = 0;

@@ -213,6 +213,9 @@ typedef std::vector<MonEvals> Evals;
 
 QString moves_status(const Mon& m, const QString& form, const QStringList& moveset, const Table& table);
 Evals evaluate(const std::vector<Mon>& mons, const std::vector<League>& leagues, const Table& table, const Ranks& ranks);
+//  The same for your Pokémon as they are now, nothing powered up and nothing evolved: what a battle party can fight with today.  Its worth goes down
+//  with what it lacks of the level for the cap.  Of each species only the one that is worth most (a party takes a species once).
+Evals evaluate_ready(const std::vector<Mon>& mons, const std::vector<League>& leagues, const Table& table, const Ranks& ranks);
 
 struct Entry{
     const Mon* mon = nullptr;
@@ -257,6 +260,8 @@ QJsonObject evals_json(const Evals& evals);
 QJsonObject teams_json(const Teams& teams);
 //  make_teams() without the time and the game: leagues, teams, best_league, evals, wanted, protected.
 QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate = true);
+//  The teams of evaluate_ready() as "teams" of make_teams() has them ("ready" in the teams file): the battle parties are made of these.
+QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate = true);
 std::vector<League> leagues_from(const QJsonArray& rows);
 QJsonArray leagues_json(const std::vector<League>& leagues);
 

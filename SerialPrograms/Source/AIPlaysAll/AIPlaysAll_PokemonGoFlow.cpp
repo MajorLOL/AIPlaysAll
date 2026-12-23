@@ -12,9 +12,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoCards.h"
+#include "AIPlaysAll_PokemonGoLock.h"
+#include "AIPlaysAll_PokemonGoParty.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -40,10 +43,15 @@ const int HOME_TAPS = 4;                    //  the BATTLE button is tapped this
 const int POPUP_TAPS = 4;                   //  pop-ups on the way tapped away at most
 const double WELCOME_BUTTON[2] = {0.5, 0.916};  //  where LET'S GO! is when the button itself is not seen
 const double BAG_FULL_CLOSE[2] = {0.5, 0.912};  //  the round X under 'Your Item Bag is full!' (6 December 2026, Fold3)
+const double PARTY_EXIT[2] = {0.104, 0.0955};   //  the round button with the door at the top left of the party screen: back to the map
 const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
 const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
 const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
 const int OTHERS_BACK = 3;                  //  a screen that is not known and that came after a tap: BACK when it is still there at this look
+const int WAKES = 2;                        //  a game that dimmed itself (nothing was touched for minutes) is woken this often at most in one walk
+const int LEAGUES_PARTY = 2;                //  the leagues are asked for and a party screen is there at this many looks: a set is going on in that league
+const int PARTY_SWAPS = 6;                  //  Pokémon that may not take part in the league are changed this often at most
+const double PARTY_SWAP_SECONDS = 25;       //  ... and the time that one takes
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -330,9 +338,16 @@ bool hatch_egg(Host& host){
 bool to_map(Host& host, bool leaving_setup){
     int yes_taps = 0;
     int others = 0;                                     //  looks at a screen that is not known
+    int parties = 0;                                    //  looks at the party screen
     bool hatch_tried = false;
+    int wakes = 0;
     for (int i = 0; i < 10; i++){
-        const cv::Mat shot = host.screenshot();
+        cv::Mat shot = host.screenshot();
+        if (wakes < WAKES && Lock::is_dimmed(shot)){    //  (a game that dimmed itself takes no taps; the black between two screens is gone at the next look)
+            wakes++;
+            host.sleep(1);
+            shot = Lock::unlock_game(host, host.screenshot());
+        }
         if (host.on_map(shot)){
             return true;
         }
@@ -358,6 +373,9 @@ bool to_map(Host& host, bool leaving_setup){
         }else if (kind == "other" && Nav::hatching(lines) && !hatch_tried){
             hatch_tried = true;                         //  (an egg hatches: BACK does not end that; tapped through once)
             (void)hatch_egg(host);
+        }else if (kind == "party" && ++parties >= 2){   //  (BACK did nothing there, ten times: 23 December 2026)
+            const Point door = frac_xy(PARTY_EXIT[0], PARTY_EXIT[1]);
+            host.tap(door.x, door.y);
         }else if (kind == "other" && Cards::close_card(host, shot, lines, ++others >= 2)){
             //  (a card that BACK does not close was tapped away)
         }else{
@@ -368,7 +386,7 @@ bool to_map(Host& host, bool leaving_setup){
     return host.on_map(host.screenshot());
 }
 
-Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
+Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change){
     const QString league = host.league();
     Info info;
     const QStringList names = host.team_names();
@@ -394,6 +412,10 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
     int scroll_up = 0;
     int popups = 0;                             //  pop-ups that were tapped away
     int hatches = 0;                            //  eggs that hatched on the way
+    int wakes = 0;                              //  how often the dimmed game was woken
+    int swaps = 0;                              //  Pokémon of the party that were changed for one that may take part
+    std::set<int> tried;                        //  ... the CP of those that were in it
+    int league_party = 0;                       //  looks at a party screen when the leagues were asked for
     int max_steps = BATTLE_NAV_STEPS;
     double max_seconds = BATTLE_NAV_SECONDS;
     int step = -1;
@@ -533,7 +555,11 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 info.why = "stopped or out of time";
                 break;
             }
-            const cv::Mat shot = settled(host, step == 0 ? 1.0 : 1.8);
+            cv::Mat shot = settled(host, step == 0 ? 1.0 : 1.8);
+            if (wakes < WAKES && Lock::is_dimmed(shot)){    //  (a game that dimmed itself takes no taps)
+                wakes++;
+                shot = Lock::unlock_game(host, shot);
+            }
             const bool map_now = host.on_map(shot);
             const Nav::Lines lines = map_now ? Nav::Lines() : host.ocr_lines(shot, 100, std::nullopt, 0.6);     //  (the map needs no reading)
             const QString kind = battle_kind(host, shot, lines);
@@ -589,6 +615,10 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 break;
             }
             if (leagues_only && kind == "party"){           //  (the game went to a party screen by itself: back)
+                if (++league_party >= LEAGUES_PARTY){       //  (BACK does nothing there: twenty times, and to_map() leaves by the door)
+                    info.why = "a set of battles is going on in a league: the game shows its party screen in place of the leagues";
+                    break;
+                }
                 host.back();
                 continue;
             }
@@ -611,6 +641,25 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                     }
                 }
                 host.save_picture("g_battle_party.png", shot);
+                if (may_change && Party::use_off(shot) && may_change(info)){    //  (a cup that does not take every type: a tap on the pale button does nothing)
+                    QStringList read;
+                    for (const std::pair<QString, int>& one : info.seen){
+                        read << one.first;
+                    }
+                    const QString why = swaps < PARTY_SWAPS ? Party::swap_out(host, shot, cps, read, tried)
+                                                            : QString("%1 others did not help").arg(swaps);
+                    if (why.isEmpty()){
+                        swaps++;
+                        max_steps++;
+                        max_seconds += PARTY_SWAP_SECONDS;
+                        tapped = true;
+                        info.ok = false;
+                        continue;
+                    }
+                    info.ok = false;
+                    info.why = "the game does not take this party in this league (USE THIS PARTY is pale) and no other Pokémon could be chosen: " + why
+                        + " - choose a party of Pokémon that may take part on the phone";
+                }
                 break;
             }
             if (kind == "map"){
@@ -929,6 +978,42 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
         return QString();
     };
 
+    //  Is this the party screen of the league to fight in?
+    struct Fits{
+        bool ok = true;
+        bool by_choice = false;
+    };
+    auto fits = [&](const Info& info) -> Fits{
+        const QStringList in_mind = Nav::league_words(league);
+        if (std::any_of(in_mind.begin(), in_mind.end(), [&](const QString& w){ return !info.instead.isEmpty() && !info.instead.toUpper().contains(w); })){
+            league = info.instead;                  //  a league with another name was taken: its party screens are the right ones from now on
+        }
+        const QStringList words = Nav::league_words(league);
+        const QString title = info.title.toUpper();
+        Fits out;
+        for (const QString& w : words){
+            out.ok = out.ok && title.contains(w);
+        }
+        //  The title is read with OCR and a word can be missing ('2026 LEAGUE EDITION' for the Great League edition: the bot
+        //  went back and fought nothing, 22 November).  When the bot chose the league itself on the list, a moment ago or before an
+        //  earlier battle of this run (the game stays in that league), by its name, this is its party screen - unless the title
+        //  names another.
+        if (!info.chosen.isEmpty()){
+            chosen_before = info.chosen;
+        }
+        const QString chosen = chosen_before.toUpper();
+        const bool names_other = title.contains("ULTRA") || title.contains("MASTER") || title.contains("LITTLE");
+        const bool names_first = !words.isEmpty() && title.contains(words[0]);
+        const bool other = names_other && !names_first;
+        bool chosen_has_all = true;
+        for (const QString& w : words){
+            chosen_has_all = chosen_has_all && chosen.contains(w);
+        }
+        out.by_choice = !out.ok && !chosen.isEmpty() && chosen_has_all && !other;
+        out.ok = out.ok || out.by_choice;
+        return out;
+    };
+
     try{
         for (int n = 1; n <= count; n++){
             if (host.stop()){
@@ -956,7 +1041,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 host.log(QString("battle: the run time is up - no new battle after %1").arg(res.fought));
                 break;
             }
-            const Info info = open_menu(host, true, true, false);
+            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; });
             if (!info.ok){
                 host.log("battle: the party screen was not reached: " + info.why);
                 res.leave = info.leave;
@@ -968,33 +1053,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 finally_do();
                 return res;
             }
-            const QStringList in_mind = Nav::league_words(league);
-            if (std::any_of(in_mind.begin(), in_mind.end(), [&](const QString& w){ return !info.instead.isEmpty() && !info.instead.toUpper().contains(w); })){
-                league = info.instead;              //  a league with another name was taken: its party screens are the right ones from now on
-            }
-            const QStringList words = Nav::league_words(league);
-            const QString title = info.title.toUpper();
-            bool title_ok = true;
-            for (const QString& w : words){
-                title_ok = title_ok && title.contains(w);
-            }
-            //  The title is read with OCR and a word can be missing ('2026 LEAGUE EDITION' for the Great League edition: the bot
-            //  went back and fought nothing, 22 November).  When the bot chose the league itself on the list, a moment ago or before an
-            //  earlier battle of this run (the game stays in that league), by its name, this is its party screen - unless the title
-            //  names another.
-            if (!info.chosen.isEmpty()){
-                chosen_before = info.chosen;
-            }
-            const QString chosen = chosen_before.toUpper();
-            const bool names_other = title.contains("ULTRA") || title.contains("MASTER") || title.contains("LITTLE");
-            const bool names_first = !words.isEmpty() && title.contains(words[0]);
-            const bool other = names_other && !names_first;
-            bool chosen_has_all = true;
-            for (const QString& w : words){
-                chosen_has_all = chosen_has_all && chosen.contains(w);
-            }
-            const bool by_choice = !title_ok && !chosen.isEmpty() && chosen_has_all && !other;
-            title_ok = title_ok || by_choice;
+            const auto [title_ok, by_choice] = fits(info);
             host.log(QString("battle: party screen '%1' (team seen: %2)")
                      .arg(info.title.isEmpty() ? QString("?") : info.title, info.members.isEmpty() ? QString("not read") : info.members.join(", "))
                      + (by_choice ? QString(" - the league '%1' was chosen on the list %2").arg(chosen_before, info.chosen.isEmpty() ? QString("before")
