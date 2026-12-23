@@ -31,7 +31,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
-| ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet) |
+| ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |

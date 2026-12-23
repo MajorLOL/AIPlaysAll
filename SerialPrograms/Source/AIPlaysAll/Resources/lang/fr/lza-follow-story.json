@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll : le programme Follow the Story de Pokemon Legends: Z-A, dans cette langue.",
+ "<b>Game Language:</b><br>For the names of the places to fly to.": "<b>Langue du jeu :</b><br>Pour les noms des lieux où voler.",
+ "<b>Z-A Royale:</b><br>When the minimap shows no mission, the story often waits for ticket points: battle in the Battle Zones by night until it goes on. By day the program waits for the night.": "<b>Royale Z-A :</b><br>Quand la mini-carte ne montre aucune mission, l'histoire attend souvent des points de ticket : combattre la nuit dans les zones de combat jusqu'à ce qu'elle continue. Le jour, le programme attend la nuit.",
+ "<b>Loads of the save:</b><br>When it cannot go on, load the latest save and try again, up to this many times without a mission completed in between.": "<b>Rechargements de la sauvegarde :</b><br>S'il ne peut pas continuer, le programme charge la dernière sauvegarde et réessaie, au plus ce nombre de fois sans mission accomplie entre-temps."
+}

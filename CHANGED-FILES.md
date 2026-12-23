@@ -783,6 +783,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
 
+## Follow the Story of Legends: Z-A (experimental, 23 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/`, `Inference/Map/PokemonLZA_MinimapReader.*`, `PokemonLZA_MissionMarkerReader.*`, `PokemonLZA_TrackedMissionReader.*`, `PokemonLZA_PilotReaders_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_Inference_Tests.h`, `Programs/AutoStory/PokemonLZA_AutoStory.*`, `PokemonLZA_AutoStoryConsoleBackend.*` (three functions public), `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
