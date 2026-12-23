@@ -291,8 +291,9 @@ MessagesOption::MessagesOption()
     , STUCK(
         "<b>A run seems stuck (while it runs):</b><br>Nothing changed for the minutes below (the counters, where a "
         "story program is), or it went back to its save (or Pokemon GO was started again) as often as below in "
-        "30 minutes; and a message when it moves again. Pings, as an error does, so that Discord on your phone "
-        "buzzes. An error that stops the program is the message above. Tags: Programs, Stuck, Notifs.",
+        "30 minutes; and a message when it moves again. Also when the Pokemon storage of Pokemon GO is full, so that "
+        "nothing is caught. Pings, as an error does, so that Discord on your phone buzzes. An error that stops the "
+        "program is the message above. Tags: Programs, Stuck, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -1947,6 +1948,17 @@ void run_stuck(
         stuck_fields(alert, program, this_installation(), story, doing, stats, ran_ms),
         {"Programs", "Stuck"}, alert.kind != StuckKind::MOVING_AGAIN
     );
+}
+
+void needs_person(
+    const std::string& title, const std::vector<std::pair<std::string, std::string>>& fields, bool ping
+){
+    if (is_test_run() || !discord_settings().MESSAGES.STUCK){
+        return;
+    }
+    std::vector<std::pair<std::string, std::string>> all = fields;
+    all.emplace_back("Installation:", this_installation().toStdString());
+    send_message(title, COLOR_FAILED, all, {"Programs", "Stuck"}, ping);
 }
 
 void part_failing(const PartCounts::Alert& alert){

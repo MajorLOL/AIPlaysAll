@@ -1024,6 +1024,19 @@ private:
         bot.set_on_count(stats_counter(env));
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
+        //  A full Pokémon storage: nothing is caught until the person makes room, so it is told at once (and before that, when it is almost full).
+        bot.set_storage_report([&env](const QString& package, const PokemonGo::Storage::News& news){
+            const std::string game = "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "");
+            std::vector<std::pair<std::string, std::string>> fields{{"Game:", game}};
+            if (news.places.has_value()){
+                fields.emplace_back("Places used:", std::to_string(news.places->used) + " of " + std::to_string(news.places->max));
+            }
+            fields.emplace_back("What to do:", news.what().toStdString());
+            //  (As code: Discord takes the * of 4* and 3* for its own.)
+            fields.emplace_back("Search for spare ones (look before you transfer):", "`" + std::string(PokemonGo::Teams::STORAGE_SEARCH) + "`");
+            env.log(game + ": " + news.title().toStdString() + ". " + news.what().toStdString(), COLOR_ORANGE);
+            Discord::needs_person(news.title().toStdString(), fields, news.full);
+        });
         //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
         //  a catch.  Only when a channel takes them (the look costs half a minute).
         if (Discord::webhooks_for({"Showcase"}) > 0){

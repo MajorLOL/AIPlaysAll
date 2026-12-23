@@ -1857,6 +1857,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStep.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStep.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStepCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoStorage.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoStorage.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStory.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoText.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoText.h
