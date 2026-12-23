@@ -525,7 +525,10 @@ cv::Mat crop_to_text_region_with_padding(const cv::Mat& image, int debug_image_i
     // recognition model tends to drop a thin character at the edge, e.g. "Lv. 1" read
     // as "Lv." (PokemonHome/SummaryScreen/squirtle_Shiny.png).
     int pad_x = std::max({4, bbox.width / 15, bbox.height / 2});  // ~5-10%
-    int pad_y = std::max(2, bbox.height / 15);  // ~5-10%
+    // AIPlaysAll: a quarter of the text height above and below. With the 1/15 of before, the
+    // letters filled the whole 48 pixels that the model gets, and it read more of them wrong:
+    // 17 of the 1089 letters of 150 species names in the letters of FireRed, now 2 (1/4).
+    int pad_y = std::max(2, bbox.height / 4);
 
 
     cv::Mat cropped_image;

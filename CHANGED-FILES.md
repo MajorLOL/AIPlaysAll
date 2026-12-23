@@ -743,6 +743,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `.../RngManipulation/PokemonFRLG_StaticRng.h`, `PokemonFRLG_GiftRng.h` (Find the target myself, 7 December 2026)
 - M `.../RngManipulation/PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_WildRng.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_EggRng.cpp`
 
+## More room around a line of text for the text reader (23 December 2026)
+
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp` (`crop_to_text_region_with_padding()`)
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp` (one test left out)
+
 ## A program without a video input takes the card of the setup page (after build 118)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSourceOption.h`, `UI/VideoSourceSelectorWidget.cpp`
