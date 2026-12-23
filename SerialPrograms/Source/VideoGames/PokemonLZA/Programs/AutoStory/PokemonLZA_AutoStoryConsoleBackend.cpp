@@ -22,6 +22,7 @@
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.h"
 #include "VideoGames/PokemonLZA/PokemonLZA_Settings.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_FastTravelNavigation.h"
 #include "VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryBattle.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryConsoleActions.h"
@@ -192,6 +193,9 @@ namespace{
 //  The wait reset_game_from_home() takes by default.
 constexpr Milliseconds RELOAD_SETTLE = 1s;
 
+//  The game gives control back a moment after the party bar shows.
+constexpr Milliseconds FAST_TRAVEL_SETTLE = 500ms;
+
 //  Launches PLZA's own tile, whichever game ran. Fails as "launch_failed".
 std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env){
     env.cached_map_pin.reset();
@@ -205,6 +209,32 @@ std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env){
     }
     env.context.wait_for(RELOAD_SETTLE);
     return std::nullopt;
+}
+
+//  AIPlaysAll: with the fast travel of the other programs (Donut Maker). A
+//  place that the map does not offer leaves the map closed again.
+std::optional<Pokemon::StoryFailure> fast_travel_to(StoryEnv& env, PlzaBackend& backend, Location to){
+    env.cached_map_pin.reset();
+    ConsoleHandle& console = env.env.console;
+    const std::string& slug = get_location_item_from_enum(to).slug;
+    try{
+        switch (open_map_and_fly_to(console, env.context, new_game_ocr_language(env.new_game.language), to)){
+        case FastTravelState::SUCCESS:
+            backend.log(std::format("[PLZA] fast_travel: at {}", slug));
+            env.context.wait_for(FAST_TRAVEL_SETTLE);
+            return std::nullopt;
+        case FastTravelState::PURSUED:
+            map_to_overworld(console, env.context);
+            return Pokemon::StoryFailure{.code = "fast_travel_pursued", .detail = std::format("no fast travel to {}: a wild Pokemon is after the player", slug)};
+        case FastTravelState::NOT_AT_FLY_SPOT:
+        case FastTravelState::NOT_FOUND:
+            map_to_overworld(console, env.context);
+            return Pokemon::StoryFailure{.code = "fast_travel_not_found", .detail = std::format("the map does not offer {} (not unlocked yet, or another game language)", slug)};
+        }
+    }catch (OperationFailedException& e){
+        return Pokemon::StoryFailure{.code = "fast_travel_failed", .detail = e.message()};
+    }
+    return Pokemon::StoryFailure{.code = "fast_travel_failed", .detail = std::format("no fast travel to {}", slug)};
 }
 
 } // namespace
@@ -223,6 +253,7 @@ PlzaConsoleHooks plza_console_hooks(StoryEnv& env, AutosaveSightings& sightings,
         },
         .sightings = &sightings,
         .starter_move = std::move(starter_move),
+        .fast_travel = [&env](PlzaBackend& backend, Location to){ return fast_travel_to(env, backend, to); },
     };
 }
 

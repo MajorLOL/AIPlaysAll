@@ -63,6 +63,9 @@ enum class PlzaAction{
     CATCH_IN_ZONE,
     CHECK_OUT_OF_ZONE_1,
     CLAIM_MABLE_RESEARCH_REWARD,
+    //  AIPlaysAll: for the parts after Main Mission 3 (docs/LZA-AUTOSTORY.md).
+    PRESS,
+    FAST_TRAVEL,
 };
 
 //  The action's name in the plan files ("walk").

@@ -17,6 +17,7 @@
 #include "Common/Cpp/Time.h"
 #include "Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h"
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
+#include "VideoGames/PokemonLZA/Resources/PokemonLZA_Locations.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryAutosaves.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStorySceneMachine.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryTypes.h"
@@ -35,6 +36,9 @@ using PlzaConsoleActions = std::map<std::string, PlzaConsoleAction, std::less<>>
 //  `allow_loss`: the story goes on after a lost battle too.
 using PlzaBattleRunner = MoveOnlyFunction<std::optional<Pokemon::StoryFailure>(PlzaBackend& backend, bool allow_loss)>;
 
+//  AIPlaysAll: opens the map and fast travels to this place.
+using PlzaFastTravel = MoveOnlyFunction<std::optional<Pokemon::StoryFailure>(PlzaBackend& backend, Location to)>;
+
 //  Optional console-specific hooks composed into plza_story_actions().
 //  Unset hooks cause console-only steps to fail with "console_only".
 struct PlzaConsoleHooks{
@@ -44,6 +48,7 @@ struct PlzaConsoleHooks{
     PlzaBattleRunner battle = {};
     AutosaveSightings* sightings = nullptr;
     std::optional<StoryMove> starter_move = std::nullopt;
+    PlzaFastTravel fast_travel = {};
 };
 
 //  Returns the action parser table for PLZA plans bound to `hooks`, which must outlive parsed steps.

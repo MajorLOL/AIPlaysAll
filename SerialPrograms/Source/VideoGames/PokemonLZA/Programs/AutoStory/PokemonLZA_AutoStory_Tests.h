@@ -20,12 +20,14 @@ void add_tests_AutoStoryGame(UnitTestDatabase& database);
 
 //  Full-build suites (image/screenshot detectors and new-game validation).
 void add_tests_AutoStoryBattle(UnitTestDatabase& database);
+void add_tests_AutoStoryFiles(UnitTestDatabase& database);
 void add_tests_AutoStoryNewGame(UnitTestDatabase& database);
 void add_tests_AutoStoryScreenEvents(UnitTestDatabase& database);
 
 inline void add_tests_AutoStoryLogic(UnitTestDatabase& database){
     add_tests_AutoStoryActions(database);
     add_tests_AutoStoryGame(database);
+    add_tests_AutoStoryFiles(database);
 }
 
 inline void add_tests_AutoStoryImage(UnitTestDatabase& database){

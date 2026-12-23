@@ -34,6 +34,8 @@ std::string_view action_name(PlzaAction action){
         {PlzaAction::CATCH_IN_ZONE, "catch_in_zone"},
         {PlzaAction::CHECK_OUT_OF_ZONE_1, "check_out_of_zone_1"},
         {PlzaAction::CLAIM_MABLE_RESEARCH_REWARD, "claim_mable_research_reward"},
+        {PlzaAction::PRESS, "press"},
+        {PlzaAction::FAST_TRAVEL, "fast_travel"},
     };
     return names.get_string(action);
 }

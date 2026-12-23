@@ -14,6 +14,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include "CommonFramework/Language.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
@@ -36,6 +37,9 @@ enum class NewGameLanguage{
     ChineseSimplified,
     ChineseTraditional,
 };
+
+//  AIPlaysAll: the language to read the game's text in.
+Language new_game_ocr_language(NewGameLanguage language);
 
 //  User-selected new-game intro choices.
 struct NewGameChoices{

@@ -39,18 +39,24 @@ bool checkpoint_starts_without_save(const Pokemon::StoryCheckpoint& checkpoint);
 //  True when the checkpoint makes the new-game intro choices.
 bool checkpoint_makes_new_game_choices(const Pokemon::StoryCheckpoint& checkpoint);
 
+//  Checkpoint files: (name, text).
+using StoryPlanTexts = std::vector<std::pair<std::string, std::string>>;
+
 //  (name, text) by name, embedded by cmake/EmbedTextFiles.cmake.
-const std::vector<std::pair<std::string, std::string>>& autostory_checkpoint_json();
+const StoryPlanTexts& autostory_checkpoint_json();
 
 //  Loads the built-in story bound to `hooks`, which must outlive the returned StoryData.
 //  Throws ParseException naming any file that fails to parse.
-StoryData load_plza_story(PlzaConsoleHooks& hooks);
+//  AIPlaysAll: `own` are files from outside the program. One with the id of
+//  a built-in checkpoint takes its place; any other goes in by its id
+//  ("04.01" after "03.11").
+StoryData load_plza_story(PlzaConsoleHooks& hooks, const StoryPlanTexts& own = {});
 
 //  Built-in StoryData loaded once with no hooks (for metadata and inspection only).
 const StoryData& builtin_story_data();
 
 //  True if any start signature up to `asked` requires reading the full map.
-bool builtin_start_reads_map(std::string_view asked);
+bool start_reads_map(const StoryData& data, std::string_view asked);
 
 
 

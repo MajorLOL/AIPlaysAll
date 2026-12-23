@@ -459,6 +459,10 @@ void require_new_game_home(ConsoleHandle& console, ProControllerContext& context
     console.log("AutoStory intro: starting on the Switch HOME.");
 }
 
+Language new_game_ocr_language(NewGameLanguage language){
+    return new_game_language_info(language).ocr_language;
+}
+
 std::optional<std::string> new_game_run_problem(std::span<const Pokemon::StoryCheckpoint> rows, const NewGameChoices& choices){
     if (std::optional<std::string> problem = choices_problem(choices)){
         return problem;

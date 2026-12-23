@@ -4,9 +4,11 @@
  *
  */
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -204,13 +206,54 @@ StoryCheckpoint read_plza_checkpoint(
     return checkpoint;
 }
 
+//  The id of the checkpoint in a file; ParseException naming the file.
+std::string plan_id(const std::pair<std::string, std::string>& plan){
+    try{
+        return parse_json(plan.second).to_object_throw().get_object_throw("checkpoint").get_string_throw("id");
+    }catch (const ParseException& error){
+        throw ParseException(std::format("{}: {}", plan.first, error.message()));
+    }
+}
+
+//  The built-in files with `own` in their places.
+StoryPlanTexts with_own_plans(const StoryPlanTexts& own){
+    struct Plan{
+        std::string id;
+        std::pair<std::string, std::string> file;
+    };
+    std::vector<Plan> plans;
+    for (const auto& file : autostory_checkpoint_json()){
+        plans.push_back(Plan{.id = plan_id(file), .file = file});
+    }
+    std::set<std::string> ids;
+    for (const auto& file : own){
+        const std::string id = plan_id(file);
+        if (!ids.insert(id).second){
+            throw ParseException(std::format("{}: another file has checkpoint {} already", file.first, id));
+        }
+        const auto same = std::find_if(plans.begin(), plans.end(), [&](const Plan& plan){ return plan.id == id; });
+        if (same != plans.end()){
+            same->file = file;
+            continue;
+        }
+        const auto after = std::find_if(plans.begin(), plans.end(), [&](const Plan& plan){ return plan.id > id; });
+        plans.insert(after, Plan{.id = id, .file = file});
+    }
+    StoryPlanTexts ret;
+    for (Plan& plan : plans){
+        ret.push_back(std::move(plan.file));
+    }
+    return ret;
+}
+
 } // namespace
 
 
-StoryData load_plza_story(PlzaConsoleHooks& hooks){
+StoryData load_plza_story(PlzaConsoleHooks& hooks, const StoryPlanTexts& own){
     Pokemon::StoryActions actions = plza_story_actions(hooks);
     StoryData data;
-    for (const auto& [name, text] : autostory_checkpoint_json()){
+    const StoryPlanTexts merged = own.empty() ? StoryPlanTexts() : with_own_plans(own);
+    for (const auto& [name, text] : own.empty() ? autostory_checkpoint_json() : merged){
         const std::optional<std::string_view> previous = data.checkpoints.empty()
             ? std::nullopt
             : std::optional<std::string_view>(data.checkpoints.back().id);
@@ -225,8 +268,7 @@ const StoryData& builtin_story_data(){
     return data;
 }
 
-bool builtin_start_reads_map(std::string_view asked){
-    const StoryData& data = builtin_story_data();
+bool start_reads_map(const StoryData& data, std::string_view asked){
     for (const Pokemon::StoryCheckpoint& checkpoint : data.checkpoints){
         const CheckpointStart* start = find_start(data.starts, checkpoint.id);
         if (start != nullptr && start->signature.wild_zone){

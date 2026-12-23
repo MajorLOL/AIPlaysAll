@@ -413,6 +413,79 @@ StoryActionParser console_action(PlzaConsoleHooks& hooks, std::string_view name,
     };
 }
 
+constexpr std::pair<std::string_view, Button> PRESS_BUTTONS[] = {
+    {"A", BUTTON_A}, {"B", BUTTON_B}, {"X", BUTTON_X}, {"Y", BUTTON_Y},
+    {"L", BUTTON_L}, {"R", BUTTON_R}, {"ZL", BUTTON_ZL}, {"ZR", BUTTON_ZR},
+    {"PLUS", BUTTON_PLUS}, {"MINUS", BUTTON_MINUS}, {"LSTICK", BUTTON_LCLICK}, {"RSTICK", BUTTON_RCLICK},
+    {"UP", BUTTON_UP}, {"DOWN", BUTTON_DOWN}, {"LEFT", BUTTON_LEFT}, {"RIGHT", BUTTON_RIGHT},
+};
+
+Button press_button(const std::string& name){
+    std::string names;
+    for (const auto& [word, button] : PRESS_BUTTONS){
+        if (word == name){
+            return button;
+        }
+        names += (names.empty() ? "" : ", ") + std::string(word);
+    }
+    throw ParseException(std::format("\"button\" is \"{}\"; it must be one of {}", name, names));
+}
+
+//  AIPlaysAll: one button, `times` times, whatever is on the screen: for a
+//  menu that no other action knows.
+StoryActionParser press_action(){
+    return [](const JsonObject& args) -> StoryStepRun{
+        reject_unknown_keys(args, {"button", "times", "hold_ms", "release_ms"});
+        const Button button = press_button(args.get_string_throw("button"));
+        const JsonValue* count = args.get_value("times");
+        const int64_t times = count == nullptr ? 1 : count->to_integer_throw();
+        if (times < 1 || times > 100){
+            throw ParseException("\"times\" must be 1 to 100");
+        }
+        const Milliseconds hold = ms_or(args, "hold_ms", 160ms);
+        const Milliseconds release = ms_or(args, "release_ms", 500ms);
+        if (hold < 0ms || release < 0ms){
+            throw ParseException("\"hold_ms\" and \"release_ms\" cannot be negative");
+        }
+        return [button, times, hold, release](PlzaBackend& backend, RunState&) -> std::optional<StoryFailure>{
+            if (backend.observe().events.has(ScreenEvent::SWITCH_HOME_MENU)){
+                return Pokemon::game_not_running_failure();
+            }
+            for (int64_t c = 0; c < times; c++){
+                backend.press(button, hold, release);
+            }
+            return std::nullopt;
+        };
+    };
+}
+
+Location fast_travel_place(const std::string& slug){
+    for (const LocationItem& item : LOCATION_ENUM_MAPPINGS()){
+        if (item.slug == slug && item.location != Location::HYPERSPACE_ENTRY_POINT){
+            return item.location;
+        }
+    }
+    throw ParseException(std::format("\"to\" is \"{}\", which is no fast travel place the program knows", slug));
+}
+
+//  AIPlaysAll: a place that is known, wherever the player stands: a good
+//  start for a walk through the city.
+StoryActionParser fast_travel_action(PlzaConsoleHooks& hooks){
+    return [&hooks](const JsonObject& args) -> StoryStepRun{
+        reject_unknown_keys(args, {"to"});
+        const Location to = fast_travel_place(args.get_string_throw("to"));
+        return [&hooks, to](PlzaBackend& backend, RunState&) -> std::optional<StoryFailure>{
+            if (!hooks.fast_travel){
+                return StoryFailure{.code = std::string(CONSOLE_ONLY), .detail = "fast_travel runs only on a console", .repeats = true};
+            }
+            if (std::optional<StoryFailure> busy = check_can_walk(backend, "fast_travel")){
+                return busy;
+            }
+            return hooks.fast_travel(backend, to);
+        };
+    };
+}
+
 StoryActionParser walk_action(PlzaConsoleHooks& hooks){
     return [&hooks](const JsonObject& args) -> StoryStepRun{
         //  With a story battle ahead, the battle HUD before the walk or after
@@ -445,6 +518,8 @@ void add_backend_actions(StoryActions& actions, PlzaConsoleHooks& hooks){
         {action_name(PlzaAction::PLUS_SKIP), no_args([](PlzaBackend& backend, RunState&){ return plus_skip_step(backend); })},
         {action_name(PlzaAction::STORY_BATTLE), story_battle_action(hooks)},
         {action_name(PlzaAction::SET_TEXT_SPEED_FAST), no_args([](PlzaBackend& backend, RunState&){ return set_text_speed_fast(backend); })},
+        {action_name(PlzaAction::PRESS), press_action()},
+        {action_name(PlzaAction::FAST_TRAVEL), fast_travel_action(hooks)},
     };
     for (auto& [name, parser] : table){
         actions.emplace(name, std::move(parser));

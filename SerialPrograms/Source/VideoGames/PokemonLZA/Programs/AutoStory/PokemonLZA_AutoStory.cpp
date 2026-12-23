@@ -33,6 +33,7 @@
 #include "Actions/PokemonLZA_AutoStoryWorldWalks.h"
 #include "PokemonLZA_AutoStoryScreenEvents.h"
 #include "PokemonLZA_AutoStoryConsoleBackend.h"
+#include "PokemonLZA_AutoStoryFiles.h"
 #include "PokemonLZA_AutoStoryGame.h"
 #include "PokemonLZA_AutoStoryStarts.h"
 #include "PokemonLZA_AutoStoryPlan.h"
@@ -57,7 +58,8 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "Checkpoint 01.00a starts a new game (delete the save first) from the HOME screen (its tile among the first 8; a running game is closed) "
         "and makes the language, look and name below, up to Confirm Choices. 01.00b starts on Confirm Choices (made by the program or by hand), "
         "checks them and confirms. "
-        "Later checkpoints load the latest save first, unless that is turned off.",
+        "Later checkpoints load the latest save first, unless that is turned off. "
+        "Parts of your own can be added as files (docs/LZA-AUTOSTORY.md).",
         //  AIPlaysAll: the story is dayfine's, played on their console; not
         //  tested with AIPlaysAll yet.
         PanelQualityStanding::EXPERIMENTAL,
@@ -91,15 +93,43 @@ std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
 
 namespace{
 
+//  With the files of the user that can be used; the others are told at the start.
 std::shared_ptr<const StringSelectDatabase> checkpoint_database(){
-    static const std::shared_ptr<const StringSelectDatabase> database = []{
-        StringSelectDatabase entries;
-        for (const StoryCheckpoint& checkpoint : builtin_story_data().checkpoints){
-            entries.add_entry(StringSelectEntry(checkpoint.id, std::format("{} {}", checkpoint.id, checkpoint.title)));
+    PlzaConsoleHooks no_hooks;
+    StringSelectDatabase entries;
+    for (const StoryCheckpoint& checkpoint : load_plza_story(no_hooks, read_own_story_files(own_story_folder()).plans).checkpoints){
+        entries.add_entry(StringSelectEntry(checkpoint.id, std::format("{} {}", checkpoint.id, checkpoint.title)));
+    }
+    return std::make_shared<const StringSelectDatabase>(std::move(entries));
+}
+
+//  The files of the user as they are now, so that a change to one counts at
+//  the next start. Throws UserSetupError when one cannot be used.
+StoryPlanTexts own_plans(ConsoleHandle& console){
+    OwnStoryFiles own = read_own_story_files(own_story_folder());
+    if (!own.problems.empty()){
+        std::string message = std::format("A story file in {} cannot be used:", own_story_folder());
+        for (const std::string& problem : own.problems){
+            message += "\n" + problem;
         }
-        return std::make_shared<const StringSelectDatabase>(std::move(entries));
-    }();
-    return database;
+        throw UserSetupError(console, std::move(message));
+    }
+    for (const auto& [name, text] : own.plans){
+        console.log(std::format("AutoStory: the story file {} is used.", name));
+    }
+    return std::move(own.plans);
+}
+
+//  The dropdowns list the checkpoints as they were when the page was opened.
+void check_same_checkpoints(ConsoleHandle& console, const StringSelectDatabase& listed, std::span<const StoryCheckpoint> checkpoints){
+    const std::vector<StringSelectEntry>& entries = listed.case_list();
+    const bool same = std::equal(
+        entries.begin(), entries.end(), checkpoints.begin(), checkpoints.end(),
+        [](const StringSelectEntry& entry, const StoryCheckpoint& checkpoint){ return entry.slug == checkpoint.id; }
+    );
+    if (!same){
+        throw UserSetupError(console, "The story files changed the list of checkpoints. Go back to the list of programs and open this program again.");
+    }
 }
 
 void check_checkpoint_range(ConsoleHandle& console, size_t first, size_t last, size_t checkpoints){
@@ -285,7 +315,7 @@ StartSignature read_start_position(StoryEnv& story, PlzaBackend& backend){
 //  from the wrong place.
 size_t checked_first_checkpoint(
     StoryEnv& story, PlzaBackend& backend,
-    std::span<const StoryCheckpoint> checkpoints, size_t first, std::span<const CheckpointStart> starts
+    std::span<const StoryCheckpoint> checkpoints, size_t first, std::span<const CheckpointStart> starts, bool reads_map
 ){
     ConsoleHandle& console = story.env.console;
     //  The new game's checkpoints, before any save.
@@ -294,7 +324,7 @@ size_t checked_first_checkpoint(
         backend.log(std::format("[Boundary] {} start: unchecked", checkpoints[first].id));
         return first;
     }
-    const StartSignature read = builtin_start_reads_map(checkpoints[first].id)
+    const StartSignature read = reads_map
         ? read_start_position(story, backend)
         : read_start_signature(console, story.context);
     const std::optional<size_t> from = checkpoint_at(checkpoints, starts, first, read);
@@ -409,9 +439,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     StoryEnv story{.env = env, .context = context, .battle_ai = BATTLE_AI, .new_game = new_game};
     AutosaveSightings sightings;
     PlzaConsoleHooks hooks = plza_console_hooks(story, sightings, starter_move(STARTER));
-    StoryData story_data = load_plza_story(hooks);
+    StoryData story_data = load_plza_story(hooks, own_plans(env.console));
     note_autosaves(story_data.checkpoints, sightings);
     std::vector<StoryCheckpoint>& checkpoints = story_data.checkpoints;
+    check_same_checkpoints(env.console, *RANGE.START_CHECKPOINT.database(), checkpoints);
     walk_before(checkpoints, RUN_FROM, story);
     tell_steps(checkpoints);
     size_t first = RANGE.start_index();
@@ -438,7 +469,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (LOAD_SAVE_FIRST){
             load_first_save(env.console, context, game, backend, checkpoints[first]);
         }
-        first = checked_first_checkpoint(story, backend, checkpoints, first, run_options.starts);
+        first = checked_first_checkpoint(
+            story, backend, checkpoints, first, run_options.starts, start_reads_map(story_data, checkpoints[first].id)
+        );
     }
 
     //  AIPlaysAll: a failure goes back to the latest save, the start follows
