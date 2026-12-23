@@ -62,6 +62,7 @@
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_ImageShrink.h"
+#include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Mobile.h"
@@ -374,6 +375,15 @@ CheckResult check_own_tests(){
         QStringList report;
         if (image_shrink_tests(report) != 0){
             failed += "the smaller picture for the screen";
+            for (const QString& line : report){
+                tell(line.toStdString());
+            }
+        }
+    }
+    {
+        QStringList report;
+        if (steady_file_tests(report) != 0){
+            failed += "the small files that are written over";
             for (const QString& line : report){
                 tell(line.toStdString());
             }

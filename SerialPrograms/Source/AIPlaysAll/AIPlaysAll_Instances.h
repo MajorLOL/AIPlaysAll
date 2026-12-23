@@ -37,10 +37,11 @@
  *  What an installation tells the overview
  *  ---------------------------------------
  *  About once a second, while it has a window, it writes status.json (its
- *  process number, the time, what it is doing and what its window shows) and a
- *  new miniature.jpg: the picture of its capture card when it has one that runs,
- *  otherwise a picture of its window. The overview reads these files: an
- *  installation that wrote its status in the last few seconds is running.
+ *  process number, the time, what it is doing and what its window shows) and,
+ *  every five seconds, miniature.jpg: the picture of its capture card when it has
+ *  one that runs, otherwise a picture of its window. It writes over the same two
+ *  files (AIPlaysAll_SteadyFile.h). The overview reads them: an installation that
+ *  wrote its status in the last few seconds is running.
  *
  *  How the windows talk
  *  --------------------

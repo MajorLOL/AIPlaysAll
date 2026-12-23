@@ -24,6 +24,7 @@
 #include <QLocalSocket>
 #include <QLockFile>
 #include <QPainter>
+#include <QBuffer>
 #include <QProcess>
 #include <QSaveFile>
 #include <QSettings>
@@ -46,6 +47,7 @@
 #include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "AIPlaysAll_SteadyFile.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -90,21 +92,7 @@ QByteArray read_all(const QString& path){
 }
 
 QJsonObject read_object(const QString& path, bool* found = nullptr){
-    const QByteArray bytes = read_all(path);
-    if (found != nullptr){
-        *found = false;
-    }
-    if (bytes.isEmpty()){
-        return QJsonObject();
-    }
-    const QJsonDocument document = QJsonDocument::fromJson(bytes);
-    if (!document.isObject()){
-        return QJsonObject();
-    }
-    if (found != nullptr){
-        *found = true;
-    }
-    return document.object();
+    return read_steady_json(path, found);
 }
 
 bool write_object(const QString& path, const QJsonObject& object){
@@ -485,13 +473,9 @@ bool InstanceRegistry::remove(const QString& id, qint64 now) const{
 //  What an installation tells about itself
 //  ---------------------------------------------------------------------
 
-bool write_instance_report_to(
-    const QString& folder, qint64 pid, qint64 now,
-    const QString& state, const QString& title, const QImage& picture
-){
-    if (!QDir().mkpath(folder)){
-        return false;
-    }
+namespace{
+
+QJsonObject instance_status(qint64 pid, qint64 now, const QString& state, const QString& title){
     QJsonObject status;
     status["pid"] = (double)(pid != 0 ? pid : QCoreApplication::applicationPid());
     status["updated"] = (double)(now != 0 ? now : QDateTime::currentMSecsSinceEpoch());
@@ -501,7 +485,30 @@ bool write_instance_report_to(
     status["board_port"] = CardClaim::held_board_ports().join(", ");
     //  And whether it uses the phone (the list of ports in the setup).
     status["phone"] = PhoneUsb::in_use();
-    bool fine = write_object(folder + "status.json", status);
+    return status;
+}
+
+//  This installation's own: kept open and written over, every second. (Not
+//  destroyed at the end: Windows closes them.)
+SteadyFile& own_status(){
+    static SteadyFile& file = *new SteadyFile();
+    return file;
+}
+SteadyFile& own_miniature(){
+    static SteadyFile& file = *new SteadyFile((char)0);
+    return file;
+}
+
+}
+
+bool write_instance_report_to(
+    const QString& folder, qint64 pid, qint64 now,
+    const QString& state, const QString& title, const QImage& picture
+){
+    if (!QDir().mkpath(folder)){
+        return false;
+    }
+    bool fine = write_object(folder + "status.json", instance_status(pid, now, state, title));
     if (!picture.isNull()){
         QSaveFile file(folder + "miniature.jpg");
         if (file.open(QIODevice::WriteOnly)){
@@ -527,16 +534,24 @@ void write_instance_report(const QString& state, const QString& title, const QIm
             .setValue(instance_setting_key("phone_used"), QDateTime::currentMSecsSinceEpoch());
     }
     phone = phone_now;
-    write_instance_report_to(
-        to_qt(instance_meta_path(shared_base_path(), current_instance())),
-        0, now, state, title, picture
-    );
+    const QString folder = to_qt(instance_meta_path(shared_base_path(), current_instance()));
+    own_status().write(folder + "status.json", QJsonDocument(instance_status(0, now, state, title)).toJson(QJsonDocument::Compact));
+    if (!picture.isNull()){
+        QByteArray jpeg;
+        QBuffer buffer(&jpeg);
+        if (buffer.open(QIODevice::WriteOnly) && picture.save(&buffer, "JPG", 80)){
+            own_miniature().write(folder + "miniature.jpg", jpeg);
+        }
+    }
 }
 
 void clear_instance_report(){
     if (g_test_run){
         return;
     }
+    //  (Windows does not delete a file that is open.)
+    own_status().close();
+    own_miniature().close();
     QFile::remove(to_qt(instance_meta_path(shared_base_path(), current_instance())) + "status.json");
 }
 

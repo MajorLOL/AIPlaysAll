@@ -35,7 +35,6 @@
 #include <QNetworkRequest>
 #include <QPointer>
 #include <QPushButton>
-#include <QSaveFile>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QStringList>
@@ -66,6 +65,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_DirectStream.h"
+#include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_Discord.h"
@@ -1250,12 +1250,9 @@ private:
             json["updated"] = now;
             json["pid"] = (qint64)QCoreApplication::applicationPid();
             json["input"] = presence_input_json(gather());
-            QSaveFile file(own_file);
-            if (file.open(QIODevice::WriteOnly)){
-                file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
-                (void)file.commit();
-            }
+            m_share_file.write(own_file, QJsonDocument(json).toJson(QJsonDocument::Compact));
         }else{
+            m_share_file.close();
             QFile::remove(own_file);
         }
 
@@ -1273,10 +1270,11 @@ private:
                 self_listed = true;
                 continue;
             }
-            QFile file(QString::fromStdString(instance_meta_path(scratch, info.id.toStdString())) + PRESENCE_SHARE_FILE);
             bool fresh = false;
-            if (info.running && file.open(QIODevice::ReadOnly)){
-                const QJsonObject json = QJsonDocument::fromJson(file.readAll()).object();
+            if (info.running){
+                const QJsonObject json = read_steady_json(
+                    QString::fromStdString(instance_meta_path(scratch, info.id.toStdString())) + PRESENCE_SHARE_FILE
+                );
                 const qint64 updated = (qint64)json.value("updated").toDouble();
                 fresh = updated > 0 && now - updated <= PRESENCE_SHARE_FRESH_MS && now - updated >= -PRESENCE_SHARE_FRESH_MS;
                 if (fresh){
@@ -1457,6 +1455,7 @@ private:
     QTimer* m_timer;
     QTimer* m_watch;
     QTimer* m_share;
+    SteadyFile m_share_file;
     Link m_link = Link::OFF;
     QString m_app;
     int m_pipe = 0;
