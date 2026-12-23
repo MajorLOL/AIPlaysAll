@@ -1932,6 +1932,10 @@ std::string marker_description(const std::string& text){
     return cut_utf8(out, 140);
 }
 
+bool new_token_needed(int64_t expires_in, bool renews){
+    return expires_in > 0 && expires_in < 24 * 3600 && !renews;
+}
+
 
 std::string twitch_test_failures(){
     //  The story's progress in the overlay (AIPlaysAll_StoryProgress.h).
@@ -2501,6 +2505,11 @@ std::string twitch_test_failures(){
         check(stream_title_of(std::string(200, 'x'), "").size() == 140, "title at most 140");
         check(marker_description("Shiny:\na shiny Pidgey") == "Shiny: a shiny Pidgey", "marker on one line");
         check(marker_description(std::string(300, 'y')).size() == 140, "marker at most 140");
+        //  A token that is renewed by itself is nothing to ask for.
+        check(new_token_needed(3 * 3600, false), "a new token is needed: 3 hours left");
+        check(!new_token_needed(3 * 3600, true), "no new token is needed: it is renewed");
+        check(!new_token_needed(40 * 24 * 3600, false), "no new token is needed: 40 days left");
+        check(!new_token_needed(0, false), "no new token is needed: it does not expire");
         //  The highlights' clips (14 December 2026).
         check(
             clip_title("Zapdos caught!", "Pokemon FireRed: AutoStory") == "Zapdos caught! | Pokemon FireRed AutoStory",
