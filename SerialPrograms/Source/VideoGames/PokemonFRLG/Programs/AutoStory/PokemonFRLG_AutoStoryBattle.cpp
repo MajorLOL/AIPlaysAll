@@ -89,6 +89,8 @@ const ImageFloatBox MENU_FIRST_OPTION_BOX(0.560, 0.770, 0.190, 0.070);
 
 //  The text of the battle dialog box (white text on teal).
 const ImageFloatBox BATTLE_TEXT_BOX(0.045, 0.770, 0.890, 0.170);
+//  The text of the white box when someone talks, outside of a battle.
+const ImageFloatBox PEOPLE_TEXT_BOX(0.040, 0.745, 0.910, 0.205);
 
 //  The name in the foe's HP box (the box WildEncounterReader reads it from):
 //  from two game pixels before the name to where the level starts.
@@ -2285,6 +2287,9 @@ StoryBattleResult run_story_battle(
     memory.learner.clear();
     memory.player_hp = -1;
     memory.reset_foe();
+    memory.menu_seen = false;
+    memory.win_read = false;
+    memory.last_texts.clear();
     bool decided = false;       //  wild: fight/run/catch decided
     bool run = false;
     bool safari = false;
@@ -2304,7 +2309,27 @@ StoryBattleResult run_story_battle(
                 console.log("The trainer is beaten: " + text);
             }
             foe_beaten = true;
+            memory.win_read = true;
         }
+    };
+    //  The battle is lost: "PLAYER is out of usable POKeMON!" and the lines
+    //  after it, up to the nurse's words.
+    auto note_loss = [&](const std::string& text){
+        if (!lost && story_says_lost(text)){
+            console.log("The party fainted: " + text, COLOR_RED);
+            lost = true;
+        }
+    };
+    //  The last texts of the battle, for the log of one whose end was not
+    //  read.
+    auto keep_text = [&](const std::string& text){
+        if (text.empty() || (!memory.last_texts.empty() && memory.last_texts.back() == text)){
+            return;
+        }
+        if (memory.last_texts.size() >= 4){
+            memory.last_texts.erase(memory.last_texts.begin());
+        }
+        memory.last_texts.push_back(text);
     };
     int party_after_win = 0;
     //  The same before the battle: no Pokemon fainted yet, so no party menu
@@ -2688,6 +2713,7 @@ StoryBattleResult run_story_battle(
         if (ret == 0 || ret == 2){
             //  The battle menu or the party menu: the battle goes on.
             exp_read = false;
+            memory.win_read = foe_beaten;
             ball_last = false;
         }
         if (ret == 0 || ret == 3){
@@ -2706,6 +2732,7 @@ StoryBattleResult run_story_battle(
         switch (ret){
         case 0:{
             seen_battle = true;
+            memory.menu_seen = true;
             last_activity = current_time();
             memory.list_back = 0;   //  The last pick went through.
             if (wild && !mark_checked){
@@ -3609,16 +3636,10 @@ StoryBattleResult run_story_battle(
             pbf_press_button(context, BUTTON_A, 160ms, 340ms);
             exp_last_a = current_time();
             if (!lost){
-                //  "PLAYER is out of usable POKeMON! PLAYER whited out!"
                 std::string text = read_text(text_screen, BATTLE_TEXT_BOX, true);
+                keep_text(text);
                 note_win(text);
-                if (story_says(text, "whited") ||
-                    story_says(text, "blacked") ||
-                    story_says(text, "usable")
-                ){
-                    console.log("The party fainted: " + text, COLOR_RED);
-                    lost = true;
-                }
+                note_loss(text);
                 if (story_says(text, "grew to")){
                     memory.level_up_seen = true;
                     memory.level_ups++;
@@ -3630,6 +3651,7 @@ StoryBattleResult run_story_battle(
                 //  (Not EXPLOSION: the foe's move, and the battle goes on.)
                 if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
                     exp_read = true;
+                    memory.win_read = true;
                 }
                 //  "PLAYER got $480 for winning!": the last line of a trainer
                 //  battle. (Not where a scene follows: the Champion. A gym
@@ -3876,6 +3898,16 @@ StoryBattleResult run_story_battle(
 
             BattleDialogDetector battle_text(COLOR_RED);
             if (battle_text.detect(screen)){
+                //  Two lines of a battle that is lost have no arrow either
+                //  ("Player lost against ...!", "PLAYER whited out!").
+                const bool while_catching = balls_thrown > 0 && shiny_catching && !shiny_caught;
+                std::string text;
+                if (while_catching || (battle_confirmed && !lost)){
+                    text = read_text(screen, BATTLE_TEXT_BOX, true);
+                    keep_text(text);
+                    note_win(text);
+                    note_loss(text);
+                }
                 //  Only a text box: before the battle is certain, maybe no
                 //  battle at all (a white area at the bottom of the
                 //  overworld: A would talk to whoever stands there). Again
@@ -3912,8 +3944,7 @@ StoryBattleResult run_story_battle(
                 //  be stopped by it here, and on the nickname question it is
                 //  the "NO" wanted. Not on "Use next POKeMON?", should its
                 //  YES/NO box not have been seen: "NO" runs from the battle.
-                if (balls_thrown > 0 && shiny_catching && !shiny_caught){
-                    const std::string text = read_text(screen, BATTLE_TEXT_BOX, true);
+                if (while_catching){
                     const bool use_next = story_says(text, "next");
                     console.log(
                         "While catching, a text box without the arrow (\"" + text + "\"): " + (use_next ? "A." : "B.")
@@ -3941,6 +3972,11 @@ StoryBattleResult run_story_battle(
                 //  line. Saving there, for the loss to stand, never got the
                 //  start menu, the worn save was loaded again, and the
                 //  Champion was lost to fifteen times in a row.)
+                if (settings.scene_after && battle_confirmed && !lost && !foe_beaten){
+                    //  Neither the win nor the loss was read: whose words
+                    //  these are tells.
+                    note_loss(read_people_text(console, PEOPLE_TEXT_BOX));
+                }
                 if (settings.scene_after && battle_confirmed && !lost){
                     console.log("Battle over: the scene after it has begun.");
                     return over();

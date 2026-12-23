@@ -433,6 +433,10 @@ struct StoryRuntime{
     //  The last battle was lost: the player whited out and is at the last
     //  Pokemon Center, healed (set before the reload exception).
     bool whited_out = false;
+    //  ... and the save was made after that: a run that starts from it in the
+    //  rooms of the League finds the player in front of the nurse (set before
+    //  the same exception, with "whited_out"). Loading it again is no use.
+    bool loss_in_save = false;
     //  A legendary Pokemon was not caught (the step fails, the save before
     //  it is loaded): such a failure counts against its own limit.
     bool legendary_missed = false;
@@ -620,7 +624,8 @@ std::string story_scene_end_summary(const StoryRuntime& rt);
 
 //  Run a battle that just started (or is about to start). Updates the
 //  counters. If "throw_on_loss" and the party fainted, throws an
-//  OperationFailedException so the program reloads the last save.
+//  OperationFailedException so the program reloads the last save. (Neither a
+//  win nor a loss read: in front of a nurse afterwards, it was lost.)
 StoryBattleResult story_battle(
     StoryRuntime& rt, StoryBattleKind kind, const std::string& where,
     bool throw_on_loss = true
