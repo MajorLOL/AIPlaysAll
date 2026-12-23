@@ -62,6 +62,7 @@ private:
     SimpleIntegerOption<uint8_t> ATTEMPTS_PER_CHECKPOINT;
     BooleanCheckBoxOption LOAD_SAVE_FIRST;
     BooleanCheckBoxOption RESTART_AFTER_ERROR;
+    BooleanCheckBoxOption GO_ON_AFTER_LAST;
     EnumDropdownOption<StarterChoice> STARTER;
     BattleAIOption BATTLE_AI;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;

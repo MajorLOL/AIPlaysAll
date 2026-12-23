@@ -17,6 +17,8 @@
 
 After every autosave of the game the program sets the start checkpoint to it. To go on after a stop, press Start again.
 
+A run that ends at the last checkpoint goes on by itself with what [Follow the Story](#after-main-mission-3-follow-the-story) does, unless *Go on after the last checkpoint* is off. When it stops after that point, go on with the program *Follow the Story*: the Auto Story knows no save after its last checkpoint.
+
 ## When something goes wrong
 
 A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
@@ -25,7 +27,7 @@ With *Start again by itself after an error* the programs page then presses Start
 
 ## After Main Mission 3: Follow the Story
 
-*Experimental, and only tried in a made-up city on the computer: it has not run on a console yet.* A second program on the same tile, **Follow the Story**, plays on from any save after Main Mission 3. It knows no routes. It does what the game itself tells a player: it looks for the marker of the mission on the minimap, finds a way there over the streets and through the gates of the zones, presses A at the prompt, reads on through the talks and fights the battles.
+*Experimental, and only tried in a made-up city on the computer: it has not run on a console yet.* A second program on the same tile, **Follow the Story**, plays on from any save after Main Mission 3, and the Auto Story goes on this way after its last checkpoint. It knows no routes. It does what the game itself tells a player: it looks for the marker of the mission on the minimap, finds a way there over the streets and through the gates of the zones, presses A at the prompt, reads on through the talks and fights the battles.
 
 **Before you start**
 
@@ -42,7 +44,7 @@ With *Start again by itself after an error* the programs page then presses Start
 - **It cannot get to the mission?** It tries again from other sides, with a flight to another Pokémon Center and a night of the Z-A Royale in between, five times in all.
 - **It still cannot go on?** It loads the last save and tries again, as often as *Loads of the save* says. It does not after 15 lost battles in one mission or when no mission shows, because a load would not change that. Then it goes to HOME, so that nothing can attack, and says what to do yourself.
 
-**What you do yourself.** These parts are too special for it. Do them, and start the program again:
+**What you do yourself.** These parts are too special for it. Do them, and start Follow the Story after it:
 
 - missions that end on a roof or that ask you to climb, and mazes inside buildings;
 - Main Mission 5: the side missions that the story asks for first;
