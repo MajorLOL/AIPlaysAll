@@ -245,6 +245,14 @@ include(cmake/CoreLib.cmake)
 # Create the GUI library
 add_library(SerialProgramsLib STATIC ${CORE_LIBRARY_SOURCES} ${LIBRARY_SOURCES})
 
+# Data files built into the program (see cmake/EmbedTextFiles.cmake): the plan of the
+# story of Legends: Z-A, one file per checkpoint, and the minimaps it starts at.
+include(cmake/EmbedTextFiles.cmake)
+pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/AutoStory/StoryData
+    VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_checkpoint_json)
+pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/AutoStory/ReferenceData
+    VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_reference_json)
+
 # AIPlaysAll: mGBA's Game Boy and Game Boy Advance cores (libmgba, MPL 2.0), built into the
 # program for the built-in mGBA. Downloaded at its release tag; see cmake/Mgba.cmake.
 include(cmake/Mgba.cmake)

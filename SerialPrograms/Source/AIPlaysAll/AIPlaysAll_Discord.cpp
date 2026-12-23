@@ -2980,7 +2980,6 @@ int run_discord_self_check(QString& log){
         in.allowed = true;
         in.end = RunEnd::GAME_FAILURE;
         in.now = 1000 * MIN;
-        in.started_from = "part 80 Route 10";
         in.saved_at = "C11_02 step 95";
         RestartDecision d = rules.decide(in);
         check(d.restart && d.at == in.now + RESTART_WAIT_MS && d.why == "restart 1 of 3 in an hour",
@@ -3007,10 +3006,11 @@ int run_discord_self_check(QString& log){
         check(same.decide(in).restart, "the first stop from a save: again");
         in.now += 5 * MIN;
         in.saved_at.clear();
-        in.started_from = "C11_02 step 95";
         d = same.decide(in);
         check(!d.restart && d.why.find("does not get past") != std::string::npos,
             "the restart stopped again before a save: not again from that save");
+        in.now += 5 * MIN;
+        check(same.decide(in).restart, "a run that a person started from there: again");
         in.now += 5 * MIN;
         in.saved_at = "C11_03 step 4";
         check(same.decide(in).restart, "a run that saved further: again");

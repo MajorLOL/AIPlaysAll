@@ -20,12 +20,13 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
      About (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Testers.cpp). Add the
      entry in the same PR that takes the code. -->
 
-- **dayfine**: the bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, and the RNG target search
+- **dayfine**: the bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStory of Legends: Z-A
 
   From [dayfine/Arduino-Source](https://github.com/dayfine/Arduino-Source), a fork of Pokémon Automation, with ideas from [GamePilot](https://github.com/dayfine/GamePilot). MIT (`dayfine-MIT-License.txt`).
   - The mGBA bridge and controller: the folder [mGBA](mGBA/README.md), `Controllers/MgbaLink`, `NintendoSwitch/Controllers/MgbaLink`, `VideoSource_MgbaLink` (branches `agents` and `lab/mgba-frlg`).
   - The screen readers in `PokemonFRLG/Inference` and `Overworld` (branch `frlg/mail-glitch-activation`): PcScreenReader, ItemListReader, MoneyBoxReader, NamingScreenDetector, OptionMenuReader, PartyMemberMenuReader, SaveCardReader, SummaryMovesReader, TeachScreenReader, TeachTextReader, BattleFlashWatcher, BattleHpBarReader, BattleScreenDetector, BattleTextBoxDetector and PokemonCenterFloorReader. They are tested on pictures from [dayfine/CommandLineTests](https://github.com/dayfine/CommandLineTests).
   - RngTargetSearch, RngPlan and RngPlanTracker in `PokemonFRLG/Programs/RngManipulation`.
+  - The AutoStory of Legends: Z-A ([pull request #644](https://github.com/dayfine/Arduino-Source/pull/644) of the fork, branch `plza/lean`, commit `f398f80c`): `PokemonLZA/Programs/AutoStory` with its 27 checkpoints, the readers it uses in `PokemonLZA/Inference`, `Pokemon/AutoStory` (the engine), `CommonTools/ScreenEvents`, `CommonTools/ScreenMachine` and the reader and typing of the Switch's keyboard (`NintendoSwitch_SystemKeyboard*`). Later fixes from [GamePilot](https://github.com/dayfine/GamePilot), where the same story is played on. Its frames are in dayfine's CommandLineTests too (branch `plza/autostory`).
 
 - **RidoKilos**: the Slot Machine Farmer for LeafGreen
 

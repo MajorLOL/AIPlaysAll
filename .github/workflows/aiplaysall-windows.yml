@@ -1534,6 +1534,37 @@ jobs:
             Write-Host "Added $to ($((Get-ChildItem $to -File).Count) files)"
           }
 
+      #  The same for the AutoStory of Legends: Z-A, which comes from dayfine's
+      #  fork too. Its frames are on another branch of the same repository.
+      - name: Checkout dayfine's Legends Z-A test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'ee10083592f059cd9660af58da9b1ab65a624679'  # plza/autostory on 20 November 2026
+          path: 'dayfine-CommandLineTests-LZA'
+          sparse-checkout: |
+            NintendoSwitch/SystemKeyboardDetector
+            PokemonLZA/AutoStoryConfirmChoices
+            PokemonLZA/AutoStoryDetectors
+            PokemonLZA/AutoStoryDialogChoices
+            PokemonLZA/AutoStoryNewGame
+            PokemonLZA/AutoStoryScreenEvents
+            PokemonLZA/AutoStoryStarts
+            PokemonLZA/PartyBarDetector
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's Legends Z-A test pictures
+        shell: pwsh
+        run: |
+          foreach ($game in "NintendoSwitch", "PokemonLZA") {
+            foreach ($dir in Get-ChildItem "dayfine-CommandLineTests-LZA/$game" -Directory) {
+              $to = "CommandLineTests/$game/$($dir.Name)"
+              if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+              Move-Item $dir.FullName $to
+              Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
+            }
+          }
+
       - name: Pokemon Automation's tests
         id: pokemon_tests
         continue-on-error: true

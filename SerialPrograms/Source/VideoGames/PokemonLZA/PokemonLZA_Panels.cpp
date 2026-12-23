@@ -56,6 +56,7 @@
 #include "Programs/TestPrograms/PokemonLZA_MoveBoxArrow.h"
 #include "Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.h"
 #include "InferenceTraining/PokemonLZA_GenerateLocationNameOCR.h"
+#include "Programs/AutoStory/PokemonLZA_AutoStory.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -79,6 +80,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::LEGENDS_ZA));
+
+    //  AIPlaysAll: the story, from dayfine's fork.
+    ret.emplace_back("---- Story ----");
+    ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
 
     ret.emplace_back("---- General ----");
     ret.emplace_back(make_SingleSwitchProgram<ClothingBuyer>());

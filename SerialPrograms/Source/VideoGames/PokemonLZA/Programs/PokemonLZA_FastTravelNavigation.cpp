@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
@@ -110,6 +111,15 @@ bool navigate_to_destination_page_in_fast_travel_menu_routine(
         if (target_destination.index >= top_location.index && target_destination.index <= bottom_location.index){
             console.log_debug("Stopping at destination page between " + top_location.slug + " and " + bottom_location.slug);
             return true;
+        }
+        //  AIPlaysAll: early in the game the list is shorter than a page, so
+        //  its last row is empty.
+        if (bottom_location.slug.empty()){
+            const std::vector<LocationItem> page = read_current_page_location_items(console, language);
+            if (std::any_of(page.begin(), page.end(), [&](const LocationItem& item){ return item.slug == target_destination.slug; })){
+                console.log_debug("Stopping at a page that is not full, with " + target_destination.slug);
+                return true;
+            }
         }
         bool navigate_down = should_navigate_down(top_location, target_destination);
         if (navigate_down){

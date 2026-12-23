@@ -58,9 +58,7 @@ struct RestartInput{
     std::string not_allowed;        //  ... and if not, why (empty: the option is off)
     RunEnd end = RunEnd::STOPPED;
     int64_t now = 0;                //  ms since 1970
-    //  Where the run that stopped began, and its last save in that run
-    //  (empty: none since the start).
-    std::string started_from;
+    //  The last save of the run that stopped (empty: none since its start).
     std::string saved_at;
 };
 struct RestartDecision{
@@ -79,8 +77,8 @@ public:
     void forget_last();
 private:
     std::vector<int64_t> m_restarts;
-    //  The save the last restart started from, until a run gets further.
-    std::string m_restarted_from;
+    //  The last run was begun by a restart: it must save before the next one.
+    bool m_restarted = false;
 };
 
 
