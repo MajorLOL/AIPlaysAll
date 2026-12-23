@@ -1099,6 +1099,7 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
         const int in_bag = have != nullptr ? *have : -1;
         const int count = mart_count(*money, price, quantity, in_bag);
         int bought = 0;
+        rt.money_seen = (long long)*money;
         if (count == 0){
             console.log(
                 "Money: " + std::to_string(*money) + ". " + what + " costs " + std::to_string(price) +
@@ -1119,6 +1120,7 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
             purchase(presses);
             const std::optional<size_t> after = read_money();
             bought = after.has_value() ? mart_bought(*money, *after, price, count) : -1;
+            rt.money_seen = bought >= 0 ? (long long)*after : (long long)*money - (long long)count * price;
             if (bought == count){
                 console.log(
                     "Bought " + std::to_string(bought) + " of " + what + ": the money went from " +
@@ -4925,6 +4927,10 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
         if (battle){
             wins++;
             rt.trip_wins++;
+            if (rt.money_seen >= 0){
+                rt.money_seen += prize;
+            }
+            rt.daycare_poor = false;
             dry = 0;
             console.log(
                 label + ": battle " + std::to_string(wins) + " of " + std::to_string(wanted) + " won (round " +
@@ -5419,6 +5425,8 @@ void story_daycare_take(StoryRuntime& rt, const std::string& label){
     daycare_close(rt, label + ": the end of the woman's talk");
     const int count = story_party_count(rt);
     if (count != rt.dc_party + 2){
+        //  The next try earns the money first (story_daycare_out()).
+        rt.daycare_poor = true;
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "story_daycare_take(): The party has " + std::to_string(count) + " Pokemon, not " +
@@ -5427,6 +5435,9 @@ void story_daycare_take(StoryRuntime& rt, const std::string& label){
             "they gained, each), or an egg is waiting for the man?: " + label,
             console
         );
+    }
+    if (rt.money_seen >= 0){
+        rt.money_seen = std::max<long long>(0, rt.money_seen - rt.dc_fee);
     }
     std::string a;
     std::string b;

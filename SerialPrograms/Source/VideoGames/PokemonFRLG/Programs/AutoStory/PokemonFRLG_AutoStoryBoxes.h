@@ -1267,6 +1267,82 @@ inline std::string friend_targets_text(const std::vector<LevelTarget>& targets){
 }
 
 
+//  ---- The Day Care: room in the party, and what it costs (experimental) ------
+//
+//  The two parents take the party's fifth and sixth place, and the woman of
+//  Four Island is given those two. CHARMANDER's team is four: both are free.
+//  BULBASAUR's has ZAPDOS in the fifth, which is only carried along, for FLY:
+//  the trip (Vermilion's PC, the ferry, Four Island, back to that PC) never
+//  flies, so it waits in the PC for as long as the trip takes, in the cell the
+//  parent came out of. (20 to 23 December 2026: every one of the Day Care's
+//  segments stopped at the PC with "party slot 5 is ZAPDOS, one of the team":
+//  23 minutes in each run, and never an egg.) SQUIRTLE's has LAPRAS in the
+//  fifth, which the trip needs for SURF: no room.
+struct DaycareRoom{
+    bool fits = false;
+    int waits = 0;      //  The party slot of the member that waits in the PC (0: nobody does).
+    int stays = 0;      //  Without room: the party slot of the member that is in the way.
+};
+//  "fights": the team in party slot order, false for one that is only carried
+//  along.
+inline DaycareRoom daycare_room(const std::vector<bool>& fights){
+    DaycareRoom room;
+    for (int slot = 5; slot <= 6 && slot <= (int)fights.size(); slot++){
+        if (fights[(size_t)slot - 1] || room.waits != 0){
+            room.stays = slot;
+            return room;
+        }
+        room.waits = slot;
+    }
+    room.fits = true;
+    return room;
+}
+
+//  Raising one costs 100, and 100 more for each level it gained; it gets one
+//  experience point for each step of the player (daycare.c). Two parents of
+//  one trainer have an egg in one of five tries, a try each 256 steps: nine of
+//  ten eggs are there after ten rounds of the wait.
+const int DAYCARE_EGG_STEPS = 2700;
+
+//  The level after that many points, as high as it can be (how far it was in
+//  its level is not known; a level that is not known: a low one, which gains
+//  the most). CLEFAIRY's, JIGGLYPUFF's and TOGEPI's lines are of the fast
+//  group, the other parents of the medium fast one.
+inline int daycare_level_after(int level, int steps, bool fast){
+    auto points = [fast](int at){ return fast ? 4 * at * at * at / 5 : at * at * at; };
+    const int from = level < 1 ? 2 : level;
+    const int total = points(from + 1) - 1 + std::max(0, steps);
+    int now = from;
+    while (now < 100 && points(now + 1) <= total){
+        now++;
+    }
+    return now;
+}
+inline bool daycare_fast_group(const std::string& slug){
+    return slug == "clefairy" || slug == "clefable" || slug == "jigglypuff" || slug == "wigglytuff" || slug == "togetic";
+}
+inline int daycare_fee(const std::string& slug, int level, int steps){
+    const int from = level < 1 ? 2 : level;
+    return 100 + 100 * (daycare_level_after(from, steps, daycare_fast_group(slug)) - from);
+}
+
+//  Without that money the woman keeps both: the game is reset and the trip was
+//  for nothing (some 45 minutes). "money": as a counter showed it last and
+//  what came and went since, -1 when no counter was seen in this run (then the
+//  trip is made). "trip_open": prize money can still be earned first.
+enum class DaycareMoney{
+    ENOUGH,
+    EARN_FIRST,
+    TOO_LITTLE,
+};
+inline DaycareMoney daycare_money(long long money, int fee, bool trip_open){
+    if (money < 0 || money >= fee){
+        return DaycareMoney::ENOUGH;
+    }
+    return trip_open ? DaycareMoney::EARN_FIRST : DaycareMoney::TOO_LITTLE;
+}
+
+
 //  ---- The Elite Four for experience (build 46, experimental) -----------------
 //
 //  A Pokemon that needs a lot of experience (PUPITAR from level 43 to 55 is
