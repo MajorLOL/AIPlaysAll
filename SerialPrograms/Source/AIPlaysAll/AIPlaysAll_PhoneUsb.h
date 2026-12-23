@@ -111,6 +111,8 @@ int start(const Tools& tools, QString& error);
 //  The test (--mobile-test): several swipes and presses in one command, as
 //  they are sent to the phone. What is wrong; empty: nothing.
 QString check_strokes();
+//  The same for how long a touch lasts on this computer.
+QString check_touch_time();
 
 
 }
