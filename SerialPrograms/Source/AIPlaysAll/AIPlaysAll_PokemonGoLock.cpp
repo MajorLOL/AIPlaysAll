@@ -32,6 +32,21 @@ const std::array<Drag, 3> UNLOCK_SWIPES{{
     {896, 1208, 896, 1950},                             //  down
 }};
 
+//  Is the blue lock that has to be dragged in the middle of the picture (the canvas of 1768 x 2208)?
+bool blue_lock(const cv::Mat& img){
+    if (img.cols != Loop::REF_W || img.rows != Loop::REF_H){
+        return false;
+    }
+    int blue = 0;
+    for (int y = 1130; y < 1260; y++){
+        const cv::Vec3b* row = img.ptr<cv::Vec3b>(y);
+        for (int x = 826; x < 942; x++){
+            blue += row[x][0] >= 200 && row[x][0] - row[x][1] >= 70 && row[x][0] - row[x][2] >= 110;
+        }
+    }
+    return blue >= LOCK_BLUE;
+}
+
 }
 
 
@@ -73,7 +88,11 @@ bool is_dimmed(const cv::Mat& img){
     const double b = value_at(below + 1);
     const double diff = b - a;
     const double percentile = gamma >= 0.5 ? b - diff * (1 - gamma) : a + diff * gamma;
-    return percentile < DARK_LIMIT;
+    if (percentile < DARK_LIMIT){
+        return true;
+    }
+    //  (only in C++) In the first seconds the lock has its own white text on the screen, which is just enough to be above that limit.
+    return value_at((std::int64_t)std::floor((double)(total - 1) * 0.98)) < LOCK_DARK && blue_lock(img);
 }
 
 
