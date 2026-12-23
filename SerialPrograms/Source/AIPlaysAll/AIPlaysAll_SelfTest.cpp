@@ -7543,6 +7543,34 @@ int check_leave_out(Logger& logger){
             story_once_open_before(script, kabuto, have) == dojo,
             "only the segments right before the start count, not ones behind a segment of another kind"
         );
+        //  What the end of a run says a new start does. (The run of
+        //  23 December 2026: the last save before LUGIA, eggs and three
+        //  species at places still open; it said "ends here again".)
+        const size_t lugia = index_of("C20_87_LUGIA");
+        const std::string towns = "C20_02_CERULEAN";
+        auto next = [&](size_t save, bool at_start, const std::string& still){
+            return story_next_start(script, save, at_start, have, StoryFossil::DOME, still, towns);
+        };
+        auto says = [](const std::string& text, const char* words){
+            return text.find(words) != std::string::npos;
+        };
+        missing = {"tyrogue", "wynaut"};
+        const std::string eggs = next(lugia, true, "krabby (2), magikarp");
+        check(
+            says(eggs, "it goes back to 4 segments") && says(eggs, "from C20_72_DAYCARE_07_TYROGUE") &&
+            says(eggs, ", and then round the towns once more") && says(eggs, "(krabby (2), magikarp).") &&
+            !says(eggs, "ends here again") && !says(next(lugia, true, ""), "towns"),
+            "the end of a run with eggs open says that a new start goes back to them"
+        );
+        missing.clear();
+        check(
+            says(next(lugia, true, "krabby (2)"), "it goes round the towns once more") &&
+            says(next(lugia, true, ""), "ends here again") &&
+            says(next(story_end, true, "krabby (2)"), "nothing to play") &&
+            says(next(story_end, true, "krabby (2)"), "C20_02_CERULEAN with step 1") &&
+            says(next(story_end, true, ""), "ends here again"),
+            "nothing open for a new start but places of the route, or nothing at all"
+        );
     }
 
     logger.log(

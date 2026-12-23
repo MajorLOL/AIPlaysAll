@@ -5051,6 +5051,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  normally". Say what that means, and what is still missing.
     if (current_segment > last){
         const bool route_end = last + 1 >= script.segment_count;
+        std::string at_places;
+        left_on_route(at_places);
         std::string missing;
         size_t missing_count = 0;
         if (rt.collection != nullptr){
@@ -5066,9 +5068,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? "The program is at the end of the route: the last segment (" +
                     std::string(script.segments[script.segment_count - 1].id) + ") is through, and there is nothing after it to run."
                 : "The program is at the segment it was told to end after (" +
-                    std::string(script.segments[last].id) + "): it is through.") +
-            " Segments that were done in an earlier run are skipped by the save they were done from, so a start from"
-            " this save ends here again" + (route_end ? "." : " (choose a later end segment to go on).") +
+                    std::string(script.segments[last].id) + "): it is through.") + " " +
+            (route_end
+                ? story_next_start(
+                    script, resume_segment, resume_step == 0,
+                    [&](const std::string& slug){
+                        return rt.collection == nullptr ? 99 : rt.collection->caught(slug);     //  No table: none open.
+                    },
+                    rt.fossil, at_places,
+                    collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
+                )
+                : std::string("Segments that were done in an earlier run are skipped by the save they were done from, "
+                    "so a start from this save ends here again (choose a later end segment to go on).")) +
             (missing_count == 0
                 ? std::string(" The POKeDEX table has everything it wants.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
@@ -5092,7 +5103,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? std::string("None of them at a place of the route")
                 : std::to_string(on_the_route) + " of them at a place of the route: " + names) +
             (to_catch > on_the_route
-                ? "; the other " + std::to_string(to_catch - on_the_route) + " are of species the route has no place for."
+                ? "; the other " + std::to_string(to_catch - on_the_route) +
+                    " are not caught at a place (an egg, an evolution, a gift or a trade)."
                 : ".");
         env.log(table_at_the_end, COLOR_BLUE);
     }
