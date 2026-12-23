@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <bit>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -3088,6 +3089,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  goes by them, and a start in the middle of the trip (after an error,
     //  say) would not know of the battles before it.
     const std::string trip_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-Trip.txt";
+    //  When a round of the Elite Four for experience was lost last
+    //  (story_round_lost_hours_left()).
+    const std::string round_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-EliteFour.txt";
+    const auto seconds_now = []{
+        return (int64_t)std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()
+        ).count();
+    };
     if (!new_game){
         std::string text;
         const std::string prefix = std::string(starter_name(starter)) + " ";
@@ -3219,6 +3228,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "The money trip: how many battles it had won at the last save is not known (" + trip_file +
                 "). Only the battles from here on count for what it buys.",
                 COLOR_ORANGE
+            );
+        }
+    }
+    //  The rounds of the Elite Four for experience, when one was lost not long
+    //  ago. (A start at one of them plays it.)
+    if (!new_game && !exp_segment(script.segments[first].id)){
+        std::string text;
+        const int hours = read_text_file(round_file, text)
+            ? story_round_lost_hours_left(text, starter_name(starter), seconds_now())
+            : 0;
+        if (hours > 0){
+            rt.places.leave_out(story_exp_rounds_place());
+            env.log(
+                "A round of the Elite Four for experience was lost in a run before this one: they are left out for " +
+                std::to_string(hours) + " hours more, as the same team would lose again. (To try one now: start at its "
+                "segment, or delete " + round_file + ".)",
+                COLOR_BLUE
             );
         }
     }
@@ -3492,6 +3518,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             string_to_file(caught_file, "\n");
             string_to_file(left_file, "\n");
             string_to_file(trip_file, "\n");
+            string_to_file(round_file, "\n");
             string_to_file(collection_file, story_collection_to_text(starter_name(starter), {}));
         }catch (...){
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
@@ -4192,8 +4219,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     if (!heavy.empty()){
                         rt.heavy_training = true;
                         env.log(
-                            "The route is through, and a round of the Elite Four for experience was lost in this run. "
-                            "What was left to those rounds is trained at Victory Road now, hours for each: " +
+                            "The route is through, and the rounds of the Elite Four for experience are left out (one was "
+                            "lost). What was left to them is trained at Victory Road now, hours for each: " +
                             AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
                             script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
                             "saved at every nurse.",
@@ -4569,6 +4596,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             );
                         }
                         if (saved){
+                            try{
+                                string_to_file(round_file, story_round_lost_text(starter_name(starter), seconds_now()));
+                            }catch (...){
+                                env.log("Could not write " + round_file + ".", COLOR_ORANGE);
+                            }
                             current_step = give_up;
                             resume_segment = current_segment;
                             resume_step = give_up;

@@ -8249,6 +8249,24 @@ int check_boxes(Logger& logger){
             story_exp_place("tyranitar") != story_level_place("tyranitar"),
             "the targets as one line for the log, and the places of the rounds for the failures of a run"
         );
+        {
+            const int64_t lost = 1798000000;
+            const std::string text = story_round_lost_text("BULBASAUR", lost);
+            const auto left = [&](int64_t now){
+                return story_round_lost_hours_left(text, "BULBASAUR", now);
+            };
+            check(
+                text == "BULBASAUR 1798000000\n" && left(lost) == 72 && left(lost + 3599) == 72 && left(lost + 3600) == 71 &&
+                left(lost + 72 * 3600 - 1) == 1 && left(lost + 72 * 3600) == 0 && left(lost + 1000 * 3600) == 0,
+                "a lost round of the Elite Four keeps the rounds out for three days"
+            );
+            check(
+                left(lost - 1) == 0 && story_round_lost_hours_left(text, "SQUIRTLE", lost) == 0 &&
+                story_round_lost_hours_left("\n", "BULBASAUR", lost) == 0 && story_round_lost_hours_left("", "BULBASAUR", lost) == 0 &&
+                story_round_lost_hours_left("BULBASAUR x", "BULBASAUR", lost) == 0,
+                "not when the clock was set back, for another playthrough, or without a round in the file"
+            );
+        }
         //  (23 December 2026) A round was lost: what was left to the rounds is trained at Victory Road
         //  at the end of the run, in the last block of the segments by level.
         {
