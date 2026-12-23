@@ -815,6 +815,13 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/ControllerInput/ControllerInput.h`
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.cpp`, `NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchInputState.h`
+
+## No graphics device for a window that does not need one (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (no hidden `QQuickWidget` in the main window any more)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`, `VideoFrameConversion.cpp` (the colors that matched are kept for the next start)
+
 ## Pokémon Automation's Qt-free video frames and fixed video descriptors (21 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager.h` (moved from `Backends/` by #2049; this fork's `VideoFrameConverter` makes the pictures)

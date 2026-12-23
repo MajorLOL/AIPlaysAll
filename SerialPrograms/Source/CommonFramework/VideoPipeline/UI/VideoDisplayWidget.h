@@ -9,6 +9,9 @@
  *  But rather, this class receives the content widget from
  *  VideoSession.current_source()->make_display_QtWidget().
  * 
+ *  AIPlaysAll: that widget is made when this one is first shown. It draws with the
+ *  graphics card, and a hidden one in a window made Qt draw the whole window that way.
+ *
  *  VideoDisplayWidget is responsible for handling aspect ratio and passing key events
  *  around. It also uses VideoDisplayWindow to pop up the stream view into a standalone
  *  QMainWindow.
@@ -102,9 +105,14 @@ protected:
 
     virtual void paintEvent(QPaintEvent*) override;
     virtual void resizeEvent(QResizeEvent* event) override;
+    virtual void showEvent(QShowEvent* event) override;
 
 private:
     void clear_video_source();
+
+    //  AIPlaysAll: makes the widget that shows the video, when there is a source,
+    //  this widget is on the screen and it is not there yet.
+    void make_video();
 
 private:
     friend class VideoSourceFPS;
@@ -114,6 +122,10 @@ private:
     const size_t m_id;
     VideoSession& m_video_session;
     VideoOverlaySession& m_overlay_session;
+
+    //  AIPlaysAll: the source to show, from post_startup() to pre_shutdown(). Only
+    //  used on the GUI thread, as those two are.
+    VideoSource* m_source = nullptr;
 
     QWidget* m_video = nullptr;
     VideoOverlayWidget* m_overlay = nullptr;
