@@ -37,8 +37,8 @@ constexpr uint64_t MAX_TEST_IMAGE_RGB32_BYTES = 3840ull * 2160ull * 4;
 //  sessions are loaded once per process and shared by all tests, but the estimates
 //  attribute the full cost to each test so the parallel test runner's memory budget
 //  stays safe. Single-line reads only use the recognition model; multi-line reads
-//  additionally load the ~84 MB detection model (PaddleOCRDetection/det.onnx) plus its
-//  activations.
+//  additionally load the detection model plus its activations (in AIPlaysAll the 2 MB
+//  model in the program, else the ~84 MB PaddleOCRDetection/det.onnx).
 constexpr uint64_t PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE = 32ull * 1024 * 1024;
 constexpr uint64_t PADDLE_OCR_MULTILINE_MEMORY_ESTIMATE = 256ull * 1024 * 1024;
 
