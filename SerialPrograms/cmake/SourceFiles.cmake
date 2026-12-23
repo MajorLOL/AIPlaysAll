@@ -1936,6 +1936,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.cpp
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
     Source/AIPlaysAll/AIPlaysAll_WindowPicture.cpp

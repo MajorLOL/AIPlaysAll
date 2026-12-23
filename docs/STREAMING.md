@@ -148,6 +148,27 @@ The **Discord logo** in the top bar, beside Twitch, opens a panel with three tab
 - **Status**: what you play, shown under your name in Discord (Rich Presence): the program by its own name, how it goes and the stream, with a button to Twitch while you are live. A story program shows its chapter, step, badges and resets; a stopped one keeps showing where it stopped. With two installations at once, one status shows both programs. Off until you switch it on; it needs the Discord app on the same computer. Tried with a real Discord on 11 December 2026.
 - **Debug**: what was sent, and what Discord answered.
 
+### On your phone, or at another address
+
+Experimental (since 23 December 2026): tried with a made-up server, not with a phone yet. The table in the tab Channels takes other addresses than Discord's too, with the same tags. You need no Discord for it.
+
+- **Your phone, with [ntfy](https://ntfy.sh)**: a free app for Android and iPhone that shows the messages of a *topic*, with their picture. Press **Messages on my phone**: it adds a row with a topic that nobody can guess, and shows what to type in the app. Then press **Send a test message**. There is no account and no password: whoever knows the name of the topic can read along, so keep it to yourself (the reports of AIPlaysAll leave it out). ntfy.sh takes 250 messages a day, and keeps a message for 12 hours and a picture for 3. A row with *Ping* rings louder for the messages that would ping you in Discord.
+- **An ntfy server of your own**: `ntfy://server/topic`, the form that the app itself uses for its links (`ntfy://server/topic?secure=false` for a server without https).
+- **Any other address**, such as a webhook of Home Assistant or n8n, or a program of your own: it gets each message as a POST with JSON, without the picture. `message` has the lines of the message, `text` has the title and those lines together, and `fields` has them one by one.
+
+```json
+{
+  "title": "Program finished",
+  "message": "Program: Pokémon FRLG: AutoStory\nRan for: 1:32:05",
+  "text": "Program finished\nProgram: Pokémon FRLG: AutoStory\nRan for: 1:32:05",
+  "fields": [
+    {"name": "Program:", "value": "Pokémon FRLG: AutoStory"},
+    {"name": "Ran for:", "value": "1:32:05"}
+  ],
+  "ping": false
+}
+```
+
 ### The tags
 
 | Tag | What the channel gets |

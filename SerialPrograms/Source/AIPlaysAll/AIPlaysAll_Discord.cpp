@@ -64,6 +64,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -85,6 +86,7 @@ namespace{
 const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
 const char* const GITHUB_URL = "https://github.com/MajorLOL/AIPlaysAll";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
+const char* const NTFY_URL = "https://ntfy.sh";
 
 //  Discord takes 5 changes of the status in 20 seconds: one each 15
 //  seconds at most, and only when something changed.
@@ -1971,7 +1973,7 @@ void start(){
 
 //  ---------------------------------------------------------------------
 //  The test of the webhooks: each one gets a message, and says what Discord
-//  answered.
+//  (or ntfy, or another address: AIPlaysAll_OtherWebhooks.h) answered.
 //  ---------------------------------------------------------------------
 
 namespace{
@@ -2069,7 +2071,11 @@ public:
                 m_failed = true;
                 continue;
             }
-            QUrl target(QString::fromStdString(address).trimmed());
+            QUrl target = OtherWebhooks::address_of(address);
+            if (OtherWebhooks::kind_of(target) != OtherWebhooks::Kind::DISCORD){
+                test_other(target, name, (std::string)url->tags_text);
+                continue;
+            }
             if (!target.isValid() || target.scheme() != "https" || !target.path().contains("/webhooks/")){
                 note(name + ": this is not the address of a webhook (https://discord.com/api/webhooks/...).", true);
                 m_failed = true;
@@ -2127,6 +2133,45 @@ public:
     }
 
 private:
+    //  A phone, or an address of the user's own.
+    void test_other(const QUrl& target, const std::string& name, const std::string& tags){
+        const OtherWebhooks::Kind kind = OtherWebhooks::kind_of(target);
+        const bool phone = kind == OtherWebhooks::Kind::NTFY;
+        if (phone && OtherWebhooks::topic_of(target).isEmpty()){
+            note(name + ": there is no topic in this address (https://ntfy.sh/the-name-of-your-topic).", true);
+            m_failed = true;
+            return;
+        }
+        JsonArray embeds;
+        embeds.push_back(make_embed(
+            "Test from AIPlaysAll", COLOR_TEST,
+            {
+                {"Message:", phone ? "This phone gets AIPlaysAll's messages with these tags." : "This address gets AIPlaysAll's messages with these tags."},
+                {"Tags:", tags.empty() ? std::string("none") : tags},
+            }
+        ));
+        JsonObject json;
+        json["embeds"] = std::move(embeds);
+        const OtherWebhooks::Message message = OtherWebhooks::make_messages(target, JsonValue(std::move(json)), "").front();
+        QNetworkReply* reply = m_network->post(message.request, message.body);
+        m_waiting++;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, name, kind, phone]{
+            reply->deleteLater();
+            const std::string why = OtherWebhooks::refusal(kind, *reply);
+            if (!why.empty()){
+                note(name + ": the message was not taken: " + why + ".", true);
+                m_failed = true;
+            }else if (phone){
+                note(name + ": ntfy took the message. Nothing on your phone? Then the topic in the app has another name.");
+            }else{
+                note(name + ": the address took the message.");
+            }
+            if (--m_waiting == 0){
+                finish(!m_failed);
+            }
+        });
+    }
+
     void finish(bool ok){
         std::string same_channel;
         for (const std::string& rows : rows_with_one_channel(m_answered)){
@@ -2209,6 +2254,36 @@ size_t webhook_count(){
     return count;
 }
 
+//  The topic of the first phone in the table; empty: there is none.
+QString phone_topic(){
+    for (const auto& url : GlobalSettings::instance().DISCORD->webhooks.urls.copy_snapshot()){
+        const QString topic = OtherWebhooks::topic_of(OtherWebhooks::address_of(url->url));
+        if (!topic.isEmpty()){
+            return topic;
+        }
+    }
+    return QString();
+}
+//  Is every address in the table one of Discord?
+bool only_discord(){
+    for (const auto& url : GlobalSettings::instance().DISCORD->webhooks.urls.copy_snapshot()){
+        if (url->enabled && OtherWebhooks::kind_of(OtherWebhooks::address_of(url->url)) != OtherWebhooks::Kind::DISCORD){
+            return false;
+        }
+    }
+    return true;
+}
+void add_phone(){
+    Integration::DiscordWebhookSettingsOption& webhooks = GlobalSettings::instance().DISCORD->webhooks;
+    std::unique_ptr<Integration::DiscordWebhookUrl> row(new Integration::DiscordWebhookUrl(webhooks.urls));
+    row->label.set("My phone (ntfy)");
+    row->url.set("https://ntfy.sh/" + OtherWebhooks::new_topic().toStdString());
+    webhooks.urls.append_row(std::move(row));
+    webhooks.set_enabled(true);
+    save_shared_webhooks();
+    PERSISTENT_SETTINGS().write();
+}
+
 QWidget* channels_page(QWidget* parent){
     QVBoxLayout* layout = nullptr;
     QWidget* page = nullptr;
@@ -2249,6 +2324,26 @@ QWidget* channels_page(QWidget* parent){
     ));
     QLabel* help = label(page, "ppAssistantLink", QString(), true);
     layout->addWidget(help);
+
+    section(page, layout, "On your phone, without Discord");
+    layout->addWidget(label(page, "ppCardText",
+        "ntfy is a free app that shows the same messages on your phone, with their picture. You need no account. "
+        "Whoever knows the name of your topic can read along, so this button makes one that nobody can guess."
+    ));
+    QHBoxLayout* phone_row = new QHBoxLayout();
+    QPushButton* phone = button(page, "ppSecondary", "Messages on my phone");
+    phone_row->addWidget(phone);
+    phone_row->addStretch(1);
+    layout->addLayout(phone_row);
+    QLabel* phone_steps = label(page, "ppCardText", QString());
+    phone_steps->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(phone_steps);
+    QLabel* phone_help = label(page, "ppAssistantLink", QString(), true);
+    layout->addWidget(phone_help);
+    layout->addWidget(label(page, "ppCardText",
+        "The table below takes other addresses too. A topic on an ntfy server of your own: ntfy://server/topic. "
+        "Any other address (Home Assistant, n8n, a program of your own) gets the message as JSON, without the picture."
+    ));
 
     section(page, layout, "Tags: which messages go to which channel");
     layout->addWidget(label(page, "ppCardText",
@@ -2311,9 +2406,11 @@ QWidget* channels_page(QWidget* parent){
                 test_ptr->setEnabled(true);
             }
             if (verdict_ptr){
-                QString text = ok
-                    ? tr_ui("Discord took the message on every webhook: look in your channels.")
-                    : tr_ui("Not every webhook took it: the tab Debug says which, and why.");
+                QString text = !ok
+                    ? tr_ui("Not every webhook took it: the tab Debug says which, and why.")
+                    : only_discord()
+                        ? tr_ui("Discord took the message on every webhook: look in your channels.")
+                        : tr_ui("Every address took the message: look in your channels and on your phone.");
                 if (!same_channel.empty()){
                     text += "\n" + tr_ui("These rows post in the same channel: %1. Not meant? Copy the webhook URL of the right channel again.")
                         .arg(QString::fromStdString(same_channel));
@@ -2335,7 +2432,16 @@ QWidget* channels_page(QWidget* parent){
         }
     });
 
-    const auto refresh = [state, help, no_updates]{
+    const auto refresh = [state, help, no_updates, phone, phone_steps, phone_help]{
+        const QString topic = phone_topic();
+        phone->setVisible(topic.isEmpty());
+        phone_steps->setVisible(!topic.isEmpty());
+        phone_steps->setText(topic.isEmpty() ? QString() : tr_ui(
+            "1. Install the app ntfy on your phone (Google Play, the App Store or F-Droid).\n"
+            "2. Press + in the app and type the name of your topic: %1\n"
+            "3. Here: Send a test message."
+        ).arg(topic));
+        phone_help->setText(link(NTFY_URL, tr_ui("About ntfy")));
         const size_t count = webhook_count();
         state->setText(count == 0
             ? tr_ui("No channel set up yet")
@@ -2348,6 +2454,12 @@ QWidget* channels_page(QWidget* parent){
         no_updates->setVisible(missing);
     };
     refresh();
+    QObject::connect(phone, &QPushButton::clicked, page, [refresh](bool){
+        if (phone_topic().isEmpty()){
+            add_phone();
+        }
+        refresh();
+    });
     QTimer* timer = new QTimer(page);
     timer->setInterval(1000);
     QObject::connect(timer, &QTimer::timeout, page, refresh);

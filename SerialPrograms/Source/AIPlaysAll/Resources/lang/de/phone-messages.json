@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: messages on a phone (ntfy) and at other addresses, in the Discord panel",
+ "On your phone, without Discord": "Auf deinem Handy, ohne Discord",
+ "ntfy is a free app that shows the same messages on your phone, with their picture. You need no account. Whoever knows the name of your topic can read along, so this button makes one that nobody can guess.": "ntfy ist eine kostenlose App, die dieselben Nachrichten auf deinem Handy zeigt, mit ihrem Bild. Du brauchst kein Konto. Wer den Namen deines Themas kennt, kann mitlesen. Deshalb macht dieser Knopf einen Namen, den niemand erraten kann.",
+ "Messages on my phone": "Nachrichten auf meinem Handy",
+ "1. Install the app ntfy on your phone (Google Play, the App Store or F-Droid).\n2. Press + in the app and type the name of your topic: %1\n3. Here: Send a test message.": "1. Installiere die App ntfy auf deinem Handy (Google Play, App Store oder F-Droid).\n2. Tippe in der App auf + und gib den Namen deines Themas ein: %1\n3. Hier: Testnachricht senden.",
+ "About ntfy": "Über ntfy",
+ "The table below takes other addresses too. A topic on an ntfy server of your own: ntfy://server/topic. Any other address (Home Assistant, n8n, a program of your own) gets the message as JSON, without the picture.": "Die Tabelle unten nimmt auch andere Adressen an. Ein Thema auf einem eigenen ntfy-Server: ntfy://server/topic. Jede andere Adresse (Home Assistant, n8n, ein eigenes Programm) bekommt die Nachricht als JSON, ohne das Bild.",
+ "Every address took the message: look in your channels and on your phone.": "Jede Adresse hat die Nachricht angenommen: schau in deine Kanäle und auf dein Handy."
+}
