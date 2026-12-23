@@ -232,11 +232,12 @@ private:
 
 //  Lays "layer" (premultiplied ARGB, or any format of QImage) over an NV12
 //  picture with its top left corner at "left", "top" (made even), BT.709
-//  limited range. What falls outside the picture is left out.
+//  limited range. What falls outside the picture is left out. "fast": with AVX2,
+//  where the processor has it (the same numbers; the test compares both).
 void blend_nv12(
     const QImage& layer, int left, int top,
     uint8_t* luma, int luma_stride, uint8_t* chroma, int chroma_stride,
-    int width, int height
+    int width, int height, bool fast = true
 );
 //  Fills "area" (made even) of an NV12 picture with "color".
 void fill_nv12(

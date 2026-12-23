@@ -795,6 +795,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
 
+## The stream's picture made with own code (23 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp`, `AIPlaysAll_StreamPixels.h`, `AIPlaysAll_StreamPixels_x64_AVX2.cpp`, `AIPlaysAll_StreamPixels_x64_AVX2.h`
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Co-op after Pokémon Automation's gamepad mapping (21 December 2026)
 
 - M `SerialPrograms/Source/ControllerInput/ControllerInput.h`
