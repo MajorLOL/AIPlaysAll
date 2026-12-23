@@ -248,10 +248,24 @@ QString PhoneBot::count(const QString& key){
 }
 
 void PhoneBot::gifts_round(){
-    counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{
-        Gifts::gifts_round(*this);
-        return true;
-    }, [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+    Gifts::rounds([&]{
+        return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this); },
+            [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+    }, [&]{
+        if (!setting("bag_clean", true)){               //  (the option 'Clean up a full bag' is off)
+            return 0;
+        }
+        log("gifts: cleaning up the bag first, then the rest of the gifts");
+        try{
+            return clean_bag();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+            bag_to_map();
+            return 0;
+        }
+    });
 }
 bool PhoneBot::quests_due(const cv::Mat& img){
     return Quests::quests_due(*this, m_quests, img);

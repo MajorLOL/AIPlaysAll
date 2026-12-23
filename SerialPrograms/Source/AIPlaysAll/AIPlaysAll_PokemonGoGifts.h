@@ -18,7 +18,8 @@
  *    opened anyway is closed: is_friendship_screen()), look at the colour of the gift icon above it (pink: a gift can be sent, grey: not today),
  *    choose the first gift of the list and press SEND, with a look at every step whether the screen did what it should;
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
- *    wanted once and go back to the map.
+ *    wanted once and go back to the map;
+ *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.
  *
  *  Like the rest it knows nothing of the phone: it is given a Host, which adds to that of the map what the gifts need (a touch that lasts, the file of
  *  the memory of the day, the day and the package of the game).  run_gifts_checks() holds all of it, in every build, to
@@ -37,6 +38,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_PokemonGoGifts_H
 #define PokemonAutomation_AIPlaysAll_PokemonGoGifts_H
 
+#include <functional>
 #include <optional>
 #include <vector>
 #include <opencv2/core.hpp>
@@ -73,6 +75,7 @@ inline constexpr int GIFT_LOOKS = 2;                    //  after a touch on a g
 inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most
+inline constexpr int CLEANED_ROUNDS = 2;                //  this many times at the most: the bag got full, so it is cleaned up and another round follows
 inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...
 inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far below it (the hearts)
 inline constexpr int FRIENDSHIP_ROW_GAP = 200;          //  a scroll of the profile starts this far from that row
@@ -170,8 +173,12 @@ int profile_swipe_y(const Nav::Lines& lines, int y);
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.
 void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
-//  The whole round: map, avatar, FRIENDS, the list from top to bottom, and back to the map.
-void gifts_round(Host& host);
+//  The whole round: map, avatar, FRIENDS, the list from top to bottom, and back to the map.  Returns whether the bag got full (gifts are left then).
+bool gifts_round(Host& host);
+//  A round, and when the bag got full in it (`round` returns true): the clean-up, and another round for the gifts that are left.  Not when nothing could go
+//  (`clean_bag` returns how many items went).  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the daily run has one round for each
+//  app: in 10 rounds of the logs the rest of the gifts waited for another day.)
+void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag);
 
 //  Plays the stories of tests/fixtures/gifts_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.
 //  Returns how many stories went another way.

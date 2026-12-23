@@ -191,9 +191,10 @@ POINTS = [
         "when": "Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* "
                 "or *Send gifts* is on.",
         "does": "Goes through the friend list: opens the gifts that friends sent and sends one to friends who "
-                "have none from you yet (an arrow by the name). It stops opening at the daily limit and when "
-                "the bag is full. What was opened and sent today is remembered, so a new start does not visit "
-                "the same friends again.",
+                "have none from you yet (an arrow by the name). It stops opening at the daily limit. When the "
+                "bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest "
+                "of the gifts are opened in another round, at most twice. What was opened and sent today is "
+                "remembered, so a new start does not visit the same friends again.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",

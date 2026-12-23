@@ -244,6 +244,18 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
+//  rounds(): R for every round, C for every clean-up.  `full`: what each round says of the bag; `gone`: how many items each clean-up throws away.
+QString played_rounds(const std::vector<bool>& full, const std::vector<int>& gone){
+    QString played;
+    size_t round = 0;
+    size_t cleaned = 0;
+    rounds(
+        [&]{ played += 'R'; return round < full.size() && full[round++]; },
+        [&]{ played += 'C'; return cleaned < gone.size() ? gone[cleaned++] : 0; }
+    );
+    return played;
+}
+
 }
 
 
@@ -273,6 +285,16 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
         report << "FAILED: the file of the gifts has no stories";
         return failed + 1;
     }
+    const auto check_rounds = [&](const char* what, const QString& played, const char* wanted){
+        if (played != wanted){
+            report << QString("FAILED: gifts, %1: %2 and not %3 (R: a round, C: a clean-up of the bag)").arg(what, played, wanted);
+            failed++;
+        }
+    };
+    check_rounds("room in the bag", played_rounds({false}, {}), "R");
+    check_rounds("the bag got full", played_rounds({true, false}, {52}), "RCR");
+    check_rounds("the bag got full in every round", played_rounds({true, true, true, true}, {52, 60, 50}), "RCRCR");
+    check_rounds("a full bag and nothing that may go", played_rounds({true}, {0}), "RC");
     report << QString("gifts: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
     return failed;
 }

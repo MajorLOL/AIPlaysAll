@@ -660,12 +660,12 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     back_to_list(host);
 }
 
-void gifts_round(Host& host){
+bool gifts_round(Host& host){
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
     const bool want_send = host.wanted("gifts_send") && !state.send_blocked;
     if (!(want_open || want_send)){
-        return;
+        return false;
     }
     host.log("gifts: checking friend list");
     host.tap(AVATAR.x, AVATAR.y);
@@ -696,7 +696,7 @@ void gifts_round(Host& host){
             host.back();
             host.sleep(2);
         }
-        return;
+        return false;
     }
     std::set<QString> seen;
     int idle_scrolls = 0;
@@ -754,6 +754,11 @@ void gifts_round(Host& host){
             break;
         }
     }
+    return state.bag_full_round;
+}
+
+void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag){
+    for (int cleaned = 0; round() && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){}
 }
 
 
