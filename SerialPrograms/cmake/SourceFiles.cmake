@@ -1666,6 +1666,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Rollback.h
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.cpp
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.h
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels.h
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h

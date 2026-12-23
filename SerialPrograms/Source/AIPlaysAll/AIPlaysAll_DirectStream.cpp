@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -45,6 +46,7 @@
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_DirectStreamScene.h"
+#include "AIPlaysAll_StreamPixels.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_Usage.h"
 
@@ -617,31 +619,6 @@ private:
         fit(width, height, area_w, area_h, x, y, w, h);
         x += area_x;
         y += area_y;
-        //  Fast bilinear when the picture gets smaller (the card's 1080p to
-        //  the stream's 720p: about half the time of bilinear, 13 December
-        //  2026, the PC was full while streaming); bilinear when it grows
-        //  (the phone's 720 wide), where fast bilinear is rough.
-        const int flags = w <= width && h <= height ? SWS_FAST_BILINEAR : SWS_BILINEAR;
-        m_context = ff.sws_getCachedContext(
-            m_context, width, height, format, w, h, AV_PIX_FMT_NV12,
-            flags, nullptr, nullptr, nullptr
-        );
-        if (m_context == nullptr){
-            problem = "the pictures could not be scaled.";
-            return false;
-        }
-        const bool rgb = is_rgb(format);
-        const int key = (int)format * 4 + (rgb || full_range ? 1 : 0);
-        if (key != m_details){
-            m_details = key;
-            //  To BT.709, limited range (what a stream says it is).
-            ff.sws_setColorspaceDetails(
-                m_context,
-                ff.sws_getCoefficients(rgb ? SWS_CS_DEFAULT : SWS_CS_ITU709), rgb || full_range ? 1 : 0,
-                ff.sws_getCoefficients(SWS_CS_ITU709), 0,
-                0, 1 << 16, 1 << 16
-            );
-        }
         if (w != area_w || h != area_h){
             fill_nv12(
                 QRect(area_x, area_y, area_w, area_h), Qt::black,
@@ -654,6 +631,40 @@ private:
             nullptr, nullptr
         };
         const int target_strides[4] = {out->linesize[0], out->linesize[1], 0, 0};
+        //  What a capture card gives (NV12, larger than the stream): our own
+        //  code, in a third of the time.
+        if (format == AV_PIX_FMT_NV12 && !full_range &&
+            m_shrinker.shrink(cut_planes, strides, width, height, targets, target_strides, w, h)
+        ){
+            return true;
+        }
+        //  Fast bilinear only for RGB that gets smaller (the phone's picture).
+        //  The FFmpeg that Qt brings for Windows does not have the fast part of
+        //  it: for a card's YUV it takes twice the time of bilinear there (2.7
+        //  and 1.3 ms, 23 December 2026), and it is rough when a picture grows.
+        const bool fast = is_rgb(format) && w <= width && h <= height;
+        m_context = ff.sws_getCachedContext(
+            m_context, width, height, format, w, h, AV_PIX_FMT_NV12,
+            fast ? SWS_FAST_BILINEAR : SWS_BILINEAR, nullptr, nullptr, nullptr
+        );
+        if (m_context == nullptr){
+            problem = "the pictures could not be scaled.";
+            return false;
+        }
+        const bool rgb = is_rgb(format);
+        //  (The sizes too: for another one the scaler is a new one, that does
+        //  not know the colors yet.)
+        const std::array<int, 6> details = {(int)format, rgb || full_range ? 1 : 0, width, height, w, h};
+        if (details != m_details){
+            m_details = details;
+            //  To BT.709, limited range (what a stream says it is).
+            ff.sws_setColorspaceDetails(
+                m_context,
+                ff.sws_getCoefficients(rgb ? SWS_CS_DEFAULT : SWS_CS_ITU709), rgb || full_range ? 1 : 0,
+                ff.sws_getCoefficients(SWS_CS_ITU709), 0,
+                0, 1 << 16, 1 << 16
+            );
+        }
         ff.sws_scale(m_context, cut_planes, strides, 0, height, targets, target_strides);
         return true;
     }
@@ -729,7 +740,8 @@ private:
 
 private:
     SwsContext* m_context = nullptr;
-    int m_details = -1;
+    std::array<int, 6> m_details = {};
+    Nv12Shrinker m_shrinker;
     ContentCrop m_crop;
     QRect m_cut;
     int64_t m_crop_checked = 0;
@@ -2729,6 +2741,13 @@ int run_direct_stream_self_check(QString& log){
         const int scene_failed = run_scene_self_check(scene_log);
         check(scene_failed == 0, "the scene (overlay, chat column) is drawn and laid on the picture");
         log += scene_log;
+    }
+    //  The card's picture made smaller.
+    {
+        QString pixels_log;
+        const int pixels_failed = run_stream_pixels_self_check(pixels_log);
+        check(pixels_failed == 0, "the card's picture is made as large as the stream");
+        log += pixels_log;
     }
 
     //  The libraries, and two seconds to a file (in a thread of its own:
