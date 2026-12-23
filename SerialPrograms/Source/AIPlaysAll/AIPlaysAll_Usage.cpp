@@ -15,15 +15,14 @@
 #include <set>
 #include <thread>
 #include <QDateTime>
-#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
-#include <QSaveFile>
 #include <QWidget>
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Instances.h"
+#include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_Usage.h"
 
 #if defined(_WIN32)
@@ -923,13 +922,8 @@ void usage_sample(
     }
     //  For the reports of the other installations (next to status.json).
     if (!is_test_run()){
-        const QString path = usage_file(current_instance());
-        QDir().mkpath(QFileInfo(path).absolutePath());
-        QSaveFile file(path);
-        if (file.open(QIODevice::WriteOnly)){
-            file.write(QJsonDocument(json).toJson(QJsonDocument::Compact));
-            (void)file.commit();
-        }
+        static SteadyFile& file = *new SteadyFile();
+        file.write(usage_file(current_instance()), QJsonDocument(json).toJson(QJsonDocument::Compact));
     }
 }
 
@@ -961,11 +955,7 @@ QStringList usage_report_lines(){
             if (!info.title.isEmpty()){
                 name += " (" + info.title + ")";
             }
-            QFile file(usage_file(info.id.toStdString()));
-            QJsonObject usage;
-            if (file.open(QIODevice::ReadOnly)){
-                usage = QJsonDocument::fromJson(file.readAll()).object();
-            }
+            const QJsonObject usage = read_steady_json(usage_file(info.id.toStdString()));
             const qint64 updated = (qint64)usage.value("updated").toDouble();
             if (usage.isEmpty() || now - updated > 60 * 1000){
                 others << "- " + name + ": runs, no numbers of the last minute (a build without this meter?).";
