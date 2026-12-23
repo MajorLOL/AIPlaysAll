@@ -8,8 +8,9 @@
  *  The two NIDORANs have the same name but for that mark (the game draws it
  *  as the last sign of the name, in the name's own color, and no gender sign
  *  after it: UpdateNickInHealthbox()). The text reading does not tell the
- *  marks apart: both names read as "NIDORANE" or "NIDORAN", so every NIDORAN
- *  was taken for the female one.
+ *  marks apart: it has no such signs and makes something else of them, which
+ *  differs from one capture to the next ("NIDORANE", "NIDORAN&", "NIDORANS",
+ *  "NIDORAN"), so every NIDORAN was taken for the female one.
  *
  *  Both marks are a ring and a stem in a glyph of five by seven game pixels
  *  (the game's small font). The male mark has its stem, the arrow, above
@@ -68,10 +69,25 @@ Mark read_mark(
     double game_pixel, std::string* seen = nullptr
 );
 
+//  Which of the two NIDORANs it is, from the mark and from what the text
+//  reading made of the name ("text": in upper case, without spaces).
+//
+//  The mark decides. The text only counts where the mark was not made out,
+//  and only with what it is known to make of the male one. It has no say
+//  against the mark: in the runs of 20 to 22 December 2026 it had "NIDORAN&"
+//  for the male one, which was taken for the female one. So the program did
+//  not book the male one as caught, though the game showed it as caught, and
+//  went on looking for it: 31 visits to Route 3 and the Safari Zone, over 14
+//  hours. (The mark was right: 172 times the male one and never the female
+//  one in the two areas of the Safari Zone where FireRed has only the male
+//  one.)
+Mark which_nidoran(Mark mark, const std::string& text);
+
 //  For the test of a build: reads names drawn here (a few letters with the
 //  male mark, the female mark or neither behind them, as large as in a 720p
-//  and in a 1080p capture, sharp and blurred). Returns how many were read
-//  wrong, with a line on each in "failures"; "cases": how many were read.
+//  and in a 1080p capture, sharp and blurred), and which_nidoran() with the
+//  readings of real runs. Returns how many came out wrong, with a line on
+//  each in "failures"; "cases": how many there were.
 int check_reader(int& cases, std::string& failures);
 
 

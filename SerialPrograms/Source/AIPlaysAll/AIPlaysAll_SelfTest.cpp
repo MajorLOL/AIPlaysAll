@@ -4333,7 +4333,7 @@ int check_name_mark(Logger& logger){
     }
     logger.log(
         "AutoStory test: the mark at the end of a NIDORAN's name was read right in " +
-        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " drawn names.",
+        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " cases (drawn names, and what real runs read).",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;

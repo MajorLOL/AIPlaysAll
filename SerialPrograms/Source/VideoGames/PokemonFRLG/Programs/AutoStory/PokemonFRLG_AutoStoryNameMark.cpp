@@ -291,6 +291,19 @@ Mark read_mark(
 }
 
 
+Mark which_nidoran(Mark mark, const std::string& text){
+    if (mark != Mark::NOT_TOLD){
+        return mark;
+    }
+    //  What the text reading made of the male mark: an E in the runs of 14
+    //  and 15 November 2026 (a 720p capture; 99 times, all 27 on Route 3,
+    //  where the female one is 1 in 100), a "&" in those of 20 to 22 December
+    //  2026 (403 times). Nothing is taken as the female mark: "NIDORAN" is
+    //  also what is left where the mark was not read at all.
+    return text == "NIDORANE" || text == "NIDORAN&" ? Mark::MALE : Mark::NOT_TOLD;
+}
+
+
 
 //  The check.
 
@@ -450,6 +463,35 @@ int check_reader(int& cases, std::string& failures){
     );
     //  Too small a picture to tell the marks apart: not told, not guessed.
     read_drawn("NIDORANm", "NIDORAN with the male mark, too small", 3.0, false, Mark::NOT_TOLD, nullptr);
+
+    //  The mark and the text reading together, as real runs had them.
+    struct Reading{
+        Mark mark;
+        const char* text;
+        Mark expected;
+    };
+    const Reading READINGS[] = {
+        {Mark::MALE, "NIDORAN&", Mark::MALE},           //  20 to 22 December 2026.
+        {Mark::FEMALE, "NIDORANS", Mark::FEMALE},
+        {Mark::MALE, "NIDORANE", Mark::MALE},           //  14 and 15 November 2026.
+        {Mark::FEMALE, "NIDORAN", Mark::FEMALE},
+        {Mark::MALE, "NIDORAN", Mark::MALE},            //  The mark not in the text.
+        {Mark::FEMALE, "NIDORANE", Mark::FEMALE},       //  The text has no say against it.
+        {Mark::NOT_TOLD, "NIDORANE", Mark::MALE},       //  The mark not made out.
+        {Mark::NOT_TOLD, "NIDORAN&", Mark::MALE},
+        {Mark::NOT_TOLD, "NIDORAN", Mark::NOT_TOLD},
+        {Mark::NOT_TOLD, "NIDORANS", Mark::NOT_TOLD},
+        {Mark::NOT_TOLD, "", Mark::NOT_TOLD},
+    };
+    for (const Reading& reading : READINGS){
+        cases++;
+        const Mark which = which_nidoran(reading.mark, reading.text);
+        if (which != reading.expected){
+            wrong++;
+            failures += std::string("NIDORAN with ") + mark_name(reading.mark) + " and the text \"" + reading.text +
+                "\": taken for " + mark_name(which) + "\n";
+        }
+    }
     return wrong;
 }
 
