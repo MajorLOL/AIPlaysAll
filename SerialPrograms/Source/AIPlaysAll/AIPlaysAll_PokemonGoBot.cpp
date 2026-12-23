@@ -47,6 +47,24 @@ std::vector<Detection> PhoneDetector::map(const cv::Mat& img, const cv::Rect& bo
     return m_phone.map_objects(img(inside), threshold, top);
 }
 
+std::vector<std::vector<Detection>> PhoneDetector::maps(const cv::Mat& img, const std::vector<cv::Rect>& boxes, double threshold, int top){
+    std::vector<cv::Mat> parts;
+    std::vector<size_t> which;                  //  (a box outside the picture shows nothing)
+    for (size_t c = 0; c < boxes.size(); c++){
+        const cv::Rect inside = boxes[c] & cv::Rect(0, 0, img.cols, img.rows);
+        if (inside.width > 0 && inside.height > 0){
+            parts.push_back(img(inside));
+            which.push_back(c);
+        }
+    }
+    std::vector<std::vector<Detection>> found = m_phone.map_looks(parts, threshold, top);
+    std::vector<std::vector<Detection>> out(boxes.size());
+    for (size_t c = 0; c < which.size(); c++){
+        out[which[c]] = std::move(found[c]);
+    }
+    return out;
+}
+
 
 Switches playable(const Switches& asked, bool heat){
     Switches out = asked;

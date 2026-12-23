@@ -22,6 +22,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include "Common/Cpp/Hardware/FloatingPointMode.h"
+#include "CommonFramework/Options/Environment/PerformanceOptions.h"
+#include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "ML/Models/ML_OrtEnv.h"
 #include "AIPlaysAll_ModelMemory.h"
 #include "AIPlaysAll_PokemonGoModels.h"
@@ -70,6 +73,7 @@ const float ENCOUNTER_OVERLAP = 0.6f;       //  nms_iou_threshold
 const size_t MOST_BEFORE_NMS = 200;
 const double TOO_BIG = 0.6;                 //  a box wider or higher than this share of the picture is nonsense
 const double NMS_OVERLAP = 0.5;
+const int LOOKS_AT_ONCE = 3;                //  looks of the map detector; each has 22 MB of memory at work
 
 
 std::basic_string<ORTCHAR_T> ort_path(const QString& path){
@@ -81,7 +85,17 @@ std::basic_string<ORTCHAR_T> ort_path(const QString& path){
 }
 
 
-//  One network: its file is opened once, a call is one run.
+//  How a run of a network is worked out.
+enum class Threads{
+    //  On the thread that asks, and only there. Spread over four threads, a run of these small networks is not much sooner
+    //  there (a detector 24 ms instead of 40, the classifier 7 instead of 9), and it costs half as much again of the
+    //  processor: the threads wait for each other after every layer. Several runs at once are better than one in pieces.
+    ONE,
+    //  Spread over ONNX Runtime's threads: a larger network whose answer is waited for.
+    POOL,
+};
+
+//  One network: its file is opened once, a call is one run (also several at the same time).
 class Net{
 public:
     struct Output{
@@ -89,8 +103,8 @@ public:
         std::vector<float> data;
     };
 
-    explicit Net(const QString& path)
-        : m_session(make_session(path))
+    Net(const QString& path, Threads threads)
+        : m_session(make_session(path, threads))
     {
         Ort::AllocatorWithDefaultOptions allocator;
         m_input = m_session.GetInputNameAllocated(0, allocator).get();
@@ -110,6 +124,8 @@ public:
         for (const std::string& name : m_outputs){
             output_names.push_back(name.c_str());
         }
+        //  (As on ONNX Runtime's own threads.)
+        FlushDenormalsToZeroScope flush_denormals;
         std::vector<Ort::Value> result = m_session.Run(
             Ort::RunOptions{nullptr}, input_names, &tensor, 1, output_names.data(), output_names.size()
         );
@@ -126,12 +142,16 @@ public:
     }
 
 private:
-    static Ort::Session make_session(const QString& path){
+    static Ort::Session make_session(const QString& path, Threads threads){
         //  The program's one ONNX Runtime has its own pool of threads (global_ort_env), and one memory for all models:
         //  with an arena of its own each network kept the most it ever needed, 170 MB together.
         Ort::Env& env = global_ort_env();
         Ort::SessionOptions options;
-        options.DisablePerSessionThreads();
+        if (threads == Threads::ONE){
+            options.SetIntraOpNumThreads(1);        //  (no threads of its own either)
+        }else{
+            options.DisablePerSessionThreads();
+        }
         use_shared_model_memory(options, true);
         return Ort::Session(env, ort_path(path).c_str(), options);
     }
@@ -289,11 +309,11 @@ struct Models::Impl{
     std::vector<float> encounter_anchors;
 
     explicit Impl(const QString& folder)
-        : classifier(folder + "/" + FILE_CLASSIFIER)
-        , map(folder + "/" + FILE_MAP)
-        , clickable(folder + "/" + FILE_CLICKABLE)
-        , encounter(folder + "/" + FILE_ENCOUNTER)
-        , predictor(folder + "/" + FILE_PREDICTOR)
+        : classifier(folder + "/" + FILE_CLASSIFIER, Threads::ONE)
+        , map(folder + "/" + FILE_MAP, Threads::ONE)
+        , clickable(folder + "/" + FILE_CLICKABLE, Threads::ONE)
+        , encounter(folder + "/" + FILE_ENCOUNTER, Threads::POOL)       //  (640 x 640, while the ring of a throw moves)
+        , predictor(folder + "/" + FILE_PREDICTOR, Threads::ONE)
         , map_anchors(read_floats(folder + "/" + FILE_MAP_ANCHORS, ANCHORS * 4))
         , clickable_anchors(read_floats(folder + "/" + FILE_CLICKABLE_ANCHORS, ANCHORS * 4))
         , encounter_anchors(read_floats(folder + "/" + FILE_ENCOUNTER_ANCHORS, ENCOUNTER_BOXES * 4))
@@ -360,6 +380,20 @@ std::vector<Detection> Models::decode_clickable(const RawBoxes& raw, double thre
 
 std::vector<Detection> Models::map_objects(const cv::Mat& bgr, double threshold, int top) const{
     return decode_map(map_raw(bgr), threshold, top);
+}
+
+std::vector<std::vector<Detection>> Models::map_looks(const std::vector<cv::Mat>& parts, double threshold, int top) const{
+    std::vector<std::vector<Detection>> out(parts.size());
+    //  As many at once as a run may have threads.
+    const int threads = PerformanceOptions::instance().ONNX_OPTIONS.MAX_INTRA_OP_THREADS;
+    const size_t at_once = (size_t)std::clamp(threads, 1, LOOKS_AT_ONCE);
+    GlobalThreadPools::computation_normal().run_in_parallel(
+        [&](size_t c){
+            out[c] = map_objects(parts[c], threshold, top);
+        },
+        0, parts.size(), (parts.size() + at_once - 1) / at_once
+    );
+    return out;
 }
 
 std::vector<Detection> Models::buttons(const cv::Mat& bgr, double threshold, int top) const{
@@ -773,6 +807,32 @@ int run_models_checks(const QString& golden, const QString& fixtures, const QStr
                 }
             }
         }
+        //  several looks at once: exactly the answers of one after the other
+        std::vector<cv::Mat> parts;
+        QStringList names = pictures.keys();
+        names.sort();
+        for (qsizetype index = 0; index < names.size(); index += 6){
+            const cv::Mat img = pictures.value(names[index]);
+            for (int c = 0; c < 5 && !img.empty(); c++){
+                parts.push_back(img(cv::Rect(c * img.cols / 8, c * img.rows / 8, img.cols / 2, img.rows / 2)));
+            }
+        }
+        const std::vector<std::vector<Detection>> looks = net->map_looks(parts, 0.05, 10);
+        size_t seen = 0;
+        for (size_t c = 0; c < parts.size(); c++){
+            const std::vector<Detection> alone = net->map_objects(parts[c], 0.05, 10);
+            seen += alone.size();
+            const bool same = std::equal(alone.begin(), alone.end(), looks[c].begin(), looks[c].end(), [](const Detection& a, const Detection& b){
+                return a.label == b.label && a.score == b.score && a.cx == b.cx && a.cy == b.cy && a.w == b.w && a.h == b.h;
+            });
+            if (!same){
+                fail(QString("look %1 of %2 at once has another answer than on its own").arg(c + 1).arg(parts.size()));
+            }
+        }
+        if (parts.empty() || seen == 0 || !net->map_looks({}, 0.05, 10).empty()){
+            fail("the looks at once could not be compared: " + QString::number(parts.size()) + " parts, " + QString::number(seen) + " boxes");
+        }
+
         //  the choice from the boxes of a detector, on answers that no network gave
         const QJsonArray decode = root.value("decode").toArray();
         for (qsizetype index = 0; index < decode.size(); index++){

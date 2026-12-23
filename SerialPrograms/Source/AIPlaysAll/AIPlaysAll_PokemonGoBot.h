@@ -83,6 +83,7 @@ class PhoneDetector : public Brain::Detector{
 public:
     explicit PhoneDetector(Phone::AgentHost& phone) : m_phone(phone){}
     std::vector<Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int top) override;
+    std::vector<std::vector<Detection>> maps(const cv::Mat& img, const std::vector<cv::Rect>& boxes, double threshold, int top) override;
 
 private:
     Phone::AgentHost& m_phone;
