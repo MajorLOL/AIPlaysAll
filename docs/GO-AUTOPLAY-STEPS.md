@@ -62,11 +62,11 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **When:** At the start of each app of the run (and after a restart).
 
-The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X.
+The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X. The page of a Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When BACK came too late and the game asks if you want to exit it, the answer is CANCEL.
 
-**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `did not reach the map within 100 s`
+**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `the page of the hatched Pokémon at start-up`, `a new friendship level at start-up`, `'Do you want to exit Pokémon GO?' at start-up`, `did not reach the map within 100 s`
 
-**Picture:** none
+**Picture:** `g_start_unknown.png`
 
 **Then:** The layout check, then the bag and the battles (only when chosen) or the GO Pass, the bag and the gifts.
 

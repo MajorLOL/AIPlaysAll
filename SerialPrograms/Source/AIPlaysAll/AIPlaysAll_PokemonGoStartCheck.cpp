@@ -184,7 +184,9 @@ public:
         return Loop::map_visible(canvas);
     }
     Nav::Lines ocr_lines(const cv::Mat&, int, std::optional<int>, double) override{
-        fail("the start read lines of text");
+        //  (Not in the Python code: a start that says nothing for a while has all of its text read.  By hand in the stories, without a line.)
+        input("lines", "a reading of all the text");
+        return {};
     }
     QString ocr_line(const cv::Mat& img, int lines) override{
         const QJsonArray event = input("ocr", QString("a reading of a strip (%1 x %2)").arg(img.cols).arg(img.rows));
@@ -212,7 +214,12 @@ public:
     void save_seen(const Fight::Known&) override{ fail("the start saved what was seen in a fight"); }
     std::map<QString, Minigame::Learned> load_minigames() override{ return std::map<QString, Minigame::Learned>(); }
     void save_minigames(const std::map<QString, Minigame::Learned>&) override{ fail("the start saved what was learned of a little game"); }
-    void save_picture(const QString& name, const cv::Mat&) override{ fail("the start saved the picture " + name); }
+    void save_picture(const QString& name, const cv::Mat&) override{
+        const QString doing = "saving the picture " + name;
+        if (out("save", doing).at(2).toString() != name){
+            fail("another picture is saved: " + doing);
+        }
+    }
     void beat() override{ out("beat", "a beat"); }
     void bag_first(){ out("bag_first", "the bag before the battles"); }
     bool stop() override{ fail("the start asked whether the person stopped"); }
