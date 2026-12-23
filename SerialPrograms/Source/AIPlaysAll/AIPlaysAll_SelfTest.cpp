@@ -1856,6 +1856,40 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
         }
     }
+    //  ... and the steps in it, from every save of the story: none of them a
+    //  save, and the path goes on right after the last one.
+    {
+        using namespace NintendoSwitch::PokemonFRLG;
+        const StoryScript& script = AutoStoryData::story_CHARMANDER();
+        std::string failed;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            for (size_t from = 0; from < segment.step_count; from++){
+                if (from > 0 && script.step(segment, from - 1).type != StepType::SAVE){
+                    continue;
+                }
+                size_t until = 0;
+                const std::string steps = story_steps_for_rescue(script, segment, from, until);
+                size_t expected = 0;
+                size_t at = 0;
+                for (size_t k = from; k < until && at != std::string::npos; k++){
+                    if (script.step(segment, k).type != StepType::SAVE){
+                        at = steps.find(std::to_string(k + 1) + ". ", at);
+                        expected++;
+                    }
+                }
+                if (until != std::min<size_t>(segment.step_count, from + 30) || at == std::string::npos ||
+                    (size_t)std::count(steps.begin(), steps.end(), '\n') != expected
+                ){
+                    failed = std::string(segment.id) + " from step " + std::to_string(from + 1) + ":\n" + steps;
+                }
+            }
+        }
+        if (!failed.empty()){
+            wrong++;
+            logger.log("Assistant test: failed: the steps for Claude's rescue in the AutoStory: " + failed, COLOR_RED);
+        }
+    }
     //  The way back after a chat's detour that paused the AutoStory in the
     //  middle of a step: the spot, the facing, what the detour did, the
     //  time, and no saving.
