@@ -73,8 +73,8 @@ QString usage_text(const Usage& usage);
 
 
 struct ModelChoice{
-    QString id;         //  As the API wants it: "claude-sonnet-5-5".
-    QString name;       //  "Claude Sonnet 5.5"
+    QString id;         //  As the API wants it: "claude-sonnet-5-6".
+    QString name;       //  "Claude Sonnet 5.6"
     QString line;       //  "opus", "sonnet", "haiku", "fable"... or empty.
 };
 

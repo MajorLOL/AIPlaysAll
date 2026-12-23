@@ -88,8 +88,14 @@ bool estimate_cost(
     double& usd
 ){
     //  The prices are in Assistant_Models.h.
+    QString priced = model;
+    for (const Models::Earlier& earlier : Models::EARLIER){
+        if (model.startsWith(QLatin1String(earlier.id))){
+            priced = QLatin1String(earlier.now);
+        }
+    }
     for (const Models::Spec& price : Models::ALL){
-        if (!model.startsWith(QLatin1String(price.id))){
+        if (!priced.startsWith(QLatin1String(price.id))){
             continue;
         }
         double factor = 1.0;
