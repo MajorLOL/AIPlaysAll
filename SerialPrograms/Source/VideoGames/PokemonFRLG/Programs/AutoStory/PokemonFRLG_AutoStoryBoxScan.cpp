@@ -1818,8 +1818,9 @@ std::vector<AutoStoryBoxes::LevelTarget> story_level_targets(StoryRuntime& rt){
     //  too: a DRATINI that evolves here is a DRAGONAIR with 170000 points to
     //  go, eight hours at Victory Road, six rounds of the League). One that
     //  failed in the rounds twice in a row is not left to them: it is trained
-    //  here, slowly, as it was before.
-    return level_targets_light(plan, without, exp_without);
+    //  here, slowly, as it was before. So is every one of them at the end of a run
+    //  that lost a round: nothing else is left to do then.
+    return rt.heavy_training ? level_targets(plan, without) : level_targets_light(plan, without, exp_without);
 }
 
 std::vector<AutoStoryBoxes::LevelTarget> story_friend_targets(StoryRuntime& rt){

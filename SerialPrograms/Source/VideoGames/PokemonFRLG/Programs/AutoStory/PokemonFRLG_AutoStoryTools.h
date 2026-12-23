@@ -186,6 +186,11 @@ struct StoryRuntime{
     bool short_of_money = false;
     bool short_of_balls = false;
     bool money_trip_open = false;
+    //  The end of a run that lost a round of the Elite Four for experience (23
+    //  December 2026): what is left to those rounds (20000 points to go and
+    //  more) is trained at Victory Road after all, as the last thing of the run
+    //  (story_level_targets(), set by the program's loop).
+    bool heavy_training = false;
     //  Battles won on the money trip under way (StepType::REMATCH), and at
     //  the last save (a reset goes back to that: the prize money of the
     //  battles since is gone with it). What the trip buys goes by them.

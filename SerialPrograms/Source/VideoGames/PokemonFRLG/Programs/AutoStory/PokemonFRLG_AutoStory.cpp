@@ -2184,7 +2184,10 @@ void AutoStory::run_segment(
                     (by_exp ? " with " + std::to_string(AutoStoryBoxes::EXP_ROUND_MIN) + " experience points to go or more" :
                         std::string()) +
                     (heavy.empty() ? std::string() :
-                        " (left to the rounds of the Elite Four: " + AutoStoryBoxes::exp_targets_text(heavy) + ")") +
+                        (rt.places.place_out(story_exp_rounds_place())
+                            ? " (for the end of this run, as a round of the Elite Four was lost: "
+                            : " (left to the rounds of the Elite Four: ") +
+                        AutoStoryBoxes::exp_targets_text(heavy) + ")") +
                     ": the next " + std::to_string(skip) + " steps are skipped.",
                     COLOR_BLUE
                 );
@@ -3823,6 +3826,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t collect_first = (size_t)-1;
     size_t collect_last = (size_t)-1;
     std::set<std::string> collect_species;
+    //  The trainings at the end of a run that lost a round of the Elite Four
+    //  for experience (StoryRuntime::heavy_training).
+    size_t heavy_first = (size_t)-1;
+    size_t heavy_last = (size_t)-1;
+    const bool heavy_block = story_last_level_block(script, heavy_first, heavy_last);
     //  The money trip of chapter 20 (the VS SEEKER, prize money, POKe
     //  BALLs): once in the order of the story, before the first town; and
     //  again from the end of a town's segment when a Safari Game was
@@ -4169,6 +4177,38 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_BLUE
                     );
                 }
+                //  The run would end here. A round of the Elite Four for
+                //  experience was lost in it, so the ones with the most
+                //  experience to go were trained by nobody: the segments by
+                //  level leave them to the rounds, and those are left out. (The
+                //  run of 23 December 2026 ended with DRAGONAIR, RHYHORN,
+                //  SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
+                //  night to go.) Victory Road is slow for them, some 20000
+                //  points an hour, but nothing else is left to do.
+                if (current_segment == collect_last + 1 && heavy_block && heavy_last < collect_last &&
+                    !rt.heavy_training && rt.boxes_known && rt.places.place_out(story_exp_rounds_place())
+                ){
+                    const std::vector<AutoStoryBoxes::LevelTarget> heavy = story_exp_targets(rt);
+                    if (!heavy.empty()){
+                        rt.heavy_training = true;
+                        env.log(
+                            "The route is through, and a round of the Elite Four for experience was lost in this run. "
+                            "What was left to those rounds is trained at Victory Road now, hours for each: " +
+                            AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
+                            script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
+                            "saved at every nurse.",
+                            COLOR_BLUE
+                        );
+                        current_segment = heavy_first;
+                        //  (Each of these segments starts with FLY: from any save outdoors.)
+                        resume_segment = current_segment;
+                        resume_step = 0;
+                    }
+                }
+            }
+            if (rt.heavy_training && current_segment == heavy_last + 1){
+                env.log("The trainings at the end of the run are through.", COLOR_BLUE);
+                current_segment = collect_last + 1;
             }
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
