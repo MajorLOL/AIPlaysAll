@@ -47,6 +47,7 @@
 #include <QThread>
 #include <QTimeZone>
 #include <QUrl>
+#include <QtEndian>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -511,6 +512,11 @@ struct MobileH264Shared{
         //  connection is made again for the size that fits (once per shape).
         bool other_shape = false;
         while (!stop){
+            if (decoder.graphics_lost()){
+                //  (the graphics chip's driver was started again, say: the
+                //  connection is made again, and the processor unpacks it)
+                return QString();
+            }
             if (socket.bytesAvailable() > 0 || socket.waitForReadyRead(200)){
                 const QByteArray got = socket.readAll();
                 buffer += got;
@@ -633,15 +639,16 @@ struct MobileH264Shared{
             }
             h264_counts().packets = decoder.packets();
             if (!ok){
-                return error;
+                return decoder.graphics_lost() ? QString() : error;
             }
             if (period.elapsed() >= 5 * 60 * 1000 && period_pictures > 0){
                 global_logger_tagged().log(
-                    QString("Phone: H.264 picture: %1 pictures in %2 s (%3 a second, %4 Mbit/s), unpacked in %5 ms on average (slowest %6 ms).")
+                    QString("Phone: H.264 picture: %1 pictures in %2 s (%3 a second, %4 Mbit/s), unpacked in %5 ms on average (slowest %6 ms)%7.")
                         .arg((qulonglong)period_pictures).arg(period.elapsed() / 1000)
                         .arg(period_pictures * 1000.0 / std::max<qint64>(1, period.elapsed()), 0, 'f', 1)
                         .arg(period_bytes * 8.0 / 1000 / std::max<qint64>(1, period.elapsed()), 0, 'f', 1)
-                        .arg(period_msec / period_pictures, 0, 'f', 1).arg(slowest, 0, 'f', 1).toStdString()
+                        .arg(period_msec / period_pictures, 0, 'f', 1).arg(slowest, 0, 'f', 1)
+                        .arg(decoder.on_graphics() ? ", on the graphics chip" : "").toStdString()
                 );
                 period.restart();
                 period_pictures = 0;
@@ -1843,8 +1850,8 @@ public:
     //  How often scrcpy's server would have been started on the phone.
     int connections() const{ return m_connections; }
     //  The first pictures of the file as scrcpy's server sends them.
-    static QByteArray as_scrcpy(const QByteArray& file){
-        return make_scrcpy(file);
+    static QByteArray as_scrcpy(const QByteArray& file, int most = PICTURES){
+        return make_scrcpy(file, most);
     }
 
 private:
@@ -1857,7 +1864,7 @@ private:
         }
         out += data;
     }
-    static QByteArray make_scrcpy(const QByteArray& file){
+    static QByteArray make_scrcpy(const QByteArray& file, int most){
         static const QByteArray START("\0\0\0\1", 4);
         QByteArray out = QByteArray("h264") + QByteArray("\0\0\1\xb0\0\0\2\x1c", 8);     //  432 x 540
         QByteArray config;
@@ -1877,7 +1884,7 @@ private:
             key = false;
         };
         static const QByteArray MARK("\0\0\1", 3);
-        for (qsizetype at = file.indexOf(MARK); at >= 0 && pictures < PICTURES;){
+        for (qsizetype at = file.indexOf(MARK); at >= 0 && pictures < most;){
             const qsizetype next = file.indexOf(MARK, at + 3);
             QByteArray unit = file.mid(at + 3, (next < 0 ? file.size() : next) - at - 3);
             if (next >= 0 && unit.endsWith('\0')){
@@ -1971,6 +1978,171 @@ void check_pictures_when_asked(const QString& h264_file, const std::function<voi
     const QColor small_red = small.pixelColor(50, 10);
     check(red.red() > 180 && red.green() < 70 && red.blue() < 70 && small_red.red() > 180 && small_red.green() < 70 && small_red.blue() < 70,
         "with the colors of the test pattern (" + red.name() + ", " + small_red.name() + ")");
+}
+
+//  A stand-in for the graphics chip: a decoder on the processor that does as
+//  the test says.
+class StandInGraphics : public H264Unpacker{
+public:
+    struct Plan{
+        int wrong_at = 0;               //  this picture of it is another one (0: none)
+        int stops_at = 0;               //  at this one it gives an error
+        int opened = 0;
+        int pictures = 0;
+        int trusted = 0;
+        QStringList given_up;
+    };
+    explicit StandInGraphics(Plan& plan)
+        : m_plan(plan)
+    {
+        QString error;
+        m_inner = processor_h264(error);
+        m_plan.opened++;
+    }
+    virtual int unpack(const QByteArray& packet, bool key, std::vector<AVFramePtr>& pictures) override{
+        const int result = m_inner->unpack(packet, key, pictures);
+        m_plan.pictures += (int)pictures.size();
+        if (m_plan.stops_at > 0 && m_plan.pictures >= m_plan.stops_at){
+            pictures.clear();
+            return AVERROR_EXTERNAL;
+        }
+        if (m_plan.pictures == m_plan.wrong_at && !pictures.empty()){
+            pictures.back()->data[0][0] ^= 1;
+        }
+        return result;
+    }
+    virtual void trusted() override{
+        m_plan.trusted++;
+    }
+    virtual void give_up(const QString& why) override{
+        m_plan.given_up << why;
+    }
+
+private:
+    Plan& m_plan;
+    std::unique_ptr<H264Unpacker> m_inner;
+};
+
+//  The graphics chip unpacks the video once its first pictures were the
+//  processor's, and nobody sees a picture that is not right.
+void check_graphics_chip(const QString& h264_file, const std::function<void(bool fine, const QString& what)>& check){
+    QString error;
+    if (!processor_h264(error)){
+        check(true, "the graphics chip is left out: no H.264 on this computer (" + error + ")");
+        return;
+    }
+    QFile file(h264_file);
+    if (!file.open(QIODevice::ReadOnly)){
+        check(false, "the video of the test cannot be read: " + h264_file);
+        return;
+    }
+    //  Four times the video, a key frame at the start of each. In pieces, as a connection gives them.
+    const QByteArray video = file.readAll();
+    const QByteArray stream = StillPhone::as_scrcpy(video.repeated(4), 1000);
+    const auto play = [&error](ScrcpyH264Decoder& decoder, const QByteArray& bytes, std::vector<QImage>& pictures){
+        bool ok = decoder.open(error);
+        for (qsizetype at = 0; at < bytes.size() && ok; at += 1000){
+            const QByteArray piece = bytes.mid(at, 1000);
+            ok = decoder.feed(piece.constData(), piece.size(), [&](const std::shared_ptr<const PhoneFrame>& frame, double){
+                pictures.push_back(frame->picture(0));
+            }, error);
+        }
+        return ok;
+    };
+    std::vector<QImage> right;
+    {
+        ScrcpyH264Decoder decoder([](QString&){ return std::unique_ptr<H264Unpacker>(); });
+        const bool ok = play(decoder, stream, right);
+        check(ok && right.size() > 100 && !decoder.on_graphics(),
+            "a computer without a graphics chip for it: the processor unpacks the video (" + QString::number(right.size()) + " pictures) " + error);
+    }
+    const uint64_t most = right.size();
+    constexpr uint64_t SAME = ScrcpyH264Decoder::SAME_PICTURES;
+    const auto same_as_right = [&right](const std::vector<QImage>& pictures){
+        return pictures.size() <= right.size() && std::equal(pictures.begin(), pictures.end(), right.begin());
+    };
+    const auto from = [](StandInGraphics::Plan& plan){
+        return [&plan](QString&){ return std::unique_ptr<H264Unpacker>(new StandInGraphics(plan)); };
+    };
+    //  The phone is turned: another video on the same connection. (Its SPS and
+    //  PPS have a zero behind them, which says nothing.)
+    QByteArray turned;
+    for (qsizetype at = 12; at + 12 <= stream.size();){
+        const uint32_t length = qFromBigEndian<uint32_t>(stream.constData() + at + 8);
+        QByteArray header = stream.mid(at, 12);
+        QByteArray packet = stream.mid(at + 12, length);
+        if ((uchar)header[0] & 0x80){
+            packet += '\0';
+            qToBigEndian<uint32_t>(length + 1, header.data() + 8);
+        }
+        turned += header + packet;
+        at += 12 + length;
+    }
+    {
+        StandInGraphics::Plan plan;
+        ScrcpyH264Decoder decoder(from(plan));
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, stream, pictures);
+        check(ok && decoder.on_graphics() && plan.trusted == 1 && plan.opened == 1 && plan.given_up.isEmpty(),
+            "a graphics chip whose first pictures are the processor's goes on alone");
+        check(decoder.graphics_pictures() == most - SAME && pictures.size() == most && same_as_right(pictures),
+            "and no picture is missing or another one (" + QString::number(decoder.graphics_pictures()) + " of " + QString::number(most) + " are its own)");
+
+        pictures.clear();
+        const bool again = play(decoder, turned, pictures);
+        check(again && decoder.on_graphics() && plan.trusted == 2 && plan.opened == 2 && plan.given_up.isEmpty() &&
+            decoder.graphics_pictures() == 2 * (most - SAME) && pictures.size() == most && same_as_right(pictures),
+            "another video on the same connection is compared again (" + QString::number(pictures.size()) + " pictures) " + plan.given_up.join(", "));
+    }
+    {
+        StandInGraphics::Plan plan;
+        ScrcpyH264Decoder decoder(from(plan));
+        std::vector<QImage> first;
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, StillPhone::as_scrcpy(video, 1000), first) && !decoder.on_graphics() && !first.empty() &&
+            play(decoder, turned, pictures);
+        check(ok && decoder.on_graphics() && plan.trusted == 1 && plan.opened == 2 && plan.given_up.isEmpty() &&
+            pictures.size() == most && same_as_right(pictures),
+            "also when it comes while the first one is still compared (after " + QString::number(first.size()) + " pictures) " + plan.given_up.join(", "));
+    }
+    {
+        StandInGraphics::Plan plan;
+        plan.wrong_at = 10;
+        ScrcpyH264Decoder decoder(from(plan));
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, stream, pictures);
+        check(ok && !decoder.on_graphics() && !decoder.graphics_lost() && plan.given_up.size() == 1 && plan.opened == 1 && plan.pictures == 10,
+            "one that gives another picture is not used, and not tried again (" + plan.given_up.join(", ") + ")");
+        check(decoder.graphics_pictures() == 0 && pictures.size() == most && same_as_right(pictures), "nobody saw that picture");
+    }
+    {
+        StandInGraphics::Plan plan;
+        plan.stops_at = 40;
+        ScrcpyH264Decoder decoder(from(plan));
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, stream, pictures);
+        check(ok && !decoder.on_graphics() && !decoder.graphics_lost() && plan.given_up.size() == 1 && pictures.size() == most && same_as_right(pictures),
+            "one that stops while they are compared: the processor goes on, without a gap (" + plan.given_up.join(", ") + ")");
+    }
+    {
+        StandInGraphics::Plan plan;
+        plan.stops_at = 100;
+        ScrcpyH264Decoder decoder(from(plan));
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, stream, pictures);
+        check(!ok && decoder.graphics_lost() && !decoder.on_graphics() && plan.given_up.size() == 1 && pictures.size() == 99 && same_as_right(pictures),
+            "one that stops later on: the connection is made again (" + error + ")");
+    }
+    {
+        //  This computer's own, if it has one (a runner of GitHub has none).
+        ScrcpyH264Decoder decoder;
+        std::vector<QImage> pictures;
+        const bool ok = play(decoder, stream, pictures);
+        QString why;
+        const bool has = graphics_h264(why) != nullptr;
+        check(ok && pictures.size() == most && same_as_right(pictures) && decoder.on_graphics() == has,
+            "on this computer " + (has ? QString("the graphics chip unpacks the video") : "the processor unpacks the video (" + why + ")"));
+    }
 }
 
 //  A screen that stands still is no phone that is gone (22 December 2026: "No
@@ -2523,6 +2695,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
     }
     check_pictures_when_asked(agent_folder + "/tests/fixtures/phone.h264", check);
+    check_graphics_chip(agent_folder + "/tests/fixtures/phone.h264", check);
     check_still_screen(agent_folder + "/tests/fixtures/phone.h264", check);
     if (wrong != 0){
         return finish();

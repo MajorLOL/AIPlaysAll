@@ -86,6 +86,7 @@ namespace AIPlaysAll{
     X(avcodec,      avcodec_find_decoder)               \
     X(avcodec,      avcodec_send_packet)                \
     X(avcodec,      avcodec_receive_frame)              \
+    X(avcodec,      avcodec_get_hw_frames_parameters)   \
     X(avcodec,      av_new_packet)                      \
     X(avcodec,      av_packet_unref)                    \
     X(avformat,     avformat_version)                   \
