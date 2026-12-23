@@ -787,6 +787,53 @@ std::string story_still_reuse_summary(const StoryRuntime& rt){
 
 
 
+namespace{
+
+//  A battle ended without its win being read: was it lost? A text of the
+//  loss may have been read wrong, but the game then has the player in front
+//  of the nurse of the last Pokemon Center, and no battle ends there. (Build
+//  0.3.19.5, 23 December 2026: AGATHA won. The program took it for a win,
+//  saved in front of the nurse as if it were AGATHA's room, and every start
+//  from that save failed on the way to LANCE.)
+bool lost_unnoticed(StoryRuntime& rt, StoryBattleKind kind, StoryBattleResult result){
+    if (result != StoryBattleResult::WON && result != StoryBattleResult::RAN &&
+        result != StoryBattleResult::LEAD_FAINTED
+    ){
+        return false;
+    }
+    //  (In the Safari Zone nothing of the player's can faint.)
+    if (!rt.memory.menu_seen || rt.memory.win_read || rt.in_safari){
+        return false;
+    }
+    AutoStoryScroll::Screen picture;
+    if (!story_take_picture(rt, picture)){
+        return false;
+    }
+    //  (The next walk needs no other wait for a still screen.)
+    story_still_seen(rt);
+    std::string texts;
+    for (const std::string& text : rt.memory.last_texts){
+        texts += (texts.empty() ? "\"" : ", \"") + text + "\"";
+    }
+    AutoStoryPlace::Place place;
+    const AutoStoryPlace::Nurse nurse = AutoStoryPlace::nurse_after_loss(picture, &place);
+    if (nurse == AutoStoryPlace::Nurse::NONE){
+        if (kind == StoryBattleKind::TRAINER){
+            rt.console.log("The end of this battle was not read. Its last texts: " + (texts.empty() ? "none" : texts) + ".");
+        }
+        return false;
+    }
+    rt.console.log(
+        "The battle was lost: the player stands in front of the nurse in " +
+        std::string(AutoStoryPlace::nurse_name(nurse)) + " (" + place.summary() +
+        "). The text did not tell, the last ones read: " + (texts.empty() ? "none" : texts) + ".",
+        COLOR_RED
+    );
+    return true;
+}
+
+}   //  namespace
+
 StoryBattleResult story_battle(
     StoryRuntime& rt, StoryBattleKind kind, const std::string& where,
     bool throw_on_loss
@@ -826,6 +873,9 @@ StoryBattleResult story_battle(
         );
     }
     StoryBattleResult result = run_story_battle(rt.console, rt.context, kind, rt.battle, rt.memory);
+    if (lost_unnoticed(rt, kind, result)){
+        result = StoryBattleResult::LOST;
+    }
     //  The program's count of the bag: the FULL RESTOREs and MAX POTIONs
     //  the battle used.
     if (rt.bag_restores > 0){

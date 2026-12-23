@@ -42,23 +42,6 @@ Point ball_pos(const QString& ball){
     throw std::runtime_error(py_repr(ball).toStdString());
 }
 
-//  Answer 'Do you want to exit Pokémon GO?' with CANCEL.
-void cancel_exit(Host& host, const Nav::Lines& lines){
-    for (const Nav::Line& line : lines){
-        for (const Nav::Word& w : line.words){
-            if (Nav::like(w.text, "CANCEL", 0.8)){
-                host.tap(w.x, w.y);
-                return;
-            }
-        }
-    }
-    host.back();
-}
-
-//  Option 'Fast catch' ticked, and not resting after it failed twice in a row (fast_catch_on())?
-bool fast_catch_on(Host& host, const State& state){
-    return host.setting("fast_catch", false) && host.wall() >= state.fast_off_until;
-}
 
 bool contains_any(const QString& text, std::initializer_list<const char*> words){
     for (const char* word : words){
@@ -411,17 +394,13 @@ double do_encounter(Host& host, State& state, const cv::Mat& first){
         }
     }
 
+    //  No BACK after a ball that hit, to skip the animation: that was the option 'Fast catch' until December 2026.  Of the 791 times in 19 days BACK
+    //  did nothing 618 times, and when it did leave this screen the ball had missed nearly every time: that Pokémon could still have been caught.
     while (true){                                           //  keep throwing while the ball comes back
         const double t_throw = host.throw_ball(state.throw_hit);
         state.enc.throws++;
         state.enc.t_throw = t_throw;
         host.log(QString("ball %1 thrown").arg(state.enc.throws));
-        if (state.throw_hit.value_or(false) && fast_catch_on(host, state) && host.wanted("catch")){
-            const std::optional<double> wait = fast_catch_leave(host, state, t_throw);    //  clear hit: skip the catch animation
-            if (wait.has_value()){
-                return *wait;
-            }
-        }
         const bool back = wait_for_result(host, state, t_throw);        //  wait for flight + shaking
         if (!back || state.enc.throws >= Throw::MAX_THROWS || !host.wanted("catch")){
             //  OK was just tapped: give the map time to come back (a look right away would see the fading result screen and tap OK a
@@ -429,54 +408,6 @@ double do_encounter(Host& host, State& state, const cv::Mat& first){
             return host.wall() - state.enc.t_tap < 1.0 ? Throw::AFTER_OK_WAIT : 0.2;
         }
     }
-}
-
-
-std::optional<double> fast_catch_leave(Host& host, State& state, double t_throw){
-    const std::optional<Point> xy = state.enc_xy;
-    const double since = host.wall() - t_throw;
-    if (!xy.has_value()){
-        return std::nullopt;                                //  not known where the Pokémon is on the map: could not check it afterwards
-    }
-    if (since > Throw::FAST_BACK_LATEST){
-        host.log(QString("fast catch: %1 s after the release - too late to leave, waiting for the result").arg(fixed(since, 1)));
-        return std::nullopt;
-    }
-    if (since < Throw::FAST_BACK_AFTER){
-        host.sleep(Throw::FAST_BACK_AFTER - since);
-    }
-    const double t_back = host.wall();
-    host.log(QString("fast catch: clear hit - pressing BACK (%1 s after the release)").arg(fixed(t_back - t_throw, 1)));
-    host.back();
-    host.sleep(Throw::FAST_LOOK_AFTER);
-    cv::Mat img = host.quick_screenshot();
-    bool have_img = true;
-    if (!host.on_map(img)){
-        const Nav::Lines lines = host.ocr_lines(img, 100, 2150, 1.0);
-        const QString kind = screen_kind(host, img, lines);
-        if (kind == "exit"){                                //  the game was already on the map: BACK asks 'exit?'
-            host.log("fast catch: the game asks whether to exit - answering CANCEL");
-            cancel_exit(host, lines);
-            have_img = false;
-        }else{
-            host.log(QString("fast catch: after BACK the screen is '%1', not the map - waiting for the result the normal way "
-                             "(read: %2; debug/g_fast_back.png)").arg(kind, Nav::reads(lines, 80)));
-            host.save_picture("g_fast_back.png", img);
-            return std::nullopt;
-        }
-    }
-    state.enc.caught = true;                                //  (so the map does not count it as 'fled'; the check there decides)
-    state.fast_pending.xy = xy;
-    state.fast_pending.t = host.wall();
-    state.fast_pending.t_throw = t_throw;
-    state.fast_pending.t_back = t_back;
-    state.fast_pending.looks = 0;
-    if (have_img){
-        state.handoff.img = img;                            //  the map as it is now: the next step uses it
-        state.handoff.t = host.wall();
-        return 0.0;
-    }
-    return 1.5;
 }
 
 

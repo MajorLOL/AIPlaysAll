@@ -95,7 +95,8 @@ enum class Look{
 };
 
 //  Looks at one screenshot while the game starts: taps a news card or the safety notice away, says whether the map is there.
-Look startup_screen(Flow::Host& host, const cv::Mat& img);
+//  `egg` is set when it was an egg that hatches.
+Look startup_screen(Flow::Host& host, const cv::Mat& img, bool* egg = nullptr);
 
 //  How the start of the game (the command that starts it is not waited for) is going.
 struct Launch{

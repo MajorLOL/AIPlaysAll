@@ -269,6 +269,12 @@ void part_failing(const PartCounts::Alert& alert);
 void run_stuck(
     const StuckAlert& alert, const std::string& program, const std::string& stats, int64_t ran_ms
 );
+//  A run goes on, but it cannot do its work until the person does something
+//  (Pokemon GO: the storage of the Pokemon is full). With the messages of a run
+//  that seems stuck: the same option and tags.
+void needs_person(
+    const std::string& title, const std::vector<std::pair<std::string, std::string>>& fields, bool ping
+);
 //  The title and the fields of that message (for the test).
 std::string stuck_title(const StuckAlert& alert);
 std::vector<std::pair<std::string, std::string>> stuck_fields(

@@ -8,6 +8,7 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <QFile>
 #include <QJsonDocument>
@@ -283,6 +284,73 @@ int run_collection_checks(const QString& golden, QStringList& report){
         }
     }
     report.append(QString("collection: %1 parts of %2 answered as collection.py answers them").arg(want.size() - differ).arg(want.size()));
+
+    //  The teams to fight with now (not in collection.py): your Pokémon as they are, under the cap, of three kinds; and one that is powered up goes
+    //  before the same one with better IVs that is not.
+    {
+        const auto check = [&](bool good, const QString& what){
+            if (!good){
+                report.append("FAILED: collection: the teams to fight with now: " + what);
+                differ++;
+            }
+        };
+        int whole = 0;
+        for (const auto& [title, team] : build_teams(mons, evaluate_ready(mons, leagues, table, ranks), leagues, table, &ranks)){
+            QStringList names;
+            for (const Entry& e : team.team){
+                check(e.eval.cp == e.mon->cp && e.mon->cp <= team.cap && !e.eval.evolve && e.eval.form == e.mon->species, title + " has " + e.eval.form + " as it is not");
+                check(!names.contains(table.get(e.eval.form)->name), title + " has two of a kind");
+                names << table.get(e.eval.form)->name;
+            }
+            whole += names.size() == 3 ? 1 : 0;
+        }
+        check(whole > 0, "there is no team of three");
+
+        //  Two leagues that the same Pokémon fit in: both get the best three, as the party of a section is made for one of them only.
+        League cup = leagues[0];
+        cup.title = "A cup with the same Pokémon";
+        Ranks both{{leagues[0].title, ranks.value(leagues[0].title)}};
+        both.insert(cup.title, ranks.value(leagues[0].title));
+        const QJsonObject shared = ready_teams(QJsonObject{{"mons", want.value("mons")}}, {leagues[0], cup}, table, both);
+        const auto ids = [&](const QString& title){
+            QStringList out;
+            for (const QJsonValue& e : shared.value(title).toObject().value("team").toArray()){
+                out << e.toObject().value("mon").toObject().value("id").toString();
+            }
+            return out;
+        };
+        check(!ids(cup.title).isEmpty() && ids(cup.title) == ids(leagues[0].title), "a cup takes the Pokémon away from the league before it");
+
+        const League great{"Great League", 1500, "all"};
+        const Ranking ranking = ranks.value(leagues[0].title);
+        const Ranks one{{great.title, ranking}};
+        std::vector<Mon> two;
+        for (const std::pair<QString, Rank>& r : ranking.rows()){
+            const Species* row = table.get(r.first);
+            const int good[3] = {0, 15, 15};
+            const int bad[3] = {15, 1, 2};
+            const std::optional<Under> top = row != nullptr ? best_under(row->base, bad, great.cap) : std::nullopt;
+            if (!top.has_value() || top->cp < 1450){
+                continue;
+            }
+            for (const bool strong : {false, true}){
+                Mon m;
+                m.id = strong ? "strong" : "weak";
+                m.species = row->id;
+                m.has_ivs = true;
+                std::copy_n(strong ? bad : good, 3, m.ivs);
+                m.level = strong ? top->level : 5.0;
+                m.cp = cp_of(row->base, m.ivs, *m.level);
+                two.push_back(m);
+            }
+            break;
+        }
+        const Evals found = evaluate_ready(two, {great}, table, one);
+        check(two.size() == 2 && found.size() == 1 && found[0].id == "strong", "one that is not powered up is taken for the one that is");
+        two[1].cp = 1501;                                   //  (over the cap: it may not fight there)
+        const Evals over = evaluate_ready(two, {great}, table, one);
+        check(over.size() == 1 && over[0].id == "weak", "one over the cap is taken");
+    }
     return differ;
 }
 

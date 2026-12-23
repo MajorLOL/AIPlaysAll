@@ -926,6 +926,78 @@ Evals evaluate(const std::vector<Mon>& mons, const std::vector<League>& leagues,
     return out;
 }
 
+Evals evaluate_ready(const std::vector<Mon>& mons, const std::vector<League>& leagues, const Table& table, const Ranks& ranks){
+    static const Ranking none;
+    static const QRegularExpression form(" [(].*");
+    struct Best{
+        int mon = -1;
+        Eval eval;
+    };
+    //  {(league, name of the species without its form): the one that is worth most}
+    std::map<std::pair<QString, QString>, Best> best;
+    for (int i = 0; i < (int)mons.size(); i++){
+        const Mon& m = mons[(size_t)i];
+        const Species* own = table.get(m.species);
+        if (m.species.isEmpty() || own == nullptr || !m.has_ivs || m.cp <= 0){
+            continue;
+        }
+        const double level = (m.level.has_value() && *m.level != 0) ? *m.level : level_from_cp(own->base, m.ivs, m.cp, false).value_or(1.0);
+        const double c = Battle::cpm(level);
+        const double sp = (own->base[0] + m.ivs[0]) * c * (own->base[1] + m.ivs[1]) * c * std::floor((own->base[2] + m.ivs[2]) * c);
+        for (const League& lg : leagues){
+            const auto found = ranks.constFind(lg.title);
+            const Ranking& rk = found == ranks.constEnd() ? none : found.value();
+            const QString rid = (m.shadow && rk.get(m.species + "_shadow") != nullptr) ? m.species + "_shadow" : m.species;
+            const Rank* r = rk.get(rid);
+            if (r == nullptr || m.cp > lg.cap){             //  (no rank: PvPoke ranks every species that a cup takes)
+                continue;
+            }
+            const std::optional<Under> top = best_under(own->base, m.ivs, lg.cap);
+            if (!top.has_value() || top->sp <= 0){
+                continue;
+            }
+            const double fit = iv_fit(own->base, m.ivs, lg.cap);
+            Eval e;
+            e.form = m.species;
+            e.rid = rid;
+            e.form_name = own->name + (rid != m.species ? " (Shadow)" : "");
+            e.score = r->score;
+            e.rank = r->rank;
+            for (int k = 0; k < 3; k++){
+                e.roles[k] = r->roles[k];
+            }
+            e.fit = py_round(fit, 4);
+            e.value = py_round(r->score * (0.8 + 0.2 * fit) * std::min(1.0, sp / top->sp), 2);     //  (how far it is powered up)
+            e.level = level;
+            e.cp = m.cp;
+            e.moveset = r->moveset;
+            if (m.has_moves && !m.fast.isEmpty() && !m.charged.isEmpty()){                          //  (the moves that it has)
+                e.moveset = QStringList{m.fast} + m.charged;
+            }
+            e.now_level = level;
+            e.moves = moves_status(m, m.species, r->moveset, table);
+            Best& b = best[{lg.title, QString(own->name).remove(form)}];
+            if (b.mon < 0 || e.value > b.eval.value){
+                b.mon = i;
+                b.eval = e;
+            }
+        }
+    }
+    std::map<int, std::vector<std::pair<QString, Eval>>> per;                                       //  (in the order of the Pokémon)
+    for (const League& lg : leagues){
+        for (const std::pair<const std::pair<QString, QString>, Best>& b : best){
+            if (b.first.first == lg.title){
+                per[b.second.mon].emplace_back(lg.title, b.second.eval);
+            }
+        }
+    }
+    Evals out;
+    for (const std::pair<const int, std::vector<std::pair<QString, Eval>>>& p : per){
+        out.push_back(MonEvals{mons[(size_t)p.first].id, p.second});
+    }
+    return out;
+}
+
 Teams build_teams(const std::vector<Mon>& mons, const Evals& evals, const std::vector<League>& leagues, const Table& table, const Ranks* ranks){
     QHash<QString, const Mon*> by_id;
     for (const Mon& m : mons){
@@ -1279,11 +1351,30 @@ QJsonArray leagues_json(const std::vector<League>& leagues){
     return out;
 }
 
-QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
+namespace{
+std::vector<Mon> mons_of(const QJsonObject& collection){
     std::vector<Mon> mons;
     for (const QJsonValue& v : collection.value("mons").toArray()){
         mons.push_back(mon_from(v.toObject()));
     }
+    return mons;
+}
+}
+
+QJsonObject ready_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
+    const std::vector<Mon> mons = mons_of(collection);
+    const Evals evals = evaluate_ready(mons, leagues, table, ranks);
+    Teams out;
+    for (const League& lg : leagues){               //  (each league on its own: a Pokémon can be in the parties of more than one)
+        for (const std::pair<QString, Team>& team : build_teams(mons, evals, {lg}, table, simulate ? &ranks : nullptr)){
+            out.push_back(team);
+        }
+    }
+    return teams_json(out);
+}
+
+QJsonObject make_teams(const QJsonObject& collection, const std::vector<League>& leagues, const Table& table, const Ranks& ranks, bool simulate){
+    const std::vector<Mon> mons = mons_of(collection);
     const Evals evals = evaluate(mons, leagues, table, ranks);
     const Teams teams = build_teams(mons, evals, leagues, table, simulate ? &ranks : nullptr);
     QJsonObject out;

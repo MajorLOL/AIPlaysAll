@@ -49,6 +49,11 @@ static const char* mode_to_string(FileMode mode){
 
 #ifdef _WIN32
 //  Convert FileMode flags to wide C-style mode string for Windows.
+//
+//  AIPlaysAll: "N" in each of them: a program that is started from this one
+//  does not inherit the open file. (The updater did, and the window that it
+//  opened after the update: as long as that ran, the log of the installation
+//  could not be renamed, "Failed to rename log file".)
 static const wchar_t* mode_to_wstring(FileMode mode){
     bool read   = has_flag(mode, FileMode::READ);
     bool write  = has_flag(mode, FileMode::WRITE);
@@ -57,21 +62,21 @@ static const wchar_t* mode_to_wstring(FileMode mode){
 
     if (append){
         if (read){
-            return binary ? L"a+b" : L"a+";
+            return binary ? L"a+bN" : L"a+N";
         }else{
-            return binary ? L"ab" : L"a";
+            return binary ? L"abN" : L"aN";
         }
     }else if (write){
         if (read){
-            return binary ? L"w+b" : L"w+";
+            return binary ? L"w+bN" : L"w+N";
         }else{
-            return binary ? L"wb" : L"w";
+            return binary ? L"wbN" : L"wN";
         }
     }else if (read){
-        return binary ? L"rb" : L"r";
+        return binary ? L"rbN" : L"rN";
     }
 
-    return L"rb";
+    return L"rbN";
 }
 #endif
 

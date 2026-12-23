@@ -1,0 +1,752 @@
+/*  AIPlaysAll Pokemon GO Party Check (the battle parties held to pictures that are drawn here and played on a pretend game)
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  See AIPlaysAll_PokemonGoParty.h.  No screenshot of the game is used: the party screen, the PARTY tab and what is on them are drawn with the places
+ *  and colours that they have in the game on an unfolded phone.  Then the code of the bot plays two pretend games: one that offers a party for a cup
+ *  with a Pokémon in it that may not take part, and the PARTY tab with its sections, cards, names and list of the Pokémon.
+ *
+ */
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <memory>
+#include <vector>
+#include <opencv2/imgproc.hpp>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QRegularExpression>
+#include "AIPlaysAll_PokemonGoBattle.h"
+#include "AIPlaysAll_PokemonGoLock.h"
+#include "AIPlaysAll_PokemonGoParty.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace PokemonGo{
+namespace Party{
+
+namespace{
+
+const int W = Loop::REF_W;
+const int H = Loop::REF_H;
+const cv::Scalar CARD(239, 253, 247);
+const cv::Scalar INK(100, 90, 55);
+const cv::Scalar GREEN(150, 205, 110);
+const cv::Scalar PALE(222, 220, 195);
+
+int px(double x){
+    return (int)std::lround(x * W);
+}
+int py(double y){
+    return (int)std::lround(y * H);
+}
+cv::Rect box(double y0, double y1, double x0, double x1){
+    return cv::Rect(px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
+}
+bool in(int x, int y, double y0, double y1, double x0, double x1){
+    return box(y0, y1, x0, x1).contains(cv::Point(x, y));
+}
+void fill(cv::Mat& img, double y0, double y1, double x0, double x1, const cv::Scalar& colour){
+    cv::rectangle(img, box(y0, y1, x0, x1), colour, cv::FILLED);
+}
+void pill(cv::Mat& img, double y0, double y1, double x0, double x1, const cv::Scalar& colour){
+    const int r = (py(y1) - py(y0)) / 2;
+    cv::rectangle(img, cv::Rect(px(x0) + r, py(y0), px(x1) - px(x0) - 2 * r, 2 * r), colour, cv::FILLED);
+    cv::circle(img, cv::Point(px(x0) + r, py(y0) + r), r, colour, cv::FILLED, cv::LINE_AA);
+    cv::circle(img, cv::Point(px(x1) - r, py(y0) + r), r, colour, cv::FILLED, cv::LINE_AA);
+}
+void text(cv::Mat& img, const QString& what, double x, double y, double scale, const cv::Scalar& colour){
+    int base = 0;
+    const std::string s = what.toStdString();
+    const cv::Size size = cv::getTextSize(s, cv::FONT_HERSHEY_SIMPLEX, scale, 4, &base);
+    cv::putText(img, s, cv::Point(px(x) - size.width / 2, py(y) + size.height / 2), cv::FONT_HERSHEY_SIMPLEX, scale, colour, 4, cv::LINE_AA);
+}
+
+//  A line of the reader: each word in the middle of where it is.
+struct Said{
+    QString text;
+    double x;
+};
+Nav::Line line_of(const std::vector<Said>& words, double y){
+    Nav::Line line;
+    QStringList all;
+    for (const Said& word : words){
+        const QStringList parts = word.text.split(' ');
+        for (qsizetype i = 0; i < parts.size(); i++){
+            line.words.push_back(Nav::Word{parts[i], px(word.x + 0.05 * ((double)i - 0.5 * (double)(parts.size() - 1))), py(y)});
+        }
+        all << word.text;
+    }
+    line.text = all.join(' ');
+    line.x = line.words.empty() ? 0 : line.words[0].x;
+    line.y = py(y);
+    return line;
+}
+
+
+struct Pokemon{
+    QString name;
+    int cp = 0;
+    bool allowed = true;                        //  may take part in the cup
+};
+
+//  ---- the party screen of a cup
+
+cv::Mat party_picture(const std::vector<Pokemon>& party){
+    cv::Mat img(H, W, CV_8UC3, cv::Scalar(150, 90, 40));
+    fill(img, 0.565, 0.944, 0.066, 0.933, CARD);
+    bool good = true;
+    for (size_t i = 0; i < 3; i++){
+        const double x = std::array<double, 3>{0.312, 0.499, 0.687}[i];
+        cv::rectangle(img, box(0.696, 0.800, x - 0.065, x + 0.065), cv::Scalar(235, 215, 195), 4);
+        if (party[i].cp == 0){                  //  an empty slot
+            text(img, "+", x, 0.75, 4.0, cv::Scalar(120, 120, 120));
+            good = false;
+            continue;
+        }
+        const bool here = party[i].allowed;
+        good = good && here;
+        text(img, QString::number(party[i].cp), x + 0.018, 0.674, 2.2, INK);
+        cv::circle(img, cv::Point(px(x), py(0.75)), 60, here ? cv::Scalar(120, 40, 90) : cv::Scalar(235, 215, 220), cv::FILLED);
+        text(img, party[i].name, x, 0.822, 1.2, here ? INK : cv::Scalar(215, 210, 200));
+    }
+    pill(img, 0.827, 0.902, 0.314, 0.684, good ? GREEN : PALE);
+    text(img, "USE THIS PARTY", 0.5, 0.866, 1.6, cv::Scalar(255, 255, 255));
+    return img;
+}
+std::vector<Nav::PartyCp> party_numbers(const std::vector<Pokemon>& party){
+    std::vector<Nav::PartyCp> out;
+    for (size_t i = 0; i < 3; i++){
+        if (party[i].cp != 0){
+            out.push_back(Nav::PartyCp{party[i].cp, px(std::array<double, 3>{0.33, 0.517, 0.705}[i]), py(0.674)});
+        }
+    }
+    return out;
+}
+
+//  ---- the list of the Pokémon
+
+struct Place{
+    double x;
+    double y;
+};
+Place tile_place(size_t i){
+    return Place{0.20 + 0.30 * (double)(i % 3), 0.34 + 0.17 * (double)(i / 3)};
+}
+cv::Mat list_picture(const std::vector<Pokemon>& shown, const QString& search){
+    cv::Mat img(H, W, CV_8UC3, CARD);
+    for (size_t i = 0; i < std::min<size_t>(shown.size(), 9); i++){
+        const Place p = tile_place(i);
+        text(img, QString::number(shown[i].cp), p.x, p.y, 2.0, INK);
+        text(img, shown[i].name, p.x, p.y + 0.10, 1.2, INK);
+    }
+    text(img, search, 0.5, 0.248, 1.5, INK);
+    pill(img, 0.90, 0.96, 0.53, 0.93, GREEN);
+    return img;
+}
+Nav::Lines list_lines(const std::vector<Pokemon>& shown){
+    Nav::Lines out{line_of({{"TAGS", 0.27}, {"POKEMON", 0.73}}, 0.06), line_of({{"SEARCH", 0.5}}, 0.248)};
+    for (size_t row = 0; row < 3; row++){
+        std::vector<Said> numbers, names;
+        for (size_t i = 3 * row; i < std::min(shown.size(), 3 * row + 3); i++){
+            numbers.push_back(Said{"CP", tile_place(i).x - 0.08});
+            numbers.push_back(Said{QString::number(shown[i].cp), tile_place(i).x});
+            names.push_back(Said{shown[i].name.toUpper(), tile_place(i).x});
+        }
+        if (!numbers.empty()){
+            out.push_back(line_of(numbers, tile_place(3 * row).y));
+            out.push_back(line_of(names, tile_place(3 * row).y + 0.10));
+        }
+    }
+    out.push_back(line_of({{"CANCEL", 0.28}}, 0.93));
+    return out;
+}
+
+
+//  ---- the pretend games
+
+//  The party screen of a cup.
+class Cup : public Pretend::Game{
+public:
+    Cup(std::vector<Pokemon> has, std::vector<Pokemon> list) : party(std::move(has)), m_list(std::move(list)){}
+    std::vector<Pokemon> party;
+    int slot = -1;                              //  the list is open for this one
+    int swaps = 0;
+    int used = 0;                               //  taps on USE THIS PARTY
+    bool opens = true;                          //  a tap on a tile opens the list
+    void choose(const QString& league){ m_league = league; }
+
+    cv::Mat picture() override{ return slot < 0 ? party_picture(party) : list_picture(m_list, "Search"); }
+    Nav::Lines lines() override{
+        if (slot >= 0){
+            return list_lines(m_list);
+        }
+        Nav::Lines out{line_of({{"HOLIDAY CUP: GREAT LEAGUE EDITION", 0.5}}, 0.22), line_of({{"MAX CP PER POKEMON: 1.500", 0.5}}, 0.26),
+            line_of({{"CHOOSE YOUR PARTY", 0.5}}, 0.526)};
+        std::vector<Said> numbers, names;
+        for (size_t i = 0; i < 3; i++){
+            const double x = std::array<double, 3>{0.33, 0.517, 0.705}[i];
+            if (party[i].cp != 0){
+                numbers.push_back(Said{"CP", x - 0.07});
+                numbers.push_back(Said{QString::number(party[i].cp), x});
+                if (party[i].allowed){
+                    names.push_back(Said{party[i].name.toUpper(), x});
+                }
+            }
+        }
+        out.push_back(line_of(numbers, 0.674));
+        out.push_back(line_of(names, 0.822));
+        return out;
+    }
+    void touch(int x, int y) override{
+        if (slot < 0){
+            for (int i = 0; i < 3; i++){
+                const double middle = std::array<double, 3>{0.312, 0.499, 0.687}[(size_t)i];
+                if (opens && in(x, y, 0.696, 0.80, middle - 0.065, middle + 0.065)){
+                    slot = i;
+                    m_chosen.reset();
+                }
+            }
+            used += in(x, y, 0.827, 0.902, 0.314, 0.684) ? 1 : 0;
+            map = map || in(x, y, 0.075, 0.115, 0.075, 0.130);          //  (the round button with the door)
+            return;
+        }
+        for (size_t i = 0; i < m_list.size(); i++){
+            const Place p = tile_place(i);
+            if (in(x, y, p.y - 0.02, p.y + 0.12, p.x - 0.12, p.x + 0.12)){
+                m_chosen = m_list[i];
+            }
+        }
+        if (in(x, y, 0.90, 0.96, 0.53, 0.93)){
+            if (m_chosen.has_value()){
+                party[(size_t)slot] = *m_chosen;
+                swaps++;
+            }
+            slot = -1;
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{
+        slot = -1;                              //  (on the party screen itself it does nothing, as on the phone on 23 December)
+    }
+
+private:
+    std::vector<Pokemon> m_list;
+    std::optional<Pokemon> m_chosen;
+};
+
+
+//  The PARTY tab: a long page of sections with cards, on an unfolded phone.
+class Tab : public Pretend::Game{
+public:
+    struct Card{
+        QString name;
+        std::vector<Pokemon> party;             //  (empty: three slots with a +)
+    };
+    struct Section{
+        QString name;
+        std::vector<Card> cards;
+    };
+    std::vector<Section> sections{
+        {"GREAT LEAGUE", {{"New Party", {{"Toxtricity", 1498}, {"Weezing", 1499}, {"Oricorio", 1497}}}}},
+        {"ULTRA LEAGUE", {{"New Party", {{"Altaria", 2489}, {"Trevenant", 2492}, {"Swampert", 2477}}}, {"Second", {{"Walrein", 2400}, {"Cresselia", 2399}, {"Registeel", 2398}}}}},
+        {"MASTER LEAGUE", {{"New Party", {{"Dialga", 4100}, {"Zacian", 4000}, {"Mewtwo", 4050}}}}},
+        {"GYMS & RAIDS", {}},
+        {"POWER SPOTS", {}},
+    };
+    std::vector<Pokemon> owns{{"Lapras", 1489}, {"Noctowl", 1497}, {"Lanturn", 1494}, {"Dialga", 4100}, {"Zacian", 4000}, {"Lugia", 3900}};
+    QString dialog;                             //  "", "name" or "list"
+    bool keyboard_first = true;                 //  the name is asked for with the keyboard open, as on the phone on 23 December
+    bool enter_closes = true;                   //  ENTER closes the dialog (else only the keyboard's OK does)
+    bool asks_name = true;                      //  the + asks for a name (else it makes an empty card named New Party)
+    int done_fails = 0;                         //  so many taps on DONE do nothing
+    double roll = 1.7;                          //  how much further than the finger a swipe rolls
+    int trash = 0;
+    int wrong_plus = 0;                         //  a + of a section that no party was to be made in
+    double at = 0;                              //  how far the page is scrolled
+
+    static constexpr double HEAD = 0.30;        //  the height of a section without its cards, and of a card
+    static constexpr double CARD_H = 0.33;
+
+    //  Where everything is on the page, from its top.
+    struct Spot{
+        size_t section;
+        int card;                               //  -1: the name of the section itself
+        double y;                               //  the line of the name
+    };
+    std::vector<Spot> spots() const{
+        std::vector<Spot> out;
+        double y = 0.10;
+        for (size_t s = 0; s < sections.size(); s++){
+            out.push_back(Spot{s, -1, y + 0.19 - at});
+            y += HEAD;
+            for (size_t c = 0; c < sections[s].cards.size(); c++){
+                out.push_back(Spot{s, (int)c, y + 0.04 - at});
+                y += CARD_H;
+            }
+        }
+        return out;
+    }
+    double length() const{
+        double y = 0.10;
+        for (const Section& s : sections){
+            y += HEAD + CARD_H * (double)s.cards.size();
+        }
+        return y;
+    }
+
+    cv::Mat picture() override{
+        if (dialog == "list"){
+            return list_picture(found(), m_field);
+        }
+        cv::Mat img(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
+        fill(img, 0, 0.09, 0, 1, cv::Scalar(90, 40, 70));
+        for (const Spot& s : spots()){
+            if (s.y < 0.12 || s.y > 0.97){
+                continue;
+            }
+            if (s.card < 0){
+                text(img, sections[s.section].name, 0.5, s.y, 1.6, INK);
+                cv::circle(img, cv::Point(px(0.907), py(s.y)), px(0.034), cv::Scalar(131, 207, 129), cv::FILLED, cv::LINE_AA);
+                text(img, "+", 0.907, s.y, 2.5, cv::Scalar(255, 255, 255));
+                continue;
+            }
+            const Card& card = sections[s.section].cards[(size_t)s.card];
+            fill(img, std::max(s.y - 0.03, 0.09), std::min(s.y + 0.27, 1.0), 0.06, 0.94, cv::Scalar(238, 235, 215));
+            text(img, card.name, 0.5, s.y, 1.6, INK);
+            cv::line(img, cv::Point(px(0.832), py(s.y + 0.008)), cv::Point(px(0.849), py(s.y - 0.008)), INK, 9, cv::LINE_AA);     //  the pencil
+            cv::rectangle(img, box(s.y - 0.008, s.y + 0.010, 0.876, 0.894), INK, 4);                                             //  the trash can
+            for (size_t i = 0; i < 3; i++){
+                const double x = 0.22 + 0.278 * (double)i;
+                fill(img, s.y + 0.09, std::min(s.y + 0.19, 1.0), x - 0.06, x + 0.06, cv::Scalar(255, 255, 255));
+                if (i < card.party.size()){
+                    text(img, QString::number(card.party[i].cp), x, s.y + 0.07, 1.8, INK);
+                }
+            }
+        }
+        if (dialog == "name"){
+            fill(img, 0.22, 0.60, 0.03, 0.97, cv::Scalar(255, 255, 255));
+            text(img, "Set battle party name", 0.5, 0.29, 1.8, INK);
+            text(img, m_field, 0.4, m_keys ? 0.406 : 0.447, 1.8, INK);
+            if (m_keys){
+                fill(img, 0.59, 1.0, 0, 1, cv::Scalar(30, 30, 30));
+                text(img, "OK", 0.922, 0.555, 1.2, INK);
+            }else{
+                pill(img, 0.51, 0.57, 0.15, 0.85, GREEN);
+            }
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        if (dialog == "list"){
+            return list_lines(found());
+        }
+        Nav::Lines out{line_of({{"BATTLE", 0.297}, {"PARTY", 0.704}}, 0.068)};
+        if (dialog == "name"){
+            out.push_back(line_of({{"SET BATTLE PARTY NAME", 0.5}}, 0.29));
+            if (m_keys){
+                out.push_back(line_of({{m_field.isEmpty() ? QString("-") : m_field.toUpper(), 0.1}, {"OK", 0.922}}, 0.555));
+                out.push_back(line_of({{"Q", 0.1}, {"W", 0.2}, {"E", 0.3}, {"R", 0.4}, {"T", 0.5}, {"Y", 0.6}}, 0.728));
+                out.push_back(line_of({{"A", 0.1}, {"S", 0.2}, {"D", 0.3}, {"F", 0.4}, {"G", 0.5}}, 0.788));
+            }else{
+                out.push_back(line_of({{"CANCEL", 0.5}}, 0.61));
+            }
+            return out;
+        }
+        for (const Spot& s : spots()){
+            if (s.y < 0.12 || s.y > 0.97){
+                continue;
+            }
+            if (s.card < 0){
+                out.push_back(line_of({{sections[s.section].name, 0.5}}, s.y));
+                continue;
+            }
+            const Card& card = sections[s.section].cards[(size_t)s.card];
+            out.push_back(line_of({{card.name.toUpper(), 0.5}, {"7", 0.86}}, s.y));
+            if (!card.party.empty() && s.y + 0.07 < 0.99){
+                std::vector<Said> numbers;
+                for (size_t i = 0; i < card.party.size(); i++){
+                    numbers.push_back(Said{"CP", 0.12 + 0.278 * (double)i});
+                    numbers.push_back(Said{QString::number(card.party[i].cp), 0.22 + 0.278 * (double)i});
+                }
+                out.push_back(line_of(numbers, s.y + 0.07));
+            }
+        }
+        return out;
+    }
+    void touch(int x, int y) override{
+        if (map){
+            map = false;                        //  (the main menu and the Battle screen are not played here)
+            return;
+        }
+        const double fy = (double)y / H;
+        if (dialog == "name"){
+            if (m_keys ? in(x, y, 0.53, 0.58, 0.88, 0.97) : in(x, y, 0.51, 0.57, 0.15, 0.85)){
+                name_done();
+            }
+            return;
+        }
+        if (dialog == "list"){
+            const std::vector<Pokemon> shown = found();
+            for (size_t i = 0; i < shown.size(); i++){
+                const Place p = tile_place(i);
+                if (in(x, y, p.y - 0.02, p.y + 0.12, p.x - 0.12, p.x + 0.12) && m_picked.size() < 3){
+                    m_picked.push_back(shown[i]);
+                }
+            }
+            if (in(x, y, 0.90, 0.96, 0.53, 0.93)){
+                if (done_fails-- > 0){
+                    return;
+                }
+                sections[m_section].cards[(size_t)m_card].party = m_picked;
+                dialog.clear();
+            }else if (in(x, y, 0.90, 0.96, 0.15, 0.40)){
+                dialog.clear();
+            }
+            return;
+        }
+        for (const Spot& s : spots()){
+            if (s.y < 0.12){
+                continue;
+            }
+            if (s.card < 0){
+                if (std::hypot(x - px(0.907), y - py(s.y)) < px(0.034)){
+                    wrong_plus += sections[s.section].name != "GREAT LEAGUE" && sections[s.section].name != "MASTER LEAGUE" ? 1 : 0;
+                    sections[s.section].cards.push_back(Card{"New Party", {}});
+                    m_section = s.section;
+                    m_card = (int)sections[s.section].cards.size() - 1;
+                    if (asks_name){
+                        open_name();
+                    }
+                    return;
+                }
+                continue;
+            }
+            if (std::abs(fy - s.y) < 0.02 && std::abs(x - px(0.840)) < px(0.018)){
+                m_section = s.section;
+                m_card = s.card;
+                open_name();
+                return;
+            }
+            trash += std::abs(fy - s.y) < 0.02 && std::abs(x - px(0.885)) < px(0.018) ? 1 : 0;
+            for (int i = 0; i < 3; i++){
+                if (in(x, y, s.y + 0.09, s.y + 0.19, 0.16 + 0.278 * i, 0.28 + 0.278 * i)){
+                    m_section = s.section;
+                    m_card = s.card;
+                    m_picked.clear();
+                    m_field.clear();
+                    dialog = "list";
+                    return;
+                }
+            }
+        }
+    }
+    void drag(int, int y1, int, int y2) override{
+        if (dialog.isEmpty()){
+            at = std::clamp(at + roll * (double)(y1 - y2) / H, 0.0, std::max(length() - 0.9, 0.0));
+        }
+    }
+    void go_back() override{
+        if (dialog == "name" && m_keys){
+            m_keys = false;
+        }else if (!dialog.isEmpty()){
+            dialog.clear();
+        }else{
+            map = true;
+        }
+    }
+    QString shell(const QStringList& args) override{
+        const QString line = args.mid(1).join(' ');
+        static const QRegularExpression typed("^input text '(.*)'$");
+        const QRegularExpressionMatch m = typed.match(line);
+        if (m.hasMatch()){
+            m_field += m.captured(1);
+        }else if (line.startsWith("input keyevent 123")){
+            m_field.chop(line.count(" 67"));
+        }else if (line == "input keyevent 66" && dialog == "name"){
+            if (enter_closes){
+                name_done();
+            }
+        }
+        return QString();
+    }
+
+private:
+    void open_name(){
+        dialog = "name";
+        m_keys = keyboard_first;
+        m_field = "New Party";
+    }
+    void name_done(){
+        sections[m_section].cards[(size_t)m_card].name = m_field;
+        dialog.clear();
+    }
+    //  The list shows what is searched for ("Lapras&cp1489").
+    std::vector<Pokemon> found() const{
+        std::vector<Pokemon> out;
+        for (const Pokemon& p : owns){
+            if (m_field.isEmpty() || m_field.compare(QString("%1&cp%2").arg(p.name).arg(p.cp), Qt::CaseInsensitive) == 0){
+                out.push_back(p);
+            }
+        }
+        return out;
+    }
+    QString m_field;
+    bool m_keys = false;
+    size_t m_section = 0;
+    int m_card = 0;
+    std::vector<Pokemon> m_picked;
+};
+
+QJsonObject member(const QString& name, int cp, int becomes, bool evolve = false){
+    return QJsonObject{{"mon", QJsonObject{{"name", name}, {"cp", cp}}}, {"eval", QJsonObject{{"cp", becomes}, {"evolve", evolve}}}};
+}
+
+}   //  namespace
+
+
+int run_party_checks(QStringList& report){
+    int count = 0;
+    int failed = 0;
+    auto check = [&](bool good, const QString& what){
+        count++;
+        if (!good){
+            failed++;
+            report << "FAILED: " + what;
+        }
+    };
+    auto dimmed = [](const cv::Mat& img){
+        cv::Mat out;
+        img.convertTo(out, -1, 0.2);
+        return out;
+    };
+    const Pokemon toxtricity{"Toxtricity", 1498};
+    const Pokemon weezing{"Weezing", 1499, false};
+    const Pokemon oricorio{"Oricorio", 1497};
+    const Pokemon noctowl{"Noctowl", 1496};
+    const Pokemon skarmory{"Skarmory", 1495, false};
+    const Pokemon lanturn{"Lanturn", 1494};
+
+    //  ---- USE THIS PARTY and the tiles above it
+    for (const bool dark : {false, true}){
+        const QString how = dark ? " (dimmed)" : "";
+        const auto shown = [&](const std::vector<Pokemon>& party){ return dark ? dimmed(party_picture(party)) : party_picture(party); };
+        const std::vector<Pokemon> good{toxtricity, noctowl, oricorio};
+        check(!use_off(shown(good)) && slots_out(shown(good), party_numbers(good)).empty(), "a party that may fight is taken for one that may not" + how);
+        const std::vector<Pokemon> second{toxtricity, weezing, oricorio};
+        check(use_off(shown(second)), "the pale USE THIS PARTY is not seen" + how);
+        check(slots_out(shown(second), party_numbers(second)) == std::vector<int>{1}, "the faded Pokémon in the middle is not seen" + how);
+        const std::vector<Pokemon> two{skarmory, noctowl, weezing};
+        check(slots_out(shown(two), party_numbers(two)) == std::vector<int>({0, 2}), "two faded Pokémon are not seen" + how);
+        const std::vector<Pokemon> empty{toxtricity, oricorio, Pokemon{}};
+        check(use_off(shown(empty)) && slots_out(shown(empty), party_numbers(empty)) == std::vector<int>{2}, "the empty slot is not seen" + how);
+        check(slots_out(shown(second), {}) == std::vector<int>{1}, "the faded Pokémon is not seen when no CP was read" + how);
+    }
+    check(!use_off(cv::Mat(H, W, CV_8UC3, cv::Scalar(255, 255, 255))) && !use_off(cv::Mat(H, W, CV_8UC3, CARD)) && !use_off(cv::Mat())
+          && !use_off(cv::Mat(H, W, CV_8UC3, cv::Scalar(0, 0, 0))), "a page without the button has a pale one");
+
+    //  ---- the list of the Pokémon
+    {
+        const std::vector<Pokemon> list{weezing, toxtricity, noctowl, oricorio, skarmory, lanturn};
+        const std::vector<Tile> tiles = picker_tiles(list_lines(list), W, H);
+        bool same = tiles.size() == list.size();
+        for (size_t i = 0; same && i < list.size(); i++){
+            const Place p = tile_place(i);
+            same = tiles[i].cp == list[i].cp && tiles[i].name == list[i].name.toUpper()
+                && in(tiles[i].at.first, tiles[i].at.second, p.y - 0.02, p.y + 0.12, p.x - 0.12, p.x + 0.12);
+        }
+        check(same, "the tiles of the list are not read");
+        check(picker_tiles({line_of({{"SEARCH", 0.5}}, 0.25), line_of({{"CP", 0.1}, {"1494", 0.2}}, 0.86)}, W, H).empty(), "a tile behind DONE is taken");
+        //  (what the reader made of that list on 6 December)
+        const Nav::Lines real{line_of({{"Q", 0.43}, {"SEARCH", 0.53}}, 0.248), line_of({{"CP", 0.11}, {"1499", 0.2}, {"CE", 0.43}, {"1498", 0.51}, {"CP1497", 0.83}}, 0.345),
+            line_of({{"WEEZING", 0.18}, {"TOXTRICITY", 0.5}, {QString::fromUtf8("®NOCTOWL"), 0.80}}, 0.451)};
+        const std::vector<Tile> read = picker_tiles(real, W, H);
+        check(read.size() == 3 && read[2].cp == 1497 && read[2].name == "NOCTOWL", "the sign in front of a name is kept");
+    }
+
+    //  ---- a cup with a Pokémon that may not take part
+    const auto yes = [](const Flow::Info&){ return true; };
+    {
+        Cup game({toxtricity, weezing, oricorio}, {weezing, toxtricity, noctowl, oricorio, skarmory, lanturn});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Noctowl" && game.slot < 0, "Weezing is not changed for Noctowl: " + info.why);
+        check(game.used == 0 && !game.map, "the walk to the party screen starts a fight or leaves the screen");
+    }
+    {   //  The first one of the list may not take part either, and a second Toxtricity would be two of a kind.
+        Cup game({toxtricity, weezing, oricorio}, {Pokemon{"Toxtricity", 1500}, skarmory, lanturn});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 2 && game.party[1].name == "Lanturn", "the second choice is not taken: " + game.party[1].name + " " + info.why);
+    }
+    {   //  Two of them, on a game that dimmed itself.
+        Cup game({skarmory, noctowl, weezing}, {weezing, skarmory, oricorio, lanturn});
+        game.dim = true;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && !game.dim && game.party[0].name == "Oricorio" && game.party[2].name == "Lanturn", "two Pokémon are not changed on a dimmed game: " + info.why);
+    }
+    {   //  Nobody is left: the walk says so in time, and goes back to the map.
+        Cup game({toxtricity, weezing, oricorio}, {weezing, skarmory});
+        const double t0 = game.t;
+        const Flow::Run run = Flow::battle_run(game, {}, 5);
+        check(run.fought == 0 && game.used == 0 && game.map && !game.told.contains("RESTARTED") && game.t - t0 < 120 && !game.told.filter("may take part on the phone").isEmpty(),
+              QString("a party that cannot be made whole is not given up (%1 s)").arg(game.t - t0, 0, 'f', 0));
+    }
+    {   //  The walk alone, without a fight (the part "To the party screen"), changes nothing.
+        Cup game({toxtricity, weezing, oricorio}, {noctowl});
+        const Flow::Info info = Flow::open_menu(game, true, true);
+        check(info.ok && game.swaps == 0 && game.slot < 0, "a party is changed on a walk that does not fight");
+    }
+    {   //  The party screen of another league than the one that was chosen: not fought in, so its party stays too.
+        Cup game({toxtricity, weezing, oricorio}, {noctowl});
+        game.choose("Ultra League");
+        const Flow::Run run = Flow::battle_run(game, {}, 1);
+        check(run.fought == 0 && game.swaps == 0 && game.used == 0 && game.map, "the party of a league that is not fought in is changed: " + game.told.join(" / "));
+        Cup right({toxtricity, weezing, oricorio}, {noctowl});
+        right.choose("Great League");
+        (void)Flow::battle_run(right, Battle::load_team("(no file: the team of the program)"), 1);
+        check(right.swaps == 1 && right.used > 0, "the party of the chosen league is not changed: " + right.told.join(" / "));
+    }
+    {   //  The leagues are asked for in the middle of a set: BACK does nothing on this screen, the door does.
+        Cup game({toxtricity, noctowl, oricorio}, {});
+        const double t0 = game.t;
+        const Flow::Info info = Flow::open_menu(game, false, false, true);
+        check(!info.ok && info.why.contains("a set of battles is going on") && game.map && game.t - t0 < 25,
+              QString("the leagues are looked for on a party screen for %1 s: %2").arg(game.t - t0, 0, 'f', 0).arg(info.why));
+    }
+    {   //  USE THIS PARTY is green and does nothing: that was looked at for 240 seconds.
+        Cup game({toxtricity, noctowl, oricorio}, {});
+        const double t0 = game.t;
+        const Flow::Run run = Flow::battle_run(game, Battle::load_team("(no file: the team of the program)"), 1);
+        check(run.fought == 0 && game.used >= 3 && game.used < 20 && game.t - t0 < 240,
+              QString("a party screen that stays is not given up (%1 taps, %2 s): %3").arg(game.used).arg(game.t - t0, 0, 'f', 0).arg(game.told.join(" / ")));
+    }
+    {   //  The tile opens something else.
+        Cup game({toxtricity, weezing, oricorio}, {noctowl});
+        game.opens = false;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(!info.ok && info.why.contains("did not open") && game.kept.contains("g_battle_swap.png") && game.map, "a list that does not open is not told: " + info.why);
+    }
+    {
+        Cup game({toxtricity, noctowl, oricorio}, {});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 0 && game.kept.contains("g_battle_party.png"), "a party that may fight is changed");
+        game.dim = true;                        //  (the way back from a game that dimmed itself)
+        check(Flow::to_map(game, true) && !game.dim, "the way back to the map does not wake a dimmed game");
+    }
+
+    //  ---- the + and the pencil of the PARTY tab
+    {
+        Tab tab;
+        const cv::Mat img = tab.picture();
+        const std::vector<Tab::Spot> spots = tab.spots();
+        const std::optional<Nav::Spot> plus = plus_spot(img, py(spots[0].y));
+        check(plus.has_value() && std::abs(plus->first - px(0.907)) < 8 && std::abs(plus->second - py(spots[0].y)) < 8, "the + of a section is not found");
+        check(!plus_spot(img, py(spots[1].y + 0.2)).has_value(), "a + is found where there is none");
+        const std::optional<Nav::Spot> pencil = pencil_spot(img, py(spots[1].y));
+        check(pencil.has_value() && std::abs(pencil->first - px(0.840)) < 12, QString("the pencil is not found (%1)").arg(pencil.has_value() ? pencil->first : -1));
+        cv::Mat covered = img.clone();
+        fill(covered, spots[1].y - 0.03, spots[1].y + 0.03, 0.82, 0.86, cv::Scalar(238, 235, 215));
+        check(!pencil_spot(covered, py(spots[1].y)).has_value(), "the trash can is taken for the pencil");
+        check(!plus_spot(cv::Mat(), 100).has_value() && !pencil_spot(cv::Mat(), 100).has_value(), "an empty picture has a + or a pencil");
+    }
+
+    //  ---- a party for each league
+    const QJsonObject teams{
+        {"leagues", QJsonArray{QJsonObject{{"title", "Master League"}}, QJsonObject{{"title", "Holiday Cup: Great League Edition"}}}},
+        {"teams", QJsonObject{
+            {"Master League", QJsonObject{{"team", QJsonArray{member("Dialga", 4100, 4600), member("Zacian", 4000, 4329), member("Lugia", 3900, 3900)}}}},
+            {"Holiday Cup: Great League Edition", QJsonObject{{"team", QJsonArray{member("Lapras", 1489, 1489), member("Noctowl", 1497, 1500), member("Lanturn", 1494, 1499)}}}},
+        }},
+    };
+    auto holds = [](const Tab& tab, size_t section, const QStringList& names){
+        int own = 0;
+        bool right = false;
+        for (const Tab::Card& card : tab.sections[section].cards){
+            QStringList has;
+            for (const Pokemon& p : card.party){
+                has << p.name;
+            }
+            own += card.name == Nav::PARTY_NAME ? 1 : 0;
+            right = right || (card.name == Nav::PARTY_NAME && has == names);
+        }
+        return own == 1 && right;
+    };
+    const QStringList great{"Lapras", "Noctowl", "Lanturn"};
+    const QStringList master{"Dialga", "Zacian", "Lugia"};
+    struct Way{
+        const char* what;
+        bool asks_name;
+        bool keyboard_first;
+        bool enter_closes;
+        double roll;
+    };
+    for (const Way& way : {
+        Way{"as on 23 December", true, true, true, 1.7}, Way{"with the OK of the keyboard", true, true, false, 1.7}, Way{"with the green OK", true, false, false, 1.7},
+        Way{"with an empty card first", false, false, true, 1.7}, Way{"with short swipes", true, true, true, 1.0}, Way{"with swipes that roll on", true, true, true, 2.6},
+    }){
+        Tab tab;
+        tab.map = true;
+        tab.asks_name = way.asks_name;
+        tab.keyboard_first = way.keyboard_first;
+        tab.enter_closes = way.enter_closes;
+        tab.roll = way.roll;
+        const int made = Teams::make_battle_parties(tab, teams);
+        const bool good = made == 2 && holds(tab, 0, great) && holds(tab, 2, master) && tab.trash == 0 && tab.wrong_plus == 0 && tab.map
+            && tab.sections[1].cards.size() == 2 && tab.sections[3].cards.empty() && tab.sections[0].cards.size() == 2 && tab.sections[2].cards.size() == 2;
+        check(good, QString("the parties of two leagues are not made %1 (%2 made, %3 wrong +, %4 x trash): %5").arg(QLatin1String(way.what)).arg(made).arg(tab.wrong_plus)
+            .arg(tab.trash).arg(tab.told.join(" / ")));
+        //  Once more: both are there already.
+        const int again = Teams::make_battle_parties(tab, teams);
+        check(again == 2 && tab.sections[0].cards.size() == 2 && tab.sections[2].cards.size() == 2, QString("the parties are made twice %1").arg(QLatin1String(way.what)));
+    }
+    {   //  The section of the first league is not on the page: the second one is made in its own section, not where that stood before the scrolling.
+        Tab tab;
+        tab.map = true;
+        tab.sections.erase(tab.sections.begin() + 2);
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0, "without MASTER LEAGUE the other party is not made in its own section: " + tab.told.join(" / "));
+    }
+    {   //  A Pokémon of the first team is not there: the second party is made all the same.
+        Tab tab;
+        tab.map = true;
+        tab.owns.pop_back();
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0, "after a party that could not be filled the next one is not made: " + tab.told.join(" / "));
+    }
+    {   //  DONE of the first party does nothing: no swipes over the list, and the second party is made all the same.
+        Tab tab;
+        tab.map = true;
+        tab.done_fails = 1;
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0 && tab.map && !tab.told.filter("is not there after DONE").isEmpty(),
+              "after a DONE that does nothing the next party is not made: " + tab.told.join(" / "));
+    }
+    {   //  A team that has to be powered up or evolved first gets no party.
+        QJsonObject weak = teams;
+        QJsonObject all = weak.value("teams").toObject();
+        all["Holiday Cup: Great League Edition"] = QJsonObject{{"team", QJsonArray{member("Litleo", 507, 1493, true), member("Sableye", 316, 1495), member("Snorlax", 1346, 1480)}}};
+        weak["teams"] = all;
+        QStringList not_ready;
+        const std::vector<Teams::PartyWant> want = Teams::party_wanted(weak, Collection::Table(), &not_ready);
+        check(want.size() == 1 && want[0].section == "MASTER LEAGUE" && not_ready.size() == 1 && not_ready[0] == "GREAT LEAGUE: Litleo CP 507 of 1493, Sableye CP 316 of 1495",
+              "a team that is not powered up gets a party: " + not_ready.join(" / "));
+        //  ... unless there are three others that can fight now.
+        weak["ready"] = QJsonObject{{"Holiday Cup: Great League Edition", QJsonObject{{"team", QJsonArray{member("Lapras", 1489, 1489), member("Noctowl", 1497, 1497), member("Lanturn", 1494, 1494)}}}}};
+        not_ready.clear();
+        const std::vector<Teams::PartyWant> now = Teams::party_wanted(weak, Collection::Table(), &not_ready);
+        check(now.size() == 2 && not_ready.isEmpty() && now[1].section == "GREAT LEAGUE" && now[1].members == std::vector<std::pair<QString, int>>{{"Lapras", 1489}, {"Noctowl", 1497}, {"Lanturn", 1494}},
+              "the team that can fight now gets no party: " + not_ready.join(" / "));
+    }
+
+    report << QString("the battle parties: %1 checks, %2 failed").arg(count).arg(failed);
+    return failed;
+}
+
+
+}
+}
+}
+}

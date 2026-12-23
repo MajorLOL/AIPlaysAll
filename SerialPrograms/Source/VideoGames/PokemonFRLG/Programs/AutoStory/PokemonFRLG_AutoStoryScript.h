@@ -138,7 +138,8 @@ enum class StepType : uint8_t{
     PRESS,              //  text = button, p0 = times, p1 = ms between
     ELEVATOR,           //  p0 = floor cursor now, p1 = floor to pick
     OSCILLATE,          //  walk back and forth (dir) until a scene starts; p0 = max ms; p1 >= 3: a
-                        //  line of p1 tiles with a wall at both ends, run along (B held)
+                        //  line of p1 tiles with a wall at both ends, run along (B held).
+                        //  Its one step uses up a Safari Game, after RETIRE did not work
     PUSH,               //  push a Strength boulder toward dir
     BUY,                //  in a Poke Mart menu: p0 = item index, p1 = quantity; p2 = what it is
                         //  for the program's count of the bag (1 REVIVE, 2 FULL RESTORE or MAX
@@ -729,6 +730,30 @@ inline OnceLeave story_once_leave(const StoryScript& script, const StorySegment&
 }
 
 
+//  Does step "index" come after the first battle of a League (C10, C13, C15
+//  and the rounds for experience, C20_EXP), and before its Hall of Fame? The
+//  way out of those rooms is locked: the player is in one of them, or lost
+//  and stands in front of the nurse of the Indigo Plateau.
+inline bool story_in_league_rooms(const StoryScript& script, const StorySegment& segment, size_t index){
+    const std::string id = segment.id;
+    const bool champion = id.find("_CHAMPION") != std::string::npos;
+    if (!champion && id.find("_ELITE_FOUR") == std::string::npos){
+        return false;
+    }
+    for (size_t k = index < segment.step_count ? index : segment.step_count; k-- > 0;){
+        const StepType type = script.step(segment, k).type;
+        if (type == StepType::BATTLE){
+            return true;
+        }
+        if (type == StepType::HEAL || type == StepType::RESET){
+            return false;
+        }
+    }
+    //  The Champion has a segment of its own: it starts in LANCE's room.
+    return champion;
+}
+
+
 //  (Build 62) The step to go on with (1-based) of a save of build 61 or before
 //  (the program's save file had three words then), as it is in the story data of
 //  this build. Build 62 took a round of Lady Gillian out of the last trip of
@@ -990,6 +1015,28 @@ inline std::string story_where_for_claude(
             (then[k].empty() ? "" : " (then the program: " + then[k] + ")") + "\n";
     }
     out += story_way_notes(script, legs, then);
+    return out;
+}
+
+//  For a rescue: a part fails again and again from the save at step "from",
+//  and Claude is to get the game past it. Its next steps, 30 at most, in the
+//  program's own notes. Not the saves: Claude may not save (the program does
+//  once Claude is done), and gave a rescue up at once over them (23 December
+//  2026). "until": the step the path goes on with after these; the step count
+//  of the part: with the next part.
+inline std::string story_steps_for_rescue(
+    const StoryScript& script, const StorySegment& segment, size_t from, size_t& until
+){
+    until = segment.step_count < from + 30 ? segment.step_count : from + 30;
+    std::string out;
+    for (size_t k = from; k < until; k++){
+        const StoryStep& step = script.step(segment, k);
+        if (step.type == StepType::SAVE){
+            continue;
+        }
+        out += std::to_string(k + 1) + ". " + (step.label != nullptr ? step.label : "") +
+            (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
+    }
     return out;
 }
 

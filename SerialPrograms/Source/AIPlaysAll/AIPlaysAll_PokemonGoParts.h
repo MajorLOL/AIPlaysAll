@@ -43,7 +43,6 @@ inline constexpr const char* START = "Start Pokemon GO";
 inline constexpr const char* SPIN = "Spin a PokeStop";
 inline constexpr const char* CATCH = "Catch a Pokemon";
 inline constexpr const char* OPEN = "Open a Pokemon on the map";
-inline constexpr const char* FAST_CATCH = "Fast catch";
 
 //  How a go at a part went; none: it was not a go (nothing was tried, or the person stopped it).
 struct Result{
@@ -66,7 +65,12 @@ std::optional<Result> spin_result(bool spun, const QStringList& lines);
 std::string last_reason(const QStringList& lines, const QString& start = QString());
 
 
-//  The parts that only the lines of the log tell: starting the game, opening a Pokémon on the map, the fast catch.
+//  A line of the weekly round of the teams that says that it went on to the next Pokémon.  The round takes more than half an hour and counts nothing (no
+//  PokéStop, no catch), so these lines are its progress for the stuck watch.
+bool round_goes_on(const QString& line);
+
+
+//  The parts that only the lines of the log tell: starting the game, opening a Pokémon on the map.
 class LineWatch{
 public:
     struct Note{
@@ -81,7 +85,6 @@ public:
 private:
     std::optional<double> m_starting;
     std::optional<double> m_tapped;
-    std::optional<double> m_fast;
 };
 
 

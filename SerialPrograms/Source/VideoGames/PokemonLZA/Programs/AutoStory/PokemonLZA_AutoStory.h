@@ -25,6 +25,9 @@ namespace NintendoSwitch{
 namespace PokemonLZA{
 
 
+//  The languages of the game, for a dropdown.
+const EnumDropdownDatabase<NewGameLanguage>& new_game_language_database();
+
 //  Descriptor for the Pokemon Legends: Z-A AutoStory program.
 class AutoStory_Descriptor : public SingleSwitchProgramDescriptor{
 public:

@@ -392,7 +392,6 @@ public:
             Throw::REALISTIC
         )
         , CURVEBALL("Always throw a curveball", LockMode::LOCK_WHILE_RUNNING, false)
-        , FAST_CATCH("Fast catch: after a clear hit press Back to skip the catch animation", LockMode::LOCK_WHILE_RUNNING, false)
         , BUDDY("My buddy walks along on the map", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ON("Spin PokéStops", LockMode::LOCK_WHILE_RUNNING, true)
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
@@ -487,7 +486,6 @@ public:
             if (preset.catching){
                 PA_ADD_OPTION(THROW_TARGET);
                 PA_ADD_OPTION(CURVEBALL);
-                PA_ADD_OPTION(FAST_CATCH);
                 PA_ADD_OPTION(BUDDY);
             }
             if (preset.catching && preset.spin){
@@ -618,7 +616,6 @@ public:
             add("rocket_fight", m_preset.rocket || (chosen && (bool)ROCKET_ON));
             add("quests", m_preset.quests || (chosen && (bool)QUESTS_ON));
             add("curveball", catching && (bool)CURVEBALL);
-            add("fast_catch", catching && (bool)FAST_CATCH);
             add("buddy", catching && (bool)BUDDY);
             add("spin_only_when_full", catching && spin && (bool)SPIN_ONLY_WHEN_FULL);
             add("close_when_full", (bool)CLOSE_WHEN_FULL);
@@ -1024,6 +1021,19 @@ private:
         bot.set_on_count(stats_counter(env));
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
+        //  A full Pokémon storage: nothing is caught until the person makes room, so it is told at once (and before that, when it is almost full).
+        bot.set_storage_report([&env](const QString& package, const PokemonGo::Storage::News& news){
+            const std::string game = "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "");
+            std::vector<std::pair<std::string, std::string>> fields{{"Game:", game}};
+            if (news.places.has_value()){
+                fields.emplace_back("Places used:", std::to_string(news.places->used) + " of " + std::to_string(news.places->max));
+            }
+            fields.emplace_back("What to do:", news.what().toStdString());
+            //  (As code: Discord takes the * of 4* and 3* for its own.)
+            fields.emplace_back("Search for spare ones (look before you transfer):", "`" + std::string(PokemonGo::Teams::STORAGE_SEARCH) + "`");
+            env.log(game + ": " + news.title().toStdString() + ". " + news.what().toStdString(), COLOR_ORANGE);
+            Discord::needs_person(news.title().toStdString(), fields, news.full);
+        });
         //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
         //  a catch.  Only when a channel takes them (the look costs half a minute).
         if (Discord::webhooks_for({"Showcase"}) > 0){
@@ -1305,6 +1315,14 @@ private:
                         reserves << v.toObject().value("mon").toObject().value("name").toString();
                     }
                     env.log(("teams: " + title + ": " + members.join(", ") + (reserves.isEmpty() ? QString() : " | reserves: " + reserves.join(", "))).toStdString());
+                    QStringList now;
+                    for (const QJsonValue& v : PokemonGo::Teams::team_to_play(t, title)){
+                        const QJsonObject m = v.toObject().value("mon").toObject();
+                        now << QString("%1 CP %2").arg(m.value("name").toString()).arg(m.value("cp").toInt());
+                    }
+                    if (!now.isEmpty()){
+                        env.log(("teams: " + title + ": to fight with now: " + now.join(", ")).toStdString());
+                    }
                 }
                 ok = !all.isEmpty();
                 how = ok ? QString("the teams are made") : QString("no teams: scan your Pokémon first");
@@ -1478,7 +1496,6 @@ private:
     BooleanCheckBoxOption BATTLE_GIVE_UP;
     EnumDropdownOption<Throw> THROW_TARGET;
     BooleanCheckBoxOption CURVEBALL;
-    BooleanCheckBoxOption FAST_CATCH;
     BooleanCheckBoxOption BUDDY;
     BooleanCheckBoxOption SPIN_ON;
     BooleanCheckBoxOption CATCH_ON;

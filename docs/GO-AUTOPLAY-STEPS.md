@@ -62,11 +62,11 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **When:** At the start of each app of the run (and after a restart).
 
-The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X.
+The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X. The page of a Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When BACK came too late and the game asks if you want to exit it, the answer is CANCEL.
 
-**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `did not reach the map within 100 s`
+**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `the page of the hatched Pokémon at start-up`, `a new friendship level at start-up`, `'Do you want to exit Pokémon GO?' at start-up`, `did not reach the map within 100 s`
 
-**Picture:** none
+**Picture:** `g_start_unknown.png`
 
 **Then:** The layout check, then the bag and the battles (only when chosen) or the GO Pass, the bag and the gifts.
 
@@ -98,9 +98,9 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 
 **When:** A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before the battles, on each app.
 
-The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone.
+The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
 
-**In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`
+**In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`, `party: no party for`
 
 **Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
 
@@ -114,11 +114,11 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **When:** *GO Battle League: fight the battles first* is on: before anything else, on each app (the app under *Pokémon GO app* is played first).
 
-From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
+From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
-**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
+**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
 
-**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
+**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_swap.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
 **Then:** Starting the app again for the normal play of this app.
 
@@ -134,11 +134,11 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 **When:** *GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).
 
-Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the reward of the research does not fit: its pop-up is closed with the X.
+Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a reward there is not claimed but named in the log, because the next page of a research can ask for a choice that is yours.
 
-**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`
+**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`
 
-**Picture:** `g_quest_0.png`, `g_quest_rewards.png`
+**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`
 
 **Then:** The bag (at the start of an app), otherwise back to what it was doing on the map.
 
@@ -168,11 +168,11 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 **When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
 
-Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched.
 
-**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: the incubator`
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`
 
-**Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`
+**Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`, `g_eggs_incubators.png`, `g_eggs_after.png`
 
 **Then:** Back to the map.
 
@@ -186,7 +186,7 @@ Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator g
 
 **When:** Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* or *Send gifts* is on.
 
-Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit and when the bag is full. What was opened and sent today is remembered, so a new start does not visit the same friends again.
+Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. What was opened and sent today is remembered, so a new start does not visit the same friends again.
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
 
@@ -238,15 +238,15 @@ The Pokémon is looked at a second time on a new picture (an effect that flashes
 
 ### Catching
 
-<img src="images/go-autoplay/g_vangscherm.jpg" width="220" alt="g_vangscherm.png"> <img src="images/go-autoplay/g_berries.jpg" width="150" alt="g_berries.png"> <img src="images/go-autoplay/g_ring_1.jpg" width="150" alt="g_ring_1.png"> <img src="images/go-autoplay/g_fast_back.jpg" width="150" alt="g_fast_back.png">
+<img src="images/go-autoplay/g_vangscherm.jpg" width="220" alt="g_vangscherm.png"> <img src="images/go-autoplay/g_berries.jpg" width="150" alt="g_berries.png"> <img src="images/go-autoplay/g_ring_1.jpg" width="150" alt="g_ring_1.png">
 
 **When:** The catch screen is open.
 
-Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
+Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball.
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
-**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_catch_wait.png`, `g_berry_open.png`, `g_fast_back.png`
+**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_catch_wait.png`, `g_berry_open.png`
 
 **Then:** The map.
 
@@ -298,7 +298,7 @@ The camera is turned a little at a time, a bit more than a full circle per round
 
 **When:** The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.
 
-With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage is full* only stops are spun). When both are full the bag is cleaned up first; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the next app comes, otherwise the bot waits until you open the game again.
+With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage is full* only stops are spun). Only you can make room, so AIPlaysAll tells it: in the log and, with a ping, in Discord (tag *Stuck*), again after a day while it is still full. When it reads that 20 places or fewer are left, it tells that once too. When both are full the bag is cleaned up first; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the next app comes, otherwise the bot waits until you open the game again.
 
 **In the log:** `POKÉMON STORAGE FULL`, `POKÉMON STORAGE AND BAG FULL`, `catching re-enabled`
 

@@ -89,11 +89,15 @@ POINTS = [
                 "finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) "
                 "CONTINUE, never a friend request; until the map is there. Any other card that is still there at the "
                 "second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE "
-                "(never its green button, that opens the store), and a card with a round X its X.",
+                "(never its green button, that opens the store), and a card with a round X its X. The page of a "
+                "Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When "
+                "BACK came too late and the game asks if you want to exit it, the answer is CANCEL.",
         "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
                 "Weekly Challenge screen at start-up", "Weekly Challenge finished at start-up", "CONTINUE at start-up",
-                "a card of the game is in the way - tapping ", "did not reach the map within 100 s"],
-        "pictures": [],
+                "a card of the game is in the way - tapping ", "the page of the hatched Pokémon at start-up",
+                "a new friendship level at start-up", "'Do you want to exit Pokémon GO?' at start-up",
+                "did not reach the map within 100 s"],
+        "pictures": ["g_start_unknown"],
         "funcs": ["run_one_game", "startup_screen", "weekly_done"],
         "stop": "Open the app by hand, close what is in front of the map, and press Start. The run starts from "
                 "the map; nothing of the app has been done yet.",
@@ -117,9 +121,12 @@ POINTS = [
         "does": "The game fights with the saved party of a league; without one it makes a \"Recommended Battle "
                 "Party\" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra "
                 "and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the "
-                "section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE "
-                "and the name. Your own parties are left alone.",
-        "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of "],
+                "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
+                "searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties "
+                "are left alone. This is tried once per run and app. Without three that can fight now there is no party: "
+                "the battles are fought with the party of the game.",
+        "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
+                "party: no party for "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
                      "g_party_search", "g_party_name"],
         "funcs": ["make_battle_parties", "parties_due"],
@@ -133,15 +140,17 @@ POINTS = [
                 "under *Pokémon GO app* is played first).",
         "does": "From the map to the party screen of the league (rewards of a finished set and a new rank are "
                 "collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey "
-                "the battles of today are done. A Pokémon as a reward is caught by the normal play, then the "
-                "battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with "
-                "its X and there are no battles until the bag has room.",
-        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: battle ",
+                "the battles of today are done. When the league does not take a Pokémon of the party (a cup with only "
+                "some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A "
+                "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
+                "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
+                "bag has room.",
+        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
                 "battle: could not get back to the map - restarting the game"],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
                      "g_battle_leagues", "g_battle_claim", "g_battle_claim_N", "g_battle_collect_N", "g_battle_bag_full", "g_battle_storage_full",
-                     "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_wait", "g_battle_bars",
+                     "g_battle_popup_N", "g_battle_sN", "g_battle_party", "g_battle_swap", "g_battle_wait", "g_battle_bars",
                      "g_battle_fight_N", "g_battle_question_N", "g_battle_minigame", "g_battle_giveup", "g_battle_result", "g_battle_reward_catch"],
         "funcs": ["auto_battle", "battle_run", "battle_open_menu", "fight_battle"],
         "stop": "Start again: battles that were fought count for today (the BATTLE button turns grey after the "
@@ -151,12 +160,17 @@ POINTS = [
         "part": "first", "key": "go-pass", "title": "GO Pass rewards",
         "when": "*GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).",
         "does": "Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, "
-                "VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the "
-                "reward of the research does not fit: its pop-up is closed with the X.",
+                "VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by "
+                "their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the "
+                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass "
+                "has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a "
+                "reward there is not claimed but named in the log, because the next page of a research can ask for a choice "
+                "that is yours.",
         "log": ["quests: the quest button is gold", "quests: CLAIM REWARD of the research", "quests: CLAIM ALL",
-                "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open"],
-        "pictures": ["g_quest_0", "g_quest_rewards"],
-        "funcs": ["quests_due", "claim_quests", "_claim_research"],
+                "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open",
+                "quests: the quest button is still gold", "has a reward to claim, which is left to you"],
+        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special"],
+        "funcs": ["quests_due", "claim_quests", "_claim_research", "claim_rest"],
         "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
                 "claimed.",
     },
@@ -179,11 +193,13 @@ POINTS = [
         "part": "first", "key": "eggs", "title": "Eggs",
         "when": "On the map, at most every 30 minutes (2 hours after a look that found no free incubator).",
         "does": "Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a "
-                "free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a "
-                "screen that sells something, is never touched.",
-        "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: the incubator "],
-        "pictures": ["g_eggs_menu", "g_eggs_tabs"],
-        "funcs": ["eggs_due", "incubate_eggs", "egg_tab"],
+                "free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite "
+                "one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, "
+                "or a screen that sells something, is never touched.",
+        "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: INCUBATE at ",
+                "eggs: the incubator "],
+        "pictures": ["g_eggs_menu", "g_eggs_tabs", "g_eggs_incubators", "g_eggs_after"],
+        "funcs": ["eggs_due", "incubate_eggs", "egg_tab", "free_incubators"],
         "stop": "Go back to the map and press Start.",
     },
     {
@@ -191,9 +207,10 @@ POINTS = [
         "when": "Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* "
                 "or *Send gifts* is on.",
         "does": "Goes through the friend list: opens the gifts that friends sent and sends one to friends who "
-                "have none from you yet (an arrow by the name). It stops opening at the daily limit and when "
-                "the bag is full. What was opened and sent today is remembered, so a new start does not visit "
-                "the same friends again.",
+                "have none from you yet (an arrow by the name). It stops opening at the daily limit. When the "
+                "bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest "
+                "of the gifts are opened in another round, at most twice. What was opened and sent today is "
+                "remembered, so a new start does not visit the same friends again.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
@@ -234,12 +251,11 @@ POINTS = [
         "when": "The catch screen is open.",
         "does": "Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, "
                 "Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short "
-                "at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back "
-                "after a clear hit to skip the animation and checks on the map whether it was caught.",
+                "at the same Pokémon it throws further with every ball.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
-                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_berry_open", "g_fast_back"],
-        "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
+                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_berry_open"],
+        "funcs": ["do_encounter", "throw_ball"],
         "stop": "Finish the catch by hand (or run away) and press Start.",
     },
     {
@@ -271,7 +287,9 @@ POINTS = [
         "part": "between", "key": "storage-full", "title": "Pokémon storage or bag full",
         "when": "The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.",
         "does": "With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage "
-                "is full* only stops are spun). When both are full the bag is cleaned up first; if that frees "
+                "is full* only stops are spun). Only you can make room, so AIPlaysAll tells it: in the log and, with "
+                "a ping, in Discord (tag *Stuck*), again after a day while it is still full. When it reads that 20 places or "
+                "fewer are left, it tells that once too. When both are full the bag is cleaned up first; if that frees "
                 "nothing and *Close the game when both are full* is on, the game is closed: in a daily run the "
                 "next app comes, otherwise the bot waits until you open the game again.",
         "log": ["POKÉMON STORAGE FULL", "POKÉMON STORAGE AND BAG FULL", "catching re-enabled"],
@@ -358,7 +376,7 @@ MORE = {
     "gifts": ["g_friend_profile"],
     "rocket": ["g_rocket"],
     "find-pokemon": ["g_look1"],
-    "catch": ["g_berries", "g_ring_1", "g_fast_back"],
+    "catch": ["g_berries", "g_ring_1"],
 }
 # Where the run goes on after the step (the start point when you press Start again is always the map).
 NEXT = {

@@ -420,6 +420,13 @@ struct StoryBattleMemory{
     bool no_heal_items = false;
     //  FULL RESTOREs and MAX POTIONs used in the last battle.
     int restores_used = 0;
+    //  The last battle: its battle menu came up; its win was read (the EXP
+    //  of a wild battle, "PLAYER defeated ...!", the money); its last texts,
+    //  as read. A battle that ends without a win read may have been lost:
+    //  story_battle() then looks where the player stands.
+    bool menu_seen = false;
+    bool win_read = false;
+    std::vector<std::string> last_texts;
     //  "Faster battles" (StoryBattleSettings::fast_end): battles whose end
     //  was found by the fade to black, fades after which the player was not
     //  free to move (the loop went on as before), and the time from the

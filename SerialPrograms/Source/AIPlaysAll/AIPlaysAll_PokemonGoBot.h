@@ -18,7 +18,7 @@
  *    and the closing of the game that the bag needs sent to the agent (see shell()); when the storage and the bag are both full and the game
  *    has been closed, the bot stops (gamebot.py waits there until it sees the game running again - `pidof` -, which the agent cannot tell);
  *  - the GO Pass (Quests::claim_quests: the quest button that turns gold, the tab GO PASS, VIEW REWARDS, CLAIM ALL; the memory of the last look is in
- *    the program): the ported code, over the same touches and swipes;
+ *    the program): the ported code, over the same touches and swipes; only here: the rest of the research when that had nothing (Quests::claim_rest);
  *  - the temperatures: from the agent (0.2.4 and later: /v1/heat); with an older agent the pause when it gets hot does not happen;
  *  - the layout of the screen: taken to be the one of the canvas (the agent brings every screenshot to the canvas);
  *  - the camera that turns while the next picture is looked at: the swipe is made right away and waited for, which is slower but the same
@@ -51,6 +51,7 @@
 #include <vector>
 #include <opencv2/core.hpp>
 #include <QByteArray>
+#include <QHash>
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
@@ -66,6 +67,7 @@
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoStep.h"
+#include "AIPlaysAll_PokemonGoStorage.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
@@ -348,6 +350,9 @@ public:
     //  Discord channel takes them, gamebot's setting 'shiny_check'.)
     typedef std::function<void(const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> ShinyReport;
     void set_shiny_report(ShinyReport report){ m_shiny_report = std::move(report); }
+    //  The Pokémon storage of an app is full, or almost (AIPlaysAll_PokemonGoStorage.h): only the person can make room, so it is told.
+    typedef std::function<void(const QString& package, const Storage::News& news)> StorageReport;
+    void set_storage_report(StorageReport report){ m_storage_report = std::move(report); }
     //  Told of every count of the run ("stops", "caught", "fled", "won", "lost"): the counters of the program (the history of the days of
     //  the bot's web page, now the Runs panel of AIPlaysAll).
     void set_on_count(std::function<void(const QString&)> on_count){ m_on_count = std::move(on_count); }
@@ -359,6 +364,9 @@ private:
     //  lines_since(): those after the `count` that lines_told() said before.  counted(): a go at `part`: `run` does it, `judge` says how it went
     //  from what that returned and the lines (nothing: no go).  An error is a failure, and goes on.
     void on_line(const QString& text);
+    //  watch_storage(): what such a line says of the Pokémon storage.  storage_done(): another app comes, or the run ends.
+    void watch_storage(const QString& text);
+    void storage_done();
     uint64_t lines_told();
     QStringList lines_since(uint64_t count);
     //  Each app is an account of its own, and its parts can fail on their own.  (Those that fail now and then by themselves are counted together.)
@@ -398,6 +406,8 @@ private:
     std::optional<QByteArray> read_file(const QString& file);
     bool write_file(const QString& file, const QByteArray& data);
     Start::Settings battle_settings();
+    //  When the daily run started that goes on now (0: none).
+    double daily_start();
     //  A command of the throw for the phone, sent to the agent: what the phone wrote (throws std::runtime_error when the agent says no).
     QString send(const QStringList& args);
     struct Running{
@@ -436,6 +446,7 @@ private:
     int m_lost = 0;
     bool m_told_packages = false;
     bool m_told_teams = false;
+    QHash<QString, double> m_parties_tried;             //  the start of the daily run in which the battle parties of an app were made, or tried
     std::mt19937_64 m_random;
     std::optional<double> m_spin_at;
     std::optional<double> m_catch_at;
@@ -456,6 +467,9 @@ private:
     std::optional<double> m_encounter_from;             //  since when that goes on
     bool m_ran_away = false;                            //  the bot itself left it, after its last ball
     ShinyReport m_shiny_report;
+    StorageReport m_storage_report;
+    std::optional<double> m_full_since;                 //  the Pokémon storage is full since then
+    int m_caught_before = 0;                            //  the catches of this run before this app
     std::function<void(const QString&)> m_on_count;
     int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)
 };

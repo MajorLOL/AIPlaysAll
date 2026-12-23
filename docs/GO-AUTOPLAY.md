@@ -25,7 +25,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
 
 ## What it does, in order
 
-1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). Each team is then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. Then **the battles** (only with *GO Battle League* on). Each app fights its own GO Battle League battles at the start of its turn, as many as *Battles*, with the team made from its own Pokémon; the app under *Pokémon GO app* is played first. When the BATTLE button is grey, today's battles of that app are done.
+1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). The best three of each league that can fight now, without a power-up, are then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. When the league does not take a Pokémon of the party (a cup with only some types), the bot chooses another one from the list. Then **the battles** (only with *GO Battle League* on). Each app fights its own GO Battle League battles at the start of its turn, as many as *Battles*, with the team made from its own Pokémon; the app under *Pokémon GO app* is played first. When the BATTLE button is grey, today's battles of that app are done.
 2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
 3. **On the first map of the app**, before anything else:
    1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later). A reward that is a Pokémon is met with START ENCOUNTER and caught.
@@ -70,7 +70,6 @@ All options, as the program shows them, with their defaults:
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |
 | **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
 | Always throw a curveball | off |
-| Fast catch: after a clear hit press Back to skip the catch animation | off |
 | My buddy walks along on the map | off |
 | Spin PokéStops when the Pokémon storage is full (catching pauses until there is room) | off |
 | Open gifts from friends | on |
@@ -141,7 +140,7 @@ All options, as the program shows them, with their defaults:
 | "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
 | The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
 | "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |
-| "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. |
+| "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. A Discord channel with the tag *Stuck* gets a message with a ping. |
 | "heat: ... pausing" | Take the phone out of its case or out of the sun. It goes on when it has cooled down. |
 | The same screen keeps coming back | Close it by hand and send the picture of that step (see [the steps](GO-AUTOPLAY-STEPS.md)). |
 

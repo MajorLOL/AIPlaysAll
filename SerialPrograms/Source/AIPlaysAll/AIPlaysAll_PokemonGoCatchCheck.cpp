@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll (AIPlaysAll before), which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  The file of Mobile/tools/make_catch_golden.py holds little stories of do_encounter, wait_for_result, fast_catch_leave, tap_button, pick_berry
+ *  The file of Mobile/tools/make_catch_golden.py holds little stories of do_encounter, wait_for_result, screen_kind, tap_button, pick_berry
  *  and the rest of what gamebot.py does at the catch screen, played on a pretend phone with a pretend clock (see AIPlaysAll_PokemonGoStory.h):
  *  for every call the events in the order in which they happened.  What the code was GIVEN: the screenshots, the answers of the screen
  *  classifier, of the detector of buttons and of the text readers, the table of the tesseract program, what the throws and the steps did and
@@ -32,7 +32,6 @@ using Story::Abort;
 using Story::describe;
 using Story::mean_of;
 using Story::num;
-using Story::optional_num;
 using Story::same;
 
 
@@ -118,12 +117,6 @@ QJsonObject state_json(Replay& host, const State& st){
         {"ball_set", st.enc.ball_set}, {"berry", st.enc.berry}, {"caught", st.enc.caught}, {"start", num(st.enc.start)},
         {"t_result", num(st.enc.t_result)}, {"t_tap", num(st.enc.t_tap)}, {"t_throw", num(st.enc.t_throw)}, {"throws", st.enc.throws},
     });
-    out.insert("enc_xy", QJsonObject{{"xy", point_json(st.enc_xy)}});
-    out.insert("fast_pending", QJsonObject{
-        {"looks", st.fast_pending.looks}, {"t", num(st.fast_pending.t)}, {"t_back", num(st.fast_pending.t_back)},
-        {"t_throw", num(st.fast_pending.t_throw)}, {"xy", point_json(st.fast_pending.xy)},
-    });
-    out.insert("fast_state", QJsonObject{{"fails", st.fast_fails}, {"off_until", num(st.fast_off_until)}});
     out.insert("handoff", QJsonObject{
         {"img", st.handoff.img.empty() ? QJsonValue(QJsonValue::Null) : QJsonValue(host.index_of(st.handoff.img))},
         {"t", num(st.handoff.t)},
@@ -151,27 +144,8 @@ void apply_init(Replay& host, State& st, const QJsonObject& init){
                 else if (name == "t_tap"){ st.enc.t_tap = f.value().toDouble(); }
                 else{ host.fail("the story starts with an unknown part of enc: " + name); }
             }
-        }else if (key == "enc_xy"){
-            const QJsonArray xy = o.value("xy").toArray();
-            st.enc_xy = xy.size() == 2 ? std::optional<Point>(Point{xy.at(0).toInt(), xy.at(1).toInt()}) : std::nullopt;
         }else if (key == "throw_info"){
             st.throw_hit = o.value("hit").isBool() ? std::optional<bool>(o.value("hit").toBool()) : std::nullopt;
-        }else if (key == "fast_pending"){
-            for (auto f = o.begin(); f != o.end(); ++f){
-                const QString name = f.key();
-                if (name == "xy"){
-                    const QJsonArray xy = f.value().toArray();
-                    st.fast_pending.xy = xy.size() == 2 ? std::optional<Point>(Point{xy.at(0).toInt(), xy.at(1).toInt()}) : std::nullopt;
-                }
-                else if (name == "t"){ st.fast_pending.t = f.value().toDouble(); }
-                else if (name == "t_throw"){ st.fast_pending.t_throw = f.value().toDouble(); }
-                else if (name == "t_back"){ st.fast_pending.t_back = f.value().toDouble(); }
-                else if (name == "looks"){ st.fast_pending.looks = f.value().toInt(); }
-                else{ host.fail("the story starts with an unknown part of fast_pending: " + name); }
-            }
-        }else if (key == "fast_state"){
-            st.fast_fails = o.value("fails").toInt(st.fast_fails);
-            st.fast_off_until = o.value("off_until").toDouble(st.fast_off_until);
         }else if (key == "storage_state"){
             st.storage_full = o.value("full").toBool(st.storage_full);
         }else{
@@ -190,8 +164,9 @@ QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
     if (fn == "wait_for_result"){
         return wait_for_result(host, state, host.now() - call.value("ago").toDouble());
     }
-    if (fn == "fast_catch_leave"){
-        return optional_num(fast_catch_leave(host, state, host.now() - call.value("ago").toDouble()));
+    if (fn == "screen_kind"){
+        const cv::Mat img = picture();
+        return screen_kind(host, img, host.ocr_lines(img, 100, 2150, 1.0));
     }
     if (fn == "catch_result_button"){
         const std::optional<Point> btn = catch_result_button(host, state, picture());

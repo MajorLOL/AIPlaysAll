@@ -53,6 +53,13 @@ MinimapArrowReader minimap_arrow(StoryEnv& env);
 //  Returns a LockOnWatch backed by `env` that watches for move-effectiveness symbols under ZL.
 LockOnWatch move_symbols_lock_on(StoryEnv& env);
 
+//  Launches PLZA's own tile, whichever game ran. Fails as "launch_failed".
+std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env);
+
+//  AIPlaysAll: with the fast travel of the other programs (Donut Maker). A
+//  place that the map does not offer leaves the map closed again.
+std::optional<Pokemon::StoryFailure> fast_travel_to(StoryEnv& env, PlzaBackend& backend, Location to, bool zoom_to_max = false);
+
 //  PlzaBackend implementation driving a live Switch console.
 class PlzaConsoleBackend : public PlzaBackend{
 public:

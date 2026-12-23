@@ -4,6 +4,7 @@
 
 - [Before you start](#before-you-start)
 - [When something goes wrong](#when-something-goes-wrong)
+- [After Main Mission 3: Follow the Story](#after-main-mission-3-follow-the-story)
 - [The checkpoints](#the-checkpoints)
 - [Adding the next part of the story yourself](#adding-the-next-part-of-the-story-yourself)
 
@@ -21,6 +22,36 @@ After every autosave of the game the program sets the start checkpoint to it. To
 A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
 
 With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour.
+
+## After Main Mission 3: Follow the Story
+
+*Experimental, and only tried in a made-up city on the computer: it has not run on a console yet.* A second program on the same tile, **Follow the Story**, plays on from any save after Main Mission 3. It knows no routes. It does what the game itself tells a player: it looks for the marker of the mission on the minimap, finds a way there over the streets and through the gates of the zones, presses A at the prompt, reads on through the talks and fights the battles.
+
+**Before you start**
+
+1. In the game, keep *Minimap Rotation* in the options on **Fixed** (it starts that way: north stays at the top). The program cannot find its way on a map that turns.
+2. Set *Game Language*: the program reads the names of the places it flies to.
+3. Save, stand outside in the city and press Start. A team that is a few levels above the story helps more than any option.
+
+**What it does**
+
+- **No mission on the minimap?** It opens the map and turns the guidance on for the newest main mission in the mission list.
+- **The story waits for ticket points?** With *Z-A Royale* on it waits for the night, goes to a Battle Zone and battles there until the story goes on, for at most 10 nights.
+- **Low on HP?** It flies to a Pokémon Center (from Main Mission 4 on).
+- **A menu?** It takes the first answer. When the same question comes back it presses B, and after that it tries the next answers. An elevator that brings it back to the same floor gets another floor. In a shop it presses B, so it should not buy anything.
+- **It cannot get to the mission?** It tries again from other sides, with a flight to another Pokémon Center and a night of the Z-A Royale in between, five times in all.
+- **It still cannot go on?** It loads the last save and tries again, as often as *Loads of the save* says. It does not after 15 lost battles in one mission or when no mission shows, because a load would not change that. Then it goes to HOME, so that nothing can attack, and says what to do yourself.
+
+**What you do yourself.** These parts are too special for it. Do them, and start the program again:
+
+- missions that end on a roof or that ask you to climb, and mazes inside buildings;
+- Main Mission 5: the side missions that the story asks for first;
+- Main Mission 14: the password and the questions;
+- Main Missions 27 and 34: side missions 061 and (by one guide) 092, which make the Holovator on the way work;
+- a Rogue Mega Evolution that it keeps losing;
+- the surveys of Hyperspace Lumiose in Mega Dimension: catching and collecting for points.
+
+The marker of the missions of Mega Dimension has another shape and other colors. The program looks for them as they are on the large map: no picture of one on the small map was at hand. It has never been tried on Mega Dimension.
 
 ## The checkpoints
 
@@ -60,7 +91,7 @@ With *Start again by itself after an error* the programs page then presses Start
 
 ## Adding the next part of the story yourself
 
-Nobody has published a part after Main Mission 3 yet. How long to walk and what shows on the screen can only be found out on a console, so the program also plays **files of your own**, without a new build:
+*Follow the Story* above plays on without files. Where it gets stuck, a part of your own can take over: nobody has published one after Main Mission 3 yet. How long to walk and what shows on the screen can only be found out on a console, so the program also plays **files of your own**, without a new build:
 
 1. Make a folder `LegendsZA-Story` next to the program's folder `UserSettings` (for a second installation: next to the `UserSettings` in its own folder in `Installations`), and put a file such as `04.01.json` in it.
 2. Go back to the list of programs and open *Auto Story* again: the checkpoint is in the lists, after the ones before it. The order is the order of the ids.

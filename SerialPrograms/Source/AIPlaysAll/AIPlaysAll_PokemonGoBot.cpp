@@ -126,7 +126,10 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
         }
     }
     PartCounts::tells_its_parts();
-    m_phone.set_on_line([this](const QString& line){ on_line(line); });
+    m_phone.set_on_line([this](const QString& line){
+        on_line(line);
+        watch_storage(line);
+    });
 }
 
 PhoneBot::~PhoneBot(){
@@ -140,6 +143,7 @@ PhoneBot::~PhoneBot(){
         }
     }
     m_phone.set_on_line(std::function<void(const QString&)>());
+    storage_done();
 }
 
 
@@ -151,6 +155,9 @@ const qsizetype LINES_KEPT = 1000;
 }
 
 void PhoneBot::on_line(const QString& text){
+    if (Parts::round_goes_on(text)){            //  (23 December: "Stuck? No progress for 30:00" on Discord in the middle of the weekly round)
+        note_run_progress();
+    }
     std::optional<Parts::LineWatch::Note> note;
     {
         std::lock_guard<std::mutex> lock(m_lines_lock);
@@ -165,6 +172,44 @@ void PhoneBot::on_line(const QString& text){
     if (note.has_value()){
         PartCounts::note(part_name(note->part, note->kind), note->result.outcome, note->result.why, (int64_t)(note->seconds * 1000), note->kind);
     }
+}
+
+void PhoneBot::watch_storage(const QString& text){
+    if (!Storage::says_something(text)){
+        return;
+    }
+    std::optional<Storage::News> news;
+    try{
+        QJsonObject memory = read_json(Storage::MEMORY_FILE);
+        const QJsonObject before = memory.value(package()).toObject();
+        QJsonObject app = before;
+        news = Storage::line(text, app, wall());
+        if (app != before){
+            memory[package()] = app;
+            write_json(Storage::MEMORY_FILE, memory);
+        }
+        if (app.contains("full") && !m_full_since.has_value()){
+            m_full_since = monotonic();
+        }else if (!app.contains("full") && m_full_since.has_value()){
+            storage_done();                             //  (there is room again)
+        }
+    }catch (const std::exception&){
+        //  (the file cannot be written: it is told again the next time)
+    }
+    if (news.has_value() && m_storage_report){
+        m_storage_report(package(), *news);
+    }
+}
+
+void PhoneBot::storage_done(){
+    if (m_full_since.has_value()){
+        PartCounts::note(Storage::PART, PartCounts::Outcome::FAILED, Storage::PART_WHY,
+            (int64_t)((monotonic() - *m_full_since) * 1000), PartCounts::Kind::LUCK);
+        m_full_since.reset();
+    }else if (m_caught > m_caught_before){
+        PartCounts::note(Storage::PART, PartCounts::Outcome::WORKED, "", 0, PartCounts::Kind::LUCK);
+    }
+    m_caught_before = m_caught;
 }
 
 uint64_t PhoneBot::lines_told(){
@@ -248,16 +293,33 @@ QString PhoneBot::count(const QString& key){
 }
 
 void PhoneBot::gifts_round(){
-    counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{
-        Gifts::gifts_round(*this);
-        return true;
-    }, [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+    Gifts::rounds([&]{
+        return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this); },
+            [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+    }, [&]{
+        if (!setting("bag_clean", true)){               //  (the option 'Clean up a full bag' is off)
+            return 0;
+        }
+        log("gifts: cleaning up the bag first, then the rest of the gifts");
+        try{
+            return clean_bag();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+            bag_to_map();
+            return 0;
+        }
+    });
 }
 bool PhoneBot::quests_due(const cv::Mat& img){
     return Quests::quests_due(*this, m_quests, img);
 }
 QString PhoneBot::claim_quests(){
-    return counted(Parts::QUESTS, PartCounts::Kind::NORMAL, [&]{ return Quests::claim_quests(*this, m_quests); }, Parts::menu_result);
+    return counted(Parts::QUESTS, PartCounts::Kind::NORMAL, [&]{
+        const QString got = Quests::claim_quests(*this, m_quests);
+        return got == "nothing" ? Quests::claim_rest(*this, m_quests) : got;        //  (still gold: the rest of the research)
+    }, Parts::menu_result);
 }
 bool PhoneBot::eggs_due(){
     return Quests::eggs_due(*this, m_eggs);
@@ -497,6 +559,7 @@ QString PhoneBot::battle_app(){
 
 void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
+    storage_done();
     m_map.spin = true;
     m_map.catching = true;
     m_map.storage_full = false;
@@ -624,25 +687,46 @@ bool PhoneBot::teams_due(const QString&){
 }
 
 void PhoneBot::teams_refresh(const QString&, const Daily::Ask& stop){
-    counted(Parts::TEAMS, PartCounts::Kind::NORMAL, [&]{ return Teams::teams_refresh(*this, [&]{ return stop && stop(); }); },
+    const bool made = counted(Parts::TEAMS, PartCounts::Kind::NORMAL, [&]{ return Teams::teams_refresh(*this, [&]{ return stop && stop(); }); },
         [&](bool done, const QStringList& lines){ return Parts::teams_result(done, stop && stop(), lines); }
     );
+    if (made && !(stop && stop())){
+        m_parties_tried[package()] = daily_start();     //  (the round made the battle parties too, or could not)
+    }
+}
+
+double PhoneBot::daily_start(){
+    const std::optional<QJsonObject> daily = read_daily();
+    return daily.has_value() ? daily->value("start").toDouble() : 0;
 }
 
 bool PhoneBot::parties_due(const QString&){
-    if (!wanted("battle_parties") || m_pvpoke == nullptr){
+    //  (once per daily run and app: the program goes on for days, and a screen that was not read today can be read tomorrow)
+    if (!wanted("battle_parties") || m_pvpoke == nullptr || m_parties_tried.value(package(), -1) == daily_start()){
         return false;
+    }
+    const QJsonObject teams = load_teams();
+    if (!teams.isEmpty() && !teams.contains("ready") && !m_pvpoke->table().empty()){    //  (made by a build that did not know the teams to play with now)
+        try{
+            make_teams(load_collection());
+        }catch (const std::exception& e){
+            log(QString("teams: error %1").arg(QString::fromUtf8(e.what())));
+        }
     }
     return Teams::parties_due(*this);
 }
 
 void PhoneBot::make_parties(const QString&, const Daily::Beat& beat, const Daily::Ask& stop){
+    m_parties_tried[package()] = daily_start();
     counted(Parts::PARTY, PartCounts::Kind::NORMAL,
         [&]{ return Teams::make_battle_parties(*this, load_teams(), [&]{ if (beat){ beat(); } }, [&]{ return stop && stop(); }); },
         [&](int made, const QStringList& lines){
             return Parts::party_result(made, (int)Teams::party_wanted(load_teams(), table()).size(), stop && stop(), lines);
         }
     );
+    if (stop && stop()){
+        m_parties_tried.remove(package());              //  (cut short: the next turn goes on with it)
+    }
 }
 
 
@@ -684,7 +768,9 @@ void PhoneBot::make_teams(const QJsonObject& collection){
         throw std::runtime_error("the teams cannot be made without PvPoke's data");
     }
     const std::vector<Collection::League> leagues = Collection::leagues_from(collection.value("leagues").toArray());
-    QJsonObject out = Collection::make_teams(collection, leagues, m_pvpoke->table(), m_pvpoke->ranks(leagues));
+    const Collection::Ranks ranks = m_pvpoke->ranks(leagues);
+    QJsonObject out = Collection::make_teams(collection, leagues, m_pvpoke->table(), ranks);
+    out["ready"] = Collection::ready_teams(collection, leagues, m_pvpoke->table(), ranks);
     out["made"] = now_text();
     const QString game_of = collection.value("game").toString();
     out["game"] = game_of.isEmpty() ? package() : game_of;

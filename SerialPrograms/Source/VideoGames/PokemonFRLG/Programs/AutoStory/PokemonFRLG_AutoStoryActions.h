@@ -193,6 +193,13 @@ void story_push_boulder(StoryRuntime& rt, DpadPosition direction);
 //  length >= 3: a line of that many tiles with a wall at both ends, run
 //  along (B held) each way until bumping into the wall.
 void story_oscillate(StoryRuntime& rt, DpadPosition direction, int length, Milliseconds max_time, const std::string& what);
+//  Out of a Safari Game before it is over: RETIRE, the first entry of its
+//  start menu, and YES. From there on it goes as at the end of one: a warp to
+//  the desk, "Did you catch your fair share?" and two steps down, which are
+//  for the story's next step (SafariZone_EventScript_Exit, the end of
+//  "Time's up!" too). False: it did not work, the menu is closed again and
+//  the game is still on.
+bool story_safari_retire(StoryRuntime& rt, const std::string& what);
 //  StepType::PACE (build 45): the Pokemon out of its box for its friendship
 //  (rt.out_*, out_friend) walks back and forth along a line of "length" tiles
 //  between two walls, run along as story_oscillate() does, until its blocks

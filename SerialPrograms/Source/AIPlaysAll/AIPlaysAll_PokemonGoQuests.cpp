@@ -20,6 +20,7 @@
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
+#include "AIPlaysAll_PokemonGoStart.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -57,10 +58,52 @@ std::optional<Found> tap_word(Map::Host& host, const Nav::Lines& lines, const QS
     return std::nullopt;
 }
 
+//  The parts of `where` that have the orange of a button: hue 8 to 24, strong (saturation 130 or more) and light (`value` or more).  The letters in
+//  them are filled up (`close`), what is thinner than `open` is left out.  The places are those of the whole picture.
+std::vector<cv::Rect> orange_parts(const cv::Mat& img, cv::Rect where, int value, int close, int open){
+    where &= cv::Rect(0, 0, img.cols, img.rows);
+    if (where.width <= 0 || where.height <= 0 || img.type() != CV_8UC3){
+        return {};
+    }
+    cv::Mat hsv;
+    cv::cvtColor(img(where), hsv, cv::COLOR_BGR2HSV);
+    cv::Mat orange;
+    cv::inRange(hsv, cv::Scalar(8, 130, value), cv::Scalar(24, 255, 255), orange);
+    cv::morphologyEx(orange, orange, cv::MORPH_CLOSE, cv::Mat::ones(close, close, CV_8U));
+    cv::morphologyEx(orange, orange, cv::MORPH_OPEN, cv::Mat::ones(open, open, CV_8U));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(orange, labels, stats, centroids);
+    std::vector<cv::Rect> out;                              //  (in the order of their top rows)
+    for (int i = 1; i < n; i++){
+        out.emplace_back(
+            where.x + stats.at<int>(i, cv::CC_STAT_LEFT), where.y + stats.at<int>(i, cv::CC_STAT_TOP),
+            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT)
+        );
+    }
+    return out;
+}
+
+//  The green button (VIEW REWARDS, START ENCOUNTER) under the line that has `words`: the reader does not always see its white letters.
+std::optional<Start::Found> green_under(const cv::Mat& shot, const Nav::Lines& lines, const QString& words){
+    for (const Nav::Line& line : lines){
+        if (line.text.toUpper().remove(' ').contains(words)){
+            return Start::find_pill_button(shot, line.y);
+        }
+    }
+    return std::nullopt;
+}
+
 //  _reward_encounter(): 'A Pokémon has appeared!' (a Pokémon of the GO Pass, 6 December): START ENCOUNTER, never LATER - the normal bot catches it, and
 //  the quests are looked at again a minute after it.
-bool reward_encounter(Map::Host& host, State& state, const Nav::Lines& lines){
-    const std::optional<Found> found = tap_word(host, lines, {"START", "ENCOUNTER"});
+bool reward_encounter(Map::Host& host, State& state, const cv::Mat& shot, const Nav::Lines& lines){
+    std::optional<Found> found = tap_word(host, lines, {"START", "ENCOUNTER"});
+    if (!found.has_value()){
+        //  (LATER, under it, is no button but green letters)
+        if (const std::optional<Start::Found> button = green_under(shot, lines, "HASAPPEARED")){
+            host.tap(button->x, button->y);
+            found = Found{"START ENCOUNTER", button->x, button->y};
+        }
+    }
     if (!found.has_value()){
         return false;
     }
@@ -103,6 +146,7 @@ std::vector<Match> matches(const Nav::Line& line, const QRegularExpression& patt
 const QRegularExpression EGG_KM("(\\d+(?:[.,]\\d+)?) ?/ ?(\\d+) ?KM");
 const QRegularExpression EGG_USES("(\\d+) ?USES?\\b");
 const char* const EGG_INFINITE[] = {"∞", "OO", "CO", "0O", "O0", "C0"};
+const char* const INFINITE = "the infinite one";
 const char* const EGG_BUY[] = {"BUY", "PURCHASE", "POKECOIN", "POKÉCOIN", "SHOP"};
 
 bool egg_unhatched(const Nav::Lines& lines){
@@ -176,39 +220,52 @@ QString quests_full(Map::Host& host, State& state){
     return "full";
 }
 
+//  CLAIM REWARD: as the reader saw it, or read on an orange bar (its white letters are not in the grey picture).
+std::optional<Found> claim_reward(Map::Host& host, const cv::Mat& shot, const Nav::Lines& lines){
+    for (const Nav::Line& line : lines){
+        if (line.text.toUpper().remove(' ').contains("CLAIMREWARD")){
+            return Found{line.text, line.x, line.y};
+        }
+    }
+    for (const cv::Rect& bar : claim_bars(shot)){
+        for (const Nav::Line& line : host.ocr_lines(darkest(shot), bar.y, bar.y + bar.height, 0.6)){
+            if (line.text.toUpper().contains("CLAIM")){
+                return Found{line.text, line.x, line.y};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 //  _claim_research(): the quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
 //  7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often (-1: a Pokémon came as
 //  the reward - 'catch' in Python; -2: 'Your Pokémon storage is full.' - 'full').  A bar that is still there after a tap is tapped at most RESEARCH_CLAIMS
-//  times; 'Your Item Bag is full!' ends it.
-int claim_research(Map::Host& host, State& state, Nav::Lines lines){
+//  times; 'Your Item Bag is full!' ends it (`bag_full`).
+int claim_research(Map::Host& host, State& state, cv::Mat shot, Nav::Lines lines, bool& bag_full){
+    bag_full = false;
     int n = 0;
     while (n < RESEARCH_CLAIMS){
-        std::optional<Found> found;
-        for (const Nav::Line& line : lines){
-            if (line.text.toUpper().remove(' ').contains("CLAIMREWARD")){
-                found = Found{line.text, line.x, line.y};
-                break;
-            }
-        }
+        const std::optional<Found> found = claim_reward(host, shot, lines);
         if (!found.has_value()){
             break;
         }
         n++;
         host.log(QString("quests: CLAIM REWARD of the research at (%1, %2)").arg(found->x).arg(found->y));
         host.tap(found->x, found->y);
-        const cv::Mat shot = Flow::settled(host, 3.0);
+        shot = Flow::settled(host, 3.0);
         lines = host.ocr_lines(shot, 100, 2150, 0.6);
         if (Nav::bag_full_popup(lines)){                    //  (the reward does not fit: closed with its X, never MANAGE ITEMS or UPGRADE)
             host.log("quests: 'Your Item Bag is full!' - the reward of the research does not fit; closing it (the bag clean-up makes room, "
                      "or discard items yourself)");
             tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
             host.sleep(2.0);
+            bag_full = true;
             return n - 1;
         }
         if (storage_full_reward(host, lines)){
             return -2;
         }
-        if (reward_encounter(host, state, lines)){
+        if (reward_encounter(host, state, shot, lines)){
             return -1;
         }
         const std::pair<QString, double> klass = host.screen_class(shot);
@@ -221,8 +278,143 @@ int claim_research(Map::Host& host, State& state, Nav::Lines lines){
     return n;
 }
 
+//  The tab GO PASS.  Its orange dot (something of it can be claimed) takes the reader's eye off the name: '@ RESEARCH' (9 of 9 times 'no GO PASS tab').
+bool open_pass(Map::Host& host, const cv::Mat& shot, const Nav::Lines& lines){
+    if (tap_word(host, lines, {"GO PASS"}).has_value()){
+        return true;
+    }
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            if (!Nav::like(word.text.toUpper(), "RESEARCH", 0.8)){
+                continue;
+            }
+            if (const std::optional<Loop::Point> dot = pass_dot(shot, word.y)){
+                host.log(QString("quests: the orange dot of the tab GO PASS at (%1, %2)").arg(dot->x).arg(dot->y));
+                host.tap(dot->x + (int)(DOT_TO_NAME * shot.cols), dot->y);
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
+//  The one of the names in the row under the tabs that is `text`.
+std::optional<Name> named(const Nav::Lines& lines, const cv::Mat& shot, const QString& text){
+    for (const Name& name : row_names(lines, shot.cols, shot.rows)){
+        if (Nav::like(name.text, text, 0.8)){
+            return name;
+        }
+    }
+    return std::nullopt;
+}
+
+//  ... where it is now.  The page may have been scrolled down (`down` times) and the row with it: then up again first.
+std::optional<Name> find_name(Map::Host& host, const QString& text, int down){
+    for (int attempt = 0; attempt < 2; attempt++){
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            return std::nullopt;
+        }
+        if (const std::optional<Name> name = named(host.ocr_lines(shot, 100, 700, 0.6), shot, text)){
+            return name;
+        }
+        if (down == 0){
+            return std::nullopt;
+        }
+        for (int k = 0; attempt == 0 && k < down; k++){
+            host.swipe(884, 900, 884, 1700, 700);
+            host.sleep(1.2);
+        }
+    }
+    return std::nullopt;
+}
+
+//  The picture of a tab of the research, to see afterwards what was there.
+void keep_tab(Map::Host& host, const QString& tab, const cv::Mat& shot){
+    if (tab == "TODAY"){
+        host.save_picture("g_quest_today.png", shot);
+    }else if (tab == "EVENTS"){
+        host.save_picture("g_quest_events.png", shot);
+    }else{
+        host.save_picture("g_quest_special.png", shot);
+    }
+}
+
+}
+
+
+cv::Mat darkest(const cv::Mat& img){
+    if (img.channels() < 3){
+        return img;
+    }
+    std::vector<cv::Mat> colours;
+    cv::split(img, colours);
+    cv::Mat out;
+    cv::min(colours[0], colours[1], out);
+    cv::min(out, colours[2], out);
+    return out;
+}
+
+std::optional<Loop::Point> pass_dot(const cv::Mat& img, int row){
+    const int w = img.cols;
+    const int reach = (int)(0.03 * w);
+    for (const cv::Rect& part : orange_parts(img, cv::Rect(0, row - reach, w / 2, 2 * reach), 200, 5, 5)){
+        const int small = std::min(part.width, part.height);
+        const int large = std::max(part.width, part.height);
+        if (0.010 * w <= small && large <= 0.035 * w && large - small <= 0.3 * large){
+            return Loop::Point{part.x + part.width / 2, part.y + part.height / 2};
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<cv::Rect> claim_bars(const cv::Mat& img){
+    const int w = img.cols;
+    const int top = (int)(ROW_TO * img.rows);
+    std::vector<cv::Rect> out;
+    for (const cv::Rect& part : orange_parts(img, cv::Rect(0, top, w, img.rows - top), 200, 25, 25)){
+        if (part.width >= 0.5 * w && part.height >= 0.045 * w){
+            out.push_back(part);
+        }
+    }
+    return out;
+}
+
+std::optional<Loop::Point> claim_all_button(const cv::Mat& img){
+    const int w = img.cols;
+    const int top = (int)(0.80 * img.rows);
+    for (const cv::Rect& part : orange_parts(img, cv::Rect(0, top, (int)(0.42 * w), img.rows - top), 215, 25, 25)){
+        if (0.03 * w <= part.x && part.x <= 0.12 * w && 0.14 * w <= part.width && part.width <= 0.32 * w
+            && 0.05 * w <= part.height && part.height <= 0.12 * w){
+            return Loop::Point{part.x + part.width / 2, part.y + part.height / 2};
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<Name> row_names(const Nav::Lines& lines, int w, int h){
+    std::vector<Name> out;
+    for (const Nav::Line& line : lines){
+        if (line.y < ROW_FROM * h || line.y >= ROW_TO * h){
+            continue;
+        }
+        const Nav::Word* first = nullptr;
+        const Nav::Word* last = nullptr;
+        for (const Nav::Word& word : line.words){
+            //  The words of a name stand one space apart, two names much further: what is left of the way from middle to middle without half of each word.
+            const double apart = last == nullptr ? w : word.x - last->x - LETTER * w * (double)(word.text.size() + last->text.size()) / 2;
+            if (apart > NAMES_APART * w){
+                first = &word;
+                out.push_back(Name{word.text.toUpper(), word.x, line.y});
+            }else{
+                out.back().text += " " + word.text.toUpper();
+                out.back().x = (first->x + word.x) / 2;
+            }
+            last = &word;
+        }
+    }
+    return out;
+}
 
 bool quest_gold(const cv::Mat& img){
     const int h = img.rows;
@@ -263,10 +455,11 @@ QString claim_quests(Map::Host& host, State& state){
         host.log("quests: the quest screen did not open");
         return "failed";
     }
-    if (reward_encounter(host, state, lines)){
+    if (reward_encounter(host, state, shot, lines)){
         return "catch";
     }
-    const int research = claim_research(host, state, lines);
+    bool bag_full = false;
+    const int research = claim_research(host, state, shot, lines, bag_full);
     if (research == -1){
         return "catch";
     }
@@ -278,7 +471,7 @@ QString claim_quests(Map::Host& host, State& state){
         lines = host.ocr_lines(shot, 100, 2150, 0.6);
     }
     const int h = shot.rows;
-    if (!tap_word(host, lines, {"GO PASS"}).has_value()){
+    if (!open_pass(host, shot, lines)){
         host.log(QString("quests: no GO PASS tab (%1)").arg(Nav::reads(lines, 80)));
         tap_fraction(host, CLOSE_X, CLOSE_Y);
         return "failed";
@@ -291,21 +484,43 @@ QString claim_quests(Map::Host& host, State& state){
             pages.push_back(Found{line.text, line.x, line.y});
         }
     }
+    //  (7 December: two passes that run at the same time, side by side: TROPICAL PARADISE | DECEMBER)
+    const std::vector<Name> names = pages.empty() ? row_names(lines, shot.cols, h) : std::vector<Name>();
+    const bool side_by_side = names.size() > 1;
+    for (size_t i = 0; side_by_side && i < names.size(); i++){
+        pages.push_back(Found{names[i].text, names[i].x, names[i].y});
+    }
     if (pages.empty()){
         pages.push_back(std::nullopt);
     }
     bool claimed = research > 0;
+    int down = 0;
     for (size_t p = 0; p < pages.size() && p < (size_t)PAGES; p++){
-        const std::optional<Found>& page = pages[p];
+        std::optional<Found> page = pages[p];
+        if (side_by_side && p > 0){
+            const std::optional<Name> name = find_name(host, page->text, down);
+            if (!name.has_value()){
+                host.log(QString("quests: the pass '%1' is not in view any more").arg(page->text));
+                break;
+            }
+            page = Found{name->text, name->x, name->y};
+        }
         if (page.has_value()){
             host.tap(page->x, page->y);
             host.sleep(2.0);
         }
+        down = 0;
         bool found = false;
         for (int look = 0; look < PAGE_LOOKS; look++){      //  down the page to 'Claimable rewards' / VIEW REWARDS
             shot = host.screenshot();
             lines = host.ocr_lines(shot, 300, 2050, 0.6);
             found = tap_word(host, lines, {"VIEW", "REWARDS"}).has_value();
+            if (!found){
+                if (const std::optional<Start::Found> button = green_under(shot, lines, "CLAIMABLEREWARDS")){
+                    host.tap(button->x - (int)(BESIDE_X * shot.cols), button->y);
+                    found = true;
+                }
+            }
             if (found){
                 break;
             }
@@ -321,6 +536,7 @@ QString claim_quests(Map::Host& host, State& state){
             }
             host.swipe(884, 1700, 884, 900, 700);
             host.sleep(1.2);
+            down++;
         }
         if (!found){
             continue;
@@ -329,8 +545,17 @@ QString claim_quests(Map::Host& host, State& state){
         shot = Flow::settled(host, 2.0);
         lines = host.ocr_lines(shot, 300, 2150, 0.6);
         host.save_picture("g_quest_rewards.png", shot);
-        if (!tap_word(host, lines, {"CLAIM", "ALL"}).has_value()){
+        const bool read = tap_word(host, lines, {"CLAIM", "ALL"}).has_value();
+        const std::optional<Loop::Point> button = read ? std::nullopt : claim_all_button(shot);
+        if (button.has_value()){
+            host.tap(button->x, button->y);
+        }else if (!read){
             host.log(QString("quests: no CLAIM ALL (%1)").arg(Nav::reads(lines, 80)));
+            if (side_by_side){
+                tap_fraction(host, CLOSE_X, CLOSE_Y);       //  back to the passes, for the next one
+                host.sleep(2.0);
+                continue;
+            }
             break;
         }
         claimed = true;
@@ -338,10 +563,22 @@ QString claim_quests(Map::Host& host, State& state){
         host.sleep(4.0);
         shot = host.screenshot();
         lines = host.ocr_lines(shot, 300, 2150, 0.6);
+        if (button.has_value()){
+            host.save_picture("g_quest_claimed.png", shot);     //  (nobody has seen yet what the game shows after it)
+        }
+        if (Nav::bag_full_popup(lines)){                    //  (closed with its X, never MANAGE ITEMS or UPGRADE)
+            tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
+            host.sleep(2.0);
+            close_quests(host);
+            host.log("quests: 'Your Item Bag is full!' - not every reward of the GO Pass fits (the bag clean-up makes room, or discard items "
+                     "yourself); looking again in an hour");
+            state.t = host.wall() + NOTHING - EVERY;
+            return "failed";
+        }
         if (storage_full_reward(host, lines)){
             return quests_full(host, state);
         }
-        if (reward_encounter(host, state, lines)){
+        if (reward_encounter(host, state, shot, lines)){
             return "catch";
         }
         const std::pair<QString, double> klass = host.screen_class(shot);
@@ -350,7 +587,11 @@ QString claim_quests(Map::Host& host, State& state){
             state.t = host.wall() - EVERY + 60;             //  (look again a minute after it)
             return "catch";
         }
-        break;
+        if (!side_by_side){
+            break;
+        }
+        tap_fraction(host, CLOSE_X, CLOSE_Y);               //  back to the passes, for the next one
+        host.sleep(2.0);
     }
     close_quests(host);
     host.log(QString("quests: ") + (claimed ? "rewards claimed" : "nothing to claim in the GO Pass - looking again in an hour"));
@@ -358,6 +599,94 @@ QString claim_quests(Map::Host& host, State& state){
         state.t = host.wall() + NOTHING - EVERY;
     }
     return claimed ? "claimed" : "nothing";
+}
+
+QString claim_rest(Map::Host& host, State& state){
+    host.sleep(1.0);                                        //  (the map has only just come back)
+    if (!quest_gold(host.screenshot())){
+        return "nothing";                                   //  (it was gold for something new, and that has been seen now)
+    }
+    host.log("quests: the quest button is still gold - looking at the rest of the research");
+    tap_fraction(host, BUTTON_X, BUTTON_Y);
+    cv::Mat shot = Flow::settled(host, 2.5);
+    if (host.on_map(shot)){
+        host.log("quests: the quest screen did not open");
+        return "failed";
+    }
+    const Nav::Lines lines = host.ocr_lines(shot, 100, 700, 0.6);
+    if (!named(lines, shot, "TODAY").has_value() && tap_word(host, lines, {"RESEARCH"}).has_value()){       //  (it opened on the GO PASS)
+        host.sleep(2.0);
+    }
+    int claimed = 0;
+    bool bag_full = false;
+    int seen = 0;
+    int down = 0;
+    QStringList waits;                                      //  the tabs with something to claim that is left to the person
+    for (const QString& tab : QStringList{"TODAY", "EVENTS", "SPECIAL"}){
+        const std::optional<Name> name = find_name(host, tab, down);
+        if (!name.has_value()){
+            host.log(QString("quests: no %1 of the research (%2)").arg(tab, Nav::reads(lines, 80)));
+            continue;
+        }
+        seen++;
+        host.tap(name->x, name->y);
+        shot = Flow::settled(host, 1.5);
+        keep_tab(host, tab, shot);
+        down = 0;
+        for (int look = 0; look < REST_LOOKS; look++){
+            if (look > 0){
+                host.swipe(884, 1700, 884, 900, 700);
+                host.sleep(1.2);
+                const cv::Mat next = host.screenshot();
+                if (!Flow::screen_changed(shot, next, 0.01)){
+                    break;                                  //  (the end of the page)
+                }
+                shot = next;
+                down++;
+            }
+            if (tab != "TODAY"){
+                if (claim_reward(host, shot, {}).has_value()){
+                    host.log(QString("quests: %1 has a reward to claim, which is left to you (debug/g_quest_%2.png)").arg(tab, tab.toLower()));
+                    keep_tab(host, tab, shot);
+                    waits << tab;
+                    break;
+                }
+                continue;
+            }
+            const int n = claim_research(host, state, shot, {}, bag_full);
+            if (n == -1){
+                return "catch";
+            }
+            if (n == -2){
+                return quests_full(host, state);
+            }
+            if (bag_full){
+                close_quests(host);
+                state.t = host.wall() + NOTHING - EVERY;
+                return "failed";
+            }
+            if (n > 0){
+                claimed += n;
+                shot = host.screenshot();
+            }
+        }
+        if (claimed > 0){
+            break;                                          //  (the next look comes in 15 minutes, when the button is still gold)
+        }
+    }
+    close_quests(host);
+    if (seen == 0){
+        return "failed";
+    }
+    if (claimed > 0){
+        host.log("quests: rewards of the research claimed");
+        state.t = host.wall();
+        return "claimed";
+    }
+    host.log(QString("quests: %1 - looking again in %2 hours").arg(waits.isEmpty() ? QString("nothing to claim in the research either")
+        : "what is left is in " + waits.join(" and ")).arg((int)(REST / 3600)));
+    state.t = host.wall() + REST - EVERY;
+    return "nothing";
 }
 
 
@@ -380,13 +709,18 @@ std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h){
     return out;
 }
 
-std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
+std::optional<int> incubators_title(const Nav::Lines& lines){
     std::optional<int> top;
     for (const Nav::Line& line : lines){
         if (line.text.toUpper().remove(' ').contains("INCUBATORS")){
             top = top.has_value() ? std::min(*top, line.y) : line.y;
         }
     }
+    return top;
+}
+
+std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
+    const std::optional<int> top = incubators_title(lines);
     if (!top.has_value()){
         return {};
     }
@@ -396,10 +730,16 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
         if (line.y <= *top){
             continue;
         }
-        for (const Nav::Word& word : line.words){
+        for (size_t i = 0; i < line.words.size(); i++){
+            const Nav::Word& word = line.words[i];
+            //  (a round sign with a number right beside it is the coin of a price: '1 USE 2 USE CO 200')
+            static const QRegularExpression PRICE("^\\d+$");
+            if (i + 1 < line.words.size() && line.words[i + 1].x - word.x < 0.12 * CANVAS_W && line.words[i + 1].text.contains(PRICE)){
+                continue;
+            }
             for (const char* sign : EGG_INFINITE){
                 if (word.text.toUpper() == QString::fromUtf8(sign)){
-                    infinite.push_back(Incubator{"the infinite one", word.x, word.y});
+                    infinite.push_back(Incubator{INFINITE, word.x, word.y});
                     break;
                 }
             }
@@ -411,6 +751,63 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
     std::stable_sort(uses.begin(), uses.end(), [](const Incubator& a, const Incubator& b){ return a.x < b.x; });
     infinite.insert(infinite.end(), uses.begin(), uses.end());
     return infinite;
+}
+
+std::optional<Incubator> infinite_incubator(const cv::Mat& img, int title){
+    const int w = img.cols;
+    const cv::Rect row = cv::Rect(0, title, w, (int)(EGG_ROW * w)) & cv::Rect(0, 0, img.cols, img.rows);
+    if (row.width <= 0 || row.height <= 0 || img.type() != CV_8UC3){
+        return std::nullopt;
+    }
+    cv::Mat hsv, low, high;
+    cv::cvtColor(img(row), hsv, cv::COLOR_BGR2HSV);
+    cv::inRange(hsv, cv::Scalar(0, 150, 120), cv::Scalar(12, 255, 255), low);
+    cv::inRange(hsv, cv::Scalar(170, 150, 120), cv::Scalar(180, 255, 255), high);
+    const cv::Mat red = low | high;
+    //  (closed over the glass, so that the rim and the ring are one part)
+    cv::Mat whole;
+    cv::morphologyEx(red, whole, cv::MORPH_CLOSE, cv::Mat::ones((int)(0.13 * w), (int)(0.03 * w), CV_8U));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(whole, labels, stats, centroids);
+    for (int i = 1; i < n; i++){
+        const cv::Rect part(
+            stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
+            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT)
+        );
+        if (0.08 * w <= part.width && part.width <= 0.17 * w && 0.10 * w <= part.height && part.height <= 0.20 * w
+            && cv::countNonZero(red(part)) >= 0.0006 * w * w){
+            const int middle = row.y + part.y + part.height / 2;
+            return Incubator{INFINITE, part.x + part.width / 2, middle + (int)(EGG_TILE_UP * w)};       //  (as with the others: the place of what is under it)
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<Incubator> free_incubators(const cv::Mat& img, const Nav::Lines& lines){
+    const std::optional<int> title = incubators_title(lines);
+    if (!title.has_value()){
+        return {};
+    }
+    std::vector<Incubator> out;
+    if (const std::optional<Incubator> infinite = infinite_incubator(img, *title)){
+        static const QRegularExpression NUMBER("\\d");
+        bool priced = false;                                //  (or it has a number of uses: then it is in the list of those)
+        for (const Nav::Line& line : lines){
+            for (const Nav::Word& word : line.words){
+                priced = priced || (std::abs(word.x - infinite->x) < 0.12 * img.cols && std::abs(word.y - infinite->y) < 0.08 * img.cols
+                    && word.text.contains(NUMBER));
+            }
+        }
+        if (!priced){
+            out.push_back(*infinite);
+        }
+    }
+    for (const Incubator& one : egg_incubators(lines)){
+        if (one.name != INFINITE){
+            out.push_back(one);
+        }
+    }
+    return out;
 }
 
 std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h){
@@ -453,6 +850,92 @@ bool still_main_menu(const Nav::Lines& lines){
 bool eggs_due(Map::Host& host, const EggState& state){
     return host.setting("eggs", true) && host.wall() - state.t >= EGG_EVERY;
 }
+
+namespace{
+
+//  The page of an egg of `km` km without an incubator is open, and INCUBATE is the green `button` on it: puts the egg in an incubator of the row that slides up.
+//  Returns 'incubated', 'nothing' (no free one that costs nothing) or 'failed'; `why` says what it was.  The row is closed again.
+QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, int km, QString& why){
+    const char* const SELLS = "a screen to buy something came up - not touching it";
+    Nav::Lines lines;
+    const auto look = [&]{
+        shot = Flow::settled(host, 2.0);
+        lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
+    };
+    //  (left of the middle: the round X can lie over it)
+    const auto incubate = [&]{
+        host.log(QString("eggs: INCUBATE at (%1, %2)").arg(button.x).arg(button.y));
+        host.tap(button.x - (int)(BESIDE_X * shot.cols), button.y);
+        look();
+    };
+    for (int attempt = 0; attempt < EGG_OPEN_TRIES; attempt++){
+        incubate();
+        if (egg_buying(lines) || incubators_title(lines).has_value() || !egg_unhatched(lines)){
+            break;                                          //  (still the page of the egg: the tap was lost)
+        }
+    }
+    host.save_picture("g_eggs_incubators.png", shot);       //  (what there is, to see afterwards)
+    if (egg_buying(lines)){
+        why = SELLS;
+        return "failed";
+    }
+    if (!incubators_title(lines).has_value()){
+        if (!egg_unhatched(lines) && !egg_labels(lines, shot.rows).empty() && !Start::find_pill_button(shot, 0).has_value()){
+            why = QString("the egg of %1 km went into an incubator at once").arg(km);
+            return "incubated";
+        }
+        why = QString("the incubators did not open (%1, debug/g_eggs_incubators.png)").arg(Nav::reads(lines, 60));
+        return "failed";
+    }
+    const std::vector<Incubator> tiles = free_incubators(shot, lines);
+    QString result = "nothing";
+    why = "no free incubator that costs no PokéCoins";
+    for (const Incubator& tile : tiles){
+        if (!incubators_title(lines).has_value()){
+            break;
+        }
+        result = "failed";
+        host.log(QString("eggs: the incubator %1 at (%2, %3)").arg(tile.name).arg(tile.x).arg(tile.y));
+        host.tap(tile.x, (int)(tile.y - EGG_TILE_UP * shot.cols));
+        bool again = false;
+        for (int k = 0; k < EGG_LOOKS; k++){
+            look();
+            host.save_picture("g_eggs_after.png", shot);
+            if (egg_buying(lines)){
+                why = SELLS;
+                return "failed";
+            }
+            if (incubators_title(lines).has_value()){
+                break;                                      //  (it did not take the egg: the next one)
+            }
+            if (egg_unhatched(lines)){
+                //  The row has closed and the egg has no incubator: INCUBATE once more, for the one that was chosen.
+                const std::optional<Start::Found> green = green_under(shot, lines, "INCUBATOR");
+                if (again || !green.has_value()){
+                    break;
+                }
+                again = true;
+                button = *green;
+                incubate();
+            }
+            if (!incubators_title(lines).has_value() && !egg_unhatched(lines) && !egg_labels(lines, shot.rows).empty()){
+                why = QString("the egg of %1 km is in the incubator %2").arg(km).arg(tile.name);
+                return "incubated";
+            }
+        }
+    }
+    if (result == "failed"){
+        why = QString("the incubators did not take the egg (%1, debug/g_eggs_after.png)").arg(Nav::reads(lines, 60));
+    }
+    if (incubators_title(lines).has_value()){
+        tap_fraction(host, CLOSE_X, CLOSE_Y);
+        host.sleep(1.5);
+    }
+    return result;
+}
+
+}
+
 
 QString incubate_eggs(Map::Host& host, EggState& state){
     state.t = host.wall();
@@ -523,6 +1006,15 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                     host.back();
                     shot = Flow::settled(host, 2.0);
                     continue;
+                }
+                if (!incubators_title(lines).has_value()){
+                    if (const std::optional<Start::Found> button = green_under(shot, lines, "INCUBATOR")){
+                        result = fill_incubator(host, shot, *button, km, why);
+                        if (result != "incubated"){
+                            state.t = host.wall() + EGG_NONE - EGG_EVERY;
+                        }
+                        break;
+                    }
                 }
                 const std::vector<Incubator> tiles = egg_incubators(lines);
                 if (tiles.empty()){

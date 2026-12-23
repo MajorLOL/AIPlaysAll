@@ -96,7 +96,7 @@ bool unlock(Host& host){
 }
 
 
-cv::Mat unlock_game(Host& host, const cv::Mat& first){
+cv::Mat unlock_game(Flow::Host& host, const cv::Mat& first){
     cv::Mat img = first;
     if (!is_dimmed(img)){
         return img;
@@ -117,7 +117,7 @@ cv::Mat unlock_game(Host& host, const cv::Mat& first){
     return img;
 }
 
-cv::Mat unlock_game(Host& host){
+cv::Mat unlock_game(Flow::Host& host){
     return unlock_game(host, host.screenshot());
 }
 
