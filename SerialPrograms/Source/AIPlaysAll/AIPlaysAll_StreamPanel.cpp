@@ -1318,6 +1318,38 @@ void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
     ConfigWidget* options = ConfigWidget::make_from_option(DirectStream::direct_settings(), page);
     layout->addWidget(&options->widget());
 
+    //  The key of the second destination: there while one is chosen (the last
+    //  option above).
+    QWidget* second = new QWidget(page);
+    QVBoxLayout* second_layout = new QVBoxLayout(second);
+    second_layout->setContentsMargins(0, 0, 0, 0);
+    second_layout->setSpacing(layout->spacing());
+    second_layout->addWidget(label(second, "ppCardText",
+        "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, "
+        "YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, "
+        "which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links "
+        "in the chat, the panels or the overlay send viewers away."
+    ));
+    SecretBox second_box;
+    second_box.placeholder = "The stream key of YouTube or the other server";
+    second_box.saved = []{ return !DirectStream::second_stream_key().isEmpty(); };
+    second_box.save = [](const QString& value){
+        QString error;
+        DirectStream::set_second_stream_key(value, error);
+        return error;
+    };
+    second_box.forget = []{
+        QString error;
+        DirectStream::set_second_stream_key(QString(), error);
+    };
+    second_box.test = DirectStream::test_second_connection;
+    second_box.log = &DirectStream::direct_debug();
+    second_box.saved_text = "A stream key is saved, encrypted for your Windows account.";
+    second_box.none_text = "No stream key is saved.";
+    second_box.passed_text = "Tested: this server takes the key.";
+    secret_box(second, second_layout, std::move(second_box));
+    layout->addWidget(second);
+
     QPushButton* toggle = button(page, "ppPrimary", QString());
     QLabel* state = label(page, "ppAssistantSmall", QString());
     QLabel* problem = label(page, "ppAssistantProblem", QString());
@@ -1328,7 +1360,11 @@ void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
     layout->addLayout(row);
     layout->addWidget(problem);
 
-    const auto redraw = [toggle, state, problem]{
+    const auto redraw = [toggle, state, problem, second]{
+        const bool with_second = DirectStream::direct_settings().SECOND != DirectStream::SecondChoice::NONE;
+        if (second->isHidden() == with_second){
+            second->setVisible(with_second);
+        }
         const DirectStream::Status status = DirectStream::status();
         const bool on = DirectStream::running();
         const QString text = on ? tr_ui("Stop the stream") : tr_ui("Start the stream");
@@ -1360,12 +1396,22 @@ void add_direct_stream_section(QWidget* page, QVBoxLayout* layout){
             if (status.late > 0){
                 parts << tr_ui("%1 pictures late").arg(status.late);
             }
+            if (status.second != DirectStream::SecondChoice::NONE){
+                const bool youtube = status.second == DirectStream::SecondChoice::YOUTUBE;
+                parts << (status.second_live
+                    ? (youtube ? tr_ui("also live on YouTube") : tr_ui("also live on the other server"))
+                    : (youtube ? tr_ui("not on YouTube yet") : tr_ui("not on the other server yet")));
+            }
         }
         const QString line = parts.join(QString(" \u00b7 "));
         if (state->text() != line){
             state->setText(line);
         }
-        const QString error = status.error.isEmpty() ? QString() : QString(QChar(0x2717)) + " " + status.error;
+        QString error = status.error.isEmpty() ? QString() : QString(QChar(0x2717)) + " " + status.error;
+        if (!status.second_error.isEmpty()){
+            error += (error.isEmpty() ? QString() : QString("\n")) + QString(QChar(0x2717)) + " " +
+                DirectStream::second_name(status.second) + ": " + status.second_error;
+        }
         if (problem->text() != error){
             problem->setText(error);
         }

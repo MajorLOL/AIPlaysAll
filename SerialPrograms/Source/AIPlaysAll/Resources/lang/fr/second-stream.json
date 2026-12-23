@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: the stream to a second site (YouTube, Kick), in the Twitch panel",
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>Diffuser aussi sur :</b><br>Le même stream, en même temps que Twitch. Cela ne demande pas plus de travail au processeur, mais deux fois plus d'envoi.",
+ "Nowhere else": "Nulle part ailleurs",
+ "Another server (Kick, Facebook or your own)": "Un autre serveur (Kick, Facebook ou le vôtre)",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>Adresse de l'autre serveur :</b><br>Ce site l'affiche à côté de la clé de stream. Elle commence par rtmps:// ou rtmp://.",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "La clé de ce site. YouTube : YouTube Studio > Créer > Passer au direct > Stream > Clé de stream (la première fois, YouTube met jusqu'à 24 heures à activer la diffusion en direct). Kick : Creator Dashboard > Settings > Stream key, où l'adresse est aussi indiquée. Twitch le permet tant que le stream n'est pas meilleur ailleurs et qu'aucun lien dans le chat, les panneaux ou l'overlay n'envoie les spectateurs ailleurs.",
+ "The stream key of YouTube or the other server": "La clé de stream de YouTube ou de l'autre serveur",
+ "Tested: this server takes the key.": "Testé : ce serveur accepte la clé.",
+ "The other server": "L'autre serveur",
+ "also live on YouTube": "aussi en direct sur YouTube",
+ "also live on the other server": "aussi en direct sur l'autre serveur",
+ "not on YouTube yet": "pas encore sur YouTube",
+ "not on the other server yet": "pas encore sur l'autre serveur"
+}
