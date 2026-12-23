@@ -103,6 +103,8 @@ std::optional<WindowPlace> window_place(WindowHandle handle){
     if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &whole, sizeof(whole)))){
         return place;
     }
+    place.width = (int)(whole.right - whole.left);
+    place.height = (int)(whole.bottom - whole.top);
     RECT inside;
     POINT corner{0, 0};
     if (!GetClientRect(window, &inside) || !ClientToScreen(window, &corner)){
@@ -120,6 +122,11 @@ std::optional<WindowPlace> window_place(WindowHandle handle){
     }
     return place;
 }
+void ask_to_draw(WindowHandle window){
+    if (window != nullptr){
+        RedrawWindow(static_cast<HWND>(window), nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    }
+}
 
 #else
 
@@ -132,6 +139,7 @@ WindowHandle find_other_window(const std::wstring&){
 std::optional<WindowPlace> window_place(WindowHandle){
     return std::nullopt;
 }
+void ask_to_draw(WindowHandle){}
 
 #endif
 

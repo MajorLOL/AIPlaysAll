@@ -5,12 +5,12 @@
  *
  *  What Windows tells about the windows of other programs, for the picture of
  *  a window (AIPlaysAll_WindowVideo.h): their titles, whether one is minimized,
- *  and how large its title bar and borders are. Qt gives the whole window, with
- *  those around it, and says neither.
+ *  how large it is, and how large its title bar and borders are. Qt gives the
+ *  whole window, with those around it, and says none of it.
  *
- *  Only questions that need no answer from the other program, so a program that
- *  hangs holds up nothing here. From any thread. On Linux and macOS there is
- *  nothing to tell: no titles, no window.
+ *  Nothing here waits for the other program, so a program that hangs holds up
+ *  nothing. From any thread. On Linux and macOS there is nothing to tell: no
+ *  titles, no window.
  *
  */
 
@@ -40,6 +40,9 @@ struct WindowBorders{
 };
 struct WindowPlace{
     bool minimized = false;
+    //  The whole window, with its title bar and borders. 0: not known.
+    int width = 0;
+    int height = 0;
     WindowBorders borders;
 };
 
@@ -53,6 +56,10 @@ WindowHandle find_other_window(const std::wstring& title);
 
 //  nullopt: the window is gone, or this is not Windows.
 std::optional<WindowPlace> window_place(WindowHandle window);
+
+//  Asks the window to draw itself once more, as it is. It does that when it
+//  gets to it.
+void ask_to_draw(WindowHandle window);
 
 
 }

@@ -48,6 +48,9 @@ constexpr std::chrono::milliseconds STILL_AFTER(100);
 constexpr std::chrono::milliseconds MEASURE_EVERY(1000);
 //  How often the window is looked for while it is not there.
 constexpr std::chrono::milliseconds LOOK_EVERY(1000);
+//  The window is there, but gives no picture and no error: start again after
+//  this long.
+constexpr std::chrono::milliseconds START_AGAIN_AFTER(15000);
 //  A window of more than 2560x1440 is shown at 30 pictures a second: each of
 //  them comes out of the memory of the video card (4K: 33 MB).
 constexpr int MANY_PIXELS = 2560 * 1440;
@@ -189,7 +192,8 @@ public:
         m_skipped = false;
         m_size = QSize();
         m_bars = BlackBars();
-        m_unreadable = false;
+        m_started = current_time();
+        m_still.want_picture();
 
         m_sink = std::make_unique<QVideoSink>();
         connect(
@@ -237,11 +241,24 @@ private:
             m_source.m_needs_window.store(supported, std::memory_order_release);
         }, Qt::QueuedConnection);
     }
+    //  Qt says nothing when it finds no screen for the window (that one is off,
+    //  or the window is outside of all of them), and then never gives a picture.
+    void start_again(){
+        const std::string line = "Window video: no picture of the window came: starting again.";
+        if (line != m_last_error){
+            m_last_error = line;
+            m_source.m_logger.log(line, COLOR_ORANGE);
+        }
+        release();
+        m_source.no_picture(State::WAITING);
+        m_source.m_needs_window.store(true, std::memory_order_release);
+    }
 
     void on_frame(const QVideoFrame& frame){
         if (!m_capture || m_lost || !frame.isValid() || m_source.m_stopping.load(std::memory_order_acquire)){
             return;
         }
+        m_still.picture_came(frame.width(), frame.height());
         const WallClock now = current_time();
         if (now < m_next_picture){
             //  It may be the last one for a while: on_still() looks at it.
@@ -303,6 +320,8 @@ private:
                 .arg(part.width).arg(part.height).arg(part.x).arg(part.y)
                 .toStdString(), COLOR_BLUE);
             m_last_error.clear();
+            m_unreadable = false;
+            m_told_asked = false;
         }
         m_last = VideoSnapshot(std::move(picture), now);
         m_source.publish(m_last);
@@ -336,7 +355,7 @@ private:
     //  is minimized: then Windows draws nothing of it, and the game may be long
     //  past that picture.
     void on_still(){
-        if (!m_capture || m_lost || !m_last){
+        if (!m_capture || m_lost){
             return;
         }
         const WallClock now = current_time();
@@ -346,10 +365,29 @@ private:
                 m_source.no_picture(State::MINIMIZED);
                 m_source.m_logger.log("Window video: the window is minimized: open it again.", COLOR_ORANGE);
             }
+            //  And what comes after it is looked at as if it was just found.
+            m_last = VideoSnapshot();
+            m_skipped = false;
+            m_next_measure = WallClock::min();
+            m_started = now;
+            m_still.want_picture();
             return;
+        }
+        if (place && m_still.look(place->width, place->height, now)){
+            if (!m_last && !m_told_asked){
+                m_told_asked = true;
+                m_source.m_logger.log("Window video: no picture of the window yet: it is asked to draw itself.", COLOR_BLUE);
+            }
+            ask_to_draw(m_handle);
         }
         if (m_skipped){
             on_frame(m_sink->videoFrame());
+            return;
+        }
+        if (!m_last){
+            if (now - m_started >= START_AGAIN_AFTER){
+                start_again();
+            }
             return;
         }
         if (now - m_last.timestamp < STILL_AFTER){
@@ -369,6 +407,10 @@ private:
     bool m_lost = false;
     std::string m_last_error;
     bool m_unreadable = false;
+    WallClock m_started = WallClock::min();
+    //  A window that stands still does not give its picture by itself.
+    StillWindow m_still;
+    bool m_told_asked = false;
 
     WindowHandle m_handle = nullptr;
     std::optional<WindowPlace> m_place;

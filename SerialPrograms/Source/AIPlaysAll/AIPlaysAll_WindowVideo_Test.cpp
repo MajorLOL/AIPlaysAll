@@ -16,8 +16,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <optional>
 #include <set>
 #include <QApplication>
+#include <QCapturableWindow>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -31,6 +33,7 @@
 #include <QThread>
 #include <QTimer>
 #include <QWidget>
+#include <QWindowCapture>
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -38,6 +41,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoSourceOption.h"
+#include "AIPlaysAll_WindowPlace.h"
 #include "AIPlaysAll_WindowVideo.h"
 
 namespace PokemonAutomation{
@@ -315,7 +319,24 @@ private:
             ? QString("ok: %1, after %2 ms").arg(what).arg(timer.elapsed())
             : QString("FAILED: %1: %2").arg(what, error)
         );
+        if (!ok){
+            say_window();
+        }
         return ok;
+    }
+    //  Where it went wrong: does Qt know the window, and is it on the screen?
+    void say_window(){
+        int known = 0;
+        for (const QCapturableWindow& window : QWindowCapture::capturableWindows()){
+            known += window.description() == m_title ? 1 : 0;
+        }
+        QString line = QString("  the process of the window %1; Qt knows %2 with its title")
+            .arg(m_window.state() == QProcess::Running ? "runs" : "does not run").arg(known);
+        const std::optional<WindowPlace> place = window_place(find_other_window(m_title.toStdWString()));
+        if (place){
+            line += QString("; %1x%2%3").arg(place->width).arg(place->height).arg(place->minimized ? ", minimized" : "");
+        }
+        say(line);
     }
 
     //  The picture on the page of a program: it has to draw itself again for
