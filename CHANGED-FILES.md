@@ -257,6 +257,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonTools/InferencePivots/VisualInferencePivot.cpp`
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_RawTesseractOCR.cpp`
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_Tests.cpp`
 - M `SerialPrograms/Source/CommonTools/Options/QtWidgets/StringSelectWidget.cpp`
 
 ## `SerialPrograms/Source/ComputerPrograms`
@@ -292,7 +293,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/ML`
 
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRDetector.cpp`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRDetector.h`
 - M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.h`
 - M `SerialPrograms/Source/ML/Models/ML_ONNXRuntimeHelpers.cpp`
 
 ## `SerialPrograms/Source/NintendoSwitch`
@@ -428,6 +432,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchWake.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TextFinder.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TextFinder.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Theme.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Theme.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Update.cpp`
@@ -445,6 +451,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/check-light.png`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/check-light@2x.png`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/intro.mp4`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/PP-OCRv6_tiny_det.onnx`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
@@ -492,6 +499,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/Tests`
 
 - M `SerialPrograms/Source/Tests/CommandLineTests.h`
+- M `SerialPrograms/Source/Tests/ImageUnitTest.h`
 
 ## `SerialPrograms/Source/VideoGames/PokemonFRLG`
 
@@ -581,6 +589,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.cpp`
@@ -749,6 +759,13 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 
+## A window on this computer as the video input (23 December 2026)
+
+- M `.github/workflows/aiplaysall-windows.yml` (the step "Window test")
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
@@ -763,12 +780,23 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
 
+## Two small fixes from open pull requests of Pokémon Automation (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
+
 ## mGBA built into the program (8 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (links libmgba), A `SerialPrograms/cmake/Mgba.cmake`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
+## Game Boy and Game Boy Color games in the built-in mGBA (23 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (a comment)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
@@ -791,15 +819,32 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/CMakeLists.txt` (links libdatachannel), A `SerialPrograms/cmake/DataChannel.cmake`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h`
 
+## Messages on a phone, and at any other address (23 December 2026)
+
+- M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Signed updates (15 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
+
+## The stream's picture made with own code (23 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp`, `AIPlaysAll_StreamPixels.h`, `AIPlaysAll_StreamPixels_x64_AVX2.cpp`, `AIPlaysAll_StreamPixels_x64_AVX2.h`
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Co-op after Pokémon Automation's gamepad mapping (21 December 2026)
 
 - M `SerialPrograms/Source/ControllerInput/ControllerInput.h`
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.cpp`, `NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchInputState.h`
+
+## No graphics device for a window that does not need one (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (no hidden `QQuickWidget` in the main window any more)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`, `VideoFrameConversion.cpp` (the colors that matched are kept for the next start)
+
 ## Pokémon Automation's Qt-free video frames and fixed video descriptors (21 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager.h` (moved from `Backends/` by #2049; this fork's `VideoFrameConverter` makes the pictures)
@@ -808,15 +853,31 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemoryTest.cpp`
 
+## Smaller logos in memory (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Panels/PanelList.cpp` (a logo is kept at 320 pixels at most)
+- M `SerialPrograms/Source/PanelLists.cpp` (the box of the games keeps small ones)
+
 ## Pokémon Automation's MCP server in the settings (21 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 
+## An own JPEG encoder (23 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp`, `AIPlaysAll_FastJpeg.h`, `AIPlaysAll_FastJpeg_x64_AVX2.cpp`, `AIPlaysAll_FastJpeg_x64_AVX2.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp` (the JPEG of a frame)
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Device Aliases per installation (22 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)
+
+## The capture card without Qt's camera (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## Wake the Switch 2 (22 December 2026)
 
@@ -830,7 +891,18 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## One working memory for the AI models (23 December 2026)
+
+- M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
+
+## A faster conversion of the capture card's frames (23 December 2026)
+
+- A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`, `VideoFrameConversion.h`
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`

@@ -27,8 +27,9 @@
  *  that writes down what the looks saw and how each tap ended, and the vote over pictures (the switch "sight_vote"): when no Pokémon is
  *  sure enough but a weak hit (from Eyes::th.vote on) is, two more screenshots are looked at, and a weak hit that is seen in all three
  *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
- *  diary of December 2026 showed: a box at the feet of the trainer and the orange "R" of Team GO Rocket over a stop are not tapped, and a
- *  small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look.
+ *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop and the orange "R" of Team GO Rocket over a
+ *  stop are not tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone
+ *  for ten minutes when two in a row take no spin.
  *
  */
 
@@ -169,6 +170,9 @@ struct State{
     std::optional<double> bag_start;    //  bag_state['start']: the bag was looked at at the start of the run (or of this app)
     double menu_check_last = 0.0;
     double gift_last = 0.0;
+    int spin_fails = 0;                 //  the stops in a row that took no spin ("sight_filters"), and until when the stops are left alone for it
+    double stops_rest_until = 0.0;
+    bool rocket_stop = false;           //  the stop that was opened has Team GO Rocket: that one takes no spin until the battle is won
 };
 
 

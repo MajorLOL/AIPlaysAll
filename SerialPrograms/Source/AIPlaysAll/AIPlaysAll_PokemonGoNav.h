@@ -86,6 +86,19 @@ struct LeagueLine{
 std::vector<LeagueLine> league_lines(const Lines& lines, const QString& league, double threshold = 0.8);
 //  The leagues on the league list, top to bottom: (title, max CP).
 std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width = 1768);
+//  The same with the place of each title (its first line), to tap it.
+struct OpenLeague{
+    QString name;
+    int cp = 0;                 //  the most CP a Pokémon may have (10000: no limit)
+    int x = 0;
+    int y = 0;
+};
+std::vector<OpenLeague> open_leagues(const Lines& lines, int width = 1768);
+//  The league that is fought in when `league` is not on the list under its own name: the first that has all its words in its name ('Holiday Cup: Great
+//  League Edition', which the game writes over two lines), else the first with the same CP limit.  Nothing: no open league is like it.
+//  (The game opens other leagues every week: from 16 to 22 December 2026 no Great League was on the list, only that one, and 8 rounds of battles ended
+//  there without a fight.)
+std::optional<OpenLeague> league_instead(const std::vector<OpenLeague>& open, const QString& league);
 
 //  What is on the screen: "map", "party", "welcome", "home", "menu", "exit", "exit_battle", "league"
 //  or "other" (see battle_nav.py).

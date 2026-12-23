@@ -1551,7 +1551,15 @@ std::vector<std::string> daycare_family(const std::string& baby){
 
 }
 
-bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::string& baby){
+AutoStoryBoxes::DaycareRoom story_daycare_room(const StoryRuntime& rt){
+    std::vector<bool> fights;
+    for (const StoryTeamMember& member : rt.team){
+        fights.push_back(member.fights);
+    }
+    return daycare_room(fights);
+}
+
+bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::string& baby, int hatch_steps){
     ConsoleHandle& console = rt.console;
     rt.dc_baby = baby;
     rt.dc_parents[0].clear();
@@ -1560,6 +1568,12 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
     rt.dc_given = false;
     rt.dc_egg = false;
     rt.dc_team_slot = 0;
+    rt.dc_member_slot = 0;
+    rt.dc_member.clear();
+    rt.dc_member_for.clear();
+    rt.dc_member_box = -1;
+    rt.dc_member_cell = -1;
+    rt.dc_fee = 0;
     const std::vector<std::string> family = daycare_family(baby);
     if (family.empty()){
         fail(rt, label + ": " + upper(baby) + " has no parents in the program's list of the Day Care.");
@@ -1598,6 +1612,7 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
             "and sixth place, the ones that are there go into the boxes)"
         );
     }
+    const DaycareRoom room = story_daycare_room(rt);
     std::string slot[7];
     int level[7] = {-1, -1, -1, -1, -1, -1, -1};
     for (int k = 5; k <= 6; k++){
@@ -1605,10 +1620,17 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
         if (level[k] < 0 || slot[k].empty()){
             return skip("party slot " + std::to_string(k) + " was not read");
         }
-        for (const StoryTeamMember& member : rt.team){
-            if (member.line.count(slot[k]) != 0){
-                return skip("party slot " + std::to_string(k) + " is " + upper(slot[k]) + ", one of the team");
+        for (size_t m = 0; m < rt.team.size(); m++){
+            if (rt.team[m].line.count(slot[k]) == 0){
+                continue;
             }
+            //  BULBASAUR's ZAPDOS, in its own place: the trip does without it.
+            if (room.fits && room.waits == k && (int)m + 1 == k){
+                rt.dc_member_slot = k;
+                rt.dc_member = slot[k];
+                continue;
+            }
+            return skip("party slot " + std::to_string(k) + " is " + upper(slot[k]) + ", one of the team");
         }
     }
     //  What the party's fifth and sixth place hold of the parents already
@@ -1667,6 +1689,43 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
         }
         return skip("no " + names + " in the boxes (as they were read)");
     }
+    //  What the woman will ask for the two after the trip: without it she keeps
+    //  them.
+    {
+        const int steps = DAYCARE_EGG_STEPS + hatch_steps;
+        auto level_of = [&](bool ditto){
+            for (int k = 5; k <= 6; k++){
+                if (keep[k] && (slot[k] == "ditto") == ditto){
+                    return level[k];
+                }
+            }
+            return ditto ? ditto_pick.level : parent_pick.level;
+        };
+        //  (The team's own parent of EEVEE is of a high level: a level or two.)
+        rt.dc_fee = daycare_fee("ditto", level_of(true), steps) +
+            (team_slot > 0 ? 300 : daycare_fee(family.front(), level_of(false), steps));
+        const long long money = rt.daycare_poor ? 0 : rt.money_seen;
+        switch (daycare_money(money, rt.dc_fee, rt.daycare_trip_open)){
+        case DaycareMoney::ENOUGH:
+            break;
+        case DaycareMoney::EARN_FIRST:
+            console.log(
+                label + ": the woman of the Day Care will ask up to " + std::to_string(rt.dc_fee) + " for the two, and " +
+                (rt.daycare_poor ? std::string("the last time the money was short") :
+                    "the money is " + std::to_string(rt.money_seen) + " (as a counter showed it last)") +
+                ": the money trip first, then this segment again. Nothing was changed in the party or the boxes.",
+                COLOR_ORANGE
+            );
+            rt.daycare_waits = true;
+            return false;
+        case DaycareMoney::TOO_LITTLE:
+            return skip(
+                "the woman of the Day Care will ask up to " + std::to_string(rt.dc_fee) + " for the two, the money is " +
+                (rt.daycare_poor ? std::string("short") : std::to_string(rt.money_seen) + " (as a counter showed it last)") +
+                ", and no money trip can be made for it any more in this run"
+            );
+        }
+    }
     if (team_slot == 0 && have_ditto && have_parent){
         console.log(
             label + ": the party's fifth and sixth place hold " + upper(slot[5]) + " and " + upper(slot[6]) +
@@ -1698,6 +1757,17 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
         box_swap(rt, label, pick.box, pick.cell, pick.slug, slot[6]);
         //  The list follows the game.
         rt.boxes.put(pick.box, pick.cell, slot[6], level[6]);
+        if (rt.dc_member_slot > 0 && slot[6] == rt.dc_member){
+            rt.dc_member_for = pick.slug;
+            rt.dc_member_box = pick.box;
+            rt.dc_member_cell = pick.cell;
+            console.log(
+                label + ": " + upper(rt.dc_member) + " (party slot " + std::to_string(rt.dc_member_slot) + " of the "
+                "team) waits in " + cell_text(pick.box, pick.cell) + " until the trip is over: the trip does not need "
+                "it. Please do not save the game by hand before that.",
+                COLOR_BLUE
+            );
+        }
         slot[6] = pick.slug;
         level[6] = pick.level;
         keep[6] = true;
@@ -1797,6 +1867,75 @@ void story_daycare_store(StoryRuntime& rt, const std::string& label){
     );
 }
 
+void story_daycare_home(StoryRuntime& rt, const std::string& label){
+    if (rt.dc_member_slot <= 0){
+        return;     //  The party's fifth and sixth place are nobody's of the team.
+    }
+    const int home = rt.dc_member_slot;
+    std::string slot[7];
+    int level[7] = {-1, -1, -1, -1, -1, -1, -1};
+    for (int k = 5; k <= 6; k++){
+        level[k] = story_read_slot(rt, k, &slot[k]);
+    }
+    auto change_places = [&]{
+        story_swap_party(rt, 5, 6);
+        std::swap(slot[5], slot[6]);
+        std::swap(level[5], level[6]);
+    };
+    if (!rt.dc_member_for.empty()){
+        //  A box takes the party's sixth one: the parent whose cell it is.
+        if (slot[6] != rt.dc_member_for && slot[5] == rt.dc_member_for){
+            change_places();
+        }
+        if (slot[6] != rt.dc_member_for){
+            fail(
+                rt,
+                label + ": the party's fifth and sixth Pokemon are " + (slot[5].empty() ? "not read" : upper(slot[5])) +
+                " and " + (slot[6].empty() ? "not read" : upper(slot[6])) + ", not the parent " +
+                upper(rt.dc_member_for) + " that " + upper(rt.dc_member) + " comes back for. The game is reset."
+            );
+        }
+        rt.console.log(
+            label + ": " + upper(rt.dc_member) + " comes back into the party out of " +
+            cell_text(rt.dc_member_box, rt.dc_member_cell) + "; " + upper(slot[6]) + " goes back there (experimental).",
+            COLOR_BLUE
+        );
+        const int back = box_swap(rt, label, rt.dc_member_box, rt.dc_member_cell, rt.dc_member, slot[6]);
+        rt.boxes.put(rt.dc_member_box, rt.dc_member_cell, slot[6], back > 0 ? back : level[6]);
+        for (std::string& parent : rt.dc_parents){
+            if (parent == rt.dc_member_for){
+                parent.clear();
+            }
+        }
+        rt.dc_member_for.clear();
+        slot[6] = rt.dc_member;
+    }
+    if (slot[home] != rt.dc_member && slot[11 - home] == rt.dc_member){
+        change_places();
+    }
+    //  The party itself says so before the game is saved: the segments after
+    //  this one start with FLY from that place.
+    std::string there;
+    story_read_slot(rt, home, &there);
+    if (there != rt.dc_member){
+        fail(
+            rt,
+            label + ": party slot " + std::to_string(home) + " is " + (there.empty() ? "not read" : upper(there)) +
+            ", not the team's " + upper(rt.dc_member) + ". The game is not saved like this: it is reset."
+        );
+    }
+    rt.console.log(
+        label + ": " + upper(rt.dc_member) + " is in party slot " + std::to_string(home) + " again.", COLOR_BLUE
+    );
+    for (std::string& parent : rt.dc_parents){
+        if (parent == rt.dc_member){
+            parent.clear();     //  (EEVEE: it changed places with the team's own parent.)
+        }
+    }
+    rt.dc_member_slot = 0;
+    rt.dc_member.clear();
+}
+
 
 //  ---- Evolving by level (build 43) -------------------------------------------
 
@@ -1818,8 +1957,9 @@ std::vector<AutoStoryBoxes::LevelTarget> story_level_targets(StoryRuntime& rt){
     //  too: a DRATINI that evolves here is a DRAGONAIR with 170000 points to
     //  go, eight hours at Victory Road, six rounds of the League). One that
     //  failed in the rounds twice in a row is not left to them: it is trained
-    //  here, slowly, as it was before.
-    return level_targets_light(plan, without, exp_without);
+    //  here, slowly, as it was before. So is every one of them at the end of a run
+    //  that lost a round: nothing else is left to do then.
+    return rt.heavy_training ? level_targets(plan, without) : level_targets_light(plan, without, exp_without);
 }
 
 std::vector<AutoStoryBoxes::LevelTarget> story_friend_targets(StoryRuntime& rt){

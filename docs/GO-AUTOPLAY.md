@@ -60,7 +60,7 @@ All options, as the program shows them, with their defaults:
 | Option, as the program shows it | Default |
 |---|---|
 | GO Battle League: fight the battles first, in every Pokémon GO app (each account its own battles). Against real trainers: the likeliest to be reported and banned, and never on a stream | off |
-| **League:** The league as the game names it (Great League, Ultra League, Master League, ...). | Great League |
+| **League:** The league as the game names it (Great League, Ultra League, Master League, ...). When it is not open this week, an open one with that name in it or with the same maximum CP is played (a cup, for example). | Great League |
 | **Battles:** How many battles in one run, for each Pokémon GO app that fights. | 5 |
 | **Pokémon GO app:** In Auto play every Pokémon GO app fights (each one is another account): this is the one that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app, like com.nianticlabs.pokemongo.ares. | (empty) |
 | Give up a battle that is lost (when the last Pokémon cannot win any more) | on |

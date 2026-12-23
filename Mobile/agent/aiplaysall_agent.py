@@ -153,6 +153,7 @@ SCRCPY_POINTER_FINGER = -2          #  POINTER_ID_GENERIC_FINGER: a finger on th
 MOTION_DOWN, MOTION_UP, MOTION_MOVE = 0, 1, 2
 KEY_DOWN, KEY_UP = 0, 1
 SWIPE_STEP_MS = 8                   #  a swipe moves the finger every this many ms (`input swipe` moves it as often as it can)
+PRESS_GAP_MS = 100                  #  the finger is up this long before a press that follows a stroke in one command (strokes_plan())
 
 #  The sound of the phone (GET /v1/audio), for the stream in OBS: scrcpy's server with sound only, as raw PCM
 #  (16-bit little-endian, 48000 Hz, two channels, what scrcpy calls "raw"). Android 11 or newer, whatever --video-source is.
@@ -387,6 +388,8 @@ def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, 
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
                 "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
                 "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
+    #  Real-time priority for the phone's encoder, and each picture as soon as it has it (scrcpy asks both itself since 4.0).
+    args.append("video_codec_options=priority=0,latency=1")
     if display:
         args.append("display_id=%d" % int(display))
     return args
@@ -697,6 +700,19 @@ def swipe_plan(x1, y1, x2, y2, ms):
     for k in range(1, steps + 1):
         plan.append((ms / 1000.0 / steps, touch_message(MOTION_MOVE, x1 + (x2 - x1) * k / steps, y1 + (y2 - y1) * k / steps, True)))
     plan.append((0.0, touch_message(MOTION_UP, x2, y2, False)))
+    return plan
+
+
+def strokes_plan(strokes):
+    """Several strokes (x1, y1, x2, y2, ms) in one command.  A press (a stroke that stays in its place) comes a moment after
+    the one before it: a finger that is up and down again at the same time is one long press for a game (Pokemon GO's bag:
+    40 presses on + counted for 3).  `input swipe`, a program of its own for each press, left a tenth of a second by itself."""
+    plan = []
+    for x1, y1, x2, y2, ms in strokes:
+        one = swipe_plan(x1, y1, x2, y2, ms)
+        if plan and x1 == x2 and y1 == y2:
+            one[0] = (PRESS_GAP_MS / 1000.0, one[0][1])
+        plan += one
     return plan
 
 
@@ -1533,15 +1549,15 @@ class Phone:
         if not isinstance(strokes, list) or not strokes or len(strokes) > MAX_STROKES:
             raise AgentError(400, "strokes must be a list of 1 to %d swipes" % MAX_STROKES)
         parts = []
-        plan = []
+        whole = []
         for stroke in strokes:
             if not isinstance(stroke, list) or len(stroke) != 5:
                 raise AgentError(400, "a stroke is [x1, y1, x2, y2, ms]")
             x1, y1, x2, y2 = (self._int(v, n) for v, n in zip(stroke[:4], ("x1", "y1", "x2", "y2")))
             ms = self._int(stroke[4], "ms", 1, MAX_MS)
             parts.append("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
-            plan += swipe_plan(x1, y1, x2, y2, ms)
-        if self._scrcpy(plan):
+            whole.append((x1, y1, x2, y2, ms))
+        if self._scrcpy(strokes_plan(whole)):
             return
         #  One command for all of them: the phone starts the next swipe the moment one is
         #  done, with no trip to the computer in between. Only numbers are in the line.
@@ -1748,6 +1764,7 @@ def make_handler(phone, token, quiet=True, tls=None):
                 raise AgentError(400, "Content-Length is not a number")
             if length < 0 or length > MAX_BODY:
                 raise AgentError(413, "the request is too large")
+            self.body_read = True
             raw = self.rfile.read(length) if length else b""
             if not raw:
                 return {}
@@ -1758,6 +1775,20 @@ def make_handler(phone, token, quiet=True, tls=None):
             if not isinstance(body, dict):
                 raise AgentError(400, "the body must be a JSON object")
             return body
+
+        def _read_away(self):
+            """After an answer that did not need the body (a wrong token, a body that is too large): read it all the
+            same. A connection that is closed with something left unread is broken off, and Windows then throws the
+            answer away at the caller too ("connection aborted" instead of the 401). For a second at most."""
+            if self.body_read:
+                return
+            try:
+                left = min(int(self.headers.get("Content-Length", "0")), 2 * MAX_BODY)
+                if left > 0:
+                    self.connection.settimeout(1)
+                    self.rfile.read(left)
+            except (ValueError, OSError):
+                pass
 
         def _video(self):
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
@@ -1868,6 +1899,7 @@ def make_handler(phone, token, quiet=True, tls=None):
                 phone.audio.close(process)
 
         def _handle(self, method):
+            self.body_read = False
             try:
                 path = self.path.split("?", 1)[0]
                 if method == "GET" and path == "/v1/ping":
@@ -1943,6 +1975,8 @@ def make_handler(phone, token, quiet=True, tls=None):
                 self._send(error.status, {"error": error.message})
             except Exception as error:  # noqa: BLE001 - the caller is told, the agent goes on
                 self._send(500, {"error": "%s: %s" % (type(error).__name__, error)})
+            finally:
+                self._read_away()
 
         def do_GET(self):
             self._handle("GET")

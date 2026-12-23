@@ -26,7 +26,9 @@
 #include <QSaveFile>
 #include <QSslSocket>
 #include <QTextLayout>
+#include "Common/Cpp/CpuId/CpuId.h"
 #include "AIPlaysAll_Commentary.h"
+#include "AIPlaysAll_StreamPixels_x64_AVX2.h"
 #include "AIPlaysAll_DirectStreamScene.h"
 
 //#include <iostream>
@@ -1541,7 +1543,7 @@ inline uint8_t clamp_byte(int value){
 void blend_nv12(
     const QImage& layer, int left, int top,
     uint8_t* luma, int luma_stride, uint8_t* chroma, int chroma_stride,
-    int width, int height
+    int width, int height, [[maybe_unused]] bool fast
 ){
     if (layer.isNull() || luma == nullptr || chroma == nullptr){
         return;
@@ -1569,7 +1571,13 @@ void blend_nv12(
             luma + (ptrdiff_t)(top + y + 1) * luma_stride + left,
         };
         uint8_t* uv = chroma + (ptrdiff_t)((top + y) / 2) * chroma_stride + left;
-        for (int x = x0; x < x1; x += 2){
+        int x = x0;
+#ifdef PA_AutoDispatch_x64_13_Haswell
+        if (fast && CPU_CAPABILITY_CURRENT.OK_13_Haswell){
+            x += blend_rows_x64_AVX2(rows[0] + x0, rows[1] + x0, x1 - x0, outs[0] + x0, outs[1] + x0, uv + x0);
+        }
+#endif
+        for (; x < x1; x += 2){
             int sum_a = 0, sum_r = 0, sum_g = 0, sum_b = 0;
             for (int r = 0; r < 2; r++){
                 for (int c = 0; c < 2; c++){
@@ -1727,6 +1735,46 @@ int run_scene_self_check(QString& log){
 
         fill_nv12(QRect(0, 0, 2, 2), QColor(255, 0, 0), y_plane.data(), w, uv_plane.data(), w, w, h);
         check(std::abs((int)y_plane[0] - 63) <= 1 && uv_plane[1] > 200, "red is red (BT.709)");
+    }
+    //  The same with the fast code, to the last bit: layers of all sizes and
+    //  places, solid, empty and in between.
+    {
+        uint32_t seed = 1;
+        const auto next = [&seed](int below){
+            seed = seed * 1664525 + 1013904223;
+            return (int)((seed >> 8) % (uint32_t)below);
+        };
+        int differ = 0;
+        for (int c = 0; c < 500; c++){
+            QImage layer(1 + next(90), 1 + next(12), QImage::Format_ARGB32_Premultiplied);
+            const int kind = next(4);
+            for (int y = 0; y < layer.height(); y++){
+                QRgb* line = reinterpret_cast<QRgb*>(layer.scanLine(y));
+                for (int x = 0; x < layer.width(); x++){
+                    const int a = kind == 0 ? 255 : kind == 1 ? next(256) : kind == 2 ? next(3) : (next(3) == 0 ? next(256) : 0);
+                    line[x] = qRgba(next(a + 1), next(a + 1), next(a + 1), a);
+                }
+            }
+            const int w = 64 + 2 * next(20);
+            const int h = 16;
+            std::vector<uint8_t> luma[2];
+            std::vector<uint8_t> chroma[2];
+            for (int k = 0; k < w * h; k++){
+                luma[0].push_back((uint8_t)next(256));
+            }
+            for (int k = 0; k < w * h / 2; k++){
+                chroma[0].push_back((uint8_t)next(256));
+            }
+            luma[1] = luma[0];
+            chroma[1] = chroma[0];
+            const int left = next(140) - 60;
+            const int top = next(30) - 10;
+            for (int k = 0; k < 2; k++){
+                blend_nv12(layer, left, top, luma[k].data(), w, chroma[k].data(), w, w, h, k == 0);
+            }
+            differ += luma[0] == luma[1] && chroma[0] == chroma[1] ? 0 : 1;
+        }
+        check(differ == 0, "the fast code lays 500 layers as the slow code does");
     }
 
     //  The overlay: a card at the top of its box, nothing under it.

@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_StuckWatch.h"
@@ -897,7 +898,7 @@ std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
     }
     try{
         const Models::ScreenGuess guess = models->screen(img);
-        return {QString::fromStdString(guess.name), guess.score};
+        return Catch::believed({QString::fromStdString(guess.name), guess.score}, img);
     }catch (const std::exception& e){
         models_broke(e);
         return {QString("onbekend"), 0.0};
@@ -917,6 +918,20 @@ std::vector<Models::Detection> AgentHost::map_objects(const cv::Mat& img, double
         models_broke(e);
         return {};
     }
+}
+
+std::vector<std::vector<Models::Detection>> AgentHost::map_looks(const std::vector<cv::Mat>& parts, double threshold, int top){
+    SpentClock clock(m_spent_models);
+    std::lock_guard<std::mutex> lock(m_models_lock);
+    Models::Models* models = models_locked();
+    if (models != nullptr){
+        try{
+            return models->map_looks(parts, threshold, top);
+        }catch (const std::exception& e){
+            models_broke(e);
+        }
+    }
+    return std::vector<std::vector<Models::Detection>>(parts.size());
 }
 
 std::vector<Models::Detection> AgentHost::buttons(const cv::Mat& img){

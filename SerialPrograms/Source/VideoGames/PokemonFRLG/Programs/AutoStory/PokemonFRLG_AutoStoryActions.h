@@ -409,12 +409,20 @@ void story_egg_back(StoryRuntime& rt, const std::string& label);
 //  story_daycare_out(): a DITTO and a Pokemon of the family of "baby" (the
 //  ones that give its egg with a DITTO) come into the party's fifth and sixth
 //  place, from the boxes (the ones that were there go into their cells;
-//  a parent that is there already stays). False (nothing changed): the party
-//  does not have six Pokemon, or the boxes lack a parent. story_daycare_store():
-//  what hatched (the party's last place, the team and the baby) goes into an
-//  empty cell of the boxes.
-bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::string& baby);
+//  a parent that is there already stays). A member of the team that is only
+//  carried along waits in a parent's cell meanwhile (AutoStoryBoxes::daycare_room()).
+//  False (nothing changed): the party does not have six Pokemon, the team has
+//  no room, the boxes lack a parent, or the money is short of the woman's fee
+//  ("hatch_steps": the steps the egg takes at most; rt.daycare_waits: the money
+//  trip is made first). story_daycare_store(): what hatched (the party's last
+//  place, the team and the baby) goes into an empty cell of the boxes.
+//  story_daycare_home(): after the trip, in front of the same PC: the member
+//  that waited comes back into its place of the party, the parent goes back
+//  into its cell. An error (the game is then reset) when it is not there.
+AutoStoryBoxes::DaycareRoom story_daycare_room(const StoryRuntime& rt);
+bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::string& baby, int hatch_steps);
 void story_daycare_store(StoryRuntime& rt, const std::string& label);
+void story_daycare_home(StoryRuntime& rt, const std::string& label);
 //  Facing someone who trades in the game ("Do you have a SPEAROW? Want to
 //  trade it for my FARFETCH'D?"): YES, the party's sixth one, the trade's
 //  scene, and a look at what the sixth is now: it must be "get" (one more

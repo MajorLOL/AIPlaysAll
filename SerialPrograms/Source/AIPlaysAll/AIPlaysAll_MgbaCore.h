@@ -1,12 +1,13 @@
-/*  AIPlaysAll: the Game Boy Advance core of mGBA, built into the program
+/*  AIPlaysAll: mGBA's cores for the Game Boy, Game Boy Color and Game Boy
+ *  Advance, built into the program
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
  *  A thin C++ wrapper over libmgba (mGBA 0.10, Mozilla Public License 2.0,
  *  https://mgba.io/, source fetched by SerialPrograms/cmake/Mgba.cmake). This
- *  is the only file that includes mGBA's headers. Only the GBA core is built
- *  (no Game Boy, no scripting, no debugger).
+ *  is the only file that includes mGBA's headers. Only the two cores are built
+ *  (no scripting, no debugger). The game itself says which of them it needs.
  *
  *  Not thread-safe: one thread at a time (AIPlaysAll_MgbaBuiltIn holds a lock
  *  around every call). Qt-free.
@@ -27,10 +28,14 @@ namespace AIPlaysAll{
 
 class MgbaCore{
 public:
-    static constexpr size_t WIDTH = 240;
-    static constexpr size_t HEIGHT = 160;
+    //  The picture of the Game Boy Advance, and of the Game Boy (Color).
+    static constexpr size_t GBA_WIDTH = 240;
+    static constexpr size_t GBA_HEIGHT = 160;
+    static constexpr size_t GB_WIDTH = 160;
+    static constexpr size_t GB_HEIGHT = 144;
 
-    //  GBA frame rate: 16.78 MHz / 280,896 cycles per frame.
+    //  GBA frame rate: 16.78 MHz / 280,896 cycles per frame. The Game Boy's is
+    //  the same: 4.19 MHz / 70,224.
     static constexpr double FRAMES_PER_SECOND = 59.7275;
 
 public:
@@ -42,7 +47,8 @@ public:
     //  The version of libmgba this program was built with ("0.10.5").
     static std::string library_version();
 
-    //  Loads the game in "rom_path" (UTF-8). The cartridge's own save (the
+    //  Loads the game in "rom_path" (UTF-8), of any of the three (by what is in
+    //  the file, not by its extension). The cartridge's own save (the
     //  battery save the game writes in its menu) is kept in "save_path"; empty
     //  = next to the game with the extension .sav, as mGBA does. Then resets.
     //  Returns an empty string on success, otherwise what went wrong.
@@ -54,8 +60,12 @@ public:
 
     bool loaded() const;
 
-    //  The cartridge's game code without "AGB-" (FireRed US: "BPRE"); "????"
-    //  if it has none.
+    //  The picture of the game that is loaded (without one: the GBA's).
+    size_t width() const;
+    size_t height() const;
+
+    //  The cartridge's game code without "AGB-", "DMG-" or "CGB-" (FireRed US:
+    //  "BPRE", Gold US: "AAUE"); "????" if it has none (Red, Blue and Yellow).
     std::string game_code() const;
     std::string game_title() const;
 
@@ -63,17 +73,19 @@ public:
     uint64_t frame() const;
 
     //  GBA KEYINPUT bits, pressed = 1: A=1, B=2, Select=4, Start=8, Right=16,
-    //  Left=32, Up=64, Down=128, R=256, L=512.
+    //  Left=32, Up=64, Down=128, R=256, L=512. (The Game Boy has the first
+    //  eight; R and L do nothing there.)
     void set_keys(uint16_t mask);
     uint16_t keys() const;
 
     //  Runs one frame.
     void run_frame();
 
-    //  The last finished frame, 240 x 160, 0xAARRGGBB (alpha 0xff), row by row.
+    //  The last finished frame, width() x height(), 0xAARRGGBB (alpha 0xff), row
+    //  by row.
     void copy_frame(uint32_t* pixels) const;
 
-    //  Reads "bytes" bytes of the GBA's memory map from "address" without
+    //  Reads "bytes" bytes of the console's memory map from "address" without
     //  side effects (no I/O register reads that change anything).
     std::vector<uint8_t> read(uint32_t address, size_t bytes) const;
 

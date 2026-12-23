@@ -12,7 +12,9 @@
  *      notification already uses them. AIPlaysAll adds its own messages:
  *      the stream went live or ended, and each detour of the chat in
  *      AI Plays. The panel has the steps to make a webhook and a test
- *      that says, for each one, whether Discord took the message.
+ *      that says, for each one, whether Discord took the message. The same
+ *      table takes a phone (ntfy) and other addresses
+ *      (AIPlaysAll_OtherWebhooks.h).
  *
  *    - The status under your name in Discord (Rich Presence): the program
  *      that runs, how it goes, its counters (the shinies too) and the

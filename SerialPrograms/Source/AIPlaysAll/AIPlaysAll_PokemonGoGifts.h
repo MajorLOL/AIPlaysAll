@@ -69,6 +69,8 @@ inline constexpr int FRIEND_AVATAR_DY = 40;
 inline constexpr Point CENTER{884, 1104};               //  S.CENTER: the middle of the screen
 inline constexpr Point GIFT_SPOTS[3] = {{340, 900}, {370, 640}, {340, 1150}};     //  the first gift of 'Which Gift do you want to send?': postcard, bow, place name
 inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift lasts this long
+inline constexpr int GIFT_LOOKS = 2;                    //  after a touch on a gift: this many looks for SEND before the next touch ...
+inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most
 inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...

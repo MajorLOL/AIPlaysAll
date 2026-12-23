@@ -8,6 +8,8 @@
  *
  *    - the name of the Windows account in a path (C:\Users\<name>\...);
  *    - a Discord webhook address, a Discord bot token;
+ *    - the topic of a phone (ntfy), and what comes after "/webhook/" in another
+ *      address that gets the messages: who knows it can use it;
  *    - the key of the Claude API, a GitHub token;
  *    - the value after "token", "password", "secret", "api key" or
  *      "authorization" (and a "Bearer" token).

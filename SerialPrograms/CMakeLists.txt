@@ -245,7 +245,7 @@ include(cmake/CoreLib.cmake)
 # Create the GUI library
 add_library(SerialProgramsLib STATIC ${CORE_LIBRARY_SOURCES} ${LIBRARY_SOURCES})
 
-# AIPlaysAll: mGBA's Game Boy Advance core (libmgba, MPL 2.0), built into the
+# AIPlaysAll: mGBA's Game Boy and Game Boy Advance cores (libmgba, MPL 2.0), built into the
 # program for the built-in mGBA. Downloaded at its release tag; see cmake/Mgba.cmake.
 include(cmake/Mgba.cmake)
 aiplaysall_link_mgba(SerialProgramsLib)
@@ -846,6 +846,7 @@ SET_SOURCE_FILES_PROPERTIES(
 endif()
 if (ARCH_FLAGS_13_Haswell)
 SET_SOURCE_FILES_PROPERTIES(
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.cpp
     Source/Kernels/AbsFFT/Kernels_AbsFFT_Core_x86_AVX2.cpp
     Source/Kernels/AudioChannelInterleave/Kernels_AudioChannelInterleave_x64_AVX2.cpp
     Source/Kernels/AudioChannelMixer/Kernels_AudioChannelMixer_x64_FMA3.cpp
@@ -858,11 +859,13 @@ SET_SOURCE_FILES_PROPERTIES(
     Source/Kernels/ImageScaleBrightness/Kernels_ImageScaleBrightness_x64_AVX2.cpp
     Source/Kernels/ImageStats/Kernels_ImagePixelSumSqr_x64_AVX2.cpp
     Source/Kernels/ImageStats/Kernels_ImagePixelSumSqrDev_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels_x64_AVX2.cpp
     Source/Kernels/ScaleInvariantMatrixMatch/Kernels_ScaleInvariantMatrixMatch_Core_x86_AVX2.cpp
     Source/Kernels/SpikeConvolution/Kernels_SpikeConvolution_Core_x86_AVX2.cpp
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Core_64x16_x64_AVX2.cpp
     Source/Kernels/BinaryImageFilters/Kernels_BinaryImage_BasicFilters_Core_64x16_x64_AVX2.cpp
     Source/Kernels/Waterfill/Kernels_Waterfill_Core_64x16_x64_AVX2.cpp
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp
     PROPERTIES COMPILE_FLAGS ${ARCH_FLAGS_13_Haswell}
 )
 endif()

@@ -36,7 +36,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key"};
+const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key"};
 
 #ifdef _WIN32
 
@@ -424,6 +424,16 @@ void Settings::load(const QString& file_path){
     if (chat_model.isEmpty()){
         chat_model = Settings().chat_model;
     }
+    //  Chosen from the list of an earlier build: its version of now, once.
+    //  (Whoever picks the earlier version after that keeps it.)
+    if (object.value("chat_model_list").toString() != QLatin1String(Models::LIST)){
+        for (const Models::Earlier& earlier : Models::EARLIER){
+            if (chat_model == QLatin1String(earlier.id)){
+                chat_model = QLatin1String(earlier.now);
+                break;
+            }
+        }
+    }
     if (chat_effort != "low" && chat_effort != "medium" && chat_effort != "high"){
         chat_effort.clear();
     }
@@ -432,6 +442,7 @@ void Settings::load(const QString& file_path){
 bool Settings::save(const QString& file_path) const{
     QJsonObject object{
         {"chat_model", chat_model},
+        {"chat_model_list", QString(Models::LIST)},
         {"chat_effort", chat_effort},
         {"ask_at_usd", ask_at_usd},
         {"day_limit_usd", day_limit_usd},

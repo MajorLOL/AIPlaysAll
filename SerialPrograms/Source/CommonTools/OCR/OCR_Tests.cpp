@@ -235,6 +235,35 @@ void add_tests_multiline_OCR(UnitTestDatabase& database){
         ImagePixelBox(430, 740, 1470, 975), Language::French,
         std::vector<std::string>{"Clavel", "Poussacha, le Pokémon Chat Plante."}
     );
+
+    //  AIPlaysAll: more games. The last word, right before the red arrow, is read, and
+    //  the arrow is not read as a letter.
+    database.add<Test_MultilineOCR>(
+        "PokemonFRLG/AdvanceWhiteDialogDetector/Spanish-AlejaKaiser-Char_True.png",
+        ImagePixelBox(270, 790, 1650, 1000), Language::Spanish,
+        std::vector<std::string>{"¡Así que CHARMANDER!", "Pues ten paciencia con él."}
+    );
+    //  The speaker's name is only "???".
+    database.add<Test_MultilineOCR>(
+        "PokemonBDSP/DialogDetector/JubilifeUnknownNameTab_True.png",
+        ImagePixelBox(300, 780, 1640, 1040), Language::English,
+        std::vector<std::string>{"???", "Whoooa, what was that just now?", "That was amazing!"}
+    );
+    database.add<Test_MultilineOCR>(
+        "PokemonLZA/FlatWhiteDialogDetector/mac_seven_wonder_leftout_True.png",
+        ImagePixelBox(400, 780, 1540, 1000), Language::English,
+        std::vector<std::string>{
+            "Seizi",
+            "If so, I feel like that should count as one of the",
+            "seven wonders of the Pokémon world!",
+        }
+    );
+    //  White text on the game's own picture, in a see-through box.
+    database.add<Test_MultilineOCR>(
+        "PokemonLA/EventDialogDetector/WinShadowCast/Mirelands_True.png",
+        ImagePixelBox(400, 780, 1540, 1000), Language::French,
+        std::vector<std::string>{"Grâce à Goinfrex, tu sais quels Pokémon", "se trouvent dans la Mégapparition !"}
+    );
 }
 
 

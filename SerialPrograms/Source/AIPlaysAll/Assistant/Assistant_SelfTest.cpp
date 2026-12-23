@@ -1106,6 +1106,20 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             again.api_workspace_id == "wrkspc_01SelfTest" && Settings().api_workspace_id.isEmpty(),
             "the workspace ID is back after a new start, and empty unless set"
         );
+        {
+            //  As an earlier build saved it.
+            QFile file(settings_path);
+            if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                file.write("{\"chat_model\": \"claude-opus-5-5\", \"ask_at_usd\": 3}");
+            }
+            file.close();
+            Settings older;
+            older.load(settings_path);
+            check(
+                older.chat_model == Models::OPUS && about_equal(older.ask_at_usd, 3),
+                "a model chosen in an earlier build goes on as its version of now"
+            );
+        }
         QFile::remove(settings_path);
     }
 

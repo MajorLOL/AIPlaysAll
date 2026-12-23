@@ -29,6 +29,22 @@
 namespace PokemonAutomation{
 namespace FileDownloader{
 
+
+namespace{
+
+//  AIPlaysAll: HTTP/1.1. Qt opens one connection where HTTP/2 is allowed, and
+//  that one tries the server's addresses one after the other, 30 seconds each,
+//  IPv6 first (QTBUG-140556). With an IPv6 connection that does not get through
+//  that is longer than a download may take: "Network Error: Operation timed
+//  out". Without HTTP/2 Qt tries IPv6 and IPv4 next to each other and takes the
+//  first that answers.
+void try_ipv4_next_to_ipv6(QNetworkRequest& request){
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+}
+
+}
+
+
 std::string download_file(Logger& logger, const std::string& url, std::chrono::seconds overall_timeout){
 //    cout << "download_file()" << endl;
     QNetworkAccessManager network_access_manager;
@@ -71,6 +87,7 @@ std::string download_file(Logger& logger, const std::string& url, std::chrono::s
     //  without data always won: the calendar of the GO events asked for 20
     //  seconds and gave up after 5 on a busy PC (build 0.3.0.78).
     request.setTransferTimeout(std::max(std::chrono::seconds(5), overall_timeout));
+    try_ipv4_next_to_ipv6(request);
     reply.reset(network_access_manager.get(request));
 
     //  Deadline for the whole request, including the connection phase
@@ -179,6 +196,7 @@ void download_file_to_disk(
     //  whole download, only on a pause in it.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(std::chrono::seconds(30));
+    try_ipv4_next_to_ipv6(request);
     
     // 2. Start the GET request
     QNetworkReply* reply = network_access_manager.get(request);

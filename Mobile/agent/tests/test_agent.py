@@ -593,6 +593,38 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(self.json("POST", "/v1/tap", raw=b"[1, 2]")[0], 400)
         self.assertEqual(self.json("POST", "/v1/tap", raw=b"x" * (agent.MAX_BODY + 1))[0], 413)
 
+    def test_an_answer_comes_with_a_clean_end(self):
+        """Also when the body was not needed for it. An agent that closes with a part of the request unread breaks the
+        connection off, and on Windows the answer is then lost too (it failed about ten builds in December 2026)."""
+        for head, status in (("Authorization: Bearer wrong\r\n", b"401"), ("", b"401"),
+                             ("Authorization: Bearer %s\r\n" % self.agent.token, b"413")):
+            with socket.create_connection(("127.0.0.1", self.agent.port), timeout=10) as link:
+                body = b"x" * (agent.MAX_BODY + 1)            # more than the agent reads along with the headers
+                link.sendall(("POST /v1/tap HTTP/1.1\r\nHost: agent\r\n%sContent-Length: %d\r\n\r\n"
+                              % (head, len(body))).encode() + body)
+                answer = b""
+                while True:
+                    part = link.recv(65536)                   # a connection that is broken off raises here
+                    if not part:
+                        break
+                    answer += part
+                time.sleep(0.1)
+                broken = link.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)      # Linux gives the answer and then this
+            self.assertEqual((answer.split(b" ", 2)[1], broken), (status, 0))
+
+    def test_a_body_that_never_comes_does_not_hold_the_agent(self):
+        with socket.create_connection(("127.0.0.1", self.agent.port), timeout=10) as link:
+            link.sendall(b"POST /v1/tap HTTP/1.1\r\nHost: agent\r\nContent-Length: 20\r\n\r\n")
+            start = time.monotonic()
+            answer = b""
+            while True:
+                part = link.recv(65536)
+                if not part:
+                    break
+                answer += part
+        self.assertEqual(answer.split(b" ", 2)[1], b"401")
+        self.assertLess(time.monotonic() - start, 5)
+
     def test_every_answer_says_what_it_is(self):
         for path in ("/v1/ping", "/v1/info", "/nothing"):
             self.assertEqual(self.agent.ask("GET", path)[2]["X-Content-Type-Options"], "nosniff", path)
@@ -1087,7 +1119,8 @@ class H264Test(unittest.TestCase):
     def test_the_server_sends_its_own_framing(self):
         args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1360, 60, framed=True)
         for wanted in ("send_codec_meta=true", "send_frame_meta=true", "send_device_meta=false", "video_codec=h264",
-                       "max_size=1360", "max_fps=60", "control=false", "audio=false"):
+                       "max_size=1360", "max_fps=60", "control=false", "audio=false",
+                       "video_codec_options=priority=0,latency=1"):
             self.assertIn(wanted, args)
         self.assertNotIn("raw_stream=true", args)
 
@@ -1232,6 +1265,22 @@ class ScrcpyControlTest(unittest.TestCase):
         swipe = agent.swipe_plan(0, 0, 160, 800, 80)
         last_move = struct.unpack(">BBqii", swipe[-2][1][:18])
         self.assertEqual(last_move[3:5], (160, 800), "the finger is at the end before it goes up")
+
+    def test_presses_in_a_row_are_presses_of_their_own(self):
+        def gaps(plan):
+            clock, up, out = 0.0, None, []
+            for wait, message in plan:
+                clock += wait
+                action = struct.unpack(">BBqii", message[:18])[1]
+                if action == agent.MOTION_DOWN and up is not None:
+                    out.append(round((clock - up) * 1000))
+                elif action == agent.MOTION_UP:
+                    up = clock
+            return out
+        press = (500, 900, 500, 900, 70)
+        self.assertEqual(gaps(agent.strokes_plan([press] * 40)), [agent.PRESS_GAP_MS] * 39)
+        self.assertEqual(gaps(agent.strokes_plan([(1, 2, 3, 4, 100), (5, 6, 7, 8, 100), press])), [0, agent.PRESS_GAP_MS])
+        self.assertEqual(agent.strokes_plan([press]), agent.swipe_plan(*press))
 
     def test_a_tap_goes_through_the_server_not_input(self):
         phone, adb, there = self.phone()

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <bit>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -765,6 +766,16 @@ void set_wanted(StoryRuntime& rt, const StoryScript& script, const StorySegment&
         rt.battle.catch_balls = (uint16_t)std::max(1, step.p0);
         return;
     }
+}
+
+//  A segment with a trip to the Four Island Day Care.
+bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+    for (size_t k = 0; k < segment.step_count; k++){
+        if (script.step(segment, k).type == StepType::DAYCARE_OUT){
+            return true;
+        }
+    }
+    return false;
 }
 
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
@@ -1816,6 +1827,16 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0 - 1);
+            }else if (i == 0 && daycare_segment(script, segment) && !story_daycare_room(rt).fits){
+                //  Not known at the PC first, after the flight there.
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but party slot " +
+                    std::to_string(story_daycare_room(rt).stays) + " is of the team, and the trip to the Day Care "
+                    "needs it: the two parents have no room in the party. The next " + std::to_string(step.p0) +
+                    " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
             }else{
                 env.log(label + ": the POKeDEX table has no " + slug + " yet: the next steps go and get it.", COLOR_BLUE);
                 if (i == 0 && story_once_segment(script, segment)){
@@ -2069,6 +2090,12 @@ void AutoStory::run_segment(
             //  left out (the player stays at this PC).
             const size_t skip = (size_t)std::max(0, (int)step.p0);
             const std::string baby = step.text != nullptr ? std::string(step.text) : std::string();
+            int hatch_steps = 0;
+            for (size_t k = i + 1; k <= i + skip && k < segment.step_count; k++){
+                if (script.step(segment, k).type == StepType::HATCH){
+                    hatch_steps = std::max(0, (int)script.step(segment, k).p0);
+                }
+            }
             if (rt.collection == nullptr || !boxes_list_known(env, rt, label)){
                 env.log(
                     label + ": the PC's boxes were not read yet (no list of them from this run or an earlier one): "
@@ -2086,12 +2113,13 @@ void AutoStory::run_segment(
                     COLOR_BLUE
                 );
                 i += skip;
-            }else if (!story_daycare_out(rt, label, baby)){
+            }else if (!story_daycare_out(rt, label, baby, hatch_steps)){
                 env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 i += skip;
-            }else{
-                write_boxes_file(env, rt, label, false);
             }
+            //  The file of the boxes waits for the end of the trip: nothing is
+            //  saved before that, so after a stop on the way the game still has
+            //  the boxes as the file has them.
             break;
         }
         case StepType::DAYCARE_GIVE:
@@ -2114,9 +2142,6 @@ void AutoStory::run_segment(
         }
         case StepType::DAYCARE_STORE:
             story_daycare_store(rt, label);
-            if (rt.boxes_known){
-                write_boxes_file(env, rt, label, false);
-            }
             break;
         case StepType::DAYCARE_TAKE:
             story_daycare_take(rt, label);
@@ -2125,14 +2150,17 @@ void AutoStory::run_segment(
             story_coins(rt, step, label);
             break;
         case StepType::DAYCARE_END:
+            //  BULBASAUR's ZAPDOS back into its place, out of a parent's cell.
+            story_daycare_home(rt, label);
             env.log(
                 label + ": " + rt.dc_baby + " hatched and lies in a box; the party has the team and " +
-                rt.dc_parents[0] + " and " + rt.dc_parents[1] + " (the parents).",
+                rt.dc_parents[0] + (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "" : " and ") +
+                rt.dc_parents[1] + " (" +
+                (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "a parent" : "the parents") + ").",
                 COLOR_BLUE
             );
-            //  The parents are the party's fifth and sixth Pokemon now, not
-            //  of the team.
-            rt.party_extras = 2;
+            //  The parents that are still in the party are not of the team.
+            rt.party_extras = std::max(0, 6 - (int)rt.team.size());
             rt.dc_given = false;
             rt.dc_egg = false;
             if (rt.boxes_known){
@@ -2184,7 +2212,10 @@ void AutoStory::run_segment(
                     (by_exp ? " with " + std::to_string(AutoStoryBoxes::EXP_ROUND_MIN) + " experience points to go or more" :
                         std::string()) +
                     (heavy.empty() ? std::string() :
-                        " (left to the rounds of the Elite Four: " + AutoStoryBoxes::exp_targets_text(heavy) + ")") +
+                        (rt.places.place_out(story_exp_rounds_place())
+                            ? " (for the end of this run, as a round of the Elite Four was lost: "
+                            : " (left to the rounds of the Elite Four: ") +
+                        AutoStoryBoxes::exp_targets_text(heavy) + ")") +
                     ": the next " + std::to_string(skip) + " steps are skipped.",
                     COLOR_BLUE
                 );
@@ -3085,6 +3116,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  goes by them, and a start in the middle of the trip (after an error,
     //  say) would not know of the battles before it.
     const std::string trip_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-Trip.txt";
+    //  When a round of the Elite Four for experience was lost last
+    //  (story_round_lost_hours_left()).
+    const std::string round_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-EliteFour.txt";
+    const auto seconds_now = []{
+        return (int64_t)std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()
+        ).count();
+    };
     if (!new_game){
         std::string text;
         const std::string prefix = std::string(starter_name(starter)) + " ";
@@ -3216,6 +3255,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "The money trip: how many battles it had won at the last save is not known (" + trip_file +
                 "). Only the battles from here on count for what it buys.",
                 COLOR_ORANGE
+            );
+        }
+    }
+    //  The rounds of the Elite Four for experience, when one was lost not long
+    //  ago. (A start at one of them plays it.)
+    if (!new_game && !exp_segment(script.segments[first].id)){
+        std::string text;
+        const int hours = read_text_file(round_file, text)
+            ? story_round_lost_hours_left(text, starter_name(starter), seconds_now())
+            : 0;
+        if (hours > 0){
+            rt.places.leave_out(story_exp_rounds_place());
+            env.log(
+                "A round of the Elite Four for experience was lost in a run before this one: they are left out for " +
+                std::to_string(hours) + " hours more, as the same team would lose again. (To try one now: start at its "
+                "segment, or delete " + round_file + ".)",
+                COLOR_BLUE
             );
         }
     }
@@ -3489,6 +3545,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             string_to_file(caught_file, "\n");
             string_to_file(left_file, "\n");
             string_to_file(trip_file, "\n");
+            string_to_file(round_file, "\n");
             string_to_file(collection_file, story_collection_to_text(starter_name(starter), {}));
         }catch (...){
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
@@ -3608,6 +3665,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.dc_party = 0;
         rt.dc_given = false;
         rt.dc_egg = false;
+        rt.dc_team_slot = 0;
+        rt.dc_member_slot = 0;
+        rt.dc_member.clear();
+        rt.dc_member_for.clear();
+        rt.dc_member_box = -1;
+        rt.dc_member_cell = -1;
+        rt.daycare_waits = false;
+        rt.money_seen = rt.money_seen_at_save;
         if (rt.friend_known){
             //  What was walked since the save is lost with it.
             rt.friend_records = rt.friend_at_save;
@@ -3823,6 +3888,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t collect_first = (size_t)-1;
     size_t collect_last = (size_t)-1;
     std::set<std::string> collect_species;
+    //  The trainings at the end of a run that lost a round of the Elite Four
+    //  for experience (StoryRuntime::heavy_training).
+    size_t heavy_first = (size_t)-1;
+    size_t heavy_last = (size_t)-1;
+    const bool heavy_block = story_last_level_block(script, heavy_first, heavy_last);
     //  The money trip of chapter 20 (the VS SEEKER, prize money, POKe
     //  BALLs): once in the order of the story, before the first town; and
     //  again from the end of a town's segment when a Safari Game was
@@ -3832,6 +3902,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t money_segment = (size_t)-1;
     int money_trips = 0;
     bool money_trip_failed = false;
+    //  The same trip for the fee of the Day Care (twice at most in a run), and
+    //  the segment that waits for it: the run goes back to that one.
+    int daycare_trips = 0;
+    size_t daycare_back_to = (size_t)-1;
     for (size_t s = 0; s < script.segment_count; s++){
         const std::string id = script.segments[s].id;
         if (id.rfind("C20_", 0) != 0){
@@ -4042,6 +4116,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         env.log("Segment " + segment_name(segment) + " from step " + std::to_string(current_step + 1), COLOR_BLUE);
 
+        //  After the money trip for the Day Care: back to its segment. (Given up
+        //  when the run is somewhere else by now.)
+        if (current_segment != money_segment){
+            daycare_back_to = (size_t)-1;
+        }
+        const size_t segment_after = daycare_back_to != (size_t)-1 ? daycare_back_to : current_segment + 1;
+
         //  Saved in this segment: a reset continues from that save.
         auto take_resume = [&](){
             if (rt.resume_at == (size_t)-1){
@@ -4050,13 +4131,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             resume_segment = current_segment;
             resume_step = rt.resume_at;
             if (resume_step >= segment.step_count){
-                resume_segment++;
+                resume_segment = segment_after;
                 resume_step = 0;
             }
         };
         rt.resume_at = (size_t)-1;
-        rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
+        rt.next_segment_id = segment_after < script.segment_count ? script.segments[segment_after].id : "";
         rt.money_trip_open = money_segment != (size_t)-1 && !money_trip_failed && money_trips < 3;
+        rt.daycare_trip_open = rt.money_trip_open && daycare_trips < 2;
+        rt.daycare_waits = false;
         if (current_segment == money_segment && current_step == 0){
             rt.trip_wins = 0;
             rt.trip_wins_at_save = 0;
@@ -4096,6 +4179,24 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_RED
                     );
                 }
+                if (daycare_back_to != (size_t)-1){
+                    env.log(
+                        std::string("Back to the Day Care's segment that waited for the money: ") +
+                        script.segments[daycare_back_to].id + ".",
+                        COLOR_BLUE
+                    );
+                    current_segment = daycare_back_to;
+                    daycare_back_to = (size_t)-1;
+                }
+            }else if (rt.daycare_waits && rt.daycare_trip_open){
+                daycare_trips++;
+                daycare_back_to = done_segment;
+                env.log(
+                    std::string("The Day Care costs more than the money there is: the money trip (") +
+                    script.segments[money_segment].id + ") now, then " + script.segments[done_segment].id + " again.",
+                    COLOR_BLUE
+                );
+                current_segment = money_segment;
             }else if ((rt.short_of_money || rt.short_of_balls) && rt.money_trip_open &&
                 collect_first != (size_t)-1 && done_segment >= collect_first && done_segment <= collect_last
             ){
@@ -4169,6 +4270,38 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_BLUE
                     );
                 }
+                //  The run would end here. A round of the Elite Four for
+                //  experience was lost in it, so the ones with the most
+                //  experience to go were trained by nobody: the segments by
+                //  level leave them to the rounds, and those are left out. (The
+                //  run of 23 December 2026 ended with DRAGONAIR, RHYHORN,
+                //  SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
+                //  night to go.) Victory Road is slow for them, some 20000
+                //  points an hour, but nothing else is left to do.
+                if (current_segment == collect_last + 1 && heavy_block && heavy_last < collect_last &&
+                    !rt.heavy_training && rt.boxes_known && rt.places.place_out(story_exp_rounds_place())
+                ){
+                    const std::vector<AutoStoryBoxes::LevelTarget> heavy = story_exp_targets(rt);
+                    if (!heavy.empty()){
+                        rt.heavy_training = true;
+                        env.log(
+                            "The route is through, and the rounds of the Elite Four for experience are left out (one was "
+                            "lost). What was left to them is trained at Victory Road now, hours for each: " +
+                            AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
+                            script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
+                            "saved at every nurse.",
+                            COLOR_BLUE
+                        );
+                        current_segment = heavy_first;
+                        //  (Each of these segments starts with FLY: from any save outdoors.)
+                        resume_segment = current_segment;
+                        resume_step = 0;
+                    }
+                }
+            }
+            if (rt.heavy_training && current_segment == heavy_last + 1){
+                env.log("The trainings at the end of the run are through.", COLOR_BLUE);
+                current_segment = collect_last + 1;
             }
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
@@ -4529,6 +4662,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             );
                         }
                         if (saved){
+                            try{
+                                string_to_file(round_file, story_round_lost_text(starter_name(starter), seconds_now()));
+                            }catch (...){
+                                env.log("Could not write " + round_file + ".", COLOR_ORANGE);
+                            }
                             current_step = give_up;
                             resume_segment = current_segment;
                             resume_step = give_up;
@@ -4913,6 +5051,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  normally". Say what that means, and what is still missing.
     if (current_segment > last){
         const bool route_end = last + 1 >= script.segment_count;
+        std::string at_places;
+        left_on_route(at_places);
         std::string missing;
         size_t missing_count = 0;
         if (rt.collection != nullptr){
@@ -4928,9 +5068,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? "The program is at the end of the route: the last segment (" +
                     std::string(script.segments[script.segment_count - 1].id) + ") is through, and there is nothing after it to run."
                 : "The program is at the segment it was told to end after (" +
-                    std::string(script.segments[last].id) + "): it is through.") +
-            " Segments that were done in an earlier run are skipped by the save they were done from, so a start from"
-            " this save ends here again" + (route_end ? "." : " (choose a later end segment to go on).") +
+                    std::string(script.segments[last].id) + "): it is through.") + " " +
+            (route_end
+                ? story_next_start(
+                    script, resume_segment, resume_step == 0,
+                    [&](const std::string& slug){
+                        return rt.collection == nullptr ? 99 : rt.collection->caught(slug);     //  No table: none open.
+                    },
+                    rt.fossil, at_places,
+                    collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
+                )
+                : std::string("Segments that were done in an earlier run are skipped by the save they were done from, "
+                    "so a start from this save ends here again (choose a later end segment to go on).")) +
             (missing_count == 0
                 ? std::string(" The POKeDEX table has everything it wants.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
@@ -4954,7 +5103,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? std::string("None of them at a place of the route")
                 : std::to_string(on_the_route) + " of them at a place of the route: " + names) +
             (to_catch > on_the_route
-                ? "; the other " + std::to_string(to_catch - on_the_route) + " are of species the route has no place for."
+                ? "; the other " + std::to_string(to_catch - on_the_route) +
+                    " are not caught at a place (an egg, an evolution, a gift or a trade)."
                 : ".");
         env.log(table_at_the_end, COLOR_BLUE);
     }

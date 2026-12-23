@@ -4,8 +4,10 @@
  *
  */
 
+#include <string.h>
 #include <charconv>
 #include <format>
+#include <vector>
 #include <QFileDialog>
 #include <QImage>
 #include <QPainter>
@@ -17,9 +19,9 @@
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
-#include "AIPlaysAll/AIPlaysAll_MgbaCore.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "VideoSource_MgbaLink.h"
 
@@ -36,7 +38,8 @@ constexpr std::chrono::milliseconds MAX_CLOCK_LAG(500);
 
 constexpr std::chrono::milliseconds RECONNECT_DELAY(2000);
 
-//  One GBA frame, rounded down: polling faster only repeats a frame number.
+//  One GBA frame (or Game Boy frame, which is as long), rounded down: polling
+//  faster only repeats a frame number.
 constexpr std::chrono::milliseconds POLL_PERIOD(16);
 
 
@@ -74,6 +77,23 @@ bool is_local_host(std::string_view host){
 
 
 
+MgbaComposeGeometry mgba_compose_geometry(size_t width, size_t height){
+    MgbaComposeGeometry geometry;
+    if (width == 0 || height == 0 || 2 * width == 3 * height){
+        return geometry;
+    }
+    if (width * geometry.canvas_height > height * geometry.canvas_width){
+        geometry.box_width = geometry.canvas_width;
+        geometry.box_height = geometry.canvas_width * height / width;
+    }else{
+        geometry.box_width = geometry.canvas_height * width / height;
+        geometry.box_height = geometry.canvas_height;
+    }
+    geometry.box_x = (geometry.canvas_width - geometry.box_width) / 2;
+    geometry.box_y = (geometry.canvas_height - geometry.box_height) / 2;
+    return geometry;
+}
+
 ImageRGB32 compose_mgba_frame(const ImageViewRGB32& gba_frame, const MgbaComposeGeometry& geometry){
     if (geometry.box_x + geometry.box_width > geometry.canvas_width ||
         geometry.box_y + geometry.box_height > geometry.canvas_height
@@ -87,22 +107,37 @@ ImageRGB32 compose_mgba_frame(const ImageViewRGB32& gba_frame, const MgbaCompose
             )
         );
     }
-    ImageRGB32 canvas(geometry.canvas_width, geometry.canvas_height);
-    canvas.fill(0xff000000);
+    //  In the memory of an earlier picture: 8 MB of new memory for each of the
+    //  60 pictures a second takes longer than the picture itself.
+    ImageRGB32 canvas = VideoFrameBufferCache::instance().make(Resolution(geometry.canvas_width, geometry.canvas_height));
     const size_t src_width = gba_frame.width();
     const size_t src_height = gba_frame.height();
     if (src_width == 0 || src_height == 0){
+        canvas.fill(0xff000000);
         return canvas;
     }
     std::vector<size_t> src_x(geometry.box_width);
     for (size_t x = 0; x < geometry.box_width; x++){
         src_x[x] = (2 * x + 1) * src_width / (2 * geometry.box_width);
     }
-    for (size_t y = 0; y < geometry.box_height; y++){
-        const size_t sy = (2 * y + 1) * src_height / (2 * geometry.box_height);
-        for (size_t x = 0; x < geometry.box_width; x++){
-            canvas.pixel(geometry.box_x + x, geometry.box_y + y) = gba_frame.pixel(src_x[x], sy);
+    //  One line of the game is several lines of the picture: it is drawn once,
+    //  with the black beside it, and copied.
+    const std::vector<uint32_t> black(geometry.canvas_width, 0xff000000);
+    std::vector<uint32_t> line = black;
+    size_t drawn = src_height;              //  The line of the game in "line": none yet.
+    for (size_t y = 0; y < geometry.canvas_height; y++){
+        const uint32_t* row = black.data();
+        if (geometry.box_y <= y && y < geometry.box_y + geometry.box_height){
+            const size_t sy = (2 * (y - geometry.box_y) + 1) * src_height / (2 * geometry.box_height);
+            if (sy != drawn){
+                for (size_t x = 0; x < geometry.box_width; x++){
+                    line[geometry.box_x + x] = gba_frame.pixel(src_x[x], sy);
+                }
+                drawn = sy;
+            }
+            row = line.data();
         }
+        memcpy(&canvas.pixel(0, y), row, geometry.canvas_width * sizeof(uint32_t));
     }
     return canvas;
 }
@@ -186,9 +221,10 @@ std::shared_ptr<const VideoSourceDescriptor> VideoSourceDescriptor_MgbaBuiltIn::
     }
     const QString path = QFileDialog::getOpenFileName(
         nullptr,
-        AIPlaysAll::tr_ui("Open a Game Boy Advance game"),
+        AIPlaysAll::tr_ui("Open a Game Boy game"),
         start,
-        AIPlaysAll::tr_ui("Game Boy Advance games") + " (*.gba);;" + AIPlaysAll::tr_ui("All files") + " (*)"
+        AIPlaysAll::tr_ui("Game Boy, Game Boy Color and Game Boy Advance games") + " (*.gba *.gbc *.gb);;" +
+            AIPlaysAll::tr_ui("All files") + " (*)"
     );
     if (path.isEmpty()){
         //  Cancelled: keep the game chosen before.
@@ -363,7 +399,10 @@ void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection
                 reply.frame, reply.width, reply.height, reply.path, gba_frame.width(), gba_frame.height()
             ));
         }
-        publish_frame(compose_mgba_frame(gba_frame), stamp.time);
+        publish_frame(
+            compose_mgba_frame(gba_frame, mgba_compose_geometry(gba_frame.width(), gba_frame.height())),
+            stamp.time
+        );
     }while (!wait_or_stop(POLL_PERIOD));
 }
 
@@ -386,11 +425,14 @@ void VideoSource_MgbaLink::poll_builtin(Connection& connection){
         last_frame = frame.number;
         ImageViewRGB32 view(
             const_cast<uint32_t*>(frame.pixels->data()),
-            AIPlaysAll::MgbaCore::WIDTH * sizeof(uint32_t),
-            AIPlaysAll::MgbaCore::WIDTH,
-            AIPlaysAll::MgbaCore::HEIGHT
+            frame.width * sizeof(uint32_t),
+            frame.width,
+            frame.height
         );
-        publish_frame(compose_mgba_frame(view), stamp.time);
+        publish_frame(
+            compose_mgba_frame(view, mgba_compose_geometry(frame.width, frame.height)),
+            stamp.time
+        );
 
         //  About once a second: is the emulator still there? (A lost
         //  connection throws, and the poller connects again.)

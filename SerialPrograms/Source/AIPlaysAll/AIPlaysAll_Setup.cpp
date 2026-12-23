@@ -94,6 +94,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/QFormatAggregator.h"
 #include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
+#include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -1011,7 +1012,7 @@ public:
     virtual void set_resume(const QString& game, const QString& program) override{
         m_resume_game = game;
         m_resume_program = program;
-        update();
+        redraw();
     }
     const QString& resume_game() const{
         return m_resume_game;
@@ -1026,24 +1027,28 @@ public:
             m_app_busy_since = QDateTime::currentMSecsSinceEpoch();
             m_test_log_error.clear();
         }
+        //  Said twice a second while a program runs (how long it runs).
+        if (busy == m_app_busy && text == m_app_state){
+            return;
+        }
         m_app_busy = busy;
         m_app_state = text;
-        update();
+        redraw();
     }
     virtual void set_sleep_text(const QString& text) override{
         m_app_sleep = text;
-        update();
+        redraw();
     }
     virtual void set_keep_on(bool on) override{
         m_app_keep_on = on;
-        update();
+        redraw();
     }
     virtual void set_controllers(const std::vector<AppController>& controllers) override{
         if (controllers == m_app_controllers){
             return;
         }
         m_app_controllers = controllers;
-        update();
+        redraw();
     }
     const std::vector<AppController>& app_controllers() const{
         return m_app_controllers;
@@ -1053,7 +1058,7 @@ public:
             return;
         }
         m_app_videos = videos;
-        update();
+        redraw();
     }
     const std::vector<AppVideo>& app_videos() const{
         return m_app_videos;
@@ -1063,7 +1068,7 @@ public:
             return;
         }
         m_app_error = text;
-        update();
+        redraw();
         //  The zip for testers, once for this error (see make_test_log()).
         if (test_log_due(text) && (m_page == nullptr || !m_page->program_error(*this, text))){
             make_test_log(basic_report(text), QStringList(), text, 0, true);
@@ -1339,6 +1344,7 @@ public:
     //  ---- the run
     void start(QEventLoop* loop);
     void advance(double dt);
+    void drop_pictures(double dt);
 
     //  ---- the intro: the film plays on this window, and its last picture
     //  goes over into the first page (or stays, when no page follows).
@@ -1352,6 +1358,20 @@ public:
     //  Why the film ended ("it played to the end", "it was skipped", ...).
     const QString& intro_note() const{
         return m_intro_note;
+    }
+    //  The test: how far the picture that is held after the film is from the one
+    //  that Qt makes of the same frame (the mean of the colors; -1: there is none).
+    double intro_still_difference() const{
+        double mean = -1;
+        int largest = 0;
+        if (m_intro_still.isNull() || m_intro_image.isNull() || !compare_images(
+            QImage_to_ImageRGB32(m_intro_still.convertToFormat(QImage::Format_ARGB32)),
+            QImage_to_ImageRGB32(m_intro_image.convertToFormat(QImage::Format_ARGB32)),
+            mean, largest
+        )){
+            return -1;
+        }
+        return mean;
     }
 
     //  ---- after the end: the screen stays up (the page fades out, the
@@ -1522,6 +1542,7 @@ private:
     void queue_page(std::function<std::unique_ptr<Page>()> make);
     void paint_background(QPainter& painter);
     void paint_own_background(QPainter& painter, double fade);
+    void paint_shade(QPainter& painter, double dark, double fade);
     void paint_top_shade(QPainter& painter);
     QPointF to_design(const QPointF& point) const{
         return QPointF((point.x() - m_offset.x()) / m_scale, (point.y() - m_offset.y()) / m_scale);
@@ -1530,6 +1551,15 @@ private:
     void update_hover(const QPointF& window_point);
     void move_focus(int direction);
     void tick();
+    //  Something that the page shows has changed: it is drawn at the clock's next
+    //  tick, together with what that draws anyway. Not in a window that is not on
+    //  the screen: that is drawn as a whole when it is shown again.
+    void redraw(){
+        m_calm_wait = 1000;
+        if (m_test_mode){
+            update();
+        }
+    }
     bool asks_anything() const{
         return m_request.ask_language || m_request.ask_console || m_request.ask_board || asks_game();
     }
@@ -1599,10 +1629,12 @@ private:
     QRect m_part_rect;
     bool m_painting_part = false;
     //  The time since the overview under an installation was drawn (tick()).
-    double m_covered_wait = 1.0;
+    double m_covered_wait = 10.0;
+    bool m_covered = false;
     //  The window is on the screen (see tick()).
     bool m_on_screen = true;
     double m_screen_wait = 0;
+    double m_hidden_time = 0;
     //  AIPlaysAll: since the last movement of the mouse, click, key or wheel:
     //  a page is drawn sixty times a second for a moment after it, so that
     //  what is under the mouse and what is typed shows at once.
@@ -1620,9 +1652,17 @@ private:
     double m_scale = 1;
     QPointF m_offset;
 
+    //  AIPlaysAll's own picture: read when a copy of another size is made, and
+    //  let go of after that (drop_pictures()). Its size stays.
     QImage m_background_source;
+    QSize m_source_size;
+    double m_source_used = 0;
     QPixmap m_background;
     QSize m_background_for;
+    int m_background_above = 0;     //  the lines of it that are left out at the top
+    //  What lies over the background (paint_shade()), and how dark it is.
+    QPixmap m_shade;
+    double m_shade_dark = -1;
     //  The picture of your own (Settings > "Background") the cache was made of.
     uint64_t m_background_generation = 0;
 
@@ -2624,11 +2664,11 @@ const std::vector<const char*>& console_needs(const QString& console){
     static const std::vector<const char*> XBOX360{"An Xbox 360", ESP32S3, "A Raspberry Pi Pico for OGX-Mini-2026, with a USB port for a controller wired to it", CAPTURE};
     static const std::vector<const char*> PS_REMOTE{
         "A PlayStation 4 or 5 with Remote Play turned on", ESP32S3,
-        "chiaki-ng and OBS Studio on the computer: no capture card",
+        "chiaki-ng (free) on the computer: no capture card",
     };
     static const std::vector<const char*> XBOX_REMOTE{
         "An Xbox One or Series with remote features turned on", ESP32S3, PICO,
-        "Edge or Chrome and OBS Studio on the computer: no capture card",
+        "Edge or Chrome on the computer: no capture card",
     };
     static const std::vector<const char*> IPHONE{
         "An iPhone", ESP32S3,
@@ -2645,7 +2685,7 @@ const std::vector<const char*>& console_needs(const QString& console){
     };
     static const std::vector<const char*> STEAM{
         "A Steam Deck with a USB-C dock that has HDMI, or a PC with Steam", ESP32S3,
-        "A capture card for the Steam Deck; for a game on this same PC, OBS Studio (free) instead",
+        "A capture card for the Steam Deck. A game on this same PC needs none.",
     };
     return console == "ps3" ? PS3
         : console == "xbox" ? XBOX
@@ -3247,19 +3287,21 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
 
     //  Remote Play: the console streams to this computer, whose Remote Play
     //  client takes the board (both its cables in the computer) as a USB
-    //  gamepad. The stream's window comes in as the video through OBS
-    //  Studio's virtual camera.
+    //  gamepad. The stream's window is the video (AIPlaysAll_WindowVideo.h).
     const char* const REMOTE_CABLES_SUB =
         "Plug the port labeled COM or UART into the computer, and the port labeled USB or OTG into the same computer: the Remote Play client takes it as a USB gamepad. They are not interchangeable.";
-    const char* const OBS_TITLE = "Make the stream the video";
-    const char* const OBS_SUB =
-        "In OBS Studio, add a Window Capture of the Remote Play window and press Start Virtual Camera. In the program, pick OBS Virtual Camera as the video.";
+    const char* const WINDOW_TITLE = "Make the stream the video";
+    const char* const WINDOW_PS_SUB =
+        "Under Video Input, pick \"A window on this computer\", then chiaki-ng. Its window may be behind other windows, but not minimized.";
+    //  (Edge and Chrome stop drawing a window that is wholly covered.)
+    const char* const WINDOW_XBOX_SUB =
+        "Under Video Input, pick \"A window on this computer\", then the browser. Press F11 in the browser, so that only the game is in the picture.";
     static const StepText ESP32S3_PS_REMOTE[] = {
         {"Connect both cables", REMOTE_CABLES_SUB, Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Start Remote Play", "Turn on Remote Play on the console. Install chiaki-ng on the computer, register the console in it and start the stream.", Action::NONE},
-        {OBS_TITLE, OBS_SUB, Action::NONE},
+        {WINDOW_TITLE, WINDOW_PS_SUB, Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type", "Pick NS1: Wired Controller as the type, not the Wired Pro Controller. In the settings of chiaki-ng it shows up as a gamepad.", Action::NONE},
         {"Test", "Click the video and press the arrow keys: they should move through the menu of the console. This has not been tried with Remote Play yet.", Action::NONE},
@@ -3274,7 +3316,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Prepare the Pico with OGX-Mini", "Copy the Pi Pico file of OGX-Mini onto the Pico, as for the original Xbox. Then put it in its Xbox 360 mode once: plug any USB controller into it and hold START and UP for 3 seconds.", Action::NONE},
         {"Connect the Pico", "Plug the USB or OTG port of the ESP32-S3 into the Pico's port for a controller, and the Pico into the computer: Windows sees an Xbox 360 controller.", Action::NONE},
         {"Start Remote Play", "Turn on remote features on the Xbox. In Edge or Chrome, open xbox.com/remoteplay, sign in and start Remote Play of your console. Keep that window in front while Claude plays: the browser may read the pad only then, and the program needs no focus.", Action::NONE},
-        {OBS_TITLE, OBS_SUB, Action::NONE},
+        {WINDOW_TITLE, WINDOW_XBOX_SUB, Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", "Pick NS1: Wired Controller as the type. Click the video and press the arrow keys: they should move through the menu of the console. This has not been tried with Remote Play yet.", Action::NONE},
     };
@@ -3385,13 +3427,13 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     //  A Steam Deck or a PC with Steam: the ESP32-S3 as a plain USB gamepad
     //  (the HORIPAD of NS1: Wired Controller), which Steam takes and passes
     //  on by the places of its buttons. The Deck's picture comes from its
-    //  dock over HDMI; a game on this same computer through OBS.
+    //  dock over HDMI; a game on this same computer from its own window.
     static const StepText ESP32S3_STEAM[] = {
         {"Connect the ESP32-S3", "Plug the port labeled COM or UART into the computer with AIPlaysAll. The port labeled USB or OTG goes into the Steam Deck or the PC of the game, in a later step. They are not interchangeable.", Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Connect the pad", "Plug the USB or OTG port of the ESP32-S3 into a USB port of the Steam Deck's dock, or of the PC that runs the game (this same computer is fine). In Steam, under Settings and Controller, it shows up as a gamepad.", Action::NONE},
-        {"Bring in the picture", "Steam Deck: from the HDMI of its dock into the capture card. A game on this same computer: in OBS Studio, add a Window Capture of the game, press Start Virtual Camera and pick OBS Virtual Camera as the video.", Action::NONE},
+        {"Bring in the picture", "Steam Deck: from the HDMI of its dock into the capture card. A game on this same computer: pick \"A window on this computer\" under Video Input, then the game, in a window or borderless.", Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", "Pick NS1: Wired Controller as the type. Click the video and press the arrow keys: they should move through the menu of Steam. This has not been tried on a Steam Deck or a PC yet.", Action::NONE},
     };
@@ -4153,9 +4195,12 @@ private:
         const double a = reveal;
 
         //  A step that is done with "the video" (the picture of the capture card) is done after the setup, in the main
-        //  window: there is no video here, which the step says under its text.
+        //  window: there is no video here, which the step says under its text. So is the choice of the video itself.
         const QFont later_font = ui_font(24, 600);
         auto later_lines = [&](int step) -> QStringList{
+            if (QString::fromUtf8(m_spec.steps[step].sub).contains("Video Input")){
+                return wrap_text(later_font, T("Do this after the setup, in the main window. Press Next step for now."), 740);
+            }
             if (!QString::fromUtf8(m_spec.steps[step].sub).contains("the video", Qt::CaseInsensitive)){
                 return QStringList();
             }
@@ -6110,8 +6155,7 @@ public:
             return;
         }
         if (m_since_fps >= 1.0){
-            m_fps = (double)m_window_frames / m_since_fps;
-            m_window_frames = 0;
+            m_fps = (double)m_window_frames.exchange(0) / m_since_fps;
             m_since_fps = 0;
         }
         poll_audio(dt);
@@ -6224,8 +6268,7 @@ private:
             return;
         }
         if (m_since_fps >= 1.0){
-            m_fps = (double)m_window_frames / m_since_fps;
-            m_window_frames = 0;
+            m_fps = (double)m_window_frames.exchange(0) / m_since_fps;
             m_since_fps = 0;
         }
         step_phone_sound(dt);
@@ -6405,16 +6448,9 @@ private:
         stop_video();
     }
     void stop_video(){
-        if (m_camera != nullptr){
-            m_camera->stop();
-        }
-        if (m_session != nullptr){
-            m_session->setCamera(nullptr);
-            m_session->setVideoSink(nullptr);
-        }
-        m_session.reset();
         m_camera.reset();
-        m_sink.reset();
+        m_opened++;
+        m_frame_waits = false;
         //  Closed: free for the other installations.
         if (!m_claimed.isEmpty()){
             CardClaim::release(m_claimed, false);
@@ -6531,7 +6567,6 @@ private:
             }
             m_claimed = device.id();
         }
-        m_camera.reset(new QCamera(device));
         //  The format a program takes when nothing was chosen under its video,
         //  by the same rule (QFormatAggregator.cpp: 1080p at 60 before 4K at
         //  30, at most 60 fps when the settings say so). Before, the page took
@@ -6539,9 +6574,6 @@ private:
         //  the program's, which the card then had to switch to at the start.
         VideoFormatSet formats;
         const QCameraFormat best = build_format_set(global_logger_tagged(), formats, device, Resolution(), VideoFormat::OTHER, 0);
-        if (!best.isNull()){
-            m_camera->setCameraFormat(best);
-        }
         //  The rate it was opened with: a card that sends more (the HD60 X
         //  sends 120 a second when opened at 60) has the extra frames left
         //  out, as for a program (surplus_frame(), PR #361). Before, this page
@@ -6552,20 +6584,22 @@ private:
         //  And what to tell about the card (the button "i" on the picture).
         m_advice = capture_advice(device.description(), capture_modes(device));
         m_has_advice = true;
-        m_sink.reset(new QVideoSink());
-        m_session.reset(new QMediaCaptureSession());
-        m_session->setCamera(m_camera.get());
-        m_session->setVideoSink(m_sink.get());
-        QObject::connect(m_sink.get(), &QVideoSink::videoFrameChanged, &m_context, [this](const QVideoFrame& frame){
-            on_frame(frame);
-        });
-        QObject::connect(m_camera.get(), &QCamera::errorOccurred, &m_context, [this](QCamera::Error, const QString& text){
-            m_error = text.isEmpty() ? QString("The card gives no picture.") : text;
-        });
-        m_camera->start();
+        //  Opened as for a program (QCameraWorker.h).
+        m_camera.reset(new QCameraWorker(
+            device, best,
+            [this](const QVideoFrame& frame){
+                on_card_frame(frame);
+            },
+            [this](QCamera::Error, const QString& text){
+                m_error = text.isEmpty() ? QString("The card gives no picture.") : text;
+            }
+        ));
     }
 
-    void on_frame(const QVideoFrame& frame){
+    //  On the thread of the card (Windows): OBS, the run health and the count
+    //  see every frame, and only those that the page makes a picture of go to
+    //  the window's thread. Before, all of them went there, 120 a second.
+    void on_card_frame(const QVideoFrame& frame){
         if (CameraQt6_QQuickWidget::surplus_frame(m_kept_time, frame.startTime(), m_open_fps)){
             return;
         }
@@ -6584,7 +6618,19 @@ private:
         if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
             return;
         }
-        m_last_convert = now;
+        if (m_frame_waits.exchange(true)){
+            return;
+        }
+        QMetaObject::invokeMethod(&m_context, [this, frame, opened = m_opened]{
+            if (opened != m_opened){
+                return;     //  (of the card that was open before)
+            }
+            m_frame_waits = false;
+            make_picture(frame);
+        }, Qt::QueuedConnection);
+    }
+    void make_picture(const QVideoFrame& frame){
+        m_last_convert = (double)m_clock.elapsed() / 1000.0;
         UsageScope usage(UsagePart::PAGE_PICTURE);
         //  Not QVideoFrame::toImage(): on some computers the memory of the
         //  process grows with each one (VideoFrameConversion.h).
@@ -6726,9 +6772,11 @@ private:
     QList<QByteArray> m_device_ids;
     QStringList m_audio_inputs;
     int m_video_index = -1;
-    std::unique_ptr<QCamera> m_camera;
-    std::unique_ptr<QMediaCaptureSession> m_session;
-    std::unique_ptr<QVideoSink> m_sink;
+    std::unique_ptr<QCameraWorker> m_camera;
+    //  Counts each card that is opened or closed (only while no camera is).
+    int m_opened = 0;
+    //  A frame is on its way to make_picture().
+    std::atomic<bool> m_frame_waits{false};
     //  The card this page has claimed (AIPlaysAll_CardClaim.h); empty: none.
     QByteArray m_claimed;
     //  The card is open in another installation: its picture from there,
@@ -6743,15 +6791,15 @@ private:
     QImage m_picture;
     int m_preview_w = 640;
     QSize m_size;
-    bool m_has_picture = false;
+    std::atomic<bool> m_has_picture{false};
     quint64 m_picture_serial = 0;
-    int m_window_frames = 0;
+    std::atomic<int> m_window_frames{0};
     size_t m_open_fps = 0;      //  0: not known, every frame is kept
     qint64 m_kept_time = -1;
     double m_since_fps = 0;
     double m_since_devices = 0;
-    double m_last_frame = -10;
-    double m_last_convert = -10;
+    std::atomic<double> m_last_frame{-10};
+    std::atomic<double> m_last_convert{-10};
     double m_fps = 0;
     QString m_error;
     CaptureAdvice m_advice;
@@ -14644,10 +14692,17 @@ public:
     virtual void step(double dt) override{
         m_clock += dt;
         m_poll += dt;
-        if (m_poll >= 1.0){
+        //  Under an installation that is shown nobody sees what the others
+        //  do: their files and miniatures are read once in ten seconds
+        //  instead of every second, and at once when the overview is seen
+        //  again.
+        const SetupRequest& request = m_canvas->request();
+        const bool covered = request.overview_covered && request.overview_covered() && !is_test_run();
+        if (m_poll >= (covered ? 10.0 : 1.0) || (m_covered && !covered)){
             m_poll = 0;
             refresh();
         }
+        m_covered = covered;
         place_edit();
         if (!m_confirm.isEmpty()){
             m_confirm_time -= dt;
@@ -15222,6 +15277,8 @@ private:
     double m_own_seconds = 0;
     QElapsedTimer m_own_clock;
     double m_poll = 0;
+    //  Under an installation (step()).
+    bool m_covered = false;
     //  "Remove" was pressed once on this one: it must be pressed again.
     QString m_confirm;
     double m_confirm_time = 0;
@@ -15274,6 +15331,7 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
         keyboard_on_click(this);
     }
     m_background_source = QImage(":/aiplaysall/setup/setup-bg.png");
+    m_source_size = m_background_source.size();
     families();
 
     m_timer.setInterval(16);
@@ -15356,7 +15414,8 @@ void Canvas::tick(){
     double real = dt;
     if (m_clock_started){
         real = (double)m_clock.restart() / 1000.0;
-        dt = std::min(0.05, real);
+        //  (Hidden, below: larger steps, that nobody sees.)
+        dt = std::min(m_on_screen ? 0.05 : 0.25, real);
     }
     if (m_intro == IntroState::FADE && !m_intro_keep && !m_test_mode && real > 0.12){
         //  The screen stood still while the last picture of the film was up:
@@ -15383,32 +15442,47 @@ void Canvas::tick(){
     //  is minimized): nothing is drawn, and the page's picture is not made
     //  (g_window_on_screen). Shown again: drawn as a whole at once. Looked
     //  at five times a second (a call to Windows each time).
+    //  Hidden, this clock itself goes ten times a second instead of sixty: the
+    //  page still follows its program, its log and its card, but there is
+    //  nothing to move smoothly.
     if (!m_test_mode){
         m_screen_wait += dt;
-        if (m_screen_wait >= 0.2){
+        if (m_screen_wait >= (m_on_screen ? 0.2 : 0.09)){
             m_screen_wait = 0;
             const bool shown = window_on_screen(this);
             if (shown && !m_on_screen){
                 update();
             }
+            if (shown != m_on_screen){
+                m_hidden_time = 0;
+                m_timer.setTimerType(shown ? Qt::PreciseTimer : Qt::CoarseTimer);
+                m_timer.setInterval(shown ? 16 : 100);
+            }
             m_on_screen = shown;
             g_window_on_screen.store(shown, std::memory_order_relaxed);
         }
+        drop_pictures(dt);
         if (!m_on_screen){
             return;
         }
         //  AIPlaysAll: the overview of the main window under the installation
         //  that it shows: nobody sees it, but the tests and the overview's
-        //  buttons read what was drawn last, so once a second.
+        //  buttons read what was drawn last. So once in ten seconds (in a
+        //  test every second), and at once when it is seen again.
         if (m_request.overview_covered && m_request.overview_covered()){
             m_covered_wait += dt;
-            if (m_covered_wait >= 1.0){
+            if (m_covered_wait >= (is_test_run() ? 1.0 : 10.0)){
                 m_covered_wait = 0;
                 update();
             }
+            m_covered = true;
             return;
         }
-        m_covered_wait = 1.0;
+        if (m_covered){
+            m_covered = false;
+            update();
+        }
+        m_covered_wait = 10.0;
     }
     //  A page on which nothing moves (the page of a program) is drawn five
     //  times a second, without the widget that draws itself (the program and
@@ -15452,6 +15526,25 @@ void Canvas::tick(){
         region -= m_claude->geometry();
     }
     update(region);
+}
+
+//  The large pictures that are not needed now: AIPlaysAll's own background as it
+//  comes (3 MB) once the copy of the window's size is made, and that copy with
+//  its shade (16 MB at 1080p) in a window that has been hidden for a while. They
+//  are made again when they are drawn, in some 30 ms.
+void Canvas::drop_pictures(double dt){
+    if (!m_background_source.isNull() && m_now - m_source_used > 5.0){
+        m_background_source = QImage();
+    }
+    if (m_on_screen){
+        return;
+    }
+    m_hidden_time += dt;
+    if (m_hidden_time > 5.0 && !(m_background.isNull() && m_shade.isNull())){
+        m_background = QPixmap();
+        m_background_for = QSize();
+        m_shade = QPixmap();
+    }
 }
 
 void Canvas::advance(double dt){
@@ -16088,6 +16181,22 @@ void Canvas::drop_intro_player(){
     m_intro_overlay.reset();
 }
 
+namespace{
+//  A picture of the film. Not QVideoFrame::toImage() for it: Qt makes a graphics
+//  device for the thread of the window then, for this one picture, and keeps it
+//  until the program ends.
+QImage film_picture(const QVideoFrame& frame){
+    const YuvConversion* conversion = declared_conversion(frame);
+    if (conversion != nullptr){
+        const ImageRGB32 image = yuv_frame_to_image_mapping(frame, *conversion);
+        if (image){
+            return to_QImage_owning(image);
+        }
+    }
+    return frame.toImage();
+}
+}
+
 void Canvas::end_intro(const QString& note){
     if (m_intro != IntroState::FILM){
         return;
@@ -16107,7 +16216,7 @@ void Canvas::end_intro(const QString& note){
     //  away and this picture is drawn in its place, the same, and fades out.
     m_intro_still = QImage();
     if (m_intro_last.isValid()){
-        m_intro_still = m_intro_last.toImage();
+        m_intro_still = film_picture(m_intro_last);
     }else if (!m_intro_image.isNull()){
         m_intro_still = m_intro_image;
     }
@@ -16246,39 +16355,57 @@ void Canvas::paint_background(QPainter& painter){
             painter.drawPixmap(QPointF((w - wanted.width()) / 2.0, (h - wanted.height()) / 2.0), m_background);
         }
         painter.setOpacity(1.0);
-        if (custom.darken > 0){
-            painter.fillRect(rect(), QColor(0, 0, 0, (int)std::lround(255 * custom.darken * fade)));
-        }
+        paint_shade(painter, custom.darken, fade);
     }else{
-        if (m_background_source.isNull() || w < 2 || h < 2){
+        if (m_source_size.isEmpty() || w < 2 || h < 2){
             return;
         }
         paint_own_background(painter, fade);
         //  Calmer behind a page full of text (12 December 2026: the lines
         //  of the controllers ran through the log and the timeline).
-        const double dim = m_page ? m_page->background_dim() : 0.0;
-        if (dim > 0){
-            painter.fillRect(rect(), QColor(0, 0, 0, (int)std::lround(255 * std::min(1.0, dim) * fade)));
+        paint_shade(painter, m_page ? m_page->background_dim() : 0.0, fade);
+    }
+}
+
+//  Over the background: all of it darker ("dark", 0 to 1), and calmer where the
+//  heading and the list are, as in the film. It is the same picture every time
+//  as long as the window keeps its size, so it is kept: its three gradients
+//  over the whole window were 8 of the 10 ms that the background took, each
+//  time the page, or only the video on it, was drawn.
+void Canvas::paint_shade(QPainter& painter, double dark, double fade){
+    const double ratio = devicePixelRatioF();
+    const QSize size = (QSizeF(this->size()) * ratio).toSize();
+    if (size.isEmpty()){
+        return;
+    }
+    if (m_shade.size() != size || m_shade_dark != dark){
+        const double w = width();
+        const double h = height();
+        m_shade = QPixmap(size);
+        m_shade.setDevicePixelRatio(ratio);
+        m_shade.fill(QColor(0, 0, 0, (int)std::lround(255 * clamp01(dark))));
+        m_shade_dark = dark;
+        QPainter layer(&m_shade);
+        layer.setPen(Qt::NoPen);
+        struct Spot{
+            double x, y, radius, strength;
+        };
+        const Spot spots[] = {
+            {0.30, 0.40, 0.34, 0.62},
+            {0.72, 0.52, 0.30, 0.55},
+            {0.50, 0.52, 0.55, 0.40},
+        };
+        for (const Spot& spot : spots){
+            QRadialGradient gradient(QPointF(w * spot.x, h * spot.y), w * spot.radius);
+            gradient.setColorAt(0.0, QColor(0, 0, 0, (int)std::lround(255 * spot.strength)));
+            gradient.setColorAt(1.0, QColor(0, 0, 0, 0));
+            layer.setBrush(gradient);
+            layer.drawRect(rect());
         }
     }
-
-    //  Calmer where the heading and the list are, as in the film.
-    painter.setPen(Qt::NoPen);
-    struct Spot{
-        double x, y, radius, strength;
-    };
-    const Spot spots[] = {
-        {0.30, 0.40, 0.34, 0.62},
-        {0.72, 0.52, 0.30, 0.55},
-        {0.50, 0.52, 0.55, 0.40},
-    };
-    for (const Spot& spot : spots){
-        QRadialGradient gradient(QPointF(w * spot.x, h * spot.y), w * spot.radius);
-        gradient.setColorAt(0.0, QColor(0, 0, 0, (int)std::lround(255 * spot.strength * fade)));
-        gradient.setColorAt(1.0, QColor(0, 0, 0, 0));
-        painter.setBrush(gradient);
-        painter.drawRect(rect());
-    }
+    painter.setOpacity(fade);
+    painter.drawPixmap(0, 0, m_shade);
+    painter.setOpacity(1.0);
 }
 
 //  AIPlaysAll's own background: the picture of the film, slowly moving.
@@ -16286,18 +16413,29 @@ void Canvas::paint_own_background(QPainter& painter, double fade){
     const double w = width();
     const double h = height();
     const double drift = h * 0.03;
-    const double factor = std::max(w / m_background_source.width(), (h + 2 * drift) / m_background_source.height());
+    const double factor = std::max(w / m_source_size.width(), (h + 2 * drift) / m_source_size.height());
     const QSize wanted(
-        (int)std::ceil(m_background_source.width() * factor),
-        (int)std::ceil(m_background_source.height() * factor)
+        (int)std::ceil(m_source_size.width() * factor),
+        (int)std::ceil(m_source_size.height() * factor)
     );
-    if (m_background.isNull() || m_background_for != wanted){
-        m_background = QPixmap::fromImage(m_background_source.scaled(wanted, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    //  Only the part that ever shows is kept: the middle, as far as it moves up
+    //  and down (at 1080p that is 1,070 of its 1,500 lines).
+    const int above = std::max(0, (int)((wanted.height() - h) / 2.0 - drift) - 1);
+    if (m_background.isNull() || m_background_for != wanted || m_background_above != above){
+        if (m_background_source.isNull()){
+            m_background_source = QImage(":/aiplaysall/setup/setup-bg.png");
+        }
+        m_source_used = m_now;
+        m_background = QPixmap::fromImage(
+            m_background_source.scaled(wanted, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                .copy(0, above, wanted.width(), wanted.height() - 2 * above)
+        );
         m_background_for = wanted;
+        m_background_above = above;
     }
     const double y = -(wanted.height() - h) / 2.0 + std::sin(m_now * 0.11) * drift;
     painter.setOpacity(fade);
-    painter.drawPixmap(QPointF((w - wanted.width()) / 2.0, y), m_background);
+    painter.drawPixmap(QPointF((w - wanted.width()) / 2.0, y + m_background_above), m_background);
     painter.setOpacity(1.0);
 }
 
@@ -19905,6 +20043,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         bool saw_fade = false;
         bool preview_film = false;
         bool preview_fade = false;
+        double still_difference = -1;
         QElapsedTimer since_picture;
         since_picture.start();
         QElapsedTimer fade_clock;
@@ -19913,6 +20052,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             if (state == "fade" && !saw_fade){
                 saw_fade = true;
                 fade_clock.start();
+                still_difference = fifth.intro_still_difference();
             }
             if (state == "none"){
                 return true;
@@ -19943,6 +20083,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(intro_note == "it played to the end", "the film plays to the end on the window (" + intro_note + ")");
             checker.check(fifth.intro_frames() >= 150, "the film has its pictures (" + QString::number(fifth.intro_frames()) + ")");
             checker.check(saw_fade, "the last picture of the film fades over into the first question");
+            checker.check(still_difference >= 0 && still_difference <= 1.5,
+                "that picture is made without the graphics card, in the colors of the film (" + QString::number(still_difference, 'f', 2) + " apart)");
             checker.check(pictures >= 20 && empty_pictures == 0,
                 "no empty window between film and question (" + QString::number(empty_pictures) + " of " + QString::number(pictures) + ")");
         }
@@ -20692,18 +20834,20 @@ int run_setup_test(QApplication& application, const QString& folder){
         const char* name;
         const char* steps;
         const char* type = "type=NS1: Wired Controller";
+        //  The step of the window as the video (from 0): the longest text.
+        int video_step = -1;
     };
     for (const WiredConsole& wired : {
         WiredConsole{"console:3", "ps3", "the PlayStation 3", "steps=6"},
         WiredConsole{"console:4", "xbox", "the original Xbox", "steps=8"},
         WiredConsole{"console:6", "xbox360", "the Xbox 360", "steps=8"},
-        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8"},
-        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9"},
+        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8", "type=NS1: Wired Controller", 4},
+        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9", "type=NS1: Wired Controller", 6},
         WiredConsole{"console:9", "iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
         WiredConsole{"console:10", "psclassic", "the PlayStation Classic", "steps=8"},
         WiredConsole{"console:12", "psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
         WiredConsole{"console:13", "xboxdirect", "the Xbox One and Series, direct", "steps=7"},
-        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7"},
+        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7", "type=NS1: Wired Controller", 4},
     }){
         const QString code = QString::fromLatin1(wired.code);
         const QString name = QString::fromLatin1(wired.name);
@@ -20741,6 +20885,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the steps of " + name + ", with its type (" + QString::fromLatin1(wired.type) + ")"
         );
         save(ps3, folder, "setup-64-steps-" + code);
+        if (wired.video_step >= 0){
+            checker.check(ps3.click("step:" + QString::number(wired.video_step)), "the step of the video opens (" + code + ")");
+            ps3.wait(0.9);
+            save(ps3, folder, "setup-64b-video-" + code);
+        }
     }
 
     //  ---- the retro consoles: only the wireless boards, with the steps of

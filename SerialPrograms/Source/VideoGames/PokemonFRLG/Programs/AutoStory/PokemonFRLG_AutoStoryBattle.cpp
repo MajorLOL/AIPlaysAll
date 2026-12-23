@@ -18,6 +18,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
@@ -55,6 +56,7 @@
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNameMark.h"
 #include "PokemonFRLG_AutoStorySafari.h"
+#include "PokemonFRLG_AutoStoryTextLines.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 
 namespace PokemonAutomation{
@@ -97,7 +99,37 @@ ImageViewRGB32 game_box(const ImageViewRGB32& frame, const ImageFloatBox& box){
     return extract_box_reference(game_screen, box);
 }
 
+//  How many pixels of the frame one pixel of the game is high.
+double pixels_per_game_pixel(const ImageViewRGB32& frame){
+    return (double)extract_box_reference(frame, GameSettings::instance().GAME_BOX).height() / 160.0;
+}
+
 }   //  namespace (readers below are declared in the header: tests read pictures with them)
+
+
+std::string read_story_letters(Language language, const ImageViewRGB32& black_white, double game_pixel){
+    //  Tesseract, the other text reading of the settings, finds the lines itself.
+    std::string text;
+    AutoStoryTextLines::Lines found;
+    if (GlobalSettings::instance().OCR_LIBRARY == OcrLibrary::PADDLE_OCR){
+        found = AutoStoryTextLines::find_lines(
+            black_white.data(), black_white.width(), black_white.height(), black_white.bytes_per_row(), game_pixel
+        );
+    }
+    if (found.is_text){
+        for (const AutoStoryTextLines::Line& line : found.lines){
+            text += (text.empty() ? "" : " ") + OCR::ocr_read(
+                language,
+                black_white.sub_image(line.min_x, line.min_y, line.max_x - line.min_x, line.max_y - line.min_y),
+                OCR::PageSegMode::SINGLE_LINE
+            );
+        }
+    }else{
+        text = OCR::ocr_read(language, black_white, OCR::PageSegMode::SINGLE_BLOCK);
+    }
+    //  Lower case, the accents of the other languages gone (story_says()).
+    return story_fold(text);
+}
 
 
 //  An HP bar in a single battle: 48 GBA pixels from x = "left", rows "top"
@@ -491,7 +523,7 @@ AutoStoryNameMark::Mark read_name_mark(const ImageViewRGB32& frame, std::string&
 }
 
 //  What the text reading makes of the name in the foe's HP box, as it
-//  stands: its letters and digits in upper case. (The reading of
+//  stands: in upper case, without spaces. (The reading of
 //  WildEncounterReader, which keeps the species only.)
 std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     ImageViewRGB32 game = extract_box_reference(frame, GameSettings::instance().GAME_BOX);
@@ -511,7 +543,7 @@ std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     std::string text;
     if (!result.results.empty()){
         for (char c : result.results.begin()->second.original_text){
-            if (std::isalnum((unsigned char)c)){
+            if (!std::isspace((unsigned char)c)){
                 text += (char)std::toupper((unsigned char)c);
             }
         }
@@ -621,58 +653,35 @@ const SpeciesInfo* read_opponent(
         if (seen.empty()){
             seen = "nothing";
         }
-        //  The text reading has a word on it too. In the runs of 14 and 15
-        //  November 2026 (a 720p capture) it had "NIDORANE" for the male
-        //  one, its mark as an E (99 times: all 27 on Route 3, where the
-        //  female one is 1 in 100, and each with the ball mark from the
-        //  moment one that read so was caught), and "NIDORAN" for the
-        //  female one (10 times, the same with the ball mark). An E is
-        //  taken as the male mark where the mark itself was not made out;
-        //  where the two readings say different things, neither counts.
+        //  The text reading only has a say where the mark was not made out
+        //  (which_nidoran()).
         const std::string text = screen ? read_name_text(console, screen) : std::string();
-        const bool text_male = text == "NIDORANE";
-        const bool text_female = text == "NIDORAN";
         const std::string text_seen = "the text reading: \"" + text + "\"";
-        bool told = false;
-        bool male = false;
-        if (mark == Mark::NOT_TOLD){
-            if (text_male){
-                told = true;
-                male = true;
-                console.log(
-                    "Opponent: NIDORAN, the male one (" + text_seen + ", the mark as an E; the mark itself was not "
-                    "made out, seen: " + seen + ").",
-                    COLOR_ORANGE
-                );
-            }else{
-                console.log(
-                    "Opponent: NIDORAN, the male or the female one: the mark at the end of its name was not read "
-                    "(seen: " + seen + "; " + text_seen + ").",
-                    COLOR_ORANGE
-                );
-            }
-        }else{
-            male = mark == Mark::MALE;
-            if (male ? text_female : text_male){
-                console.log(
-                    std::string("Opponent: NIDORAN, the male or the female one: the mark at the end of its name "
-                    "looks like the ") + (male ? "male" : "female") + " one (seen: " + seen + "), but " + text_seen +
-                    ", as for the " + (male ? "female" : "male") + " one.",
-                    COLOR_ORANGE
-                );
-            }else{
-                told = true;
-                console.log(
-                    std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") +
-                    " one (the mark at the end of its name: " + seen + "; " + text_seen + ")."
-                );
-            }
+        const Mark which = AutoStoryNameMark::which_nidoran(mark, text);
+        if (which == Mark::NOT_TOLD){
+            console.log(
+                "Opponent: NIDORAN, the male or the female one: the mark at the end of its name was not read "
+                "(seen: " + seen + "; " + text_seen + ").",
+                COLOR_ORANGE
+            );
+            return find_species(slug);
         }
-        if (told){
-            slug = male ? "nidoran-m" : "nidoran-f";
-            if (mark_told != nullptr){
-                *mark_told = true;
-            }
+        const bool male = which == Mark::MALE;
+        if (mark == Mark::NOT_TOLD){
+            console.log(
+                std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") + " one (" + text_seen +
+                "; the mark itself was not made out, seen: " + seen + ").",
+                COLOR_ORANGE
+            );
+        }else{
+            console.log(
+                std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") +
+                " one (the mark at the end of its name: " + seen + "; " + text_seen + ")."
+            );
+        }
+        slug = male ? "nidoran-m" : "nidoran-f";
+        if (mark_told != nullptr){
+            *mark_told = true;
         }
         return find_species(slug);
     }
@@ -690,35 +699,26 @@ const SpeciesInfo* read_opponent(
 
 //  The same, of a picture taken before (the text may be gone from the
 //  screen by now).
-std::string read_text(const VideoSnapshot& screen, const ImageFloatBox& box, bool bright, Language language = Language::None){
+std::string read_text(const ImageViewRGB32& frame, const ImageFloatBox& box, bool bright, Language language = Language::None){
     if (language == Language::None){
         language = story_language();
     }
-    StoryMemoryScope memory_scope("reading text");
-    if (!screen){
+    if (frame.width() == 0 || frame.height() == 0){
         return "";
     }
-    ImageViewRGB32 image = game_box(screen, box);
-    ImageRGB32 bw = bright
-        ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
-        : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
-}
-
-std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
-    if (language == Language::None){
-        language = story_language();
-    }
     StoryMemoryScope memory_scope("reading text");
-    VideoSnapshot screen = console.video().snapshot();
-    ImageViewRGB32 image = game_box(screen, box);
+    ImageViewRGB32 image = game_box(frame, box);
     //  The OCR wants dark text on a light background: the text pixels
     //  become black, everything else white.
     ImageRGB32 bw = bright
         ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
         : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    //  Lower case, the accents of the other languages gone (story_says()).
-    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
+    return read_story_letters(language, bw, pixels_per_game_pixel(frame));
+}
+
+std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
+    VideoSnapshot screen = console.video().snapshot();
+    return screen ? read_text(screen, box, bright, language) : "";
 }
 
 bool menu_is_safari(ConsoleHandle& console){
@@ -1567,11 +1567,8 @@ void handle_move_learning(
 const ImageFloatBox BAG_DESCRIPTION_BOX(0.170, 0.705, 0.810, 0.280);
 
 std::string read_bag_text(ConsoleHandle& console){
-    std::string text = read_text(console, BAG_DESCRIPTION_BOX, true);
-    if (text.size() < 8){
-        text += " " + read_text(console, BAG_DESCRIPTION_BOX, false);
-    }
-    return text;
+    VideoSnapshot screen = console.video().snapshot();
+    return screen ? read_story_bag_text(screen) : "";
 }
 
 //  How good a ball is, by its description in the bag (items.json). 0: not
@@ -1990,6 +1987,14 @@ std::string read_story_text(
     return read_text(console, box, bright, language);
 }
 
+std::string read_story_bag_text(const ImageViewRGB32& frame){
+    std::string text = read_text(frame, BAG_DESCRIPTION_BOX, true);
+    if (text.size() < 8){
+        text += " " + read_text(frame, BAG_DESCRIPTION_BOX, false);
+    }
+    return text;
+}
+
 std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
     StoryMemoryScope memory_scope("reading text");
     VideoSnapshot screen = console.video().snapshot();
@@ -2007,7 +2012,7 @@ std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
         ImageRGB32 bw = kind == 0
             ? to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(140, 170, 255))
             : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(255, 128, 128));
-        const std::string lower = story_fold(OCR::ocr_read(story_language(), bw, OCR::PageSegMode::SINGLE_BLOCK));
+        const std::string lower = read_story_letters(story_language(), bw, pixels_per_game_pixel(screen));
         int letters = 0;
         for (char c : lower){
             letters += std::isalpha((unsigned char)c) ? 1 : 0;

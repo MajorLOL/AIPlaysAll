@@ -54,6 +54,9 @@ const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until 
 const double SPIN_POLL_UNTIL = 4.5;                 //  ... then looking again straight away until this many s after the swipe
 const double STOP_CLOSE_DELAY = 0.4;                //  s between 'ring is purple' and closing the stop
 const double AFTER_STOP_TAP = 2.0;                  //  s between tapping a stop on the map and the next look
+const int SPIN_FAILS = 2;                           //  this many stops in a row that take no spin (only in C++, with the sight filters) ...
+const double SPIN_REST = 600;                       //  ... and the stops are left alone for this many s: seven times in December 2026 the game took no
+                                                    //  spin for 5 to 57 minutes, of a stop right next to the trainer, while Pokémon were caught as usual
 const int VOTE_PICTURES = 2;                        //  the vote over pictures: this many new screenshots after the first (only in C++)
 const double VOTE_PAUSE = 0.3;                      //  s between two pictures of the vote
 
@@ -119,6 +122,14 @@ bool rocket_letter(const cv::Mat& img, const Detection& o){
         return 3 <= h && h <= 12 && 110 <= s && s <= 210 && v >= 170;
     });
     return n >= 0.3 * all;
+}
+
+//  What stands at the foot of a PokéStop is not a Pokémon either: since 22 December 2026 the game puts a golden decoration on a heap of snow
+//  there, and the detector takes it for one.  Of the 294 taps on a "Pokémon" of that day and the next 55 were on this spot, and every one of
+//  them opened the PokéStop; of the 612 taps of the two weeks before none was.
+bool at_the_foot(const Detection& o, const Detection& stop){
+    const int below = o.cy - stop.cy;
+    return stop.label.find("pokestop") != std::string::npos && std::abs(o.cx - stop.cx) < 0.35 * stop.w && below > 0 && below < 0.8 * stop.h;
 }
 
 int floor_half(int n){
@@ -473,6 +484,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
                 if (std::abs(o.cx - b.cx) < b.w / 2.0 && std::abs(o.cy - b.cy) < b.h / 2.0){
                     return true;
                 }
+                if (filters && at_the_foot(o, b)){
+                    return true;
+                }
             }
             return false;
         };
@@ -592,8 +606,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             }
         }
     }
+    const bool resting = state.stops_rest_until > host.wall();      //  (they take no spin for now: see do_pokestop())
     for (const Detection& o : objs){
-        if (o.label == "pokestop" && o.score >= TH_STOP && (fight_rockets || !rocket_near(o)) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
+        if (!resting && o.label == "pokestop" && o.score >= TH_STOP && (fight_rockets || !rocket_near(o)) && !cooled(host, state, o.cx, o.cy) && !looks_spun(img, o)){
             stops.push_back(o);
         }
     }
@@ -681,6 +696,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             + (stops[0].label == "rocket_pokestop" ? QString(" (Team GO Rocket is there: battling it)") : QString()));
         state.last_tap.kind = QString("stop");
         state.last_tap.xy = Point{x, y};
+        state.rocket_stop = stops[0].label == "rocket_pokestop" || rocket_near(stops[0]);
         host.tap(x, y);
         state.cooldown.push_back(Cool{x, y, host.wall() + 60});
         return AFTER_STOP_TAP;
@@ -756,18 +772,22 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
 
 double do_pokestop(Host& host, State& state, const cv::Mat& img){
     if (ring_spun(img)){                                //  already spun (purple): just close it
+        state.spin_fails = 0;
         host.log("stop already spun - closing");
         host.back();
         return 1.5;
     }
     host.sleep(STOP_LOAD);                              //  let the stop load
+    cv::Mat last;
     for (int attempt = 1; attempt < 5; attempt++){
         const double t_swipe = host.wall();
         host.swipe(SPIN_X1, SPIN_Y, SPIN_X2, SPIN_Y, 180);
         host.sleep(SPIN_FIRST_LOOK);
         while (true){                                   //  no fixed wait: look until the ring turns purple
             const cv::Mat shot = host.screenshot();
+            last = shot;
             if (ring_spun(shot)){
+                state.spin_fails = 0;
                 const QString counted = host.count("stops");
                 host.log(QString("stop spun ✔ %1 - spin took %2 s").arg(counted, fixed(host.wall() - t_swipe, 1)));
                 host.sleep(STOP_CLOSE_DELAY);
@@ -806,6 +826,14 @@ double do_pokestop(Host& host, State& state, const cv::Mat& img){
         }
     }
     host.log("spin failed (too far away?) - closing stop");
+    if (host.setting("sight_filters", false) && !state.rocket_stop){
+        host.save_picture("g_spin_failed.png", last);   //  (what the game says about it, nobody has seen yet)
+        state.spin_fails++;
+        if (state.spin_fails >= SPIN_FAILS){            //  (still so after the rest: one try, and then the next rest)
+            state.stops_rest_until = host.wall() + SPIN_REST;
+            host.log(QString("the PokéStops take no spin now (%1 times in a row) - leaving them alone for %2 min").arg(state.spin_fails).arg((int)(SPIN_REST / 60)));
+        }
+    }
     host.back();
     return 5;
 }

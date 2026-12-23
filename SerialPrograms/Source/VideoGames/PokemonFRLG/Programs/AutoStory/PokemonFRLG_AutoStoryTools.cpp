@@ -765,6 +765,7 @@ std::string story_scene_end_summary(const StoryRuntime& rt){
     if (rt.quick_heals > 0){
         line += " times, " + std::to_string(rt.quick_heal_ms / rt.quick_heals) + " ms each on average (by the clock: about 16 s)";
     }
+    line += "; her YES/NO box not seen: " + std::to_string(rt.quick_heal_misses);
     line += ". Saves ended by the start menu: " + std::to_string(rt.quick_saves);
     if (rt.quick_saves > 0){
         line += ", " + std::to_string(rt.quick_save_ms / rt.quick_saves) + " ms after the YES on average (by the clock: 6 to 7 s)";
@@ -2479,7 +2480,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
     }
 
     AutoStoryBump::Run state;
-    Act act = AutoStoryBump::first(state);
+    Act act = AutoStoryBump::first(state, planned);
     int box_talks = 0;      //  text boxes without the arrow taken for someone talking
     while (act != Act::DONE){
         if (act == Act::SHUT){
@@ -2550,7 +2551,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
                 stopped = true;
             }
         }
-        if (!stopped && still){
+        if (!stopped && (still || AutoStoryBump::last_by_time(state))){
             //  A battle that started unseen, or someone talking, also stops
             //  the player.
             VideoSnapshot screen = rt.console.video().snapshot();
@@ -2579,7 +2580,9 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
         );
     }
     rt.console.log(
-        "The way is shut: there, after " + std::to_string(state.tries) + " inputs. " + where,
+        "The way is shut: there, after " + std::to_string(state.tries) + " inputs" +
+        (state.by_time ? " (long enough for the way twice; the video takes the waves for movement)" : "") +
+        ". " + where,
         COLOR_BLUE
     );
     rt.steps += (uint64_t)planned;
@@ -3455,17 +3458,25 @@ int story_heal_quick(StoryRuntime& rt, const std::string& where){
         }
     }
     {
-        SelectionDialogWatcher yes_no(COLOR_RED);
-        const int ret = run_until<ProControllerContext>(
-            rt.console, rt.context,
-            [](ProControllerContext& context){
-                for (int i = 0; i < 16; i++){
-                    pbf_press_button(context, BUTTON_A, 80ms, 420ms);
-                }
-            },
-            { yes_no }
-        );
-        if (ret < 0){
+        //  Her question is the second page. A only where a page waits for
+        //  it (the red arrow), and then the time to print the question and
+        //  see its box. With an A every half second, as before, the next A
+        //  answered the box before it had been there for the 250 ms that
+        //  tell it: seen in none of the 16 heals of the logs of 21 to 23
+        //  December 2026. Without an arrow an A all the same, after the
+        //  time that the question needs.
+        bool asked = false;
+        for (int looks = 0; looks < 4 && !asked; looks++){
+            SelectionDialogWatcher yes_no(COLOR_RED);
+            AdvanceWhiteDialogWatcher arrow(COLOR_RED);
+            rt.context.wait_for_all_requests();
+            asked = wait_until(rt.console, rt.context, current_time() + 2700ms, { yes_no, arrow }) == 0;
+            if (!asked){
+                pbf_press_button(rt.context, BUTTON_A, 160ms, 140ms);
+            }
+        }
+        if (!asked){
+            rt.quick_heal_misses++;
             rt.console.log("Healing: her YES/NO box was not seen; B for the rest, as before.", COLOR_ORANGE);
             pbf_mash_button(rt.context, BUTTON_B, 5000ms);
             rt.context.wait_for_all_requests();
@@ -3505,7 +3516,9 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     StoryMemoryScope memory_scope("healing");
     rt.console.log("Healing: " + where);
     story_note(rt, "Healing at the Pokemon Center");
-    const int quick = rt.battle.fast_end ? story_heal_quick(rt, where) : 0;
+    //  (Not again and again where it does not work: it takes longer then.)
+    const bool try_quick = rt.battle.fast_end && (rt.quick_heals > 0 || rt.quick_heal_misses < 3);
+    const int quick = try_quick ? story_heal_quick(rt, where) : 0;
     if (quick == 0){
         heal_at_pokecenter(rt.console, rt.context);
     }
@@ -3609,6 +3622,7 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.bag_restores_at_save = rt.bag_restores;
     rt.rods_in_bag_at_save = rt.rods_in_bag;
     rt.trip_wins_at_save = rt.trip_wins;
+    rt.money_seen_at_save = rt.money_seen;
     rt.team_down_at_save = rt.memory.team_down;
     for (int i = 0; i < 6; i++){
         rt.team_hp_at_save[i] = rt.memory.team_hp[i];

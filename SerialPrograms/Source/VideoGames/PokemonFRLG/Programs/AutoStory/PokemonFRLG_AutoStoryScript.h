@@ -487,6 +487,31 @@ inline bool story_once_segment(const StoryScript& script, const StorySegment& se
         script.step(segment, segment.step_count - 1).type == StepType::SAVE;
 }
 
+//  The last block of segments that train a Pokemon of the PC at Victory Road to the
+//  level it evolves at (C20_75_LEVEL_20 to C20_84_LEVEL_29; the ones before it
+//  stand in front of the Day Care, and the rounds of the Elite Four and the walks
+//  for friendship, whose check has another p1, are not of it). False without one.
+inline bool story_last_level_block(const StoryScript& script, size_t& first, size_t& last){
+    auto trains = [&](size_t s){
+        const StorySegment& segment = script.segments[s];
+        return story_once_segment(script, segment) &&
+            script.step(segment, 0).type == StepType::SKIP_IF_NO_LEVELS && script.step(segment, 0).p1 == 0;
+    };
+    size_t end = script.segment_count;
+    while (end > 0 && !trains(end - 1)){
+        end--;
+    }
+    if (end == 0){
+        return false;
+    }
+    last = end - 1;
+    first = last;
+    while (first > 0 && trains(first - 1)){
+        first--;
+    }
+    return true;
+}
+
 //  The segments for what is there once that lie right before segment "at"
 //  (the story's segment count: before its end), one after the other with no
 //  other kind of segment between them. Each starts with FLY and ends with a
@@ -525,6 +550,47 @@ inline size_t story_once_open_before(
         }
     }
     return first;
+}
+
+//  For the log at the end of a run that came through to the end of the route:
+//  what a start from its last save does. "save", "at_start": that save's
+//  segment, and is it that segment's first step? (The story's segment count:
+//  saved after the last one.) "places": the species a place of the route still
+//  has something of, "" for none. "towns": the first segment of the towns.
+//  The start goes back to what is there once and still open
+//  (story_once_open_before()), and at the end once round the towns for the
+//  places. (The run of 23 December 2026 ended with eggs of the Day Care open
+//  and three species left at places, and said "a start from this save ends
+//  here again".)
+template <class Have>
+inline std::string story_next_start(
+    const StoryScript& script, size_t save, bool at_start, Have&& have, StoryFossil fossil,
+    const std::string& places, const std::string& towns
+){
+    std::vector<size_t> open;
+    if (at_start){
+        story_once_open_before(script, save, have, &open, fossil);
+    }
+    if (open.empty() && places.empty()){
+        return "Segments that were done in an earlier run are skipped by the save they were done from, so a start "
+            "from this save ends here again.";
+    }
+    if (open.empty() && save >= script.segment_count){
+        return "The last save is behind the last segment, so a start from it has nothing to play. For what a place "
+            "of the route still has (" + places + "), choose segment " + towns + " with step 1 and turn off "
+            "\"Check the start against the program's last save\".";
+    }
+    std::string text = "Start the program again as it stands to go on: ";
+    if (!open.empty()){
+        text += "it goes back to " + std::to_string(open.size()) + (open.size() == 1 ? " segment" : " segments") +
+            " for a gift, a trade or an egg the table does not have yet, from " +
+            script.segments[open.front()].id;
+    }
+    if (!places.empty()){
+        text += std::string(open.empty() ? "it goes" : ", and then") + " round the towns once more for what a place "
+            "of the route still has (" + places + ")";
+    }
+    return text + ".";
 }
 
 //  A town or a route of Kanto by its name ("Saffron City", "Route 16"): the

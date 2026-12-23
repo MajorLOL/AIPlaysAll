@@ -194,7 +194,7 @@ POINTS = [
                 "the same friends again.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
-        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_select", "g_gift_opened", "g_send_nobutton",
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
                      "g_send_stuck", "g_send_failed", "g_friendship_level"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
@@ -218,9 +218,11 @@ POINTS = [
         "part": "map", "key": "find-pokemon", "title": "A Pokémon on the map",
         "when": "*Catch wild Pokémon* is on and the map shows a Pokémon.",
         "does": "The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone "
-                "then) and tapped. When no catch screen opens (your buddy, a Pokémon that left), that place is "
-                "left alone for 5 minutes.",
-        "log": ["Pokémon on map (", "gone at second look", "no encounter after tapping"],
+                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A "
+                "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
+                "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
+        "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",
+                "no encounter after tapping"],
         "pictures": ["g_pokemon_kaart", "g_look1", "g_look2", "g_pokemon_na_tik"],
         "funcs": ["do_map"],
         "stop": "Close what is open and press Start: the bot looks at the map again.",
@@ -241,11 +243,12 @@ POINTS = [
         "part": "map", "key": "spin", "title": "PokéStops",
         "when": "*Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).",
         "does": "Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is "
-                "too far away is closed again. When the bag is full it is cleaned up (at most every 20 "
-                "minutes) or the spinning pauses for 30 minutes.",
+                "too far away is closed again. Now and then the game takes no spin for a while, also of a stop "
+                "next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the "
+                "bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.",
         "log": ["PokéStop on map (", "stop spun", "stop already spun", "spin failed (too far away?)",
-                "BAG FULL - clean up your bag"],
-        "pictures": [],
+                "the PokéStops take no spin now (", "BAG FULL - clean up your bag"],
+        "pictures": ["g_spin_failed"],
         "funcs": ["do_pokestop"],
         "stop": "Close the stop and press Start.",
     },
@@ -414,7 +417,7 @@ SCREEN_TEXT = {
     "rewardScreen": "a reward or result with a button (TOTAL XP after a catch, ...)",
     "rocketScreen": "Team GO Rocket",
     "summaryScreen": "the Pokémon's page after a catch",
-    "unknown screen": "a screen the classifier is not sure of",
+    "unknown screen": "a screen the classifier is not sure of (with a ball ready to throw it counts as the catch screen)",
 }
 
 

@@ -822,6 +822,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache_Tests.cpp
@@ -1650,6 +1652,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardColors.h
     Source/AIPlaysAll/AIPlaysAll_CardFeed.cpp
     Source/AIPlaysAll/AIPlaysAll_CardFeed.h
+    Source/AIPlaysAll/AIPlaysAll_CardReader.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardReader.h
+    Source/AIPlaysAll/AIPlaysAll_CardStream.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardStream.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
@@ -1666,6 +1672,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Rollback.h
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.cpp
     Source/AIPlaysAll/AIPlaysAll_StreamPanel.h
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels.h
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_StreamPixels_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
@@ -1730,6 +1740,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp
@@ -1738,6 +1752,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Host.h
     Source/AIPlaysAll/AIPlaysAll_Mobile.cpp
     Source/AIPlaysAll/AIPlaysAll_Mobile.h
+    Source/AIPlaysAll/AIPlaysAll_ModelMemory.cpp
+    Source/AIPlaysAll/AIPlaysAll_ModelMemory.h
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.cpp
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp
@@ -1841,6 +1857,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
+    Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
+    Source/AIPlaysAll/AIPlaysAll_SteadyFile.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp
     Source/AIPlaysAll/AIPlaysAll_Instances.h
     Source/AIPlaysAll/AIPlaysAll_IslandFinder.cpp
@@ -1885,6 +1903,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SelfTest.h
     Source/AIPlaysAll/AIPlaysAll_TestLog.cpp
     Source/AIPlaysAll/AIPlaysAll_TestLog.h
+    Source/AIPlaysAll/AIPlaysAll_TextFinder.cpp
+    Source/AIPlaysAll/AIPlaysAll_TextFinder.h
     Source/AIPlaysAll/AIPlaysAll_Theme.cpp
     Source/AIPlaysAll/AIPlaysAll_Theme.h
     Source/AIPlaysAll/AIPlaysAll_Update.cpp
@@ -1916,8 +1936,18 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.cpp
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo_Test.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp
@@ -2397,6 +2427,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.cpp
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.cpp

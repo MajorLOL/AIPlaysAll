@@ -190,7 +190,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 
@@ -224,9 +224,9 @@ Opens that stop, talks to the grunt, chooses the recommended party (a third Pok�
 
 **When:** *Catch wild Pokémon* is on and the map shows a Pokémon.
 
-The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
+The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
 
-**In the log:** `Pokémon on map (`, `gone at second look`, `no encounter after tapping`
+**In the log:** `Pokémon on map (`, `gone at second look`, `the screen after the tap is not known yet`, `no encounter after tapping`
 
 **Picture:** `g_pokemon_kaart.png`, `g_look1.png`, `g_look2.png`, `g_pokemon_na_tik.png`
 
@@ -260,11 +260,11 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **When:** *Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).
 
-Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
+Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. Now and then the game takes no spin for a while, also of a stop next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
 
-**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `BAG FULL - clean up your bag`
+**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `the PokéStops take no spin now (`, `BAG FULL - clean up your bag`
 
-**Picture:** none
+**Picture:** `g_spin_failed.png`
 
 **Then:** The map.
 
@@ -389,7 +389,7 @@ Lines like "stuck on 'menusScreen'" name the screen as the bot's screen classifi
 | `rewardScreen` | a reward or result with a button (TOTAL XP after a catch, ...) |
 | `rocketScreen` | Team GO Rocket |
 | `summaryScreen` | the Pokémon's page after a catch |
-| `unknown screen` | a screen the classifier is not sure of |
+| `unknown screen` | a screen the classifier is not sure of (with a ball ready to throw it counts as the catch screen) |
 
 ## Pictures of other programs
 

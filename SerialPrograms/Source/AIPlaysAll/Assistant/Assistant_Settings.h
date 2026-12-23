@@ -52,8 +52,11 @@ enum class Secret{
     //  The key of a local model's server (Assistant_Claude.h, LocalModel),
     //  only if that server asks for one: in the file of the Claude API key.
     LOCAL_MODEL_KEY,
+    //  The stream key of the second destination of the stream (YouTube, Kick,
+    //  AIPlaysAll_DirectStream.h): in the file of the first.
+    SECOND_STREAM_KEY,
 };
-constexpr int SECRET_COUNT = 10;
+constexpr int SECRET_COUNT = 11;
 
 class SecretStore{
 public:

@@ -28,6 +28,8 @@
 #include <QImage>
 #include <QString>
 
+class QVideoFrame;
+
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace RemotePlay{
@@ -58,6 +60,15 @@ public:
     //  still holds the picture (the next call gives it). "is_key" says whether
     //  "out" is a key frame.
     bool encode(const QImage& image, bool key, QByteArray& out, bool& is_key, QString& error);
+
+    //  The same in two steps, for a picture as the capture card gives it (NV12).
+    //  take() makes it smaller with the stream's own code (AIPlaysAll_StreamPixels.h),
+    //  without making it RGB first: 0.5 ms for 1920 x 1080, where RGB and back
+    //  took 6 (with the FFmpeg that Qt brings for Windows). False: not for this
+    //  picture (another format or range, much larger, no AVX2); then it has to
+    //  become an image, for the function above.
+    bool take(const QVideoFrame& picture);
+    bool encode_taken(bool key, QByteArray& out, bool& is_key, QString& error);
 
 private:
     struct Data;

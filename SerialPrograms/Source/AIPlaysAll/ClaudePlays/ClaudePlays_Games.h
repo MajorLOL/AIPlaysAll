@@ -41,6 +41,11 @@ enum class GameId{
     LEGENDS_ZA,
     POKOPIA,
     RUBY_SAPPHIRE_EMERALD,
+    //  The Game Boy's Pokemon games, a tile each like every Pokemon game: no
+    //  console of the setup has them, the mGBA built into the program plays
+    //  them (AIPlaysAll_MgbaBuiltIn.h).
+    RED_BLUE_YELLOW,
+    GOLD_SILVER_CRYSTAL,
     ZELDA_TOTK,
     OCTOPATH_TRAVELER_0,
     MARIO_KART_8_DELUXE,
@@ -146,6 +151,8 @@ struct GameProfile{
     //  The console the game is played on: the code of the setup's console
     //  ("switch" stands for both Switches, see AIPlaysAll_Home.h).
     std::string console = "switch";
+    //  The mGBA built into the program plays it, with a Pro Controller.
+    bool built_in_mgba = false;
 };
 
 const GameProfile& game_profile(GameId id);
@@ -158,7 +165,8 @@ const std::vector<GameId>& all_games();
 bool has_only_claude_plays(GameId id);
 
 //  The games of the Switch among those: the choices of the option "Game" of
-//  Other Games. (The list of another console is a tile of its own.)
+//  Other Games. (The list of another console is a tile of its own, and so are
+//  the Pokemon games that the built-in mGBA plays.)
 bool is_other_games_choice(GameId id);
 
 //  The consoles of a list of games by its name, when the list is one of a

@@ -46,8 +46,11 @@
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
+#include "AIPlaysAll/AIPlaysAll_WindowPicture.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "CommonFramework/AudioPipeline/AudioInfo_Tests.h"
 #include "CommonFramework/AudioPipeline/Tools/ChannelMixer.h"
 #include "CommonFramework/AudioPipeline/SinkPipeline_Tests.h"
@@ -162,8 +165,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
+    AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_Watch(ret);
+    AIPlaysAll::add_tests_WindowPicture(ret);
+    AIPlaysAll::add_tests_WindowVideo(ret);
     AIPlaysAll::add_tests_FrameReplay(ret);
     AIPlaysAll::add_tests_TesterPictures(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);

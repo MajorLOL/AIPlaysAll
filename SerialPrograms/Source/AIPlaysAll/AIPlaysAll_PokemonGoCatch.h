@@ -98,6 +98,10 @@ public:
 void mark_caught(Host& host, State& state);
 //  The OK button of the 'TOTAL XP' screen, only when a ball was thrown and the screen is not clearly still the catch screen.
 std::optional<Point> catch_result_button(Host& host, State& state, const cv::Mat& img);
+//  What the screen classifier made of a picture, or the catch screen when it is not sure (less than TH_CLASS) and the ball lies ready.  It knows
+//  the catch screen by its grass and sky: with the snow and the lit tree of the holidays of 2026 it was 29 to 80 % sure, and an unknown screen is left
+//  with BACK, which runs away from the Pokémon.
+std::pair<QString, double> believed(const std::pair<QString, double>& seen, const cv::Mat& img);
 //  Tap that button.
 void tap_catch_result(Host& host, State& state, Point btn, const QString& how);
 //  Tap a wide button in the middle (OK, CLAIM REWARD, 'I am a passenger'); never small buttons or buttons at the side.  True when something was

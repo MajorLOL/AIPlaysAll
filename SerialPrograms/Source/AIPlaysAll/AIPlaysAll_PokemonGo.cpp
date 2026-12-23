@@ -359,7 +359,8 @@ public:
         , TEAMS_WEEKLY("Keep the teams up to date: once a week the leagues, tags, new Pokémon and teams of each game", LockMode::LOCK_WHILE_RUNNING, false)
         , BATTLE_LEAGUE(
             false,
-            "<b>League:</b><br>The league as the game names it (Great League, Ultra League, Master League, ...).",
+            "<b>League:</b><br>The league as the game names it (Great League, Ultra League, Master League, ...). When it is not open this week, "
+            "an open one with that name in it or with the same maximum CP is played (a cup, for example).",
             LockMode::LOCK_WHILE_RUNNING,
             "Great League", "Great League"
         )

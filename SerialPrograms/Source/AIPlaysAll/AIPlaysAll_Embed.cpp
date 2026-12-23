@@ -1229,7 +1229,16 @@ ProbePageTyping type_in_probe_page(qint64 pid, QWidget& host, const QString& pic
         out.field = read_probe_file(probe_field_file(pid));
     }
     wait_for(1500);     //  (The page has come in.)
-    out.field = read_probe_file(probe_field_file(pid));
+    //  Where it is now. The installation writes this file again ten times a second, and a read right between its emptying and
+    //  its writing finds nothing (that failed builds: "its field is there in the main window (none)"): then the next read counts.
+    for (int tries = 0; tries < 40; tries++){
+        const QString now = read_probe_file(probe_field_file(pid));
+        if (!now.isEmpty()){
+            out.field = now;
+            break;
+        }
+        wait_for(50);
+    }
     const QStringList numbers = out.field.split(' ');
     out.found = numbers.size() == 2;
     if (!out.found){

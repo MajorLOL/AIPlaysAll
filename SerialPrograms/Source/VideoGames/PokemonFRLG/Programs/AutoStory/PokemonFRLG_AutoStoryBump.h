@@ -32,6 +32,15 @@
  *  player moves, the video sees the rocks and shores go by, also where it
  *  cannot count them.
  *
+ *  The time counts too, because the waves can also pass for movement. At
+ *  the rock below Resort Gorgeous, with the player standing against it,
+ *  about every other input read as 10 to 50 pixels, and seldom four in a
+ *  row without one (20 to 23 December 2026: up to 38 inputs before the run
+ *  was done, and twice it failed after 40 while the player was there all
+ *  along). So: an input for the whole run that nothing stopped, and as long
+ *  again in smaller ones, is the way walked twice. Whatever the video
+ *  says, the player is there.
+ *
  *  This part has no dependencies on the rest of the program so it can be
  *  tested on its own.
  *
@@ -67,18 +76,36 @@ const int SURE_TO_END = 2;      //  tries without movement of which the video wa
 const int STILL_TO_END = 4;     //  tries in a row without movement, sure or not
 const int MOST_TRIES = 40;
 
+//  How many PARTs after an input for the whole run are enough to be there:
+//  together as long as the run once more, and the jump onto the shore (as
+//  long as three tiles of water). That is also enough with land all the
+//  way, where an input gets half as far. One more for what gets lost.
+inline int enough_parts(int planned){
+    return (planned + 3 + MORE_TILES - 1) / MORE_TILES + 1;
+}
+
 struct Run{
+    int planned = 0;        //  tiles, about
     int tries = 0;
+    int parts = 0;          //  PARTs since the last input for the whole run
     int still = 0;          //  tries in a row without movement seen
     int sure = 0;           //  ... of which the video was sure
     bool moved = false;     //  the player got somewhere, or was stopped on the way
+    bool by_time = false;   //  the inputs were long enough; the video did not see the end
 };
 
 //  The first try.
-inline Act first(Run& run){
+inline Act first(Run& run, int planned){
     run = Run();
+    run.planned = planned;
     run.tries = 1;
     return Act::WHOLE;
+}
+
+//  The try under way is the last one: if nothing stops it, the inputs
+//  together are long enough.
+inline bool last_by_time(const Run& run){
+    return run.parts >= enough_parts(run.planned);
 }
 
 //  After a try: what next.
@@ -109,10 +136,15 @@ inline Act next(Run& run, Seen seen){
         act = Act::WHOLE;
         break;
     }
+    if (act == Act::PART && last_by_time(run)){
+        run.by_time = true;
+        return run.moved ? Act::DONE : Act::SHUT;
+    }
     if (run.tries >= MOST_TRIES){
         return Act::ENDLESS;
     }
     run.tries++;
+    run.parts = act == Act::PART ? run.parts + 1 : 0;
     return act;
 }
 

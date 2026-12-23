@@ -7,6 +7,7 @@
         <file>widgets.qss</file>
         <file>Jersey20-Regular.ttf</file>
         <file>intro.mp4</file>
+        <file compress-algo="none">PP-OCRv6_tiny_det.onnx</file>
         <file>tutorial-pico.mp4</file>
         <file>tutorial-esp32.mp4</file>
         <file>tutorial-esp32s3.mp4</file>

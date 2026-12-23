@@ -12,7 +12,6 @@
 #include <QLibrary>
 #include <QLibraryInfo>
 #include <QTimer>
-#include <QQuickWidget>
 #include <optional>
 #include "Common/Cpp/Logging/LastLogTracker.h"
 #include "Common/Cpp/Logging/FileLogger.h"
@@ -33,7 +32,6 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/Panels/OptionsPanel.h"
 #include "CommonFramework/VideoPipeline/Backends/CameraImplementations.h"
-#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "Tests/CommandLineTests.h"
 #include "ControllerInput/ControllerInput.h"
@@ -80,6 +78,7 @@
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
 #include "PersistentSettings.h"
@@ -202,27 +201,6 @@ std::optional<uint16_t> parse_mcp_port(const std::string& port_text){
 
 
 
-//  AIPlaysAll: the video of a program (the backend "Qt6: QQuickWidget", the
-//  one on Windows) is drawn by the graphics card. The first time such a widget
-//  was put in the main window, Qt made the main window's native window anew
-//  for the graphics card: the whole window was black for about half a second
-//  at the first start of a program (build 145: "Embedding: the window was
-//  made anew"), and after that never again. A hidden one in the main window
-//  from the start makes its native window the right kind at once, as it is
-//  after the first program anyway. It is never shown and loads nothing.
-static void prepare_window_for_video(QWidget& window){
-    if (dynamic_cast<const CameraQt6_QQuickWidget::CameraBackend*>(&get_camera_backend()) == nullptr){
-        return;
-    }
-    QQuickWidget* seed = new QQuickWidget(&window);
-    seed->setObjectName("AIPlaysAllVideoSeed");
-    seed->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    seed->setFocusPolicy(Qt::NoFocus);
-    seed->setGeometry(0, 0, 1, 1);
-    seed->hide();
-    global_logger_tagged().log("Video: the main window is made for the video of the graphics card from the start.");
-}
-
 int run_program(int argc, char *argv[]){
 //    qputenv("QT_RHI_BACKEND", "opengl");
 
@@ -252,6 +230,8 @@ int run_program(int argc, char *argv[]){
                 //  (Also while the program is open: it only looks.)
                 strcmp(argv[i], AIPlaysAll::SELF_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::CRASH_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::WINDOW_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::WINDOW_TEST_WINDOW_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 test_run = true;
@@ -661,6 +641,11 @@ int run_program(int argc, char *argv[]){
         if (mobile_test){
             return AIPlaysAll::run_mobile_test(application, mobile_folder);
         }
+        //  A window on this computer as the video input, with a window of
+        //  another process (this one is also that window).
+        if (AIPlaysAll::is_window_test(argc, argv)){
+            return AIPlaysAll::run_window_test(application, argc, argv);
+        }
         //  The proof of the embedding: a window in a window of another process.
         if (embed_probe){
             return AIPlaysAll::run_embed_probe(application);
@@ -857,10 +842,6 @@ int run_program(int argc, char *argv[]){
     //  with a clock of its own, then through one that its pictures drive.
     std::unique_ptr<MainWindow> window = std::make_unique<MainWindow>();
     MainWindow& w = *window;
-    //  Before its native window is made (embedding makes it).
-    if (!AIPlaysAll::is_test_run() && args.ui_screenshots_folder.empty()){
-        prepare_window_for_video(w);
-    }
     //  An installation in the main window: its window is a child of that.
     if (AIPlaysAll::is_embedded()){
         if (!AIPlaysAll::embed_instance_window(&w)){

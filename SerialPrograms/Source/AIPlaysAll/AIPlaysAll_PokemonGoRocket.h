@@ -14,7 +14,8 @@
  *    the list that it opens (DONE), then USE THIS PARTY;
  *  - the list of Pokémon (CANCEL, DONE): the first one, then DONE;
  *  - SUMMARY after the fight: tapped on;
- *  - the screen before the fight: BATTLE in the lower quarter of the screen (not again after the fight);
+ *  - the screen before the fight: BATTLE in the lower quarter of the screen (not again after the fight); where the round X hides that word, the
+ *    green button there;
  *  - after the fight the screen of the Shadow Pokémon (the screen classifier says an encounter): 'catch' (the normal bot catches it);
  *  - anything else (speech bubbles, the rewards, the VS screen): a tap in the middle of the screen; more than 25 of them stop the walk ('failed').
  *  It says 'map', 'catch' or 'failed' (70 looks that led nowhere, too many screens that are not known, or the person who stops the bot).
@@ -24,7 +25,8 @@
  *  Python code: the same pictures and readings in, and the same taps, log lines, sleeps and saved pictures out, in the same order and at the same moments
  *  of a fake clock.  The fight itself is a seam in these stories (the story says that it was played and where the phone is after it).
  *
- *  Where it differs from the Python code (the stories leave these out):
+ *  Where it differs from the Python code (the stories leave these out, except the first one):
+ *  - BATTLE with the round X over its label (a wide screen) is seen by its green button; the Python code did not know that screen and gave up;
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
  *  - a picture that has no height or width is a mistake of the phone (Python stops with a division by zero, here the host's screenshot is trusted).
  *

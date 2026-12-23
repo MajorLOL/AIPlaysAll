@@ -83,7 +83,16 @@
 #include "CommonFramework/Logging/LoggerWindow.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Sources/VideoSource_Null.h"
+#include "CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayOption.h"
+#include "CommonFramework/VideoPipeline/VideoOverlaySession.h"
+#include "CommonFramework/VideoPipeline/VideoSession.h"
+#include "CommonFramework/VideoPipeline/VideoSource.h"
+#include "CommonFramework/VideoPipeline/VideoSourceDescriptor.h"
+#include "CommonFramework/VideoPipeline/VideoSourceOption.h"
 #include "CommonFramework/Windows/MainWindow.h"
+#include "AIPlaysAll/AIPlaysAll_ModelMemory.h"
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
@@ -104,6 +113,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
@@ -118,7 +128,9 @@
 #include "ClaudePlays/ClaudePlays_Program.h"
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
+#include "AIPlaysAll_CardReader.h"
 #include "AIPlaysAll_Home.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -2643,6 +2655,263 @@ int check_shiny_clip(Logger& logger){
 }
 
 
+//  The conversion that matched is kept for the next start
+//  (VideoFrameConverter::read_known()): a converter that finds it there does not
+//  ask Qt at all.
+int check_known_video_colors(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("Known video colors test: FAILED: " + what, COLOR_RED);
+        }
+    };
+    QTemporaryDir folder;
+    const std::string path = folder.filePath("colors.json").toStdString();
+
+    //  A frame of a size that no other test has, in strong colors.
+    QVideoFrameFormat format(QSize(66, 50), QVideoFrameFormat::Format_NV12);
+    format.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
+    format.setColorRange(QVideoFrameFormat::ColorRange_Video);
+    const auto fill = [](QVideoFrame& picture) -> bool{
+        if (!picture.isValid() || !picture.map(QVideoFrame::WriteOnly) || picture.planeCount() < 2){
+            return false;
+        }
+        for (int plane = 0; plane < 2; plane++){
+            for (int row = 0; row < (plane == 0 ? 50 : 25); row++){
+                uchar* line = picture.bits(plane) + (ptrdiff_t)row * picture.bytesPerLine(plane);
+                for (int x = 0; x < 66; x++){
+                    line[x] = plane == 0 ? (uchar)(60 + 2 * row + x) : (uchar)(x % 2 == 0 ? 90 : 200);
+                }
+            }
+        }
+        picture.unmap();
+        return true;
+    };
+    QVideoFrame frame(format);
+    if (!fill(frame)){
+        logger.log("Known video colors test: FAILED: no NV12 frame could be made to test with", COLOR_RED);
+        return 1;
+    }
+
+    const auto write = [&](const std::string& qt, const std::string& conversion){
+        JsonObject video;
+        video["Width"] = 66;
+        video["Height"] = 50;
+        video["Pixels"] = (int)QVideoFrameFormat::Format_NV12;
+        video["Space"] = (int)frame.surfaceFormat().colorSpace();
+        video["Range"] = (int)frame.surfaceFormat().colorRange();
+        video["Conversion"] = conversion;
+        JsonArray videos;
+        videos.push_back(std::move(video));
+        JsonObject root;
+        root["Qt"] = qt;
+        root["Videos"] = std::move(videos);
+        root.dump(path);
+    };
+    check(VideoFrameConverter::read_known(path) == 0, "no file: nothing is known");
+    Filesystem::create_directories(Filesystem::Path(folder.path().toStdString()));
+    string_to_file(path, "{\"Qt\": ");
+    check(VideoFrameConverter::read_known(path) == 0, "half a file: nothing is known");
+    //  (Not the conversion that Qt has for these colors, to tell them apart.)
+    write("5.0.0", YUV_CONVERSIONS[7].name);
+    check(VideoFrameConverter::read_known(path) == 0, "a file of another Qt is not used");
+    write(qVersion(), "no such conversion");
+    check(VideoFrameConverter::read_known(path) == 0, "nor a conversion that does not exist");
+    {
+        VideoFrameConverter converter(logger);
+        double mean = 0;
+        int largest = 0;
+        check(
+            compare_images(converter.convert(frame), qt_frame_to_image(frame), mean, largest) && largest == 0,
+            "a video that is not known is converted by Qt at first"
+        );
+    }
+    write(qVersion(), YUV_CONVERSIONS[7].name);
+    check(VideoFrameConverter::read_known(path) == 1, "a file of this Qt is used");
+    check(VideoFrameConverter::read_known(path) == 0, "what is known already is not taken again");
+    {
+        VideoFrameConverter converter(logger);
+        double mean = 0;
+        int largest = 0;
+        check(
+            compare_images(converter.convert(frame), yuv_frame_to_image_mapping(frame, YUV_CONVERSIONS[7]), mean, largest) && largest == 0,
+            "the first frame has the conversion of the file"
+        );
+        check(
+            compare_images(converter.convert(frame), qt_frame_to_image(frame), mean, largest) && mean > 3,
+            "which is not Qt's here"
+        );
+        QVideoFrameFormat other = format;
+        other.setColorRange(QVideoFrameFormat::ColorRange_Full);
+        QVideoFrame full(other);
+        check(
+            fill(full) && compare_images(converter.convert(full), qt_frame_to_image(full), mean, largest) && largest == 0,
+            "the same size with other colors is another video, that Qt converts at first"
+        );
+    }
+    const std::string copy = folder.filePath("copy.json").toStdString();
+    check(VideoFrameConverter::write_known(copy), "what is known is written");
+    try{
+        const JsonValue json = load_json_file(copy);
+        const JsonObject& root = json.to_object_throw(copy);
+        bool there = false;
+        for (const JsonValue& item : root.get_array_throw("Videos", copy)){
+            const JsonObject& video = item.to_object_throw(copy);
+            there = there || (
+                video.get_string_default("Video") == "NV12 66 x 50" && video.get_integer_default("Width") == 66 &&
+                video.get_integer_default("Height") == 50 && video.get_string_default("Conversion") == YUV_CONVERSIONS[7].name
+            );
+        }
+        check(there && root.get_string_default("Qt") == qVersion(), "with the version of Qt, the video and its conversion");
+    }catch (...){
+        check(false, "the file that was written can be read");
+    }
+
+    //  What a frame says of its colors.
+    const auto declared = [](int height, QVideoFrameFormat::ColorSpace space, QVideoFrameFormat::ColorRange range) -> std::string{
+        QVideoFrameFormat video(QSize(64, height), QVideoFrameFormat::Format_NV12);
+        video.setColorSpace(space);
+        video.setColorRange(range);
+        const YuvConversion* conversion = declared_conversion(QVideoFrame(video));
+        return conversion == nullptr ? "" : conversion->name;
+    };
+    using Format = QVideoFrameFormat;
+    check(declared(64, Format::ColorSpace_BT601, Format::ColorRange_Video) == "BT.601 limited, bilinear", "BT.601");
+    check(declared(64, Format::ColorSpace_BT709, Format::ColorRange_Video) == "BT.709 limited, bilinear", "BT.709");
+    check(declared(64, Format::ColorSpace_BT601, Format::ColorRange_Full) == "BT.601 full, bilinear", "BT.601 in full range");
+    check(declared(64, Format::ColorSpace_BT709, Format::ColorRange_Full) == "BT.709 full, bilinear", "BT.709 in full range");
+    check(declared(576, Format::ColorSpace_Undefined, Format::ColorRange_Unknown) == "BT.601 limited, bilinear", "a small video that says nothing");
+    check(declared(720, Format::ColorSpace_Undefined, Format::ColorRange_Unknown) == "BT.709 limited, bilinear", "a large one that says nothing");
+    check(declared(720, Format::ColorSpace_BT2020, Format::ColorRange_Video).empty(), "a color space that is not ours");
+
+    logger.log(
+        "Known video colors test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The display of a program's video is made when it is shown, not for a panel
+//  that is kept out of sight (VideoDisplayWidget.h): on Windows it draws with
+//  the graphics card, and one in the window made the whole window go that way.
+class CountedVideoSource : public VideoSource{
+public:
+    CountedVideoSource(Logger& logger, int& displays)
+        : VideoSource(logger, false)
+        , m_displays(displays)
+    {}
+    virtual Resolution current_resolution() const override{ return Resolution(1280, 720); }
+    virtual VideoFormat current_format() const override{ return VideoFormat::OTHER; }
+    virtual FramesPerSecond current_fps() const override{ return 60; }
+    virtual const VideoFormatSet& supported_formats() const override{ return m_formats; }
+    virtual VideoSnapshot snapshot_latest_blocking() override{ return VideoSnapshot(); }
+    virtual VideoSnapshot snapshot_recent_nonblocking(WallClock) override{ return VideoSnapshot(); }
+    virtual QWidget* make_display_QtWidget(QWidget* parent) override{
+        m_displays++;
+        QWidget* display = new QWidget(parent);
+        display->setObjectName("CountedDisplay");
+        return display;
+    }
+private:
+    int& m_displays;
+    VideoFormatSet m_formats;
+};
+class CountedVideoDescriptor : public VideoSourceDescriptor{
+public:
+    CountedVideoDescriptor(int& displays)
+        : VideoSourceDescriptor(VideoSourceType::VideoPlayback)
+        , m_displays(displays)
+    {}
+    virtual bool operator==(const VideoSourceDescriptor& x) const override{ return this == &x; }
+    virtual std::string display_name() const override{ return "Counted"; }
+    virtual JsonValue to_json() const override{ return JsonValue(); }
+    virtual std::unique_ptr<VideoSource> make_VideoSource(
+        Logger& logger, Resolution, VideoFormat, FramesPerSecond
+    ) const override{
+        return std::make_unique<CountedVideoSource>(logger, m_displays);
+    }
+private:
+    int& m_displays;
+};
+int check_video_display(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("Video display test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+    const auto events = []{
+        for (int c = 0; c < 5; c++){
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+        }
+    };
+
+    int displays = 0;
+    VideoSourceOption source_option;
+    source_option.set_descriptor(std::make_shared<const CountedVideoDescriptor>(displays));
+    VideoOverlayOption overlay_option;
+    {
+        VideoSession session(logger, source_option);
+        VideoOverlaySession overlay(logger, overlay_option);
+        QWidget window;
+        window.setAttribute(Qt::WA_DontShowOnScreen, true);
+        window.resize(800, 600);
+        QWidget* panel = new QWidget(&window);
+        panel->resize(640, 480);
+        panel->hide();
+        QVBoxLayout* layout = new QVBoxLayout(panel);
+        layout->setContentsMargins(0, 0, 0, 0);
+        VideoDisplayWidget* display = new VideoDisplayWidget(*panel, *layout, 0, session, overlay);
+        layout->addWidget(display);
+        const auto shown = [&]() -> QWidget*{
+            return display->findChild<QWidget*>("CountedDisplay");
+        };
+
+        window.show();
+        events();
+        check(session.current_source() != nullptr && displays == 0 && !*display, "a panel out of sight has a source and no display");
+        session.reset();
+        events();
+        check(displays == 0 && !*display, "nor after the video is opened again");
+
+        panel->show();
+        events();
+        check(displays == 1 && *display && shown() != nullptr && shown()->isVisible(), "it is made when the panel is shown");
+        check(shown() != nullptr && shown()->size() == display->overlay().size() && shown()->width() == 640, "in the size of the video");
+        panel->hide();
+        panel->show();
+        events();
+        check(displays == 1, "once");
+        session.reset();
+        events();
+        check(displays == 2 && shown() != nullptr && shown()->isVisible(), "a video that is opened again gets its own at once");
+        panel->hide();
+        session.reset();
+        events();
+        check(displays == 2 && shown() == nullptr, "and none when the panel is out of sight by then");
+        panel->show();
+        events();
+        check(displays == 3 && shown() != nullptr, "until it is shown again");
+        session.set_source(std::make_shared<const VideoSourceDescriptor_Null>());
+        events();
+        check(displays == 3 && shown() == nullptr && !*display, "no video: no display");
+    }
+
+    logger.log(
+        "Video display test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The frames of the stream history: a frame as a capture card gives it
 //  (NV12), through compress_video_frame() and back. The four colors in it
 //  and their places must be those of Qt's own conversion, whichever of the
@@ -2772,6 +3041,105 @@ int check_history_frames(Logger& logger){
 }
 
 
+//  The own conversion of a frame has a second version, for processors with
+//  AVX2: six times as fast. Its pictures must be those of the first version to
+//  the last bit, for every kind of frame a card gives and at every width (the
+//  programs look for exact colors). In the log: how long both take here.
+int check_frame_conversion(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("Frame conversion test: FAILED: " + what, COLOR_RED);
+        }
+    };
+
+    uint32_t state = 20261223;
+    const auto noise = [&](const QSize& size, QVideoFrameFormat::PixelFormat format){
+        QVideoFrame frame(QVideoFrameFormat(size, format));
+        if (!frame.isValid() || !frame.map(QVideoFrame::WriteOnly)){
+            return QVideoFrame();
+        }
+        for (int plane = 0; plane < frame.planeCount(); plane++){
+            uchar* bytes = frame.bits(plane);
+            for (int c = 0; c < frame.mappedBytes(plane); c++){
+                state = state * 1664525u + 1013904223u;
+                bytes[c] = (uchar)(state >> 24);
+            }
+        }
+        frame.unmap();
+        return frame;
+    };
+    const auto same = [](const ImageViewRGB32& a, const ImageViewRGB32& b){
+        if (!a || !b || a.width() != b.width() || a.height() != b.height()){
+            return false;
+        }
+        for (size_t row = 0; row < a.height(); row++){
+            for (size_t c = 0; c < a.width(); c++){
+                if (a.pixel(c, row) != b.pixel(c, row)){
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+
+    struct Kind{
+        QVideoFrameFormat::PixelFormat format;
+        const char* name;
+    };
+    for (const Kind& kind : {
+        Kind{QVideoFrameFormat::Format_NV12, "NV12"},
+        Kind{QVideoFrameFormat::Format_NV21, "NV21"},
+        Kind{QVideoFrameFormat::Format_YUV420P, "YUV420P"},
+        Kind{QVideoFrameFormat::Format_YV12, "YV12"},
+        Kind{QVideoFrameFormat::Format_YUYV, "YUYV"},
+        Kind{QVideoFrameFormat::Format_UYVY, "UYVY"},
+    }){
+        for (int width : {30, 32, 33, 46, 47, 48, 50, 64, 99, 160}){
+            for (int height : {2, 4, 10}){
+                QVideoFrame frame = noise(QSize(width, height), kind.format);
+                if (!frame.isValid() || !frame.map(QVideoFrame::ReadOnly)){
+                    check(false, std::string("no ") + kind.name + " frame could be made to test with");
+                    continue;
+                }
+                for (const YuvConversion& conversion : YUV_CONVERSIONS){
+                    check(
+                        same(yuv_frame_to_image(frame, conversion, true), yuv_frame_to_image(frame, conversion, false)),
+                        std::string(kind.name) + " of " + std::to_string(width) + " x " + std::to_string(height) + ", " + conversion.name
+                    );
+                }
+                frame.unmap();
+            }
+        }
+    }
+
+    //  The frame of a 1080p capture card, a few times: the best of each.
+    double best[2] = {1e9, 1e9};
+    QVideoFrame large = noise(QSize(1920, 1080), QVideoFrameFormat::Format_NV12);
+    if (large.isValid() && large.map(QVideoFrame::ReadOnly)){
+        const YuvConversion& conversion = YUV_CONVERSIONS[5];       //  BT.709 limited, bilinear
+        for (int c = 0; c < 10; c++){
+            const bool fast = c % 2 == 0;
+            const auto start = std::chrono::steady_clock::now();
+            const ImageRGB32 picture = yuv_frame_to_image(large, conversion, fast);
+            const double msec = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            best[fast ? 0 : 1] = std::min(best[fast ? 0 : 1], msec);
+        }
+        large.unmap();
+    }
+
+    logger.log(
+        "Frame conversion test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed. " +
+        "A frame of 1920 x 1080: " + std::to_string(best[0]) + " ms, without AVX2 " + std::to_string(best[1]) + " ms.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The periodic runner (Common/Cpp/Concurrency/PeriodicRunner.h): a runnable
 //  that is removed before it has run once. Its place in the schedule was found
 //  by the time of its entry, which was not the time the place was made for, so
@@ -2860,6 +3228,105 @@ int check_periodic_runner(Logger& logger){
 
     logger.log(
         "Periodic runner test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The memory that the AI models share (AIPlaysAll_ModelMemory.h): a block comes
+//  back for the next one of about its size, nobody gets a block that another
+//  still has, and what is not used any more goes back to the system.
+int check_model_memory(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("Model memory test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+    constexpr size_t MB = 1024 * 1024;
+
+    ModelMemory memory;
+    bool aligned = true;
+    for (size_t bytes : {(size_t)1, (size_t)64, (size_t)65535, (size_t)65536, (size_t)100001, 3 * MB + 7}){
+        char* block = static_cast<char*>(memory.take(bytes));
+        aligned = aligned && block != nullptr && (uintptr_t)block % 64 == 0;
+        if (block != nullptr){
+            block[0] = 1;
+            block[bytes - 1] = 1;
+        }
+        memory.give_back(block);
+    }
+    check(aligned, "every block starts at a multiple of 64");
+    check(memory.stats().in_use == 0 && memory.stats().kept > 3 * MB, "the large blocks are kept when they come back");
+    memory.trim();
+    check(memory.stats().kept == 0, "and go back to the system when they are not used");
+
+    const uint64_t made = memory.stats().made;
+    void* first = memory.take(MB);
+    memory.give_back(first);
+    void* again = memory.take(MB - 100000);
+    check(again == first && memory.stats().made == made + 1 && memory.stats().used_again == 1, "a block is there for the next one of about its size");
+    void* second = memory.take(MB);
+    check(second != nullptr && second != again && memory.stats().made == made + 2, "a block that is in use is not given twice");
+    memory.give_back(again);
+    void* small = memory.take(100000);
+    check(small != first, "a small one does not get a block that is far too large");
+    memory.trim();
+    check(memory.stats().kept == 0 && memory.stats().in_use > MB, "what is in use stays");
+    memory.trim(std::chrono::hours(1));
+    memory.give_back(small);
+    memory.give_back(second);
+    memory.give_back(nullptr);
+    check(memory.stats().in_use == 0, "everything came back");
+    memory.trim(std::chrono::hours(1));
+    check(memory.stats().kept > MB, "a block that was used a moment ago stays for the next one");
+
+    //  Four models at once: each finds in its blocks what it wrote there.
+    std::atomic<int> spoiled{0};
+    std::vector<std::thread> threads;
+    for (int id = 0; id < 4; id++){
+        threads.emplace_back([&memory, &spoiled, id]{
+            uint32_t state = (uint32_t)id + 1;
+            std::vector<std::pair<uint32_t*, size_t>> mine;
+            for (int c = 0; c < 3000; c++){
+                state = state * 1664525u + 1013904223u;
+                if (mine.size() < 8 && (state >> 24) % 3 != 0){
+                    const size_t words = 1000 + (state >> 8) % 60000;
+                    uint32_t* block = static_cast<uint32_t*>(memory.take(words * sizeof(uint32_t)));
+                    if (block == nullptr){
+                        spoiled++;
+                        continue;
+                    }
+                    block[0] = block[words / 2] = block[words - 1] = state;
+                    mine.emplace_back(block, words);
+                }else if (!mine.empty()){
+                    const auto [block, words] = mine.back();
+                    mine.pop_back();
+                    if (block[0] != block[words - 1] || block[words / 2] != block[0]){
+                        spoiled++;
+                    }
+                    memory.give_back(block);
+                }
+            }
+            for (const auto& [block, words] : mine){
+                if (block[0] != block[words - 1] || block[words / 2] != block[0]){
+                    spoiled++;
+                }
+                memory.give_back(block);
+            }
+        });
+    }
+    for (std::thread& thread : threads){
+        thread.join();
+    }
+    check(spoiled == 0 && memory.stats().in_use == 0, "four at once do not get each other's blocks");
+
+    logger.log(
+        "Model memory test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -2969,6 +3436,7 @@ int check_updates(Logger& logger){
     const ReleaseLocation location = release_location(PROJECT_URL);
     check(
         location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=100" &&
+        location.latest_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases/latest" &&
         location.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases" &&
         location.tag_page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/",
         "the addresses of the releases"
@@ -3156,6 +3624,49 @@ int check_updates(Logger& logger){
         });
         let_run(50);
         check(done_calls == 2 && transport.requests.size() == 2, "a check can be made again");
+    }
+    {
+        //  The betas when more than a hundred dev builds came after the
+        //  newest one: it is asked for by itself.
+        const char DEV_BUILDS[] =
+            "[{\"tag_name\":\"v0.1.0.90\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-30T08:00:00Z\"},"
+            "{\"tag_name\":\"v0.1.0.89\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-29T08:00:00Z\"}]";
+        const char NEWEST_BETA[] =
+            "{\"tag_name\":\"v0.1.0.50\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-20T08:00:00Z\","
+            "\"body\":\"## What's new\\n\\n* Fifty\\n\"}";
+        const auto look = [&](
+            const QByteArray& list, const Assistant::HttpResponse& newest, UpdateChannel channel, size_t requests, const char* what
+        ){
+            ScriptedTransport transport;
+            transport.answer = releases_answer(200, list);
+            transport.answers_by_end = {{"/releases/latest", newest}};
+            UpdateCheck update(transport, PROJECT_URL, "0.1.0.40", channel);
+            UpdateResult got;
+            int done_calls = 0;
+            update.start([&](const UpdateResult& result){
+                done_calls++;
+                got = result;
+            });
+            let_run(50);
+            check(done_calls == 1 && !update.running() && transport.requests.size() == requests, what);
+            return got;
+        };
+        UpdateResult got = look(DEV_BUILDS, releases_answer(200, NEWEST_BETA), UpdateChannel::BETA, 2, "no beta in the list: two requests, one answer");
+        check(
+            got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50) && got.latest.date == "2026-11-20" &&
+            got.news.size() == 1 && got.news[0].items == QStringList{"Fifty"},
+            "beta 50 is found behind the dev builds of the list"
+        );
+        got = look(DEV_BUILDS, releases_answer(404, "{}"), UpdateChannel::BETA, 2, "no beta at all: two requests, one answer");
+        check(got.state == UpdateState::NO_BUILDS && got.channel == UpdateChannel::BETA, "no beta at all: nothing to offer, and no error");
+        got = look(DEV_BUILDS, releases_answer(500, "{}"), UpdateChannel::BETA, 2, "no answer about the beta: two requests, one answer");
+        check(got.state == UpdateState::FAILED && !got.error.isEmpty(), "no answer about the beta is said, not \"no beta\"");
+        got = look(DEV_BUILDS, releases_answer(200, "[]"), UpdateChannel::BETA, 2, "an odd answer about the beta: two requests, one answer");
+        check(got.state == UpdateState::NO_BUILDS, "an odd answer about the beta changes nothing");
+        got = look(CHANNELS_JSON, releases_answer(500, "{}"), UpdateChannel::BETA, 1, "a beta in the list: one request");
+        check(got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50), "the beta of the list");
+        got = look("[]", releases_answer(500, "{}"), UpdateChannel::DEV, 1, "the dev channel: one request");
+        check(got.state == UpdateState::NO_BUILDS, "the dev channel does not ask for a beta");
     }
     {
         //  Stopped by its end: nothing is called afterwards.
@@ -3822,7 +4333,27 @@ int check_name_mark(Logger& logger){
     }
     logger.log(
         "AutoStory test: the mark at the end of a NIDORAN's name was read right in " +
-        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " drawn names.",
+        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " cases (drawn names, and what real runs read).",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The FRLG AutoStory reads a text box of the game line by line: the part
+//  that cuts the box into lines, on boxes drawn for it.
+int check_text_lines(Logger& logger){
+    int checks = 0;
+    std::string failures;
+    const int wrong = NintendoSwitch::PokemonFRLG::AutoStoryTextLines::check_lines(checks, failures);
+    size_t at = 0;
+    while (at < failures.size()){
+        const size_t end = std::min(failures.size(), failures.find('\n', at));
+        logger.log("AutoStory test: failed: " + failures.substr(at, end - at), COLOR_RED);
+        at = end + 1;
+    }
+    logger.log(
+        "AutoStory test: the lines of a text box: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -4334,12 +4865,15 @@ int check_bump(Logger& logger){
     //  the first input falls short (the game standing still on the way).
     //  "battle_at": a wild battle stops an input there (-1: none). "blind":
     //  tries at the end at which the video sees no movement without being
-    //  sure of it.
-    auto travel = [&](int water, int land, int planned, int short_by, int battle_at, int blind){
+    //  sure of it. "waves": at the end, the video takes the waves for
+    //  movement every time.
+    auto travel = [&](
+        int water, int land, int planned, int short_by, int battle_at, int blind, bool waves = false
+    ){
         Trip trip;
         const int end = water + land;
         AutoStoryBump::Run run;
-        Act act = AutoStoryBump::first(run);
+        Act act = AutoStoryBump::first(run, planned);
         bool battle_done = battle_at < 0;
         bool first_input = true;
         while (act == Act::WHOLE || act == Act::PART){
@@ -4365,7 +4899,7 @@ int check_bump(Logger& logger){
             Seen seen = Seen::MOVED;
             if (stopped){
                 seen = Seen::STOPPED;
-            }else if (trip.at == from){
+            }else if (trip.at == from && !waves){
                 seen = blind > 0 ? Seen::STILL : Seen::STOOD;
                 blind -= blind > 0 ? 1 : 0;
             }
@@ -4411,6 +4945,44 @@ int check_bump(Logger& logger){
         arrived(never_sure, 29) && never_sure.inputs == channel.inputs + AutoStoryBump::STILL_TO_END - AutoStoryBump::SURE_TO_END,
         "the video never sure at the end"
     );
+    //  The waves taken for movement at every input at the end: there all the
+    //  same, because the inputs are long enough. Over water, with land at
+    //  the end, and with land all the way.
+    bool waves_arrive = true;
+    int most_inputs = 0;
+    for (int short_by = 0; short_by <= 3; short_by++){
+        for (int battle_at = -1; battle_at <= 40; battle_at++){
+            for (const auto& [water, land] : {
+                std::pair<int, int>{29, 0}, {16, 7}, {30, 10}, {0, 16}, {0, 29}, {0, 40}
+            }){
+                const Trip trip = travel(
+                    water, land, water + land, short_by, battle_at <= water + land ? battle_at : -1, 0, true
+                );
+                waves_arrive &= arrived(trip, water + land);
+                most_inputs = std::max(most_inputs, trip.inputs);
+            }
+        }
+    }
+    check(waves_arrive, "the waves taken for movement at the end every time");
+    //  What the video read at the rock below Resort Gorgeous on 20 and 23
+    //  December 2026 (S: the player stands, s: no movement seen, M:
+    //  movement). The player was there from the third input on at the
+    //  latest; after 40 the run failed.
+    int log_inputs = 0;
+    for (const std::string readings : {
+        "MMMsMMsMSssMMSMMMSMssMSssMsssMsMSMssMSMs",
+        "MMsMSsMsMsMMMsssMSMMsMsMsMsMSsMsMSsMssMM",
+    }){
+        AutoStoryBump::Run run;
+        Act act = AutoStoryBump::first(run, 29);
+        int inputs = 0;
+        while ((act == Act::WHOLE || act == Act::PART) && inputs < (int)readings.size()){
+            const char seen = readings[(size_t)inputs++];
+            act = AutoStoryBump::next(run, seen == 'S' ? Seen::STOOD : (seen == 's' ? Seen::STILL : Seen::MOVED));
+        }
+        check(act == Act::DONE && run.by_time && inputs <= 8, "the readings at the rock of December 2026");
+        log_inputs = std::max(log_inputs, inputs);
+    }
     //  The way shut from the start (not on the water): an error, not an arrival.
     check(travel(0, 0, 29, 0, -1, 0).end == Act::SHUT, "the way shut from the start");
 
@@ -4483,6 +5055,8 @@ int check_bump(Logger& logger){
         "up the channel in " + std::to_string(channel.inputs) + " inputs with the first one a tile short, "
         "onto the beach in " + std::to_string(beach.inputs) + "; " + std::to_string(ways) +
         " ways with a wild battle on the way; the video not sure at the end, the way shut from the start; "
+        "the waves taken for movement: there after at most " + std::to_string(most_inputs) +
+        " inputs, with the readings of December 2026 after " + std::to_string(log_inputs) + "; "
         "in the story's data " + std::to_string(money_bumps) + " such runs on the money trip, " +
         std::to_string(cave_bumps) + " to the Lost Cave, " + std::to_string(lap_bumps) + " on the laps off Five Island): " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -5622,6 +6196,11 @@ int check_next_steps(Logger& logger){
         "a rod's description with its hyphen read as a space"
     );
     check(
+        Fishing::is_rod_description(1, "i new \"quality fishing rod. use it by any body of water to fish for wild pokamon.") &&
+        !Fishing::is_rod_description(0, "i new \"quality fishing rod. use it by any body of water to fish for wild pokamon."),
+        "the GOOD ROD's description without its \"good-\""
+    );
+    check(
         !Fishing::is_rod_description(1, "a device that indicates trainers who want to battle. the battery charges while traveling.") &&
         !Fishing::is_rod_description(2, "a folding bicycle that is faster than the running shoes.") &&
         !Fishing::is_rod_description(1, "") && !Fishing::is_rod_description(7, good_rod),
@@ -6153,6 +6732,69 @@ int check_vitamins_and_coins(Logger& logger){
                 day_care_outs == 16 && outs_with_boxes_check == 1 && fourth_is_tyrogue_check,
                 "the fourth TYROGUE (build 64): a once segment for HITMONTOP; its Day Care trip is the only one "
                 "of the sixteen that is left out when the boxes hold a TYROGUE"
+            );
+        }
+        //  (23 December 2026) The two parents in the party's fifth and sixth place, and
+        //  BULBASAUR's ZAPDOS there: until now no egg was ever bred with that team.
+        {
+            const Boxes::DaycareRoom charmander = Boxes::daycare_room({true, true, true, true});
+            const Boxes::DaycareRoom bulbasaur = Boxes::daycare_room({true, true, true, true, false});
+            const Boxes::DaycareRoom squirtle = Boxes::daycare_room({true, false, true, true, true, false});
+            const Boxes::DaycareRoom sixth = Boxes::daycare_room({true, true, true, true, false, true});
+            const Boxes::DaycareRoom two = Boxes::daycare_room({true, true, true, true, false, false});
+            check(
+                charmander.fits && charmander.waits == 0 && bulbasaur.fits && bulbasaur.waits == 5 &&
+                !squirtle.fits && squirtle.stays == 5 && !sixth.fits && sixth.stays == 6 && !two.fits,
+                "room for the Day Care's parents: CHARMANDER's team has it, BULBASAUR's when the one that is only "
+                "carried along waits in the PC, SQUIRTLE's not"
+            );
+            //  The trip never flies, saves or heals with the member away, and it ends at the PC.
+            size_t trips = 0;
+            bool trips_fine = true;
+            for (const StoryScript* story : {
+                &AutoStoryData::story_CHARMANDER(), &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE()
+            }){
+                for (size_t s = 0; s < story->segment_count; s++){
+                    const StorySegment& segment = story->segments[s];
+                    for (size_t k = 0; k < segment.step_count; k++){
+                        const StoryStep& out = story->step(segment, k);
+                        if (out.type != StepType::DAYCARE_OUT){
+                            continue;
+                        }
+                        trips++;
+                        const size_t end = k + (size_t)out.p0;
+                        int hatches = 0;
+                        for (size_t j = k + 1; j <= end && j < segment.step_count; j++){
+                            const StoryStep& step = story->step(segment, j);
+                            trips_fine &= step.type != StepType::FLY && step.type != StepType::SAVE && step.type != StepType::HEAL;
+                            hatches += step.type == StepType::HATCH && step.p0 >= 2000 ? 1 : 0;
+                        }
+                        trips_fine &= hatches == 1 && end + 1 < segment.step_count &&
+                            story->step(segment, end).type == StepType::DAYCARE_END;
+                    }
+                }
+            }
+            check(
+                trips == 48 && trips_fine,
+                "the trips to the Day Care (" + std::to_string(trips) + " in the three stories): one egg hatches in "
+                "each, no FLY, nurse or save before the PC is reached again"
+            );
+            //  What the woman asks: 100 and 100 for each level, a point for each step.
+            const int pichu = Boxes::DAYCARE_EGG_STEPS + 3605;
+            check(
+                Boxes::daycare_fee("pikachu", 3, pichu) == 1600 && Boxes::daycare_fee("ditto", 58, pichu) == 200 &&
+                Boxes::daycare_fee("jigglypuff", 5, pichu) == 1600 && Boxes::daycare_fee("ditto", 100, pichu) == 100 &&
+                Boxes::daycare_fee("pikachu", -1, pichu) == 1700 && Boxes::daycare_fee("ditto", 58, 0) == 100,
+                "the Day Care's fee: a PIKACHU of level 3 gains fifteen levels in 6305 steps, a DITTO of level 58 one"
+            );
+            check(
+                Boxes::daycare_money(932, 1800, true) == Boxes::DaycareMoney::EARN_FIRST &&
+                Boxes::daycare_money(932, 1800, false) == Boxes::DaycareMoney::TOO_LITTLE &&
+                Boxes::daycare_money(0, 200, true) == Boxes::DaycareMoney::EARN_FIRST &&
+                Boxes::daycare_money(1800, 1800, true) == Boxes::DaycareMoney::ENOUGH &&
+                Boxes::daycare_money(-1, 1800, true) == Boxes::DaycareMoney::ENOUGH,
+                "the money for the Day Care: earned first when a counter showed too little, no trip without it, "
+                "and a trip when no counter was seen"
             );
         }
         if (vitamins != nullptr){
@@ -6900,6 +7542,34 @@ int check_leave_out(Logger& logger){
             story_once_open_before(script, port, have) == dojo &&
             story_once_open_before(script, kabuto, have) == dojo,
             "only the segments right before the start count, not ones behind a segment of another kind"
+        );
+        //  What the end of a run says a new start does. (The run of
+        //  23 December 2026: the last save before LUGIA, eggs and three
+        //  species at places still open; it said "ends here again".)
+        const size_t lugia = index_of("C20_87_LUGIA");
+        const std::string towns = "C20_02_CERULEAN";
+        auto next = [&](size_t save, bool at_start, const std::string& still){
+            return story_next_start(script, save, at_start, have, StoryFossil::DOME, still, towns);
+        };
+        auto says = [](const std::string& text, const char* words){
+            return text.find(words) != std::string::npos;
+        };
+        missing = {"tyrogue", "wynaut"};
+        const std::string eggs = next(lugia, true, "krabby (2), magikarp");
+        check(
+            says(eggs, "it goes back to 4 segments") && says(eggs, "from C20_72_DAYCARE_07_TYROGUE") &&
+            says(eggs, ", and then round the towns once more") && says(eggs, "(krabby (2), magikarp).") &&
+            !says(eggs, "ends here again") && !says(next(lugia, true, ""), "towns"),
+            "the end of a run with eggs open says that a new start goes back to them"
+        );
+        missing.clear();
+        check(
+            says(next(lugia, true, "krabby (2)"), "it goes round the towns once more") &&
+            says(next(lugia, true, ""), "ends here again") &&
+            says(next(story_end, true, "krabby (2)"), "nothing to play") &&
+            says(next(story_end, true, "krabby (2)"), "C20_02_CERULEAN with step 1") &&
+            says(next(story_end, true, ""), "ends here again"),
+            "nothing open for a new start but places of the route, or nothing at all"
         );
     }
 
@@ -8249,6 +8919,50 @@ int check_boxes(Logger& logger){
             story_exp_place("tyranitar") != story_level_place("tyranitar"),
             "the targets as one line for the log, and the places of the rounds for the failures of a run"
         );
+        {
+            const int64_t lost = 1798000000;
+            const std::string text = story_round_lost_text("BULBASAUR", lost);
+            const auto left = [&](int64_t now){
+                return story_round_lost_hours_left(text, "BULBASAUR", now);
+            };
+            check(
+                text == "BULBASAUR 1798000000\n" && left(lost) == 72 && left(lost + 3599) == 72 && left(lost + 3600) == 71 &&
+                left(lost + 72 * 3600 - 1) == 1 && left(lost + 72 * 3600) == 0 && left(lost + 1000 * 3600) == 0,
+                "a lost round of the Elite Four keeps the rounds out for three days"
+            );
+            check(
+                left(lost - 1) == 0 && story_round_lost_hours_left(text, "SQUIRTLE", lost) == 0 &&
+                story_round_lost_hours_left("\n", "BULBASAUR", lost) == 0 && story_round_lost_hours_left("", "BULBASAUR", lost) == 0 &&
+                story_round_lost_hours_left("BULBASAUR x", "BULBASAUR", lost) == 0,
+                "not when the clock was set back, for another playthrough, or without a round in the file"
+            );
+        }
+        //  (23 December 2026) A round was lost: what was left to the rounds is trained at Victory Road
+        //  at the end of the run, in the last block of the segments by level.
+        {
+            const std::vector<Boxes::EvolveLine> plan = Boxes::evolve_plan(table, more);
+            auto has_tyranitar = [](const std::vector<Boxes::LevelTarget>& targets){
+                return std::any_of(targets.begin(), targets.end(), [](const Boxes::LevelTarget& target){
+                    return target.slug == "tyranitar";
+                });
+            };
+            bool blocks = true;
+            for (const StoryScript* story : {
+                &AutoStoryData::story_CHARMANDER(), &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE()
+            }){
+                size_t first = 0;
+                size_t last = 0;
+                blocks &= story_last_level_block(*story, first, last) && last == first + 9 &&
+                    std::string(story->segments[first].id) == "C20_75_LEVEL_20" &&
+                    std::string(story->segments[last].id) == "C20_84_LEVEL_29" &&
+                    std::string(story->segments[last + 1].id).rfind("C20_EXP_", 0) == 0;
+            }
+            check(
+                blocks && !has_tyranitar(Boxes::level_targets_light(plan)) && has_tyranitar(Boxes::level_targets(plan)),
+                "the trainings at the end of a run that lost a round of the Elite Four: C20_75_LEVEL_20 to "
+                "C20_84_LEVEL_29 in the three stories, with the ones that were left to the rounds"
+            );
+        }
 
         int rounds = 0;
         bool shape = true;
@@ -8433,15 +9147,22 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_device_aliases(logger);
         failed += check_assistant(out, logger);
         failed += check_name_mark(logger);
+        failed += check_text_lines(logger);
         failed += check_updates(logger);
         failed += check_updater(out, logger);
         failed += check_disk_cleanup(out, logger);
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
+        failed += check_known_video_colors(logger);
+        failed += check_video_display(logger);
         failed += check_history_frames(logger);
+        failed += check_frame_conversion(logger);
         failed += check_periodic_runner(logger);
+        failed += check_model_memory(logger);
         failed += check_old_settings(logger);
+        failed += fast_jpeg_tests(logger);
         failed += run_instances_checks(logger);
+        failed += run_card_reader_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);
         failed += check_ferry_talk(logger);

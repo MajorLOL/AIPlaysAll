@@ -118,6 +118,8 @@ public:
     std::vector<Detection> decode_map(const RawBoxes& raw, double threshold, int top) const;
     std::vector<Detection> decode_clickable(const RawBoxes& raw, double threshold, int top) const;
     std::vector<Detection> map_objects(const cv::Mat& bgr, double threshold = 0.2, int top = 10) const;
+    //  The same for several pictures (or parts of one), some at once: the answers, in their order.
+    std::vector<std::vector<Detection>> map_looks(const std::vector<cv::Mat>& parts, double threshold = 0.2, int top = 10) const;
     std::vector<Detection> buttons(const cv::Mat& bgr, double threshold = 0.2, int top = 10) const;
 
     //  Brain.encounter_objects: the network once (encounter_raw: 51,150 boxes and 51,150 x 4 certainties, the background and

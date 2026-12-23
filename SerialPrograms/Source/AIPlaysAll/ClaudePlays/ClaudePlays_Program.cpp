@@ -965,7 +965,7 @@ std::string setup_text(const GameProfile& profile){
             ? std::string(
                 "Remote Play of the console on this computer (") +
               (console == "psremote" ? "chiaki-ng for a PlayStation 4 or 5" : "a browser on xbox.com/remoteplay for an Xbox One or Series") +
-              "), its window as the video (OBS Studio's virtual camera), and the wired board (the ESP32-S3) "
+              "), its window as the video (A window on this computer, under Video Input), and the wired board (the ESP32-S3) "
               "with NS1: Wired Controller as the type, " +
               (console == "psremote"
                   ? "with both its cables in this computer: chiaki-ng takes it as a USB gamepad"
@@ -1005,6 +1005,12 @@ std::string setup_text(const GameProfile& profile){
                 "as a Switch Pro Controller, and the adapter plays the console's own pad. Not tried on a " +
                 profile.category + " yet: first check that the d-pad moves in a menu and that the buttons are "
                 "where the program says"
+            : profile.built_in_mgba
+            ? std::string(
+                "no console, capture card or board: the emulator mGBA, which is built into this program, plays "
+                "the game. Under Video Input, pick Built-in mGBA (experimental) and choose the file of your own "
+                "game (.gb or .gbc); as the controller, TCP: mGBA Link with its default address. Not tried with a "
+                "whole game yet: first check that the d-pad moves")
             : std::string("the game on the screen, with the controller its other programs use") +
               (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "")) +
         ". Text is read in the language set under \"Language of the text\" (English unless you change it).";
@@ -1082,8 +1088,8 @@ GameProgram::GameProgram(GameId game)
         "goals. A larger one finds its way better, most of all in a 3D game, and costs many times more.",
         {
             {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
-            {Model::SONNET, "sonnet",   "Claude Sonnet 5.5 (about 20 times the price)"},
-            {Model::OPUS,   "opus",     "Claude Opus 5.5 (about 40 times the price)"},
+            {Model::SONNET, "sonnet",   "Claude Sonnet 5.6 (about 20 times the price)"},
+            {Model::OPUS,   "opus",     "Claude Opus 5.6 (about 40 times the price)"},
             {Model::FABLE,  "fable",    "Claude Fable 5.2 (about 80 times the price)"},
         },
         LockMode::LOCK_WHILE_RUNNING,
@@ -1521,6 +1527,10 @@ namespace{
 //  The ground of a game's card.
 QRgb card_ground(GameId game){
     switch (game){
+    case GameId::RED_BLUE_YELLOW:
+        return qRgb(0x9a, 0x2c, 0x2c);
+    case GameId::GOLD_SILVER_CRYSTAL:
+        return qRgb(0x8a, 0x6a, 0x1c);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
     case GameId::MARIO_KART_8_DELUXE:

@@ -346,12 +346,13 @@ std::vector<LeagueLine> league_lines(const Lines& lines, const QString& league, 
     return out;
 }
 
-std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width){
+std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
     static const QRegularExpression skip("CHOOSE YOUR LEAGUE|SEE WHAT|COMING NEXT");
     static const QRegularExpression max_cp("MAX\\s*C\\s*P");
     static const QRegularExpression number("(\\d)[.,\\s]?(\\d{3})");
-    std::vector<std::pair<QString, int>> out;
+    std::vector<OpenLeague> out;
     QStringList title;
+    Spot place;                             //  the first line of the title
     Lines sorted = lines;
     std::stable_sort(sorted.begin(), sorted.end(), [](const Line& a, const Line& b){
         return a.y < b.y;
@@ -361,17 +362,21 @@ std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width)
             continue;
         }
         QString u;
+        int x = line.x;
         if (!line.words.empty()){
             QStringList keep;
+            int sum = 0;
             for (const Word& word : line.words){
                 if (word.x >= width * 0.42){
                     keep << word.text;
+                    sum += word.x;
                 }
             }
             if (keep.isEmpty()){
                 continue;
             }
             u = collapsed(keep.join(' '));
+            x = floor_div(sum, (int)keep.size());
         }else if (line.x < width * 0.42){
             continue;
         }else{
@@ -391,14 +396,52 @@ std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width)
                 QString name = py_title(title.join(' '));
                 name.replace("Go ", "GO ");
                 name.replace("Laic", "LAIC");
-                out.emplace_back(name, cap);
+                out.push_back(OpenLeague{name, cap, place.first, place.second});
             }
             title.clear();
         }else if (!u.isEmpty() && !u.contains(skip)){
+            if (title.isEmpty()){
+                place = Spot(x, line.y);
+            }
             title << u;
         }
     }
     return out;
+}
+
+std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width){
+    std::vector<std::pair<QString, int>> out;
+    for (const OpenLeague& league : open_leagues(lines, width)){
+        out.emplace_back(league.name, league.cp);
+    }
+    return out;
+}
+
+std::optional<OpenLeague> league_instead(const std::vector<OpenLeague>& open, const QString& league){
+    const QStringList want = league_words(league);
+    if (want.isEmpty()){
+        return std::nullopt;
+    }
+    for (const OpenLeague& one : open){
+        const QStringList have = league_words(one.name);
+        if (std::all_of(want.begin(), want.end(), [&](const QString& w){
+            return std::any_of(have.begin(), have.end(), [&](const QString& h){ return like(h, w); });
+        })){
+            return one;
+        }
+    }
+    static const std::pair<const char*, int> LIMITS[] = {{"LITTLE", 500}, {"GREAT", 1500}, {"ULTRA", 2500}, {"MASTER", 10000}};
+    for (const std::pair<const char*, int>& limit : LIMITS){
+        if (std::none_of(want.begin(), want.end(), [&](const QString& w){ return like(w, limit.first); })){
+            continue;
+        }
+        for (const OpenLeague& one : open){
+            if (one.cp == limit.second){
+                return one;
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 

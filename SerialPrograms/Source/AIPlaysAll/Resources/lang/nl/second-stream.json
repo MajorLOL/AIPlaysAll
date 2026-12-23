@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: the stream to a second site (YouTube, Kick), in the Twitch panel",
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>Ook streamen naar:</b><br>Dezelfde stream, tegelijk met Twitch. Het kost de processor geen extra werk, maar wel twee keer zoveel upload.",
+ "Nowhere else": "Nergens anders",
+ "Another server (Kick, Facebook or your own)": "Een andere server (Kick, Facebook of je eigen)",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>Adres van de andere server:</b><br>Die site laat het naast de streamsleutel zien. Het begint met rtmps:// of rtmp://.",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "De sleutel van die site. YouTube: YouTube Studio > Maken > Live gaan > Stream > Streamsleutel (de eerste keer doet YouTube er tot 24 uur over om livestreamen aan te zetten). Kick: Creator Dashboard > Settings > Stream key, waar ook het adres staat. Van Twitch mag dit, zolang de stream ergens anders niet beter is en er geen links in de chat, de panelen of de overlay staan die kijkers wegsturen.",
+ "The stream key of YouTube or the other server": "De streamsleutel van YouTube of de andere server",
+ "Tested: this server takes the key.": "Getest: deze server neemt de sleutel aan.",
+ "The other server": "De andere server",
+ "also live on YouTube": "ook live op YouTube",
+ "also live on the other server": "ook live op de andere server",
+ "not on YouTube yet": "nog niet op YouTube",
+ "not on the other server yet": "nog niet op de andere server"
+}

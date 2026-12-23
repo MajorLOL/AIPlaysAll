@@ -40,11 +40,8 @@ VideoDisplayWidget::VideoDisplayWidget(
 {
     this->add_widget(*m_overlay);
 
-    VideoSource* source = video_session.current_source();
-    if (source){
-        m_video = source->make_display_QtWidget(this);
-        this->add_widget(*m_video);
-    }
+    //  AIPlaysAll: its widget is made when this one is shown (showEvent()).
+    m_source = video_session.current_source();
 
     Resolution resolution = video_session.current_resolution();
     if (resolution){
@@ -146,8 +143,27 @@ VideoDisplayWidget::~VideoDisplayWidget(){
     delete m_underlay;
 }
 
+void VideoDisplayWidget::make_video(){
+    if (m_video != nullptr || m_source == nullptr || !this->isVisible()){
+        return;
+    }
+    m_video = m_source->make_display_QtWidget(this);
+    m_video->setFixedSize(m_overlay->size());
+    this->add_widget(*m_video);
+    m_overlay->raise();
+}
+void VideoDisplayWidget::showEvent(QShowEvent* event){
+    WidgetStackFixedAspectRatio::showEvent(event);
+    //  Not in this event: Qt makes the native window anew when the first widget
+    //  that draws with the graphics card is put in it.
+    QMetaObject::invokeMethod(this, [this]{
+        make_video();
+    }, Qt::QueuedConnection);
+}
+
 void VideoDisplayWidget::clear_video_source(){
 //    cout << "clear_video_source() = " << m_video << endl;
+    m_source = nullptr;
     if (m_video){
         this->remove_widget(m_video);
         m_video = nullptr;
@@ -159,11 +175,9 @@ void VideoDisplayWidget::post_startup(VideoSource* source){
     run_on_object_thread_and_wait(this, [&]{
         clear_video_source();
         if (source){
-            m_video = source->make_display_QtWidget(this);
-//            cout << "post_startup() - creating = " << m_video << endl;
-            this->add_widget(*m_video);
+            m_source = source;
             set_aspect_ratio(source->current_resolution().aspect_ratio());
-            m_overlay->raise();
+            make_video();
         }
     });
 }
