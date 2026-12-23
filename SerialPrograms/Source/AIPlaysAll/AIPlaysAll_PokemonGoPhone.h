@@ -102,6 +102,8 @@ public:
     bool latest_picture(long long& seq_out, double& t, cv::Mat& bgr);
     //  Pictures that came since it was made.
     long long frames() const{ return m_frames; }
+    //  The connection is open: no new picture is a screen that stands still (MobileVideo::follows_screen()).
+    bool follows_screen() const{ return !m_closed && m_video.follows_screen(); }
     QString describe() override;
     void close() override;
     bool closed() const{ return m_closed; }

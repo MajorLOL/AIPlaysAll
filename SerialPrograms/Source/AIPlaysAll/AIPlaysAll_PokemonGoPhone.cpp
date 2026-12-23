@@ -604,7 +604,7 @@ AgentStream* AgentHost::live_stream(){
     if (!m_options.video || now_seconds() < m_live_off_until || m_width <= 0 || m_height <= 0){
         return nullptr;
     }
-    if (m_stream && !m_stream->closed() && !m_stream->healthy() && !m_stream->starting()){
+    if (m_stream && !m_stream->closed() && !m_stream->healthy() && !m_stream->starting() && !m_stream->follows_screen()){
         const QString why = m_stream->describe();
         m_stream->close();
         m_live_off_until = now_seconds() + LIVE_REST;
@@ -687,7 +687,7 @@ std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
     cv::Mat frame;
     bool got = st->wait_picture(m_live_seq, LIVE_WAIT, seq, when, frame);     //  a picture that comes after the question ...
     if (!got){
-        if (st->starting() || st->frames() == 0){
+        if (!st->follows_screen() && (st->starting() || st->frames() == 0)){
             got = st->wait_picture(m_live_seq, 2.5, seq, when, frame);     //  (the video (re)started: the first picture is on its way)
         }else{
             got = st->latest_picture(seq, when, frame);                     //  ... or none came: the screen stood still, the last is now

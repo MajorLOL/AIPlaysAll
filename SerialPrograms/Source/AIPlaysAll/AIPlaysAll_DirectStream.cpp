@@ -2461,6 +2461,14 @@ private:
                         if (m_owner != nullptr){
                             m_owner->phone_picture();
                         }
+                    }else if (phone_serial != 0 && phone_video->follows_screen()){
+                        //  Nothing new: the screen of the phone stands still,
+                        //  and the picture on the stream is what it shows. No
+                        //  "no picture" card over it.
+                        phone_picture_ms = now_tick;
+                        if (m_owner != nullptr){
+                            m_owner->phone_picture();
+                        }
                     }
                 }else{
                     QVideoFrame frame;
