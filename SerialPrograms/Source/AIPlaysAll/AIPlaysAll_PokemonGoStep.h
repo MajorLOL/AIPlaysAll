@@ -146,13 +146,15 @@ double heat_wait(Host& host, State& state);
 
 //  Weekly Challenge screen ('Find me a group!') and its question 'Are you sure you want to join a group?': never join.  Taps CANCEL on the
 //  question, the X on the screen itself.  True when it was one of them.  `tries`: how many steps in a row this screen was seen already; when the X
-//  did not close it (build 174: 12 taps in a row), every second step goes back instead.
+//  did not close it (build 174: 12 taps in a row), every second step goes back instead.  An invitation for the challenge has no X: MAYBE LATER.  On other
+//  screens: weekly_result(), and the cards of the first start of a day (Cards::close_card()).
 bool leave_group_screen(Host& host, const cv::Mat& img, int tries = 0);
 //  gamebot.weekly_result(): a finished Weekly Challenge (7 December, build 0.3.0.38: CLAIM REWARDS! where the X of the challenge is) and the screen
 //  after it ('Add these Trainers to become Great Friends!' with CONTINUE): the rewards are claimed and CONTINUE is tapped, never the green + of a
 //  trainer.  `lines`: what leave_group_screen() read; after WEEKLY_DONE_TRIES steps in a row on CLAIM REWARDS it goes back instead.
 bool weekly_result(Host& host, const Nav::Lines& lines, int tries = 0);
 inline constexpr int WEEKLY_DONE_TRIES = 3;
+inline constexpr int WEEKLY_CLAIM_Y = 1750;             //  CLAIM REWARDS! is below this row (1814 on 22 December 2026), CONTINUE below Start::WEEKLY_DONE_Y
 //  Team Rocket dialogue / battle screen recognised by its text.
 bool is_rocket_text(Host& host, const cv::Mat& img);
 //  The notice 'Your Pokémon storage is full.'

@@ -14,6 +14,7 @@
 #include <cmath>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_PokemonGoCards.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -42,6 +43,7 @@ const double BAG_FULL_CLOSE[2] = {0.5, 0.912};  //  the round X under 'Your Item
 const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
 const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
 const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
+const int OTHERS_BACK = 3;                  //  a screen that is not known and that came after a tap: BACK when it is still there at this look
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -327,6 +329,7 @@ bool hatch_egg(Host& host){
 
 bool to_map(Host& host, bool leaving_setup){
     int yes_taps = 0;
+    int others = 0;                                     //  looks at a screen that is not known
     bool hatch_tried = false;
     for (int i = 0; i < 10; i++){
         const cv::Mat shot = host.screenshot();
@@ -355,6 +358,8 @@ bool to_map(Host& host, bool leaving_setup){
         }else if (kind == "other" && Nav::hatching(lines) && !hatch_tried){
             hatch_tried = true;                         //  (an egg hatches: BACK does not end that; tapped through once)
             (void)hatch_egg(host);
+        }else if (kind == "other" && Cards::close_card(host, shot, lines, ++others >= 2)){
+            //  (a card that BACK does not close was tapped away)
         }else{
             host.back();
         }
@@ -373,6 +378,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
     int taps_league = 0;
     std::optional<std::vector<Spot>> menu_spots;
     int others = 0;
+    cv::Mat other_shot;                         //  the last screen that was not known
     bool tapped = false;
     bool in_setup = false;                      //  the league list or party screen was seen
     struct Claim{                               //  the claim button and what follows it
@@ -851,7 +857,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 tapped = true;
             }else{
                 std::optional<Popup> found;
-                if (kind == "other" && popups < POPUP_TAPS){
+                if (kind == "other" && popups < POPUP_TAPS && !Cards::update_question(lines)){      //  (its green OK opens the store)
                     found = popup_button(shot, lines);
                 }
                 if (found.has_value()){
@@ -873,9 +879,12 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                         info.why = QString("an unknown screen (see debug/g_battle_s%1.png)").arg(step);
                         break;
                     }
-                    if (!tapped){
-                        host.back();
+                    if (kind == "other" && Cards::close_card(host, shot, lines, others >= 2)){
+                        host.save_picture("g_battle_card.png", shot);
+                    }else if (!tapped || (others >= OTHERS_BACK && !lines.empty() && !screen_changed(other_shot, shot))){
+                        host.back();                //  (after a tap only when the same screen stays: no league screen that is loading)
                     }
+                    other_shot = shot;
                 }
             }
         }
