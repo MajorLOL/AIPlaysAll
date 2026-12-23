@@ -87,8 +87,8 @@ private:
 };
 
 
-//  The bar as it reads: monotonic, not the exact share (the numbers cover a
-//  part of it). Under 0.1 is a lost battle's.
+//  The bar as it reads: monotonic, not the exact share (only its left 70% is
+//  read). Under 0.1 is a lost battle's.
 struct LeadHpCase{
     std::string name;
     std::string_view file;  //  In CommandLineTests/PokemonLZA/AutoStoryScreenEvents/.
@@ -99,7 +99,7 @@ struct LeadHpCase{
 const LeadHpCase LEAD_HP_CASES[] = {
     {.name = "26 of 26 over grass", .file = "de_0302b_battle_frame1_no_hint.png", .at_least = 0.8, .at_most = 1},
     {.name = "24 of 26 over a wall", .file = "de_0302b_battle_archway_no_hint.png", .at_least = 0.75, .at_most = 1},
-    {.name = "18 of 26 over flowers", .file = "it_0308b_zone_pillar_wild_battle.png", .at_least = 0.6, .at_most = 0.9},
+    {.name = "18 of 26 over flowers", .file = "it_0308b_zone_pillar_wild_battle.png", .at_least = 0.8, .at_most = 1},
     {.name = "9 of 25, yellow", .file = "es_0302b_tepig_battle_low_hp.png", .at_least = 0.3, .at_most = 0.6},
     {.name = "4 of 24, red", .file = "it_0302b_battle_no_lock_on.png", .at_least = 0.11, .at_most = 0.3},
     {.name = "no panel under a dialog", .file = "it_0309_lab_gate_ryon_dialog.png"},

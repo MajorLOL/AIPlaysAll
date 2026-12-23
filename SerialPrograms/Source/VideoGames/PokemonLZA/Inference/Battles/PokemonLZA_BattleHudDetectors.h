@@ -35,9 +35,9 @@ private:
     ImageFloatBox m_bar;
 };
 
-//  The share of the lead's HP bar that is filled, or std::nullopt when the
-//  lead's panel does not read. A full bar reads about 0.9: the box misses its
-//  right end and the numbers over it.
+//  How far the left 70% of the lead's HP bar is filled, or std::nullopt when
+//  the lead's panel does not read. The box misses the bar's right end and the
+//  numbers there, so about 0.9 is anything from 18 HP of 26 to a full bar.
 std::optional<double> read_lead_hp(const ImageViewRGB32& screen);
 
 //  Detects the battle-only row of five status markers beside the lead panel.

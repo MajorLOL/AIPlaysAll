@@ -396,7 +396,7 @@ const TutorialCardFrameCase TUTORIAL_CARD_FRAME_CASES[] = {
     },
     {
         .name = "no card on the main menu",
-        .input = {.path = "MainMenuDetector/it_menu_after_save_tutorial_True.png"},
+        .input = {.path = "MainMenuDetector/french_main_menu_True.png"},
         .expectation = {.card = false},
     },
 };
