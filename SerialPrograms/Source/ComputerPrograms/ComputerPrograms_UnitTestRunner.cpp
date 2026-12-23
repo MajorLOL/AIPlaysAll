@@ -46,6 +46,7 @@
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "CommonFramework/AudioPipeline/AudioInfo_Tests.h"
@@ -162,6 +163,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
+    AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_Watch(ret);
     AIPlaysAll::add_tests_FrameReplay(ret);

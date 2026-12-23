@@ -26,6 +26,9 @@ const std::vector<Rule>& rules(){
         std::vector<Rule> list;
         //  A Discord webhook: the address is the whole secret.
         list.push_back({QRegularExpression("https?://(?:[a-z]+\\.)?discord(?:app)?\\.com/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9._-]+", I), "<webhook address>"});
+        //  A topic of ntfy, and a webhook of Home Assistant or n8n: too.
+        list.push_back({QRegularExpression("(https?://ntfy\\.[^\\s/\"']+/|ntfy://[^\\s/\"']+/)[^\\s\"']+", I), "\\1<topic>"});
+        list.push_back({QRegularExpression("(https?://[^\\s\"']+/webhook/)[^\\s\"']+", I), "\\1<hidden>"});
         //  The key of the Claude API.
         list.push_back({QRegularExpression("sk-ant-[A-Za-z0-9_-]{8,}"), "<api key>"});
         //  GitHub tokens, the new and the old forms.
