@@ -44,6 +44,7 @@ namespace AIPlaysAll{
 //  ("https://github.com/<owner>/<name>/tree/<branch>").
 struct ReleaseLocation{
     QString api_url;        //  The list of releases, for the request.
+    QString latest_url;     //  Only the latest release that is not a pre-release: the newest beta.
     QString page_url;       //  The page of the releases, for the user.
     QString tag_page_url;   //  The start of the page of one release: the tag follows.
     QString download_url;   //  The start of a file of a release: "<tag>/<file>" follows.
@@ -140,6 +141,10 @@ bool release_has_package(const QJsonObject& release);
 //  False, with a reason, when the answer is not a list of releases.
 bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel);
 
+//  The answer of the list with one release more: the answer of latest_url.
+//  The list as it was when that is not a release.
+QByteArray with_release(const QByteArray& list, const QByteArray& release);
+
 //  What is new in the builds of the answer after "after" and up to "up_to"
 //  (version_number()s; 0: no bound), the newest first, at most
 //  MAX_RELEASE_NOTES. Drafts do not count; pre-releases do, since a beta has
@@ -219,8 +224,13 @@ public:
     void set_channel(UpdateChannel channel){ m_channel = channel; }
 
     //  Sends the request. "done" is called once, from the event loop, never
-    //  from inside start(). Does nothing when a check is running.
+    //  from inside start(). Does nothing when a check is running. Without a
+    //  beta in the list, a check of the betas asks for the latest one too.
     void start(std::function<void(const UpdateResult& result)> done);
+
+private:
+    //  A plain GET of GitHub's API.
+    static Assistant::HttpRequest request_for(const QString& url);
 
 private:
     Assistant::HttpTransport& m_transport;
