@@ -1795,14 +1795,22 @@ private:
             }
             if (do_h264 || do_jpeg){
                 const auto start = std::chrono::steady_clock::now();
-                const ImageRGB32 converted = converter.convert(frame);
-                frame = QVideoFrame();
-                QImage image = converted ? to_QImage_ref(converted) : QImage();
-                if (image.isNull()){
+                if (frame.size().isEmpty()){
                     do_h264 = do_jpeg = false;
                 }
+                //  RGB only when something asks for it: a picture of the card
+                //  can go to the encoder as it is.
+                ImageRGB32 converted;
+                QImage image;
+                const auto make_image = [&]{
+                    if (image.isNull()){
+                        converted = converter.convert(frame);
+                        image = converted ? to_QImage_ref(converted) : QImage();
+                    }
+                    return !image.isNull();
+                };
                 if (do_h264){
-                    const int height = std::max(2, (int)((int64_t)H264_WIDTH * image.height() / std::max(1, image.width())));
+                    const int height = std::max(2, (int)((int64_t)H264_WIDTH * frame.height() / std::max(1, frame.width())));
                     if (!encoder.is_open() || encoder.height() != (height & ~1)){
                         QString error;
                         if (!encoder.open(H264_WIDTH, height, 60, H264_KBPS, error)){
@@ -1817,12 +1825,16 @@ private:
                         }
                     }
                 }
-                if (do_h264){
+                const bool taken = do_h264 && encoder.take(frame);
+                if (do_h264 && (taken || make_image())){
                     const bool key = number == 0 || sink.take_key();
                     QByteArray picture;
                     bool is_key = false;
                     QString error;
-                    if (!encoder.encode(image, key, picture, is_key, error)){
+                    const bool made = taken
+                        ? encoder.encode_taken(key, picture, is_key, error)
+                        : encoder.encode(image, key, picture, is_key, error);
+                    if (!made){
                         log("H.264 for the players stopped (" + error.toStdString() + "): JPEG instead.", COLOR_ORANGE);
                         encoder_failed = true;
                         sink.refuse_h264();
@@ -1835,7 +1847,7 @@ private:
                         set_how("H.264 (" + encoder.name() + ")");
                     }
                 }
-                if (do_jpeg){
+                if (do_jpeg && make_image()){
                     if (image.width() > JPEG_WIDTH){
                         image = shrink_to_width(image, JPEG_WIDTH);
                     }
@@ -3810,6 +3822,54 @@ int run_remote_play_self_check(QString& log_text){
         clear_target();
         check(!friend_pressed && swap_pressed && reached.load() == 1,
             "player 2 swap: meanwhile only the swap presses on player 2's board");
+    }
+    //  The pictures for the players: those of the card go out one by one, the
+    //  first as a key frame (as JPEG on a computer without an H.264 encoder).
+    {
+        std::atomic<int> mode{2};
+        std::mutex sent_lock;
+        int pictures = 0;
+        bool key_first = false;
+        bool jpeg = false;
+        VideoSender::Sink sink;
+        sink.mode = [&]{ return mode.load(); };
+        sink.h264_room = []{ return true; };
+        sink.take_key = []{ return false; };
+        sink.refuse_h264 = [&]{ mode.store(1); };
+        sink.send_h264 = [&](const std::vector<QByteArray>& messages, bool key){
+            std::lock_guard<std::mutex> lg(sent_lock);
+            key_first = pictures == 0 ? key && !messages.empty() : key_first;
+            pictures++;
+            return true;
+        };
+        sink.send_jpeg = [&](const QByteArray& picture){
+            std::lock_guard<std::mutex> lg(sent_lock);
+            jpeg = picture.startsWith("\xff\xd8");
+            pictures++;
+            return true;
+        };
+        QVideoFrameFormat format(QSize(1920, 1080), QVideoFrameFormat::Format_NV12);
+        format.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
+        QVideoFrame frame(format);
+        const bool made = frame.map(QVideoFrame::WriteOnly);
+        if (made){
+            memset(frame.bits(0), 90, (size_t)frame.bytesPerLine(0) * 1080);
+            memset(frame.bits(1), 128, (size_t)frame.bytesPerLine(1) * 540);
+            frame.unmap();
+        }
+        VideoSender sender;
+        sender.start(sink);
+        const auto enough = [&]{
+            std::lock_guard<std::mutex> lg(sent_lock);
+            return pictures >= 5;
+        };
+        for (int c = 0; made && c < 1000 && !enough(); c++){
+            sender.offer(frame);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        const std::string how = sender.how();
+        sender.stop();
+        check(pictures >= 5 && (key_first || jpeg), "player 2: the pictures of the card are sent, the first as a key frame (" + QString::fromStdString(how) + ")");
     }
     //  (By hand: AIPLAYSALL_SWAP_TEST=1 runs the whole swap on a board that
     //  only writes down what it gets, without a picture: about 25 s.)
