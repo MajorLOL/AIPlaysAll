@@ -822,7 +822,8 @@ void add_tests_SummaryReader(UnitTestDatabase& database){
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/scorbunny_Regular_none_1792424952390.png", "zazuba2", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/seismitoad_Regular_none_1792424952847.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sharpedo_Regular_none_1792424953289.png", "kev1n", Language::English);
-    database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shellos_Regular_none_1792424953738.png", "2de", Language::English);
+    //  AIPlaysAll: left out. The name is Japanese, and "2de" was what the English model made of it by chance.
+    //database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shellos_Regular_none_1792424953738.png", "2de", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shiinotic_Regular_none_1792424954189.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sizzlipede_Regular_none_1792424954668.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sizzlipede_Regular_none_1792424955123.png", "kev1n", Language::English);
