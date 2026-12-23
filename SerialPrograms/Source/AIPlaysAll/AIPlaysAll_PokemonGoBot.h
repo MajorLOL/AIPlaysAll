@@ -60,6 +60,7 @@
 #include "AIPlaysAll_PokemonGoGifts.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
 #include "AIPlaysAll_PokemonGoLock.h"
+#include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
@@ -283,7 +284,7 @@ public:
     QString claim_quests() override;
     bool eggs_due() override;
     QString incubate_eggs() override;
-    QString rocket_battle() override{ return Rocket::rocket_battle(*this); }
+    QString rocket_battle() override;
     double do_map(const cv::Mat& img) override;
     double do_pokestop(const cv::Mat& img) override;
     double do_encounter(const cv::Mat& img) override;
@@ -354,6 +355,45 @@ public:
     std::vector<std::pair<QString, int>> shiny_check();
 
 private:
+    //  How the parts of the bot go, for "What failed" (AIPlaysAll_PartCounts.h, AIPlaysAll_PokemonGoParts.h).  on_line(): every line of the log;
+    //  lines_since(): those after the `count` that lines_told() said before.  counted(): a go at `part`: `run` does it, `judge` says how it went
+    //  from what that returned and the lines (nothing: no go).  An error is a failure, and goes on.
+    void on_line(const QString& text);
+    uint64_t lines_told();
+    QStringList lines_since(uint64_t count);
+    //  Each app is an account of its own, and its parts can fail on their own.  (Those that fail now and then by themselves are counted together.)
+    std::string part_name(const char* part, PartCounts::Kind kind){
+        return std::string(part) + (kind == PartCounts::Kind::NORMAL && package().endsWith(".ares") ? " (second app)" : "");
+    }
+    template <typename Run, typename Judge>
+    auto counted(const char* part, PartCounts::Kind kind, Run run, Judge judge) -> decltype(run()){
+        const uint64_t before = lines_told();
+        PartCounts::Go go(part_name(part, kind), kind);
+        try{
+            auto out = run();
+            const std::optional<Parts::Result> result = stop() ? std::nullopt : std::optional<Parts::Result>(judge(out, lines_since(before)));
+            if (result.has_value()){
+                switch (result->outcome){
+                case PartCounts::Outcome::WORKED:
+                    go.worked();
+                    break;
+                case PartCounts::Outcome::FAILED:
+                    go.failed(result->why);
+                    break;
+                case PartCounts::Outcome::NOTHING:
+                    go.nothing();
+                    break;
+                }
+            }
+            return out;
+        }catch (const Flow::Interrupted&){                  //  (the person stopped the program: not a go)
+            throw;
+        }catch (const std::exception& e){
+            go.failed(e.what());
+            throw;
+        }
+    }
+
     //  The files of the bot (the memory of the day of the gifts, the file of the daily run): in the folder, or in the memory of the program.
     std::optional<QByteArray> read_file(const QString& file);
     bool write_file(const QString& file, const QByteArray& data);
@@ -407,6 +447,14 @@ private:
     int m_stops = 0;
     int m_caught = 0;
     int m_fled = 0;
+    std::mutex m_lines_lock;                            //  (the throw logs from a thread of its own)
+    QStringList m_lines;                                //  the last lines of the log, and how many there were in all
+    uint64_t m_lines_count = 0;
+    Parts::LineWatch m_line_watch;
+    int m_rocket_fights = 0;                            //  the fights that were on the screen in this go at Team GO Rocket
+    double m_encounter_s = 0;                           //  the time on the catch screen of this Pokémon, without the look at it that goes on:
+    std::optional<double> m_encounter_from;             //  since when that goes on
+    bool m_ran_away = false;                            //  the bot itself left it, after its last ball
     ShinyReport m_shiny_report;
     std::function<void(const QString&)> m_on_count;
     int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)

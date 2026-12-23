@@ -253,6 +253,8 @@ public:
     //  Say who tells the log that the size of the screenshots changed: with `on` the screenshot() leaves that to the one who watches (the bot's check of the
     //  layout does: it judges the new shape at the same time), and without it says so itself.
     void watch_size(bool on){ m_watch_size = on; }
+    //  Told of every line after it went to the log (the bot counts how its parts go by them: AIPlaysAll_PokemonGoParts.h).
+    void set_on_line(std::function<void(const QString&)> on_line){ m_on_line = std::move(on_line); }
     //  The size of the real screen the agent told (0: not known).
     int screen_width() const{ return m_width; }
     int screen_height() const{ return m_height; }
@@ -283,6 +285,7 @@ private:
     QString m_token;
     Options m_options;
     std::function<void(const QString&)> m_log;
+    std::function<void(const QString&)> m_on_line;
     std::function<bool()> m_stop;
     MobileAgent m_agent;
     Text::Reader m_reader;

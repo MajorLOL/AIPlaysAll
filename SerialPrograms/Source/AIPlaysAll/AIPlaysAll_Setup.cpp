@@ -7758,11 +7758,33 @@ private:
         }
         return &m_programs[(size_t)m_view[(size_t)m_selected]];
     }
+    //  A part of the program that keeps failing (AIPlaysAll_PartCounts.h):
+    //  that goes before the resets. Looked up once a second.
+    QString failing_text(){
+        const int64_t now = QDateTime::currentMSecsSinceEpoch();
+        if (now - m_failing_when < 1000 && now >= m_failing_when){
+            return m_failing;
+        }
+        m_failing_when = now;
+        std::string program;
+        const PartCounts::Part part = PartCounts::failing_now(program);
+        const bool running = PartCounts::run_parts().running;
+        m_failing.clear();
+        const HomeProgram* picked = selected_program();
+        if (!part.name.empty() && (running || (picked != nullptr && QString::fromStdString(program).endsWith(": " + picked->name)))){
+            m_failing = tr_ui("Keeps failing: %1 (%2x)").arg(QString::fromStdString(part.name)).arg((qulonglong)part.row);
+        }
+        return m_failing;
+    }
     //  The resets back to the save and the option "Retries" of the program
     //  (AIPlaysAll_StoryProgress.h), for the right of "Copy for Claude":
     //  while it runs, and after it ended while it is still the program
     //  picked. Empty for a program without them (Pokemon GO, Turbo A).
-    QString resets_text() const{
+    QString resets_text(){
+        const QString failing = failing_text();
+        if (!failing.isEmpty()){
+            return failing;
+        }
         const RunResets resets = run_resets();
         if (!resets.known){
             return QString();
@@ -8622,6 +8644,16 @@ private:
             out << "Resets back to the last save: " + QString::number((qulonglong)resets.resets) +
                 (resets.retries >= 0 ? ", retries set: " + QString::number(resets.retries) : QString()) +
                 " (" + QString::fromStdString(resets.program) + (resets.running ? ", running now)" : ", its last run)");
+        }
+        //  Which parts of the run that goes on (or the last one) failed.
+        const PartCounts::RunParts parts = PartCounts::run_parts();
+        if (!parts.parts.empty()){
+            out << "";
+            out << "## What failed";
+            out << QString::fromStdString(parts.program) + (parts.running ? " (running now)" : " (its last run)");
+            for (const std::string& line : PartCounts::block(parts.parts)){
+                out << QString::fromStdString(line);
+            }
         }
         out << "";
         out << "## What was chosen";
@@ -10535,7 +10567,7 @@ private:
                     font = ui_font(size, 500);
                 }
                 draw_text_cy(painter, QFontMetricsF(font).elidedText(text, Qt::ElideRight, end - bx),
-                    end, by + 26, font, white(0.62 * a), Qt::AlignRight);
+                    end, by + 26, font, m_failing.isEmpty() ? white(0.62 * a) : with_alpha(ORANGE, 0.95 * a), Qt::AlignRight);
             }
         }
         if (m_toast_left > 0){
@@ -10987,6 +11019,8 @@ private:
     std::vector<Item> m_items;
     double m_content = 0;
     int m_selected = -1;                    //  index in m_view
+    QString m_failing;                      //  failing_text(), and when it was looked up
+    int64_t m_failing_when = 0;
     QString m_last_runs;                    //  the last program picked that runs (keys_program())
     QString m_query;
     Smooth m_scroll;

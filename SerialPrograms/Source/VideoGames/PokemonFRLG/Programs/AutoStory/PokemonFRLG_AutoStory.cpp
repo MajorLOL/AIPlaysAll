@@ -52,6 +52,7 @@
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "PokemonFRLG_AutoStoryParts.h"
 #include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
@@ -1179,6 +1180,16 @@ void AutoStory::run_segment(
     //  No trip to a place of the collection is under way yet: a trip starts
     //  at its check (a retry after a reset comes by that check again).
     rt.trip_place.clear();
+    //  For "What failed" (AIPlaysAll_PartCounts.h): a trip that ended well,
+    //  unless what it was for was skipped on the way (no parents for the Day
+    //  Care, nothing out of the box), or only its way back was left.
+    bool trip_skipped = false;
+    const auto note_trip = [&]{
+        if (!rt.round_given_up){
+            using AIPlaysAll::PartCounts::Outcome;
+            AIPlaysAll::PartCounts::note(story_part_place(rt.trip_place), trip_skipped ? Outcome::NOTHING : Outcome::WORKED);
+        }
+    };
 
     //  A round of the Elite Four for experience: the Pokemon that rides along
     //  (the EXP. SHARE on it) is not valued, and the League's battles must
@@ -1306,6 +1317,7 @@ void AutoStory::run_segment(
         //  the place's failures in a row are over.
         if (!rt.trip_place.empty() && i > rt.trip_last){
             rt.places.went_well(rt.trip_place);
+            note_trip();
             rt.trip_place.clear();
         }
 
@@ -1566,6 +1578,7 @@ void AutoStory::run_segment(
                 //  battle: the team fainting ends the step from inside it.)
                 const bool can_wait = step.p2 > 0 && (step.p2 & 4) != 0;
                 rt.legendary_can_wait = can_wait ? label : std::string();
+                rt.legendary_try = label;
                 StoryBattleResult result = story_battle(rt, StoryBattleKind::CATCH, label);
                 if (result != StoryBattleResult::CAUGHT){
                     rt.legendary_missed = true;
@@ -1620,6 +1633,10 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                AIPlaysAll::PartCounts::note(
+                    story_part_catch(label), AIPlaysAll::PartCounts::Outcome::WORKED, std::string(), 0,
+                    AIPlaysAll::PartCounts::Kind::LUCK
+                );
                 //  A highlight on Twitch: a clip of the catch with its title
                 //  (AIPlaysAll_TwitchChannel.h). The throws and the shakes
                 //  take a while: 45 seconds.
@@ -2158,6 +2175,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (!story_box_out(rt, label, step.text, story_trade_after(script, segment, i))){
                 if (rt.out_made_before){
                     rt.out_made_before = false;
@@ -2170,6 +2188,7 @@ void AutoStory::run_segment(
                     env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 }
                 i += skip;
+                trip_skipped = true;
             }
             break;
         }
@@ -2245,6 +2264,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (step.p1 > 0 && rt.boxes.count(baby) >= (int)step.p1){
                 //  (Build 64) A TYROGUE that is in a box is trained first (by the
                 //  segments after this one): no second one is bred for it.
@@ -2255,9 +2275,11 @@ void AutoStory::run_segment(
                     COLOR_BLUE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (!story_daycare_out(rt, label, baby, hatch_steps)){
                 env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 i += skip;
+                trip_skipped = true;
             }
             //  The file of the boxes waits for the end of the trip: nothing is
             //  saved before that, so after a stop on the way the game still has
@@ -2391,6 +2413,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else{
                 const LevelMode mode = step.p1 == 2 ? LevelMode::EXP :
                     step.p1 == 1 ? LevelMode::FRIENDSHIP : LevelMode::LEVEL;
@@ -2403,6 +2426,7 @@ void AutoStory::run_segment(
                 })){
                     env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                     i += skip;
+                    trip_skipped = true;
                 }else if (mode == LevelMode::EXP){
                     //  The EXP. SHARE on the one that rides along: a holder
                     //  that is not sent out gets half of what each battle
@@ -2760,6 +2784,7 @@ void AutoStory::run_segment(
     //  (A trip that ends with the segment.)
     if (!rt.trip_place.empty()){
         rt.places.went_well(rt.trip_place);
+        note_trip();
         rt.trip_place.clear();
     }
 }
@@ -2768,6 +2793,7 @@ void AutoStory::run_segment(
 
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
+    AIPlaysAll::PartCounts::tells_its_parts();
     DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_CURRENT);
 
     //  Which build runs (the number of the Windows build, see Globals.cpp).
@@ -3292,6 +3318,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     bool saved_since_start = false;
     rt.on_saved = [&](const std::string& segment_id, size_t step){
         saved_since_start = true;
+        rt.part_from = current_time();
         last_save_where = segment_id + ", step " + std::to_string(step);
         {
             //  For the overlay on the stream: the part by its title.
@@ -4292,11 +4319,27 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             rt.trip_wins = 0;
             rt.trip_wins_at_save = 0;
         }
+        const WallClock segment_start = current_time();
+        rt.part_from = segment_start;
         try{
             {
                 AutoStoryTimes::Timer timer(segment_times, segment.id, segment.title, segment.chapter);
                 run_segment(env, rt, script, segment, current_step);
                 timer.done();
+            }
+            {
+                //  (Not one that was passed over: everything in it was done.
+                //  Nor the way back of a round that was given up.)
+                using AIPlaysAll::PartCounts::Outcome;
+                const int64_t took = std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - segment_start).count();
+                const bool no_money = current_segment == money_segment && rt.trip_wins < 3;     //  (see below)
+                if (took >= 1000 && !rt.round_given_up){
+                    AIPlaysAll::PartCounts::note(
+                        segment.title, no_money ? Outcome::FAILED : Outcome::WORKED,
+                        no_money ? "the money trip brought " + std::to_string(rt.trip_wins) + " battles won" : std::string(), took
+                    );
+                }
+                rt.round_given_up = false;
             }
             stats.segments++;
             env.update_stats();
@@ -4529,6 +4572,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  rod) was under way: the failure counts for that place, and
             //  after two in a row the place is left out for the run.
             bool place_left_now = false;
+            //  For "What failed" (AIPlaysAll_PartCounts.h): one part, and what
+            //  was done since the last save is lost.
+            AIPlaysAll::PartCounts::note(
+                rt.legendary_missed ? story_part_catch(rt.legendary_try) :
+                    !rt.trip_place.empty() ? story_part_place(rt.trip_place) : std::string(segment.title),
+                AIPlaysAll::PartCounts::Outcome::FAILED, e.message(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - rt.part_from).count(),
+                rt.legendary_missed ? AIPlaysAll::PartCounts::Kind::LUCK : AIPlaysAll::PartCounts::Kind::NORMAL
+            );
             if (!rt.trip_place.empty() && rt.legendary_missed){
                 //  (A legendary Pokemon that was not caught: its tries are
                 //  counted below, not as failures of the place.)
@@ -4816,6 +4868,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                                 env.log("Could not write " + round_file + ".", COLOR_ORANGE);
                             }
                             current_step = give_up;
+                            rt.round_given_up = true;
                             resume_segment = current_segment;
                             resume_step = give_up;
                             failures = 0;

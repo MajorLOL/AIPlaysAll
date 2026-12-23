@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: lo que falla una y otra vez (panel Runs, Discord), en este idioma.",
+ "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.": "<b>Una parte de un programa falla una y otra vez (mientras el resto sigue):</b><br>Un Pokémon que no encuentra, un combate que no puede empezar: tantas veces seguidas como abajo, contando todas las partidas, y otra vez al doble; y un mensaje cuando vuelve a funcionar. Dice lo que costó y por qué, y avisa con un ping. Etiquetas: Programs, Stuck, Notifs.",
+ "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.": "<b>Una parte falla una y otra vez tras (veces seguidas):</b><br>0: nunca se avisa, tampoco en el registro. Lo que falla a menudo por sí solo (una Ball, un Pokémon raro) se avisa tras cuatro veces más, si eso costó 10 minutos.",
+ "What failed": "Qué falló",
+ "%1 of %2": "%1 de %2",
+ "Of all these runs": "De todas estas partidas",
+ "What failed in the run that ended at %1": "Qué falló en la partida que terminó a las %1",
+ "Nothing failed here. (Runs of an older build did not count their parts.)": "Aquí no falló nada. (Las partidas de una build anterior aún no contaban sus partes.)",
+ "The most time lost first. Pick a run above to see only that one. In a row: the failures since it last worked, over all runs; the Discord panel says after how many you get a message.": "Primero lo que más tiempo hizo perder. Elige una partida arriba para ver solo esa. Seguidas: los fallos desde la última vez que funcionó, contando todas las partidas; el panel de Discord dice tras cuántos recibes un mensaje.",
+ "Keeps failing: %1 (%2x)": "Falla una y otra vez: %1 (%2x)",
+ "Part": "Parte",
+ "Failed": "Falló",
+ "In a row": "Seguidas",
+ "Time lost": "Tiempo perdido",
+ "Why": "Por qué"
+}

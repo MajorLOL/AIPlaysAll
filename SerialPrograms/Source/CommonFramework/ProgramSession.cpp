@@ -30,6 +30,7 @@
 #include "CommonFramework/ResourceDownload/ProgramMissingResourceTracker.h"
 #include "CommonFramework/ResourceDownload/GlobalResourceDownloadManager.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TextFinder.h"
 
@@ -394,6 +395,8 @@ void ProgramSession::run_program(){
         //  AIPlaysAll: for the card of the stream while no program plays
         //  (AIPlaysAll_StoryProgress.h, program_run()).
         AIPlaysAll::program_run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
+        //  AIPlaysAll: which parts of it fail (AIPlaysAll_PartCounts.h).
+        AIPlaysAll::PartCounts::run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
         std::string program_end_reason;
         //  AIPlaysAll: a failure in the game (not the setup, the connection
@@ -511,6 +514,15 @@ void ProgramSession::run_program(){
                 stats = m_current_stats->to_str(StatsTracker::DISPLAY_ON_SCREEN);
             }
         }
+        //  AIPlaysAll: the block "What failed in this run" in the log (before
+        //  the message and the list of the runs, which have it too).
+        AIPlaysAll::PartCounts::run_ended(
+            program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::PartCounts::End::FINISHED
+                : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::PartCounts::End::STOPPED
+                : AIPlaysAll::PartCounts::End::FAILED,
+            program_end_reason,
+            std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - run_started).count(), stats
+        );
         //  AIPlaysAll: start it again by itself? (Before the message, which
         //  says it.)
         const AIPlaysAll::RestartDecision restart = AIPlaysAll::note_program_end(

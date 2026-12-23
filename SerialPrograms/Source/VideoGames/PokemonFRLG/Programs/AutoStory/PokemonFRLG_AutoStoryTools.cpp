@@ -1356,7 +1356,15 @@ bool story_detour_point(StoryRuntime& rt, const std::string& where, const std::s
     if (!rt.chat_detour_waiting()){
         return false;
     }
-    return rt.chat_detour_here(where, place);
+    const WallClock start = current_time();
+    if (!rt.chat_detour_here(where, place)){
+        return false;
+    }
+    //  (For "What failed": the part that is under way did not lose this time.)
+    const std::chrono::milliseconds took = std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start);
+    rt.part_from += took;
+    rt.detour_time += took;
+    return true;
 }
 
 bool story_back_to_spot(

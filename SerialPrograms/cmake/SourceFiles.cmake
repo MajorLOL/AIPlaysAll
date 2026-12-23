@@ -1719,6 +1719,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.h
+    Source/AIPlaysAll/AIPlaysAll_PartCounts.cpp
+    Source/AIPlaysAll/AIPlaysAll_PartCounts.h
     Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
     Source/AIPlaysAll/AIPlaysAll_RunHealth.h
     Source/AIPlaysAll/AIPlaysAll_RunStats.cpp
@@ -1844,6 +1846,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoMinigame.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPy.h
@@ -2474,6 +2478,7 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNewGame.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h
