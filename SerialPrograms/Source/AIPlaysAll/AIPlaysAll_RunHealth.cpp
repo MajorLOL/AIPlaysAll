@@ -36,14 +36,12 @@
 
 #if defined(_WIN32)
 #include <Windows.h>
-#include <TlHelp32.h>
 #else
 #include <sys/resource.h>
 #include <sys/time.h>
 #endif
 #if defined(__linux__)
 #include <filesystem>
-#include <fstream>
 #endif
 
 namespace PokemonAutomation{
@@ -763,41 +761,6 @@ double process_cpu_seconds(){
 #endif
 }
 
-int64_t thread_count(){
-#if defined(_WIN32)
-    //  A list of all threads of the PC (a few thousand): about a millisecond.
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    if (snapshot == INVALID_HANDLE_VALUE){
-        return -1;
-    }
-    const DWORD self = GetCurrentProcessId();
-    int64_t count = 0;
-    THREADENTRY32 entry;
-    entry.dwSize = (DWORD)sizeof(entry);
-    if (Thread32First(snapshot, &entry)){
-        do{
-            if (entry.th32OwnerProcessID == self){
-                count++;
-            }
-            entry.dwSize = (DWORD)sizeof(entry);
-        }while (Thread32Next(snapshot, &entry));
-    }
-    CloseHandle(snapshot);
-    return count;
-#elif defined(__linux__)
-    std::ifstream status("/proc/self/status");
-    std::string line;
-    while (std::getline(status, line)){
-        if (line.rfind("Threads:", 0) == 0){
-            return std::atoll(line.c_str() + 8);
-        }
-    }
-    return -1;
-#else
-    return -1;
-#endif
-}
-
 void handle_counts(int64_t& handles, int64_t& gdi){
     handles = -1;
     gdi = -1;
@@ -834,7 +797,6 @@ void run_watch(){
     const size_t cores = std::max<size_t>(1, SystemCpuTime::vcores());
     uint64_t last_card = w.card_frames.load();
     uint64_t last_phone = w.phone_frames.load();
-    int64_t threads = -1;
     size_t sample_number = 0;
 
     //  The last reaction test of AI Plays, from an earlier session (a test
@@ -887,12 +849,7 @@ void run_watch(){
         }
         last_system = system;
 
-        //  The threads once a minute (the list of the PC's threads is the
-        //  only call here that is not next to free).
-        if (sample_number % 6 == 0){
-            threads = thread_count();
-        }
-        sample.threads = threads;
+        sample.threads = usage_thread_count();
         handle_counts(sample.handles, sample.gdi);
         sample.disk_free = disk_free();
 

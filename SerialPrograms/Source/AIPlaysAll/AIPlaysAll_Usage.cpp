@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -116,6 +117,74 @@ GetDescription get_description(){
 double filetime_seconds(const FILETIME& time){
     return (double)(((uint64_t)time.dwHighDateTime << 32) | time.dwLowDateTime) / 1e7;
 }
+
+//  NtGetNextThread: from one thread of a process to the next (Windows Vista and
+//  newer; not in Windows' headers).
+using NextThread = LONG (WINAPI*)(HANDLE process, HANDLE thread, ACCESS_MASK access, ULONG attributes, ULONG flags, HANDLE* next);
+NextThread next_thread(){
+    static NextThread function = (NextThread)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtGetNextThread");
+    return function;
+}
+
+using LookAtThread = std::function<void(HANDLE thread, DWORD id)>;
+
+//  Every thread of this program that runs. False: this way does not work here.
+bool each_thread_by_next(const LookAtThread& look){
+    const NextThread next = next_thread();
+    if (next == nullptr){
+        return false;
+    }
+    bool any = false;
+    HANDLE thread = nullptr;
+    for (;;){
+        HANDLE after = nullptr;
+        const LONG status = next(GetCurrentProcess(), thread, THREAD_QUERY_LIMITED_INFORMATION, 0, 0, &after);
+        if (thread != nullptr){
+            CloseHandle(thread);
+        }
+        if (status < 0 || after == nullptr){
+            return any;
+        }
+        thread = after;
+        //  (One that has ended stays in the list as long as somebody holds it.)
+        DWORD code = 0;
+        if (GetExitCodeThread(thread, &code) && code != STILL_ACTIVE){
+            continue;
+        }
+        any = true;
+        look(thread, GetThreadId(thread));
+    }
+}
+//  The same from the list of all threads of the PC. That is a few thousand, each
+//  copied by a call of its own: 60 ms of processor time (i5-9500T), and every
+//  ten seconds that was more than all the rest of this meter.
+void each_thread_by_list(const LookAtThread& look){
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snapshot == INVALID_HANDLE_VALUE){
+        return;
+    }
+    const DWORD self = GetCurrentProcessId();
+    THREADENTRY32 entry;
+    entry.dwSize = (DWORD)sizeof(entry);
+    if (Thread32First(snapshot, &entry)){
+        do{
+            if (entry.th32OwnerProcessID == self){
+                HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
+                if (thread != nullptr){
+                    look(thread, entry.th32ThreadID);
+                    CloseHandle(thread);
+                }
+            }
+            entry.dwSize = (DWORD)sizeof(entry);
+        }while (Thread32Next(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+}
+void each_thread(const LookAtThread& look){
+    if (!each_thread_by_next(look)){
+        each_thread_by_list(look);
+    }
+}
 #endif
 
 //  Every thread of this program, with its processor time and its name.
@@ -127,42 +196,26 @@ std::vector<UsageThread> program_threads(){
         given = names();
     }
 #if defined(_WIN32)
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    if (snapshot == INVALID_HANDLE_VALUE){
-        return out;
-    }
-    const DWORD self = GetCurrentProcessId();
-    THREADENTRY32 entry;
-    entry.dwSize = (DWORD)sizeof(entry);
-    if (Thread32First(snapshot, &entry)){
-        do{
-            if (entry.th32OwnerProcessID == self){
-                HANDLE thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ThreadID);
-                if (thread != nullptr){
-                    FILETIME created, exited, kernel, user;
-                    if (GetThreadTimes(thread, &created, &exited, &kernel, &user)){
-                        UsageThread item;
-                        item.id = (uint64_t)entry.th32ThreadID;
-                        item.cpu = filetime_seconds(kernel) + filetime_seconds(user);
-                        auto iter = given.find(item.id);
-                        if (iter != given.end()){
-                            item.name = iter->second;
-                        }else if (GetDescription get = get_description()){
-                            PWSTR text = nullptr;
-                            if (SUCCEEDED(get(thread, &text)) && text != nullptr){
-                                item.name = QString::fromWCharArray(text).trimmed().toStdString();
-                                LocalFree(text);
-                            }
-                        }
-                        out.push_back(std::move(item));
-                    }
-                    CloseHandle(thread);
-                }
+    each_thread([&](HANDLE thread, DWORD id){
+        FILETIME created, exited, kernel, user;
+        if (!GetThreadTimes(thread, &created, &exited, &kernel, &user)){
+            return;
+        }
+        UsageThread item;
+        item.id = (uint64_t)id;
+        item.cpu = filetime_seconds(kernel) + filetime_seconds(user);
+        auto iter = given.find(item.id);
+        if (iter != given.end()){
+            item.name = iter->second;
+        }else if (GetDescription get = get_description()){
+            PWSTR text = nullptr;
+            if (SUCCEEDED(get(thread, &text)) && text != nullptr){
+                item.name = QString::fromWCharArray(text).trimmed().toStdString();
+                LocalFree(text);
             }
-            entry.dwSize = (DWORD)sizeof(entry);
-        }while (Thread32Next(snapshot, &entry));
-    }
-    CloseHandle(snapshot);
+        }
+        out.push_back(std::move(item));
+    });
 #elif defined(__linux__)
     const double ticks = (double)sysconf(_SC_CLK_TCK);
     std::error_code error;
@@ -314,6 +367,27 @@ double UsageProcess::seconds() const noexcept{
     }
 #endif
     return -1;
+}
+
+int64_t usage_thread_count(){
+#if defined(_WIN32)
+    int64_t count = 0;
+    each_thread([&](HANDLE, DWORD){
+        count++;
+    });
+    return count > 0 ? count : -1;
+#elif defined(__linux__)
+    std::ifstream status("/proc/self/status");
+    std::string line;
+    while (std::getline(status, line)){
+        if (line.rfind("Threads:", 0) == 0){
+            return std::atoll(line.c_str() + 8);
+        }
+    }
+    return -1;
+#else
+    return -1;
+#endif
 }
 
 bool window_on_screen(QWidget* widget){
@@ -1028,13 +1102,23 @@ int usage_tests(QStringList& report){
         //  which keeps its own name.
         bool read = false;
         bool named = false;
+        bool worked = false;
+        uint64_t id = 0;
         std::thread thread([&]{
             usage_name_thread("Usage test");
             const uint64_t self = current_thread_id();
-            const std::vector<UsageThread> threads = program_threads();
-            read = !threads.empty();
-            for (const UsageThread& item : threads){
-                named = named || (item.id == self && item.name == "Usage test");
+            id = self;
+            //  (Windows counts a thread's time in steps of 15.6 ms, and a busy
+            //  PC may not give it one right away.)
+            for (int c = 0; c < 40 && !worked; c++){
+                const auto start = std::chrono::steady_clock::now();
+                while (std::chrono::steady_clock::now() - start < std::chrono::milliseconds(50)){}
+                const std::vector<UsageThread> threads = program_threads();
+                read = threads.size() >= 2 && usage_thread_count() >= 2;
+                for (const UsageThread& item : threads){
+                    named = named || (item.id == self && item.name == "Usage test");
+                    worked = worked || (item.id == self && item.cpu > 0 && item.cpu < 10);
+                }
             }
             std::lock_guard<std::mutex> lg(names_lock());
             names().erase(self);
@@ -1042,6 +1126,27 @@ int usage_tests(QStringList& report){
         thread.join();
         check(read, "the threads of the program are read");
         check(named, "a thread that was named has its name");
+        check(worked, "and the time that it worked");
+        bool there = false;
+        for (const UsageThread& item : program_threads()){
+            there = there || item.id == id;
+        }
+        check(!there, "a thread that has ended is not one of them");
+    }
+#endif
+#if defined(_WIN32)
+    //  Both ways to go along the threads see the same ones. (Another thread may
+    //  start or end in between: then once more.)
+    {
+        std::set<DWORD> next;
+        std::set<DWORD> list;
+        for (int c = 0; c < 20 && (next.empty() || next != list); c++){
+            next.clear();
+            list.clear();
+            each_thread_by_next([&](HANDLE, DWORD id){ next.insert(id); });
+            each_thread_by_list([&](HANDLE, DWORD id){ list.insert(id); });
+        }
+        check(!next.empty() && next == list, QString::number(next.size()) + " threads one after the other, " + QString::number(list.size()) + " in Windows' list");
     }
 #endif
 
