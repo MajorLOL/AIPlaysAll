@@ -810,6 +810,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
 
+## A virtual controller on this computer, instead of a board (23 December 2026)
+
+- M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Harmless log lines as Info instead of warnings (12 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`

@@ -12,6 +12,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+#include "AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll_Forza.h"
 
 namespace PokemonAutomation{
@@ -83,8 +84,9 @@ std::unique_ptr<GameConsole::ConsoleProgramInstance> ForzaDrive_Descriptor::make
 
 ForzaDrive::ForzaDrive()
     : HOW_TO(
-        "<b>Before you start:</b> on the PC, Steam takes the wired board as a gamepad (the console \"Steam "
-        "Deck and PC\" in the setup); in Forza Horizon, RT is the throttle and the left stick steers. Start a "
+        "<b>Before you start:</b> on the PC, Steam takes the wired board as a gamepad; without a board there is "
+        "PC: Virtual Controller (the console \"Steam Deck and PC\" in the setup shows both). In Forza Horizon, RT is "
+        "the throttle and the left stick steers. Start a "
         "track that is made to be driven unattended (in EventLab, an \"AFK\" map: the car goes round with the "
         "throttle held), and start this program once the car drives. It holds RT and the left stick where you "
         "set it. When the race ends after a while and has to be started again, set how often, and how many "
@@ -142,13 +144,18 @@ void ForzaDrive::program(SingleSwitchProgramEnvironment& env, CancellableScope& 
         COLOR_BLUE
     );
 
-    ProControllerContext context(scope, env.console.controller<ProController>());
+    //  The virtual controller is an Xbox one: the buttons go by their places,
+    //  and its A is the lowest one.
+    ProController& controller = env.console.controller<ProController>();
+    const Button button_a = dynamic_cast<ProController_VirtualPad*>(&controller) != nullptr ? BUTTON_B : BUTTON_A;
+
+    ProControllerContext context(scope, controller);
     for (size_t part = 0; part < parts.size(); part++){
         if (part > 0){
             //  The race is over: let go, and A through the results to the start.
             pbf_controller_state(context, BUTTON_NONE, DPAD_NONE, center, center, Milliseconds(500));
             for (uint8_t press = 0; press < (uint8_t)RESTART_PRESSES; press++){
-                pbf_press_button(context, BUTTON_A, Milliseconds(100), Milliseconds((uint16_t)RESTART_MS));
+                pbf_press_button(context, button_a, Milliseconds(100), Milliseconds((uint16_t)RESTART_MS));
             }
             context.wait_for_all_requests();
             stats.restarts++;

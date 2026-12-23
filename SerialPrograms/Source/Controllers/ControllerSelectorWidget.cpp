@@ -92,6 +92,8 @@ ControllerSelectorWidget::ControllerSelectorWidget(
         if (MgbaLink::lab_opt_in()){
             m_interface_list.emplace_back(ControllerInterface::MgbaLink);
         }
+        //  AIPlaysAll: a controller of this computer without a board (experimental).
+        m_interface_list.emplace_back(ControllerInterface::VirtualPad);
     }
 
 
