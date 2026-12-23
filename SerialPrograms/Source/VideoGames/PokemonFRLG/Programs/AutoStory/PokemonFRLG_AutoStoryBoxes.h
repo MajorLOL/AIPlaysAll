@@ -410,6 +410,88 @@ inline bool census_from_text(const std::string& text, BoxCensus& census){
 }
 
 
+//  ---- What the POKeDEX table learns from the boxes ---------------------------
+
+//  What lies in the boxes and the POKeDEX table does not know of: the
+//  MAGIKARP of the salesman on Route 4 was never written down, and a NIDORAN M
+//  stood as a second NIDORAN F. The game had both, and the program went on
+//  looking for them (23 December 2026: 73 minutes in the Safari Zone for the
+//  NIDORAN M that lay in the first box).
+//
+//  The game's own number of species caught is the check on it: the boxes
+//  cannot have more species that are new to the table than the game counts
+//  above the table. When they do, a name was misread, the list is not of
+//  this save, or the table has a species that the game does not.
+struct BoxesForTable{
+    //  The species of which the boxes have more than the table, and how many
+    //  the boxes have.
+    std::map<std::string, int> more;
+    //  Those of them the table has none of.
+    int species = 0;
+    //  The game's number was read, and how many species it is above the
+    //  table's (below 0: the table has more).
+    bool counted = false;
+    int missing = 0;
+
+    bool fits() const{
+        return counted && species <= std::max(0, missing);
+    }
+    //  How many species the table would have above the game's number, with
+    //  what the boxes add to it.
+    int too_many() const{
+        return counted ? std::max(0, species - missing) : 0;
+    }
+};
+
+//  table: how many the table has of each species it knows (0 included).
+//  game_count: the species caught as the game counts them (-1: not read).
+//  A name that was not read, and a species the table does not know, are left
+//  out.
+inline BoxesForTable boxes_for_table(
+    const BoxCensus& census, const std::map<std::string, int>& table, int game_count
+){
+    BoxesForTable ret;
+    int registered = 0;
+    for (const auto& item : table){
+        registered += item.second > 0 ? 1 : 0;
+        const int in_boxes = item.first.empty() ? 0 : census.count(item.first);
+        if (in_boxes > item.second){
+            ret.more[item.first] = in_boxes;
+            ret.species += item.second > 0 ? 0 : 1;
+        }
+    }
+    if (game_count >= 0){
+        ret.counted = true;
+        ret.missing = game_count - registered;
+    }
+    return ret;
+}
+
+//  The legendary Pokemon that the table has and that lie in no box. One that
+//  got away can stand in the table as caught (HO-OH, 22 December 2026: from
+//  the 21st to the 23rd a battle that ended after a ball counted as a
+//  catch). The game then counts a species less than the table, and the
+//  Pokemon is in no box and not with the player. None when a name in the
+//  boxes was not read: it can be that of any of them.
+inline std::set<std::string> legendaries_in_no_box(
+    const BoxCensus& census, const std::map<std::string, int>& table
+){
+    std::set<std::string> ret;
+    if (census.unread() > 0){
+        return ret;
+    }
+    for (const char* slug : {
+        "articuno", "zapdos", "moltres", "mewtwo", "raikou", "entei", "suicune", "lugia", "ho-oh", "deoxys"
+    }){
+        auto iter = table.find(slug);
+        if (iter != table.end() && iter->second > 0 && census.count(slug) == 0){
+            ret.insert(slug);
+        }
+    }
+    return ret;
+}
+
+
 //  ---- Evolving, from the POKeDEX table --------------------------------------
 
 //  How a species comes by evolving, as the POKeDEX table says it
