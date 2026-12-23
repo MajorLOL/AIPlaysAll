@@ -814,6 +814,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 
+## An own JPEG encoder (23 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp`, `AIPlaysAll_FastJpeg.h`, `AIPlaysAll_FastJpeg_x64_AVX2.cpp`, `AIPlaysAll_FastJpeg_x64_AVX2.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp` (the JPEG of a frame)
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Device Aliases per installation (22 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)

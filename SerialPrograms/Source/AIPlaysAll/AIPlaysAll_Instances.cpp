@@ -43,6 +43,7 @@
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_OldSettings.h"
 
@@ -504,7 +505,7 @@ bool write_instance_report_to(
     if (!picture.isNull()){
         QSaveFile file(folder + "miniature.jpg");
         if (file.open(QIODevice::WriteOnly)){
-            picture.save(&file, "JPG", 80);
+            file.write(jpeg_of(picture, 80));
             fine = file.commit() && fine;
         }else{
             fine = false;

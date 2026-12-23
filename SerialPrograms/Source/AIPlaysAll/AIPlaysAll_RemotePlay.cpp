@@ -61,6 +61,7 @@
 #include "Controllers/Controller.h"
 #include "Controllers/ControllerSession.h"
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_Language.h"
@@ -1838,11 +1839,8 @@ private:
                     if (image.width() > JPEG_WIDTH){
                         image = shrink_to_width(image, JPEG_WIDTH);
                     }
-                    QByteArray jpeg;
-                    QBuffer buffer(&jpeg);
-                    if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", QUALITY)
-                        && sink.send_jpeg && sink.send_jpeg(jpeg)
-                    ){
+                    const QByteArray jpeg = jpeg_of(image, QUALITY);
+                    if (!jpeg.isEmpty() && sink.send_jpeg && sink.send_jpeg(jpeg)){
                         m_sent++;
                         if (!do_h264){
                             set_how("JPEG");

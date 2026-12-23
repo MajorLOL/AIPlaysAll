@@ -26,6 +26,7 @@
 #include "CommonFramework/Recording/StreamHistoryOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "StreamHistoryTracker_SaveFrames.h"
+#include "AIPlaysAll/AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll/AIPlaysAll_Usage.h"
 
 //#include <iostream>
@@ -92,16 +93,13 @@ std::vector<uchar> compress_video_frame(VideoFrameConverter& converter, const QV
     const int target_height = std::max(1, height * target_width / width);
 
     // 2. The picture's own memory as an OpenCV matrix (no copy): ARGB32 is
-    // B, G, R, A in memory. Scaled and made BGR (what imencode expects) by
-    // OpenCV: the conversions to RGB888 and the smooth scaling of QImage
-    // took more time than the rest together, and at 1080p and 120 fps the
-    // worker could not keep up (build 0.2.0.137: "worker thread lagging"
-    // several times a second, with the CPU also busy with OCR).
+    // B, G, R, A in memory. Scaled by OpenCV: the smooth scaling of QImage
+    // and the conversions to RGB888 took more time than the rest together,
+    // and at 1080p and 120 fps the worker could not keep up (build 0.2.0.137:
+    // "worker thread lagging" several times a second, with the CPU also busy
+    // with OCR).
     cv::Mat bgra(height, width, CV_8UC4, const_cast<uint32_t*>(converted.data()), converted.bytes_per_row());
-    cv::Mat bgr;
-    if (target_width == width){
-        cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
-    }else{
+    if (target_width != width){
         cv::Mat scaled;
         //  AIPlaysAll: INTER_AREA only for a large step down (4K to 720p).
         //  From 1080p to 720p (1.5 times) it looks the same as INTER_LINEAR
@@ -111,11 +109,23 @@ std::vector<uchar> compress_video_frame(VideoFrameConverter& converter, const QV
             bgra, scaled, cv::Size(target_width, target_height), 0, 0,
             target_width * 2 <= width ? cv::INTER_AREA : cv::INTER_LINEAR
         );
-        cv::cvtColor(scaled, bgr, cv::COLOR_BGRA2BGR);
+        bgra = scaled;
     }
 
-    // 3. Compress using imencode
+    // 3. Compress. AIPlaysAll: with our own code (AVX2): the OpenCV for
+    // Windows is made without the fast part of its JPEG library, and took
+    // 13 ms for a picture of 720p.
     std::vector<uchar> compressed_buffer;
+    if (AIPlaysAll::fast_jpeg(
+        bgra.ptr<uint32_t>(), bgra.step, bgra.cols, bgra.rows,
+        (int)settings.JPEG_QUALITY, compressed_buffer
+    )){
+        return compressed_buffer;
+    }
+
+    // Or with imencode, which expects BGR.
+    cv::Mat bgr;
+    cv::cvtColor(bgra, bgr, cv::COLOR_BGRA2BGR);
     std::vector<int> params = {cv::IMWRITE_JPEG_QUALITY, settings.JPEG_QUALITY}; // 0-100
     cv::imencode(".jpg", bgr, compressed_buffer, params);
 
