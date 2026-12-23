@@ -232,9 +232,8 @@ private:
         if (m_video == nullptr){
             return;
         }
-        QImage ignored;
-        quint64 serial = 0;
-        if (m_video->latest(ignored, &serial)){
+        const quint64 serial = m_video->newest();
+        if (serial != 0){
             m_after = serial;
         }
     }

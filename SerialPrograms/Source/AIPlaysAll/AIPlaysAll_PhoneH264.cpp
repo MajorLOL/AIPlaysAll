@@ -6,9 +6,12 @@
  */
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
+#include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_PhoneH264.h"
 
 namespace PokemonAutomation{
@@ -30,6 +33,155 @@ uint64_t read64(const char* p){
     return (uint64_t(read32(p)) << 32) | uint64_t(read32(p + 4));
 }
 
+
+//  FFmpeg's scalers: one is made for a size in and a size out, and for one
+//  thread at a time. A few are kept for the next picture.
+class Scalers{
+public:
+    struct Sizes{
+        int w = 0;
+        int h = 0;
+        int format = 0;
+        int out_w = 0;
+        int out_h = 0;
+        bool operator==(const Sizes&) const = default;
+    };
+
+    //  Null: FFmpeg cannot scale that.
+    SwsContext* take(const Sizes& sizes){
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            for (size_t c = 0; c < m_kept.size(); c++){
+                if (m_kept[c].sizes == sizes){
+                    SwsContext* context = m_kept[c].context;
+                    m_kept.erase(m_kept.begin() + (ptrdiff_t)c);
+                    return context;
+                }
+            }
+        }
+        return ffmpeg_library().sws_getCachedContext(
+            nullptr, sizes.w, sizes.h, (AVPixelFormat)sizes.format,
+            sizes.out_w, sizes.out_h, AV_PIX_FMT_BGRA, SWS_BICUBIC, nullptr, nullptr, nullptr
+        );
+    }
+    void give_back(const Sizes& sizes, SwsContext* context){
+        SwsContext* oldest = nullptr;
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            if (m_kept.size() >= MOST){
+                oldest = m_kept.front().context;
+                m_kept.erase(m_kept.begin());
+            }
+            m_kept.push_back({sizes, context});
+        }
+        if (oldest != nullptr){
+            ffmpeg_library().sws_freeContext(oldest);
+        }
+    }
+
+private:
+    static constexpr size_t MOST = 4;
+    struct Kept{
+        Sizes sizes;
+        SwsContext* context;
+    };
+    std::mutex m_lock;
+    std::vector<Kept> m_kept;       //  the one used last is at the end
+};
+Scalers& scalers(){
+    static Scalers* scalers = new Scalers();        //  (as the libraries themselves: until the program ends)
+    return *scalers;
+}
+
+std::atomic<uint64_t> g_made{0};
+
+}
+
+
+PhoneFrame::PhoneFrame(AVFrame* frame)
+    : m_frame(frame)
+    , m_width(frame->width)
+    , m_height(frame->height)
+{}
+PhoneFrame::~PhoneFrame(){
+    ffmpeg_library().av_frame_free(&m_frame);
+}
+
+uint64_t PhoneFrame::made(){
+    return g_made;
+}
+
+QSize PhoneFrame::size_at(int width) const{
+    const int out_w = width > 0 ? std::min(width, 4096) : m_width;
+    const int out_h = std::max(2, (int)((int64_t)m_height * out_w / m_width));
+    return QSize(out_w, out_h & ~1);
+}
+
+QImage PhoneFrame::picture(int width) const{
+    const QSize size = size_at(width);
+    std::lock_guard<std::mutex> lock(m_lock);
+    QImage out = kept(size);
+    if (!out.isNull()){
+        return out;
+    }
+
+    UsageScope usage(UsagePart::PHONE_PICTURES);
+    if (10 * size.width() > 9 * m_width){
+        return make(size);
+    }
+    //  A good deal smaller (the page shows 540 of 704 pixels): the whole picture
+    //  first, and that one smaller. FFmpeg has fast code for the whole one, and
+    //  none for both at once: 2.5 ms (23 December 2026, its Windows version)
+    //  against 0.2 and 0.7.
+    const QSize whole_size = size_at(0);
+    QImage whole = kept(whole_size);
+    if (whole.isNull()){
+        whole = make(whole_size);
+    }
+    if (whole.isNull()){
+        return QImage();
+    }
+    out = shrink_to(whole, size);
+    m_made.push_back(out);
+    g_made++;
+    return out;
+}
+
+QImage PhoneFrame::kept(const QSize& size) const{
+    for (const QImage& made : m_made){
+        if (made.size() == size){
+            return made;
+        }
+    }
+    return QImage();
+}
+
+QImage PhoneFrame::make(const QSize& size) const{
+    const FFmpegLibrary& ff = ffmpeg_library();
+    const Scalers::Sizes sizes{m_width, m_height, m_frame->format, size.width(), size.height()};
+    SwsContext* scale = scalers().take(sizes);
+    if (scale == nullptr){
+        return QImage();
+    }
+    //  The range and the colours as the phone's encoder says them (mostly
+    //  BT.601 limited range), to the full range of the screen.
+    const bool full = m_frame->color_range == AVCOL_RANGE_JPEG;
+    const int space = m_frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_DEFAULT;
+    ff.sws_setColorspaceDetails(
+        scale, ff.sws_getCoefficients(space), full ? 1 : 0,
+        ff.sws_getCoefficients(space), 1, 0, 1 << 16, 1 << 16
+    );
+    //  RGB32 (0xffRRGGBB) is B, G, R, A in memory on the computers this runs on.
+    QImage out(size, QImage::Format_RGB32);
+    if (!out.isNull()){
+        uint8_t* targets[4] = {out.bits(), nullptr, nullptr, nullptr};
+        const int target_strides[4] = {(int)out.bytesPerLine(), 0, 0, 0};
+        ff.sws_scale(scale, m_frame->data, m_frame->linesize, 0, m_height, targets, target_strides);
+        m_made.push_back(out);
+        g_made++;
+    }
+    scalers().give_back(sizes, scale);
+    return out;
 }
 
 
@@ -43,10 +195,6 @@ void ScrcpyH264Decoder::close(){
     const FFmpegLibrary& ff = ffmpeg_library();
     if (!ff.ok){
         return;
-    }
-    if (m_scale != nullptr){
-        ff.sws_freeContext(m_scale);
-        m_scale = nullptr;
     }
     if (m_frame != nullptr){
         ff.av_frame_free(&m_frame);
@@ -95,7 +243,7 @@ bool ScrcpyH264Decoder::open(QString& error){
     return true;
 }
 
-bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, int width, const PictureFn& picture, QString& error){
+bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, const PictureFn& picture, QString& error){
     m_buffer.append(data, size);
     qsizetype at = 0;
     if (!m_header){
@@ -135,7 +283,7 @@ bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, int width, const 
             whole = m_config + packet;
             m_config.clear();
         }
-        if (!decode(whole, (flags & FLAG_KEY) != 0, width, picture, error)){
+        if (!decode(whole, (flags & FLAG_KEY) != 0, picture, error)){
             return false;
         }
     }
@@ -143,7 +291,7 @@ bool ScrcpyH264Decoder::feed(const char* data, qsizetype size, int width, const 
     return true;
 }
 
-bool ScrcpyH264Decoder::decode(const QByteArray& bytes, bool key, int width, const PictureFn& picture, QString& error){
+bool ScrcpyH264Decoder::decode(const QByteArray& bytes, bool key, const PictureFn& picture, QString& error){
     const FFmpegLibrary& ff = ffmpeg_library();
     const auto started = std::chrono::steady_clock::now();
     int result = ff.av_new_packet(m_packet, (int)bytes.size());
@@ -169,41 +317,20 @@ bool ScrcpyH264Decoder::decode(const QByteArray& bytes, bool key, int width, con
         if (result < 0){
             return true;
         }
-        const int w = m_frame->width;
-        const int h = m_frame->height;
-        if (w <= 0 || h <= 0){
+        if (m_frame->width <= 0 || m_frame->height <= 0){
             ff.av_frame_unref(m_frame);
             continue;
         }
-        int out_w = width > 0 ? std::min(width, 4096) : w;
-        int out_h = std::max(2, (int)((int64_t)h * out_w / w));
-        out_h &= ~1;
-        m_scale = ff.sws_getCachedContext(
-            m_scale, w, h, (AVPixelFormat)m_frame->format,
-            out_w, out_h, AV_PIX_FMT_BGRA, SWS_BICUBIC, nullptr, nullptr, nullptr
-        );
-        if (m_scale == nullptr){
-            ff.av_frame_unref(m_frame);
-            error = QString("the picture of the phone (%1 x %2) cannot be scaled").arg(w).arg(h);
-            return false;
-        }
-        //  The range and the colours as the phone's encoder says them (mostly
-        //  BT.601 limited range), to the full range of the screen.
-        const bool full = m_frame->color_range == AVCOL_RANGE_JPEG;
-        const int space = m_frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : SWS_CS_DEFAULT;
-        ff.sws_setColorspaceDetails(
-            m_scale, ff.sws_getCoefficients(space), full ? 1 : 0,
-            ff.sws_getCoefficients(space), 1, 0, 1 << 16, 1 << 16
-        );
-        //  RGB32 (0xffRRGGBB) is B, G, R, A in memory on the computers this runs on.
-        QImage out(out_w, out_h, QImage::Format_RGB32);
-        uint8_t* targets[4] = {out.bits(), nullptr, nullptr, nullptr};
-        int target_strides[4] = {(int)out.bytesPerLine(), 0, 0, 0};
-        ff.sws_scale(m_scale, m_frame->data, m_frame->linesize, 0, h, targets, target_strides);
-        ff.av_frame_unref(m_frame);
+        //  The picture goes with its own AVFrame; the decoder gets a new one.
+        const std::shared_ptr<const PhoneFrame> frame = std::make_shared<PhoneFrame>(m_frame);
+        m_frame = ff.av_frame_alloc();
         m_pictures++;
         const double msec = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-        picture(out, msec);
+        picture(frame, msec);
+        if (m_frame == nullptr){
+            error = "out of memory for the H.264 decoder";
+            return false;
+        }
     }
 }
 
