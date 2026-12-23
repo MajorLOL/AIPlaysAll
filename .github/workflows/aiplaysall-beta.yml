@@ -1,18 +1,24 @@
 name: AIPlaysAll - Beta
 
-# Makes a published build a beta, by hand, once it was tried on a real
-# console. Every merge into main is built, tested and published as a
-# pre-release by aiplaysall-windows.yml: the dev channel, several builds a
-# day. A beta is one of those builds, marked as a release (no longer a
-# pre-release) and as the latest. Nothing is rebuilt: the zip and its SHA-256
-# stay as they are, so the build that was tried is the build that is offered.
-# The program follows the betas unless About is set to every build
-# (Source/AIPlaysAll/AIPlaysAll_Update.h), so testers get about one build a
-# week. The same workflow takes a beta back when it turns out bad.
+# Marks a published build, by hand: a beta once it was tried on a real
+# console, a stable build once a beta stood a week without a serious report,
+# or a dev build again. Every merge into main is built, tested and published
+# as a pre-release by aiplaysall-windows.yml: the dev channel, several builds
+# a day. A beta is one of those builds, marked as a release (no longer a
+# pre-release); a stable build is a beta marked so in its title and its text,
+# and as GitHub's "latest" release. Nothing is rebuilt: the zip and its
+# SHA-256 stay as they are, so the build that was tried is the build that is
+# offered. The program (Source/AIPlaysAll/AIPlaysAll_Update.h) follows the
+# stable builds (a new copy; it asks for GitHub's "latest", so the newest
+# beta while no stable build exists), the betas (a copy from before the
+# stable channel, and whoever picks them in About) or every build, so a new
+# user gets about one build a month and a tester about one a week.
 #
 # Run it from Actions, "Run workflow": the build (empty: the newest published
-# build), a line on what was tried, and whether the build becomes a beta or
-# stops being one.
+# build), a line on what was tried, and what the build becomes: a beta, a
+# stable build, or a dev build again (which takes a beta or a stable build
+# back when it turns out bad). A beta marked while a stable build exists is
+# not made the latest, so that the stable build keeps that place.
 
 on:
   workflow_dispatch:
@@ -22,13 +28,17 @@ on:
         type: string
         default: ''
       tried:
-        description: 'What was tried by hand (the console, the capture card, the program, how far it got)'
+        description: 'What was tried by hand (the console, the capture card, the program, how far it got); for a stable build, how its week went'
         type: string
         default: ''
-      beta:
-        description: 'On: the build becomes a beta. Off: it goes back to a dev build'
-        type: boolean
-        default: true
+      mark:
+        description: 'What the build becomes: a beta, a stable build (a beta that stood a week without a serious report), or a dev build again'
+        type: choice
+        options:
+          - beta
+          - stable
+          - dev
+        default: beta
 
 permissions:
   contents: read
@@ -46,7 +56,7 @@ jobs:
           REPO: ${{ github.repository }}
           BUILD: ${{ inputs.build }}
           TRIED: ${{ inputs.tried }}
-          BETA: ${{ inputs.beta }}
+          MARK: ${{ inputs.mark }}
         run: |
           set -euo pipefail
           BUILD="${BUILD// /}"
@@ -76,30 +86,85 @@ jobs:
             echo "::error::$TAG is a draft or has no AIPlaysAll-Windows.zip: it is not a build to offer."
             exit 1
           fi
-          #  The text without its section "Beta", so that there is one at most.
-          #  The program reads the section "What's new" of the text
-          #  (Source/AIPlaysAll/AIPlaysAll_Update.cpp); "Beta" goes before it.
-          jq -r '.body // ""' release.json | awk 'BEGIN{skip=0} /^## /{skip=($0=="## Beta")} !skip{print}' > rest.md
-          if [ "$BETA" = "true" ]; then
-            if [ "$PRE" != "true" ]; then
-              echo "$TAG was a beta already; its text is written again."
-            fi
-            {
-              echo "## Beta"
-              echo
-              if [ -n "$TRIED" ]; then
-                echo "Tried by hand on $(date -u +%Y-%m-%d): $TRIED"
-              else
-                echo "Tried by hand on $(date -u +%Y-%m-%d)."
-              fi
-              echo
-              cat rest.md
-            } > notes.md
-            gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest \
-              --title "AIPlaysAll - V $BUILD (beta)" --notes-file notes.md
-            echo "$TAG is a beta now: the program offers it to everyone who follows the betas."
-          else
-            gh release edit "$TAG" --repo "$REPO" --prerelease \
-              --title "AIPlaysAll - V $BUILD" --notes-file rest.md
-            echo "$TAG is a dev build again: only those who follow every build see it."
+          TODAY=$(date -u +%Y-%m-%d)
+          #  The text without its sections "Stable" and "Beta", so that there
+          #  is one of each at most, and the section "Beta" on its own (kept
+          #  when the beta becomes the stable build). The program reads the
+          #  section "What's new" of the text and looks for a heading
+          #  "Stable" (Source/AIPlaysAll/AIPlaysAll_Update.cpp); these go
+          #  before "What's new".
+          jq -r '.body // ""' release.json > body.md
+          awk 'BEGIN{skip=0} /^## /{skip=($0=="## Beta" || $0=="## Stable")} !skip{print}' body.md > rest.md
+          awk 'BEGIN{keep=0} /^## /{keep=($0=="## Beta")} keep{print}' body.md > beta.md
+          #  Whether GitHub's "latest" is a stable build other than this one:
+          #  a beta must not take its place then.
+          LATEST_TAG=$(gh api "repos/$REPO/releases/latest" --jq '.tag_name' 2> /dev/null || true)
+          LATEST_STABLE=false
+          if [ -n "$LATEST_TAG" ] && [ "$LATEST_TAG" != "$TAG" ]; then
+            LATEST_STABLE=$(gh api "repos/$REPO/releases/tags/$LATEST_TAG" --jq '((.name // "") | test("[(]stable[)]\\s*$")) or ((.body // "") | test("(^|\n)## *Stable *\r?(\n|$)"))')
           fi
+          case "$MARK" in
+            beta)
+              if [ "$PRE" != "true" ]; then
+                echo "$TAG was a beta or the stable build already; its text is written again."
+              fi
+              {
+                echo "## Beta"
+                echo
+                if [ -n "$TRIED" ]; then
+                  echo "Tried by hand on $TODAY: $TRIED"
+                else
+                  echo "Tried by hand on $TODAY."
+                fi
+                echo
+                cat rest.md
+              } > notes.md
+              if [ "$LATEST_STABLE" = "true" ]; then
+                gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest=false \
+                  --title "AIPlaysAll - V $BUILD (beta)" --notes-file notes.md
+                echo "$TAG is a beta now: the program offers it to everyone who follows the betas. The stable build $LATEST_TAG stays the latest release."
+              else
+                gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest \
+                  --title "AIPlaysAll - V $BUILD (beta)" --notes-file notes.md
+                echo "$TAG is a beta now, and the latest release: the program offers it to everyone who follows the betas, and to those who follow the stable builds while there is no stable build."
+              fi
+              ;;
+            stable)
+              if [ "$PRE" = "true" ]; then
+                echo "::error::$TAG is a dev build: make it a beta first, and the stable build once it stood a week without a serious report."
+                exit 1
+              fi
+              if [ ! -s beta.md ]; then
+                {
+                  echo "## Beta"
+                  echo
+                  echo "Tried by hand before $TODAY."
+                  echo
+                } > beta.md
+              fi
+              {
+                echo "## Stable"
+                echo
+                if [ -n "$TRIED" ]; then
+                  echo "Marked stable on $TODAY: $TRIED"
+                else
+                  echo "Marked stable on $TODAY: a beta that stood a week without a serious report."
+                fi
+                echo
+                cat beta.md
+                cat rest.md
+              } > notes.md
+              gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest \
+                --title "AIPlaysAll - V $BUILD (stable)" --notes-file notes.md
+              echo "$TAG is the stable build now, and the latest release: the program offers it to everyone who follows the stable builds."
+              ;;
+            dev)
+              gh release edit "$TAG" --repo "$REPO" --prerelease \
+                --title "AIPlaysAll - V $BUILD" --notes-file rest.md
+              echo "$TAG is a dev build again: only those who follow every build see it."
+              ;;
+            *)
+              echo "::error::'$MARK' is not beta, stable or dev."
+              exit 1
+              ;;
+          esac

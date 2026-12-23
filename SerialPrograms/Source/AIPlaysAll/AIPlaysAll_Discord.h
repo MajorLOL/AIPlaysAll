@@ -274,7 +274,7 @@ struct NewBuild{
     std::string build;          //  "0.3.0.95"
     std::string date;           //  "2026-12-12", or empty
     std::string current;        //  The build that runs, or empty (a local build).
-    std::string channel;        //  "dev" or "beta"
+    std::string channel;        //  "stable", "beta" or "dev"
     std::string page_url;       //  Its page on GitHub.
     std::vector<std::string> news;  //  What is new since the build that runs.
 };

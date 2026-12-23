@@ -218,15 +218,20 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
             set_update_check_at_start(on);
         });
         layout->addWidget(at_start);
-        //  Which builds: the betas (tried by hand first), or every build.
+        //  Which builds: the stable builds, the betas (tried by hand first), or every build.
+        QRadioButton* stable = new QRadioButton(tr_ui("Stable builds: a beta that stood a week without a serious report, about one a month"), &dialog);
+        stable->setObjectName("ppAboutChannelStable");
         QRadioButton* beta = new QRadioButton(tr_ui("Beta builds: tried by hand first, about one a week"), &dialog);
         beta->setObjectName("ppAboutChannelBeta");
         QRadioButton* dev = new QRadioButton(tr_ui("Every build: each change, several a day"), &dialog);
         dev->setObjectName("ppAboutChannelDev");
         QButtonGroup* channels = new QButtonGroup(&dialog);
+        channels->addButton(stable);
         channels->addButton(beta);
         channels->addButton(dev);
-        (update_channel() == UpdateChannel::DEV ? dev : beta)->setChecked(true);
+        const UpdateChannel followed = update_channel();
+        (followed == UpdateChannel::DEV ? dev : followed == UpdateChannel::STABLE ? stable : beta)->setChecked(true);
+        layout->addWidget(stable);
         layout->addWidget(beta);
         layout->addWidget(dev);
         QHBoxLayout* update_row = new QHBoxLayout();
@@ -260,11 +265,17 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
 
         //  The check goes with the button: it stops when the window is closed.
         std::shared_ptr<UpdateCheck> check = std::make_shared<UpdateCheck>(*transport, info.project_url, info.build, update_channel());
-        QObject::connect(dev, &QRadioButton::toggled, check_button, [check](bool on){
-            const UpdateChannel channel = on ? UpdateChannel::DEV : UpdateChannel::BETA;
-            set_update_channel(channel);
-            check->set_channel(channel);
-        });
+        auto follow = [check](QRadioButton* button, UpdateChannel channel){
+            QObject::connect(button, &QRadioButton::toggled, button, [check, channel](bool on){
+                if (on){
+                    set_update_channel(channel);
+                    check->set_channel(channel);
+                }
+            });
+        };
+        follow(stable, UpdateChannel::STABLE);
+        follow(beta, UpdateChannel::BETA);
+        follow(dev, UpdateChannel::DEV);
         const QString color = link_color.name();
         QPointer<QPushButton> button_pointer(check_button);
         QPointer<QLabel> result_pointer(update_result);
