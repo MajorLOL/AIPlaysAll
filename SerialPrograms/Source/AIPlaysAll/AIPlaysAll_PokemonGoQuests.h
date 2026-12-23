@@ -28,6 +28,8 @@
  *    START ENCOUNTER under 'A Pokémon has appeared!'.  A picture without those colours (those of the stories) is looked at as before.
  *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).
  *  - claim_rest(): nothing in the GO PASS while the button stays gold: the rest of the research (further down TODAY, EVENTS, SPECIAL).
+ *  - the eggs: the row INCUBATORS slides up after INCUBATE (white letters on green too: 'no free incubator' 54 of 54 times, without a look at the row), and
+ *    the infinite incubator is found by its colours, because its sign is not read (free_incubators).
  *
  */
 
@@ -125,7 +127,7 @@ QString claim_rest(Map::Host& host, State& state);
 
 //  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
 //  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
-//  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> an incubator of the row INCUBATORS -> (INCUBATE) -> the map.
+//  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> INCUBATE -> an incubator of the row INCUBATORS -> the map.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.
 
 inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
@@ -133,7 +135,9 @@ inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
 inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
-inline constexpr int EGG_OPEN_TRIES = 2;                //  still the main menu after tapping POKÉMON: wait once more, then tap it once more
+inline constexpr int EGG_OPEN_TRIES = 2;                //  still the main menu after tapping POKÉMON: wait once more, then tap it once more (INCUBATE too)
+inline constexpr int EGG_LOOKS = 3;                     //  after a tap on an incubator: this many looks, until the page of the egg can be read again
+inline constexpr double EGG_ROW = 0.33;                 //  the row of incubators reaches this far (a fraction of the WIDTH) below its title
 inline constexpr double EGG_TABS_BAND = 0.15;           //  the tabs TAGS / POKÉMON / EGGS are in the top 15 % of the screen
 
 //  gamebot.egg_state: when the eggs were looked at last (the wall clock).
@@ -156,6 +160,14 @@ struct Incubator{
     int y = 0;
 };
 std::vector<Incubator> egg_incubators(const Nav::Lines& lines);
+//  The title of that row, INCUBATORS: its y.  Without it the row is not there.
+std::optional<int> incubators_title(const Nav::Lines& lines);
+//  The infinite incubator, by its colours: a red rim at the top of its glass and a red ring at the bottom of it.  One that holds an egg already is pale,
+//  and is not given.  The others have blue or purple rims.  `title` is the y of INCUBATORS.
+std::optional<Incubator> infinite_incubator(const cv::Mat& img, int title);
+//  What may be used of the row in this picture: the infinite one by its colours (a sign that is read as OO or CO can just as well be the coin of a price), then
+//  those with 'N USE'.  Never one with a price under it.
+std::vector<Incubator> free_incubators(const cv::Mat& img, const Nav::Lines& lines);
 //  egg_tab(): where the tab EGGS is (read at full size from the very top); when only TAGS and POKÉMON are read, as far right of POKÉMON as TAGS
 //  is left of it.
 std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h);
