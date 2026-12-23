@@ -1938,6 +1938,13 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.h
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo_Test.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp

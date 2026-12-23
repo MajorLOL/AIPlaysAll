@@ -2664,11 +2664,11 @@ const std::vector<const char*>& console_needs(const QString& console){
     static const std::vector<const char*> XBOX360{"An Xbox 360", ESP32S3, "A Raspberry Pi Pico for OGX-Mini-2026, with a USB port for a controller wired to it", CAPTURE};
     static const std::vector<const char*> PS_REMOTE{
         "A PlayStation 4 or 5 with Remote Play turned on", ESP32S3,
-        "chiaki-ng and OBS Studio on the computer: no capture card",
+        "chiaki-ng (free) on the computer: no capture card",
     };
     static const std::vector<const char*> XBOX_REMOTE{
         "An Xbox One or Series with remote features turned on", ESP32S3, PICO,
-        "Edge or Chrome and OBS Studio on the computer: no capture card",
+        "Edge or Chrome on the computer: no capture card",
     };
     static const std::vector<const char*> IPHONE{
         "An iPhone", ESP32S3,
@@ -2685,7 +2685,7 @@ const std::vector<const char*>& console_needs(const QString& console){
     };
     static const std::vector<const char*> STEAM{
         "A Steam Deck with a USB-C dock that has HDMI, or a PC with Steam", ESP32S3,
-        "A capture card for the Steam Deck; for a game on this same PC, OBS Studio (free) instead",
+        "A capture card for the Steam Deck. A game on this same PC needs none.",
     };
     return console == "ps3" ? PS3
         : console == "xbox" ? XBOX
@@ -3287,19 +3287,21 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
 
     //  Remote Play: the console streams to this computer, whose Remote Play
     //  client takes the board (both its cables in the computer) as a USB
-    //  gamepad. The stream's window comes in as the video through OBS
-    //  Studio's virtual camera.
+    //  gamepad. The stream's window is the video (AIPlaysAll_WindowVideo.h).
     const char* const REMOTE_CABLES_SUB =
         "Plug the port labeled COM or UART into the computer, and the port labeled USB or OTG into the same computer: the Remote Play client takes it as a USB gamepad. They are not interchangeable.";
-    const char* const OBS_TITLE = "Make the stream the video";
-    const char* const OBS_SUB =
-        "In OBS Studio, add a Window Capture of the Remote Play window and press Start Virtual Camera. In the program, pick OBS Virtual Camera as the video.";
+    const char* const WINDOW_TITLE = "Make the stream the video";
+    const char* const WINDOW_PS_SUB =
+        "Under Video Input, pick \"A window on this computer\", then chiaki-ng. Its window may be behind other windows, but not minimized.";
+    //  (Edge and Chrome stop drawing a window that is wholly covered.)
+    const char* const WINDOW_XBOX_SUB =
+        "Under Video Input, pick \"A window on this computer\", then the browser. Press F11 in the browser, so that only the game is in the picture.";
     static const StepText ESP32S3_PS_REMOTE[] = {
         {"Connect both cables", REMOTE_CABLES_SUB, Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Start Remote Play", "Turn on Remote Play on the console. Install chiaki-ng on the computer, register the console in it and start the stream.", Action::NONE},
-        {OBS_TITLE, OBS_SUB, Action::NONE},
+        {WINDOW_TITLE, WINDOW_PS_SUB, Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type", "Pick NS1: Wired Controller as the type, not the Wired Pro Controller. In the settings of chiaki-ng it shows up as a gamepad.", Action::NONE},
         {"Test", "Click the video and press the arrow keys: they should move through the menu of the console. This has not been tried with Remote Play yet.", Action::NONE},
@@ -3314,7 +3316,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Prepare the Pico with OGX-Mini", "Copy the Pi Pico file of OGX-Mini onto the Pico, as for the original Xbox. Then put it in its Xbox 360 mode once: plug any USB controller into it and hold START and UP for 3 seconds.", Action::NONE},
         {"Connect the Pico", "Plug the USB or OTG port of the ESP32-S3 into the Pico's port for a controller, and the Pico into the computer: Windows sees an Xbox 360 controller.", Action::NONE},
         {"Start Remote Play", "Turn on remote features on the Xbox. In Edge or Chrome, open xbox.com/remoteplay, sign in and start Remote Play of your console. Keep that window in front while Claude plays: the browser may read the pad only then, and the program needs no focus.", Action::NONE},
-        {OBS_TITLE, OBS_SUB, Action::NONE},
+        {WINDOW_TITLE, WINDOW_XBOX_SUB, Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", "Pick NS1: Wired Controller as the type. Click the video and press the arrow keys: they should move through the menu of the console. This has not been tried with Remote Play yet.", Action::NONE},
     };
@@ -3425,13 +3427,13 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     //  A Steam Deck or a PC with Steam: the ESP32-S3 as a plain USB gamepad
     //  (the HORIPAD of NS1: Wired Controller), which Steam takes and passes
     //  on by the places of its buttons. The Deck's picture comes from its
-    //  dock over HDMI; a game on this same computer through OBS.
+    //  dock over HDMI; a game on this same computer from its own window.
     static const StepText ESP32S3_STEAM[] = {
         {"Connect the ESP32-S3", "Plug the port labeled COM or UART into the computer with AIPlaysAll. The port labeled USB or OTG goes into the Steam Deck or the PC of the game, in a later step. They are not interchangeable.", Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Connect the pad", "Plug the USB or OTG port of the ESP32-S3 into a USB port of the Steam Deck's dock, or of the PC that runs the game (this same computer is fine). In Steam, under Settings and Controller, it shows up as a gamepad.", Action::NONE},
-        {"Bring in the picture", "Steam Deck: from the HDMI of its dock into the capture card. A game on this same computer: in OBS Studio, add a Window Capture of the game, press Start Virtual Camera and pick OBS Virtual Camera as the video.", Action::NONE},
+        {"Bring in the picture", "Steam Deck: from the HDMI of its dock into the capture card. A game on this same computer: pick \"A window on this computer\" under Video Input, then the game, in a window or borderless.", Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", "Pick NS1: Wired Controller as the type. Click the video and press the arrow keys: they should move through the menu of Steam. This has not been tried on a Steam Deck or a PC yet.", Action::NONE},
     };
@@ -4193,9 +4195,12 @@ private:
         const double a = reveal;
 
         //  A step that is done with "the video" (the picture of the capture card) is done after the setup, in the main
-        //  window: there is no video here, which the step says under its text.
+        //  window: there is no video here, which the step says under its text. So is the choice of the video itself.
         const QFont later_font = ui_font(24, 600);
         auto later_lines = [&](int step) -> QStringList{
+            if (QString::fromUtf8(m_spec.steps[step].sub).contains("Video Input")){
+                return wrap_text(later_font, T("Do this after the setup, in the main window. Press Next step for now."), 740);
+            }
             if (!QString::fromUtf8(m_spec.steps[step].sub).contains("the video", Qt::CaseInsensitive)){
                 return QStringList();
             }
@@ -20810,18 +20815,20 @@ int run_setup_test(QApplication& application, const QString& folder){
         const char* name;
         const char* steps;
         const char* type = "type=NS1: Wired Controller";
+        //  The step of the window as the video (from 0): the longest text.
+        int video_step = -1;
     };
     for (const WiredConsole& wired : {
         WiredConsole{"console:3", "ps3", "the PlayStation 3", "steps=6"},
         WiredConsole{"console:4", "xbox", "the original Xbox", "steps=8"},
         WiredConsole{"console:6", "xbox360", "the Xbox 360", "steps=8"},
-        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8"},
-        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9"},
+        WiredConsole{"console:7", "psremote", "Remote Play of a PlayStation", "steps=8", "type=NS1: Wired Controller", 4},
+        WiredConsole{"console:8", "xboxremote", "Remote Play of an Xbox", "steps=9", "type=NS1: Wired Controller", 6},
         WiredConsole{"console:9", "iphone", "the iPhone", "steps=8", "type=HID: Keyboard"},
         WiredConsole{"console:10", "psclassic", "the PlayStation Classic", "steps=8"},
         WiredConsole{"console:12", "psdirect", "the PlayStation 4 and 5, direct", "steps=7"},
         WiredConsole{"console:13", "xboxdirect", "the Xbox One and Series, direct", "steps=7"},
-        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7"},
+        WiredConsole{"console:14", "steam", "the Steam Deck and PC", "steps=7", "type=NS1: Wired Controller", 4},
     }){
         const QString code = QString::fromLatin1(wired.code);
         const QString name = QString::fromLatin1(wired.name);
@@ -20859,6 +20866,11 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the steps of " + name + ", with its type (" + QString::fromLatin1(wired.type) + ")"
         );
         save(ps3, folder, "setup-64-steps-" + code);
+        if (wired.video_step >= 0){
+            checker.check(ps3.click("step:" + QString::number(wired.video_step)), "the step of the video opens (" + code + ")");
+            ps3.wait(0.9);
+            save(ps3, folder, "setup-64b-video-" + code);
+        }
     }
 
     //  ---- the retro consoles: only the wireless boards, with the steps of
