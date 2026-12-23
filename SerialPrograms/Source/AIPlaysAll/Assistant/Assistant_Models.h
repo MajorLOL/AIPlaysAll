@@ -7,7 +7,8 @@
  *  API names them, their names, their prices and what each is good for.
  *  The chat (Assistant_Claude), its default (Assistant_Settings), AI Plays
  *  (ClaudePlays_Engine) and the watch (Assistant_Watch) all take them from
- *  here. A new model: change this file only. (The tests in
+ *  here. A new model: change this file, and the names in the option "Model"
+ *  of the AI Plays programs and the Twitch commentary. (The tests in
  *  Assistant_SelfTest.cpp name a few ids on purpose: they check the prices.)
  *
  */
@@ -23,8 +24,8 @@ namespace Models{
 
 //  The ids, as the API names them.
 inline constexpr const char* HAIKU  = "claude-haiku-5-5";
-inline constexpr const char* SONNET = "claude-sonnet-5-5";
-inline constexpr const char* OPUS   = "claude-opus-5-5";
+inline constexpr const char* SONNET = "claude-sonnet-5-6";
+inline constexpr const char* OPUS   = "claude-opus-5-6";
 inline constexpr const char* FABLE  = "claude-fable-5-2";
 
 //  What uses which, unless the user chose another.
@@ -35,7 +36,7 @@ inline constexpr const char* WATCH        = HAIKU;      //  the look at a runnin
 
 struct Spec{
     const char* id;
-    const char* name;           //  "Claude Sonnet 5.5"
+    const char* name;           //  "Claude Sonnet 5.6"
     const char* line;           //  "sonnet": also matches other versions of the line ("claude-sonnet-...")
     const char* also_line;      //  another line with the same hint ("mythos"), or nullptr
     //  US dollars for a million tokens: input, output, and what a read from
@@ -53,17 +54,35 @@ struct Spec{
 };
 
 //  In the order the panel offers them.
-//  (Prices: https://platform.claude.com/docs/en/about-claude/pricing, November 2026.)
+//  (Prices: https://platform.claude.com/docs/en/about-claude/pricing, December 2026.)
 inline constexpr Spec ALL[] = {
-    {SONNET, "Claude Sonnet 5.5", "sonnet", nullptr,  2.00, 10.00, 0.05,  0,      1.0,
+    {SONNET, "Claude Sonnet 5.6", "sonnet", nullptr,  2.00, 10.00, 0.05,  0,      1.0,
         "Balanced: questions, and most changes to programs."},
-    {OPUS,   "Claude Opus 5.5",   "opus",   nullptr,  4.00, 20.00, 0.05,  0,      1.0,
+    {OPUS,   "Claude Opus 5.6",   "opus",   nullptr,  4.00, 20.00, 0.05,  0,      1.0,
         "The strongest for building and fixing programs. Twice the price of Sonnet."},
     {HAIKU,  "Claude Haiku 5.5",  "haiku",  nullptr,  0.10, 0.50,  0.10,  100000, 5.0,
         "The fastest and by far the cheapest: questions, and playing."},
     {FABLE,  "Claude Fable 5.2",  "fable",  "mythos", 8.00, 40.00, 0.025, 0,      1.0,
         "For the hardest, longest work. Twice the price of Opus."},
 };
+
+
+//  The versions before these, which the API still takes: the settings of an
+//  earlier build name them, and the API's own list has them. Each costs the
+//  same as the version of now in its line.
+struct Earlier{
+    const char* id;
+    const char* now;
+};
+inline constexpr Earlier EARLIER[] = {
+    {"claude-sonnet-5-5", SONNET},
+    {"claude-opus-5-5",   OPUS},
+};
+
+//  Saved with the settings: which of these lists the model was chosen from.
+//  A choice from an earlier list moves along to the version of now, once.
+//  A new model above: change this too.
+inline constexpr const char* LIST = "2026-12";
 
 
 
