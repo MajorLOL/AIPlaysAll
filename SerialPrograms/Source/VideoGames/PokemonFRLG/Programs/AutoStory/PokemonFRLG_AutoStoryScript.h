@@ -138,7 +138,8 @@ enum class StepType : uint8_t{
     PRESS,              //  text = button, p0 = times, p1 = ms between
     ELEVATOR,           //  p0 = floor cursor now, p1 = floor to pick
     OSCILLATE,          //  walk back and forth (dir) until a scene starts; p0 = max ms; p1 >= 3: a
-                        //  line of p1 tiles with a wall at both ends, run along (B held)
+                        //  line of p1 tiles with a wall at both ends, run along (B held).
+                        //  Its one step uses up a Safari Game, after RETIRE did not work
     PUSH,               //  push a Strength boulder toward dir
     BUY,                //  in a Poke Mart menu: p0 = item index, p1 = quantity; p2 = what it is
                         //  for the program's count of the bag (1 REVIVE, 2 FULL RESTORE or MAX

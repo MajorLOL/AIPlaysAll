@@ -58,6 +58,8 @@ Json CHAPTER6(){
                 //  Walking back would take more than the 600 steps, so use them up
                 //  outside the grass: SafariZone_EventScript_TimesUp warps us to the
                 //  entrance (4,1), we step out to (4,2) and ExitWarpIn walks 2 down.
+                //  (The program tries RETIRE in the start menu first: the same warp
+                //  and the same scene, without the steps.)
                 obj({{"oscillate", obj({{"map", "MAP_SAFARI_ZONE_WEST"}, {"tiles", rect(10, 6, 16, 12)}})}, {"label", "SafariUseUpSteps"}}),
                 cutscene(4000, 40000, "Time's up"),
                 setst({{"vars", obj({{"VAR_MAP_SCENE_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE", 0}})}}),

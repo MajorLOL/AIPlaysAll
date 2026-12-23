@@ -2660,7 +2660,11 @@ void AutoStory::run_segment(
             story_elevator(rt, step.p0, step.p1, label);
             break;
         case StepType::OSCILLATE:
-            story_oscillate(rt, step.dir, step.p1, Milliseconds(step.p0), label);
+            //  The way back out of the Safari Zone, with HM03: RETIRE. If that
+            //  does not work: walking until the steps of the game are used up.
+            if (!story_safari_retire(rt, label)){
+                story_oscillate(rt, step.dir, step.p1, Milliseconds(step.p0), label);
+            }
             break;
         case StepType::PUSH:
             story_push_boulder(rt, step.dir);
