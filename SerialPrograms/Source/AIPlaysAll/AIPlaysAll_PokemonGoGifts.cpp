@@ -404,14 +404,30 @@ std::optional<int> label_y(const Nav::Lines& lines){
 }
 
 bool is_friendship_screen(const Nav::Lines& lines){
+    bool trade = false;
+    bool send = false;
     for (const Nav::Line& line : lines){
         for (const Nav::Word& w : line.words){
             if (w.text == "BONUS"){
                 return true;
             }
+            trade |= w.text.startsWith("TRADE") && w.x < FRIENDSHIP_TRADE_X;
+            send |= w.text == "SEND";
         }
     }
-    return false;
+    return trade && !send;
+}
+
+bool is_profile_top(const Nav::Lines& lines, const QString& name){
+    bool named = false;
+    bool level = false;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            named |= w.x < 1000 && w.y > 150 && w.y < 550 && Nav::similarity(w.text, name) >= 0.75;
+            level |= w.x < 700 && w.y > 1800 && w.text == "LEVEL";
+        }
+    }
+    return named && level;
 }
 
 int profile_swipe_y(const Nav::Lines& lines, int y){
@@ -503,7 +519,9 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
             }else{
                 state.opened << name;
                 host.log(QString::fromUtf8("gift from %1 opened ✔").arg(name));
-                for (int k = 0; k < 2; k++){            //  skip the item overview
+                //  Skip the item overview when it is still there, and leave the profile alone.  (10 to 23 December 2026: the profile was back
+                //  already, and after these taps the page of the friendship level was open, whenever there was a gift to send as well.)
+                for (int k = 0; k < 2 && !is_profile_top(lines, name); k++){
                     host.tap(CENTER.x, CENTER.y);
                     host.sleep(2);
                 }
@@ -660,12 +678,12 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     back_to_list(host);
 }
 
-void gifts_round(Host& host){
+bool gifts_round(Host& host){
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
     const bool want_send = host.wanted("gifts_send") && !state.send_blocked;
     if (!(want_open || want_send)){
-        return;
+        return false;
     }
     host.log("gifts: checking friend list");
     host.tap(AVATAR.x, AVATAR.y);
@@ -696,7 +714,7 @@ void gifts_round(Host& host){
             host.back();
             host.sleep(2);
         }
-        return;
+        return false;
     }
     std::set<QString> seen;
     int idle_scrolls = 0;
@@ -754,6 +772,11 @@ void gifts_round(Host& host){
             break;
         }
     }
+    return state.bag_full_round;
+}
+
+void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag){
+    for (int cleaned = 0; round() && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){}
 }
 
 

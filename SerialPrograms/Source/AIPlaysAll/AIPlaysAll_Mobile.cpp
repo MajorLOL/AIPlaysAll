@@ -2684,6 +2684,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     {
         const QString strokes = PhoneUsb::check_strokes();
         check(strokes.isEmpty(), strokes.isEmpty() ? QString("presses in a row have a pause between them, swipes have none") : strokes);
+        const QString time = PhoneUsb::check_touch_time();
+        check(time.isEmpty(), time.isEmpty() ? QString("a press of 200 ms lasts 200 ms") : time);
     }
     //  The phone side of the fight loop (issue #30), what needs no phone: the pictures of the agent as pictures of OpenCV, the
     //  canvas and the real screen, the files of what the bot learns (in the format of gamebot.py).
