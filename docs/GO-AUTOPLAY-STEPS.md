@@ -242,7 +242,7 @@ The Pokémon is looked at a second time on a new picture (an effect that flashes
 
 **When:** The catch screen is open.
 
-Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
+Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 

@@ -233,7 +233,8 @@ POINTS = [
         "part": "map", "key": "catch", "title": "Catching",
         "when": "The catch screen is open.",
         "does": "Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, "
-                "Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back "
+                "Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short "
+                "at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back "
                 "after a clear hit to skip the animation and checks on the map whether it was caught.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",

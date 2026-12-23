@@ -335,10 +335,12 @@ Flight watch_flight(Host& host, Memory& memory, const cv::Mat& before, const std
 double throw_power(Memory& memory, const std::optional<Detection>& ring, double now){
     const std::optional<std::array<int, 2>>& last = memory.power_ring;
     //  (no ring seen: the same Pokémon when the last throw was just before)
-    const bool same = memory.power.has_value() && now - memory.power_t <= SAME_POKEMON_S && (!ring.has_value() || !last.has_value()
-        || (std::abs(ring->w - (*last)[0]) <= SAME_RING * std::max((*last)[0], 1) && std::abs(ring->cx - (*last)[1]) <= 150));
+    const bool same = memory.power.has_value() && (memory.ball.has_value() ? *memory.ball > 1
+        : now - memory.power_t <= SAME_POKEMON_S && (!ring.has_value() || !last.has_value()
+        || (std::abs(ring->w - (*last)[0]) <= SAME_RING * std::max((*last)[0], 1) && std::abs(ring->cx - (*last)[1]) <= 150)));
     if (!same){
         memory.power = memory.cal.power;
+        memory.shorts = 0;
     }
     memory.power_t = now;
     if (ring.has_value()){
@@ -354,11 +356,16 @@ void learn_power(Host& host, Memory& memory, const std::optional<Detection>& rin
     Cal& cal = memory.cal;
     const double rel = (double)(*last_y - ring->cy) / std::max(ring->h, 1);
     if (rel > SHORT_BELOW){
-        memory.power = std::min(*memory.power + POWER_STEP, POWER_MAX);
+        memory.shorts++;
+        const bool far_away = memory.shorts >= FAR_SHORTS && host.setting("sight_filters", false);
+        memory.power = far_away ? std::min(*memory.power + FAR_STEP, FAR_MAX) : std::max(*memory.power, std::min(*memory.power + POWER_STEP, POWER_MAX));
         cal.power = std::min(cal.power + POWER_LEARN, POWER_MAX);
         host.log(QString("ball seen last %1 ring heights below the middle of the ring: the throw fell SHORT - the next throw at this "
                          "Pokémon %2x as long (new Pokémon start at %3x)").arg(fixed(rel, 2), fixed(*memory.power, 2), fixed(cal.power, 2)));
     }else{
+        if (rel < HIT_ABOVE){
+            memory.shorts = 0;
+        }
         if (cal.power > 1.0){
             cal.power = std::max(cal.power - POWER_EASE, 1.0);
         }
