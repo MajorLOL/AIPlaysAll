@@ -9,6 +9,8 @@
 
 #include <map>
 #include <atomic>
+#include <chrono>
+#include <mutex>
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/ListenerSet.h"
 #include "Common/Cpp/CancellableScope.h"
@@ -26,6 +28,10 @@ namespace PokemonAutomation{
 class UnitTestRunner final : public CancellableScope{
 public:
     static constexpr size_t MAX_PASSED_TESTS_TO_LOG = 100;
+
+    //  AIPlaysAll: a test that never ends says nothing by itself. After this long
+    //  without a finished test, the log names the tests that still run.
+    static constexpr std::chrono::seconds SILENCE_TO_LOG{120};
 
     struct Listener{
         virtual void on_test_finished(
@@ -83,6 +89,10 @@ public:
 
 private:
     void dispatch_test(const std::string& name);
+
+    //  Wait for a test to finish. Names the running tests every `SILENCE_TO_LOG`.
+    //  Must be called under the lock.
+    void wait_for_test(std::unique_lock<Mutex>& lg);
 
     //  Log the result of a test that just finished: a passed test at Info, a skipped
     //  test at Warning, and a failed or out-of-memory test at Error.
