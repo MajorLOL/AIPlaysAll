@@ -680,6 +680,7 @@ QStringList PhoneBot::event_notes(double now){
 
 
 double PhoneBot::throw_ball(std::optional<bool>& hit){
+    m_memory.ball = m_map.enc.throws + 1;
     const double t = Throw::throw_ball(*this, m_memory);
     hit = m_memory.hit;
     return t;

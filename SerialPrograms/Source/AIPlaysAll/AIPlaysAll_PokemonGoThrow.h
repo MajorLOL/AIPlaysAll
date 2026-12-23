@@ -71,6 +71,13 @@ inline constexpr double POWER_STEP = 0.06;              //  after a short throw 
 inline constexpr double POWER_LEARN = 0.02;             //  ... and the length every Pokémon starts with this much (cal.power, kept)
 inline constexpr double POWER_EASE = 0.005;             //  a throw that was not short: the kept length goes back towards 1.0 this much
 inline constexpr double POWER_MAX = 1.3;                //  never longer than this
+//  A large Pokémon that stands far away has a ring as big as that of a small one close by: the predictor, which only sees the ring, throws
+//  too short, and POWER_MAX is not enough (the log of December 2026: 72 of 100 balls hit at every length up to 1.29, 15 of 100 at 1.30).
+//  Only in C++, with the switch "sight_filters".
+inline constexpr int FAR_SHORTS = 2;                    //  this many balls that fell short at one Pokémon, without a clear hit in between ...
+inline constexpr double FAR_STEP = 0.2;                 //  ... and after every short one the next is this much longer ...
+inline constexpr double FAR_MAX = 1.8;                  //  ... up to this (the finger then goes on to the top of the screen)
+inline constexpr double HIT_ABOVE = -0.1;               //  ball seen last above this (ring heights from the middle of the ring): nine of ten hit
 inline constexpr double SAME_POKEMON_S = 40.0;          //  a throw this soon after the last one, at a ring of about the same size and place ...
 inline constexpr double SAME_RING = 0.25;               //  ... (width at most this share different, middle at most 150 px away): the same Pokémon
 inline constexpr double HIT_SHARE = 0.35;               //  a ball that lands within this share of the ring width from the middle is on the Pokémon
