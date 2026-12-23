@@ -3825,9 +3825,20 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QImage small;
             check(narrow.wait_newer(small, 0, 10000), "a second one gets pictures too: " + narrow.error());
             check(small.width() == 270, "at its own width (" + QString::number(small.width()) + ")");
-            QThread::msleep(1000);
+            //  The connection is made again for the shape of the picture (see
+            //  below), and the second one has the newest picture at once, also
+            //  in the meantime (on the Mac of the tests that takes 3 seconds).
+            //  The pictures are counted on the connection that stays.
+            QElapsedTimer again;
+            again.start();
+            while (h264_starts() - starts_before < 2 && again.elapsed() < 10000){
+                QThread::msleep(50);
+            }
             quint64 count_before = 0;
             QImage newest;
+            wide.latest(newest, &count_before);
+            check(wide.wait_newer(newest, count_before, 10000), "and the pictures go on: " + wide.error());
+            QThread::msleep(1000);
             const H264Counts& counts = h264_counts();
             const uint64_t reads_before = counts.reads, bytes_before = counts.bytes, packets_before = counts.packets;
             const uint64_t pictures_before = counts.pictures, unpack_before = counts.unpack_usec;
