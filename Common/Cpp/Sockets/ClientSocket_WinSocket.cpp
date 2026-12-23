@@ -295,13 +295,20 @@ void ClientSocket_WinSocket::thread_loop_internal(const std::string& address, ui
             //  second connect() returns WSAEINVAL instead of starting a
             //  new attempt. So wait for the socket to become writable
             //  and read the result with getsockopt(SO_ERROR).
+            //
+            //  AIPlaysAll: Windows reports an attempt that failed in the
+            //  exception set only, never in the write set. Without that set a
+            //  refused connection stayed "connecting" until it was closed.
             fd_set write_set;
             FD_ZERO(&write_set);
             FD_SET(socket, &write_set);
+            fd_set failed_set;
+            FD_ZERO(&failed_set);
+            FD_SET(socket, &failed_set);
             timeval tv;
             tv.tv_sec = 0;
             tv.tv_usec = 10000;
-            int ret = ::select(0, nullptr, &write_set, nullptr, &tv);
+            int ret = ::select(0, nullptr, &write_set, &failed_set, &tv);
             if (ret == SOCKET_ERROR){
                 int error = WSAGetLastError();
                 if (error != WSAEINTR){
@@ -320,11 +327,14 @@ void ClientSocket_WinSocket::thread_loop_internal(const std::string& address, ui
             if (getsockopt(socket, SOL_SOCKET, SO_ERROR, (char*)&so_error, &so_len) == SOCKET_ERROR){
                 so_error = WSAGetLastError();
             }
-            if (so_error == 0){
+            const bool failed = FD_ISSET(socket, &failed_set) != 0;
+            if (so_error == 0 && !failed){
                 break;
             }
             std::unique_lock<Mutex> lg(m_lock);
-            if (so_error == WSAETIMEDOUT){
+            if (so_error == 0){
+                connection_lost_locked(lg, "Unable to connect.", false);
+            }else if (so_error == WSAETIMEDOUT){
                 connection_lost_locked(lg, "Connection timed out.", false);
             }else if (so_error == WSAECONNREFUSED){
                 connection_lost_locked(lg, "Connection refused.", false);

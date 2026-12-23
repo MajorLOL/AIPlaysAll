@@ -354,7 +354,10 @@ void ServerSocket_WinSocket::close_and_wait() noexcept{
         //  Wait for an in-progress start() to publish the listener task
         //  before we take the task slots.
         m_cv.wait(lg, [&]{ return !m_starting; });
-        if (m_state.load(std::memory_order_relaxed) != State::NOT_RUNNING){
+        //  AIPlaysAll: "m_task_alive" too. Between start() and LISTENING the
+        //  state is still NOT_RUNNING. A close in that time told the listener
+        //  task nothing, and then waited for its end for ever.
+        if (m_task_alive || m_state.load(std::memory_order_relaxed) != State::NOT_RUNNING){
             m_state.store(State::DESTRUCTING, std::memory_order_release);
             m_closing++;
         }

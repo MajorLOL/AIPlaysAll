@@ -1191,6 +1191,49 @@ public:
 };
 
 
+//  AIPlaysAll: a server that is destroyed right after start(), before it
+//  listens. The destructor must stop it all the same. It didn't, and then
+//  waited for ever, so this runs on a thread of its own: a hang fails this test
+//  and doesn't stop the whole test run.
+template <typename ClientSocketType, typename ServerSocketType>
+class Test_ServerSocket_DestroyRightAway : public TestServerSocket<ClientSocketType, ServerSocketType>{
+public:
+    using TestServerSocket<ClientSocketType, ServerSocketType>::TestServerSocket;
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        static constexpr int ROUNDS = 200;
+        struct Progress{
+            Waiter waiter;
+            std::atomic<int> rounds{0};
+            std::atomic<bool> done{false};
+        };
+        std::shared_ptr<Progress> progress = std::make_shared<Progress>();
+        ThreadPool& thread_pool = this->m_thread_pool;
+        auto task = std::make_unique<AsyncTask>(thread_pool.dispatch([progress, &thread_pool]{
+            for (int c = 0; c < ROUNDS; c++){
+                progress->rounds++;
+                ServerSocketType server(thread_pool);
+                //  Port 0: the system picks a free one.
+                server.start("127.0.0.1", 0);
+            }
+            progress->done = true;
+            progress->waiter.notify();
+        }));
+        if (!progress->waiter.wait_for(
+            SOCKET_TEST_WAIT,
+            [&progress]{ return progress->done.load(); }
+        )){
+            //  Leave the task: its destructor would wait for the end that
+            //  never comes.
+            (void)task.release();
+            return "The destructor of a server that had just been started never finished (round " +
+                std::to_string(progress->rounds.load()) + ")";
+        }
+        return true;
+    }
+};
+
+
 //  A peer-side close must fire on_disconnect() with the connection,
 //  make the server drop the connection, and leave it listening.
 template <typename ClientSocketType, typename ServerSocketType>
@@ -2155,6 +2198,9 @@ void add_server_socket2_tests(UnitTestDatabase& database, ThreadPool& thread_poo
     );
     database.add<Test_ServerSocket_PortInUse<ClientSocketType, ServerSocketType>>(
         thread_pool, prefix + "Port in use"
+    );
+    database.add<Test_ServerSocket_DestroyRightAway<ClientSocketType, ServerSocketType>>(
+        thread_pool, prefix + "Destroying it right after the start"
     );
     database.add<Test_ServerSocket_PeerClose<ClientSocketType, ServerSocketType>>(
         thread_pool, prefix + "A peer close fires on_disconnect()"

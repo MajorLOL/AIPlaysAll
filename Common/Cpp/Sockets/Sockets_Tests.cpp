@@ -866,6 +866,62 @@ public:
 };
 
 
+//  AIPlaysAll: a connection that is refused must be reported to the listener,
+//  not go on "connecting". The port is one that a server just gave up.
+template <typename ClientSocketType>
+class Test_Sockets_Refused : public TestClientSocket<ClientSocketType>{
+public:
+    using TestClientSocket<ClientSocketType>::TestClientSocket;
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        uint16_t port;
+        {
+            Server2EchoListener server_listener;
+            ServerSocket server(this->m_thread_pool);
+            server.add_listener(server_listener);
+            if (!this->start_server2(server, server_listener, port)){
+                if (timing_unreliable()){
+                    return UnitTestResult(
+                        UnitTestResult::SKIPPED,
+                        "The server did not start listening on a starved machine."
+                    );
+                }
+                return "Failed to start the server";
+            }
+        }
+
+        ClientListener client_listener;
+        ClientSocketType client(this->m_thread_pool);
+        client.add_listener(client_listener);
+        client.connect("127.0.0.1", port);
+        bool starved = false;
+        const bool finished = starved_wait_for(
+            client_listener.waiter,
+            starved,
+            [&client_listener]{ return client_listener.connect_finished.load() >= 1; }
+        );
+        const AbstractClientSocket::State state = client.state();
+        client.close();
+        if (!finished){
+            if (starved){
+                return UnitTestResult(
+                    UnitTestResult::SKIPPED,
+                    "A socket wait timed out on a starved machine."
+                );
+            }
+            return "The client did not report that the connection was refused";
+        }
+        if (client_listener.last_connect_error.empty()){
+            return "The client reported a connection to a port that nobody listens on";
+        }
+        if (state == AbstractClientSocket::State::CONNECTED){
+            return "The client says that it is connected after a refused connection";
+        }
+        return true;
+    }
+};
+
+
 //  Verifies the Qt client's close()-cancels-sends guarantee under an
 //  event-thread stall: with the event thread blocked for 6 s in
 //  on_receive_data, a "send()" started on the calling thread is queued
@@ -1417,6 +1473,9 @@ void add_client_socket_tests(UnitTestDatabase& database, ThreadPool& thread_pool
     );
     database.add<Test_Sockets_CloseFromReceiveCallback<ClientSocketType>>(
         thread_pool, prefix + "close() from the receive callback"
+    );
+    database.add<Test_Sockets_Refused<ClientSocketType>>(
+        thread_pool, prefix + "A refused connection is reported"
     );
 }
 
