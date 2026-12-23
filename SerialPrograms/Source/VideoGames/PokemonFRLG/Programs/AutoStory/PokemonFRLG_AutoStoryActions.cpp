@@ -37,6 +37,7 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_StatsReader.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryCoins.h"
 #include "PokemonFRLG_AutoStoryCollection.h"
@@ -4112,6 +4113,56 @@ void story_safari_leave(StoryRuntime& rt, const StoryScript& script, const Story
 }
 
 
+bool story_safari_retire(StoryRuntime& rt, const std::string& what){
+    rt.console.log(what + ": out of the Safari Game: RETIRE in the start menu.", COLOR_BLUE);
+    try{
+        for (int attempt = 0; attempt < 3; attempt++){
+            open_start_menu(rt.console, rt.context);
+            if (move_cursor_to_position(rt.console, rt.context, SelectionArrowPositionSafariMenu::RETIRE)){
+                SelectionDialogWatcher yes_no(COLOR_RED);
+                rt.context.wait_for_all_requests();
+                int ret = run_until<ProControllerContext>(
+                    rt.console, rt.context,
+                    [](ProControllerContext& context){
+                        pbf_press_button(context, BUTTON_A, 160ms, 4840ms);
+                    },
+                    { yes_no }
+                );
+                if (ret >= 0){
+                    //  "Would you like to exit the SAFARI ZONE right now?"
+                    //  The cursor starts on YES: once an A has closed the box,
+                    //  the player is on the way out (the screen goes black).
+                    BlackScreenWatcher leaving(COLOR_RED);
+                    rt.context.wait_for_all_requests();
+                    ret = run_until<ProControllerContext>(
+                        rt.console, rt.context,
+                        [](ProControllerContext& context){
+                            pbf_wait(context, 300ms);
+                            pbf_press_button(context, BUTTON_A, 160ms, 4840ms);
+                        },
+                        { leaving }
+                    );
+                    VideoSnapshot screen = rt.console.video().snapshot();
+                    SelectionDialogDetector still_asked(COLOR_RED);
+                    if (ret >= 0 || (screen && !still_asked.detect(screen))){
+                        rt.safari_over = true;
+                        return true;
+                    }
+                }
+            }
+            pbf_mash_button(rt.context, BUTTON_B, 2000ms);
+            rt.context.wait_for_all_requests();
+        }
+    }catch (OperationFailedException&){
+        //  The start menu did not open.
+        pbf_mash_button(rt.context, BUTTON_B, 2000ms);
+        rt.context.wait_for_all_requests();
+    }
+    rt.console.log(what + ": RETIRE did not work. The Safari Game goes on until it is over.", COLOR_ORANGE);
+    return false;
+}
+
+
 void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& step){
     ConsoleHandle& console = rt.console;
     const bool safari = step.p2 > 0 && (step.p2 & 1) != 0;
@@ -4122,7 +4173,8 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
     //  Game. A cast costs no step, and a ball only goes at what is wanted, so
     //  the game does not end by itself: the visit ends as that of any other
     //  place (what is wanted is caught, the minutes are through), and the
-    //  player leaves the game early (story_safari_leave()).
+    //  player leaves the game early (story_safari_retire(), and by the gate,
+    //  story_safari_leave(), if that does not work).
     const bool safari_fishing = safari && fishing;
     //  For the POKeDEX table: what it still wants of the list, in its game.
     const bool collect = step.p2 > 0 && (step.p2 & 2) != 0 && rt.collection != nullptr;
@@ -4192,6 +4244,12 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
         }
         return false;
     };
+    //  Enough for what the POKeDEX is caught for (the National POKeDEX), as
+    //  the game counts them.
+    auto enough_species = [&](){
+        return step.p3 > 0 && rt.dex_count_at_load >= 0 &&
+            rt.dex_count_at_load + (int)rt.dex_new_since_load.size() >= step.p3;
+    };
     //  "Shiny only": only shiny ones of the wanted species, for a while at
     //  each place (one wild Pokemon in 8192 is shiny): no limit of battles
     //  in a row without a catch.
@@ -4207,8 +4265,8 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
         (shiny_only ? "shiny " : "") + species_names(looked_for) +
         (collect ? " (" + rt.collection->game_name() + ", the table: " + counts + ")" : std::string()) +
         (safari_fishing ? " (in the Safari Game: until the table has what is fished for, or " +
-            std::to_string(minutes_limit) + " minutes are through, or the game is over; then out by the gate)." :
-            safari ? " (the Safari Game, until it is over)." :
+            std::to_string(minutes_limit) + " minutes are through, or the game is over)." :
+            safari ? " (the Safari Game, until they are caught or it is over)." :
             shiny_only ? " (all others are run from; at most " + std::to_string(minutes_limit) + " minutes)." :
             " (until " + std::to_string(idle_limit) + " battles in a row bring none, at most " +
             std::to_string(minutes_limit) + " minutes).") +
@@ -4284,6 +4342,8 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
     int battles = 0;
     size_t caught_here = 0;
     bool enough = false;
+    bool retired = false;
+    bool no_retire = false;
     const WallClock start = current_time();
     const std::chrono::milliseconds detours = rt.detour_time;
     //  A Safari Game ends by itself: after 600 steps, or with the last of
@@ -4316,9 +4376,18 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
             ){
                 break;
             }
-            if (!safari && step.p3 > 0 && rt.dex_count_at_load >= 0 &&
-                rt.dex_count_at_load + (int)rt.dex_new_since_load.size() >= step.p3
-            ){
+            if (safari && !fishing && !no_retire && (!any_looked_for() || enough_species())){
+                //  Nothing left that this game is played for. (23 December
+                //  2026: 21 minutes of running from wild Pokemon until the
+                //  600 steps were through.)
+                retired = story_safari_retire(rt, label);
+                if (retired){
+                    enough = any_looked_for();
+                    break;
+                }
+                no_retire = true;
+            }
+            if (!safari && enough_species()){
                 console.log(label + ": " + std::to_string(step.p3) + " species caught as the game counts them: enough.", COLOR_BLUE);
                 enough = true;
                 break;
@@ -4428,15 +4497,18 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
         (left_in_passing.empty() ? std::string() :
             " Not waited for here: " + species_names(left_in_passing) + ".") +
         (rt.no_balls ? " No balls left." : "") +
-        (safari && !fishing ? " " + std::to_string(spot.steps()) + " steps on the grass (the game ends after 600, with those "
-            "of the way there)." : std::string()) +
+        (safari && !fishing ? " " + std::to_string(spot.steps()) + " steps on the grass (" + (retired
+            ? "left early: nothing more was wanted" : "the game ends after 600, with those of the way there") + ")."
+            : std::string()) +
         (fish != nullptr ? " " + std::to_string(spot.steps()) + " casts, " + std::to_string(fish->bites()) + " bites."
             : std::string()),
         COLOR_BLUE
     );
     note_visit(rt, label, looked_for, left, had, battles, start, detours, shiny_only || enough, rt.no_balls);
     if (leave_now){
-        story_safari_leave(rt, script, step);
+        if (!story_safari_retire(rt, label)){
+            story_safari_leave(rt, script, step);
+        }
         rt.in_safari = false;
         return;
     }
