@@ -103,6 +103,8 @@ std::optional<WindowPlace> window_place(WindowHandle handle){
     if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &whole, sizeof(whole)))){
         return place;
     }
+    place.x = (int)whole.left;
+    place.y = (int)whole.top;
     place.width = (int)(whole.right - whole.left);
     place.height = (int)(whole.bottom - whole.top);
     RECT inside;

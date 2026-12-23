@@ -40,7 +40,10 @@ struct WindowBorders{
 };
 struct WindowPlace{
     bool minimized = false;
-    //  The whole window, with its title bar and borders. 0: not known.
+    //  The whole window, with its title bar and borders, and where it is on the
+    //  screen. A width of 0: not known.
+    int x = 0;
+    int y = 0;
     int width = 0;
     int height = 0;
     WindowBorders borders;
