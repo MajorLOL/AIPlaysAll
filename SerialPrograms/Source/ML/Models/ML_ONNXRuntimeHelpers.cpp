@@ -15,6 +15,7 @@
 #include "Common/Cpp/Filesystem/Filesystem.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "AIPlaysAll/AIPlaysAll_ModelMemory.h"
 #include "ML_ModelCache.h"
 #include "ML_OrtEnv.h"
 #include "ML_ONNXRuntimeHelpers.h"
@@ -226,9 +227,11 @@ Ort::Session create_session(const SessionOptions& options){
         //  the CPU memory arena and the memory patterns (one per input
         //  shape) the process memory keeps growing over hours of calls
         //  (FRLG Autostory: about 1 GB an hour, on a 12 GB computer).
-        //  Without them each run allocates what it needs and frees it.
-        cpu_options.DisableCpuMemArena();
-        cpu_options.DisableMemPattern();
+        //  Without them each run allocates what it needs and frees it: from
+        //  and to Windows, which made reading a line of text take three times
+        //  as long. So the models share one memory of the program's own, that
+        //  keeps its blocks for a few seconds (AIPlaysAll_ModelMemory.h).
+        AIPlaysAll::use_shared_model_memory(cpu_options);
         add_fixed_dimensions(options, cpu_options);
         
         Ort::Session session = load_session(options, cpu_options);

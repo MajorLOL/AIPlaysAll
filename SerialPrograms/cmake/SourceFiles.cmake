@@ -1748,6 +1748,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Host.h
     Source/AIPlaysAll/AIPlaysAll_Mobile.cpp
     Source/AIPlaysAll/AIPlaysAll_Mobile.h
+    Source/AIPlaysAll/AIPlaysAll_ModelMemory.cpp
+    Source/AIPlaysAll/AIPlaysAll_ModelMemory.h
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.cpp
     Source/AIPlaysAll/AIPlaysAll_NetConsoles.h
     Source/AIPlaysAll/AIPlaysAll_Panel.cpp

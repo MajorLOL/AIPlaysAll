@@ -29,6 +29,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_MemoryWatch.h"
+#include "AIPlaysAll_ModelMemory.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
@@ -859,6 +860,9 @@ void run_watch(){
         }
 
         UsageScope scope(UsagePart::WATCH);
+        //  What the AI models did not use for a while goes back, also when
+        //  they are not used at all any more.
+        ModelMemory::instance().trim(ModelMemory::UNUSED);
         HealthSample sample;
         const double now = (double)steady_ms() / 1000.0;
         const double elapsed = std::max(0.001, now - last_time);

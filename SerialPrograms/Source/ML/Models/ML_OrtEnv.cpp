@@ -8,6 +8,7 @@
 #include "Common/Cpp/PrettyPrint.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Options/Environment/PerformanceOptions.h"
+#include "AIPlaysAll/AIPlaysAll_ModelMemory.h"
 #include "ML_OrtEnv.h"
 
 namespace PokemonAutomation{
@@ -40,11 +41,16 @@ Ort::Env& global_ort_env(){
         throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Onnx API returned a null pointer.");
     }
 #endif
-    static Ort::Env env(
-        make_ort_threading_options(),
-        ORT_LOGGING_LEVEL_WARNING,
-        "Global_ThreadPool_Env"
-    );
+    static Ort::Env env = []{
+        Ort::Env ret(
+            make_ort_threading_options(),
+            ORT_LOGGING_LEVEL_WARNING,
+            "Global_ThreadPool_Env"
+        );
+        //  AIPlaysAll: the models share their working memory.
+        AIPlaysAll::share_model_memory(ret);
+        return ret;
+    }();
     return env;
 }
 
