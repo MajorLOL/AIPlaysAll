@@ -15,6 +15,9 @@
  *  -   The request asks for automatic prompt caching: what a conversation
  *      repeats (the instructions, the tools, the earlier messages) is then
  *      billed at a fraction of the price.
+ *  -   What Claude notes between two tool calls counts as text of the answer,
+ *      also from the models that put it in a thinking block (see
+ *      Models::NOTES_IN_THINKING). The thinking itself stays hidden.
  *
  *  What a request cost is counted from the answer's usage numbers.
  *
@@ -132,6 +135,11 @@ class MessageStream{
 public:
     std::function<void(const QString& text)> on_text;
     std::function<void(const QString& name)> on_tool;
+    //  The request asked for what Claude notes between two tool calls: a
+    //  thinking block with a text is such a note then, and goes to on_text as a
+    //  paragraph of its own. (Never set it for a local model: its thinking
+    //  blocks have the whole thinking.)
+    bool notes_in_thinking = false;
 
     void feed(const QByteArray& piece);
     //  No more pieces come.
@@ -169,6 +177,8 @@ private:
     void handle_event(const QByteArray& name, const QByteArray& data);
     void read_usage(const QJsonObject& usage);
     void close_block(Block& block);
+    void tell(const QString& text, bool note);
+    void tell_note(const Block& block);
     Block& block_at(int index);
 
 private:
@@ -178,6 +188,9 @@ private:
     bool m_event_has_data = false;
 
     std::vector<Block> m_blocks;
+    //  Something went to on_text, and the last of it was a note.
+    bool m_told = false;
+    bool m_told_note = false;
     bool m_started = false;
     bool m_complete = false;
     bool m_failed = false;
@@ -296,6 +309,8 @@ private:
     //  As their sources give them now.
     QString current_key() const;
     QString current_workspace() const;
+    //  This request asks for the notes between the tool calls.
+    bool asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const;
 
     HttpTransport& m_transport;
     KeySource m_key;
@@ -308,6 +323,7 @@ private:
     //  then on.
     bool m_no_auto_cache = false;
     bool m_no_effort = false;
+    bool m_no_notes = false;
     bool m_old_version = false;
     //  Set when the client is gone: operations still on their way stop.
     std::shared_ptr<bool> m_alive;

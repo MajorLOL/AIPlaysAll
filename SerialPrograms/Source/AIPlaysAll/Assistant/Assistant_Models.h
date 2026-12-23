@@ -79,6 +79,17 @@ inline constexpr Earlier EARLIER[] = {
     {"claude-opus-5-5",   OPUS},
 };
 
+
+//  What Claude notes between two tool calls ("The door is locked, so I look for
+//  the key.") is text of the answer, but with these models most of it comes as
+//  a thinking block. That block is empty unless the request asks for the notes.
+//  (https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates)
+inline constexpr const char* NOTES_IN_THINKING[] = {
+    "claude-sonnet-5-5", "claude-sonnet-5-6",
+    "claude-opus-5-5",   "claude-opus-5-6",
+    "claude-fable-5",    "claude-mythos-5",     //  5, 5.1 and 5.2
+};
+
 //  Saved with the settings: which of these lists the model was chosen from.
 //  A choice from an earlier list moves along to the version of now, once.
 //  A new model above: change this too.

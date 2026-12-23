@@ -44,6 +44,12 @@ const char* const LOCAL_STAND_IN_KEY = "local";
 //  graphics card or even the processor.
 const int LOCAL_IDLE_TIMEOUT_MS = 600000;
 
+//  A request for the notes between the tool calls (Models::NOTES_IN_THINKING)
+//  names this beta of the API.
+const char* const NOTES_BETA = "thinking-display-updates-2026-08-18";
+//  The API's own words in place of a note, in an answer that was cut off.
+const char* const CUT_OFF_NOTE = "This part of the response was interrupted before it finished.";
+
 //  How often a request is sent at most, and how long to wait before the
 //  second, third and fourth time.
 const int MAX_TRIES = 4;
@@ -290,6 +296,29 @@ void MessageStream::close_block(Block& block){
     }
 }
 
+//  A note is a paragraph of its own.
+void MessageStream::tell(const QString& text, bool note){
+    if (!on_text || text.isEmpty()){
+        return;
+    }
+    const bool new_paragraph = m_told && (note || m_told_note);
+    m_told = true;
+    m_told_note = note;
+    on_text(new_paragraph ? "\n\n" + text : text);
+}
+
+//  Whole, at the end of its block: only then it can be told from the API's own
+//  words about an answer that was cut off.
+void MessageStream::tell_note(const Block& block){
+    if (!notes_in_thinking || block.object.value("type").toString() != "thinking"){
+        return;
+    }
+    const QString note = block.text.trimmed();
+    if (note != QLatin1String(CUT_OFF_NOTE)){
+        tell(note, true);
+    }
+}
+
 void MessageStream::handle_event(const QByteArray& name, const QByteArray& data){
     QJsonParseError parse_error;
     const QJsonDocument document = QJsonDocument::fromJson(data, &parse_error);
@@ -325,8 +354,8 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         }else if (block_type == "tool_use" && on_tool){
             on_tool(block.object.value("name").toString());
         }
-        if (block_type == "text" && !block.text.isEmpty() && on_text){
-            on_text(block.text);
+        if (block_type == "text"){
+            tell(block.text, false);
         }
         return;
     }
@@ -340,9 +369,7 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         if (delta_type == "text_delta"){
             const QString text = delta.value("text").toString();
             block.text += text;
-            if (on_text && !text.isEmpty()){
-                on_text(text);
-            }
+            tell(text, false);
         }else if (delta_type == "input_json_delta"){
             block.input_json += delta.value("partial_json").toString().toUtf8();
         }else if (delta_type == "thinking_delta"){
@@ -360,6 +387,7 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         Block& block = block_at(event.value("index").toInt());
         if (block.present && !block.closed){
             close_block(block);
+            tell_note(block);
         }
         return;
     }
@@ -712,6 +740,10 @@ private:
             const QString workspace = m_client.current_workspace();
             m_workspace_named = !workspace.isEmpty();
             request.headers = api_headers(key, workspace, m_client.m_old_version);
+            m_stream->notes_in_thinking = m_client.asks_for_notes(m_request, m_local_now);
+            if (m_stream->notes_in_thinking){
+                request.headers.push_back(HttpHeader{"anthropic-beta", NOTES_BETA});
+            }
             //  The API sends something every few seconds while it works.
             request.idle_timeout_ms = 180000;
         }
@@ -807,6 +839,12 @@ private:
                 (message.contains("output_config") || message.contains("effort"))
             ){
                 m_client.m_no_effort = true;
+                again = true;
+            }else if (
+                m_stream->notes_in_thinking &&
+                (message.contains("display") || message.contains("anthropic-beta"))
+            ){
+                m_client.m_no_notes = true;
                 again = true;
             }else if (!m_client.m_old_version && message.contains("anthropic-version")){
                 m_client.m_old_version = true;
@@ -933,6 +971,16 @@ std::vector<HttpHeader> ClaudeClient::request_headers() const{
     return api_headers(current_key(), current_workspace(), m_old_version);
 }
 
+bool ClaudeClient::asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const{
+    if (m_no_notes || local.active() || request.tools.isEmpty()){
+        return false;
+    }
+    return std::any_of(
+        std::begin(Models::NOTES_IN_THINKING), std::end(Models::NOTES_IN_THINKING),
+        [&](const char* id){ return request.model.startsWith(QLatin1String(id)); }
+    );
+}
+
 QByteArray ClaudeClient::request_body(const ClaudeRequest& request) const{
     return request_body(request, local_model());
 }
@@ -959,6 +1007,11 @@ QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalM
     body["messages"] = request.messages;
     if (!request.effort.isEmpty() && !m_no_effort && !is_local){
         body["output_config"] = QJsonObject{{"effort", request.effort}};
+    }
+    if (asks_for_notes(request, local)){
+        //  These models think by themselves ("adaptive"): only what comes back
+        //  of it changes.
+        body["thinking"] = QJsonObject{{"type", "adaptive"}, {"display", "updates"}};
     }
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
