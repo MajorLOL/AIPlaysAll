@@ -1082,8 +1082,8 @@ GameProgram::GameProgram(GameId game)
         "goals. A larger one finds its way better, most of all in a 3D game, and costs many times more.",
         {
             {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
-            {Model::SONNET, "sonnet",   "Claude Sonnet 5.5 (about 20 times the price)"},
-            {Model::OPUS,   "opus",     "Claude Opus 5.5 (about 40 times the price)"},
+            {Model::SONNET, "sonnet",   "Claude Sonnet 5.6 (about 20 times the price)"},
+            {Model::OPUS,   "opus",     "Claude Opus 5.6 (about 40 times the price)"},
             {Model::FABLE,  "fable",    "Claude Fable 5.2 (about 80 times the price)"},
         },
         LockMode::LOCK_WHILE_RUNNING,

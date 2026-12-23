@@ -667,8 +667,8 @@ TwitchStreamOption::TwitchStreamOption()
         "<b>Model:</b><br>The smallest model is the fastest and by far the cheapest.",
         {
             {ClaudePlays::Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
-            {ClaudePlays::Model::SONNET, "sonnet",   "Claude Sonnet 5.5 (about 20 times the price)"},
-            {ClaudePlays::Model::OPUS,   "opus",     "Claude Opus 5.5 (about 40 times the price)"},
+            {ClaudePlays::Model::SONNET, "sonnet",   "Claude Sonnet 5.6 (about 20 times the price)"},
+            {ClaudePlays::Model::OPUS,   "opus",     "Claude Opus 5.6 (about 40 times the price)"},
             {ClaudePlays::Model::FABLE,  "fable",    "Claude Fable 5.2 (about 80 times the price)"},
         },
         LockMode::LOCK_WHILE_RUNNING,

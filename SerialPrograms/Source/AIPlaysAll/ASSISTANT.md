@@ -102,7 +102,7 @@ What keeps a session cheap:
 - The smallest model, Claude Haiku 5.5, is the default.
 - A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with Claude's own notes and the last six actions, so that a long session does not send its whole past with every request.
 
-It ends when Claude says it is done, after the number of actions you set (100 unless you change it), at the estimated cost you set ($0.50 unless you change it), or when you stop the program. By the prices below, a hundred actions come to a few cents with the smallest model and to some tens of cents with Sonnet 5.5. That is arithmetic, not a measurement: no session has run yet.
+It ends when Claude says it is done, after the number of actions you set (100 unless you change it), at the estimated cost you set ($0.50 unless you change it), or when you stop the program. By the prices below, a hundred actions come to a few cents with the smallest model and to some tens of cents with Sonnet 5.6. That is arithmetic, not a measurement: no session has run yet.
 
 What to expect: it is slow next to a program made for one task, since every decision is a request to Claude, and it can lose its way. From a picture a model does not always tell where things are, and in a 3D game walking somewhere with held sticks takes many small steps and looks; the smallest model is the weakest at that. What the program reads from the screen can be wrong too, which is why Claude can ask for the picture. The text reader (the tool `read_text`) reads English unless you set "Language of the text" (Japanese, Spanish, French, German, Italian, Korean and Chinese are there), and Claude is told which language the game is in; the routines of the AutoStory for FireRed and LeafGreen still read English.
 
@@ -124,12 +124,12 @@ What to know: the server follows the MCP specification for Streamable HTTP as fa
 
 ## What it costs
 
-Claude's use is counted in tokens (about four characters each) and billed by Anthropic. Under the box you write in, the panel shows what the conversation used so far and what that costs at the public prices this build knows (November 2026, per million tokens of input / output):
+Claude's use is counted in tokens (about four characters each) and billed by Anthropic. Under the box you write in, the panel shows what the conversation used so far and what that costs at the public prices this build knows (December 2026, per million tokens of input / output):
 
 | Model | Price | For |
 |---|---|---|
-| Claude Sonnet 5.5 (default) | $2 / $10 | Questions and most changes. |
-| Claude Opus 5.5 | $4 / $20 | A hard bug or a larger design. |
+| Claude Sonnet 5.6 (default) | $2 / $10 | Questions and most changes. |
+| Claude Opus 5.6 | $4 / $20 | A hard bug or a larger design. |
 | Claude Haiku 5.5 | $0.10 / $0.50 | Quick questions. |
 | Claude Fable 5.2 | $8 / $40 | The most capable, at the highest price. |
 
