@@ -20,11 +20,18 @@ namespace PokemonAutomation{
 
 
 SnapshotManager::~SnapshotManager(){
+    //  AIPlaysAll: wait for the tasks, not for "m_cv". A conversion notifies
+    //  "m_cv" before its task counts as finished, so a wait for that misses the
+    //  end of the last conversion now and then, and never returns.
     std::unique_lock<Mutex> lg(m_lock);
-    m_cv.wait(lg, [this]{
-        cleanup();
-        return m_pending_conversions.empty();
-    });
+    while (!m_pending_conversions.empty()){
+        AsyncTask task = std::move(m_pending_conversions.begin()->second);
+        m_pending_conversions.erase(m_pending_conversions.begin());
+        //  A conversion needs the lock to end, and it can start another one.
+        lg.unlock();
+        task.wait_and_ignore_exceptions();
+        lg.lock();
+    }
 }
 SnapshotManager::SnapshotManager(Logger& logger, VideoFrameCache& cache, std::function<bool()> force_full_range)
     : m_logger(logger)

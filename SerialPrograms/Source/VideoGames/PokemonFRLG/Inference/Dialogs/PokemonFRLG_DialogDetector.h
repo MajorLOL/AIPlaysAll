@@ -90,9 +90,9 @@ public:
 
 // Same as WhiteDialogDetector, but filter for the red arrow
 // Detect the red advancement arrow by filtering for DARK red.
-// There is red/pink color text for female npcs in non-japan versions
-// might be an issue if using it for things other than shiny-hunt resetting
-// all gifts are black/blue dialogs?
+// There is red/pink color text for female npcs in non-japan versions:
+// the arrow is told from those letters by a solid square of red, which is
+// larger than in any letter.
 class AdvanceWhiteDialogDetector : public StaticScreenDetector{
 public:
     AdvanceWhiteDialogDetector(Color color);

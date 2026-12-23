@@ -50,6 +50,7 @@
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
 #include "PokemonFRLG_AutoStoryPlace.h"
+#include "PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_AutoStorySlowSteps.h"
 #include "PokemonFRLG_AutoStorySmallRoom.h"
 #include "PokemonFRLG_AutoStoryTools.h"
@@ -3518,14 +3519,15 @@ int story_heal_quick(StoryRuntime& rt, const std::string& where){
     {
         //  Her question is the second page. A only where a page waits for
         //  it (the red arrow), and then the time to print the question and
-        //  see its box. With an A every half second, as before, the next A
-        //  answered the box before it had been there for the 250 ms that
-        //  tell it: seen in none of the 16 heals of the logs of 21 to 23
-        //  December 2026. Without an arrow an A all the same, after the
-        //  time that the question needs.
+        //  see its box: with an A every half second the next A answers the
+        //  box before it has been there for the 250 ms that tell it. Without
+        //  an arrow an A all the same, after the time that the question
+        //  needs. (Until 23 December 2026 the box was seen in none of 19
+        //  heals: it was looked for where the other questions have theirs,
+        //  and her red letters were taken for the arrow.)
         bool asked = false;
         for (int looks = 0; looks < 4 && !asked; looks++){
-            SelectionDialogWatcher yes_no(COLOR_RED);
+            NurseQuestionWatcher yes_no(COLOR_RED);
             AdvanceWhiteDialogWatcher arrow(COLOR_RED);
             rt.context.wait_for_all_requests();
             asked = wait_until(rt.console, rt.context, current_time() + 2700ms, { yes_no, arrow }) == 0;
@@ -3543,9 +3545,11 @@ int story_heal_quick(StoryRuntime& rt, const std::string& where){
     }
     pbf_wait(rt.context, 300ms);
     pbf_press_button(rt.context, BUTTON_A, 160ms, 340ms);
+    Milliseconds menu_after(0);
     {
         StartMenuWatcher start_menu(COLOR_RED);
         rt.context.wait_for_all_requests();
+        const WallClock answered = current_time();
         const int ret = run_until<ProControllerContext>(
             rt.console, rt.context,
             [](ProControllerContext& context){
@@ -3560,9 +3564,22 @@ int story_heal_quick(StoryRuntime& rt, const std::string& where){
             rt.console.log("Healing: the start menu did not open after her texts; the usual end of the scene.", COLOR_ORANGE);
             return 1;
         }
+        menu_after = std::chrono::duration_cast<Milliseconds>(current_time() - answered);
     }
     pbf_mash_button(rt.context, BUTTON_B, 500ms);
     rt.context.wait_for_all_requests();
+    //  Her machine alone takes 3.2 (one Pokemon) to 5.3 seconds (six), and
+    //  she talks before and after it. A menu that opens sooner opened after
+    //  "We hope to see you again!", the answer to a NO: a YES that was lost.
+    if (menu_after < 4000ms){
+        rt.quick_heal_misses++;
+        rt.console.log(
+            "Healing: the start menu opened after " + std::to_string(menu_after.count()) +
+            " ms, too soon for a heal; the usual way.",
+            COLOR_ORANGE
+        );
+        return 0;
+    }
     rt.quick_heals++;
     rt.quick_heal_ms += (uint64_t)std::chrono::duration_cast<Milliseconds>(current_time() - begin).count();
     rt.console.log("Healed at " + where + " (the start menu opened after her texts).");

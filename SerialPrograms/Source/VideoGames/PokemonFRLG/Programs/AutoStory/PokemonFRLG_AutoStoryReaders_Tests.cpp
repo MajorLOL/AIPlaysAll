@@ -46,8 +46,10 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
+#include "PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
 namespace PokemonAutomation{
@@ -465,11 +467,76 @@ public:
 };
 
 
+
+//  The YES/NO box of the nurse's question, painted at the places of the game's
+//  script: the floor of a Pokemon Center with the lines of its tiles, the
+//  text box, and the box from x = "left" to "right" with the two words in it.
+//  (The test repository has no picture of it.)
+class Test_NurseQuestion : public UnitTest{
+public:
+    Test_NurseQuestion()
+        : UnitTest("PokemonFRLG::AutoStory the nurse's YES/NO box")
+    {
+        m_memory = 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](const char* what, const ImageRGB32& frame, bool nurse, bool others){
+            NurseQuestionDetector nurse_box(COLOR_RED);
+            SelectionDialogDetector other_box(COLOR_RED);
+            if (nurse_box.detect(frame) != nurse){
+                failures += std::string(what) + ": the nurse's box " + (nurse ? "not seen; " : "seen; ");
+            }
+            if (other_box.detect(frame) != others){
+                failures += std::string(what) + ": the box of the other questions " + (others ? "not seen; " : "seen; ");
+            }
+        };
+        for (size_t height : {(size_t)720, (size_t)1080}){
+            check("no box yet", screen(height, 0, 0, false), false, false);
+            check("the nurse's box", screen(height, 160, 192, true), true, false);
+            check("a white floor at her box", screen(height, 160, 192, false), false, false);
+            check("the box of the other questions", screen(height, 168, 216, true), false, true);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    static ImageRGB32 screen(size_t height, double left, double right, bool words){
+        ImageRGB32 frame(height * 16 / 9, height);
+        paint(frame, 0, 0, 240, 160, 0xfff0e8a0);
+        for (int line = 7; line < 240; line += 8){
+            paint(frame, line, 0, line + 1, 160, 0xffd0c888);
+            paint(frame, 0, line, 240, std::min(line + 1, 160), 0xffd0c888);
+        }
+        paint(frame, 8, 114, 232, 158, DARK);
+        paint(frame, 9, 115, 231, 157, WHITE);
+        if (right > left){
+            paint(frame, left - 6, 66, right + 6, 110, DARK);
+            paint(frame, left - 3, 69, right + 3, 107, WHITE);
+        }
+        if (words){
+            //  Of each letter two upright lines: three letters and two.
+            for (int letter = 0; letter < 5; letter++){
+                const double x = left + 8 + 6 * (letter % 3);
+                const double y = letter < 3 ? 77 : 91;
+                paint(frame, x + 0.2, y, x + 0.8, y + 9, DARK);
+                paint(frame, x + 4.2, y, x + 4.8, y + 9, DARK);
+            }
+        }
+        return frame;
+    }
+};
+
+
 }
 
 
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_FixedDamageWeakening>();
+    database.add<Test_NurseQuestion>();
     for (const Picture& picture : ENCOUNTERS){
         database.add<Test_CaughtMark>(picture.path, picture.mark);
         database.add<Test_FoeHp>(picture.path);
