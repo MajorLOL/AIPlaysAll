@@ -42,6 +42,10 @@ void split_sysbot_address(const QString& text, QString& host, int& port);
 //  The address that is kept (SYSBOT_HOST). False: none.
 bool sysbot_address(QString& host, int& port);
 
+//  The virtual controller (VIRTUAL_PAD_CODE of AIPlaysAll_VirtualPadSetup.h) has
+//  the same page too, for the consoles that this computer plays. It has no
+//  address: "host" is the console then.
+
 //  Fills in what the page asks for, as it is kept, and the test and the keeping
 //  of it (SetupRequest::net_*).
 void fill_net_consoles(SetupRequest& request);

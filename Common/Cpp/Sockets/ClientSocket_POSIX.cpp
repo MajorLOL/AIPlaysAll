@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <unistd.h>
 #include "Common/Cpp/Concurrency/ThreadPool.h"
@@ -97,6 +98,11 @@ void ClientSocket_POSIX::connect(const std::string& address, uint16_t port){
                 error = "fcntl() failed: " + std::string(strerror(errno));
                 ::close(socket);
             }else{
+                //  AIPlaysAll: send small packets (the buttons of a
+                //  controller) at once, instead of holding them back until
+                //  the one before has arrived. Without it they still arrive.
+                int no_delay = 1;
+                (void)setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, &no_delay, sizeof(no_delay));
                 m_socket.store(socket, std::memory_order_release);
             }
         }

@@ -1945,6 +1945,19 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_WindowVideo.cpp
     Source/AIPlaysAll/AIPlaysAll_WindowVideo.h
     Source/AIPlaysAll/AIPlaysAll_WindowVideo_Test.cpp
+    Source/AIPlaysAll/AIPlaysAll_PreciseWait.cpp
+    Source/AIPlaysAll/AIPlaysAll_PreciseWait.h
+    Source/AIPlaysAll/AIPlaysAll_StatePlayer.cpp
+    Source/AIPlaysAll/AIPlaysAll_StatePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_Viiper.cpp
+    Source/AIPlaysAll/AIPlaysAll_Viiper.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSelector.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSelector.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp

@@ -68,6 +68,7 @@
 #include "AIPlaysAll_Packages.h"
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Setup.h"
+#include "AIPlaysAll_VirtualPadSetup.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -1079,6 +1080,10 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
     }
     if (result.mobile_done){
         keep_mobile(result.mobile_host, result.mobile_port, result.mobile_token);
+    }
+    if (result.board_done && !result.board.isEmpty() && result.board != VIRTUAL_PAD_CODE){
+        //  A board after all (the page of the virtual controller keeps that one itself).
+        keep_virtual_pad(false);
     }
     if (result.board_ready){
         global_logger_tagged().log(

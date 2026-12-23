@@ -104,6 +104,8 @@ Separate programs that AIPlaysAll starts:
 | [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile: the picture of an Android phone. Downloaded when you use a phone | Apache 2.0 |
 | [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare: the link for co-op over the internet. Downloaded on the first invitation | Apache 2.0 |
 
+And one that you install yourself, if you want to play without a board: [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5), GPL 3.0, which makes a virtual controller. AIPlaysAll neither brings nor starts it. It talks to it over a socket on your own computer, with code of its own, written after VIIPER's documentation.
+
 ## Typefaces
 
 All under the SIL Open Font License 1.1:
