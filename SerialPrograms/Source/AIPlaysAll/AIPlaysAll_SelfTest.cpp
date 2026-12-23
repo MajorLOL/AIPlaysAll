@@ -119,6 +119,7 @@
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
 #include "AIPlaysAll_Home.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -8441,6 +8442,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_history_frames(logger);
         failed += check_periodic_runner(logger);
         failed += check_old_settings(logger);
+        failed += fast_jpeg_tests(logger);
         failed += run_instances_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);

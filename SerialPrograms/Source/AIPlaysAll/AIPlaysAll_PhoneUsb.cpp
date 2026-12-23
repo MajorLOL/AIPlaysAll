@@ -19,7 +19,6 @@
 #include <optional>
 #include <thread>
 #include <vector>
-#include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -48,6 +47,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneH264.h"
 #include "AIPlaysAll_PhoneUsb.h"
@@ -1321,10 +1321,7 @@ private:
                 for (int header : {16, 12}){
                     if (raw.size() - start - header == (qint64)width * height * 4){
                         const QImage image((const uchar*)raw.constData() + start + header, width, height, width * 4, formats[format]);
-                        QByteArray out;
-                        QBuffer buffer(&out);
-                        buffer.open(QIODevice::WriteOnly);
-                        image.convertToFormat(QImage::Format_RGB32).save(&buffer, "JPEG", 95);
+                        const QByteArray out = jpeg_of(image.convertToFormat(QImage::Format_RGB32), 95);
                         send(socket, 200, out, "image/jpeg", {{"X-Screen-Width", QByteArray::number(width)}, {"X-Screen-Height", QByteArray::number(height)}});
                         return;
                     }
@@ -1459,10 +1456,7 @@ private:
             data.clear();
             const qint64 now = since.elapsed();
             if (!newest.isNull() && ((fresh && now - sent_at >= 1000 / fps) || now - sent_at >= 1000)){
-                QByteArray jpeg;
-                QBuffer buffer(&jpeg);
-                buffer.open(QIODevice::WriteOnly);
-                newest.save(&buffer, "JPEG", 80);
+                const QByteArray jpeg = jpeg_of(newest, 80);
                 const QByteArray part = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + QByteArray::number(jpeg.size()) + "\r\n\r\n" + jpeg + "\r\n";
                 if (socket.write(part) != part.size() || !socket.waitForBytesWritten(10000)){
                     return;

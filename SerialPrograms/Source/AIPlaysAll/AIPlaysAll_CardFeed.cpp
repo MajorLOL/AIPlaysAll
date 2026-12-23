@@ -9,7 +9,6 @@
 #include <memory>
 #include <mutex>
 #include <vector>
-#include <QBuffer>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QEventLoop>
@@ -33,7 +32,9 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_RemotePlay.h"
 #include "AIPlaysAll_CardClaim.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_ImageShrink.h"
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_CardFeed.h"
 #include "AIPlaysAll_Usage.h"
@@ -105,12 +106,11 @@ void encode(QVideoFrame frame, int width, int height){
     frame = QVideoFrame();
     QImage image = converted ? to_QImage_ref(converted) : QImage();
     if (!image.isNull()){
-        if (image.width() > width || image.height() > height){
-            image = image.scaled(width, height, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        }
-        QByteArray jpeg;
-        QBuffer buffer(&jpeg);
-        if (buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", JPEG_QUALITY) && !jpeg.isEmpty()){
+        //  As large as fits. (Not Qt's scaling and JPEG: together they took
+        //  most of the time, up to 60 times a second.)
+        image = shrink_to_width(image, std::min(width, image.width() * height / image.height()));
+        QByteArray jpeg = jpeg_of(image, JPEG_QUALITY);
+        if (!jpeg.isEmpty()){
             std::lock_guard<std::mutex> lg(g_lock);
             g_jpeg = std::move(jpeg);
             g_serial++;
@@ -730,11 +730,10 @@ int run_card_feed_self_check(QString& log){
     {
         QImage image(1920, 1080, QImage::Format_RGB32);
         image.fill(Qt::darkGreen);
-        image = image.scaled(1280, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        QByteArray jpeg;
-        QBuffer buffer(&jpeg);
-        const bool saved = buffer.open(QIODevice::WriteOnly) && image.save(&buffer, "JPG", JPEG_QUALITY);
-        check(saved && jpeg.startsWith("\xFF\xD8"), "card feed: a picture is made JPEG");
+        image = shrink_to_width(image, std::min(1280, image.width() * 720 / image.height()));
+        const QByteArray jpeg = jpeg_of(image, JPEG_QUALITY);
+        check(jpeg.startsWith("\xFF\xD8"), "card feed: a picture is made JPEG");
+        check(QImage::fromData(jpeg, "JPG").size() == QSize(1280, 720), "card feed: and it is 1280 x 720");
     }
     //  Which installation has the card open.
     failed += CardClaim::run_card_claim_self_check(log);

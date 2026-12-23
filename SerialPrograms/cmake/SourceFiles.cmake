@@ -1730,6 +1730,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp
