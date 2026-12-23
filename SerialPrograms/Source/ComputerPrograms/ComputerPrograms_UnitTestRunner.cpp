@@ -9,6 +9,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/ExpressionEvaluator_Tests.h"
 #include "Common/Cpp/HttpServer/HttpServer_Tests.h"
+#include "Common/Cpp/Json/JsonTools_Tests.h"
 #include "Common/Cpp/ListenerSet.h"
 #include "Common/Cpp/Mcp/McpServer_Tests.h"
 #include "Common/Cpp/MoveOnlyFunction_Tests.h"
@@ -26,7 +27,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
-#include "Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h"
+#include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
@@ -68,6 +69,7 @@
 #include "CommonFramework/VideoPipeline/YUVFrameConversion_Tests.h"
 #include "CommonTools/VisualDetectors/BlackBorderDetector.h"
 #include "CommonTools/OCR/OCR_Tests.h"
+#include "CommonTools/ScreenEvents/ScreenEvents_Tests.h"
 #include "Controllers/ControllerSession_Tests.h"
 #include "Controllers/JoystickTools_Tests.h"
 #include "ML/Models/ML_ModelCache.h"
@@ -78,6 +80,7 @@
 
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h"
 #include "NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.h"
 #include "NintendoSwitch/Controllers/SysbotBase/SysbotBase_Connection.h"
@@ -113,6 +116,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_BlackBorderDetector(ret);
     add_tests_ExpressionEvaluator(ret);
     add_tests_ListenerSet(ret);
+    add_tests_JsonTools(ret);
     add_tests_MoveOnlyFunction(ret);
     add_tests_PeriodicRunner(ret);
     add_tests_MemoryPool(ret);
@@ -146,7 +150,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
 #endif
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
-    Pokemon::add_tests_AutoStorySelect(ret);
+    Pokemon::add_tests_AutoStory(ret);
+    add_tests_ScreenEvents(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
@@ -174,6 +179,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_TesterPictures(ret);
     NintendoSwitch::add_tests_CheckOnlineDetector(ret);
     NintendoSwitch::add_tests_FailedToConnectDetector(ret);
+    NintendoSwitch::add_tests_SystemKeyboardDetector(ret);
     NintendoSwitch::add_tests_UpdatePopupDetector(ret);
     NintendoSwitch::Typewriter::add_tests_TypewriterTextMapping(ret);
     NintendoSwitch::PokemonBDSP::add_tests(ret);

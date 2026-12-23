@@ -766,6 +766,18 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## The AutoStory of Legends: Z-A (experimental, 23 December 2026)
+
+Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #644 there](https://github.com/dayfine/Arduino-Source/pull/644)); see [CREDITS.md](CREDITS.md).
+
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/`, `Programs/PokemonLZA_BallThrow.*`, `Programs/PokemonLZA_LockOnSweep.*`, `Inference/Battles/PokemonLZA_BattleHudDetectors.*`, `Inference/Map/PokemonLZA_MapPinReader.*`, `PokemonLZA_MapPoint.h`, `PokemonLZA_MinimapMatch*` and 24 files in `Inference/` (the readers of the story's screens and their tests)
+- A `SerialPrograms/Source/Pokemon/AutoStory/` (`Data/`, `Engine/`, `Options/`, `Testing/`, `Types/`, `Pokemon_StoryFailure.h`, `Pokemon_StoryLog*`, `Pokemon_AutoStory_Tests.h`)
+- A `SerialPrograms/Source/CommonTools/ScreenEvents/`, `CommonTools/ScreenMachine/`, `Common/Cpp/Json/JsonTools_Tests.*`, `NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.*`, `NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.*`, `SerialPrograms/cmake/EmbedTextFiles.cmake`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_DialogDetector.cpp`, `PokemonLZA_DialogDetector.h`, `Programs/PokemonLZA_GameEntry.h`, `Programs/Farming/PokemonLZA_InPlaceCatcher.cpp` (the sweep of the camera is in `LockOnSweep` now)
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default)
+- M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`

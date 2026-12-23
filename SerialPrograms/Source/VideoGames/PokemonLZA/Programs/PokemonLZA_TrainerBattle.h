@@ -43,6 +43,13 @@ public:
         ProControllerContext& context
     );
 
+    //  AIPlaysAll: of moves that are equally effective, take the next one
+    //  after the last used instead of always the first: the one just used is
+    //  on its cooldown. Off by default. Not in "Blind Mash".
+    void set_alternate_ties(bool alternate){
+        m_alternate_ties = alternate;
+    }
+
 
 private:
     void run_lock_recovery(ConsoleHandle& console, ProControllerContext& context);
@@ -52,6 +59,8 @@ private:
     BattleAIOption& m_settings;
 
     size_t m_consecutive_failures;
+    bool m_alternate_ties = false;
+    size_t m_next_index = 0;
 };
 
 

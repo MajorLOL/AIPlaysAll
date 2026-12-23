@@ -421,6 +421,37 @@ jobs:
             cp -R "$dir" "CommandLineTests/PokemonFRLG/$name"
           done
 
+      #  The frames of the AutoStory of Legends: Z-A (as in the Windows build).
+      - name: Checkout dayfine's Legends Z-A test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'ee10083592f059cd9660af58da9b1ab65a624679'  # the same as the Windows build
+          path: 'dayfine-CommandLineTests-LZA'
+          sparse-checkout: |
+            NintendoSwitch/SystemKeyboardDetector
+            PokemonLZA/AutoStoryConfirmChoices
+            PokemonLZA/AutoStoryDetectors
+            PokemonLZA/AutoStoryDialogChoices
+            PokemonLZA/AutoStoryNewGame
+            PokemonLZA/AutoStoryScreenEvents
+            PokemonLZA/AutoStoryStarts
+            PokemonLZA/PartyBarDetector
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's Legends Z-A test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        shell: bash
+        run: |
+          for game in NintendoSwitch PokemonLZA; do
+            for dir in "dayfine-CommandLineTests-LZA/$game"/*/; do
+              name=$(basename "$dir")
+              if [ -e "CommandLineTests/$game/$name" ]; then echo "CommandLineTests/$game/$name is already there"; exit 1; fi
+              mv "$dir" "CommandLineTests/$game/$name"
+            done
+          done
+
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'
         shell: bash
