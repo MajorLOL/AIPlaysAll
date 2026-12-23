@@ -17,7 +17,6 @@
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
-#include "AIPlaysAll/AIPlaysAll_MgbaCore.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
@@ -36,7 +35,8 @@ constexpr std::chrono::milliseconds MAX_CLOCK_LAG(500);
 
 constexpr std::chrono::milliseconds RECONNECT_DELAY(2000);
 
-//  One GBA frame, rounded down: polling faster only repeats a frame number.
+//  One GBA frame (or Game Boy frame, which is as long), rounded down: polling
+//  faster only repeats a frame number.
 constexpr std::chrono::milliseconds POLL_PERIOD(16);
 
 
@@ -73,6 +73,23 @@ bool is_local_host(std::string_view host){
 }  // namespace
 
 
+
+MgbaComposeGeometry mgba_compose_geometry(size_t width, size_t height){
+    MgbaComposeGeometry geometry;
+    if (width == 0 || height == 0 || 2 * width == 3 * height){
+        return geometry;
+    }
+    if (width * geometry.canvas_height > height * geometry.canvas_width){
+        geometry.box_width = geometry.canvas_width;
+        geometry.box_height = geometry.canvas_width * height / width;
+    }else{
+        geometry.box_width = geometry.canvas_height * width / height;
+        geometry.box_height = geometry.canvas_height;
+    }
+    geometry.box_x = (geometry.canvas_width - geometry.box_width) / 2;
+    geometry.box_y = (geometry.canvas_height - geometry.box_height) / 2;
+    return geometry;
+}
 
 ImageRGB32 compose_mgba_frame(const ImageViewRGB32& gba_frame, const MgbaComposeGeometry& geometry){
     if (geometry.box_x + geometry.box_width > geometry.canvas_width ||
@@ -186,9 +203,10 @@ std::shared_ptr<const VideoSourceDescriptor> VideoSourceDescriptor_MgbaBuiltIn::
     }
     const QString path = QFileDialog::getOpenFileName(
         nullptr,
-        AIPlaysAll::tr_ui("Open a Game Boy Advance game"),
+        AIPlaysAll::tr_ui("Open a Game Boy game"),
         start,
-        AIPlaysAll::tr_ui("Game Boy Advance games") + " (*.gba);;" + AIPlaysAll::tr_ui("All files") + " (*)"
+        AIPlaysAll::tr_ui("Game Boy, Game Boy Color and Game Boy Advance games") + " (*.gba *.gbc *.gb);;" +
+            AIPlaysAll::tr_ui("All files") + " (*)"
     );
     if (path.isEmpty()){
         //  Cancelled: keep the game chosen before.
@@ -363,7 +381,10 @@ void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection
                 reply.frame, reply.width, reply.height, reply.path, gba_frame.width(), gba_frame.height()
             ));
         }
-        publish_frame(compose_mgba_frame(gba_frame), stamp.time);
+        publish_frame(
+            compose_mgba_frame(gba_frame, mgba_compose_geometry(gba_frame.width(), gba_frame.height())),
+            stamp.time
+        );
     }while (!wait_or_stop(POLL_PERIOD));
 }
 
@@ -386,11 +407,14 @@ void VideoSource_MgbaLink::poll_builtin(Connection& connection){
         last_frame = frame.number;
         ImageViewRGB32 view(
             const_cast<uint32_t*>(frame.pixels->data()),
-            AIPlaysAll::MgbaCore::WIDTH * sizeof(uint32_t),
-            AIPlaysAll::MgbaCore::WIDTH,
-            AIPlaysAll::MgbaCore::HEIGHT
+            frame.width * sizeof(uint32_t),
+            frame.width,
+            frame.height
         );
-        publish_frame(compose_mgba_frame(view), stamp.time);
+        publish_frame(
+            compose_mgba_frame(view, mgba_compose_geometry(frame.width, frame.height)),
+            stamp.time
+        );
 
         //  About once a second: is the emulator still there? (A lost
         //  connection throws, and the poller connects again.)

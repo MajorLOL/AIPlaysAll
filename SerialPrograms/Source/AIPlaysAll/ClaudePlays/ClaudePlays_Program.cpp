@@ -1005,6 +1005,12 @@ std::string setup_text(const GameProfile& profile){
                 "as a Switch Pro Controller, and the adapter plays the console's own pad. Not tried on a " +
                 profile.category + " yet: first check that the d-pad moves in a menu and that the buttons are "
                 "where the program says"
+            : profile.built_in_mgba
+            ? std::string(
+                "no console, capture card or board: the emulator mGBA, which is built into this program, plays "
+                "the game. Under Video Input, pick Built-in mGBA (experimental) and choose the file of your own "
+                "game (.gb or .gbc); as the controller, TCP: mGBA Link with its default address. Not tried with a "
+                "whole game yet: first check that the d-pad moves")
             : std::string("the game on the screen, with the controller its other programs use") +
               (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "")) +
         ". Text is read in the language set under \"Language of the text\" (English unless you change it).";
@@ -1521,6 +1527,10 @@ namespace{
 //  The ground of a game's card.
 QRgb card_ground(GameId game){
     switch (game){
+    case GameId::RED_BLUE_YELLOW:
+        return qRgb(0x9a, 0x2c, 0x2c);
+    case GameId::GOLD_SILVER_CRYSTAL:
+        return qRgb(0x8a, 0x6a, 0x1c);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
     case GameId::MARIO_KART_8_DELUXE:

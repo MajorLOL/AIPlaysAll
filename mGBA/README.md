@@ -12,20 +12,27 @@ it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked
 
 ## The easy way: mGBA built into AIPlaysAll
 
-Since December 2026 AIPlaysAll has mGBA's Game Boy Advance core inside it (libmgba 0.10, see
-[CREDITS.md](../CREDITS.md)). Nothing else to install, no script to load:
+Since December 2026 AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
+Color and the Game Boy Advance (libmgba 0.10, see [CREDITS.md](../CREDITS.md)). Nothing else to
+install, no script to load:
 
-1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba` file
-   of your own; AIPlaysAll does not include or download one). Pick it again to choose another game.
+1. Under **Video Input**, pick **Built-in mGBA (experimental)** and choose your game (a `.gba`,
+   `.gbc` or `.gb` file of your own; AIPlaysAll does not include or download one). Pick it again to
+   choose another game.
 2. As the controller, **TCP: mGBA Link** with its default address (`127.0.0.1:47801`): the
    built-in mGBA answers there for this program.
 3. For FireRed and LeafGreen: Settings of Pokémon FRLG, **Device: GBA Emulator (mGBA, experimental)**.
+
+Pokémon Red, Blue and Yellow, and Gold, Silver and Crystal, each have a tile on the page with the
+games, with AI Plays and Macro. Any other game: AI Plays in Other Games.
 
 The game runs inside the program at its own speed and keeps running when you press "Reset Video".
 The game's own save (what it writes when you save in the game) goes next to the game as `.sav`, the
 same file mGBA uses, so you can go on in either. The built-in mGBA speaks the same protocol as
 `bridge.lua` (below) on `127.0.0.1:47811` (or the next free port), so another program could use it
-too. Experimental: tested with a tiny game written for the tests, not yet with FireRed itself.
+too. A Game Boy picture (160x144) is shown 7.5 times as large, over the whole height; a game for the
+Super Game Boy has its colors, without the border. Experimental: tested with tiny games written for
+the tests, one for each of the three consoles, not yet with FireRed or Red itself.
 
 The rest of this page is about the separate mGBA with `bridge.lua`, which stays as a choice.
 

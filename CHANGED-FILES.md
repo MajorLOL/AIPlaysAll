@@ -842,3 +842,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
+
+## Game Boy and Game Boy Color games in the built-in mGBA (23 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (a comment)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)

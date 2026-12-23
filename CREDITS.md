@@ -80,7 +80,7 @@ The name in the last column is the file with the full license text, in the folde
 | [SDL 3](https://github.com/libsdl-org/SDL) | zlib | `SDL3-zlib.txt` |
 | [miniz](https://github.com/richgel999/miniz) | MIT | `miniz-MIT.txt` |
 | [Monocypher](https://monocypher.org/) 4.0.2 (checks the signature of an update; unmodified, in `3rdParty/Monocypher-4.0.2`) | CC0 or BSD 2-Clause | `Monocypher-BSD-2-Clause-CC0.txt` |
-| [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, only its Game Boy Advance core, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
+| [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, its cores for the Game Boy, Game Boy Color and Game Boy Advance, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
 | blip_buf by Shay Green, inside mGBA | LGPL 2.1 or later | `mGBA-blip_buf-LGPL-2.1.txt` |
 | inih by Ben Hoyt, inside mGBA | New BSD | `mGBA-inih-BSD-3-Clause.txt` |
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 by Paul-Louis Ageneau and contributors (co-op over the internet), with [libjuice](https://github.com/paullouisageneau/libjuice) | MPL 2.0 | `libdatachannel-libjuice-MPL-2.0.txt` |

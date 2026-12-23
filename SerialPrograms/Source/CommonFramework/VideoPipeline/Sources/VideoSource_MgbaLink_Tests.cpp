@@ -148,6 +148,55 @@ private:
     GeometryCase m_case;
 };
 
+
+//  AIPlaysAll: where a picture of another size goes (mgba_compose_geometry()).
+struct FitCase{
+    std::string name;
+    size_t width;
+    size_t height;
+    size_t box_x;
+    size_t box_y;
+    size_t box_width;
+    size_t box_height;
+};
+
+class Test_Fit : public UnitTest{
+public:
+    Test_Fit(FitCase test_case)
+        : UnitTest(std::format("CommonFramework::VideoSource_MgbaLink - fit - {}", test_case.name))
+        , m_case(std::move(test_case))
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const MgbaComposeGeometry box = mgba_compose_geometry(m_case.width, m_case.height);
+        if (box.box_x != m_case.box_x || box.box_y != m_case.box_y ||
+            box.box_width != m_case.box_width || box.box_height != m_case.box_height
+        ){
+            return std::format("{}x{} at ({}, {})", box.box_width, box.box_height, box.box_x, box.box_y);
+        }
+        //  Its first and last pixel land in the corners of that box, with
+        //  nothing outside it.
+        ImageRGB32 frame(m_case.width, m_case.height);
+        frame.fill(0xff808080);
+        frame.pixel(0, 0) = 0xffff0000;
+        frame.pixel(m_case.width - 1, m_case.height - 1) = 0xff0000ff;
+        const ImageRGB32 canvas = compose_mgba_frame(frame, box);
+        const size_t right = box.box_x + box.box_width - 1;
+        const size_t bottom = box.box_y + box.box_height - 1;
+        if (canvas.pixel(box.box_x, box.box_y) != 0xffff0000 || canvas.pixel(right, bottom) != 0xff0000ff){
+            return "the corners of the picture are not in the corners of the box";
+        }
+        if ((box.box_x > 0 && canvas.pixel(box.box_x - 1, 500) != 0xff000000) ||
+            (right + 1 < canvas.width() && canvas.pixel(right + 1, 500) != 0xff000000)
+        ){
+            return "something is drawn beside the box";
+        }
+        return true;
+    }
+
+private:
+    FitCase m_case;
+};
+
 }  // namespace
 
 
@@ -194,6 +243,16 @@ void add_tests_VideoSource_MgbaLink(UnitTestDatabase& database){
     };
     for (const GeometryCase& test_case : GEOMETRY_CASES){
         database.add<Test_Geometry>(test_case);
+    }
+
+    const FitCase FIT_CASES[] = {
+        {"Game Boy Advance: where the Switch shows it", 240, 160, 180, 5, 1560, 1040},
+        {"Game Boy: the whole height", 160, 144, 360, 0, 1200, 1080},
+        {"Super Game Boy with its border", 256, 224, 343, 0, 1234, 1080},
+        {"a wide picture: the whole width", 400, 100, 0, 300, 1920, 480},
+    };
+    for (const FitCase& test_case : FIT_CASES){
+        database.add<Test_Fit>(test_case);
     }
 }
 
