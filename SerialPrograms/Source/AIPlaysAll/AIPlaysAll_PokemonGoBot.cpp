@@ -126,7 +126,10 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
         }
     }
     PartCounts::tells_its_parts();
-    m_phone.set_on_line([this](const QString& line){ on_line(line); });
+    m_phone.set_on_line([this](const QString& line){
+        on_line(line);
+        watch_storage(line);
+    });
 }
 
 PhoneBot::~PhoneBot(){
@@ -140,6 +143,7 @@ PhoneBot::~PhoneBot(){
         }
     }
     m_phone.set_on_line(std::function<void(const QString&)>());
+    storage_done();
 }
 
 
@@ -168,6 +172,44 @@ void PhoneBot::on_line(const QString& text){
     if (note.has_value()){
         PartCounts::note(part_name(note->part, note->kind), note->result.outcome, note->result.why, (int64_t)(note->seconds * 1000), note->kind);
     }
+}
+
+void PhoneBot::watch_storage(const QString& text){
+    if (!Storage::says_something(text)){
+        return;
+    }
+    std::optional<Storage::News> news;
+    try{
+        QJsonObject memory = read_json(Storage::MEMORY_FILE);
+        const QJsonObject before = memory.value(package()).toObject();
+        QJsonObject app = before;
+        news = Storage::line(text, app, wall());
+        if (app != before){
+            memory[package()] = app;
+            write_json(Storage::MEMORY_FILE, memory);
+        }
+        if (app.contains("full") && !m_full_since.has_value()){
+            m_full_since = monotonic();
+        }else if (!app.contains("full") && m_full_since.has_value()){
+            storage_done();                             //  (there is room again)
+        }
+    }catch (const std::exception&){
+        //  (the file cannot be written: it is told again the next time)
+    }
+    if (news.has_value() && m_storage_report){
+        m_storage_report(package(), *news);
+    }
+}
+
+void PhoneBot::storage_done(){
+    if (m_full_since.has_value()){
+        PartCounts::note(Storage::PART, PartCounts::Outcome::FAILED, Storage::PART_WHY,
+            (int64_t)((monotonic() - *m_full_since) * 1000), PartCounts::Kind::LUCK);
+        m_full_since.reset();
+    }else if (m_caught > m_caught_before){
+        PartCounts::note(Storage::PART, PartCounts::Outcome::WORKED, "", 0, PartCounts::Kind::LUCK);
+    }
+    m_caught_before = m_caught;
 }
 
 uint64_t PhoneBot::lines_told(){
@@ -517,6 +559,7 @@ QString PhoneBot::battle_app(){
 
 void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
+    storage_done();
     m_map.spin = true;
     m_map.catching = true;
     m_map.storage_full = false;

@@ -87,6 +87,7 @@
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoStep.h"
+#include "AIPlaysAll_PokemonGoStorage.h"
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
@@ -2665,6 +2666,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(parts_wrong == 0, "the bot tells which of its parts worked and which failed, with why");
+    }
+    //  Is there room for another Pokemon (told to the person: the bot transfers none).
+    {
+        QString storage_report;
+        const int storage_wrong = PokemonGo::Storage::run_self_check(storage_report);
+        for (const QString& line : storage_report.split('\n')){
+            if (line.startsWith("  FAILED: ")){
+                check(false, line.mid(10));
+            }
+        }
+        check(storage_wrong == 0, "the bot tells when the Pokemon storage is full, or almost");
     }
     //  The text reader, ported to C++ (issue #30): the table that Tesseract writes made into lines of words with their places, as
     //  gamebot.ocr_lines() makes them (354 tables, 36 of them read from frames of real fights), and - where the tesseract program is

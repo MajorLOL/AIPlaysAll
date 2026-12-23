@@ -140,7 +140,7 @@ All options, as the program shows them, with their defaults:
 | "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
 | The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
 | "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |
-| "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. |
+| "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. A Discord channel with the tag *Stuck* gets a message with a ping. |
 | "heat: ... pausing" | Take the phone out of its case or out of the sun. It goes on when it has cooled down. |
 | The same screen keeps coming back | Close it by hand and send the picture of that step (see [the steps](GO-AUTOPLAY-STEPS.md)). |
 

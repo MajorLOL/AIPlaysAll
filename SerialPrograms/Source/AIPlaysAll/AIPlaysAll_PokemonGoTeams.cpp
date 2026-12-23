@@ -21,6 +21,7 @@
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoPy.h"
+#include "AIPlaysAll_PokemonGoStorage.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoVision.h"
 
@@ -660,19 +661,15 @@ StorageLook storage_steps(Host& host, const QString& search){
     StorageLook out;
     host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
     std::optional<std::vector<std::pair<int, int>>> spots;
-    static const QRegularExpression COUNT("^\\d{1,4}/\\d{3,4}$", UCP);
     for (int step = 0; step < 7; step++){
         const cv::Mat shot = Flow::settled(host, 2.5);
         const Nav::Lines lines = host.ocr_lines(shot, 100, 2150);
         const std::vector<Word> ws = words_of(lines);
         const double k = shot.rows / 2208.0;
-        QString count;
+        const std::optional<Storage::Places> places = Storage::places(lines, shot.rows);
         bool top_pokemon = false;
         bool top_items = false;
         for (const Word& w : ws){
-            if (count.isEmpty() && w.y < 500 * k && COUNT.match(w.w).hasMatch()){
-                count = w.w;
-            }
             if (like(w.w, "POKEMON") && w.y < 450 * k){
                 top_pokemon = true;
             }
@@ -681,11 +678,10 @@ StorageLook storage_steps(Host& host, const QString& search){
             }
         }
         host.log(QString("storage: step %1: %2").arg(step).arg(reads_of(lines, 90)));
-        if ((!count.isEmpty() || top_pokemon) && !top_items){
-            if (!count.isEmpty()){
-                const QStringList parts = count.split('/');
-                out.used = parts[0].toInt();
-                out.max = parts[1].toInt();
+        if ((places.has_value() || top_pokemon) && !top_items){
+            if (places.has_value()){
+                out.used = places->used;
+                out.max = places->max;
             }
             host.save_picture("g_storage.png", shot);
             std::optional<std::pair<int, int>> field;
@@ -697,7 +693,7 @@ StorageLook storage_steps(Host& host, const QString& search){
             }
             const std::pair<int, int> at = field.value_or(std::make_pair(shot.cols / 2, (int)(STORAGE_SEARCH_Y * shot.rows)));
             host.log(QString("storage: the Pokémon storage is open (%1) - searching at (%2, %3)")
-                .arg(count.isEmpty() ? QString("count not read") : count).arg(at.first).arg(at.second));
+                .arg(places.has_value() ? QString("%1/%2").arg(places->used).arg(places->max) : QString("count not read")).arg(at.first).arg(at.second));
             tap_at(host, at);
             host.sleep(1.5);
             party_clear_and_type(host, search);

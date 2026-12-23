@@ -298,7 +298,7 @@ The camera is turned a little at a time, a bit more than a full circle per round
 
 **When:** The Poké Ball button on the map turns gold (storage full), or a stop says the bag is full.
 
-With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage is full* only stops are spun). When both are full the bag is cleaned up first; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the next app comes, otherwise the bot waits until you open the game again.
+With a full storage catching pauses for 30 minutes (and with *Spin PokéStops when the storage is full* only stops are spun). Only you can make room, so AIPlaysAll tells it: in the log and, with a ping, in Discord (tag *Stuck*), again after a day while it is still full. When it reads that 20 places or fewer are left, it tells that once too. When both are full the bag is cleaned up first; if that frees nothing and *Close the game when both are full* is on, the game is closed: in a daily run the next app comes, otherwise the bot waits until you open the game again.
 
 **In the log:** `POKÉMON STORAGE FULL`, `POKÉMON STORAGE AND BAG FULL`, `catching re-enabled`
 

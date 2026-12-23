@@ -67,6 +67,7 @@
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoSight.h"
 #include "AIPlaysAll_PokemonGoStep.h"
+#include "AIPlaysAll_PokemonGoStorage.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
 #include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
@@ -349,6 +350,9 @@ public:
     //  Discord channel takes them, gamebot's setting 'shiny_check'.)
     typedef std::function<void(const QString& package, const std::vector<std::pair<QString, int>>& fresh, int found, const QString& picture)> ShinyReport;
     void set_shiny_report(ShinyReport report){ m_shiny_report = std::move(report); }
+    //  The Pokémon storage of an app is full, or almost (AIPlaysAll_PokemonGoStorage.h): only the person can make room, so it is told.
+    typedef std::function<void(const QString& package, const Storage::News& news)> StorageReport;
+    void set_storage_report(StorageReport report){ m_storage_report = std::move(report); }
     //  Told of every count of the run ("stops", "caught", "fled", "won", "lost"): the counters of the program (the history of the days of
     //  the bot's web page, now the Runs panel of AIPlaysAll).
     void set_on_count(std::function<void(const QString&)> on_count){ m_on_count = std::move(on_count); }
@@ -360,6 +364,9 @@ private:
     //  lines_since(): those after the `count` that lines_told() said before.  counted(): a go at `part`: `run` does it, `judge` says how it went
     //  from what that returned and the lines (nothing: no go).  An error is a failure, and goes on.
     void on_line(const QString& text);
+    //  watch_storage(): what such a line says of the Pokémon storage.  storage_done(): another app comes, or the run ends.
+    void watch_storage(const QString& text);
+    void storage_done();
     uint64_t lines_told();
     QStringList lines_since(uint64_t count);
     //  Each app is an account of its own, and its parts can fail on their own.  (Those that fail now and then by themselves are counted together.)
@@ -460,6 +467,9 @@ private:
     std::optional<double> m_encounter_from;             //  since when that goes on
     bool m_ran_away = false;                            //  the bot itself left it, after its last ball
     ShinyReport m_shiny_report;
+    StorageReport m_storage_report;
+    std::optional<double> m_full_since;                 //  the Pokémon storage is full since then
+    int m_caught_before = 0;                            //  the catches of this run before this app
     std::function<void(const QString&)> m_on_count;
     int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)
 };
