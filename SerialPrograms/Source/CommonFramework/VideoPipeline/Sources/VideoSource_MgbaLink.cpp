@@ -4,8 +4,10 @@
  *
  */
 
+#include <string.h>
 #include <charconv>
 #include <format>
+#include <vector>
 #include <QFileDialog>
 #include <QImage>
 #include <QPainter>
@@ -20,6 +22,7 @@
 #include "AIPlaysAll/AIPlaysAll_MgbaCore.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "VideoSource_MgbaLink.h"
 
@@ -87,22 +90,37 @@ ImageRGB32 compose_mgba_frame(const ImageViewRGB32& gba_frame, const MgbaCompose
             )
         );
     }
-    ImageRGB32 canvas(geometry.canvas_width, geometry.canvas_height);
-    canvas.fill(0xff000000);
+    //  In the memory of an earlier picture: 8 MB of new memory for each of the
+    //  60 pictures a second takes longer than the picture itself.
+    ImageRGB32 canvas = VideoFrameBufferCache::instance().make(Resolution(geometry.canvas_width, geometry.canvas_height));
     const size_t src_width = gba_frame.width();
     const size_t src_height = gba_frame.height();
     if (src_width == 0 || src_height == 0){
+        canvas.fill(0xff000000);
         return canvas;
     }
     std::vector<size_t> src_x(geometry.box_width);
     for (size_t x = 0; x < geometry.box_width; x++){
         src_x[x] = (2 * x + 1) * src_width / (2 * geometry.box_width);
     }
-    for (size_t y = 0; y < geometry.box_height; y++){
-        const size_t sy = (2 * y + 1) * src_height / (2 * geometry.box_height);
-        for (size_t x = 0; x < geometry.box_width; x++){
-            canvas.pixel(geometry.box_x + x, geometry.box_y + y) = gba_frame.pixel(src_x[x], sy);
+    //  One line of the game is several lines of the picture: it is drawn once,
+    //  with the black beside it, and copied.
+    const std::vector<uint32_t> black(geometry.canvas_width, 0xff000000);
+    std::vector<uint32_t> line = black;
+    size_t drawn = src_height;              //  The line of the game in "line": none yet.
+    for (size_t y = 0; y < geometry.canvas_height; y++){
+        const uint32_t* row = black.data();
+        if (geometry.box_y <= y && y < geometry.box_y + geometry.box_height){
+            const size_t sy = (2 * (y - geometry.box_y) + 1) * src_height / (2 * geometry.box_height);
+            if (sy != drawn){
+                for (size_t x = 0; x < geometry.box_width; x++){
+                    line[geometry.box_x + x] = gba_frame.pixel(src_x[x], sy);
+                }
+                drawn = sy;
+            }
+            row = line.data();
         }
+        memcpy(&canvas.pixel(0, y), row, geometry.canvas_width * sizeof(uint32_t));
     }
     return canvas;
 }

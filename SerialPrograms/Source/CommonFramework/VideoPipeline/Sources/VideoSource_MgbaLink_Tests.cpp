@@ -71,6 +71,60 @@ private:
 };
 
 
+//  Every pixel of the composed picture, by the rule in the header; twice, so
+//  that the second picture is in the memory of the first.
+struct WholeInput{
+    size_t width;
+    size_t height;
+    MgbaComposeGeometry geometry;
+};
+struct WholeCase{
+    std::string name;
+    WholeInput input;
+};
+
+class Test_ComposeWhole : public UnitTest{
+public:
+    Test_ComposeWhole(WholeCase test_case)
+        : UnitTest(std::format("CommonFramework::VideoSource_MgbaLink - every pixel - {}", test_case.name))
+        , m_case(std::move(test_case))
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const MgbaComposeGeometry& box = m_case.input.geometry;
+        for (uint32_t color : {0xff804020u, 0xff10c0f0u}){
+            ImageRGB32 frame(m_case.input.width, m_case.input.height);
+            for (size_t y = 0; y < frame.height(); y++){
+                for (size_t x = 0; x < frame.width(); x++){
+                    frame.pixel(x, y) = color ^ (uint32_t)(x << 8) ^ (uint32_t)y;
+                }
+            }
+            const ImageRGB32 canvas = compose_mgba_frame(frame, box);
+            if (canvas.width() != box.canvas_width || canvas.height() != box.canvas_height){
+                return std::format("canvas is {}x{}, expected {}x{}", canvas.width(), canvas.height(), box.canvas_width, box.canvas_height);
+            }
+            for (size_t y = 0; y < canvas.height(); y++){
+                for (size_t x = 0; x < canvas.width(); x++){
+                    uint32_t expected = 0xff000000;
+                    if (box.box_x <= x && x < box.box_x + box.box_width && box.box_y <= y && y < box.box_y + box.box_height && frame.width() > 0){
+                        expected = frame.pixel(
+                            (2 * (x - box.box_x) + 1) * frame.width() / (2 * box.box_width),
+                            (2 * (y - box.box_y) + 1) * frame.height() / (2 * box.box_height)
+                        );
+                    }
+                    if (canvas.pixel(x, y) != expected){
+                        return std::format("({}, {}) is {:08x}, expected {:08x}", x, y, canvas.pixel(x, y), expected);
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+private:
+    WholeCase m_case;
+};
+
+
 //  "host:port" parsing for the descriptor.
 struct AddressInput{
     std::string address;
@@ -170,6 +224,18 @@ void add_tests_VideoSource_MgbaLink(UnitTestDatabase& database){
     };
     for (const ComposeCase& test_case : COMPOSE_CASES){
         database.add<Test_Compose>(test_case);
+    }
+
+    const WholeCase WHOLE_CASES[] = {
+        {.name = "a GBA game at 1080p", .input = {240, 160, {}}},
+        {.name = "a picture of another size", .input = {160, 144, {.box_x = 360, .box_y = 0, .box_width = 1200, .box_height = 1080}}},
+        {.name = "the size of the game", .input = {240, 160, {.canvas_width = 240, .canvas_height = 160, .box_x = 0, .box_y = 0, .box_width = 240, .box_height = 160}}},
+        {.name = "smaller than the game", .input = {240, 160, {.canvas_width = 101, .canvas_height = 67, .box_x = 1, .box_y = 2, .box_width = 97, .box_height = 61}}},
+        {.name = "one pixel", .input = {1, 1, {.canvas_width = 64, .canvas_height = 48, .box_x = 8, .box_y = 8, .box_width = 32, .box_height = 16}}},
+        {.name = "no picture", .input = {0, 0, {.canvas_width = 64, .canvas_height = 48, .box_x = 8, .box_y = 8, .box_width = 32, .box_height = 16}}},
+    };
+    for (const WholeCase& test_case : WHOLE_CASES){
+        database.add<Test_ComposeWhole>(test_case);
     }
 
     const AddressCase ADDRESS_CASES[] = {
