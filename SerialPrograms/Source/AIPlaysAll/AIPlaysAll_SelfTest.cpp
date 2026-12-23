@@ -4160,6 +4160,85 @@ int check_collection_lists(const QString& out, Logger& logger){
         older["nidoran-f"].shiny == 1,
         "the larger count of two tables"
     );
+    //  What the table learns from the PC's boxes (23 December 2026: a NIDORAN M
+    //  and a MAGIKARP in the first box, neither in the table, and the game
+    //  counted two species more than the table).
+    {
+        using AutoStoryBoxes::boxes_for_table;
+        AutoStoryBoxes::BoxCensus boxes;
+        boxes.boxes = AutoStoryBoxes::BOX_COUNT;
+        boxes.closed = true;
+        int cell = 0;
+        //  (An EGG has no name to read; DEOXYS is not in this table.)
+        for (const char* slug : {"nidoran-m", "nidoran-f", "grimer", "grimer", "magikarp", "", "deoxys"}){
+            boxes.put(0, cell++, slug, 5);
+        }
+        const std::map<std::string, int> table{
+            {"grimer", 2}, {"ho-oh", 1}, {"magikarp", 0}, {"nidoran-f", 2}, {"nidoran-m", 0}, {"tauros", 0}
+        };
+        const std::map<std::string, int> two{{"magikarp", 1}, {"nidoran-m", 1}};
+        const AutoStoryBoxes::BoxesForTable found = boxes_for_table(boxes, table, 5);
+        check(
+            found.fits() && found.more == two && found.species == 2 && found.missing == 2,
+            "what lies in the PC's boxes and is not in the POKeDEX table"
+        );
+        check(
+            !boxes_for_table(boxes, table, 4).fits() && !boxes_for_table(boxes, table, 2).fits() &&
+            !boxes_for_table(boxes, table, -1).fits(),
+            "not taken when the game counts fewer species, or when its number was not read"
+        );
+        //  With both in the table there is nothing left to learn, until the
+        //  boxes have more of a species than the table.
+        std::map<std::string, int> learned = table;
+        for (const auto& item : found.more){
+            learned[item.first] = item.second;
+        }
+        const bool nothing_left = boxes_for_table(boxes, learned, 5).more.empty();
+        boxes.put(1, 0, "magikarp", 12);
+        const AutoStoryBoxes::BoxesForTable copy = boxes_for_table(boxes, learned, 5);
+        check(
+            nothing_left && copy.fits() && copy.species == 0 &&
+            copy.more == std::map<std::string, int>{{"magikarp", 2}},
+            "nothing twice, and a second one of a species"
+        );
+    }
+    //  A legendary Pokemon that got away and stands in the table as caught:
+    //  the night of 22 December 2026 (HO-OH; ARTICUNO is with the player).
+    {
+        using AutoStoryBoxes::boxes_for_table;
+        using AutoStoryBoxes::legendaries_in_no_box;
+        AutoStoryBoxes::BoxCensus boxes;
+        boxes.boxes = AutoStoryBoxes::BOX_COUNT;
+        boxes.closed = true;
+        int cell = 0;
+        for (const char* slug : {"moltres", "nidoran-m", "magikarp", "lugia", "tauros"}){
+            boxes.put(0, cell++, slug, 30);
+        }
+        std::map<std::string, int> table{
+            {"articuno", 1}, {"ho-oh", 1}, {"lugia", 1}, {"magikarp", 0}, {"mewtwo", 0}, {"moltres", 1},
+            {"nidoran-m", 0}, {"tauros", 1}
+        };
+        const std::set<std::string> no_box{"articuno", "ho-oh"};
+        //  The game has six: the five of the boxes and ARTICUNO.
+        const AutoStoryBoxes::BoxesForTable before = boxes_for_table(boxes, table, 6);
+        const bool seen = !before.fits() && before.too_many() == 1 && legendaries_in_no_box(boxes, table) == no_box;
+        table["ho-oh"] = 0;
+        const AutoStoryBoxes::BoxesForTable after = boxes_for_table(boxes, table, 6);
+        check(
+            seen && after.fits() && after.too_many() == 0 && after.species == 2,
+            "a legendary Pokemon in the POKeDEX table that got away: the game counts one species less"
+        );
+        table["ho-oh"] = 1;
+        table["magikarp"] = 1;
+        table["nidoran-m"] = 1;
+        const bool also_without_new_ones = boxes_for_table(boxes, table, 6).too_many() == 1;
+        boxes.put(0, cell, "", -1);
+        check(
+            also_without_new_ones && legendaries_in_no_box(boxes, table).empty() &&
+            boxes_for_table(boxes, table, 7).too_many() == 0 && boxes_for_table(boxes, table, -1).too_many() == 0,
+            "none when a name in the boxes was not read, or when the numbers agree"
+        );
+    }
     logger.log(
         "AutoStory test: the lists of what comes where in each game, and the POKeDEX table through its file: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

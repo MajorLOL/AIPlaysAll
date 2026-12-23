@@ -848,6 +848,14 @@ std::vector<std::string> write_boxes_file(
     return lines;
 }
 
+//  The list of the PC's boxes that an earlier run left. False without one,
+//  and for one that may have a box twice or miss one.
+bool read_boxes_file(AutoStoryBoxes::BoxCensus& census){
+    std::string text;
+    return read_text_file(SETTINGS_PATH() + BOXES_FILE, text) &&
+        AutoStoryBoxes::census_from_text(text, census) && census.closed;
+}
+
 //  Is there a list of the PC's boxes? The one read in this run, else the
 //  file an earlier run left. (What a list says of a cell is read again on
 //  the screen before anything is pressed there.)
@@ -855,22 +863,152 @@ bool boxes_list_known(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, con
     if (rt.boxes_known){
         return true;
     }
-    const std::string file = SETTINGS_PATH() + BOXES_FILE;
-    std::string text;
     AutoStoryBoxes::BoxCensus census;
-    if (!read_text_file(file, text) || !AutoStoryBoxes::census_from_text(text, census) || !census.closed){
+    if (!read_boxes_file(census)){
         return false;
     }
     rt.boxes = census;
     rt.boxes_at_save = census;
     rt.boxes_known = true;
     env.log(
-        label + ": the list of the PC's boxes is the one an earlier run left (" + file + ": " +
+        label + ": the list of the PC's boxes is the one an earlier run left (" + SETTINGS_PATH() + BOXES_FILE + ": " +
         std::to_string(census.pokemon.size()) + " Pokemon in " + std::to_string(census.boxes_used()) +
         " boxes). What it says of a cell is read again on the screen before anything is pressed there.",
         COLOR_BLUE
     );
     return true;
+}
+
+//  What the PC's boxes have for the POKeDEX table, with the species caught as
+//  the game counts them: at the load of the save, and new since. "table" gets
+//  how many the table has of each species.
+AutoStoryBoxes::BoxesForTable boxes_for_story_table(
+    const StoryRuntime& rt, const AutoStoryBoxes::BoxCensus& census, std::map<std::string, int>& table
+){
+    table.clear();
+    for (const auto& item : rt.collection->snapshot()){
+        table[item.first] = item.second.caught;
+    }
+    return AutoStoryBoxes::boxes_for_table(
+        census, table,
+        rt.dex_count_at_load < 0 ? -1 : rt.dex_count_at_load + (int)rt.dex_new_since_load.size()
+    );
+}
+
+//  The PC's boxes were read just now: a legendary Pokemon that got away and
+//  stands in the POKeDEX table as caught (AutoStoryBoxes::
+//  legendaries_in_no_box()) leaves it, and the story goes back for it.
+void lost_legendaries_off_table(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& label
+){
+    if (rt.collection == nullptr){
+        return;
+    }
+    std::map<std::string, int> table;
+    const size_t too_many = (size_t)boxes_for_story_table(rt, rt.boxes, table).too_many();
+    if (too_many == 0){
+        return;
+    }
+    std::set<std::string> lost = AutoStoryBoxes::legendaries_in_no_box(rt.boxes, table);
+    if (lost.empty()){
+        return;
+    }
+    //  Not those with the player.
+    const int party = story_party_count(rt);
+    for (int slot = 1; slot <= party; slot++){
+        std::string species;
+        if (story_read_slot(rt, slot, &species) < 0 || species.empty()){
+            return;
+        }
+        lost.erase(species);
+    }
+    if (lost.empty()){
+        return;
+    }
+    std::string names;
+    for (const std::string& slug : lost){
+        names += (names.empty() ? "" : ", ") + slug;
+    }
+    const std::string found =
+        label + ": the POKeDEX table has " + names + ", but in no box and not with the player, and the game counts " +
+        std::to_string(too_many) + " species less than the table and the boxes. ";
+    if (lost.size() > too_many){
+        env.log(found + "Not all of them got away, and which one did is not known: the table stays as it is.", COLOR_ORANGE);
+        return;
+    }
+    std::map<std::string, StoryCollectionCount> counts = rt.collection->snapshot();
+    for (const std::string& slug : lost){
+        counts.erase(slug);
+        rt.caught.erase(slug);
+    }
+    rt.collection->restore(counts);
+    env.log(found + "It got away: out of the table, and the story goes back for it.", COLOR_ORANGE);
+}
+
+//  The POKeDEX table learns from the PC's boxes what it does not know of
+//  (AutoStoryBoxes::boxes_for_table()), as it does from the ball mark in a
+//  battle: the game has it, so it is looked for no more. True when something
+//  was new to the table. fresh: the boxes were read just now, not taken from
+//  a list made before.
+bool table_from_boxes(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& label,
+    const AutoStoryBoxes::BoxCensus& census, bool fresh
+){
+    if (rt.collection == nullptr || !census.closed){
+        return false;
+    }
+    std::map<std::string, int> table;
+    const AutoStoryBoxes::BoxesForTable found = boxes_for_story_table(rt, census, table);
+    if (found.more.empty()){
+        return false;
+    }
+    std::string names;
+    size_t named = 0;
+    for (const auto& item : found.more){
+        if (named == 20){
+            names += " and " + std::to_string(found.more.size() - named) + " more";
+            break;
+        }
+        names += (named == 0 ? "" : ", ") + item.first +
+            (item.second > 1 ? " (" + std::to_string(item.second) + ")" : std::string());
+        named++;
+    }
+    if (!found.fits()){
+        env.log(
+            label + ": the PC's boxes have what the POKeDEX table does not: " + names + ". " +
+            (found.counted
+                ? "But with the " + std::to_string(found.species) + " that are new to it the table would have " +
+                    std::to_string(found.too_many()) + " species more than the game counts: a name was misread, the "
+                    "list is not of this save, or the table has one that got away"
+                : std::string("The game's own number of species was not read, to check it with")) +
+            ". The table stays as it is.",
+            fresh ? COLOR_ORANGE : Color()
+        );
+        return false;
+    }
+    for (const auto& item : found.more){
+        rt.caught.insert(item.first);
+        rt.collection->at_least(item.first, item.second);
+    }
+    const int left = found.missing - found.species;
+    env.log(
+        label + ": the PC's boxes have what the POKeDEX table did not know of: " + names + ". The table has it now" +
+        (left > 0 ? ", and the game still counts " + std::to_string(left) + " species more than the table" : std::string()) +
+        ".",
+        COLOR_BLUE
+    );
+    return true;
+}
+
+//  The same right after the game loaded its last save, with the list of the
+//  boxes as that save has them: what the table learns belongs to that save.
+void table_from_boxes_at_save(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const AutoStoryBoxes::BoxCensus& census
+){
+    if (rt.dex_count_at_load >= 0 && table_from_boxes(env, rt, "The last save", census, false)){
+        rt.collection_at_save = rt.collection->snapshot();
+        rt.caught_at_save = rt.caught;
+    }
 }
 
 const char* const RAISE_FILE = "PokemonFRLG-AutoStory-Raise.txt";
@@ -989,6 +1127,10 @@ void read_boxes_step(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, cons
         error = std::current_exception();
         closed = rt.boxes.closed;
     }
+    if (closed && !error){
+        lost_legendaries_off_table(env, rt, label);
+    }
+    table_from_boxes(env, rt, label, rt.boxes, true);
     //  What there is to evolve, and the list as a file.
     write_boxes_file(env, rt, label, true);
     if (!closed){
@@ -3547,6 +3689,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             string_to_file(trip_file, "\n");
             string_to_file(round_file, "\n");
             string_to_file(collection_file, story_collection_to_text(starter_name(starter), {}));
+            string_to_file(SETTINGS_PATH() + BOXES_FILE, "\n");
         }catch (...){
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
         }
@@ -3581,6 +3724,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "save on the cartridge)\" at the top of the options. To go on with this save, choose the segment and step where it "
                 "was saved."
             );
+        }
+        AutoStoryBoxes::BoxCensus census;
+        if (read_boxes_file(census)){
+            table_from_boxes_at_save(env, rt, census);
         }
     }
     if (rt.find_language && !story_find_language_in_start_menu(rt)){
@@ -3645,6 +3792,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (rt.boxes_known){
             //  And what was changed in the boxes since.
             rt.boxes = rt.boxes_at_save;
+            table_from_boxes_at_save(env, rt, rt.boxes);
         }
         rt.out_box = -1;
         rt.out_cell = -1;
