@@ -285,6 +285,8 @@ void Download::start(const QString& url, const QString& target){
     m_manager = std::make_unique<QNetworkAccessManager>();
     QNetworkRequest request{QUrl(url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    //  (Without HTTP/2 Qt tries IPv4 next to IPv6: see FileDownloader.cpp.)
+    request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
     request.setRawHeader("User-Agent", "AIPlaysAll-Studio");
     m_reply = m_manager->get(request);
     m_running = true;

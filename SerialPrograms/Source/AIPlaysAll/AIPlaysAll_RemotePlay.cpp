@@ -2503,6 +2503,8 @@ private:
         QNetworkRequest request(QUrl(QString("https://github.com/cloudflare/cloudflared/releases/download/%1/%2")
             .arg(CLOUDFLARED_VERSION, CLOUDFLARED_FILE)));
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+        //  (Without HTTP/2 Qt tries IPv4 next to IPv6: see FileDownloader.cpp.)
+        request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
         request.setTransferTimeout(60000);
         m_download = m_network->get(request);
         log(std::string("downloading cloudflared ") + CLOUDFLARED_VERSION + " from its releases on GitHub.");
