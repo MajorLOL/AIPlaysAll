@@ -329,13 +329,17 @@ bool any_text(const Nav::Lines& lines, const QStringList& needles){
 //  ---- the memory of the day
 
 QJsonObject state_json(const State& state){
-    return QJsonObject{
+    QJsonObject o{
         {"day", state.day},
         {"sent", QJsonArray::fromStringList(state.sent)},
         {"opened", QJsonArray::fromStringList(state.opened)},
         {"open_blocked", state.open_blocked},
         {"send_blocked", state.send_blocked},
     };
+    if (state.scrolled > 0){
+        o.insert("scrolled", state.scrolled);
+    }
+    return o;
 }
 
 QString state_file(Host& host){
@@ -347,25 +351,19 @@ QString state_file(Host& host){
 }
 
 State load_gift_state(Host& host){
-    const QString today = host.today();
+    State st;
+    st.day = host.today();
     const std::optional<QByteArray> raw = host.gift_state_read(state_file(host));
     if (raw.has_value()){
-        const QJsonDocument doc = QJsonDocument::fromJson(*raw);       //  (a null document when it is not JSON: no object)
-        if (doc.isObject()){
-            const QJsonObject o = doc.object();
-            if (o.value("day").isString() && o.value("day").toString() == today){
-                State st;
-                st.day = today;
-                st.sent = list_of(o.value("sent"));
-                st.opened = list_of(o.value("opened"));
-                st.open_blocked = o.value("open_blocked").toBool();
-                st.send_blocked = o.value("send_blocked").toBool();
-                return st;
-            }
+        const QJsonObject o = QJsonDocument::fromJson(*raw).object();   //  (empty when it is no JSON, or no object)
+        st.scrolled = std::min(std::max(o.value("scrolled").toInt(), 0), SCROLLS_MAX);     //  (this one also from another day)
+        if (o.value("day").isString() && o.value("day").toString() == st.day){
+            st.sent = list_of(o.value("sent"));
+            st.opened = list_of(o.value("opened"));
+            st.open_blocked = o.value("open_blocked").toBool();
+            st.send_blocked = o.value("send_blocked").toBool();
         }
     }
-    State st;
-    st.day = today;
     return st;
 }
 
@@ -678,6 +676,22 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     back_to_list(host);
 }
 
+namespace{
+
+//  Scrolls the friend list down: two to three friends.
+void scroll_list(Host& host){
+    host.swipe(884, 1800, 884, 900, 700);
+}
+
+}
+
+int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened){
+    if (full_at.has_value() && (start == 0 || opened || *full_at > start)){
+        return *full_at;
+    }
+    return ended ? 0 : scrolled;
+}
+
 bool gifts_round(Host& host){
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
@@ -716,6 +730,18 @@ bool gifts_round(Host& host){
         }
         return false;
     }
+    int scrolled = 0;                                   //  how far down the list it is
+    if (state.scrolled > 1){
+        host.log(QString("gifts: going on where the last round stopped, %1 scrolls down the list").arg(state.scrolled));
+        while (scrolled < state.scrolled - 1){          //  (one less: the last screen that was read then)
+            scroll_list(host);
+            host.sleep(SCROLL_ON);
+            scrolled++;
+        }
+    }
+    const qsizetype opened_before = state.opened.size();
+    std::optional<int> full_at;                         //  how far down the bag got full
+    bool ended = false;
     std::set<QString> seen;
     int idle_scrolls = 0;
     for (int look = 0; look < ROUND_LOOKS; look++){
@@ -723,6 +749,7 @@ bool gifts_round(Host& host){
         if (!is_friend_list(host, img)){                //  e.g. still on a profile: go back first
             if (!back_to_list(host)){
                 host.log("gifts: lost the friend list - aborting");
+                ended = true;                           //  (the next round starts at the top)
                 break;
             }
             img = host.screenshot();
@@ -754,15 +781,28 @@ bool gifts_round(Host& host){
         if (todo.has_value()){
             idle_scrolls = 0;
             visit_friend(host, *todo, todo_open, todo_send, state);
+            if (state.bag_full_round && !full_at.has_value()){
+                full_at = scrolled;
+            }
             continue;
         }
         //  only stop when scrolling shows no new friends any more (end of the list)
         idle_scrolls = new_names ? 0 : idle_scrolls + 1;
         if (idle_scrolls > 1){
+            ended = true;
             break;
         }
-        host.swipe(884, 1800, 884, 900, 700);           //  scroll the friend list
+        scroll_list(host);
         host.sleep(2);
+        scrolled++;
+    }
+    const int next = next_start(state.scrolled, scrolled, ended, full_at, state.opened.size() > opened_before);
+    if (next != state.scrolled){
+        if (next > 0){
+            host.log(QString("gifts: the list goes on - the next round starts %1 scrolls down").arg(next));
+        }
+        state.scrolled = next;
+        save_gift_state(host, state);
     }
     host.log(QString("gifts: done (today: %1 opened, %2 sent)").arg(state.opened.size()).arg(state.sent.size()));
     for (int k = 0; k < 4; k++){                        //  back to the map

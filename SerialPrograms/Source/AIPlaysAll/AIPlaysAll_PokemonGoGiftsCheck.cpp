@@ -120,6 +120,7 @@ State state_of(const QJsonObject& o){
     }
     state.open_blocked = o.value("open_blocked").toBool();
     state.send_blocked = o.value("send_blocked").toBool();
+    state.scrolled = o.value("scrolled").toInt();
     return state;
 }
 
@@ -295,6 +296,19 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_rounds("the bag got full", played_rounds({true, false}, {52}), "RCR");
     check_rounds("the bag got full in every round", played_rounds({true, true, true, true}, {52, 60, 50}), "RCRCR");
     check_rounds("a full bag and nothing that may go", played_rounds({true}, {0}), "RC");
+    const auto check_start = [&](const char* what, int got, int wanted){
+        if (got != wanted){
+            report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);
+            failed++;
+        }
+    };
+    check_start("a list that is longer than one round", next_start(0, 41, false, std::nullopt, true), 41);
+    check_start("the end of the list", next_start(41, 82, true, std::nullopt, true), 0);
+    check_start("the bag got full on the first screen", next_start(0, 60, false, 0, false), 0);
+    check_start("the bag got full further down", next_start(0, 60, false, 12, true), 12);
+    check_start("the bag got full again after some gifts", next_start(12, 60, false, 12, true), 12);
+    check_start("the bag stayed full", next_start(12, 72, false, 11, false), 72);
+    check_start("the bag stayed full, up to the end of the list", next_start(12, 40, true, 11, false), 0);
     report << QString("gifts: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
     return failed;
 }
