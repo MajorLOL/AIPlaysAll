@@ -822,6 +822,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache_Tests.cpp

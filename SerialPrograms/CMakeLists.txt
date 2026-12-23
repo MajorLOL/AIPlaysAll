@@ -863,6 +863,7 @@ SET_SOURCE_FILES_PROPERTIES(
     Source/Kernels/BinaryMatrix/Kernels_BinaryMatrix_Core_64x16_x64_AVX2.cpp
     Source/Kernels/BinaryImageFilters/Kernels_BinaryImage_BasicFilters_Core_64x16_x64_AVX2.cpp
     Source/Kernels/Waterfill/Kernels_Waterfill_Core_64x16_x64_AVX2.cpp
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp
     PROPERTIES COMPILE_FLAGS ${ARCH_FLAGS_13_Haswell}
 )
 endif()
