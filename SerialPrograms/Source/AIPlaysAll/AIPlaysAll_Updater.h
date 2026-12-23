@@ -25,8 +25,9 @@
  *      Update this copy. A running program cannot overwrite its own files,
  *      so the program starts the NEW AIPlaysAll.exe from the unpacked package
  *      with --apply-update and closes. That process waits until the old one
- *      has ended, puts the new files over the old ones and starts the
- *      program again. What is the user's is never overwritten
+ *      has ended (and the main window and the other installations: what hangs
+ *      of those is ended), puts the new files over the old ones and starts
+ *      the program again. What is the user's is never overwritten
  *      (keep_users_file()): the settings, the other installations, the own
  *      languages, the pictures and logs. A file that was replaced is first
  *      moved to Updates/<version>/backup/; when any file cannot be written

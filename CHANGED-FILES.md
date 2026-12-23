@@ -767,6 +767,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 
+## Closing and updating while a program runs (23 December 2026)
+
+- M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`, `DiscordWebhook.h` (`finish_and_stop()`; `stop()` ends the message that is being sent before it waits for the queue)
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (calls it before the `QApplication` goes; the process ends, whatever hangs after that)
+
 ## A window on this computer as the video input (23 December 2026)
 
 - M `.github/workflows/aiplaysall-windows.yml` (the step "Window test")

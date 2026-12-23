@@ -1099,6 +1099,12 @@ int run_embed_probe(QApplication& application){
             [&application](const QString& command){
                 if (command == "close"){
                     QMetaObject::invokeMethod(&application, []{
+                        //  One that takes long to close (its program stops first):
+                        //  its window is still there, and nobody answers for it.
+                        const int slow = qEnvironmentVariableIntValue("AIPLAYSALL_EMBED_PROBE_SLOW");
+                        if (slow > 0){
+                            std::this_thread::sleep_for(std::chrono::milliseconds(slow));
+                        }
                         QCoreApplication::quit();
                     }, Qt::QueuedConnection);
                 }

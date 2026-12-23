@@ -990,7 +990,8 @@ jobs:
       #  the new build, unpacked as the program unpacks it, puts itself over an
       #  older copy with --apply-update. The program files are replaced, the
       #  user's are not; and with a file of the old copy held open, nothing is
-      #  changed at all and the old copy stays whole.
+      #  changed at all and the old copy stays whole. A process of the old copy
+      #  that hangs is ended.
       - name: Update test
         id: update_test
         continue-on-error: true
@@ -1073,6 +1074,20 @@ jobs:
           if ((Get-FileHash "$old/AIPlaysAll.exe").Hash -ne $before) { Fail "the program of the old copy was changed." }
           $outcome = Outcome $old
           if ($null -eq $outcome -or $outcome.ok) { Fail "the note for the next start does not say that it failed." } else { Write-Host "What the program will say: $($outcome.message)" }
+
+          #  3. A process that is left of the old copy (its main window, another
+          #  installation) hangs, with its lock: it is ended after half a minute.
+          $old = New-Copy "update-test-3"
+          $lock = "$old/Installations/2/running.lock"
+          $hangs = Start-Process -FilePath "$old/AIPlaysAll.exe" -WorkingDirectory $old -PassThru -ArgumentList @("--installation", "2", "--closing-test-child", "hold:600000:0")
+          $handle = $hangs.Handle
+          for ($i = 0; $i -lt 120 -and -not (Test-Path $lock); $i++) { Start-Sleep -Milliseconds 500 }
+          if (-not (Test-Path $lock) -or $hangs.HasExited) { Fail "the process that hangs did not take its lock." }
+          $code = Apply $old
+          Write-Host "The update next to a process that hangs: exit code $code."
+          if ($code -ne 0) { Fail "an update next to a process that hangs did not finish (exit code $code)." }
+          if (-not $hangs.HasExited) { $hangs.Kill(); Fail "the process that hangs was not ended." }
+          if ((Get-FileHash "$old/version.txt").Hash -ne $expected) { Fail "version.txt was not replaced next to a process that hangs." }
 
           if ($failed) { exit 1 }
           Write-Host "Update test: passed."

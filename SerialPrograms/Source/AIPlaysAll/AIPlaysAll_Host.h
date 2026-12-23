@@ -17,6 +17,12 @@
  *  button on the taskbar, and closing this window closes the installations
  *  that are in it.
  *
+ *  Its window is gone at once, and its process when the installations have
+ *  ended: one stops its program first and says so on Discord, and is ended when
+ *  that takes too long. The program that is started meanwhile (by the updater,
+ *  or by a person) waits for it, and opens then. While it closes it opens and
+ *  shows nothing any more, and it ends after a minute, whatever hangs.
+ *
  *  Windows only (a window of another process can only be a child of a window
  *  here); elsewhere, and with --standalone, installation 1 is a window of its
  *  own, as before. Starting the program with no option, or with --host, makes

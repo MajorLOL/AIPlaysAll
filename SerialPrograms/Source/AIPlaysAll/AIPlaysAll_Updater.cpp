@@ -22,6 +22,7 @@
 #include <QThread>
 #include <QTimer>
 #include "miniz-3.1.1/miniz.h"
+#include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Updater.h"
@@ -727,11 +728,21 @@ int run_apply_update(int argc, char* argv[]){
     const QString package = this_program_folder();
     ApplyLog log(updates_folder(data) + LOG_FILE);
     log.line("Update to build " + build + ": from " + package + " to " + target);
+    //  The main window and the other installations: they were asked to close too.
+    const std::vector<InstanceProcess> others = instance_processes(data.toStdString());
 
     if (!wait_for_process(pid, 120000)){
         log.line("The program (process " + QString::number(pid) + ") did not close within two minutes: nothing was changed.");
         write_update_outcome(data, false, build, tr_ui("AIPlaysAll did not close in time, so the update was not installed. Nothing was changed."));
         return 1;
+    }
+    //  One that hangs is ended. It had its files in use, and an old main window
+    //  that is still there makes the new one end at its start: on 23 December
+    //  2026 an update was in place, and nothing started. (The main window gives
+    //  its installations 20 seconds.)
+    const size_t ended = wait_for_or_end(others, std::chrono::seconds(30));
+    if (ended > 0){
+        log.line(QString::number(ended) + " more process(es) of the program did not close within 30 seconds: ended.");
     }
     //  Windows can take a moment to let go of the files of a process that ended.
     pause_ms(500);

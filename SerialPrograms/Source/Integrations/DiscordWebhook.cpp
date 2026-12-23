@@ -5,6 +5,7 @@
  */
 
 #include <deque>
+#include <thread>
 #include <QString>
 #include <QFile>
 #include <QHttpMultiPart>
@@ -41,16 +42,38 @@ DiscordWebhookSender::~DiscordWebhookSender(){
     stop();
 }
 void DiscordWebhookSender::stop(){
-    m_queue.stop();
+    //  AIPlaysAll: first a message that is being sent is told to stop, then the
+    //  queue is waited for. The queue came first, and it waits for that message.
     m_stopping.store(true, std::memory_order_release);
     {
         std::lock_guard<Mutex> lg(m_lock);
     }
     m_cv.notify_all();
-    std::lock_guard<Mutex> lg(m_send_lock);
-    if (m_event_loop){
-        m_event_loop->exit();
+    while (true){
+        {
+            std::lock_guard<Mutex> lg(m_send_lock);
+            if (!m_event_loop){
+                break;
+            }
+            m_event_loop->exit();
+        }
+        //  Again: a loop that starts right after this has not seen it.
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
+    m_queue.stop();
+}
+void DiscordWebhookSender::finish_and_stop(std::chrono::milliseconds limit){
+    //  A message is in the queue until it is sent. One with a delay that ends
+    //  after the limit is not waited for.
+    const WallClock deadline = current_time() + limit;
+    while (m_queue.next_event() <= deadline && current_time() < deadline){
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    const size_t left = m_queue.size();
+    if (left > 0){
+        m_logger.log("The program closes. Messages that were not sent: " + tostr_u_commas(left), COLOR_RED);
+    }
+    stop();
 }
 
 DiscordWebhookSender& DiscordWebhookSender::instance(){
