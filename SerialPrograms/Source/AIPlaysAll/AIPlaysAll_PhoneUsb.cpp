@@ -1363,8 +1363,11 @@ private:
     }
 
     QStringList video_options(int fps, int size) const{
+        //  The last one asks the phone's video chip for real-time priority, and to give each picture as soon as it has it
+        //  instead of keeping a few. scrcpy asks both itself since 4.0 (SurfaceEncoder.createFormat()).
         return {"audio=false", "control=false", "send_device_meta=false", "send_codec_meta=true", "send_frame_meta=true",
-                "video_codec=h264", "video_bit_rate=8000000", QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps)};
+                "video_codec=h264", "video_bit_rate=8000000", QString("max_size=%1").arg(size), QString("max_fps=%1").arg(fps),
+                "video_codec_options=priority=0,latency=1"};
     }
 
     //  Waits for the first bytes of the server's stream; false: none came (the error is sent).

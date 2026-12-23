@@ -1087,7 +1087,8 @@ class H264Test(unittest.TestCase):
     def test_the_server_sends_its_own_framing(self):
         args = agent.scrcpy_server_args("3.3.3", 0x1234abcd, 1360, 60, framed=True)
         for wanted in ("send_codec_meta=true", "send_frame_meta=true", "send_device_meta=false", "video_codec=h264",
-                       "max_size=1360", "max_fps=60", "control=false", "audio=false"):
+                       "max_size=1360", "max_fps=60", "control=false", "audio=false",
+                       "video_codec_options=priority=0,latency=1"):
             self.assertIn(wanted, args)
         self.assertNotIn("raw_stream=true", args)
 
