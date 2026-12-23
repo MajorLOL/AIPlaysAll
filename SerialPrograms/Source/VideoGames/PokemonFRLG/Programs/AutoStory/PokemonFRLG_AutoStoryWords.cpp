@@ -283,6 +283,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"goodquality", "buena calidad|una buena cana"},
     {"new, good", "una buena cana"},
     {"new good", "una buena cana"},
+    {"quality fishing", "buena calidad|una buena cana"},
     {"high-tech", "alta tecnologia|la mejor cana"},
     {"high tech", "alta tecnologia|la mejor cana"},
     {"hightech", "alta tecnologia|la mejor cana"},

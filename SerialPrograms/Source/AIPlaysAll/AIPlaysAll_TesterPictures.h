@@ -46,6 +46,8 @@
  *                               "battle_style": "shift|set"}, any of the three
  *      frlg_fight_moves        read_fight_menu_move(), 4 slots     ["GROWL", ...]
  *                              ("" = nothing read, "*" = not checked)
+ *      frlg_bag_text           read_story_bag_text() (English): the words
+ *                              that must be in it, lower case      ["a very", ...]
  *  Pokemon GO (the readers of the bot of the phone, on a screenshot of the
  *  phone, upright, as the bot keeps it in PokemonGo/pictures/), each
  *  true/false:

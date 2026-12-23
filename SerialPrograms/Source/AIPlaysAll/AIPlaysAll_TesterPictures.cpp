@@ -116,6 +116,25 @@ std::string check_fight_moves(Logger& logger, const ImageViewRGB32& frame, const
     return out;
 }
 
+std::string check_bag_text(const ImageViewRGB32& frame, const JsonValue& expected){
+    const JsonArray* array = expected.to_array();
+    if (array == nullptr || array->size() == 0){
+        return "frlg_bag_text: the expected value must be a list of words that are in the text.";
+    }
+    const std::string read = FRLG::read_story_bag_text(frame);
+    std::string out;
+    for (size_t i = 0; i < array->size(); i++){
+        const std::string* want = (*array)[i].to_string();
+        if (want == nullptr){
+            return "frlg_bag_text: the expected value must be a list of words that are in the text.";
+        }
+        if (read.find(*want) == std::string::npos){
+            out += std::format("frlg_bag_text: \"{}\" is not in \"{}\". ", *want, read);
+        }
+    }
+    return out;
+}
+
 //  A picture of the phone as the Pokemon GO bot sees it: BGR, on its canvas
 //  (Phone::canvas_of(), as AgentHost::screenshot() gives it to the readers).
 cv::Mat go_canvas(const ImageViewRGB32& frame){
@@ -157,6 +176,7 @@ const std::vector<std::string>& tester_picture_checks(){
         "frlg_battle_text_box",
         "frlg_option_menu",
         "frlg_fight_moves",
+        "frlg_bag_text",
         "go_map",
         "go_encounter",
         "go_dimmed",
@@ -212,6 +232,9 @@ std::string run_tester_picture_check(
     }
     if (check == "frlg_fight_moves"){
         return check_fight_moves(logger, frame, expected);
+    }
+    if (check == "frlg_bag_text"){
+        return check_bag_text(frame, expected);
     }
     if (check.starts_with("go_")){
         bool known = false;
