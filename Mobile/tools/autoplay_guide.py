@@ -89,11 +89,15 @@ POINTS = [
                 "finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) "
                 "CONTINUE, never a friend request; until the map is there. Any other card that is still there at the "
                 "second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE "
-                "(never its green button, that opens the store), and a card with a round X its X.",
+                "(never its green button, that opens the store), and a card with a round X its X. The page of a "
+                "Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When "
+                "BACK came too late and the game asks if you want to exit it, the answer is CANCEL.",
         "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
                 "Weekly Challenge screen at start-up", "Weekly Challenge finished at start-up", "CONTINUE at start-up",
-                "a card of the game is in the way - tapping ", "did not reach the map within 100 s"],
-        "pictures": [],
+                "a card of the game is in the way - tapping ", "the page of the hatched Pokémon at start-up",
+                "a new friendship level at start-up", "'Do you want to exit Pokémon GO?' at start-up",
+                "did not reach the map within 100 s"],
+        "pictures": ["g_start_unknown"],
         "funcs": ["run_one_game", "startup_screen", "weekly_done"],
         "stop": "Open the app by hand, close what is in front of the map, and press Start. The run starts from "
                 "the map; nothing of the app has been done yet.",
