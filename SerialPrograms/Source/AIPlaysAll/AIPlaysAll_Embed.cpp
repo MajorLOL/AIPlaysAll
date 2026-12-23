@@ -1486,12 +1486,14 @@ int run_embed_test(QApplication& application, const QString& folder){
             SendInput(2, press, sizeof(INPUT));
             wait_for(80);
         }
+        //  All three letters: on a busy computer the probe can have written the "k" and still get the others (that failed a build
+        //  on GitHub: "what is typed arrives ('k')").
         QString typed;
-        for (int tries = 0; tries < 20 && typed.isEmpty(); tries++){
+        for (int tries = 0; tries < 20 && typed.compare("key", Qt::CaseInsensitive) != 0; tries++){
             wait_for(150);
-            QFile in(probe_text_file(pid));
-            if (in.open(QIODevice::ReadOnly)){
-                typed = QString::fromUtf8(in.readAll());
+            const QString now = read_probe_file(probe_text_file(pid));
+            if (!now.isEmpty()){
+                typed = now;
             }
         }
         QFile::remove(probe_text_file(pid));
