@@ -381,6 +381,7 @@ void PlaySession::Shared::on_usage(const Usage& total){
     LockGuard<Mutex> lg(lock);
     usage.requests += (uint64_t)(total.requests - counted.requests);
     usage.tokens += (uint64_t)(total.tokens() - counted.tokens());
+    usage.sent_bytes += (uint64_t)(total.sent - counted.sent);
     usage.cost_usd += total.cost_usd - counted.cost_usd;
     usage.cost_known = usage.cost_known && total.cost_known;
     usage.conversation_tokens = agent ? (uint64_t)agent->conversation_tokens() : 0;

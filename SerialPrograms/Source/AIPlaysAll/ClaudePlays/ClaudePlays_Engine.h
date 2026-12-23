@@ -53,7 +53,7 @@ std::string trimmed(const std::string& text);
 std::string one_line(const std::string& text, size_t limit);
 //  "$0.07"
 std::string money(double usd);
-//  "1234 tokens in 5 requests, about $0.02"
+//  "1234 tokens in 5 requests, 310 kB sent, about $0.02"
 std::string usage_line(const PlayUsage& usage);
 
 

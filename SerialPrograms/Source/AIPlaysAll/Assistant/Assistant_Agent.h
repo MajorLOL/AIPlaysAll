@@ -152,6 +152,9 @@ private:
     //  Of the conversation that goes on: fixed at its first message.
     QString m_system;
     QJsonArray m_tool_definitions;
+    //  The part of the conversation that the API keeps for a while, so that a
+    //  request sends only what is new.
+    std::shared_ptr<MessageThread> m_thread = std::make_shared<MessageThread>();
 
     bool m_busy = false;
     int m_rounds = 0;

@@ -28,6 +28,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Assistant_Agent.h"
 #include "Assistant_Budget.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Mcp.h"
@@ -838,6 +839,229 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             answered == 2 && transport.asked == QStringList({"body+header", "-", "-"}),
             "an API that refuses the question for the notes is asked without it"
         );
+    }
+
+    //  A conversation that the API keeps (MessageThread): each request sends
+    //  only what is new, and all of it when the API cannot go on.
+    {
+        //  Keeps conversations by the rules that the API documents.
+        class ThreadApi : public HttpTransport{
+        public:
+            //  What each request was, with the number of messages it sent.
+            QStringList asked;
+            qsizetype bytes = 0;
+            //  A request that the API would not take.
+            QString broken_rule;
+            //  Of the last answer.
+            QJsonArray conversation;
+            int looks = 0;                  //  tool calls before the answer in words
+            bool knows_threads = true;
+            int lost = 0;                   //  as if five minutes went by, this often
+            bool cuts_off = false;          //  the connection breaks in the next answer
+
+            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+                QByteArray stream;
+                const HttpResponse response = answer(request, stream);
+                QTimer::singleShot(0, &m_context, [response, stream, on_data, on_done]{
+                    if (!stream.isEmpty()){
+                        on_data(stream);
+                    }
+                    on_done(response);
+                });
+                return std::make_shared<TestCall>();
+            }
+
+        private:
+            struct Kept{
+                QJsonArray messages;
+                QJsonObject frame;
+                bool continued = false;
+            };
+
+            static HttpResponse error(int status, const char* code, const char* message){
+                return json_response(status, QJsonObject{{"type", "error"}, {"error", QJsonObject{
+                    {"type", status == 404 ? "not_found_error" : "invalid_request_error"}, {"message", message},
+                    {"details", QJsonObject{{"error_code", code}}},
+                }}});
+            }
+
+            HttpResponse answer(const HttpRequest& request, QByteArray& stream){
+                bytes += request.body.size();
+                QJsonObject frame = QJsonDocument::fromJson(request.body).object();
+                QJsonArray messages = frame.take("messages").toArray();
+                const QJsonObject thread = frame.take("thread").toObject();
+                const QString kind = thread.value("type").toString();
+                const bool goes_on = kind == "continue";
+                asked << (kind.isEmpty() ? QString("all") : kind) + " " + QString::number(messages.size());
+
+                const bool beta = std::any_of(request.headers.begin(), request.headers.end(), [](const HttpHeader& header){
+                    return header.name == "anthropic-beta" && header.value.split(',').contains("message-threads-2026-08-12");
+                });
+                if (beta == kind.isEmpty()){
+                    broken_rule = "the beta header goes with a thread, and only with one";
+                }
+                if (goes_on == frame.contains("system") || goes_on == frame.contains("tools")){
+                    broken_rule = "the instructions and the tools go to the API once";
+                }
+                if (!kind.isEmpty() && !knows_threads){
+                    return error(400, "", "thread: Extra inputs are not permitted");
+                }
+                frame.remove("system");
+                frame.remove("tools");
+                if (goes_on){
+                    const auto kept = m_kept.find(thread.value("previous_message_id").toString());
+                    if (kept == m_kept.end() || lost > 0){
+                        lost--;
+                        return error(404, "thread_not_found", "The thread was not found.");
+                    }
+                    if (kept->second.continued){
+                        return error(400, "thread_already_continued", "This message was continued already.");
+                    }
+                    if (kept->second.frame != frame){
+                        return error(400, "thread_fingerprint_mismatch", "These fields may not change: model");
+                    }
+                    kept->second.continued = true;
+                    QJsonArray whole = kept->second.messages;
+                    for (const QJsonValue& message : std::as_const(messages)){
+                        whole.append(message);
+                    }
+                    messages = whole;
+                }
+
+                const QString number = QString::number(++m_answers);
+                const QJsonArray content{looks > 0
+                    ? QJsonObject{{"type", "tool_use"}, {"id", "toolu_" + number}, {"name", "look"}, {"input", QJsonObject()}}
+                    : QJsonObject{{"type", "text"}, {"text", "Done."}}
+                };
+                stream = make_stream(content, looks > 0 ? "tool_use" : "end_turn");
+                stream.replace("\"msg_test\"", "\"msg_" + number.toLatin1() + "\"");
+                messages.append(QJsonObject{{"role", "assistant"}, {"content", content}});
+                if (!kind.isEmpty()){
+                    m_kept["msg_" + number] = Kept{messages, frame, false};
+                }
+                HttpResponse response;
+                if (cuts_off){
+                    cuts_off = false;
+                    stream.truncate(stream.size() / 2);
+                    response.error = "Connection reset";
+                    return response;
+                }
+                looks = std::max(looks - 1, 0);
+                conversation = messages;
+                response.status = 200;
+                return response;
+            }
+
+            std::map<QString, Kept> m_kept;
+            int m_answers = 0;
+            QObject m_context;
+        };
+
+        ToolSet tools;
+        const QByteArray picture = QByteArray("\xFF\xD8\xFF\xE0", 4) + QByteArray(60000, 'x');
+        tools.add(Tool{
+            "look", "Shows the screen.", tool_schema({}),
+            [](const QJsonObject&){
+                return QString("Look");
+            },
+            [picture](const QJsonObject&, const ToolCallContext&, std::function<void(ToolResult result)> done){
+                ToolResult screen = ToolResult::ok("The screen.");
+                screen.image = picture;
+                done(std::move(screen));
+            },
+        });
+
+        //  One message of the user, up to Claude's answer in words. Returns what
+        //  the requests were, and after which the API has another
+        //  conversation than the program.
+        const auto turn = [&](ThreadApi& api, Agent& agent, int looks){
+            api.asked.clear();
+            api.looks = looks;
+            QEventLoop loop;
+            QString problem = "no end";
+            Agent::Events events;
+            events.finished = [&](const TurnEnd& end){
+                problem = end.message;
+                loop.quit();
+            };
+            agent.set_events(std::move(events));
+            QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+            agent.ask("Go on.");
+            loop.exec();
+            agent.set_events(Agent::Events());
+            if (!problem.isEmpty()){
+                return "failed: " + problem;
+            }
+            if (!api.broken_rule.isEmpty()){
+                return api.broken_rule;
+            }
+            return api.conversation == agent.messages() ? api.asked.join(", ") : QString("another conversation");
+        };
+        const auto run = [&](ThreadApi& api, const std::function<void(ClaudeClient& client, Agent& agent)>& test){
+            ClaudeClient client(api, []{
+                return QString("sk-ant-test-0123456789");
+            });
+            client.set_retry_scale(0);
+            Agent agent(client, tools);
+            agent.settings().model = Models::SONNET;
+            agent.settings().system = "Instructions.";
+            test(client, agent);
+        };
+        const auto check_turn = [&](const QString& asked, const char* expected, const char* what){
+            check(asked == expected, (QString(what) + " (" + asked + ")").toLatin1().constData());
+        };
+
+        ThreadApi api;
+        run(api, [&](ClaudeClient&, Agent& agent){
+            //  (A thread that began without a picture does not take one later.)
+            check_turn(
+                turn(api, agent, 5), "create 1, create 3, continue 1, continue 1, continue 1, continue 1",
+                "the API keeps a conversation, and gets only what is new"
+            );
+            check(api.bytes < 6 * 81000, "each picture goes to the API once");
+            check(agent.usage().sent == api.bytes, "what goes to the API is counted");
+            check_turn(turn(api, agent, 0), "continue 1", "the next question of the user too");
+
+            api.lost = 1;
+            check_turn(
+                turn(api, agent, 1), "continue 1, create 15, continue 1",
+                "a conversation that the API has lost goes there once more as a whole"
+            );
+            api.cuts_off = true;
+            check_turn(
+                turn(api, agent, 0), "continue 1, continue 1, create 19",
+                "an answer that broke off on its way is asked for again"
+            );
+            agent.set_model(Models::OPUS);
+            check_turn(turn(api, agent, 0), "create 21", "another model gets the whole conversation");
+            agent.settings().effort = "high";
+            check_turn(turn(api, agent, 0), "create 23", "so does another effort");
+
+            api.lost = 2;
+            check_turn(
+                turn(api, agent, 2), "continue 1, create 25, continue 1, all 27, all 29",
+                "a conversation that the API cannot keep goes there as a whole each time"
+            );
+            agent.clear();
+            check_turn(turn(api, agent, 0), "create 1", "a new conversation starts anew");
+        });
+
+        ThreadApi old;
+        old.knows_threads = false;
+        run(old, [&](ClaudeClient& client, Agent& agent){
+            check_turn(
+                turn(old, agent, 1), "create 1, all 1, all 3",
+                "an API that keeps no conversations gets them as before"
+            );
+            LocalModel local;
+            local.base_url = "http://localhost:11434";
+            local.model = "qwen3-vl:8b";
+            client.set_local_model([local]{
+                return local;
+            });
+            agent.clear();
+            check_turn(turn(old, agent, 1), "all 1, all 3", "a local model is never asked to keep one");
+        });
     }
 
     //  The workspace of the API: named for a key that was not made for one,

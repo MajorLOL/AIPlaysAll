@@ -132,6 +132,7 @@ void Agent::clear(){
     m_generation++;
     m_busy = false;
     m_messages = QJsonArray();
+    m_thread = std::make_shared<MessageThread>();
     m_calls.clear();
     m_next_call = 0;
     m_results = QJsonArray();
@@ -171,6 +172,7 @@ void Agent::set_model(const QString& model){
         messages.append(entry);
     }
     m_messages = messages;
+    m_thread->forget();
 }
 
 void Agent::request(){
@@ -194,6 +196,7 @@ void Agent::request(){
     request.tools = m_tool_definitions;
     request.messages = m_messages;
     request.effort = m_settings.effort;
+    request.thread = m_thread;
 
     if (m_events.answer_begin){
         m_events.answer_begin();
@@ -278,6 +281,8 @@ void Agent::on_reply(const ClaudeReply& reply){
         }
     }
     if (content.isEmpty()){
+        //  (Not in the conversation here, so not in the API's either.)
+        m_thread->forget();
         end_turn(TurnEnd::Kind::FAILED, "Claude's answer was empty. Ask again.");
         return;
     }
