@@ -945,3 +945,22 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`, `VideoFrameConversion.h`
 - M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Refused connections on Windows, and a server that stops at once (23 December 2026)
+
+- M `Common/Cpp/Sockets/ClientSocket_WinSocket.cpp`, `ServerSocket_WinSocket.cpp`, `ServerSocket_POSIX.cpp`
+- M `Common/Cpp/Sockets/Sockets_Tests.cpp`, `ServerSocket_Tests.cpp`
+
+## The first picture of a video, asked for twice (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager_Tests.cpp`
+
+## The tests that still run are named (23 December 2026)
+
+- M `Common/Cpp/TestRunners/ParallelUnitTestRunner.cpp`, `ParallelUnitTestRunner.h`
+
+## Closing the part that keeps the last video frames (23 December 2026)
+
+- A `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_Tests.cpp`, `StreamHistoryTracker_Tests.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`

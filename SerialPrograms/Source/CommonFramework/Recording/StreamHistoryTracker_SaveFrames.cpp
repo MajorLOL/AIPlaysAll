@@ -163,7 +163,13 @@ size_t get_target_fps(){
 
 
 StreamHistoryTracker::~StreamHistoryTracker(){
-    m_stopping = true;
+    {
+        //  AIPlaysAll: under the lock. Without it this can come between the
+        //  worker's look at "m_stopping" and its wait. The worker then misses the
+        //  notice and waits for ever, and so does this destructor.
+        std::lock_guard<Mutex> lg(m_queue_lock);
+        m_stopping = true;
+    }
     m_cv.notify_all();
     m_worker.wait_and_ignore_exceptions();
 }
