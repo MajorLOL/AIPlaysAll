@@ -21257,6 +21257,18 @@ int run_setup_test(QApplication& application, const QString& folder){
             "a run that stopped with an error names the first error and the one it stopped on");
         checker.check(after_run.contains("once each with BOB, CARL in its place") && !after_run.contains("BOB already"),
             "lines with only another name are folded");
+        //  The cable of another board pulled out, and the board in use gone.
+        log.add(0, "[Program]: <b>Starting Program: NintendoSwitch:TurboA</b>");
+        log.add(setup_log_level("[Global]: Serial Port Removed: COM8", 2), "[Global]: Serial Port Removed: COM8");
+        log.add(setup_log_level("[stdout]: ReadFile() failed. Error = 5", 0), "[stdout]: ReadFile() failed. Error = 5");
+        log.add(0, "[Program]: Program finished normally!");
+        log.add(0, "[Program]: Program State: STOPPED");
+        programs_canvas.wait(1.2);
+        programs_canvas.click("copy-claude");
+        const QString port_removed = programs_canvas.copied();
+        checker.check(port_removed.contains("WARN [Global]: Serial Port Removed: COM8") &&
+            port_removed.contains("  First error: [stdout]: ReadFile() failed. Error = 5"),
+            "a serial port that went away is a warning, a board that no longer answers an error");
         checker.check(setup_log_level("[Global]: Serial port refresh took 250 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("[Global]: Serial port refresh took 2,333 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
