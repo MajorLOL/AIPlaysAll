@@ -19,13 +19,12 @@ RestartDecision RestartRules::decide(const RestartInput& input){
     RestartDecision out;
     if (input.end == RunEnd::FINISHED || input.end == RunEnd::STOPPED){
         //  A person (or the program) ended it: a later failure may restart again.
-        m_restarted_from.clear();
+        m_restarted = false;
         return out;
     }
     //  A run that saved got further than the restart's save.
-    if (!input.saved_at.empty()){
-        m_restarted_from.clear();
-    }
+    const bool no_further = m_restarted && input.saved_at.empty();
+    m_restarted = false;
     if (!input.allowed){
         out.why = input.not_allowed;
         return out;
@@ -39,8 +38,7 @@ RestartDecision RestartRules::decide(const RestartInput& input){
         std::remove_if(m_restarts.begin(), m_restarts.end(), [&](int64_t t){ return t <= input.now - HOUR; }),
         m_restarts.end()
     );
-    const std::string from = input.saved_at.empty() ? input.started_from : input.saved_at;
-    if (input.saved_at.empty() && !m_restarted_from.empty() && m_restarted_from == input.started_from){
+    if (no_further){
         out.why = "The restart from this save stopped again before it saved: a restart does not get past it.";
         return out;
     }
@@ -50,7 +48,7 @@ RestartDecision RestartRules::decide(const RestartInput& input){
         return out;
     }
     m_restarts.push_back(input.now);
-    m_restarted_from = from;
+    m_restarted = true;
     out.restart = true;
     out.at = input.now + RESTART_WAIT_MS;
     out.why = "restart " + std::to_string(m_restarts.size()) + " of " + std::to_string(RESTARTS_PER_HOUR) + " in an hour";
@@ -62,7 +60,7 @@ void RestartRules::forget_last(){
     if (!m_restarts.empty()){
         m_restarts.pop_back();
     }
-    m_restarted_from.clear();
+    m_restarted = false;
 }
 
 
@@ -104,15 +102,10 @@ RestartDecision note_program_end(const std::string& program, RunEnd end){
     RestartInput input;
     input.end = end;
     input.now = now_ms();
-    //  The story of this run: where it began, and its last save.
+    //  The story of this run: its last save.
     const StoryProgress story = last_story_progress();
-    if (!story.game.empty() && story.started_when > 0){
-        input.started_from = story.first_part_number > 0
-            ? "part " + std::to_string(story.first_part_number) + " " + story.first_part
-            : std::string();
-        if (story.saved_when >= story.started_when){
-            input.saved_at = story.saved_at;
-        }
+    if (!story.game.empty() && story.started_when > 0 && story.saved_when >= story.started_when){
+        input.saved_at = story.saved_at;
     }
     State& s = state();
     std::lock_guard<std::mutex> lg(s.lock);

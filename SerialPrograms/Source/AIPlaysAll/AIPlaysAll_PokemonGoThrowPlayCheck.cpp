@@ -675,6 +675,20 @@ QJsonValue run_call(Replay& host, Memory& memory, const QJsonObject& call){
         return QJsonArray{flight.first.empty() ? QJsonValue(QJsonValue::Null) : QJsonValue(host.index_of(flight.first)), optional_int(flight.land),
                           optional_int(flight.last_y)};
     }
+    if (fn == "throw_power" || fn == "learn_power"){        //  (only in C++: the length of the throws at one Pokémon, ball after ball)
+        std::optional<Detection> ring;
+        if (call.value("ring").isArray()){
+            ring = detection_of(call.value("ring").toArray());
+        }
+        if (call.value("ball").isDouble()){
+            memory.ball = call.value("ball").toInt();
+        }
+        if (fn == "throw_power"){
+            return num(throw_power(memory, ring, host.wall()));
+        }
+        learn_power(host, memory, ring, call.value("last_y").isDouble() ? std::optional<int>(call.value("last_y").toInt()) : std::nullopt);
+        return QJsonValue(QJsonValue::Null);
+    }
     host.fail("the story asks for the call " + fn + ", which the check does not know");
 }
 

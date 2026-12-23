@@ -1,0 +1,45 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "plza",
+  "checkpoint": {
+    "id": "01.02",
+    "title": "Main Mission 01: chase Pancham to the battle area",
+    "start": {
+      "place": "LumioseCity"
+    },
+    "events": [
+      {
+        "id": "chase_pancham",
+        "why": "after Pancham, through the archway, around the starters into the scene. not planned: no tile grid in Lumiose",
+        "action": "walk",
+        "args": {
+          "legs": [[-15, 4000], [-75, 3500], [90, 10500], [-90, 4000]]
+        }
+      },
+      {
+        "id": "pancham_cornered",
+        "why": "the scene up to its choice",
+        "action": "scene",
+        "args": {"button": "B", "stop_at_choice": true}
+      },
+      {
+        "id": "battle_with_pokemon",
+        "why": "\"Battle with Pokemon!\" (second choice)",
+        "action": "choose_1"
+      },
+      {
+        "id": "battle_area",
+        "why": "until free control in the battle area: Ryon's A Talk prompt held (no hint or party bar yet). B: the frames before the prompt read as nothing, and an A there starts Ryon's talk",
+        "action": "scene",
+        "args": {"button": "B"}
+      }
+    ],
+    "metadata": {
+      "phase": "testing",
+      "source": "played from a new game; starts at the MAIN MISSION 01 autosave"
+    }
+  },
+  "execution": {
+    "save": "unverified"
+  }
+}

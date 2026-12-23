@@ -22,6 +22,7 @@
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll/AIPlaysAll_StuckWatch.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
+#include "PokemonFRLG_AutoStoryParts.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
@@ -3604,6 +3605,46 @@ std::string species_names(const std::set<std::string>& species){
     }
     return out.empty() ? std::string("none") : out;
 }
+
+//  For "What failed" (PokemonFRLG_AutoStoryParts.h): how many of each species
+//  are caught now, and how a visit went for each it was looked at for.
+std::map<std::string, int> caught_counts(const StoryRuntime& rt, const std::set<std::string>& species){
+    std::map<std::string, int> out;
+    for (const std::string& slug : species){
+        out[slug] = rt.collection != nullptr ? rt.collection->caught(slug) : (int)rt.caught.count(slug);
+    }
+    return out;
+}
+void note_visit(
+    StoryRuntime& rt, const std::string& label, const std::set<std::string>& looked_for,
+    const std::set<std::string>& left, const std::map<std::string, int>& had,
+    int battles, WallClock start, std::chrono::milliseconds detours, bool no_sign, bool no_balls
+){
+    using AIPlaysAll::PartCounts::Outcome;
+    const std::vector<StoryVisitPart> parts = story_visit_parts(
+        story_trip_place(label), looked_for, left, had, caught_counts(rt, looked_for), battles, no_sign, no_balls
+    );
+    //  The time of the visit (without the chat's detours in it) goes to what
+    //  it did not bring.
+    int64_t failed = 0;
+    for (const StoryVisitPart& part : parts){
+        failed += part.outcome == Outcome::FAILED ? 1 : 0;
+    }
+    const int64_t took = (
+        std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - start) - (rt.detour_time - detours)
+    ).count();
+    for (const StoryVisitPart& part : parts){
+        const auto best = rt.collect_best.find(part.slug);
+        AIPlaysAll::PartCounts::note(
+            story_part_catch(part.slug), part.outcome, part.why,
+            failed == 0 ? took / (int64_t)parts.size() : part.outcome == Outcome::FAILED ? took / failed : 0,
+            story_part_kind(best == rt.collect_best.end() ? 0 : best->second)
+        );
+    }
+    if (failed > 0){
+        rt.part_from = current_time();
+    }
+}
 }
 
 void story_roam(StoryRuntime& rt, const StoryScript& script, const StoryStep& step){
@@ -4227,6 +4268,7 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
     rt.dex_visits++;
     const uint64_t new_before = rt.dex_new;
     const uint64_t marked_before = rt.dex_owned_by_mark;
+    const std::map<std::string, int> had = caught_counts(rt, looked_for);
 
     std::unique_ptr<DexSpot> spot_here;
     FishDexSpot* fish = nullptr;
@@ -4241,7 +4283,9 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
     int idle = 0;
     int battles = 0;
     size_t caught_here = 0;
+    bool enough = false;
     const WallClock start = current_time();
+    const std::chrono::milliseconds detours = rt.detour_time;
     //  A Safari Game ends by itself: after 600 steps, or with the last of
     //  its 30 balls. How long the steps take depends on the battles on the
     //  way, which take 20 seconds each also when they are only run from. In
@@ -4276,6 +4320,7 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
                 rt.dex_count_at_load + (int)rt.dex_new_since_load.size() >= step.p3
             ){
                 console.log(label + ": " + std::to_string(step.p3) + " species caught as the game counts them: enough.", COLOR_BLUE);
+                enough = true;
                 break;
             }
             const size_t left = rt.battle.dex_species.size();
@@ -4389,6 +4434,7 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
             : std::string()),
         COLOR_BLUE
     );
+    note_visit(rt, label, looked_for, left, had, battles, start, detours, shiny_only || enough, rt.no_balls);
     if (leave_now){
         story_safari_leave(rt, script, step);
         rt.in_safari = false;
@@ -4491,6 +4537,8 @@ bool story_laps_begin(StoryRuntime& rt, const StoryStep& step){
     laps.deadline = laps.start + std::chrono::minutes(minutes_limit);
     laps.new_before = rt.dex_new;
     laps.marked_before = rt.dex_owned_by_mark;
+    laps.had = caught_counts(rt, laps.looked_for);
+    laps.detours = rt.detour_time;
 
     rt.battle.dex_species = place.wanted;
     rt.battle.dex_all = listed;
@@ -4598,6 +4646,7 @@ void story_laps_end(StoryRuntime& rt, bool failed){
         (no_balls ? " No balls left." : ""),
         COLOR_BLUE
     );
+    note_visit(rt, laps.label, laps.looked_for, left, laps.had, laps.battles, laps.start, laps.detours, rt.collect_shiny, no_balls);
 }
 
 

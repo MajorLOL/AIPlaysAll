@@ -94,7 +94,9 @@ bool TrainerBattleState::attempt_one_attack(
     };
 
     int best_index = 4;
-    for (int index = 0; index < 4; index++){
+    const size_t first_index = m_alternate_ties && m_settings.MODE != BattleAIMode::BlindMash ? m_next_index : 0;
+    for (size_t turn = 0; turn < 4; turn++){
+        const int index = (int)((first_index + turn) % 4);
 //        cout << "index: " << index << endl;
         if (move_watcher[index] == MoveEffectivenessSymbol::None){
 //            cout << "skip due to none" << endl;
@@ -108,6 +110,10 @@ bool TrainerBattleState::attempt_one_attack(
 //            cout << "better move found: " << index << endl;
             best_index = index;
         }
+    }
+
+    if (best_index < 4){
+        m_next_index = (size_t)(best_index + 1) % 4;
     }
 
     console.log_info(STRING_INDEX[best_index], COLOR_BLUE);

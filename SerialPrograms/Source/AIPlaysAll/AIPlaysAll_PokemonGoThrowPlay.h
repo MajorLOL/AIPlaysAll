@@ -58,6 +58,10 @@ struct Memory{
     double power_t = 0.0;
     std::optional<std::array<int, 2>> power_ring;
     int flights = 0;
+    //  Only in C++: the number of this ball at the Pokémon when who throws knows it (1: a new Pokémon; nothing: told from the time and the
+    //  ring), and the balls that fell short at this Pokémon since the last clear hit.
+    std::optional<int> ball;
+    int shorts = 0;
 };
 
 
@@ -139,7 +143,8 @@ Track ring_track(Host& host, const cv::Mat& first, std::optional<double> t_first
 
 //  How long a throw is: the predictor hardly looks at the size of the ring, so the length is learned from where the ball ends (a ball
 //  that hits rises into the air, one that falls short comes down below the ring).  throw_power(): the factor for this throw;
-//  learn_power(): after the throw, from the y where the ball was seen last.
+//  learn_power(): after the throw, from the y where the ball was seen last.  With the switch "sight_filters" the throws at a Pokémon that
+//  balls keep falling short of get longer faster and further (FAR_SHORTS).
 double throw_power(Memory& memory, const std::optional<Detection>& ring, double now);
 void learn_power(Host& host, Memory& memory, const std::optional<Detection>& ring, const std::optional<int>& last_y);
 

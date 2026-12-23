@@ -64,6 +64,8 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_OtherWebhooks.h"
+#include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -85,6 +87,7 @@ namespace{
 const char* const SETTINGS_FILE = "AIPlaysAll-Discord.json";
 const char* const GITHUB_URL = "https://github.com/MajorLOL/AIPlaysAll";
 const char* const WEBHOOK_HELP_URL = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
+const char* const NTFY_URL = "https://ntfy.sh";
 
 //  Discord takes 5 changes of the status in 20 seconds: one each 15
 //  seconds at most, and only when something changed.
@@ -146,6 +149,16 @@ QString twitch_channel(){
     return QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower().remove('#');
 }
 
+//  The text of a field. Discord takes at most 1024 characters. Cut as letters
+//  and not as bytes: with half a letter (an é is two bytes), or a byte that
+//  is no UTF-8 (a text of Windows in its old code page), the message cannot be
+//  written as JSON. That ended the thread that sends, and no message went out
+//  any more until the next start.
+std::string field_text(const std::string& value){
+    const QString text = QString::fromStdString(value);
+    return text.size() > 1000 ? QString(text.left(999) + QChar(0x2026)).toStdString() : text.toStdString();
+}
+
 //  The embed of a message: the title, the fields and "Powered By".
 JsonObject make_embed(
     const std::string& title, uint32_t color,
@@ -161,8 +174,7 @@ JsonObject make_embed(
         }
         JsonObject field;
         field["name"] = item.first;
-        //  Discord takes at most 1024 characters in a field.
-        field["value"] = item.second.size() > 1000 ? item.second.substr(0, 1000) + "..." : item.second;
+        field["value"] = field_text(item.second);
         list.push_back(std::move(field));
     }
     JsonObject credits;
@@ -295,6 +307,19 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         3, 0, 100
     )
+    , PARTS(
+        "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it "
+        "cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when "
+        "it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , PARTS_LIMIT(
+        "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails "
+        "by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        PartCounts::STANDARD_LIMIT, 0, 1000
+    )
     , UPDATES(
         "<b>A newer build of AIPlaysAll is out:</b><br>Once per build, with what is new in it and how to get it "
         "(the green Update button in the top bar, or About). Only when the program checks for updates. "
@@ -311,6 +336,8 @@ MessagesOption::MessagesOption()
     PA_ADD_OPTION(STUCK);
     PA_ADD_OPTION(STUCK_MINUTES);
     PA_ADD_OPTION(STUCK_RECOVERIES);
+    PA_ADD_OPTION(PARTS);
+    PA_ADD_OPTION(PARTS_LIMIT);
     PA_ADD_OPTION(UPDATES);
 }
 
@@ -964,7 +991,7 @@ public:
         m_share->start();
         share();
         m_watch->setInterval(STREAM_WATCH_MS);
-        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); });
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); watch_parts(); });
         m_watch->start();
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
@@ -1395,6 +1422,23 @@ private:
         }
     }
 
+    //  A part of the program that keeps failing, or that works again
+    //  (AIPlaysAll_PartCounts.h, which wrote it in the log already).
+    void watch_parts(){
+        for (const auto& item : ProgramTracker::instance().all_programs()){
+            if (item.second.state == ProgramState::RUNNING){
+                PartCounts::watch_counters(item.second.stats);
+                break;
+            }
+        }
+        for (const PartCounts::Alert& alert : PartCounts::take_alerts()){
+            if (!discord_settings().MESSAGES.PARTS){
+                continue;
+            }
+            part_failing(alert);
+        }
+    }
+
     //  The stream: a message when it goes live and when it ends.
     void watch_stream(){
         const bool live = stream_live();
@@ -1578,14 +1622,10 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
         counters.pop_back();
     }
-    std::string why = reason;
-    if (why.size() > 1000){
-        why = why.substr(0, 999) + "\xe2\x80\xa6";
-    }
     return {
         {"Program:", title},
         {"Installation:", installation.toStdString()},
-        {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : why},
+        {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : field_text(reason)},
         {"Ran for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
         {"Where:", story.toStdString()},
         {"This run:", run_summary},
@@ -1746,6 +1786,10 @@ void program_ended(
     std::string heading = "Program " + std::string(what);
     std::vector<std::pair<std::string, std::string>> fields =
         program_end_fields(title, end, reason, stats, ran_ms, story, installation, summary);
+    //  What failed on the way, the most time lost first.
+    fields.emplace_back("What failed:", scrub_private_text(
+        QString::fromStdString(PartCounts::short_list(PartCounts::run_parts().parts))
+    ).toStdString());
     if (story_stop){
         uint64_t id = 0;
         {
@@ -1905,6 +1949,18 @@ void run_stuck(
     );
 }
 
+void part_failing(const PartCounts::Alert& alert){
+    std::vector<std::pair<std::string, std::string>> fields =
+        PartCounts::alert_fields(alert, this_installation().toStdString());
+    for (auto& field : fields){
+        field.second = scrub_private_text(QString::fromStdString(field.second)).toStdString();
+    }
+    send_message(
+        PartCounts::alert_title(alert), alert.works_again ? COLOR_DONE : COLOR_FAILED,
+        fields, {"Programs", "Stuck"}, !alert.works_again
+    );
+}
+
 void detour_done(
     const std::string& game, const std::string& idea, const std::string& by, size_t votes,
     bool reached, bool timed_out, bool stopped, int64_t used_ms
@@ -1966,7 +2022,7 @@ void start(){
 
 //  ---------------------------------------------------------------------
 //  The test of the webhooks: each one gets a message, and says what Discord
-//  answered.
+//  (or ntfy, or another address: AIPlaysAll_OtherWebhooks.h) answered.
 //  ---------------------------------------------------------------------
 
 namespace{
@@ -2064,7 +2120,11 @@ public:
                 m_failed = true;
                 continue;
             }
-            QUrl target(QString::fromStdString(address).trimmed());
+            QUrl target = OtherWebhooks::address_of(address);
+            if (OtherWebhooks::kind_of(target) != OtherWebhooks::Kind::DISCORD){
+                test_other(target, name, (std::string)url->tags_text);
+                continue;
+            }
             if (!target.isValid() || target.scheme() != "https" || !target.path().contains("/webhooks/")){
                 note(name + ": this is not the address of a webhook (https://discord.com/api/webhooks/...).", true);
                 m_failed = true;
@@ -2122,6 +2182,45 @@ public:
     }
 
 private:
+    //  A phone, or an address of the user's own.
+    void test_other(const QUrl& target, const std::string& name, const std::string& tags){
+        const OtherWebhooks::Kind kind = OtherWebhooks::kind_of(target);
+        const bool phone = kind == OtherWebhooks::Kind::NTFY;
+        if (phone && OtherWebhooks::topic_of(target).isEmpty()){
+            note(name + ": there is no topic in this address (https://ntfy.sh/the-name-of-your-topic).", true);
+            m_failed = true;
+            return;
+        }
+        JsonArray embeds;
+        embeds.push_back(make_embed(
+            "Test from AIPlaysAll", COLOR_TEST,
+            {
+                {"Message:", phone ? "This phone gets AIPlaysAll's messages with these tags." : "This address gets AIPlaysAll's messages with these tags."},
+                {"Tags:", tags.empty() ? std::string("none") : tags},
+            }
+        ));
+        JsonObject json;
+        json["embeds"] = std::move(embeds);
+        const OtherWebhooks::Message message = OtherWebhooks::make_messages(target, JsonValue(std::move(json)), "").front();
+        QNetworkReply* reply = m_network->post(message.request, message.body);
+        m_waiting++;
+        connect(reply, &QNetworkReply::finished, this, [this, reply, name, kind, phone]{
+            reply->deleteLater();
+            const std::string why = OtherWebhooks::refusal(kind, *reply);
+            if (!why.empty()){
+                note(name + ": the message was not taken: " + why + ".", true);
+                m_failed = true;
+            }else if (phone){
+                note(name + ": ntfy took the message. Nothing on your phone? Then the topic in the app has another name.");
+            }else{
+                note(name + ": the address took the message.");
+            }
+            if (--m_waiting == 0){
+                finish(!m_failed);
+            }
+        });
+    }
+
     void finish(bool ok){
         std::string same_channel;
         for (const std::string& rows : rows_with_one_channel(m_answered)){
@@ -2204,6 +2303,36 @@ size_t webhook_count(){
     return count;
 }
 
+//  The topic of the first phone in the table; empty: there is none.
+QString phone_topic(){
+    for (const auto& url : GlobalSettings::instance().DISCORD->webhooks.urls.copy_snapshot()){
+        const QString topic = OtherWebhooks::topic_of(OtherWebhooks::address_of(url->url));
+        if (!topic.isEmpty()){
+            return topic;
+        }
+    }
+    return QString();
+}
+//  Is every address in the table one of Discord?
+bool only_discord(){
+    for (const auto& url : GlobalSettings::instance().DISCORD->webhooks.urls.copy_snapshot()){
+        if (url->enabled && OtherWebhooks::kind_of(OtherWebhooks::address_of(url->url)) != OtherWebhooks::Kind::DISCORD){
+            return false;
+        }
+    }
+    return true;
+}
+void add_phone(){
+    Integration::DiscordWebhookSettingsOption& webhooks = GlobalSettings::instance().DISCORD->webhooks;
+    std::unique_ptr<Integration::DiscordWebhookUrl> row(new Integration::DiscordWebhookUrl(webhooks.urls));
+    row->label.set("My phone (ntfy)");
+    row->url.set("https://ntfy.sh/" + OtherWebhooks::new_topic().toStdString());
+    webhooks.urls.append_row(std::move(row));
+    webhooks.set_enabled(true);
+    save_shared_webhooks();
+    PERSISTENT_SETTINGS().write();
+}
+
 QWidget* channels_page(QWidget* parent){
     QVBoxLayout* layout = nullptr;
     QWidget* page = nullptr;
@@ -2245,6 +2374,26 @@ QWidget* channels_page(QWidget* parent){
     QLabel* help = label(page, "ppAssistantLink", QString(), true);
     layout->addWidget(help);
 
+    section(page, layout, "On your phone, without Discord");
+    layout->addWidget(label(page, "ppCardText",
+        "ntfy is a free app that shows the same messages on your phone, with their picture. You need no account. "
+        "Whoever knows the name of your topic can read along, so this button makes one that nobody can guess."
+    ));
+    QHBoxLayout* phone_row = new QHBoxLayout();
+    QPushButton* phone = button(page, "ppSecondary", "Messages on my phone");
+    phone_row->addWidget(phone);
+    phone_row->addStretch(1);
+    layout->addLayout(phone_row);
+    QLabel* phone_steps = label(page, "ppCardText", QString());
+    phone_steps->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(phone_steps);
+    QLabel* phone_help = label(page, "ppAssistantLink", QString(), true);
+    layout->addWidget(phone_help);
+    layout->addWidget(label(page, "ppCardText",
+        "The table below takes other addresses too. A topic on an ntfy server of your own: ntfy://server/topic. "
+        "Any other address (Home Assistant, n8n, a program of your own) gets the message as JSON, without the picture."
+    ));
+
     section(page, layout, "Tags: which messages go to which channel");
     layout->addWidget(label(page, "ppCardText",
         "Notifs: everything (the programs, the stream, the detours).\n"
@@ -2263,7 +2412,8 @@ QWidget* channels_page(QWidget* parent){
     ));
     layout->addWidget(label(page, "ppCardText",
         "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
-        "it moves again. Programs gets these too."
+        "it moves again; and one part of a program that keeps failing, and when it works again. Programs gets "
+        "these too."
     ));
     layout->addWidget(label(page, "ppCardText",
         "The picture and the clip of a shiny come from the capture card, on this computer. A program with "
@@ -2306,9 +2456,11 @@ QWidget* channels_page(QWidget* parent){
                 test_ptr->setEnabled(true);
             }
             if (verdict_ptr){
-                QString text = ok
-                    ? tr_ui("Discord took the message on every webhook: look in your channels.")
-                    : tr_ui("Not every webhook took it: the tab Debug says which, and why.");
+                QString text = !ok
+                    ? tr_ui("Not every webhook took it: the tab Debug says which, and why.")
+                    : only_discord()
+                        ? tr_ui("Discord took the message on every webhook: look in your channels.")
+                        : tr_ui("Every address took the message: look in your channels and on your phone.");
                 if (!same_channel.empty()){
                     text += "\n" + tr_ui("These rows post in the same channel: %1. Not meant? Copy the webhook URL of the right channel again.")
                         .arg(QString::fromStdString(same_channel));
@@ -2330,7 +2482,16 @@ QWidget* channels_page(QWidget* parent){
         }
     });
 
-    const auto refresh = [state, help, no_updates]{
+    const auto refresh = [state, help, no_updates, phone, phone_steps, phone_help]{
+        const QString topic = phone_topic();
+        phone->setVisible(topic.isEmpty());
+        phone_steps->setVisible(!topic.isEmpty());
+        phone_steps->setText(topic.isEmpty() ? QString() : tr_ui(
+            "1. Install the app ntfy on your phone (Google Play, the App Store or F-Droid).\n"
+            "2. Press + in the app and type the name of your topic: %1\n"
+            "3. Here: Send a test message."
+        ).arg(topic));
+        phone_help->setText(link(NTFY_URL, tr_ui("About ntfy")));
         const size_t count = webhook_count();
         state->setText(count == 0
             ? tr_ui("No channel set up yet")
@@ -2343,6 +2504,12 @@ QWidget* channels_page(QWidget* parent){
         no_updates->setVisible(missing);
     };
     refresh();
+    QObject::connect(phone, &QPushButton::clicked, page, [refresh](bool){
+        if (phone_topic().isEmpty()){
+            add_phone();
+        }
+        refresh();
+    });
     QTimer* timer = new QTimer(page);
     timer->setInterval(1000);
     QObject::connect(timer, &QTimer::timeout, page, refresh);
@@ -2863,7 +3030,6 @@ int run_discord_self_check(QString& log){
         in.allowed = true;
         in.end = RunEnd::GAME_FAILURE;
         in.now = 1000 * MIN;
-        in.started_from = "part 80 Route 10";
         in.saved_at = "C11_02 step 95";
         RestartDecision d = rules.decide(in);
         check(d.restart && d.at == in.now + RESTART_WAIT_MS && d.why == "restart 1 of 3 in an hour",
@@ -2890,10 +3056,11 @@ int run_discord_self_check(QString& log){
         check(same.decide(in).restart, "the first stop from a save: again");
         in.now += 5 * MIN;
         in.saved_at.clear();
-        in.started_from = "C11_02 step 95";
         d = same.decide(in);
         check(!d.restart && d.why.find("does not get past") != std::string::npos,
             "the restart stopped again before a save: not again from that save");
+        in.now += 5 * MIN;
+        check(same.decide(in).restart, "a run that a person started from there: again");
         in.now += 5 * MIN;
         in.saved_at = "C11_03 step 4";
         check(same.decide(in).restart, "a run that saved further: again");
@@ -2986,6 +3153,26 @@ int run_discord_self_check(QString& log){
         const std::string text = embed.dump();
         check(text.find("Powered By:") != std::string::npos && text.find("\"Stream live\"") != std::string::npos,
             "the title and Powered By are in the message");
+
+        //  A text that is too long, with an é on each place where it can be cut; and a byte that is no letter (é in the code page of
+        //  Windows). Neither may stop the message: what cannot be written as JSON is thrown in the thread that sends.
+        bool fits = true;
+        std::string all;
+        try{
+            for (int before = 990; before < 1005; before++){
+                const std::string value = std::string(before, 'x') + "\xc3\xa9\xc3\xa9\xc3\xa9" + std::string(100, 'y');
+                const JsonObject cut = make_embed("Test", COLOR_LIVE, {{"What's new:", value}});
+                all += cut.dump();
+                const QString shown = QString::fromStdString(cut.get_array_throw("fields")[0].to_object_throw().get_string_throw("value"));
+                fits = fits && shown.size() <= 1024 && shown.endsWith(QChar(0x2026)) && !shown.contains(QChar(0xfffd));
+            }
+            all += make_embed("Test", COLOR_LIVE, {{"Error:", "Acc\xe8s refus\xe9"}}).dump();
+        }catch (const std::exception& e){
+            all = std::string("thrown: ") + e.what();
+        }
+        check_text(fits && all.find("Acc") != std::string::npos && all.find("thrown: ") != 0,
+            "a text that is cut in a letter, or with a byte that is no letter, is still a message" +
+                (all.find("thrown: ") == 0 ? " (" + all + ")" : std::string()));
     }
 
     //  The test of the webhooks: which row sent it, and rows with one channel.

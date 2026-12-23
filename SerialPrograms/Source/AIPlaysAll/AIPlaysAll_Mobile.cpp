@@ -10,7 +10,10 @@
 #include <chrono>
 #include <cstdio>
 #include <cmath>
+#include <cstring>
+#include <deque>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -37,6 +40,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QSslSocket>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -57,11 +61,13 @@
 #include "AIPlaysAll_PiTls.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
+#include "AIPlaysAll_PokemonGoCards.h"
 #include "AIPlaysAll_PokemonGoFight.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoMinigame.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
+#include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoLock.h"
 #include "AIPlaysAll_PokemonGoLoop.h"
 #include "AIPlaysAll_PokemonGoText.h"
@@ -252,12 +258,59 @@ bool connect_to_agent(QSslSocket& socket, const QString& host, int port, const Q
 
 //  ---- the H.264 picture that the MobileVideos of one agent share (agent 0.6.0)
 
+namespace{
+
+//  How long an open connection may be silent before it is made again. The phone
+//  sends a picture only when its screen changes, so a connection that hangs
+//  looks the same as a screen that stands still. After a busy screen (a game)
+//  ten seconds of silence are odd. A screen that stands still is asked less and
+//  less often: each time starts scrcpy's server on the phone again. (22 December
+//  2026: always ten seconds, 130 times an hour for as long as the phone waited.)
+class QuietLimit{
+public:
+    static constexpr qint64 SHORTEST_MSEC = 10 * 1000;
+    static constexpr qint64 LONGEST_MSEC = 5 * 60 * 1000;
+    //  A busy screen: this many pictures within this time.
+    static constexpr size_t BUSY_PICTURES = 20;
+    static constexpr qint64 BUSY_MSEC = 10 * 1000;
+
+    //  For the test: a shortest limit that it does not have to wait for.
+    static std::atomic<qint64>& shortest(){
+        static std::atomic<qint64> msec{SHORTEST_MSEC};
+        return msec;
+    }
+
+    qint64 limit() const{ return std::clamp(shortest() * m_times_as_long, shortest().load(), LONGEST_MSEC); }
+    //  A picture came at "now" (milliseconds of a clock that only goes up).
+    void picture(qint64 now){
+        m_pictures.push_back(now);
+        if (m_pictures.size() > BUSY_PICTURES){
+            m_pictures.pop_front();
+        }
+        if (m_pictures.size() == BUSY_PICTURES && now - m_pictures.front() <= BUSY_MSEC){
+            m_times_as_long = 1;
+        }
+    }
+    //  The limit passed: the connection is made again.
+    void passed(){
+        if (limit() < LONGEST_MSEC){
+            m_times_as_long *= 2;
+        }
+    }
+
+private:
+    qint64 m_times_as_long = 1;
+    std::deque<qint64> m_pictures;
+};
+
+}
+
 struct MobileH264Shared{
     //  scrcpy's max_fps: a picture whenever the screen changes, at most 30 a
     //  second (11 December 2026: 60 before; each one is unpacked here, about
     //  5% of a 6-core PC at 60, and the bot looks far less often than that).
     static constexpr int FPS = 30;
-    static constexpr int STALL_MSEC = 10000;
+    static constexpr int STALL_MSEC = 10000;                       //  for the first picture of a connection
     static constexpr qint64 UNSUPPORTED_MSEC = 10 * 60 * 1000;     //  JPEG this long when it cannot be
 
     QString key;
@@ -265,8 +318,13 @@ struct MobileH264Shared{
     int port = 0;
     QString token;
 
-    std::mutex guard;                               //  users
+    std::mutex guard;                               //  users, newest, newest_when
     std::vector<MobileVideo*> users;
+    //  The newest picture while there is a connection (else null), for a user
+    //  that joins: a screen that stands still does not send another one.
+    std::shared_ptr<const PhoneFrame> newest;
+    double newest_when = 0;
+    QuietLimit quiet_limit;                         //  only the thread of run()
     std::atomic<bool> stop{false};
     std::thread thread;
 
@@ -307,6 +365,10 @@ struct MobileH264Shared{
             shared = slot;
             std::lock_guard<std::mutex> users_lock(shared->guard);
             shared->users.push_back(user);
+            //  (One that wants a wider picture gets it from the connection that is made again for it.)
+            if (shared->newest && shared->newest->width() >= user->m_width){
+                user->h264_picture(shared->newest, shared->newest_when);
+            }
         }
         if (start){
             MobileH264Shared* self = shared.get();
@@ -359,6 +421,7 @@ struct MobileH264Shared{
 
     void tell_error(const QString& error){
         std::lock_guard<std::mutex> lock(guard);
+        newest.reset();
         for (MobileVideo* user : users){
             user->h264_error(error);
         }
@@ -379,6 +442,7 @@ struct MobileH264Shared{
                 std::lock_guard<std::mutex> user_lock(user->m_lock);
                 user->m_h264_off = true;
                 user->m_h264_why = why;
+                user->m_follows = false;
             }
             user->m_changed.notify_all();
         }
@@ -386,9 +450,12 @@ struct MobileH264Shared{
 
     void run(){
         usage_name_thread("Phone picture in, H.264");
+        bool tell = true;                           //  the line of a connection's first picture
         while (!stop){
             bool cannot = false;
-            const QString why = read_once(cannot);
+            bool stood_still = false;
+            const QString why = read_once(cannot, tell, stood_still);
+            tell = !stood_still;
             if (stop){
                 break;
             }
@@ -405,9 +472,11 @@ struct MobileH264Shared{
         }
     }
 
-    //  One connection, until it ends: why (empty: to be made again at once, for a wider picture).
+    //  One connection, until it ends: why (empty: to be made again, and the picture that is there stays right until then).
     //  "cannot": the agent or this program cannot give H.264 at all.
-    QString read_once(bool& cannot){
+    //  "tell": its first picture is told in the log.
+    //  "stood_still": it was silent for so long (QuietLimit) that it is made again, to be sure that it still works.
+    QString read_once(bool& cannot, bool tell, bool& stood_still){
         const int width = widest();
         const int size = size_for(width);
         QSslSocket socket;
@@ -436,6 +505,7 @@ struct MobileH264Shared{
         QElapsedTimer period;
         period.start();
         uint64_t period_pictures = 0;
+        uint64_t period_bytes = 0;
         double period_msec = 0;
         double slowest = 0;
         //  The phone's picture is of another shape than was asked for: the
@@ -447,6 +517,7 @@ struct MobileH264Shared{
                 buffer += got;
                 h264_counts().reads++;
                 h264_counts().bytes += (uint64_t)got.size();
+                period_bytes += (uint64_t)got.size();
                 quiet.restart();
             }else if (socket.state() != QAbstractSocket::ConnectedState){
                 buffer += socket.readAll();
@@ -456,8 +527,14 @@ struct MobileH264Shared{
                 if (answered){
                     return "the stream of the picture ended";
                 }
-            }else if (quiet.elapsed() > STALL_MSEC){
-                return "no picture for ten seconds";
+            }else if (first_msec < 0){
+                if (quiet.elapsed() > STALL_MSEC){
+                    return "no picture for ten seconds";
+                }
+            }else if (quiet.elapsed() > quiet_limit.limit()){
+                quiet_limit.passed();
+                stood_still = true;
+                return QString();
             }
 
             if (!answered){
@@ -507,19 +584,23 @@ struct MobileH264Shared{
             bool ok = false;
             {
                 UsageScope usage(UsagePart::PHONE_PICTURES);
-                ok = decoder.feed(data.constData(), data.size(), width, [&](const QImage& picture, double msec){
+                ok = decoder.feed(data.constData(), data.size(), [&](const std::shared_ptr<const PhoneFrame>& picture, double msec){
                     const double when = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                    const QSize here = picture->size_at(width);     //  for the widest who looks
                     if (first_msec < 0){
                         first_msec = clock.elapsed();
-                        global_logger_tagged().log(
-                            QString("Phone: the live picture comes as H.264 (%1 x %2 from the phone, %3 x %4 here, up to %5 a second); "
-                                    "the first picture came %6 ms after the request.")
-                                .arg(decoder.video_width()).arg(decoder.video_height())
-                                .arg(picture.width()).arg(picture.height()).arg(FPS).arg(first_msec).toStdString()
-                        );
+                        if (tell){
+                            global_logger_tagged().log(
+                                QString("Phone: the live picture comes as H.264 (%1 x %2 from the phone, %3 x %4 here, up to %5 a second); "
+                                        "the first picture came %6 ms after the request.")
+                                    .arg(decoder.video_width()).arg(decoder.video_height())
+                                    .arg(here.width()).arg(here.height()).arg(FPS).arg(first_msec).toStdString()
+                            );
+                        }
                     }
-                    if (picture.width() > 0 && picture.height() > 0){
-                        const double longest = (double)std::max(picture.width(), picture.height()) / picture.width();
+                    quiet_limit.picture((qint64)(when * 1000));
+                    {
+                        const double longest = (double)std::max(picture->width(), picture->height()) / picture->width();
                         if (std::abs(longest - longest_per_width) > 0.05 * longest_per_width){
                             const double before = longest_per_width;
                             longest_per_width = longest;
@@ -529,7 +610,7 @@ struct MobileH264Shared{
                                 global_logger_tagged().log(
                                     QString("Phone: the picture is %1 x %2 here (%3 times as long as wide, not %4): "
                                             "the phone is asked for %5 instead of %6 on its longest side.")
-                                        .arg(picture.width()).arg(picture.height())
+                                        .arg(here.width()).arg(here.height())
                                         .arg(longest, 0, 'f', 2).arg(before, 0, 'f', 2).arg(fits).arg(size).toStdString()
                                 );
                             }
@@ -542,6 +623,8 @@ struct MobileH264Shared{
                     slowest = std::max(slowest, msec);
                     {
                         std::lock_guard<std::mutex> lock(guard);
+                        newest = picture;
+                        newest_when = when;
                         for (MobileVideo* user : users){
                             user->h264_picture(picture, when);
                         }
@@ -555,13 +638,15 @@ struct MobileH264Shared{
             }
             if (period.elapsed() >= 5 * 60 * 1000 && period_pictures > 0){
                 global_logger_tagged().log(
-                    QString("Phone: H.264 picture: %1 pictures in %2 s (%3 a second), unpacked in %4 ms on average (slowest %5 ms).")
+                    QString("Phone: H.264 picture: %1 pictures in %2 s (%3 a second, %4 Mbit/s), unpacked in %5 ms on average (slowest %6 ms).")
                         .arg((qulonglong)period_pictures).arg(period.elapsed() / 1000)
                         .arg(period_pictures * 1000.0 / std::max<qint64>(1, period.elapsed()), 0, 'f', 1)
+                        .arg(period_bytes * 8.0 / 1000 / std::max<qint64>(1, period.elapsed()), 0, 'f', 1)
                         .arg(period_msec / period_pictures, 0, 'f', 1).arg(slowest, 0, 'f', 1).toStdString()
                 );
                 period.restart();
                 period_pictures = 0;
+                period_bytes = 0;
                 period_msec = 0;
                 slowest = 0;
             }
@@ -609,18 +694,37 @@ void MobileVideo::stop(){
 }
 
 bool MobileVideo::latest(QImage& picture, quint64* serial, double* when) const{
-    std::lock_guard<std::mutex> lock(m_lock);
+    std::unique_lock<std::mutex> lock(m_lock);
     if (serial != nullptr){
         *serial = m_serial;
     }
     if (m_serial == 0 || !m_pictures){
         return false;
     }
-    picture = m_picture;
     if (when != nullptr){
         *when = m_time;
     }
-    return true;
+    return take_picture(lock, picture);
+}
+
+quint64 MobileVideo::newest(double* when) const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    if (when != nullptr){
+        *when = m_time;
+    }
+    return m_serial;
+}
+
+bool MobileVideo::take_picture(std::unique_lock<std::mutex>& lock, QImage& picture) const{
+    if (!m_frame){
+        picture = m_picture;
+        return true;
+    }
+    //  The next pictures of the phone do not wait for the pixels of this one.
+    const std::shared_ptr<const PhoneFrame> frame = m_frame;
+    lock.unlock();
+    picture = frame->picture(m_width);
+    return !picture.isNull();
 }
 
 bool MobileVideo::wait_newer(QImage& picture, quint64 after, int msec, quint64* serial, double* when) const{
@@ -631,7 +735,23 @@ bool MobileVideo::wait_newer(QImage& picture, quint64 after, int msec, quint64* 
     if (!came || m_serial <= after || !m_pictures){
         return false;
     }
-    picture = m_picture;
+    if (serial != nullptr){
+        *serial = m_serial;
+    }
+    if (when != nullptr){
+        *when = m_time;
+    }
+    return take_picture(lock, picture);
+}
+
+bool MobileVideo::wait_newer(quint64 after, int msec, quint64* serial, double* when) const{
+    std::unique_lock<std::mutex> lock(m_lock);
+    m_changed.wait_for(lock, std::chrono::milliseconds(msec), [&]{
+        return m_serial > after || m_stop.load();
+    });
+    if (m_serial <= after){
+        return false;
+    }
     if (serial != nullptr){
         *serial = m_serial;
     }
@@ -663,13 +783,24 @@ QString MobileVideo::source() const{
     return m_source;
 }
 
-void MobileVideo::h264_picture(const QImage& picture, double when){
-    const QImage mine = m_width <= 0 || picture.width() == m_width ? picture : picture.scaledToWidth(m_width, Qt::SmoothTransformation);
+bool MobileVideo::follows_screen() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_follows;
+}
+
+bool MobileVideo::live(int msec) const{
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_follows || (m_serial > 0 && now - m_time < (double)msec / 1000.0);
+}
+
+void MobileVideo::h264_picture(const std::shared_ptr<const PhoneFrame>& picture, double when){
     {
         std::lock_guard<std::mutex> lock(m_lock);
-        m_picture = mine;
+        m_frame = picture;
         m_serial++;
         m_time = when;
+        m_follows = true;
         m_error.clear();
         m_source = "H.264";
     }
@@ -678,6 +809,7 @@ void MobileVideo::h264_picture(const QImage& picture, double when){
 
 void MobileVideo::h264_error(const QString& error){
     std::lock_guard<std::mutex> lock(m_lock);
+    m_follows = false;
     m_error = error;
 }
 
@@ -692,6 +824,10 @@ bool MobileVideo::run_h264(QString& why){
         why = m_h264_why;
     }
     MobileH264Shared::leave(shared, this);
+    {
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_follows = false;
+    }
     return m_stop.load();
 }
 
@@ -836,6 +972,7 @@ QString MobileVideo::read_stream(){
             if (m_pictures ? !picture.isNull() : whole){
                 {
                     std::lock_guard<std::mutex> lock(m_lock);
+                    m_frame.reset();
                     m_picture = picture;
                     m_jpeg = jpeg;
                     m_source = "JPEG";
@@ -1677,6 +1814,258 @@ QStringList read_lines(const QString& path){
     return lines;
 }
 
+//  The agent of a phone whose screen stands still: each connection to
+//  /v1/video.h264 gets the first pictures of a file (plain H.264 with a
+//  delimiter before each picture, see Mobile/agent/fake_h264.py), and then
+//  nothing for as long as it stays open.
+class StillPhone{
+public:
+    static constexpr int PICTURES = 3;
+
+    explicit StillPhone(const QByteArray& file)
+        : m_stream(as_scrcpy(file))
+    {
+        std::promise<int> port;
+        std::future<int> listening = port.get_future();
+        m_thread = std::thread([this, &port]{ run(port); });
+        m_port = listening.get();
+    }
+    ~StillPhone(){
+        unplug();
+    }
+    //  Its connections end, and nobody answers any more.
+    void unplug(){
+        m_stop = true;
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+    int port() const{ return m_port; }
+    //  How often scrcpy's server would have been started on the phone.
+    int connections() const{ return m_connections; }
+    //  The first pictures of the file as scrcpy's server sends them.
+    static QByteArray as_scrcpy(const QByteArray& file){
+        return make_scrcpy(file);
+    }
+
+private:
+    static void add_packet(QByteArray& out, uint64_t flags, const QByteArray& data){
+        for (int shift = 56; shift >= 0; shift -= 8){
+            out += (char)(flags >> shift);
+        }
+        for (int shift = 24; shift >= 0; shift -= 8){
+            out += (char)((uint32_t)data.size() >> shift);
+        }
+        out += data;
+    }
+    static QByteArray make_scrcpy(const QByteArray& file){
+        static const QByteArray START("\0\0\0\1", 4);
+        QByteArray out = QByteArray("h264") + QByteArray("\0\0\1\xb0\0\0\2\x1c", 8);     //  432 x 540
+        QByteArray config;
+        QByteArray picture;
+        bool key = false;
+        int pictures = 0;
+        const auto finish = [&]{
+            if (!config.isEmpty()){
+                add_packet(out, uint64_t(1) << 63, config);
+            }
+            if (!picture.isEmpty()){
+                add_packet(out, (uint64_t)(pictures * 33333) | (key ? uint64_t(1) << 62 : 0), picture);
+                pictures++;
+            }
+            config.clear();
+            picture.clear();
+            key = false;
+        };
+        static const QByteArray MARK("\0\0\1", 3);
+        for (qsizetype at = file.indexOf(MARK); at >= 0 && pictures < PICTURES;){
+            const qsizetype next = file.indexOf(MARK, at + 3);
+            QByteArray unit = file.mid(at + 3, (next < 0 ? file.size() : next) - at - 3);
+            if (next >= 0 && unit.endsWith('\0')){
+                unit.chop(1);                       //  (of the start code of the next one)
+            }
+            at = next;
+            const int kind = unit.isEmpty() ? 0 : (unit[0] & 0x1f);
+            if (kind == 9){                         //  the delimiter: a new picture
+                finish();
+            }else if (kind == 7 || kind == 8){
+                config += START + unit;
+            }else if (!unit.isEmpty()){
+                picture += START + unit;
+                key = key || kind == 5;
+            }
+        }
+        return out;
+    }
+    void run(std::promise<int>& port){
+        QTcpServer server;
+        port.set_value(server.listen(QHostAddress::LocalHost, 0) ? (int)server.serverPort() : 0);
+        while (!m_stop){
+            server.waitForNewConnection(50);
+            while (QTcpSocket* socket = server.nextPendingConnection()){
+                QByteArray request;
+                while (!request.contains("\r\n\r\n") && socket->waitForReadyRead(2000)){
+                    request += socket->readAll();
+                }
+                if (request.startsWith("GET /v1/video.h264?")){
+                    m_connections++;
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n" + m_stream);
+                    socket->waitForBytesWritten(2000);          //  (it stays open, until the server goes)
+                }else{
+                    //  (An agent without TLS: the certificate is asked first.)
+                    socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+                    socket->waitForBytesWritten(2000);
+                    delete socket;
+                }
+            }
+        }
+    }
+
+    const QByteArray m_stream;
+    int m_port = 0;
+    std::atomic<int> m_connections{0};
+    std::atomic<bool> m_stop{false};
+    std::thread m_thread;
+};
+
+//  The pixels of a picture are made when someone asks for them, once for each
+//  width (22 December 2026: every picture was made twice, 20 times a second,
+//  for a bot that looks a few times a second and a page that nobody saw).
+void check_pictures_when_asked(const QString& h264_file, const std::function<void(bool fine, const QString& what)>& check){
+    ScrcpyH264Decoder decoder;
+    QString error;
+    if (!decoder.open(error)){
+        check(true, "the pictures of the H.264 video are left out: no H.264 on this computer (" + error + ")");
+        return;
+    }
+    QFile file(h264_file);
+    if (!file.open(QIODevice::ReadOnly)){
+        check(false, "the video of the test cannot be read: " + h264_file);
+        return;
+    }
+    const QByteArray stream = StillPhone::as_scrcpy(file.readAll());
+    std::vector<std::shared_ptr<const PhoneFrame>> frames;
+    const uint64_t before = PhoneFrame::made();
+    //  In pieces, as a connection gives them.
+    bool fed = true;
+    for (qsizetype at = 0; at < stream.size() && fed; at += 1000){
+        const QByteArray piece = stream.mid(at, 1000);
+        fed = decoder.feed(piece.constData(), piece.size(), [&](const std::shared_ptr<const PhoneFrame>& frame, double){
+            frames.push_back(frame);
+        }, error);
+    }
+    check(fed && frames.size() == (size_t)StillPhone::PICTURES, "the video gives its pictures (" + QString::number(frames.size()) + ") " + error);
+    if (frames.empty()){
+        return;
+    }
+    check(PhoneFrame::made() == before, "a picture that nobody asks for is not made");
+    const PhoneFrame& frame = *frames.front();
+    check(frame.width() == 432 && frame.height() == 540, "it has the size of the video");
+    const QImage whole = frame.picture(0);
+    const QImage small = frame.picture(270);
+    check(whole.size() == QSize(432, 540) && small.size() == QSize(270, 336) && frame.size_at(270) == small.size(), "and is made as wide as is asked");
+    check(PhoneFrame::made() == before + 2, "once for each width");
+    const QImage again = frame.picture(270);
+    const QImage same = frame.picture(432);
+    check(PhoneFrame::made() == before + 2 && again.constBits() == small.constBits() && same.constBits() == whole.constBits(), "and who asks again gets the same one");
+    const QColor red = whole.pixelColor(80, 16);
+    const QColor small_red = small.pixelColor(50, 10);
+    check(red.red() > 180 && red.green() < 70 && red.blue() < 70 && small_red.red() > 180 && small_red.green() < 70 && small_red.blue() < 70,
+        "with the colors of the test pattern (" + red.name() + ", " + small_red.name() + ")");
+}
+
+//  A screen that stands still is no phone that is gone (22 December 2026: "No
+//  signal" on the page, "no picture" over the stream, and scrcpy's server
+//  started again every ten seconds).
+void check_still_screen(const QString& h264_file, const std::function<void(bool fine, const QString& what)>& check){
+    {
+        QuietLimit limit;
+        qint64 now = 1000;
+        check(limit.limit() == 10000, "the picture of the phone: ten seconds without one are odd at first");
+        QStringList limits;
+        for (int c = 0; c < 8; c++){
+            limits << QString::number(limit.limit() / 1000);
+            now += limit.limit();
+            limit.passed();
+            limit.picture(now);                             //  (a new connection gives its screen again)
+            limit.picture(now + 100);
+        }
+        check(limits.join(" ") == "10 20 40 80 160 300 300 300", "a screen that stands still is asked less and less often (seconds: " + limits.join(" ") + ")");
+        for (int c = 0; c < 60; c++){
+            now += 60000;                                   //  the clock of the phone: one picture a minute
+            limit.picture(now);
+        }
+        check(limit.limit() == 300000, "one picture a minute (the clock of the phone) is a still screen too");
+        for (int c = 0; c < 20; c++){
+            now += 400;
+            limit.picture(now);
+        }
+        check(limit.limit() == 10000, "after a busy screen ten seconds are odd again");
+    }
+
+    QString error;
+    {
+        ScrcpyH264Decoder decoder;
+        if (!decoder.open(error)){
+            check(true, "a phone whose screen stands still is left out: no H.264 on this computer (" + error + ")");
+            return;
+        }
+    }
+    QFile file(h264_file);
+    if (!file.open(QIODevice::ReadOnly)){
+        check(false, "the video of the test cannot be read: " + h264_file);
+        return;
+    }
+    StillPhone phone(file.readAll());
+    check(phone.port() > 0, "a phone whose screen stands still");
+
+    QuietLimit::shortest() = 300;
+    MobileVideo video("127.0.0.1", phone.port(), "a-token-of-the-test", 10, 432, true, true);
+    check(!video.follows_screen() && !video.live(), "no live picture before the first one");
+    video.start();
+    QImage picture;
+    quint64 serial = 0;
+    for (int c = 0; c < 100 && serial < (quint64)StillPhone::PICTURES; c++){
+        QThread::msleep(50);
+        video.latest(picture, &serial);
+    }
+    check(serial == (quint64)StillPhone::PICTURES && !picture.isNull(), "its pictures come (" + QString::number(serial) + ")");
+
+    //  Four seconds: again after 0.3, 0.6, 1.2 s ... with a second between two connections (it was every 1.3 s).
+    int dark = 0;
+    int errors = 0;
+    for (int c = 0; c < 80; c++){
+        QThread::msleep(50);
+        dark += video.follows_screen() && video.live(10) ? 0 : 1;
+        errors += video.error().isEmpty() ? 0 : 1;
+    }
+    const int connections = phone.connections();
+    check(dark == 0 && errors == 0, "the picture of a screen that stands still stays live, without an error (" + QString::number(dark) + ", " + QString::number(errors) + " of 80 looks)");
+    check(connections >= 2 && connections <= 4, "and the connection is made again less and less often (" + QString::number(connections) + " times)");
+
+    //  Someone else who looks: the picture is there at once, the phone sends no other one.
+    {
+        MobileVideo second("127.0.0.1", phone.port(), "a-token-of-the-test", 10, 432, true, true);
+        const int before = phone.connections();
+        second.start();
+        QImage its;
+        const bool came = second.wait_newer(its, 0, 1000);
+        check(came && its.size() == picture.size() && second.follows_screen() && phone.connections() <= before + 1,
+              "who looks later has the picture of the still screen at once");
+    }
+
+    //  The phone goes: that is no still screen.
+    phone.unplug();
+    bool gone = false;
+    for (int c = 0; c < 100 && !gone; c++){
+        QThread::msleep(50);
+        gone = !video.follows_screen() && !video.error().isEmpty();
+    }
+    check(gone && !video.live(10), "a phone that is gone is not live any more (" + video.error() + ")");
+    video.stop();
+    QuietLimit::shortest() = QuietLimit::SHORTEST_MSEC;
+}
+
 }
 
 int run_mobile_test(QApplication& application, const QString& agent_folder){
@@ -1838,6 +2227,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, flow.isEmpty() ? QString("the walk around a fight is walked as gamebot.py walks it") : flow.last());
+    }
+    //  The cards of the first start of a day (the notice of the start, an invitation, an update, the kilometres of last week): the round X, the
+    //  words that say no, and a game that shows those cards one after the other, started and walked through by the code of the bot.
+    {
+        QStringList cards;
+        const int failed = PokemonGo::Cards::run_cards_checks(cards);
+        for (const QString& line : cards){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(failed == 0, cards.isEmpty() ? QString("the cards of the first start of a day are tapped away") : cards.last());
     }
     //  Starting the game and the battles of a run, ported to C++ (issue #30): the two kinds of green button, the notices of the start,
     //  restart_game() and auto_battle(), played on the stories of the Python code.
@@ -2070,6 +2471,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(differ == 0, layout_report.isEmpty() ? QString("the layout of the game is checked as gamebot.py checks it") : layout_report.last());
     }
+    //  How the parts of the bot went, from what they return and the lines they write (for "What failed", AIPlaysAll_PartCounts.h).
+    {
+        QString parts_report;
+        const int parts_wrong = PokemonGo::Parts::run_self_check(parts_report);
+        for (const QString& line : parts_report.split('\n')){
+            if (line.startsWith("  FAILED: ")){
+                check(false, line.mid(10));
+            }
+        }
+        check(parts_wrong == 0, "the bot tells which of its parts worked and which failed, with why");
+    }
     //  The text reader, ported to C++ (issue #30): the table that Tesseract writes made into lines of words with their places, as
     //  gamebot.ocr_lines() makes them (354 tables, 36 of them read from frames of real fights), and - where the tesseract program is
     //  found - a picture with words drawn on it read with it.
@@ -2122,6 +2534,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             check(differ == 0, lines.isEmpty() ? QString("the models are run as gamebot.py runs them") : lines.last());
         }
     }
+    check_pictures_when_asked(agent_folder + "/tests/fixtures/phone.h264", check);
+    check_still_screen(agent_folder + "/tests/fixtures/phone.h264", check);
     if (wrong != 0){
         return finish();
     }
@@ -3444,6 +3858,15 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 const bool newer = stream->wait_new(serial, 10.0, mark, next, next_when, next_small);
                 check(newer && next > serial && next_when >= mark, "a picture that is newer than one, and taken after the moment that is asked for, comes");
                 check(!stream->wait_new(serial + 1000000, 0.3, 0.0, next, next_when, next_small), "none comes out of the future");
+                //  The waits of the bot after a touch: they look for a change, not at the picture.
+                PokemonGo::Phone::AgentStream* waits = dynamic_cast<PokemonGo::Phone::AgentStream*>(stream);
+                const uint64_t made = PhoneFrame::made();
+                long long changed = 0;
+                double changed_when = 0;
+                const double touched = now_seconds();
+                check(waits != nullptr && waits->wait_change(next, 10.0, touched, changed, changed_when) && changed > next && changed_when >= touched
+                      && !waits->wait_change(changed + 1000000, 0.3, 0.0, changed, changed_when) && PhoneFrame::made() == made,
+                      "a wait for a change of the screen sees it, and makes no picture");
                 stream->close();
                 check(!stream->healthy() && !stream->wait_new(0, 0.5, 0.0, next, next_when, next_small), "a video that is closed is none");
                 PokemonGo::Loop::Stream* again = host.stream();
@@ -3586,9 +4009,20 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QImage small;
             check(narrow.wait_newer(small, 0, 10000), "a second one gets pictures too: " + narrow.error());
             check(small.width() == 270, "at its own width (" + QString::number(small.width()) + ")");
-            QThread::msleep(1000);
+            //  The connection is made again for the shape of the picture (see
+            //  below), and the second one has the newest picture at once, also
+            //  in the meantime (on the Mac of the tests that takes 3 seconds).
+            //  The pictures are counted on the connection that stays.
+            QElapsedTimer again;
+            again.start();
+            while (h264_starts() - starts_before < 2 && again.elapsed() < 10000){
+                QThread::msleep(50);
+            }
             quint64 count_before = 0;
             QImage newest;
+            wide.latest(newest, &count_before);
+            check(wide.wait_newer(newest, count_before, 10000), "and the pictures go on: " + wide.error());
+            QThread::msleep(1000);
             const H264Counts& counts = h264_counts();
             const uint64_t reads_before = counts.reads, bytes_before = counts.bytes, packets_before = counts.packets;
             const uint64_t pictures_before = counts.pictures, unpack_before = counts.unpack_usec;
@@ -3612,6 +4046,16 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             const int starts = h264_starts() - starts_before;
             check(starts == 2, "both share one connection to the agent, asked once more for the shape of the picture (" + QString::number(starts) + " connections)");
             narrow.stop();
+            //  Nobody asks for a picture: they come, and none is made.
+            {
+                const uint64_t made_before = PhoneFrame::made();
+                const quint64 from = wide.newest();
+                QThread::msleep(700);
+                const quint64 to = wide.newest();
+                const uint64_t made_after = PhoneFrame::made();
+                check(to > from && made_after == made_before,
+                    QString("the pictures that nobody asks for are not made (%1 came, %2 made)").arg(to - from).arg((qulonglong)(made_after - made_before)));
+            }
         }
         QElapsedTimer stopping;
         stopping.start();

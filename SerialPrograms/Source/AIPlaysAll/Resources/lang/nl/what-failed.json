@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: wat er steeds mislukt (paneel Runs, Discord), in deze taal.",
+ "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.": "<b>Een onderdeel van een programma mislukt steeds (terwijl de rest doorgaat):</b><br>Een Pokémon die het niet vindt, een gevecht dat het niet kan starten: zo vaak achter elkaar als hieronder, over alle runs heen, en daarna opnieuw bij twee keer zo vaak; en een bericht als het weer lukt. Zegt wat het kostte en waarom, en pingt. Tags: Programs, Stuck, Notifs.",
+ "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.": "<b>Een onderdeel mislukt steeds na (keren achter elkaar):</b><br>0: nooit melden, ook niet in het log. Wat vanzelf vaak mislukt (een bal, een zeldzame Pokémon) wordt pas na vier keer zoveel gemeld, als dat 10 minuten kostte.",
+ "What failed": "Wat mislukte",
+ "%1 of %2": "%1 van %2",
+ "Of all these runs": "Van al deze runs",
+ "What failed in the run that ended at %1": "Wat mislukte in de run die eindigde op %1",
+ "Nothing failed here. (Runs of an older build did not count their parts.)": "Hier mislukte niets. (Runs van een oudere build telden hun onderdelen nog niet.)",
+ "The most time lost first. Pick a run above to see only that one. In a row: the failures since it last worked, over all runs; the Discord panel says after how many you get a message.": "Het meeste tijdverlies bovenaan. Kies hierboven een run om alleen die te zien. Achter elkaar: hoe vaak het mislukte sinds het voor het laatst lukte, over alle runs; in het Discord-paneel staat na hoeveel keer je een bericht krijgt.",
+ "Keeps failing: %1 (%2x)": "Mislukt steeds: %1 (%2x)",
+ "Part": "Onderdeel",
+ "Failed": "Mislukt",
+ "In a row": "Achter elkaar",
+ "Time lost": "Tijd kwijt",
+ "Why": "Waarom"
+}

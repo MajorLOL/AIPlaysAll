@@ -17,6 +17,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Notifications/EventNotificationOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "DiscordSettingsOption.h"
 #include "DiscordWebhook.h"
 
@@ -200,6 +201,18 @@ void DiscordWebhookSender::internal_send(
         m_event_loop.reset(new QEventLoop);
     }
 
+    //  AIPlaysAll: an address that is not a webhook of Discord (a phone with
+    //  ntfy, a program of the user) gets the message in its own form.
+    if (AIPlaysAll::OtherWebhooks::kind_of(url) != AIPlaysAll::OtherWebhooks::Kind::DISCORD){
+        AIPlaysAll::OtherWebhooks::send(
+            m_logger, *m_event_loop, m_stopping,
+            url, json, files.empty() ? std::string() : files[0].filepath
+        );
+        std::lock_guard<Mutex> lg(m_send_lock);
+        m_event_loop.reset();
+        return;
+    }
+
     try{
         QHttpMultiPart multiPart(QHttpMultiPart::FormDataType);
         if (!json.is_null()){
@@ -295,10 +308,15 @@ void send_embed(
         if (!embeds.empty()){
             json["embeds"] = embeds.clone();
         }
+        const QUrl address = AIPlaysAll::OtherWebhooks::address_of(url.url);
+        if (AIPlaysAll::OtherWebhooks::kind_of(address) != AIPlaysAll::OtherWebhooks::Kind::DISCORD){
+            //  AIPlaysAll: "content" says it only with a user of Discord.
+            json["ping"] = should_ping && url.ping;
+        }
 
         DiscordWebhookSender::instance().send(
             logger,
-            QString::fromStdString(url.url),
+            address,
             delay,
             std::move(json),
             file
@@ -342,10 +360,15 @@ void send_embed(
         if (!embeds.empty()){
             json["embeds"] = embeds.clone();
         }
+        const QUrl address = AIPlaysAll::OtherWebhooks::address_of(url.url);
+        if (AIPlaysAll::OtherWebhooks::kind_of(address) != AIPlaysAll::OtherWebhooks::Kind::DISCORD){
+            //  AIPlaysAll: "content" says it only with a user of Discord.
+            json["ping"] = should_ping && url.ping;
+        }
 
         DiscordWebhookSender::instance().send(
             logger,
-            QString::fromStdString(url.url),
+            address,
             delay,
             std::move(json),
             files

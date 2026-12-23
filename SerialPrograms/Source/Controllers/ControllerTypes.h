@@ -18,6 +18,7 @@ enum class ControllerInterface{
     TcpSysbotBase,
 //    UsbSysbotBase,
     MgbaLink,   //  AIPlaysAll: the emulator mGBA (experimental; from dayfine's fork, MIT).
+    VirtualPad, //  AIPlaysAll: a controller of this computer, made by VIIPER (experimental).
 };
 
 enum class ControllerPerformanceClass{

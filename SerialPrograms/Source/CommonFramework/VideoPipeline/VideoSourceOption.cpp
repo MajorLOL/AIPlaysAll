@@ -14,6 +14,7 @@
 #include "Sources/VideoSource_Camera.h"
 #include "Sources/VideoSource_MgbaLink.h"
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 
 #include "VideoSourceOption.h"
 
@@ -31,6 +32,7 @@ const EnumStringMap<VideoSourceType> VIDEO_TYPE_STRINGS{
     {VideoSourceType::Camera,           "Camera"},
     {VideoSourceType::MgbaLink,         "mGBA Link"},
     {VideoSourceType::MgbaBuiltIn,      "Built-in mGBA"},
+    {VideoSourceType::Window,           "Window"},
 };
 
 
@@ -69,6 +71,9 @@ std::shared_ptr<const VideoSourceDescriptor> VideoSourceOption::get_descriptor_f
         break;
     case VideoSourceType::MgbaBuiltIn:
         descriptor = std::make_shared<const VideoSourceDescriptor_MgbaBuiltIn>();
+        break;
+    case VideoSourceType::Window:
+        descriptor = std::make_shared<const AIPlaysAll::VideoSourceDescriptor_Window>();
         break;
     default:;
         descriptor = std::make_shared<const VideoSourceDescriptor_Null>();
@@ -154,6 +159,10 @@ void VideoSourceOption::load_json(const JsonValue& json){
         params = obj->get_value(VIDEO_TYPE_STRINGS.get_string(VideoSourceType::MgbaBuiltIn));
         if (params != nullptr && MgbaLink::lab_opt_in()){
             m_descriptor_cache[VideoSourceType::MgbaBuiltIn] = VideoSourceDescriptor::from_json(VideoSourceType::MgbaBuiltIn, *params);
+        }
+        params = obj->get_value(VIDEO_TYPE_STRINGS.get_string(VideoSourceType::Window));
+        if (params != nullptr){
+            m_descriptor_cache[VideoSourceType::Window] = VideoSourceDescriptor::from_json(VideoSourceType::Window, *params);
         }
 
         auto iter = m_descriptor_cache.find(VIDEO_TYPE_STRINGS.get_enum(*type, VideoSourceType::None));

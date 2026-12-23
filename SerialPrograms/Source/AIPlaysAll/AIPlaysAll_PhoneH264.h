@@ -27,17 +27,58 @@
 
 #include <stdint.h>
 #include <functional>
+#include <memory>
+#include <mutex>
+#include <vector>
 #include <QByteArray>
 #include <QImage>
+#include <QSize>
 #include <QString>
 
 struct AVCodecContext;
 struct AVFrame;
 struct AVPacket;
-struct SwsContext;
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
+
+
+//  A picture of the phone as the video has it (YUV). Its pixels are made when
+//  someone asks for them, as wide as is asked: most pictures are never looked
+//  at (the bot looks a few times a second, nobody looks at a window that is
+//  hidden), and making the pixels of all of them took as much time as
+//  unpacking the video. What was made is kept, so who asks for the same
+//  width again gets it at once. For every thread.
+class PhoneFrame{
+public:
+    //  Takes the picture over from the decoder.
+    explicit PhoneFrame(AVFrame* frame);
+    ~PhoneFrame();
+    PhoneFrame(const PhoneFrame&) = delete;
+    PhoneFrame& operator=(const PhoneFrame&) = delete;
+
+    //  As the video has it.
+    int width() const{ return m_width; }
+    int height() const{ return m_height; }
+    //  The size of picture(width).
+    QSize size_at(int width) const;
+    //  The picture "width" pixels wide (0: as it came), as RGB32. Null: it
+    //  cannot be made.
+    QImage picture(int width) const;
+
+    //  How many pictures were made in the whole program (for the test).
+    static uint64_t made();
+
+private:
+    //  (m_lock is held.) One that was made before, or null; and a new one.
+    QImage kept(const QSize& size) const;
+    QImage make(const QSize& size) const;
+    AVFrame* m_frame;
+    int m_width;
+    int m_height;
+    mutable std::mutex m_lock;
+    mutable std::vector<QImage> m_made;
+};
 
 
 class ScrcpyH264Decoder{
@@ -51,12 +92,11 @@ public:
     //  or has no H.264 decoder).
     bool open(QString& error);
 
-    //  Takes the bytes as they came. Each picture that is complete is made
-    //  "width" pixels wide (the height as the video has it; 0: as it came) and
-    //  given to "picture", with the milliseconds that unpacking and scaling
-    //  took. False: the bytes are not that stream ("error" says why).
-    using PictureFn = std::function<void(const QImage& picture, double msec)>;
-    bool feed(const char* data, qsizetype size, int width, const PictureFn& picture, QString& error);
+    //  Takes the bytes as they came. Each picture that is complete is given to
+    //  "picture", with the milliseconds that unpacking took. False: the bytes
+    //  are not that stream ("error" says why).
+    using PictureFn = std::function<void(const std::shared_ptr<const PhoneFrame>& picture, double msec)>;
+    bool feed(const char* data, qsizetype size, const PictureFn& picture, QString& error);
 
     //  The size of the video as the phone sends it (0 before its header).
     int video_width() const{ return m_video_width; }
@@ -66,13 +106,12 @@ public:
     uint64_t pictures() const{ return m_pictures; }
 
 private:
-    bool decode(const QByteArray& packet, bool key, int width, const PictureFn& picture, QString& error);
+    bool decode(const QByteArray& packet, bool key, const PictureFn& picture, QString& error);
     void close();
 
     AVCodecContext* m_codec = nullptr;
     AVPacket* m_packet = nullptr;
     AVFrame* m_frame = nullptr;
-    SwsContext* m_scale = nullptr;
 
     QByteArray m_buffer;
     bool m_header = false;

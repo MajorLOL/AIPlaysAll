@@ -32,8 +32,23 @@ Options in the part **Stream** of the panel:
 - **Overlay of the chat's game:** the vote, the detour and its timer, Claude's thought, the bets and the shiny alarm, while a program reads the chat. While FRLG AutoStory runs, the card also shows the chapter, the part of the story, the step, the badges (counted from the story, not read from the game; a badge counts the moment the leader hands it over), when it last saved and how long the run is, also without the chat. For five minutes after a detour the card says whose idea it was and how it went ("made it in 3:12", "ran out of time"). With no story and no chat game the card says what plays or why nothing does: a program that is not a story by its name, *Paused* after Stop or an error (with the error in a line, never a path or link, and where the story stopped), *Run done*, or *Starting soon* before the first program of the stream. When the card or phone gives no picture for 3 seconds, a card *No picture* lies over the game instead of a picture that stands still.
 - **Chat column:** the chat of the channel on the right, with the overlay card at its top (over the oldest lines) and the game as high as the picture next to it. Black edges around the game (a GBA game in the middle of a 16:9 picture, a phone with bars) are cut off, so the game is as big as the space allows. The card's text is as big at 720p as at 1080p. AIPlaysAll reads the chat without an account; a message a moderator deletes, and the messages of a viewer who gets a timeout or ban, leave the column too.
 - **Ask before the stream stops.**
+- **Also stream to:** see [YouTube or Kick too](#youtube-or-kick-too-experimental).
 
 The game itself stays YUV (NV12) all the way: only the parts of the overlay and the chat are drawn and laid on it. Not tried with Twitch, a real card or a phone yet: the program's own test encodes two seconds of a made-up picture with the overlay and the chat column to a file.
+
+## YouTube or Kick too (experimental)
+
+The same stream can go to a second site at the same time. It takes no extra work of the processor (the picture is made H.264 once), but twice the upload: about 6 Mbit a second for 720p at 30, 12 for 1080p at 60.
+
+1. In the panel Twitch, tab **Settings**, part **Stream**, set *Also stream to* to **YouTube**, or to **Another server** for Kick, Facebook or a server of your own. For another server, fill in its address too; the site shows it next to the key.
+2. Paste the key of that site in the field below the options, **Save** and **Test**. YouTube: *YouTube Studio > Create > Go live > Stream > Stream key* (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: *Creator Dashboard > Settings > Stream key*.
+3. **Start stream** starts both, and stops both. The panel says "also live on YouTube", or why not.
+
+The second site has a connection of its own: when it is slow or gone, the stream to Twitch goes on, and the second one is tried again every 5 seconds. It goes along with Twitch, though: when the connection to *Twitch* is lost, both start again. The chat column stays the chat of Twitch; the chat of the other site is not read.
+
+Twitch allows this for every channel, as long as the stream is not better elsewhere (it is the same one) and no links in your chat, panels or overlay send viewers to the other site. What must not go on Twitch does not go on YouTube either (see below).
+
+Tested with two servers on one computer: both get the whole stream, and one that hangs, stops or comes back later does not cost the other a picture. Not tried with YouTube or Kick themselves yet.
 
 ## The phone on stream
 
@@ -133,6 +148,27 @@ The **Discord logo** in the top bar, beside Twitch, opens a panel with three tab
 - **Status**: what you play, shown under your name in Discord (Rich Presence): the program by its own name, how it goes and the stream, with a button to Twitch while you are live. A story program shows its chapter, step, badges and resets; a stopped one keeps showing where it stopped. With two installations at once, one status shows both programs. Off until you switch it on; it needs the Discord app on the same computer. Tried with a real Discord on 11 December 2026.
 - **Debug**: what was sent, and what Discord answered.
 
+### On your phone, or at another address
+
+Experimental (since 23 December 2026): tried with a made-up server, not with a phone yet. The table in the tab Channels takes other addresses than Discord's too, with the same tags. You need no Discord for it.
+
+- **Your phone, with [ntfy](https://ntfy.sh)**: a free app for Android and iPhone that shows the messages of a *topic*, with their picture. Press **Messages on my phone**: it adds a row with a topic that nobody can guess, and shows what to type in the app. Then press **Send a test message**. There is no account and no password: whoever knows the name of the topic can read along, so keep it to yourself (the reports of AIPlaysAll leave it out). ntfy.sh takes 250 messages a day, and keeps a message for 12 hours and a picture for 3. A row with *Ping* rings louder for the messages that would ping you in Discord.
+- **An ntfy server of your own**: `ntfy://server/topic`, the form that the app itself uses for its links (`ntfy://server/topic?secure=false` for a server without https).
+- **Any other address**, such as a webhook of Home Assistant or n8n, or a program of your own: it gets each message as a POST with JSON, without the picture. `message` has the lines of the message, `text` has the title and those lines together, and `fields` has them one by one.
+
+```json
+{
+  "title": "Program finished",
+  "message": "Program: Pokémon FRLG: AutoStory\nRan for: 1:32:05",
+  "text": "Program finished\nProgram: Pokémon FRLG: AutoStory\nRan for: 1:32:05",
+  "fields": [
+    {"name": "Program:", "value": "Pokémon FRLG: AutoStory"},
+    {"name": "Ran for:", "value": "1:32:05"}
+  ],
+  "ping": false
+}
+```
+
 ### The tags
 
 | Tag | What the channel gets |
@@ -142,7 +178,7 @@ The **Discord logo** in the top bar, beside Twitch, opens a panel with three tab
 | **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. When AutoStory stops on an error it also gives the step, the last save, the test log and what happens next. |
 | **Story** | A message for each badge that AutoStory wins. |
 | **Updates** | A newer build of AIPlaysAll is out, once per build, with what is new and how to update (**Test update message** tries it). |
-| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. |
+| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. The same for one part of a program that keeps failing while the rest goes on (5 times in a row, then at 10, 20 and so on), and when it works again. |
 | **Stream** | The stream went live, or ended. |
 | **AIPlays** | Each detour of the Twitch chat, and whether Claude made it in time. |
 | **LiveHost** | Pokémon Automation's hosting programs (raids, Max Lair). |

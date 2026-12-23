@@ -49,6 +49,11 @@ struct MgbaComposeGeometry{
     size_t box_height = 1040;
 };
 
+//  AIPlaysAll: where a picture of this size goes in the 1920x1080 frame. The
+//  shape of the GBA's (3:2) goes where the Switch shows it, as above; another
+//  one (the Game Boy's 160x144) in the middle, as large as it fits.
+MgbaComposeGeometry mgba_compose_geometry(size_t width, size_t height);
+
 //  Draws "gba_frame" into a black canvas at the box, nearest-neighbour with
 //  pixel-centre sampling (as Pillow's NEAREST, which the geometry gate used):
 //  canvas pixel x takes source column floor((2 (x - box_x) + 1) w / (2 box_width)).
@@ -125,8 +130,8 @@ public:
     virtual bool operator==(const VideoSourceDescriptor& x) const override;
     virtual std::string display_name() const override;
 
-    //  Asks for the game file (.gba) and returns a descriptor with it; nullptr
-    //  (keep this one) when the dialog is cancelled.
+    //  Asks for the game file (.gba, .gbc or .gb) and returns a descriptor with
+    //  it; nullptr (keep this one) when the dialog is cancelled.
     virtual std::shared_ptr<const VideoSourceDescriptor> run_post_select() const override;
     virtual JsonValue to_json() const override;
 

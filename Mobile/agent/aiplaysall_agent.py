@@ -388,6 +388,8 @@ def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, 
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
                 "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
                 "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
+    #  Real-time priority for the phone's encoder, and each picture as soon as it has it (scrcpy asks both itself since 4.0).
+    args.append("video_codec_options=priority=0,latency=1")
     if display:
         args.append("display_id=%d" % int(display))
     return args
@@ -1762,6 +1764,7 @@ def make_handler(phone, token, quiet=True, tls=None):
                 raise AgentError(400, "Content-Length is not a number")
             if length < 0 or length > MAX_BODY:
                 raise AgentError(413, "the request is too large")
+            self.body_read = True
             raw = self.rfile.read(length) if length else b""
             if not raw:
                 return {}
@@ -1772,6 +1775,20 @@ def make_handler(phone, token, quiet=True, tls=None):
             if not isinstance(body, dict):
                 raise AgentError(400, "the body must be a JSON object")
             return body
+
+        def _read_away(self):
+            """After an answer that did not need the body (a wrong token, a body that is too large): read it all the
+            same. A connection that is closed with something left unread is broken off, and Windows then throws the
+            answer away at the caller too ("connection aborted" instead of the 401). For a second at most."""
+            if self.body_read:
+                return
+            try:
+                left = min(int(self.headers.get("Content-Length", "0")), 2 * MAX_BODY)
+                if left > 0:
+                    self.connection.settimeout(1)
+                    self.rfile.read(left)
+            except (ValueError, OSError):
+                pass
 
         def _video(self):
             query = self.path.split("?", 1)[1] if "?" in self.path else ""
@@ -1882,6 +1899,7 @@ def make_handler(phone, token, quiet=True, tls=None):
                 phone.audio.close(process)
 
         def _handle(self, method):
+            self.body_read = False
             try:
                 path = self.path.split("?", 1)[0]
                 if method == "GET" and path == "/v1/ping":
@@ -1957,6 +1975,8 @@ def make_handler(phone, token, quiet=True, tls=None):
                 self._send(error.status, {"error": error.message})
             except Exception as error:  # noqa: BLE001 - the caller is told, the agent goes on
                 self._send(500, {"error": "%s: %s" % (type(error).__name__, error)})
+            finally:
+                self._read_away()
 
         def do_GET(self):
             self._handle("GET")

@@ -77,6 +77,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  in developer mode only): the Emerald AutoStory is there (MajorLOL chose
     //  this on 4 December 2026). Its programs are marked experimental.
     lists.emplace_back(std::make_unique<NintendoSwitch::PokemonRSE::PanelListFactory>());
+    //  AIPlaysAll: the Game Boy's Pokemon games, each with AI Plays and Macro, in
+    //  the mGBA built into the program (AIPlaysAll_MgbaBuiltIn.h, experimental).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::RED_BLUE_YELLOW));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::GOLD_SILVER_CRYSTAL));
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
     //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its

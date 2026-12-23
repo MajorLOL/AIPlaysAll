@@ -109,6 +109,8 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
@@ -4398,7 +4400,7 @@ int check_name_mark(Logger& logger){
     }
     logger.log(
         "AutoStory test: the mark at the end of a NIDORAN's name was read right in " +
-        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " drawn names.",
+        std::to_string(cases - wrong) + " of " + std::to_string(cases) + " cases (drawn names, and what real runs read).",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -4556,6 +4558,85 @@ int check_collection_lists(const QString& out, Logger& logger){
         older["nidoran-f"].shiny == 1,
         "the larger count of two tables"
     );
+    //  What the table learns from the PC's boxes (23 December 2026: a NIDORAN M
+    //  and a MAGIKARP in the first box, neither in the table, and the game
+    //  counted two species more than the table).
+    {
+        using AutoStoryBoxes::boxes_for_table;
+        AutoStoryBoxes::BoxCensus boxes;
+        boxes.boxes = AutoStoryBoxes::BOX_COUNT;
+        boxes.closed = true;
+        int cell = 0;
+        //  (An EGG has no name to read; DEOXYS is not in this table.)
+        for (const char* slug : {"nidoran-m", "nidoran-f", "grimer", "grimer", "magikarp", "", "deoxys"}){
+            boxes.put(0, cell++, slug, 5);
+        }
+        const std::map<std::string, int> table{
+            {"grimer", 2}, {"ho-oh", 1}, {"magikarp", 0}, {"nidoran-f", 2}, {"nidoran-m", 0}, {"tauros", 0}
+        };
+        const std::map<std::string, int> two{{"magikarp", 1}, {"nidoran-m", 1}};
+        const AutoStoryBoxes::BoxesForTable found = boxes_for_table(boxes, table, 5);
+        check(
+            found.fits() && found.more == two && found.species == 2 && found.missing == 2,
+            "what lies in the PC's boxes and is not in the POKeDEX table"
+        );
+        check(
+            !boxes_for_table(boxes, table, 4).fits() && !boxes_for_table(boxes, table, 2).fits() &&
+            !boxes_for_table(boxes, table, -1).fits(),
+            "not taken when the game counts fewer species, or when its number was not read"
+        );
+        //  With both in the table there is nothing left to learn, until the
+        //  boxes have more of a species than the table.
+        std::map<std::string, int> learned = table;
+        for (const auto& item : found.more){
+            learned[item.first] = item.second;
+        }
+        const bool nothing_left = boxes_for_table(boxes, learned, 5).more.empty();
+        boxes.put(1, 0, "magikarp", 12);
+        const AutoStoryBoxes::BoxesForTable copy = boxes_for_table(boxes, learned, 5);
+        check(
+            nothing_left && copy.fits() && copy.species == 0 &&
+            copy.more == std::map<std::string, int>{{"magikarp", 2}},
+            "nothing twice, and a second one of a species"
+        );
+    }
+    //  A legendary Pokemon that got away and stands in the table as caught:
+    //  the night of 22 December 2026 (HO-OH; ARTICUNO is with the player).
+    {
+        using AutoStoryBoxes::boxes_for_table;
+        using AutoStoryBoxes::legendaries_in_no_box;
+        AutoStoryBoxes::BoxCensus boxes;
+        boxes.boxes = AutoStoryBoxes::BOX_COUNT;
+        boxes.closed = true;
+        int cell = 0;
+        for (const char* slug : {"moltres", "nidoran-m", "magikarp", "lugia", "tauros"}){
+            boxes.put(0, cell++, slug, 30);
+        }
+        std::map<std::string, int> table{
+            {"articuno", 1}, {"ho-oh", 1}, {"lugia", 1}, {"magikarp", 0}, {"mewtwo", 0}, {"moltres", 1},
+            {"nidoran-m", 0}, {"tauros", 1}
+        };
+        const std::set<std::string> no_box{"articuno", "ho-oh"};
+        //  The game has six: the five of the boxes and ARTICUNO.
+        const AutoStoryBoxes::BoxesForTable before = boxes_for_table(boxes, table, 6);
+        const bool seen = !before.fits() && before.too_many() == 1 && legendaries_in_no_box(boxes, table) == no_box;
+        table["ho-oh"] = 0;
+        const AutoStoryBoxes::BoxesForTable after = boxes_for_table(boxes, table, 6);
+        check(
+            seen && after.fits() && after.too_many() == 0 && after.species == 2,
+            "a legendary Pokemon in the POKeDEX table that got away: the game counts one species less"
+        );
+        table["ho-oh"] = 1;
+        table["magikarp"] = 1;
+        table["nidoran-m"] = 1;
+        const bool also_without_new_ones = boxes_for_table(boxes, table, 6).too_many() == 1;
+        boxes.put(0, cell, "", -1);
+        check(
+            also_without_new_ones && legendaries_in_no_box(boxes, table).empty() &&
+            boxes_for_table(boxes, table, 7).too_many() == 0 && boxes_for_table(boxes, table, -1).too_many() == 0,
+            "none when a name in the boxes was not read, or when the numbers agree"
+        );
+    }
     logger.log(
         "AutoStory test: the lists of what comes where in each game, and the POKeDEX table through its file: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -4732,6 +4813,108 @@ int check_money_trip(Logger& logger){
         "which places wait; the money trip in the story's data: " + std::to_string(rematch_wins) +
         " battles, a walk of " + std::to_string(shortest_walk) + " steps for the VS SEEKER, " +
         std::to_string(joins) + " Safari Games): " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The YES/NO questions of a battle for the FRLG AutoStory, on drawn
+//  pictures: the one with its "?" on the first line of the text box too
+//  ("Use next POKeMON?": not seen, it was answered with NO, which runs from
+//  a legendary Pokemon).
+int check_battle_question(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+        }
+    };
+
+    const uint32_t WHITE = 0xfff8f8f8;
+    const uint32_t LETTER = 0xff484848;
+    const uint32_t GRASS = 0xff90d080;
+    enum class Right{
+        NOTHING,    //  the ground
+        YES_NO,     //  the box of a question
+        HP_BOX,     //  the player's Pokemon: cream with a dark edge
+    };
+    //  A capture of the game's 240 x 160 pixels, in blocks: the ground, the
+    //  text box with a line of letters and the "?" on its first or second
+    //  line, and what is above it at the right.
+    auto look = [&](uint32_t ground, int question_mark, Right right){
+        const size_t WIDTH = 1920;
+        const size_t HEIGHT = 1080;
+        const ImageFloatBox game = GameSettings::instance().GAME_BOX;
+        ImageRGB32 image(WIDTH, HEIGHT);
+        image.fill(0xff000000);
+        auto block = [&](int x, int y, int width, int height, uint32_t color){
+            const size_t x0 = (size_t)((game.x + game.width * x / 240) * (double)WIDTH + 0.5);
+            const size_t x1 = (size_t)((game.x + game.width * (x + width) / 240) * (double)WIDTH + 0.5);
+            const size_t y0 = (size_t)((game.y + game.height * y / 160) * (double)HEIGHT + 0.5);
+            const size_t y1 = (size_t)((game.y + game.height * (y + height) / 160) * (double)HEIGHT + 0.5);
+            for (size_t py = y0; py < y1 && py < HEIGHT; py++){
+                for (size_t px = x0; px < x1 && px < WIDTH; px++){
+                    image.pixel(px, py) = color;
+                }
+            }
+        };
+        block(0, 0, 240, 112, ground);
+        block(0, 112, 240, 48, 0xff484858);
+        block(8, 119, 224, 34, 0xff285068);
+        for (int line = 0; line < 2; line++){
+            const int top = 122 + 16 * line;
+            for (int n = 0; n < 16; n++){
+                block(10 + 6 * n, top + 3, 1, 9, WHITE);
+                block(10 + 6 * n, top + 7, 4, 1, WHITE);
+            }
+            if (line == question_mark){
+                //  Two rows higher than the letters.
+                block(106, top + 1, 4, 1, WHITE);
+                block(109, top + 1, 1, 6, WHITE);
+                block(107, top + 7, 2, 2, WHITE);
+                block(107, top + 10, 2, 2, WHITE);
+            }
+            if (question_mark == 0){
+                break;      //  One line.
+            }
+        }
+        if (right == Right::YES_NO){
+            block(185, 65, 54, 46, 0xff787390);
+            block(188, 68, 48, 40, WHITE);
+            for (int line = 0; line < 2; line++){
+                for (int n = 0; n < 3 - line; n++){
+                    block(200 + 6 * n, 76 + 16 * line, 1, 10, LETTER);
+                    block(204 + 6 * n, 76 + 16 * line, 1, 10, LETTER);
+                    block(200 + 6 * n, 80 + 16 * line, 5, 1, LETTER);
+                }
+            }
+        }
+        if (right == Right::HP_BOX){
+            block(126, 74, 108, 36, LETTER);
+            block(128, 76, 104, 32, 0xfff8f8d8);
+            for (int n = 0; n < 14; n++){
+                block(142 + 6 * n, 79, 1, 9, LETTER);
+                block(145 + 6 * n, 79, 1, 9, LETTER);
+            }
+            block(160, 92, 66, 5, LETTER);
+        }
+        return image;
+    };
+    StoryQuestionDetector question(COLOR_RED);
+    check(question.detect(look(GRASS, 0, Right::YES_NO)), "\"Use next POKeMON?\", its \"?\" on the first line");
+    check(question.detect(look(WHITE, 0, Right::YES_NO)), "\"Use next POKeMON?\" on a white floor");
+    check(question.detect(look(GRASS, 1, Right::YES_NO)), "a question of two lines");
+    check(!question.detect(look(GRASS, 0, Right::NOTHING)), "a text with a \"?\", and no YES/NO box");
+    check(!question.detect(look(WHITE, 0, Right::NOTHING)), "a text with a \"?\" on a white floor, and no YES/NO box");
+    check(!question.detect(look(WHITE, 0, Right::HP_BOX)), "the HP box of the player's Pokemon on a white floor");
+    logger.log(
+        "AutoStory test: the YES/NO questions of a battle, on drawn pictures: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -6126,7 +6309,7 @@ int check_safari_table(Logger& logger){
     bool nidoran_balls_only = false;
     std::string problem;
     for (const Safari::Species& one : Safari::species()){
-        const std::string path = folder + one.name + ".json";
+        const std::string path = folder + safari_table_file(one.name);
         std::vector<std::vector<Safari::Action>> table;
         try{
             JsonValue json = load_json_file(path);
@@ -7608,6 +7791,34 @@ int check_leave_out(Logger& logger){
             story_once_open_before(script, kabuto, have) == dojo,
             "only the segments right before the start count, not ones behind a segment of another kind"
         );
+        //  What the end of a run says a new start does. (The run of
+        //  23 December 2026: the last save before LUGIA, eggs and three
+        //  species at places still open; it said "ends here again".)
+        const size_t lugia = index_of("C20_87_LUGIA");
+        const std::string towns = "C20_02_CERULEAN";
+        auto next = [&](size_t save, bool at_start, const std::string& still){
+            return story_next_start(script, save, at_start, have, StoryFossil::DOME, still, towns);
+        };
+        auto says = [](const std::string& text, const char* words){
+            return text.find(words) != std::string::npos;
+        };
+        missing = {"tyrogue", "wynaut"};
+        const std::string eggs = next(lugia, true, "krabby (2), magikarp");
+        check(
+            says(eggs, "it goes back to 4 segments") && says(eggs, "from C20_72_DAYCARE_07_TYROGUE") &&
+            says(eggs, ", and then round the towns once more") && says(eggs, "(krabby (2), magikarp).") &&
+            !says(eggs, "ends here again") && !says(next(lugia, true, ""), "towns"),
+            "the end of a run with eggs open says that a new start goes back to them"
+        );
+        missing.clear();
+        check(
+            says(next(lugia, true, "krabby (2)"), "it goes round the towns once more") &&
+            says(next(lugia, true, ""), "ends here again") &&
+            says(next(story_end, true, "krabby (2)"), "nothing to play") &&
+            says(next(story_end, true, "krabby (2)"), "C20_02_CERULEAN with step 1") &&
+            says(next(story_end, true, ""), "ends here again"),
+            "nothing open for a new start but places of the route, or nothing at all"
+        );
     }
 
     logger.log(
@@ -8957,6 +9168,34 @@ int check_boxes(Logger& logger){
             "the targets as one line for the log, and the places of the rounds for the failures of a run"
         );
         {
+            //  For "What failed": the visit of 15 December 2026 that looked for a
+            //  NIDORAN M that the PC's boxes had.
+            using AIPlaysAll::PartCounts::Outcome;
+            const std::set<std::string> three{"nidoran-m", "paras", "venonat"};
+            const std::map<std::string, int> had{{"nidoran-m", 0}, {"paras", 0}, {"venonat", 1}};
+            const std::map<std::string, int> has{{"nidoran-m", 0}, {"paras", 1}, {"venonat", 2}};
+            const std::vector<StoryVisitPart> visit =
+                story_visit_parts("Route3", three, {"nidoran-m", "venonat"}, had, has, 73, false, false);
+            check(
+                visit.size() == 3 && visit[0].outcome == Outcome::FAILED &&
+                visit[0].why == "none caught in 73 battles at Route3" && visit[1].outcome == Outcome::WORKED &&
+                visit[2].outcome == Outcome::WORKED &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 9, false, false)[0].outcome == Outcome::NOTHING &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 900, true, false)[0].outcome == Outcome::NOTHING &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 2, false, true)[0].outcome == Outcome::FAILED &&
+                story_part_catch("nidoran-m") == "Catch NIDORAN-M" &&
+                story_part_place(story_exp_place("tyranitar")) == story_part_place(story_exp_place("dragonite")) &&
+                story_part_place(story_level_place("dragonair")) == story_part_place(story_levels_place()) &&
+                story_part_place(story_friend_place("golbat")) == story_part_place(story_friends_place()) &&
+                story_part_kind(4) == AIPlaysAll::PartCounts::Kind::LUCK &&
+                story_part_kind(14) == AIPlaysAll::PartCounts::Kind::NORMAL &&
+                story_part_kind(0) == AIPlaysAll::PartCounts::Kind::NORMAL &&
+                story_part_place("FishViridian") == "Trip: FishViridian",
+                "how a visit went for each species: caught, one of the two caught, none in 73 battles; too short, a "
+                "shiny hunt; and the parts of the places"
+            );
+        }
+        {
             const int64_t lost = 1798000000;
             const std::string text = story_round_lost_text("BULBASAUR", lost);
             const auto left = [&](int64_t now){
@@ -9202,6 +9441,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += run_card_reader_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);
+        failed += check_battle_question(logger);
         failed += check_ferry_talk(logger);
         failed += check_bump(logger);
         failed += check_slow_steps(logger);

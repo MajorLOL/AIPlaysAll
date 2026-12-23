@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <set>
 //#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/StaticGlobals.h"
@@ -12,6 +13,7 @@
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #ifdef QT_CORE_LIB
 #include "AIPlaysAll/AIPlaysAll_Firmware.h"
+#include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #endif
 #include "ControllerSession.h"
 
@@ -49,7 +51,8 @@ ControllerSession::~ControllerSession(){
 }
 //  AIPlaysAll: a program whose controller was never chosen (none, and no port
 //  in its saved settings, as on a new computer) takes the board that the
-//  setup page shows. Before, every new program started with no controller.
+//  setup page shows, or the virtual controller that was picked there instead.
+//  Before, every new program started with no controller.
 //  (Only in the program with Qt: CoreLib, the core without Qt, has no setup page.)
 static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logger, const ControllerOption& option){
     std::shared_ptr<ControllerDescriptor> descriptor = option.descriptor();
@@ -67,6 +70,10 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
     if (cached && !static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*cached).name().empty()){
         //  A port was chosen before and "none" after it: keep that.
         return descriptor;
+    }
+    if (std::shared_ptr<ControllerDescriptor> pad = AIPlaysAll::setup_virtual_pad()){
+        logger.log("Controller: none was chosen for this program, so it takes the virtual one of the setup page: " + pad->display_name(), COLOR_BLUE);
+        return pad;
     }
     const std::string port = AIPlaysAll::setup_board_port().toStdString();
     if (port.empty()){
@@ -270,6 +277,12 @@ std::string ControllerSession::why_no_controller() const{
     }
     if (status == ControllerConnection::Status::READY){
         return "";
+    }
+    if (descriptor->interface_type == ControllerInterface::VirtualPad){
+        return
+            "There is no virtual controller (" + descriptor->display_name() + "):\n\n" +
+            without_markup(status_text) + "\n\n"
+            "Press Start again when the line of the controller, below the picture, says that it is connected.";
     }
     return
         "The board does not answer (" + descriptor->display_name() + "):\n\n" +
@@ -558,6 +571,8 @@ void ControllerSession::post_connection_ready(ControllerConnection& connection){
     ControllerType current_controller = ControllerType::None;
 
     ControllerType controller_type;
+    bool change_requested = false;
+    std::vector<ControllerType> raw_controller_list;
 
     std::unique_ptr<AbstractController> controller;
 
@@ -581,9 +596,23 @@ void ControllerSession::post_connection_ready(ControllerConnection& connection){
             controller_type = m_connection->current_controller();
         }
 
-        supported_controllers = filter_controllers_for_display(m_connection->controller_list());
+        change_requested = m_change_controller_on_ready.has_value();
+        raw_controller_list = m_connection->controller_list();
+        supported_controllers = filter_controllers_for_display(raw_controller_list);
         current_controller = m_connection->current_controller();
     }
+
+    //  Reopening the serial port can reset the device (for example the ESP32
+    //  DTR/RTS auto-reset on macOS), which loses the mode set in set_controller().
+    //  Send it again. This must be done without holding (m_state_lock).
+    if (change_requested &&
+        controller_type != ControllerType::None &&
+        connection.current_controller() != controller_type &&
+        std::find(raw_controller_list.begin(), raw_controller_list.end(), controller_type) != raw_controller_list.end()
+    ){
+        connection.try_set_controller_type(controller_type, false);
+    }
+
     signal_controller_changed(current_controller, supported_controllers);
 
     //  Construct the controller.

@@ -62,9 +62,9 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **When:** At the start of each app of the run (and after a restart).
 
-The game is closed and started again. While it starts, a news card is dismissed, the safety notice gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there.
+The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X.
 
-**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `did not reach the map within 100 s`
+**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `did not reach the map within 100 s`
 
 **Picture:** none
 
@@ -190,7 +190,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 
@@ -242,7 +242,7 @@ The Pokémon is looked at a second time on a new picture (an effect that flashes
 
 **When:** The catch screen is open.
 
-Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
+Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
@@ -260,11 +260,11 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **When:** *Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).
 
-Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
+Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. Now and then the game takes no spin for a while, also of a stop next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
 
-**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `BAG FULL - clean up your bag`
+**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `the PokéStops take no spin now (`, `BAG FULL - clean up your bag`
 
-**Picture:** none
+**Picture:** `g_spin_failed.png`
 
 **Then:** The map.
 
@@ -314,11 +314,11 @@ With a full storage catching pauses for 30 minutes (and with *Spin PokéStops wh
 
 **When:** Any time.
 
-A news card gets DISMISS, the safety notice OK, "you are going too fast" I'M A PASSENGER, a group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back when the X does not work). A finished Weekly Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a full bag) and the Great Friends screen after it CONTINUE. Other menus are left with Back.
+A news card gets DISMISS, the safety notice OK, "you are going too fast" I'M A PASSENGER, a group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back when the X does not work); an invitation for the Weekly Challenge gets MAYBE LATER. A finished Weekly Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a full bag) and the Great Friends screen after it CONTINUE. The question about a new version gets CONTINUE, never its green button. Other menus are left with Back, and with their round X when Back does not close them.
 
-**In the log:** `news popup - tapping DISMISS`, `startup safety notice - tapping OK`, `group question`, `Weekly Challenge / group screen`, `Weekly Challenge finished - tapping CLAIM REWARDS`, `Weekly Challenge: CLAIM REWARDS did not work`, `a screen with only CONTINUE at the bottom`
+**In the log:** `news popup - tapping DISMISS`, `startup safety notice - tapping OK`, `group question`, `Weekly Challenge / group screen`, `Weekly Challenge finished - tapping CLAIM REWARDS`, `Weekly Challenge: CLAIM REWARDS did not work`, `a screen with only CONTINUE at the bottom`, `a card of the game is in the way - tapping`, `Pokémon GO asks whether it may be updated`
 
-**Picture:** `g_group_screen.png`
+**Picture:** `g_group_screen.png`, `g_battle_card.png`
 
 **Then:** The map.
 

@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: the stream to a second site (YouTube, Kick), in the Twitch panel",
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>Transmitir también a:</b><br>La misma transmisión, al mismo tiempo que Twitch. No da más trabajo al procesador, pero usa el doble de subida.",
+ "Nowhere else": "A ningún otro sitio",
+ "Another server (Kick, Facebook or your own)": "Otro servidor (Kick, Facebook o el tuyo)",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>Dirección del otro servidor:</b><br>Ese sitio la muestra junto a la clave de transmisión. Empieza por rtmps:// o rtmp://.",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "La clave de ese sitio. YouTube: YouTube Studio > Crear > Emitir en directo > Stream > Clave de transmisión (la primera vez, YouTube tarda hasta 24 horas en activar las emisiones en directo). Kick: Creator Dashboard > Settings > Stream key, donde también está la dirección. Twitch lo permite mientras la transmisión no sea mejor en otro sitio y ningún enlace en el chat, los paneles o el overlay lleve a los espectadores a otra parte.",
+ "The stream key of YouTube or the other server": "La clave de transmisión de YouTube o del otro servidor",
+ "Tested: this server takes the key.": "Probado: este servidor acepta la clave.",
+ "The other server": "El otro servidor",
+ "also live on YouTube": "también en directo en YouTube",
+ "also live on the other server": "también en directo en el otro servidor",
+ "not on YouTube yet": "todavía no en YouTube",
+ "not on the other server yet": "todavía no en el otro servidor"
+}

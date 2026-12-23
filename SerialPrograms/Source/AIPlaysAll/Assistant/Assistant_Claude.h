@@ -15,6 +15,11 @@
  *  -   The request asks for automatic prompt caching: what a conversation
  *      repeats (the instructions, the tools, the earlier messages) is then
  *      billed at a fraction of the price.
+ *  -   A conversation goes to the API once: after that each request sends only
+ *      what is new (see MessageThread).
+ *  -   What Claude notes between two tool calls counts as text of the answer,
+ *      also from the models that put it in a thinking block (see
+ *      Models::NOTES_IN_THINKING). The thinking itself stays hidden.
  *
  *  What a request cost is counted from the answer's usage numbers.
  *
@@ -50,6 +55,7 @@ struct Usage{
     qint64 cache_read = 0;      //  Taken from the cache.
     qint64 output = 0;          //  Written, thinking included.
     qint64 requests = 0;
+    qint64 sent = 0;            //  Bytes: the pictures are most of them.
     double cost_usd = 0;
     //  False once a request was counted whose model has no known price.
     bool cost_known = true;
@@ -85,6 +91,40 @@ const std::vector<ModelChoice>& known_models();
 QString model_hint(const QString& model);
 
 
+//  A conversation that the API keeps for a few minutes (a "message thread",
+//  beta: https://platform.claude.com/docs/en/build-with-claude/message-threads).
+//  Each next request then sends only what is new, instead of the whole
+//  conversation with all its pictures once more. What Claude sees and what it
+//  costs stay the same.
+//
+//  Whoever has a conversation keeps one of these with it, and gives it with
+//  each request next to the whole conversation. The client sends the part that
+//  the API does not have yet; when the API cannot go on (it keeps a thread for
+//  some five minutes), the client sends everything once more by itself.
+class MessageThread{
+public:
+    //  The messages so far were changed: all of them have to go again.
+    void forget(){ m_answer.clear(); }
+    //  The next request can send only what is new.
+    bool active() const{ return !m_answer.isEmpty() && !m_off; }
+
+private:
+    friend class ClaudeClient;
+    //  The answer that the next request goes on from. Empty: there is none.
+    QString m_answer;
+    //  How many messages the API has, that answer included.
+    qsizetype m_messages = 0;
+    //  One of them has a picture.
+    bool m_pictures = false;
+    //  What has to stay the same for every request of a thread.
+    QByteArray m_fixed;
+    //  The API had lost the conversation, and just got all of it again.
+    bool m_replayed = false;
+    //  The API does not keep this conversation: each request sends all of it.
+    bool m_off = false;
+};
+
+
 struct ClaudeRequest{
     QString model;
     //  The most the answer may be, thinking included.
@@ -94,6 +134,8 @@ struct ClaudeRequest{
     QJsonArray messages;    //  As the API wants them.
     //  "low", "medium", "high"... Empty: the model's own default.
     QString effort;
+    //  Of a conversation that only grows. Empty: the API keeps nothing.
+    std::shared_ptr<MessageThread> thread;
 };
 
 struct ClaudeReply{
@@ -132,6 +174,11 @@ class MessageStream{
 public:
     std::function<void(const QString& text)> on_text;
     std::function<void(const QString& name)> on_tool;
+    //  The request asked for what Claude notes between two tool calls: a
+    //  thinking block with a text is such a note then, and goes to on_text as a
+    //  paragraph of its own. (Never set it for a local model: its thinking
+    //  blocks have the whole thinking.)
+    bool notes_in_thinking = false;
 
     void feed(const QByteArray& piece);
     //  No more pieces come.
@@ -148,6 +195,8 @@ public:
 
     const QString& stop_reason() const{ return m_stop_reason; }
     const QString& model() const{ return m_model; }
+    //  The answer's own id ("msg_...").
+    const QString& id() const{ return m_id; }
     QJsonArray content() const;
     QStringList broken_tool_calls() const{ return m_broken_tool_calls; }
     //  Tokens only: no price.
@@ -169,6 +218,8 @@ private:
     void handle_event(const QByteArray& name, const QByteArray& data);
     void read_usage(const QJsonObject& usage);
     void close_block(Block& block);
+    void tell(const QString& text, bool note);
+    void tell_note(const Block& block);
     Block& block_at(int index);
 
 private:
@@ -178,6 +229,9 @@ private:
     bool m_event_has_data = false;
 
     std::vector<Block> m_blocks;
+    //  Something went to on_text, and the last of it was a note.
+    bool m_told = false;
+    bool m_told_note = false;
     bool m_started = false;
     bool m_complete = false;
     bool m_failed = false;
@@ -185,6 +239,7 @@ private:
     QString m_error_message;
     QString m_stop_reason;
     QString m_model;
+    QString m_id;
     QStringList m_broken_tool_calls;
     Usage m_usage;
 };
@@ -268,6 +323,8 @@ public:
     QByteArray request_body(const ClaudeRequest& request, const LocalModel& local) const;
     //  The headers of a request, as they are sent now. (Also for the tests.)
     std::vector<HttpHeader> request_headers() const;
+    //  The same, with what this request needs besides them.
+    std::vector<HttpHeader> request_headers(const ClaudeRequest& request, const LocalModel& local) const;
 
     //  A model of the user's own instead of Claude (see LocalModel), asked
     //  for at each request. No source, or one that is not active: Claude.
@@ -296,6 +353,20 @@ private:
     //  As their sources give them now.
     QString current_key() const;
     QString current_workspace() const;
+    //  This request asks for the notes between the tool calls.
+    bool asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const;
+
+    //  What a request does with the thread of its conversation.
+    enum class ThreadUse{
+        NONE,           //  Nothing: it sends everything, and the API keeps nothing.
+        CREATE,         //  It sends everything, for the API to keep.
+        CONTINUE,       //  It sends what the API does not have yet.
+    };
+    ThreadUse thread_use(const ClaudeRequest& request, const LocalModel& local) const;
+    //  The body without the messages.
+    QJsonObject request_frame(const ClaudeRequest& request, const LocalModel& local) const;
+    //  What has to stay the same for every request of a thread.
+    QByteArray thread_fixed(const ClaudeRequest& request, const LocalModel& local) const;
 
     HttpTransport& m_transport;
     KeySource m_key;
@@ -308,6 +379,7 @@ private:
     //  then on.
     bool m_no_auto_cache = false;
     bool m_no_effort = false;
+    bool m_no_notes = false;
     bool m_old_version = false;
     //  Set when the client is gone: operations still on their way stop.
     std::shared_ptr<bool> m_alive;

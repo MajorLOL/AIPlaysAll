@@ -85,12 +85,14 @@ POINTS = [
         "part": "start", "key": "app-start", "title": "Starting the app",
         "when": "At the start of each app of the run (and after a restart).",
         "does": "The game is closed and started again. While it starts, a news card is dismissed, the safety "
-                "notice gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS "
-                "and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the "
-                "map is there.",
+                "notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a "
+                "finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) "
+                "CONTINUE, never a friend request; until the map is there. Any other card that is still there at the "
+                "second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE "
+                "(never its green button, that opens the store), and a card with a round X its X.",
         "log": ["daily run: starting ", "restarting Pokémon GO", "news popup at start-up", "startup safety notice",
                 "Weekly Challenge screen at start-up", "Weekly Challenge finished at start-up", "CONTINUE at start-up",
-                "did not reach the map within 100 s"],
+                "a card of the game is in the way - tapping ", "did not reach the map within 100 s"],
         "pictures": [],
         "funcs": ["run_one_game", "startup_screen", "weekly_done"],
         "stop": "Open the app by hand, close what is in front of the map, and press Start. The run starts from "
@@ -194,7 +196,7 @@ POINTS = [
                 "the same friends again.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
                 "gifts: friend list not found"],
-        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_select", "g_gift_opened", "g_send_nobutton",
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
                      "g_send_stuck", "g_send_failed", "g_friendship_level"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
@@ -231,7 +233,8 @@ POINTS = [
         "part": "map", "key": "catch", "title": "Catching",
         "when": "The catch screen is open.",
         "does": "Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, "
-                "Excellent) and throws, at most 8 balls, then runs away. With *Fast catch* it presses Back "
+                "Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short "
+                "at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back "
                 "after a clear hit to skip the animation and checks on the map whether it was caught.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
@@ -243,11 +246,12 @@ POINTS = [
         "part": "map", "key": "spin", "title": "PokéStops",
         "when": "*Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).",
         "does": "Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is "
-                "too far away is closed again. When the bag is full it is cleaned up (at most every 20 "
-                "minutes) or the spinning pauses for 30 minutes.",
+                "too far away is closed again. Now and then the game takes no spin for a while, also of a stop "
+                "next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the "
+                "bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.",
         "log": ["PokéStop on map (", "stop spun", "stop already spun", "spin failed (too far away?)",
-                "BAG FULL - clean up your bag"],
-        "pictures": [],
+                "the PokéStops take no spin now (", "BAG FULL - clean up your bag"],
+        "pictures": ["g_spin_failed"],
         "funcs": ["do_pokestop"],
         "stop": "Close the stop and press Start.",
     },
@@ -280,13 +284,16 @@ POINTS = [
         "when": "Any time.",
         "does": "A news card gets DISMISS, the safety notice OK, \"you are going too fast\" I'M A PASSENGER, a "
                 "group question CANCEL, and the Weekly Challenge or group screen is closed with its X (or Back "
-                "when the X does not work). A finished Weekly Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a "
-                "full bag) and the Great Friends screen after it CONTINUE. Other menus are left with Back.",
+                "when the X does not work); an invitation for the Weekly Challenge gets MAYBE LATER. A finished Weekly "
+                "Challenge gets CLAIM REWARDS (Back after 3 tries, e.g. a full bag) and the Great Friends screen after it "
+                "CONTINUE. The question about a new version gets CONTINUE, never its green button. Other menus are left "
+                "with Back, and with their round X when Back does not close them.",
         "log": ["news popup - tapping DISMISS", "startup safety notice - tapping OK", "group question",
                 "Weekly Challenge / group screen", "Weekly Challenge finished - tapping CLAIM REWARDS",
-                "Weekly Challenge: CLAIM REWARDS did not work", "a screen with only CONTINUE at the bottom"],
-        "pictures": ["g_group_screen"],
-        "funcs": ["news_popup", "safety_notice", "leave_group_screen", "weekly_result", "tap_button"],
+                "Weekly Challenge: CLAIM REWARDS did not work", "a screen with only CONTINUE at the bottom",
+                "a card of the game is in the way - tapping ", "Pokémon GO asks whether it may be updated"],
+        "pictures": ["g_group_screen", "g_battle_card"],
+        "funcs": ["news_popup", "safety_notice", "leave_group_screen", "weekly_result", "close_card", "way_out", "tap_button"],
         "stop": "Close the screen by hand and press Start. Send `g_group_screen.png` when a screen keeps "
                 "coming back.",
     },

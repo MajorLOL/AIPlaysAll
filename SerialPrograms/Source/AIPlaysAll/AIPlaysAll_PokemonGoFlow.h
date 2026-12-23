@@ -101,6 +101,7 @@ struct Info{
     QStringList members;
     std::vector<Spot> use_spots;
     QString chosen;                     //  the league that was chosen on the list (the party screen is that one's)
+    QString instead;                    //  ... when it is another than the one that was asked for, which is not open (Nav::league_instead())
     bool leave = false;                 //  the screen is left as it is (BACK could throw a reward away)
     bool catch_reward = false;          //  ... because a Pokémon of a reward is to be caught
     bool done_today = false;            //  the battles of today are done

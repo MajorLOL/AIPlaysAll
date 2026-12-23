@@ -143,6 +143,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Json/JsonObject.h
     ../Common/Cpp/Json/JsonTools.cpp
     ../Common/Cpp/Json/JsonTools.h
+    ../Common/Cpp/Json/JsonTools_Tests.cpp
+    ../Common/Cpp/Json/JsonTools_Tests.h
     ../Common/Cpp/Json/JsonValue.cpp
     ../Common/Cpp/Json/JsonValue.h
     ../Common/Cpp/LifetimeSanitizer.cpp
@@ -1487,6 +1489,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h
     Source/NintendoSwitch/NintendoSwitch_ConsoleHandle.cpp
@@ -1538,6 +1542,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.cpp
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h
+    Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.cpp
+    Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp
@@ -1713,6 +1719,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RemotePlayLocalPads.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlayH264.h
+    Source/AIPlaysAll/AIPlaysAll_PartCounts.cpp
+    Source/AIPlaysAll/AIPlaysAll_PartCounts.h
     Source/AIPlaysAll/AIPlaysAll_RunHealth.cpp
     Source/AIPlaysAll/AIPlaysAll_RunHealth.h
     Source/AIPlaysAll/AIPlaysAll_RunStats.cpp
@@ -1781,6 +1789,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoBot.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoBrain.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoBrain.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCards.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCards.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoCardsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatch.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoCatchCheck.cpp
@@ -1835,6 +1846,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoMinigame.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoModels.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoParts.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPy.h
@@ -1936,14 +1949,44 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.cpp
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks.h
+    Source/AIPlaysAll/AIPlaysAll_OtherWebhooks_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.cpp
     Source/AIPlaysAll/AIPlaysAll_WiiU.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPicture.h
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowPlace.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo.h
+    Source/AIPlaysAll/AIPlaysAll_WindowVideo_Test.cpp
+    Source/AIPlaysAll/AIPlaysAll_PreciseWait.cpp
+    Source/AIPlaysAll/AIPlaysAll_PreciseWait.h
+    Source/AIPlaysAll/AIPlaysAll_StatePlayer.cpp
+    Source/AIPlaysAll/AIPlaysAll_StatePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_Viiper.cpp
+    Source/AIPlaysAll/AIPlaysAll_Viiper.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSelector.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSelector.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.cpp
+    Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.h
+    Source/AIPlaysAll/AIPlaysAll_VirtualPad_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.cpp
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink_Tests.h
+    Source/CommonTools/ScreenEvents/ScreenEvents.cpp
+    Source/CommonTools/ScreenEvents/ScreenEvents.h
+    Source/CommonTools/ScreenEvents/ScreenEvents_Tests.cpp
+    Source/CommonTools/ScreenEvents/ScreenEvents_Tests.h
+    Source/CommonTools/ScreenEvents/ScreenEventTypes.h
+    Source/CommonTools/ScreenEvents/ScreenFades.h
+    Source/CommonTools/ScreenMachine/ScreenObservation.h
     Source/Controllers/MgbaLink/MgbaLink_Connection.cpp
     Source/Controllers/MgbaLink/MgbaLink_Connection.h
     Source/Controllers/MgbaLink/MgbaLink_KeySender.cpp
@@ -1972,6 +2015,27 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.cpp
     Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_SelectorWidget.h
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.cpp
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson_Tests.cpp
+    Source/Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson_Tests.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch_Tests.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_ScreenMatch_Tests.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_ScreenTimers.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_ScreenWait.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryBackend.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryBackend_Tests.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryBackend_Tests.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine_Tests.cpp
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryEngine_Tests.h
+    Source/Pokemon/AutoStory/Engine/Pokemon_StoryGame.h
+    Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions.cpp
+    Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions.h
+    Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions_Tests.cpp
+    Source/Pokemon/AutoStory/Options/Pokemon_StoryRangeOptions_Tests.h
     Source/Pokemon/Inference/Pokemon_AbilityReader.cpp
     Source/Pokemon/Inference/Pokemon_AbilityReader.h
     Source/Pokemon/Inference/Pokemon_BerryNameReader.cpp
@@ -2007,9 +2071,19 @@ file(GLOB LIBRARY_SOURCES
     Source/Pokemon/Options/Pokemon_NameSelectWidget.h
     Source/Pokemon/Options/Pokemon_StatsHuntFilter.cpp
     Source/Pokemon/Options/Pokemon_StatsHuntFilter.h
+    Source/Pokemon/AutoStory/Pokemon_AutoStory_Tests.h
     Source/Pokemon/AutoStory/Pokemon_AutoStorySelect.h
     Source/Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.cpp
     Source/Pokemon/AutoStory/Pokemon_AutoStorySelect_Tests.h
+    Source/Pokemon/AutoStory/Pokemon_StoryFailure.h
+    Source/Pokemon/AutoStory/Pokemon_StoryLog.cpp
+    Source/Pokemon/AutoStory/Pokemon_StoryLog.h
+    Source/Pokemon/AutoStory/Pokemon_StoryLog_Tests.cpp
+    Source/Pokemon/AutoStory/Pokemon_StoryLog_Tests.h
+    Source/Pokemon/AutoStory/Testing/Pokemon_StoryFakeBackend.cpp
+    Source/Pokemon/AutoStory/Testing/Pokemon_StoryFakeBackend.h
+    Source/Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h
+    Source/Pokemon/AutoStory/Types/Pokemon_StoryStep.h
     Source/Pokemon/Pokemon_AdvRng.cpp
     Source/Pokemon/Pokemon_AdvRng.h
     Source/Pokemon/Pokemon_BdspEggRng.cpp
@@ -2404,9 +2478,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNewGame.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNewGame.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h
@@ -2841,6 +2917,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLGPE/Programs/ShinyHunting/PokemonLGPE_LegendaryReset.h
     Source/VideoGames/PokemonLGPE/Programs/TestPrograms/PokemonLGPE_SoundListener.cpp
     Source/VideoGames/PokemonLGPE/Programs/TestPrograms/PokemonLGPE_SoundListener.h
+    Source/VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_BattleHudDetectors.cpp
+    Source/VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_BattleHudDetectors.h
     Source/VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_MoveEffectivenessSymbol.cpp
     Source/VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_MoveEffectivenessSymbol.h
     Source/VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_RunFromBattleDetector.cpp
@@ -2865,26 +2943,56 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapDetector.h
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapIconDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapIconDetector.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapPinReader.cpp
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapPinReader.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapPoint.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch.cpp
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch.h
+    Source/VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch_Tests.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_AlertEyeDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_AlertEyeDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_AutosaveDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_AutosaveDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_ButtonDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_ButtonDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_CaughtMarkReader.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_CaughtMarkReader.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_ControlsHintDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_ControlsHintDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DayNightChangeDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DayNightChangeDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DayNightStateDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DayNightStateDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_Detectors_Tests.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogChoiceBox.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogChoiceBox.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_DialogDetectors_Tests.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceCalorieDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceRewardNameReader.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_HyperspaceRewardNameReader.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_Inference_Tests.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_IntroScreens_Tests.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PartyBarDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PartyBarDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PixelShares.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PixelShares.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SelectionArrowDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_SelectionArrowDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_StoryDialogDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_StoryDialogDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_TutorialCardDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_WeatherDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_WeatherDetector.h
     Source/VideoGames/PokemonLZA/InferenceTraining/PokemonLZA_GenerateLocationNameOCR.cpp
@@ -2925,6 +3033,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_WeatherFinder.cpp
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_WeatherFinder.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BallThrow.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BallThrow.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_BoxSorter.cpp
@@ -2939,6 +3049,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_HyperspaceNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_HyperspaceNavigation.h
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_LockOnSweep.cpp
+    Source/VideoGames/PokemonLZA/Programs/PokemonLZA_LockOnSweep.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.cpp
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_MenuNavigation.h
     Source/VideoGames/PokemonLZA/Programs/PokemonLZA_PostKillCatcher.cpp
@@ -3875,6 +3987,56 @@ file(GLOB LIBRARY_SOURCES
     Source/Tests/ImageUnitTest.h
     Source/Tests/TestUtils.cpp
     Source/Tests/TestUtils.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryActions_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryActionTable.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryActionTable.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatches.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryBattle.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryBattle.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryBattle_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatchPlan.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryCatchPlan.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryConsoleActions.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryConsoleActions.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryMapLegs.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryMapLegs.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryScenes.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryScenes.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWalks.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWalks.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWorldWalks.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryWorldWalks.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryZone1.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryZone1.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory_Tests.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryAutosaves.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryAutosaves.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryConsoleBackend.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryFiles.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryFiles.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryFiles_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryGame.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryGame.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryGame_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryPlan.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryPlan.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStorySceneMachine.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStorySceneMachine.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenEvents.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenEvents.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenEvents_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryScreenPredicates.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryStarts.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryStarts.h
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryTypes.cpp
+    Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryTypes.h
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_BowItemDuper.cpp
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_BowItemDuper.h
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_MineruItemDuper.cpp

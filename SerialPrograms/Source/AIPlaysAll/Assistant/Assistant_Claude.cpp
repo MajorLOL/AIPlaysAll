@@ -9,6 +9,8 @@
 #include <cstring>
 #include <iterator>
 #include <utility>
+#include <QByteArrayList>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QJsonValue>
 #include <QObject>
@@ -44,6 +46,14 @@ const char* const LOCAL_STAND_IN_KEY = "local";
 //  graphics card or even the processor.
 const int LOCAL_IDLE_TIMEOUT_MS = 600000;
 
+//  A request for the notes between the tool calls (Models::NOTES_IN_THINKING)
+//  names this beta of the API.
+const char* const NOTES_BETA = "thinking-display-updates-2026-08-18";
+//  The API keeps a conversation (see MessageThread).
+const char* const THREADS_BETA = "message-threads-2026-08-12";
+//  The API's own words in place of a note, in an answer that was cut off.
+const char* const CUT_OFF_NOTE = "This part of the response was interrupted before it finished.";
+
 //  How often a request is sent at most, and how long to wait before the
 //  second, third and fourth time.
 const int MAX_TRIES = 4;
@@ -77,6 +87,7 @@ void Usage::add(const Usage& other){
     cache_read += other.cache_read;
     output += other.output;
     requests += other.requests;
+    sent += other.sent;
     cost_usd += other.cost_usd;
     cost_known = cost_known && other.cost_known;
 }
@@ -290,6 +301,29 @@ void MessageStream::close_block(Block& block){
     }
 }
 
+//  A note is a paragraph of its own.
+void MessageStream::tell(const QString& text, bool note){
+    if (!on_text || text.isEmpty()){
+        return;
+    }
+    const bool new_paragraph = m_told && (note || m_told_note);
+    m_told = true;
+    m_told_note = note;
+    on_text(new_paragraph ? "\n\n" + text : text);
+}
+
+//  Whole, at the end of its block: only then it can be told from the API's own
+//  words about an answer that was cut off.
+void MessageStream::tell_note(const Block& block){
+    if (!notes_in_thinking || block.object.value("type").toString() != "thinking"){
+        return;
+    }
+    const QString note = block.text.trimmed();
+    if (note != QLatin1String(CUT_OFF_NOTE)){
+        tell(note, true);
+    }
+}
+
 void MessageStream::handle_event(const QByteArray& name, const QByteArray& data){
     QJsonParseError parse_error;
     const QJsonDocument document = QJsonDocument::fromJson(data, &parse_error);
@@ -307,6 +341,7 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         m_started = true;
         const QJsonObject message = event.value("message").toObject();
         m_model = message.value("model").toString();
+        m_id = message.value("id").toString();
         read_usage(message.value("usage").toObject());
         return;
     }
@@ -325,8 +360,8 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         }else if (block_type == "tool_use" && on_tool){
             on_tool(block.object.value("name").toString());
         }
-        if (block_type == "text" && !block.text.isEmpty() && on_text){
-            on_text(block.text);
+        if (block_type == "text"){
+            tell(block.text, false);
         }
         return;
     }
@@ -340,9 +375,7 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         if (delta_type == "text_delta"){
             const QString text = delta.value("text").toString();
             block.text += text;
-            if (on_text && !text.isEmpty()){
-                on_text(text);
-            }
+            tell(text, false);
         }else if (delta_type == "input_json_delta"){
             block.input_json += delta.value("partial_json").toString().toUtf8();
         }else if (delta_type == "thinking_delta"){
@@ -360,6 +393,7 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         Block& block = block_at(event.value("index").toInt());
         if (block.present && !block.closed){
             close_block(block);
+            tell_note(block);
         }
         return;
     }
@@ -567,6 +601,24 @@ std::vector<HttpHeader> api_headers(const QString& key, const QString& workspace
     return headers;
 }
 
+//  A picture in the messages from "first" on, also as the result of a tool.
+bool has_picture(const QJsonArray& messages, qsizetype first){
+    const auto in_blocks = [](const QJsonArray& blocks){
+        return std::any_of(blocks.begin(), blocks.end(), [](const QJsonValue& block){
+            return block.toObject().value("type").toString() == "image";
+        });
+    };
+    for (qsizetype index = first; index < messages.size(); index++){
+        const QJsonArray content = messages.at(index).toObject().value("content").toArray();
+        if (in_blocks(content) || std::any_of(content.begin(), content.end(), [&](const QJsonValue& block){
+            return in_blocks(block.toObject().value("content").toArray());
+        })){
+            return true;
+        }
+    }
+    return false;
+}
+
 //  The error of an answer that is not a stream: its JSON body.
 void read_error_body(const QByteArray& body, QString& type, QString& message, QString& error_code){
     const QJsonDocument document = QJsonDocument::fromJson(body);
@@ -711,11 +763,18 @@ private:
             request.url = QUrl(QString::fromLatin1(API_MESSAGES));
             const QString workspace = m_client.current_workspace();
             m_workspace_named = !workspace.isEmpty();
-            request.headers = api_headers(key, workspace, m_client.m_old_version);
+            request.headers = m_client.request_headers(m_request, m_local_now);
+            m_stream->notes_in_thinking = m_client.asks_for_notes(m_request, m_local_now);
             //  The API sends something every few seconds while it works.
             request.idle_timeout_ms = 180000;
         }
         request.body = m_client.request_body(m_request, m_local_now);
+        m_thread_use = m_client.thread_use(m_request, m_local_now);
+        if (m_thread_use == ThreadUse::CREATE){
+            m_request.thread->forget();
+            m_request.thread->m_fixed = m_client.thread_fixed(m_request, m_local_now);
+        }
+        m_usage.sent += request.body.size();
 
         std::shared_ptr<Operation> self = shared_from_this();
         m_call = m_client.m_transport.send(
@@ -765,6 +824,7 @@ private:
         }
 
         if (response.ok() && m_stream->complete() && !m_stream->failed()){
+            keep_thread();
             ClaudeReply reply;
             reply.ok = true;
             reply.status = response.status;
@@ -794,6 +854,15 @@ private:
             message = "the answer ended before it was complete";
         }
 
+        //  The API cannot go on with the conversation it kept, or does not
+        //  keep it: once more with all of it. (Not counted as a try: it says so
+        //  before Claude reads anything, so it costs nothing.)
+        if (thread_refused(status, error_code, message)){
+            m_try--;
+            attempt();
+            return;
+        }
+
         //  Something this API does not take: once more without it, and
         //  without it from now on. (Not counted as a try. Not for what it
         //  says about the workspace: that is for the user to set right.)
@@ -807,6 +876,12 @@ private:
                 (message.contains("output_config") || message.contains("effort"))
             ){
                 m_client.m_no_effort = true;
+                again = true;
+            }else if (
+                m_stream->notes_in_thinking &&
+                (message.contains("display") || message.contains("anthropic-beta"))
+            ){
+                m_client.m_no_notes = true;
                 again = true;
             }else if (!m_client.m_old_version && message.contains("anthropic-version")){
                 m_client.m_old_version = true;
@@ -870,6 +945,52 @@ private:
         });
     }
 
+    //  The API has the conversation now, up to the answer that just came.
+    void keep_thread(){
+        if (m_thread_use == ThreadUse::NONE){
+            return;
+        }
+        MessageThread& thread = *m_request.thread;
+        thread.m_replayed = m_replay;
+        thread.m_pictures = has_picture(m_request.messages, 0);
+        thread.m_messages = m_request.messages.size() + 1;
+        //  After a refusal the API wants a new thread, without what led to it.
+        thread.m_answer = m_stream->stop_reason() == "refusal" ? QString() : m_stream->id();
+    }
+
+    //  Whether an error is about the thread: then the next try sends the whole
+    //  conversation.
+    bool thread_refused(int status, const QString& error_code, const QString& message){
+        if (m_thread_use == ThreadUse::NONE || (status != 400 && status != 404 && status != 413)){
+            return false;
+        }
+        MessageThread& thread = *m_request.thread;
+        const bool lost =
+            error_code == "thread_not_found" || error_code == "thread_already_continued" ||
+            error_code == "thread_continue_in_flight" || error_code == "thread_fingerprint_mismatch";
+        if (m_thread_use == ThreadUse::CONTINUE && lost){
+            //  It kept the conversation too short, or an answer was lost on its
+            //  way here. The same right after it got everything once more: it
+            //  cannot keep this one.
+            thread.m_off = thread.m_replayed;
+            m_replay = true;
+        }else if (lost || error_code.startsWith("thread_") || message.contains("thread")){
+            thread.m_off = true;
+        }else if (
+            message.contains("cache_control") || message.contains("output_config") || message.contains("effort") ||
+            message.contains("display") || message.contains("anthropic-")
+        ){
+            //  About something else that on_response() knows.
+            return false;
+        }else{
+            //  Perhaps the thread, perhaps the conversation itself: without a
+            //  thread the API says so once more.
+            thread.m_off = true;
+        }
+        thread.forget();
+        return true;
+    }
+
 private:
     ClaudeClient& m_client;
     std::shared_ptr<bool> m_alive;
@@ -889,6 +1010,10 @@ private:
     bool m_workspace_named = false;
     //  The local model of the last try (not active: Claude).
     LocalModel m_local_now;
+    //  What the last try did with the conversation's thread.
+    ThreadUse m_thread_use = ThreadUse::NONE;
+    //  The API had lost the conversation: this request sends all of it again.
+    bool m_replay = false;
 };
 
 
@@ -933,11 +1058,84 @@ std::vector<HttpHeader> ClaudeClient::request_headers() const{
     return api_headers(current_key(), current_workspace(), m_old_version);
 }
 
+std::vector<HttpHeader> ClaudeClient::request_headers(const ClaudeRequest& request, const LocalModel& local) const{
+    if (local.active()){
+        return local_headers(local.key);
+    }
+    std::vector<HttpHeader> headers = api_headers(current_key(), current_workspace(), m_old_version);
+    QByteArrayList betas;
+    if (asks_for_notes(request, local)){
+        betas << NOTES_BETA;
+    }
+    if (thread_use(request, local) != ThreadUse::NONE){
+        betas << THREADS_BETA;
+    }
+    if (!betas.isEmpty()){
+        headers.push_back(HttpHeader{"anthropic-beta", betas.join(',')});
+    }
+    return headers;
+}
+
+ClaudeClient::ThreadUse ClaudeClient::thread_use(const ClaudeRequest& request, const LocalModel& local) const{
+    if (!request.thread || request.thread->m_off || local.active()){
+        return ThreadUse::NONE;
+    }
+    const MessageThread& thread = *request.thread;
+    if (!thread.active() || thread.m_messages > request.messages.size() || thread.m_fixed != thread_fixed(request, local)){
+        return ThreadUse::CREATE;
+    }
+    //  A thread without pictures does not take its first one later.
+    return thread.m_pictures || !has_picture(request.messages, thread.m_messages) ? ThreadUse::CONTINUE : ThreadUse::CREATE;
+}
+
+QByteArray ClaudeClient::thread_fixed(const ClaudeRequest& request, const LocalModel& local) const{
+    QJsonObject frame = request_frame(request, local);
+    frame.remove("max_tokens");
+    return QCryptographicHash::hash(QJsonDocument(frame).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
+}
+
+bool ClaudeClient::asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const{
+    if (m_no_notes || local.active() || request.tools.isEmpty()){
+        return false;
+    }
+    return std::any_of(
+        std::begin(Models::NOTES_IN_THINKING), std::end(Models::NOTES_IN_THINKING),
+        [&](const char* id){ return request.model.startsWith(QLatin1String(id)); }
+    );
+}
+
 QByteArray ClaudeClient::request_body(const ClaudeRequest& request) const{
     return request_body(request, local_model());
 }
 
 QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalModel& local) const{
+    QJsonObject body = request_frame(request, local);
+    QJsonArray messages = request.messages;
+    switch (thread_use(request, local)){
+    case ThreadUse::NONE:
+        break;
+    case ThreadUse::CREATE:
+        body["thread"] = QJsonObject{{"type", "create"}};
+        break;
+    case ThreadUse::CONTINUE:
+        //  The API has the instructions and the tools too, and takes them only
+        //  once.
+        body.remove("system");
+        body.remove("tools");
+        body["thread"] = QJsonObject{
+            {"type", "continue"}, {"previous_message_id", request.thread->m_answer},
+        };
+        messages = QJsonArray();
+        for (qsizetype index = request.thread->m_messages; index < request.messages.size(); index++){
+            messages.append(request.messages.at(index));
+        }
+        break;
+    }
+    body["messages"] = messages;
+    return QJsonDocument(body).toJson(QJsonDocument::Compact);
+}
+
+QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const LocalModel& local) const{
     const bool is_local = local.active();
     QJsonObject body;
     body["model"] = is_local ? local.model : request.model;
@@ -956,11 +1154,15 @@ QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalM
     if (!request.tools.isEmpty()){
         body["tools"] = request.tools;
     }
-    body["messages"] = request.messages;
     if (!request.effort.isEmpty() && !m_no_effort && !is_local){
         body["output_config"] = QJsonObject{{"effort", request.effort}};
     }
-    return QJsonDocument(body).toJson(QJsonDocument::Compact);
+    if (asks_for_notes(request, local)){
+        //  These models think by themselves ("adaptive"): only what comes back
+        //  of it changes.
+        body["thinking"] = QJsonObject{{"type", "adaptive"}, {"display", "updates"}};
+    }
+    return body;
 }
 
 std::shared_ptr<HttpCall> ClaudeClient::send(

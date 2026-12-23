@@ -17,6 +17,7 @@
 #define PokemonAutomation_AIPlaysAll_ImageShrink_H
 
 #include <QImage>
+#include <QSize>
 #include <QStringList>
 
 namespace PokemonAutomation{
@@ -27,6 +28,8 @@ namespace AIPlaysAll{
 //  No narrower than it is: then "image" itself is given back (which may
 //  share its pixels with something else: copy() it when that matters).
 QImage shrink_to_width(const QImage& image, int width);
+//  The same with both sizes, neither larger than the image's.
+QImage shrink_to(const QImage& image, const QSize& size);
 
 int image_shrink_tests(QStringList& report);
 

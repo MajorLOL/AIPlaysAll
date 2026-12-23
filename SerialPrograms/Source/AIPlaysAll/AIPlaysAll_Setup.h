@@ -337,7 +337,8 @@ struct SetupResult{
     //  The board question was answered or skipped.
     bool board_done = false;
     //  The board that was chosen: "pico", "pico2", "esp32", "esp32s3", or
-    //  "other"; empty when skipped.
+    //  "other"; what was picked instead of one: "sysbot" or "virtualpad"; empty
+    //  when skipped.
     QString board;
     //  The board that was plugged in works already (SetupRequest::board_ready_check):
     //  its steps were left out. "board_port": where it is.

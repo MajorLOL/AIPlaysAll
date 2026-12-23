@@ -96,12 +96,16 @@ public:
     bool healthy() override;
     bool starting() override;
     bool wait_new(long long seq, double timeout, double not_before, long long& seq_out, double& t, cv::Mat& small) override;
+    //  As wait_new() without the picture: for a wait until the screen changes.
+    bool wait_change(long long seq, double timeout, double not_before, long long& seq_out, double& t);
     //  As wait_new(), with the picture as the agent sent it (not made 704 x 880): for a look of the bot in place of a screenshot.
     bool wait_picture(long long seq, double timeout, long long& seq_out, double& t, cv::Mat& bgr);
     //  The newest picture as the agent sent it; false: none yet.
     bool latest_picture(long long& seq_out, double& t, cv::Mat& bgr);
     //  Pictures that came since it was made.
     long long frames() const{ return m_frames; }
+    //  The connection is open: no new picture is a screen that stands still (MobileVideo::follows_screen()).
+    bool follows_screen() const{ return !m_closed && m_video.follows_screen(); }
     QString describe() override;
     void close() override;
     bool closed() const{ return m_closed; }
@@ -208,6 +212,8 @@ public:
     //  detector on the picture as it is given) and the buttons that can be clicked.  Nothing when there are no models.
     bool has_models();
     std::vector<Models::Detection> map_objects(const cv::Mat& img, double threshold, int top);
+    //  The same for several pictures, some at once: as many answers.
+    std::vector<std::vector<Models::Detection>> map_looks(const std::vector<cv::Mat>& parts, double threshold, int top);
     std::vector<Models::Detection> buttons(const cv::Mat& img);
     //  Wake the screen of the phone up (/v1/wake of the agent; what fails is told in the log).
     void wake();
@@ -247,6 +253,8 @@ public:
     //  Say who tells the log that the size of the screenshots changed: with `on` the screenshot() leaves that to the one who watches (the bot's check of the
     //  layout does: it judges the new shape at the same time), and without it says so itself.
     void watch_size(bool on){ m_watch_size = on; }
+    //  Told of every line after it went to the log (the bot counts how its parts go by them: AIPlaysAll_PokemonGoParts.h).
+    void set_on_line(std::function<void(const QString&)> on_line){ m_on_line = std::move(on_line); }
     //  The size of the real screen the agent told (0: not known).
     int screen_width() const{ return m_width; }
     int screen_height() const{ return m_height; }
@@ -277,6 +285,7 @@ private:
     QString m_token;
     Options m_options;
     std::function<void(const QString&)> m_log;
+    std::function<void(const QString&)> m_on_line;
     std::function<bool()> m_stop;
     MobileAgent m_agent;
     Text::Reader m_reader;

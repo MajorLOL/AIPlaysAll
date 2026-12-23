@@ -4,6 +4,7 @@
  *
  */
 
+#include <cctype>
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "CommonFramework/GlobalAutoPaths.h"
@@ -34,12 +35,20 @@ SafariBattleMenuOption parse_safari_action(const JsonValue& json, const std::str
 
 }
 
+std::string safari_table_file(const std::string& pokemon_name){
+    std::string name = pokemon_name;
+    if (!name.empty()){
+        name[0] = (char)std::toupper((unsigned char)name[0]);
+    }
+    return name + ".json";
+}
+
 SafariOptimalAction::SafariOptimalAction(Language game_language){
     std::string language_folder = game_language == Language::Japanese ? "Japanese/" : "International/";
     std::string path = RESOURCE_PATH() + "PokemonFRLG/SafariOptimalAction/" + language_folder;
 
     for (const std::string& pokemon_name : SAFARI_ZONE_POKEMON_SUBSET){
-        std::string json_path = path + pokemon_name + ".json";
+        std::string json_path = path + safari_table_file(pokemon_name);
         JsonValue json = load_json_file(json_path);
         JsonArray& root = json.to_array_throw(json_path);
 

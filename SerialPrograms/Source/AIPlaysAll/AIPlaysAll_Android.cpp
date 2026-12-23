@@ -232,17 +232,18 @@ private:
         if (m_video == nullptr){
             return;
         }
-        QImage ignored;
-        quint64 serial = 0;
-        if (m_video->latest(ignored, &serial)){
+        const quint64 serial = m_video->newest();
+        if (serial != 0){
             m_after = serial;
         }
     }
     //  The newest live picture that came after the last action, waited for a
-    //  moment (a still screen sends its picture again about once a second).
-    //  False: none came, the stream is down, and a screenshot is taken.
+    //  moment: as JPEG a still screen sends its picture again about once a
+    //  second, as H.264 only a change is sent, and at once. False: none came
+    //  (the action changed nothing, or the stream is down), and a screenshot
+    //  is taken.
     bool live_picture(QImage& picture){
-        return m_video->wait_newer(picture, m_after, 2000) && !picture.isNull();
+        return m_video->wait_newer(picture, m_after, m_video->follows_screen() ? 700 : 2000) && !picture.isNull();
     }
 
     void key(const std::string& name){

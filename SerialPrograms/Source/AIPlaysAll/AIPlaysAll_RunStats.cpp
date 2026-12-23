@@ -19,8 +19,10 @@
 #include <QHeaderView>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QPointer>
 #include <QPushButton>
 #include <QSaveFile>
+#include <QScrollArea>
 #include <QTableWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -38,8 +40,9 @@ namespace RunStats{
 
 namespace{
 
-//  The list keeps this many runs.
+//  The list keeps this many runs, of about this many bytes each.
 const size_t KEEP = 1000;
+const qint64 LINE_BYTES = 3000;
 
 std::mutex& file_lock(){
     static std::mutex lock;
@@ -137,6 +140,9 @@ QJsonObject to_json(const Run& run){
         json["badges_had"] = run.badges_had;
         json["where"] = QString::fromStdString(run.where);
     }
+    if (!run.parts.empty()){
+        json["parts"] = PartCounts::to_json(run.parts);
+    }
     return json;
 }
 
@@ -156,6 +162,7 @@ Run from_json(const QJsonObject& json){
         run.badges_had = json.value("badges_had").toInt();
         run.where = json.value("where").toString().toStdString();
     }
+    run.parts = PartCounts::from_json(json.value("parts").toArray());
     return run;
 }
 
@@ -184,6 +191,35 @@ Totals totals(const std::vector<Run>& runs, int64_t since){
             out.resets += (uint64_t)run.resets;
         }
     }
+    return out;
+}
+
+std::vector<Failing> failing_parts(const std::vector<Run>& runs, int64_t since){
+    std::map<std::string, Failing> all;
+    //  (Oldest first: the row of the last run stays.)
+    for (const Run& run : runs){
+        if (run.ended < since){
+            continue;
+        }
+        for (const PartCounts::Part& part : run.parts){
+            Failing& one = all[run.program + "\n" + run.installation + "\n" + part.name];
+            one.program = run.program;
+            one.installation = run.installation;
+            PartCounts::add_counts(one.part, part);
+            one.part.row = part.row;
+            one.part.row_ms = part.row_ms;
+            one.part.row_since = part.row_since;
+        }
+    }
+    std::vector<Failing> out;
+    for (auto& item : all){
+        if (item.second.part.failed > 0){
+            out.emplace_back(std::move(item.second));
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Failing& a, const Failing& b){
+        return PartCounts::fails_more(a.part, b.part);
+    });
     return out;
 }
 
@@ -239,7 +275,7 @@ bool append_run(const QString& path, const Run& run){
     QDir().mkpath(QFileInfo(path).absolutePath());
     const QByteArray line = QJsonDocument(to_json(run)).toJson(QJsonDocument::Compact) + "\n";
     //  Now and then the list is cut back to the last KEEP runs.
-    if (QFileInfo(path).size() > (qint64)KEEP * 600){
+    if (QFileInfo(path).size() > (qint64)KEEP * LINE_BYTES){
         std::vector<Run> runs = read_runs(path);
         runs.push_back(run);
         if (runs.size() > KEEP){
@@ -311,6 +347,7 @@ void record_program_end(
         run.badges_won = story.badges_at_start >= 0 ? std::max(0, had - story.badges_at_start) : 0;
         run.where = story.part;
     }
+    run.parts = PartCounts::run_parts().parts;
     const QString path = runs_path();
     (void)append_run(path, run);
 }
@@ -384,15 +421,86 @@ QString runs_as_text(const std::vector<Run>& runs, int64_t since, const QString&
         }
         text += "\n";
     }
+    const std::vector<Failing> parts = failing_parts(runs, since);
+    if (!parts.empty()){
+        text += "\n" + tr_ui("What failed") + ":\n";
+    }
+    for (const Failing& one : parts){
+        text += QString::fromStdString(one.program);
+        if (!one.installation.empty()){
+            text += " (" + QString::fromStdString(one.installation) + ")";
+        }
+        text += "  " + QString::fromStdString(PartCounts::part_text(one.part)) + "\n";
+    }
     return text;
+}
+
+QString installation_text(const std::string& installation){
+    return installation.empty() ? QString("1") : QString::fromStdString(installation);
+}
+
+QTableWidget* list(QWidget* parent, const QStringList& columns, int stretched, int height){
+    QTableWidget* out = new QTableWidget(parent);
+    out->setColumnCount((int)columns.size());
+    out->setHorizontalHeaderLabels(columns);
+    out->verticalHeader()->setVisible(false);
+    out->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    out->setSelectionBehavior(QAbstractItemView::SelectRows);
+    out->setSelectionMode(QAbstractItemView::SingleSelection);
+    out->setWordWrap(false);
+    out->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    out->horizontalHeader()->setSectionResizeMode(stretched, QHeaderView::Stretch);
+    out->setMinimumHeight(height);
+    return out;
+}
+
+//  The table "What failed".
+void show_failing(QTableWidget* table, const std::vector<Failing>& parts){
+    table->setRowCount(0);
+    int r = 0;
+    for (const Failing& one : parts){
+        const PartCounts::Part& part = one.part;
+        QStringList why;
+        for (const PartCounts::Reason& reason : part.reasons){
+            why << QString::fromStdString(reason.text) + " (" + QString::number((qulonglong)reason.count) + "x)";
+        }
+        const QStringList cells{
+            QString::fromStdString(part.name),
+            QString::fromStdString(one.program),
+            installation_text(one.installation),
+            tr_ui("%1 of %2").arg((qulonglong)part.failed).arg((qulonglong)(part.failed + part.worked)),
+            part.row > 0 ? QString::number((qulonglong)part.row) : QString(),
+            part.failed_ms >= 1000 ? duration_text(part.failed_ms) : QString(),
+            why.isEmpty() ? QString() : why.first(),
+        };
+        const QString tip = (QStringList{QString::fromStdString(part.name)} + why).join("\n");
+        const bool often = PartCounts::keeps_failing(part, PartCounts::STANDARD_LIMIT);
+        table->insertRow(r);
+        for (int c = 0; c < cells.size(); c++){
+            QTableWidgetItem* item = new QTableWidgetItem(cells[c]);
+            item->setToolTip(tip);
+            if (c == 4 && often){
+                item->setForeground(QColor(255, 120, 110));
+            }
+            table->setItem(r, c, item);
+        }
+        r++;
+    }
 }
 
 }
 
 QWidget* make_runs_panel(QWidget* parent){
-    QWidget* page = new QWidget(parent);
-    page->setObjectName("ppStreamPanel");
-    page->setMinimumSize(820, 540);
+    //  (In a window that is too low for both lists the panel scrolls.)
+    QScrollArea* scroll = new QScrollArea(parent);
+    scroll->setObjectName("ppStreamPanel");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setMinimumSize(400, 300);
+    QWidget* page = new QWidget(scroll);
+    page->setObjectName("ppStreamPanelPage");
+    page->setMinimumSize(820, 620);
+    scroll->setWidget(page);
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(4, 4, 12, 4);
     layout->setSpacing(10);
@@ -429,22 +537,30 @@ QWidget* make_runs_panel(QWidget* parent){
     empty->setVisible(false);
     layout->addWidget(empty);
 
-    QTableWidget* table = new QTableWidget(page);
-    table->setColumnCount(8);
-    table->setHorizontalHeaderLabels({
+    QTableWidget* table = list(page, {
         "Ended", "Program", "Installation", "Ran", "How", "Badges", "Shinies", "Resets"
-    });
-    table->verticalHeader()->setVisible(false);
-    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    table->setSelectionBehavior(QAbstractItemView::SelectRows);
-    table->setWordWrap(false);
-    table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-    table->setMinimumHeight(300);
-    layout->addWidget(table, 1);
+    }, 1, 200);
+    layout->addWidget(table, 3);
+
+    //  What failed in these runs, or in the one that is picked.
+    QHBoxLayout* parts_row = new QHBoxLayout();
+    parts_row->setSpacing(8);
+    QLabel* parts_title = label(page, "ppCardTitle", QString());
+    QPushButton* parts_all = button(page, tr_ui("Of all these runs"));
+    parts_row->addWidget(parts_title, 1);
+    parts_row->addWidget(parts_all);
+    layout->addLayout(parts_row);
+    QLabel* parts_text = label(page, "ppCardText", QString());
+    layout->addWidget(parts_text);
+    QTableWidget* parts = list(page, {
+        "Part", "Program", "Installation", "Failed", "In a row", "Time lost", "Why"
+    }, 6, 170);
+    layout->addWidget(parts, 2);
 
     struct State{
         std::vector<Run> runs;
+        int64_t picked = 0;     //  when the run ended whose parts are shown; 0: all of the period
+        bool filling = false;   //  the table is filled: what is picked then was not picked by a click
         QDateTime modified;
         qint64 size = -1;
     };
@@ -460,7 +576,33 @@ QWidget* make_runs_panel(QWidget* parent){
             return 0;
         }
     };
-    const auto show = [state, since_of, summary, detail, table, empty]{
+    const auto show_parts = [state, since_of, parts_title, parts_all, parts_text, parts]{
+        std::vector<Failing> failing;
+        if (state->picked == 0){
+            failing = failing_parts(state->runs, since_of());
+            parts_title->setText(tr_ui("What failed"));
+        }else{
+            std::vector<Run> one;
+            for (const Run& run : state->runs){
+                if (run.ended == state->picked){
+                    one.push_back(run);
+                }
+            }
+            failing = failing_parts(one, 0);
+            parts_title->setText(tr_ui("What failed in the run that ended at %1").arg(
+                QDateTime::fromMSecsSinceEpoch(state->picked).toString("yyyy-MM-dd HH:mm")
+            ));
+        }
+        parts_all->setVisible(state->picked != 0);
+        parts_text->setText(failing.empty()
+            ? tr_ui("Nothing failed here. (Runs of an older build did not count their parts.)")
+            : tr_ui("The most time lost first. Pick a run above to see only that one. In a row: the failures since it "
+                "last worked, over all runs; the Discord panel says after how many you get a message.")
+        );
+        parts->setVisible(!failing.empty());
+        show_failing(parts, failing);
+    };
+    const auto show = [state, since_of, summary, detail, table, empty, show_parts]{
         const int64_t since = since_of();
         const Totals t = totals(state->runs, since);
         summary->setText(totals_text(t));
@@ -470,8 +612,10 @@ QWidget* make_runs_panel(QWidget* parent){
             tr_ui("Stopped: %1").arg((qulonglong)t.stopped) + dot +
             tr_ui("Errors: %1").arg((qulonglong)t.failed)
         );
+        state->filling = true;
         table->setRowCount(0);
         int r = 0;
+        int picked = -1;
         for (auto iter = state->runs.rbegin(); iter != state->runs.rend(); ++iter){
             const Run& run = *iter;
             if (run.ended < since){
@@ -481,7 +625,7 @@ QWidget* make_runs_panel(QWidget* parent){
             const QStringList cells{
                 QDateTime::fromMSecsSinceEpoch(run.ended).toString("yyyy-MM-dd HH:mm"),
                 QString::fromStdString(run.program),
-                run.installation.empty() ? QString("1") : QString::fromStdString(run.installation),
+                installation_text(run.installation),
                 duration_text(run.ran_ms),
                 end_text(run),
                 badges_text(run),
@@ -508,11 +652,24 @@ QWidget* make_runs_panel(QWidget* parent){
                 if (c == 4 && run.end == End::FAILED){
                     item->setForeground(QColor(255, 120, 110));
                 }
+                item->setData(Qt::UserRole, (qlonglong)run.ended);
                 table->setItem(r, c, item);
+            }
+            if (run.ended == state->picked){
+                picked = r;
             }
             r++;
         }
         empty->setVisible(r == 0);
+        if (picked >= 0){
+            table->selectRow(picked);
+        }else{
+            state->picked = 0;
+            table->clearSelection();
+            table->setCurrentItem(nullptr);
+        }
+        state->filling = false;
+        show_parts();
     };
     //  Read again when the file changed (another installation, or a run
     //  that just ended).
@@ -533,6 +690,18 @@ QWidget* make_runs_panel(QWidget* parent){
     QObject::connect(period, &QComboBox::currentIndexChanged, page, [show](int){
         show();
     });
+    QObject::connect(table, &QTableWidget::itemSelectionChanged, page, [state, table, show_parts]{
+        if (state->filling){
+            return;
+        }
+        const QList<QTableWidgetItem*> items = table->selectedItems();
+        state->picked = items.isEmpty() ? 0 : (int64_t)items.first()->data(Qt::UserRole).toLongLong();
+        show_parts();
+    });
+    QObject::connect(parts_all, &QPushButton::clicked, page, [state, show](bool){
+        state->picked = 0;
+        show();
+    });
     QObject::connect(copy, &QPushButton::clicked, page, [state, since_of, period](bool){
         QApplication::clipboard()->setText(runs_as_text(state->runs, since_of(), period->currentText()));
     });
@@ -540,12 +709,16 @@ QWidget* make_runs_panel(QWidget* parent){
         confirm_in_panel(page, tr_ui("Clear the list"),
             tr_ui("Remove all runs from the list? The programs' own counters stay."),
             tr_ui("Clear the list"),
-            [reload]{
+            //  (The question can take the place of this page, which is gone
+            //  then: the list is read again when it is opened.)
+            [reload, alive = QPointer<QWidget>(page)]{
                 {
                     std::lock_guard<std::mutex> lg(file_lock());
                     QFile::remove(runs_path());
                 }
-                reload(true);
+                if (alive != nullptr){
+                    reload(true);
+                }
             }
         );
     });
@@ -555,7 +728,7 @@ QWidget* make_runs_panel(QWidget* parent){
         reload(false);
     });
     timer->start();
-    return page;
+    return scroll;
 }
 
 
@@ -634,6 +807,57 @@ int run_runs_self_check(QString& log){
         check(later.runs == 1 && later.shinies == 1 && later.badges == 0, "a period counts only its runs");
         QFile::remove(path);
     }
+
+    //  What failed in the runs.
+    {
+        PartCounts::Part rocket;
+        rocket.name = "Rocket";
+        rocket.failed = 3;
+        rocket.failed_ms = 6 * 60 * 1000;
+        rocket.row = 3;
+        PartCounts::Part spin;
+        spin.name = "Spin";
+        spin.failed = 9;
+        spin.worked = 90;
+        spin.failed_ms = 60 * 1000;
+        PartCounts::Part gifts;
+        gifts.name = "Gifts";
+        gifts.worked = 5;
+        std::vector<Run> runs(3);
+        runs[0].ended = 1000;
+        runs[0].program = runs[1].program = runs[2].program = "GO";
+        runs[0].parts = {rocket, spin, gifts};
+        runs[1].ended = 2000;
+        rocket.row = 6;
+        runs[1].parts = {rocket};
+        runs[2].ended = 3000;
+        runs[2].installation = "Second";
+        runs[2].parts = {spin};
+        const std::vector<Failing> all = failing_parts(runs, 0);
+        check(all.size() == 3 && all[0].part.name == "Rocket" && all[0].part.failed == 6 && all[0].part.row == 6 &&
+            all[0].part.failed_ms == 12 * 60 * 1000, "a part that failed in two runs is added up, with the row of the last");
+        check(all[1].part.name == "Spin" && all[2].part.name == "Spin" && all[1].installation != all[2].installation,
+            "each installation has its own");
+        check(failing_parts(runs, 3000).size() == 1 && failing_parts({}, 0).empty(), "only the runs of the period");
+        const Run back = from_json(to_json(runs[0]));
+        check(back.parts.size() == 3 && back.parts[1].worked == 90, "the parts are kept with the run");
+        //  A long story run has many parts, and one that works again now can
+        //  be the last of them.
+        std::vector<Run> story(2);
+        story[0].parts = {rocket};
+        for (int c = 0; c < 226; c++){
+            gifts.name = "Part " + std::to_string(c);
+            story[1].parts.push_back(gifts);
+        }
+        gifts.name = "Rocket";
+        story[1].parts.push_back(gifts);
+        story[1] = from_json(to_json(story[1]));
+        const std::vector<Failing> again = failing_parts(story, 0);
+        check(again.size() == 1 && again[0].part.failed == 3 && again[0].part.worked == 5 && again[0].part.row == 0,
+            "a part that works again is no longer in a row, also in a run with many parts");
+    }
+    log += "What fails (AIPlaysAll_PartCounts.h):\n";
+    failed += PartCounts::run_self_check(log);
 
     check(duration_text(40 * 1000) == "40 s" && duration_text(12 * 60 * 1000) == "12 min" &&
         duration_text((5 * 60 + 12) * 60 * 1000) == "5 h 12 min", "the times read well");

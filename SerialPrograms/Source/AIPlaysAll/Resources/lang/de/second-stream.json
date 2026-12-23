@@ -1,0 +1,15 @@
+{
+ "@what": "AIPlaysAll: the stream to a second site (YouTube, Kick), in the Twitch panel",
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>Auch streamen zu:</b><br>Derselbe Stream, zur gleichen Zeit wie Twitch. Der Prozessor hat dadurch keine zusätzliche Arbeit, aber der Upload verdoppelt sich.",
+ "Nowhere else": "Nirgendwo sonst",
+ "Another server (Kick, Facebook or your own)": "Ein anderer Server (Kick, Facebook oder dein eigener)",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>Adresse des anderen Servers:</b><br>Die Seite zeigt sie neben dem Streamschlüssel. Sie beginnt mit rtmps:// oder rtmp://.",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "Der Schlüssel dieser Seite. YouTube: YouTube Studio > Erstellen > Livestream starten > Stream > Streamschlüssel (beim ersten Mal braucht YouTube bis zu 24 Stunden, um Livestreaming freizuschalten). Kick: Creator Dashboard > Settings > Stream key, dort steht auch die Adresse. Twitch erlaubt das, solange der Stream anderswo nicht besser ist und keine Links im Chat, in den Panels oder im Overlay die Zuschauer wegschicken.",
+ "The stream key of YouTube or the other server": "Der Streamschlüssel von YouTube oder dem anderen Server",
+ "Tested: this server takes the key.": "Getestet: Dieser Server nimmt den Schlüssel an.",
+ "The other server": "Der andere Server",
+ "also live on YouTube": "auch live auf YouTube",
+ "also live on the other server": "auch live auf dem anderen Server",
+ "not on YouTube yet": "noch nicht auf YouTube",
+ "not on the other server yet": "noch nicht auf dem anderen Server"
+}

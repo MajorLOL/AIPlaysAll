@@ -1,0 +1,392 @@
+/*  AIPlaysAll Pokemon GO Parts (how each part of the Pokémon GO bot went, for "What failed": AIPlaysAll_PartCounts.h)
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <initializer_list>
+#include <QRegularExpression>
+#include "AIPlaysAll_PokemonGoParts.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace PokemonGo{
+namespace Parts{
+
+using PartCounts::Kind;
+using PartCounts::Outcome;
+
+
+namespace{
+
+QString u(const char* text){
+    return QString::fromUtf8(text);
+}
+
+//  "battle: ..." -> "...": the part is named already.  Without the name of the kept picture "(see debug/g_battle_s6.png)": that is in the log.
+QString without_start(QString line){
+    static const QRegularExpression picture(" ?\\((see )?debug/[^()]*\\)");
+    line.remove(picture);
+    for (const char* start : {
+        "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ",
+        "leagues: ", "storage: ", "scan: ", "tags: ", "shinies: ", "fast catch: "
+    }){
+        if (line.startsWith(QLatin1String(start))){
+            return line.mid(QLatin1String(start).size());
+        }
+    }
+    return line;
+}
+
+//  The last line that has one of these texts.
+std::optional<QString> last_with(const QStringList& lines, std::initializer_list<const char*> texts){
+    for (qsizetype c = lines.size(); c-- > 0;){
+        for (const char* text : texts){
+            if (lines[c].contains(u(text))){
+                return lines[c];
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+//  What comes after `text` in the last line that has it.
+std::optional<QString> after(const QStringList& lines, const char* text){
+    const std::optional<QString> line = last_with(lines, {text});
+    if (!line.has_value()){
+        return std::nullopt;
+    }
+    const QString mark = u(text);
+    return line->mid(line->lastIndexOf(mark) + mark.size()).trimmed();
+}
+
+}
+
+
+std::string last_reason(const QStringList& lines, const QString& start){
+    if (!start.isEmpty()){
+        for (qsizetype c = lines.size(); c-- > 0;){
+            if (lines[c].startsWith(start)){
+                return without_start(lines[c]).toStdString();
+            }
+        }
+    }
+    return lines.isEmpty() ? std::string() : without_start(lines.back()).toStdString();
+}
+
+Result rocket_result(const QString& result, bool fought, const QStringList& lines){
+    if (result == "catch"){
+        return {Outcome::WORKED, ""};
+    }
+    if (result == "map"){
+        return {Outcome::FAILED, fought
+            ? "the fight ended without a Shadow Pokemon to catch (lost?)"
+            : "back on the map without a fight"};
+    }
+    return {Outcome::FAILED, last_reason(lines, "rocket: ")};
+}
+
+std::optional<Result> battles_result(const Flow::Run& run, const QStringList& lines){
+    if (run.fought > 0){
+        return Result{Outcome::WORKED, ""};
+    }
+    if (run.done_today || run.catch_reward.value_or(false)){
+        return Result{Outcome::NOTHING, ""};
+    }
+    if (std::optional<QString> why = after(lines, "the party screen was not reached: ")){
+        if (why->startsWith(u("a Pokémon to catch came up"))){
+            return Result{Outcome::NOTHING, ""};                //  (a reward that was claimed first: the battles come after it)
+        }
+        //  (After "the league list: " come the words of the whole screen.)
+        const QString list = "is not on the league list";
+        const qsizetype at = why->indexOf(list);
+        if (at >= 0){
+            why->truncate(at + list.size());
+        }
+        return Result{Outcome::FAILED, without_start(*why).toStdString()};
+    }
+    if (const std::optional<QString> why = after(lines, "did not finish normally: ")){
+        if (*why == "stopped"){
+            return std::nullopt;
+        }
+        return Result{Outcome::FAILED, "a battle did not finish normally: " + why->toStdString()};
+    }
+    if (last_with(lines, {"the run time is up"}).has_value()){
+        return Result{Outcome::NOTHING, ""};
+    }
+    if (last_with(lines, {"not fighting"}).has_value()){
+        return Result{Outcome::FAILED, "the party screen was that of another league"};
+    }
+    return Result{Outcome::FAILED, "no battle was started"};
+}
+
+std::optional<Result> gifts_result(const QStringList& lines){
+    if (!last_with(lines, {"gifts: checking friend list"}).has_value()){
+        return std::nullopt;                                    //  (all done today: the list was not opened)
+    }
+    if (last_with(lines, {"opened ✔", "gift sent to"}).has_value()){
+        return Result{Outcome::WORKED, ""};
+    }
+    if (last_with(lines, {"friend list not found"}).has_value()){
+        return Result{Outcome::FAILED, "the friend list was not found"};
+    }
+    if (last_with(lines, {"lost the friend list"}).has_value()){
+        return Result{Outcome::FAILED, "the friend list was lost on the way"};
+    }
+    //  (The names of the friends stay out of it: these reasons go to Discord too.)
+    if (last_with(lines, {"the gift screen is still open"}).has_value()){
+        return Result{Outcome::FAILED, "OPEN was tapped, but the gift screen stayed open"};
+    }
+    if (last_with(lines, {"the send screen is still open"}).has_value()){
+        return Result{Outcome::FAILED, "SEND was tapped, but the send screen stayed open"};
+    }
+    if (last_with(lines, {"SEND GIFT button not found", "SEND button not found"}).has_value()){
+        return Result{Outcome::FAILED, "the button to send a gift was not found"};
+    }
+    if (last_with(lines, {"opened nothing", "another profile opened"}).has_value()){
+        return Result{Outcome::FAILED, "the tap on a friend did not open the right profile"};
+    }
+    //  (The icon was coloured, so a gift could be sent.)
+    if (last_with(lines, {"could not send a gift to"}).has_value()){
+        return Result{Outcome::FAILED, "the list of gifts did not open after the tap on the gift icon"};
+    }
+    return Result{Outcome::NOTHING, ""};
+}
+
+Result menu_result(const QString& result, const QStringList& lines){
+    if (result == "failed"){
+        return {Outcome::FAILED, last_reason(lines)};
+    }
+    if (result == "nothing"){
+        return {Outcome::NOTHING, ""};
+    }
+    if (result == "full"){
+        return {Outcome::FAILED, "the Pokemon storage is full: the reward does not fit"};
+    }
+    return {Outcome::WORKED, ""};
+}
+
+Result party_result(int made, int wanted, bool stopped, const QStringList& lines){
+    if (made >= wanted){
+        return {wanted > 0 ? Outcome::WORKED : Outcome::NOTHING, ""};
+    }
+    if (stopped){
+        return {Outcome::NOTHING, ""};
+    }
+    for (qsizetype c = lines.size(); c-- > 0;){
+        const QString& line = lines[c];
+        bool step = !line.startsWith("party: ") || line.startsWith("party: slot ");
+        for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party ("}){
+            step = step || line.contains(QLatin1String(text));
+        }
+        if (!step){
+            return {Outcome::FAILED, without_start(line).toStdString()};
+        }
+    }
+    return {Outcome::FAILED, "not every league got its party"};
+}
+
+Result teams_result(bool done, bool stopped, const QStringList& lines){
+    if (!done){
+        return {Outcome::FAILED, last_reason(lines, "leagues: ")};
+    }
+    static const QRegularExpression read(u("^scan: [1-9][0-9]* Pokémon read in"));
+    for (const QString& line : lines){
+        if (read.match(line).hasMatch()){
+            return {Outcome::WORKED, ""};
+        }
+    }
+    if (stopped){
+        return {Outcome::NOTHING, ""};
+    }
+    const std::optional<QString> problem = last_with(lines, {
+        "the Pokémon storage did not open", "APPRAISE is not in the menu", "the appraisal bars did not come"
+    });
+    return problem.has_value() ? Result{Outcome::FAILED, without_start(*problem).toStdString()} : Result{Outcome::WORKED, ""};
+}
+
+Result bag_result(int discarded, const QStringList& lines){
+    if (discarded > 0){
+        return {Outcome::WORKED, ""};
+    }
+    const std::optional<QString> problem = last_with(lines, {
+        "the bag did not open", "the bag closed", "its number was not read", "did not come up", "answering NO"
+    });
+    if (problem.has_value()){
+        return {Outcome::FAILED, without_start(*problem).toStdString()};
+    }
+    return {Outcome::FAILED, "the bag is full, and nothing in it is above the numbers to keep (the options of the clean-up)"};
+}
+
+std::optional<Result> spin_result(bool spun, const QStringList& lines){
+    if (spun){
+        return Result{Outcome::WORKED, ""};
+    }
+    if (const std::optional<QString> line = last_with(lines, {"spin failed", "spin refused"})){
+        return Result{Outcome::FAILED, line->section(" - ", 0, 0).toStdString()};
+    }
+    return Result{Outcome::NOTHING, ""};                       //  (spun already, or the bag is full: that is a part of its own)
+}
+
+
+std::optional<LineWatch::Note> LineWatch::line(const QString& text, double now){
+    const auto done = [&](std::optional<double>& since, const char* part, Kind kind, Outcome outcome, const std::string& why){
+        Note out{part, kind, Result{outcome, why}, since.has_value() ? now - *since : 0.0};
+        since.reset();
+        return out;
+    };
+    if (text == u("restarting Pokémon GO")){
+        m_starting = now;
+        m_tapped.reset();
+        m_fast.reset();
+        return std::nullopt;
+    }
+    if (m_starting.has_value()){
+        if (text.startsWith(u("Pokémon GO is on the map ("))){
+            return done(m_starting, START, Kind::NORMAL, Outcome::WORKED, "");
+        }
+        if (text.startsWith(u("Pokémon GO did not reach the map"))){
+            return done(m_starting, START, Kind::NORMAL, Outcome::FAILED, "it did not reach the map in time");
+        }
+    }
+    if (text.startsWith(u("Pokémon on map (")) && text.endsWith("- tapping")){
+        m_tapped = now;
+        return std::nullopt;
+    }
+    if (m_tapped.has_value()){
+        if (text == "encounter opened"){
+            return done(m_tapped, OPEN, Kind::LUCK, Outcome::WORKED, "");
+        }
+        if (text.startsWith("no encounter after tapping")){
+            return done(m_tapped, OPEN, Kind::LUCK, Outcome::FAILED, "its catch screen did not open after the tap");
+        }
+    }
+    if (text.startsWith("fast catch: clear hit")){
+        m_fast = now;
+        return std::nullopt;
+    }
+    if (m_fast.has_value()){
+        if (text.startsWith(u("Pokémon CAUGHT ✔ (fast catch"))){
+            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::WORKED, "");
+        }
+        if (text.startsWith("fast catch: after BACK the screen is")){
+            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::FAILED, without_start(text).section(" - ", 0, 0).toStdString());
+        }
+        if (text.startsWith(u("fast catch: the Pokémon is still on the map after BACK"))){
+            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::FAILED, "it was still on the map after BACK");
+        }
+        if (text.startsWith("fast catch: could not check")){
+            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::NOTHING, "");
+        }
+    }
+    return std::nullopt;
+}
+
+
+//  ---- the check: lines of real runs (December 2026)
+
+int run_self_check(QString& log){
+    int failed = 0;
+    const auto check = [&](bool ok, const char* what){
+        log += QString(ok ? "  ok: " : "  FAILED: ") + what + "\n";
+        failed += ok ? 0 : 1;
+    };
+
+    {
+        const Result none = rocket_result("failed", false, {"rocket: BATTLE", "rocket: too many screens that are not known - stopping"});
+        check(none.outcome == Outcome::FAILED && none.why == "too many screens that are not known - stopping", "Team GO Rocket: given up, with why");
+        check(rocket_result("map", false, {}).outcome == Outcome::FAILED && rocket_result("map", true, {}).outcome == Outcome::FAILED
+            && rocket_result("map", true, {}).why != rocket_result("map", false, {}).why, "Team GO Rocket: back on the map, with or without a fight");
+        check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
+    }
+    {
+        Flow::Run run;
+        std::optional<Result> r = battles_result(run, {
+            "battle: 5 battle(s) in 'Great League' with AZUMARILL",
+            "battle: the party screen was not reached: the league 'Great League' is not on the league list: CHOOSE YOUR LEAGUE ULTRA LEAGUE",
+            "battle: leaving the league screens - answering YES to 'Exit the Trainer Battle?' (no battle was started)",
+        });
+        check(r.has_value() && r->outcome == Outcome::FAILED && r->why == "the league 'Great League' is not on the league list",
+            "battles: the reason, not the words of the screen nor the way back");
+        r = battles_result(run, {"battle: the party screen was not reached: an unknown screen (see debug/g_battle_s6.png)"});
+        check(r.has_value() && r->why == "an unknown screen", "battles: without the name of the kept picture");
+        r = battles_result(run, {"battle: battle 1 did not finish normally: back on the map"});
+        check(r.has_value() && r->outcome == Outcome::FAILED && r->why == "a battle did not finish normally: back on the map", "battles: one without a result");
+        check(!battles_result(run, {"battle: battle 1 did not finish normally: stopped"}).has_value(), "battles: stopped by the person is no go");
+        r = battles_result(run, {"battle: the run time is up - no new battle after 0"});
+        check(r.has_value() && r->outcome == Outcome::NOTHING, "battles: no time left is no failure");
+        r = battles_result(run, {u("battle: the party screen was not reached: a Pokémon to catch came up after the claim (a reward)")});
+        check(r.has_value() && r->outcome == Outcome::NOTHING, "battles: a reward to catch comes first");
+        run.done_today = true;
+        check(battles_result(run, {"battle: the party screen was not reached: all done"})->outcome == Outcome::NOTHING, "battles: done for today is no failure");
+        run = Flow::Run();
+        run.fought = 2;
+        check(battles_result(run, {"battle: the party screen was not reached: x"})->outcome == Outcome::WORKED, "battles: some fought is a success");
+    }
+    {
+        check(!gifts_result({}).has_value(), "gifts: not looked is no go");
+        check(gifts_result({"gifts: checking friend list", u("gift sent to somebody ✔"), "gifts: SEND button not found for other"})->outcome == Outcome::WORKED,
+            "gifts: one sent is a success");
+        const std::optional<Result> lost = gifts_result({"gifts: checking friend list", "gifts: tapped OPEN for SomeFriend but the gift screen is still open", "gifts: done (today: 0 opened, 0 sent)"});
+        check(lost->outcome == Outcome::FAILED && lost->why.find("SomeFriend") == std::string::npos, "gifts: none opened, without the friend's name");
+        check(gifts_result({"gifts: checking friend list", "gifts: SomeFriend already has a gift from you (arrow) - not visiting", "gifts: done (today: 0 opened, 9 sent)"})->outcome == Outcome::NOTHING,
+            "gifts: nobody left is no failure");
+        const std::optional<Result> list = gifts_result({"gifts: checking friend list", "could not send a gift to SomeFriend (already sent today?)", "gifts: done (today: 0 opened, 0 sent)"});
+        check(list->outcome == Outcome::FAILED && list->why.find("SomeFriend") == std::string::npos, "gifts: none could be sent, without the friend's name");
+    }
+    {
+        check(menu_result("nothing", {"eggs: no free incubator that costs no PokéCoins"}).outcome == Outcome::NOTHING, "eggs: no free incubator is no failure");
+        const Result r = menu_result("failed", {"quests: the quest button is gold - looking at the GO Pass", "quests: the quest screen did not open"});
+        check(r.outcome == Outcome::FAILED && r.why == "the quest screen did not open", "the GO Pass: failed, with why");
+        check(menu_result("claimed", {}).outcome == Outcome::WORKED && menu_result("incubated", {}).outcome == Outcome::WORKED, "claimed and incubated are successes");
+        check(menu_result("full", {}).outcome == Outcome::FAILED, "a reward that does not fit in the full storage is a failure");
+    }
+    {
+        const QString held = "party: Great League: the party AIPlaysAll holds the team of Great League already";
+        const Result r = party_result(1, 2, false, {"party: AZUMARILL CP 1498 is not in the list (CP 12) - see debug/g_party_search.png", held});
+        check(r.outcome == Outcome::FAILED && r.why.find("AZUMARILL") == 0, "the parties: one of two is a failure, with why");
+        check(party_result(2, 2, false, {held}).outcome == Outcome::WORKED && party_result(1, 2, true, {held}).outcome == Outcome::NOTHING
+            && party_result(0, 1, false, {held}).why == "not every league got its party", "the parties: all of them, and cut short");
+        check(teams_result(true, false, {"scan: APPRAISE is not in the menu (x)", u("scan: 12 Pokémon read in 3 min (12 in the collection of ares)")}).outcome == Outcome::WORKED
+            && teams_result(true, false, {"scan: APPRAISE is not in the menu (x)", u("scan: 0 Pokémon read in 3 min")}).outcome == Outcome::FAILED
+            && teams_result(true, true, {}).outcome == Outcome::NOTHING && teams_result(true, false, {}).outcome == Outcome::WORKED
+            && teams_result(false, false, {"leagues: not read - x"}).why == "not read - x", "the weekly round: read, not read, and cut short");
+    }
+    {
+        check(bag_result(120, {}).outcome == Outcome::WORKED, "the bag: items discarded is a success");
+        const Result r = bag_result(0, {"bag clean-up: Potion: its number was not read - left as it is", "bag clean-up: done - 0 items discarded"});
+        check(r.outcome == Outcome::FAILED && r.why == "Potion: its number was not read - left as it is", "the bag: a number that was not read");
+        check(bag_result(0, {"bag clean-up: Razz Berry: 12 - kept", "bag clean-up: done - 0 items discarded"}).why.find("numbers to keep") != std::string::npos,
+            "the bag: all of it is kept");
+    }
+    {
+        check(spin_result(false, {"spin failed (too far away?) - closing stop"})->why == "spin failed (too far away?)", "a stop out of reach");
+        check(spin_result(false, {"stop already spun - closing"})->outcome == Outcome::NOTHING, "a stop spun before is no failure");
+    }
+    {
+        LineWatch watch;
+        check(!watch.line("encounter opened", 1).has_value(), "a Pokemon that came by itself is no tap");
+        watch.line(u("Pokémon on map (218, 1375) [0.94] - tapping"), 10);
+        std::optional<LineWatch::Note> n = watch.line("no encounter after tapping (218, 1375) [unknown screen] - skipping for 30 min (nothing opened there before either)", 18);
+        check(n.has_value() && n->part == QString(OPEN) && n->result.outcome == Outcome::FAILED && n->seconds == 8.0 && n->kind == Kind::LUCK, "a tap that opened nothing, with its time");
+        check(!watch.line(u("Pokémon on map (1, 2) [0.34] gone at second look (0.1) - looking again"), 20).has_value()
+            && !watch.line("encounter opened", 21).has_value(), "a Pokemon that was gone was not tapped");
+        watch.line(u("restarting Pokémon GO"), 100);
+        n = watch.line(u("Pokémon GO is on the map (40 s after starting; closing the old game took 1.0 s, first screenshot after 4 s)"), 140);
+        check(n.has_value() && n->part == QString(START) && n->result.outcome == Outcome::WORKED && n->seconds == 40.0, "the game started");
+        watch.line("fast catch: clear hit - pressing BACK (1.0 s after the release)", 200);
+        n = watch.line("fast catch: after BACK the screen is 'other', not the map - waiting for the result the normal way (read: ...)", 204);
+        check(n.has_value() && n->part == QString(FAST_CATCH) && n->result.why == "after BACK the screen is 'other', not the map", "a fast catch that did not leave the screen");
+        watch.line("fast catch: clear hit - pressing BACK (1.0 s after the release)", 210);
+        n = watch.line(u("Pokémon CAUGHT ✔ (fast catch: gone from the map after BACK) (this run: 1 stops, 2 caught, 0 fled)"), 212);
+        check(n.has_value() && n->result.outcome == Outcome::WORKED, "a fast catch");
+    }
+    return failed;
+}
+
+
+}
+}
+}
+}

@@ -12,7 +12,9 @@
  *      notification already uses them. AIPlaysAll adds its own messages:
  *      the stream went live or ended, and each detour of the chat in
  *      AI Plays. The panel has the steps to make a webhook and a test
- *      that says, for each one, whether Discord took the message.
+ *      that says, for each one, whether Discord took the message. The same
+ *      table takes a phone (ntfy) and other addresses
+ *      (AIPlaysAll_OtherWebhooks.h).
  *
  *    - The status under your name in Discord (Rich Presence): the program
  *      that runs, how it goes, its counters (the shinies too) and the
@@ -45,6 +47,7 @@
 #include "Common/Cpp/Options/StringOption.h"
 #include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_StuckWatch.h"
 
 class QWidget;
@@ -90,6 +93,9 @@ public:
     BooleanCheckBoxOption STUCK;
     SimpleIntegerOption<uint16_t> STUCK_MINUTES;
     SimpleIntegerOption<uint16_t> STUCK_RECOVERIES;
+    //  One part of a program keeps failing (AIPlaysAll_PartCounts.h).
+    BooleanCheckBoxOption PARTS;
+    SimpleIntegerOption<uint16_t> PARTS_LIMIT;
     //  A newer build of AIPlaysAll is out (AIPlaysAll_UpdateDialog.cpp).
     BooleanCheckBoxOption UPDATES;
 };
@@ -252,6 +258,10 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     const std::string& stats, int64_t ran_ms, const QString& story, const QString& installation,
     const std::string& run_summary = std::string()
 );
+
+//  One part of the program keeps failing, or works again
+//  (AIPlaysAll_PartCounts.h). The same tags, and a ping when it fails.
+void part_failing(const PartCounts::Alert& alert);
 
 //  A run seems stuck while it runs, or moves again (AIPlaysAll_StuckWatch.h;
 //  the status looks every few seconds). Tags: Programs, Stuck, Notifs. Pings

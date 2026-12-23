@@ -14,6 +14,7 @@
 #include <cmath>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_PokemonGoCards.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -42,6 +43,7 @@ const double BAG_FULL_CLOSE[2] = {0.5, 0.912};  //  the round X under 'Your Item
 const int HATCH_TAPS = 10;                  //  an egg hatches ('Oh?'): the middle of the screen is tapped this often at most ...
 const double HATCH_EVERY = 2.5;             //  ... this many seconds apart, until the page of the new Pokémon (closed with BACK) or the map
 const int HATCH_SEEN = 2;                   //  the hatching is gone through this often at most in one walk to the battles
+const int OTHERS_BACK = 3;                  //  a screen that is not known and that came after a tap: BACK when it is still there at this look
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -327,6 +329,7 @@ bool hatch_egg(Host& host){
 
 bool to_map(Host& host, bool leaving_setup){
     int yes_taps = 0;
+    int others = 0;                                     //  looks at a screen that is not known
     bool hatch_tried = false;
     for (int i = 0; i < 10; i++){
         const cv::Mat shot = host.screenshot();
@@ -355,6 +358,8 @@ bool to_map(Host& host, bool leaving_setup){
         }else if (kind == "other" && Nav::hatching(lines) && !hatch_tried){
             hatch_tried = true;                         //  (an egg hatches: BACK does not end that; tapped through once)
             (void)hatch_egg(host);
+        }else if (kind == "other" && Cards::close_card(host, shot, lines, ++others >= 2)){
+            //  (a card that BACK does not close was tapped away)
         }else{
             host.back();
         }
@@ -373,6 +378,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
     int taps_league = 0;
     std::optional<std::vector<Spot>> menu_spots;
     int others = 0;
+    cv::Mat other_shot;                         //  the last screen that was not known
     bool tapped = false;
     bool in_setup = false;                      //  the league list or party screen was seen
     struct Claim{                               //  the claim button and what follows it
@@ -798,7 +804,14 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 tapped = true;
             }else if (kind == "league"){
                 taps_league++;
-                const std::vector<Nav::LeagueLine> spots = Nav::league_lines(lines, league);
+                std::vector<Nav::LeagueLine> spots = Nav::league_lines(lines, league);
+                if (spots.empty()){
+                    if (const std::optional<Nav::OpenLeague> other = Nav::league_instead(Nav::open_leagues(lines, shot.cols), league)){
+                        host.log(QString("battle: the league '%1' is not open now - taking '%2' (max CP %3) instead").arg(league, other->name).arg(other->cp));
+                        spots.push_back(Nav::LeagueLine{other->name, other->x, other->y});
+                        info.instead = other->name;
+                    }
+                }
                 if (spots.empty()){
                     host.save_picture("g_battle_leagues.png", shot);
                     info.why = QString("the league '%1' is not on the league list: ").arg(league) + Nav::reads(lines, 120)
@@ -844,7 +857,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                 tapped = true;
             }else{
                 std::optional<Popup> found;
-                if (kind == "other" && popups < POPUP_TAPS){
+                if (kind == "other" && popups < POPUP_TAPS && !Cards::update_question(lines)){      //  (its green OK opens the store)
                     found = popup_button(shot, lines);
                 }
                 if (found.has_value()){
@@ -866,9 +879,12 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
                         info.why = QString("an unknown screen (see debug/g_battle_s%1.png)").arg(step);
                         break;
                     }
-                    if (!tapped){
-                        host.back();
+                    if (kind == "other" && Cards::close_card(host, shot, lines, others >= 2)){
+                        host.save_picture("g_battle_card.png", shot);
+                    }else if (!tapped || (others >= OTHERS_BACK && !lines.empty() && !screen_changed(other_shot, shot))){
+                        host.back();                //  (after a tap only when the same screen stays: no league screen that is loading)
                     }
+                    other_shot = shot;
                 }
             }
         }
@@ -889,7 +905,8 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only){
 Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     Run res;
     int failures = 0;
-    const QString league = host.league();
+    QString league = host.league();                 //  (another one from the moment that this one was not on the list, see below)
+    QString chosen_before;                          //  the league that was chosen on the list in this run
     bool interrupted = false;
     bool unfinished = false;                        //  the last fight ended without a result
 
@@ -951,6 +968,10 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 finally_do();
                 return res;
             }
+            const QStringList in_mind = Nav::league_words(league);
+            if (std::any_of(in_mind.begin(), in_mind.end(), [&](const QString& w){ return !info.instead.isEmpty() && !info.instead.toUpper().contains(w); })){
+                league = info.instead;              //  a league with another name was taken: its party screens are the right ones from now on
+            }
             const QStringList words = Nav::league_words(league);
             const QString title = info.title.toUpper();
             bool title_ok = true;
@@ -958,9 +979,13 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 title_ok = title_ok && title.contains(w);
             }
             //  The title is read with OCR and a word can be missing ('2026 LEAGUE EDITION' for the Great League edition: the bot
-            //  went back and fought nothing, 22 November).  When the bot chose the league itself on the list a moment ago, by its
-            //  name, this is its party screen - unless the title names another.
-            const QString chosen = info.chosen.toUpper();
+            //  went back and fought nothing, 22 November).  When the bot chose the league itself on the list, a moment ago or before an
+            //  earlier battle of this run (the game stays in that league), by its name, this is its party screen - unless the title
+            //  names another.
+            if (!info.chosen.isEmpty()){
+                chosen_before = info.chosen;
+            }
+            const QString chosen = chosen_before.toUpper();
             const bool names_other = title.contains("ULTRA") || title.contains("MASTER") || title.contains("LITTLE");
             const bool names_first = !words.isEmpty() && title.contains(words[0]);
             const bool other = names_other && !names_first;
@@ -972,7 +997,8 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             title_ok = title_ok || by_choice;
             host.log(QString("battle: party screen '%1' (team seen: %2)")
                      .arg(info.title.isEmpty() ? QString("?") : info.title, info.members.isEmpty() ? QString("not read") : info.members.join(", "))
-                     + (by_choice ? QString(" - the league '%1' was chosen on the list just now").arg(info.chosen) : QString())
+                     + (by_choice ? QString(" - the league '%1' was chosen on the list %2").arg(chosen_before, info.chosen.isEmpty() ? QString("before")
+                        : QString("just now")) : QString())
                      + (title_ok ? QString() : QString(" - this is not '%1', not fighting").arg(league)));
             if (!title_ok){
                 break;

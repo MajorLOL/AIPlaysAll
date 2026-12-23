@@ -44,7 +44,7 @@ What `AIPlaysAll_CaptureCards.cpp` adds:
 | Blackmagic (DeckLink, UltraStudio, Intensity) | inside / Thunderbolt | Desktop Video | 1080p at 60 fps | |
 | Cheap USB 3 dongle ("USB3 Video", MS2130 chip) | USB 3 | no | 1080p at 60 fps, YUYV or NV12 | Takes up to 4K in, gives up to 1080p at 60; a few frames later than a branded card (6 to 11 frames reported). |
 | Cheap USB 2 dongle ("USB Video", MS2109 chip) | USB 2 | no | 720p at 60 fps | 1080p comes compressed (MJPEG), often at 30 fps. |
-| OBS Virtual Camera | — | — | 60 fps | Not a card: Remote Play or a game on this PC through OBS Studio. Set OBS's video to 60 fps. |
+| OBS Virtual Camera | — | — | 60 fps | Not a card: Remote Play or a game on this PC through OBS Studio. Set OBS's video to 60 fps. The video input *A window on this computer* does the same without OBS. |
 | A webcam | — | — | — | Not a capture card. |
 
 The names Windows gives a card are a guess for some of these (they can differ per firmware and per driver): the program looks for a piece of the name ("hd60 x", "live gamer ultra", "usb3 video", ...). A card that is not in the list works as well; the log and the self-test then say what its formats are. A card that is recognized wrongly or not at all: send the line `Capture card: ...` from the log, or the name in the self-test.

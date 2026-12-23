@@ -20,12 +20,13 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
      About (SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Testers.cpp). Add the
      entry in the same PR that takes the code. -->
 
-- **dayfine**: the bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, and the RNG target search
+- **dayfine**: the bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStory of Legends: Z-A
 
   From [dayfine/Arduino-Source](https://github.com/dayfine/Arduino-Source), a fork of Pokémon Automation, with ideas from [GamePilot](https://github.com/dayfine/GamePilot). MIT (`dayfine-MIT-License.txt`).
   - The mGBA bridge and controller: the folder [mGBA](mGBA/README.md), `Controllers/MgbaLink`, `NintendoSwitch/Controllers/MgbaLink`, `VideoSource_MgbaLink` (branches `agents` and `lab/mgba-frlg`).
   - The screen readers in `PokemonFRLG/Inference` and `Overworld` (branch `frlg/mail-glitch-activation`): PcScreenReader, ItemListReader, MoneyBoxReader, NamingScreenDetector, OptionMenuReader, PartyMemberMenuReader, SaveCardReader, SummaryMovesReader, TeachScreenReader, TeachTextReader, BattleFlashWatcher, BattleHpBarReader, BattleScreenDetector, BattleTextBoxDetector and PokemonCenterFloorReader. They are tested on pictures from [dayfine/CommandLineTests](https://github.com/dayfine/CommandLineTests).
   - RngTargetSearch, RngPlan and RngPlanTracker in `PokemonFRLG/Programs/RngManipulation`.
+  - The AutoStory of Legends: Z-A ([pull request #644](https://github.com/dayfine/Arduino-Source/pull/644) of the fork, branch `plza/lean`, commit `f398f80c`): `PokemonLZA/Programs/AutoStory` with its 27 checkpoints, the readers it uses in `PokemonLZA/Inference`, `Pokemon/AutoStory` (the engine), `CommonTools/ScreenEvents`, `CommonTools/ScreenMachine` and the reader and typing of the Switch's keyboard (`NintendoSwitch_SystemKeyboard*`). Later fixes from [GamePilot](https://github.com/dayfine/GamePilot), where the same story is played on. Its frames are in dayfine's CommandLineTests too (branch `plza/autostory`).
 
 - **RidoKilos**: the Slot Machine Farmer for LeafGreen
 
@@ -80,7 +81,7 @@ The name in the last column is the file with the full license text, in the folde
 | [SDL 3](https://github.com/libsdl-org/SDL) | zlib | `SDL3-zlib.txt` |
 | [miniz](https://github.com/richgel999/miniz) | MIT | `miniz-MIT.txt` |
 | [Monocypher](https://monocypher.org/) 4.0.2 (checks the signature of an update; unmodified, in `3rdParty/Monocypher-4.0.2`) | CC0 or BSD 2-Clause | `Monocypher-BSD-2-Clause-CC0.txt` |
-| [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, only its Game Boy Advance core, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
+| [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, its cores for the Game Boy, Game Boy Color and Game Boy Advance, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
 | blip_buf by Shay Green, inside mGBA | LGPL 2.1 or later | `mGBA-blip_buf-LGPL-2.1.txt` |
 | inih by Ben Hoyt, inside mGBA | New BSD | `mGBA-inih-BSD-3-Clause.txt` |
 | [libdatachannel](https://github.com/paullouisageneau/libdatachannel) 0.25 by Paul-Louis Ageneau and contributors (co-op over the internet), with [libjuice](https://github.com/paullouisageneau/libjuice) | MPL 2.0 | `libdatachannel-libjuice-MPL-2.0.txt` |
@@ -103,6 +104,8 @@ Separate programs that AIPlaysAll starts:
 | [esptool](https://github.com/espressif/esptool) by Espressif Systems: flashes the ESP32 boards. In the Windows builds, in `Tools/esptool`, with its license and where its source is in `Licenses` | GPL 2.0 or later |
 | [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile: the picture of an Android phone. Downloaded when you use a phone | Apache 2.0 |
 | [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare: the link for co-op over the internet. Downloaded on the first invitation | Apache 2.0 |
+
+And one that you install yourself, if you want to play without a board: [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5), GPL 3.0, which makes a virtual controller. AIPlaysAll neither brings nor starts it. It talks to it over a socket on your own computer, with code of its own, written after VIIPER's documentation.
 
 ## Typefaces
 

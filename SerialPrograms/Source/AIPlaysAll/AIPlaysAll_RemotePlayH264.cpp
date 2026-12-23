@@ -9,10 +9,14 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <thread>
 #include <QColor>
+#include <QVideoFrame>
+#include <QVideoFrameFormat>
 #include "AIPlaysAll_FFmpeg.h"
+#include "AIPlaysAll_StreamPixels.h"
 #include "AIPlaysAll_RemotePlayH264.h"
 
 namespace PokemonAutomation{
@@ -144,12 +148,108 @@ std::vector<QByteArray> h264_messages(const QByteArray& picture, bool key, uint3
 }
 
 
+namespace{
+
+//  An image of any size into the frame of the encoder: scaled and made YUV in
+//  one step.
+bool frame_from_image(AVFrame* frame, SwsContext*& sws, const QImage& image, QString& error){
+    const FFmpegLibrary& ff = ffmpeg_library();
+    QImage source = image;
+    if (source.format() != QImage::Format_RGB32 && source.format() != QImage::Format_ARGB32){
+        source = source.convertToFormat(QImage::Format_RGB32);
+    }
+    if (source.isNull() || source.width() < 2 || source.height() < 2){
+        error = "no picture.";
+        return false;
+    }
+    sws = ff.sws_getCachedContext(
+        sws,
+        source.width(), source.height(), AV_PIX_FMT_BGRA,
+        frame->width, frame->height, (AVPixelFormat)frame->format,
+        SWS_BILINEAR, nullptr, nullptr, nullptr
+    );
+    if (sws == nullptr){
+        error = "the picture could not be converted.";
+        return false;
+    }
+    const int* bt709 = ff.sws_getCoefficients(SWS_CS_ITU709);
+    ff.sws_setColorspaceDetails(sws, bt709, 1, bt709, 0, 0, 1 << 16, 1 << 16);
+    if (ff.av_frame_make_writable(frame) < 0){
+        error = "out of memory.";
+        return false;
+    }
+    const uint8_t* planes[1] = {source.constBits()};
+    const int strides[1] = {(int)source.bytesPerLine()};
+    ff.sws_scale(sws, planes, strides, 0, source.height(), frame->data, frame->linesize);
+    return true;
+}
+
+//  A picture of the capture card into it, only made smaller. False: it is not
+//  one for this. "colors": memory for the colors, kept for the next picture.
+bool frame_from_card(
+    AVFrame* frame, DirectStream::Nv12Shrinker& shrinker, std::vector<uint8_t>& colors,
+    const QVideoFrame& picture
+){
+    if (picture.pixelFormat() != QVideoFrameFormat::Format_NV12){
+        return false;
+    }
+    //  Its colors have to be those of the stream already (BT.709 in the range
+    //  of a television). A picture that does not say which it has: Qt's rule.
+    const QVideoFrameFormat format = picture.surfaceFormat();
+    const bool bt709 =
+        format.colorSpace() == QVideoFrameFormat::ColorSpace_BT709 ||
+        (format.colorSpace() == QVideoFrameFormat::ColorSpace_Undefined && picture.height() > 576);
+    if (!bt709 || format.colorRange() == QVideoFrameFormat::ColorRange_Full){
+        return false;
+    }
+    if (ffmpeg_library().av_frame_make_writable(frame) < 0){
+        return false;
+    }
+    QVideoFrame mapped = picture;
+    if (!mapped.map(QVideoFrame::ReadOnly)){
+        return false;
+    }
+    const uint8_t* const planes[2] = {mapped.bits(0), mapped.bits(1)};
+    const int strides[2] = {mapped.bytesPerLine(0), mapped.bytesPerLine(1)};
+    //  Some encoders take U and V in a plane each.
+    const bool planar = frame->format == AV_PIX_FMT_YUV420P;
+    const int width = frame->width;
+    const int height = frame->height;
+    if (planar){
+        colors.resize((size_t)width * (size_t)(height / 2));
+    }
+    uint8_t* const out[2] = {frame->data[0], planar ? colors.data() : frame->data[1]};
+    const int out_strides[2] = {frame->linesize[0], planar ? width : frame->linesize[1]};
+    const bool done = shrinker.shrink(
+        planes, strides, mapped.width(), mapped.height(),
+        out, out_strides, width, height
+    );
+    mapped.unmap();
+    if (done && planar){
+        for (int y = 0; y < height / 2; y++){
+            const uint8_t* from = colors.data() + (ptrdiff_t)y * width;
+            uint8_t* u = frame->data[1] + (ptrdiff_t)y * frame->linesize[1];
+            uint8_t* v = frame->data[2] + (ptrdiff_t)y * frame->linesize[2];
+            for (int x = 0; x < width / 2; x++){
+                u[x] = from[2 * x + 0];
+                v[x] = from[2 * x + 1];
+            }
+        }
+    }
+    return done;
+}
+
+}
+
+
 struct LiveH264::Data{
     std::string name;
     std::unique_ptr<AVCodecContext, CodecDeleter> codec;
     std::unique_ptr<AVFrame, FrameDeleter> frame;
     std::unique_ptr<AVPacket, PacketDeleter> packet;
     SwsContext* sws = nullptr;
+    DirectStream::Nv12Shrinker shrinker;
+    std::vector<uint8_t> colors;
     QByteArray parameter_sets;  //  SPS and PPS (Annex B), from extradata
     int64_t pts = 0;
 
@@ -303,6 +403,19 @@ bool LiveH264::open(int width, int height, int fps, int kbps, QString& error, co
 bool LiveH264::encode(const QImage& image, bool key, QByteArray& out, bool& is_key, QString& error){
     out.clear();
     is_key = false;
+    if (is_open() && !frame_from_image(m->frame.get(), m->sws, image, error)){
+        return false;
+    }
+    return encode_taken(key, out, is_key, error);
+}
+
+bool LiveH264::take(const QVideoFrame& picture){
+    return is_open() && frame_from_card(m->frame.get(), m->shrinker, m->colors, picture);
+}
+
+bool LiveH264::encode_taken(bool key, QByteArray& out, bool& is_key, QString& error){
+    out.clear();
+    is_key = false;
     if (!is_open()){
         error = "the encoder is not open.";
         return false;
@@ -310,35 +423,6 @@ bool LiveH264::encode(const QImage& image, bool key, QByteArray& out, bool& is_k
     const FFmpegLibrary& ff = ffmpeg_library();
     AVCodecContext* context = m->codec.get();
     AVFrame* frame = m->frame.get();
-
-    QImage source = image;
-    if (source.format() != QImage::Format_RGB32 && source.format() != QImage::Format_ARGB32){
-        source = source.convertToFormat(QImage::Format_RGB32);
-    }
-    if (source.isNull() || source.width() < 2 || source.height() < 2){
-        error = "no picture.";
-        return false;
-    }
-    //  Scaled and made YUV in one step.
-    m->sws = ff.sws_getCachedContext(
-        m->sws,
-        source.width(), source.height(), AV_PIX_FMT_BGRA,
-        context->width, context->height, (AVPixelFormat)frame->format,
-        SWS_BILINEAR, nullptr, nullptr, nullptr
-    );
-    if (m->sws == nullptr){
-        error = "the picture could not be converted.";
-        return false;
-    }
-    const int* bt709 = ff.sws_getCoefficients(SWS_CS_ITU709);
-    ff.sws_setColorspaceDetails(m->sws, bt709, 1, bt709, 0, 0, 1 << 16, 1 << 16);
-    if (ff.av_frame_make_writable(frame) < 0){
-        error = "out of memory.";
-        return false;
-    }
-    const uint8_t* planes[1] = {source.constBits()};
-    const int strides[1] = {(int)source.bytesPerLine()};
-    ff.sws_scale(m->sws, planes, strides, 0, source.height(), frame->data, frame->linesize);
 
     frame->pts = m->pts++;
     if (key){
@@ -423,6 +507,103 @@ int run_live_h264_self_check(QString& log){
         check(avcc_types == std::vector<int>({7, 8}), "a header in MP4 form (avcC) becomes SPS and PPS with start codes");
     }
 
+    //  A picture of the card without RGB in between: the same colors.
+    if (!ffmpeg_library().ok){
+        log += "  SKIPPED the picture of the card: no FFmpeg here.\n";
+    }else{
+        const int w = 1280;
+        const int h = 720;
+        const int bar = 160;
+        const QColor bars[8] = {
+            QColor(255, 255, 255), QColor(230, 220, 20), QColor(20, 200, 210), QColor(30, 180, 40),
+            QColor(200, 40, 190), QColor(210, 30, 30), QColor(30, 50, 220), QColor(12, 12, 12),
+        };
+        QImage image(w, h, QImage::Format_RGB32);
+        QVideoFrameFormat format(QSize(w, h), QVideoFrameFormat::Format_NV12);
+        format.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
+        QVideoFrame card(format);
+        const bool writable = card.map(QVideoFrame::WriteOnly);
+        for (int y = 0; writable && y < h; y++){
+            for (int x = 0; x < w; x++){
+                const QColor color = bars[x / bar].darker(100 + y / 8);
+                image.setPixel(x, y, color.rgb());
+                const double luma = 0.2126 * color.redF() + 0.7152 * color.greenF() + 0.0722 * color.blueF();
+                card.bits(0)[(ptrdiff_t)y * card.bytesPerLine(0) + x] = (uint8_t)qRound(16 + 219 * luma);
+                if (y % 2 == 0 && x % 2 == 0){
+                    uint8_t* uv = card.bits(1) + (ptrdiff_t)(y / 2) * card.bytesPerLine(1) + x;
+                    uv[0] = (uint8_t)qRound(128 + 224 * (color.blueF() - luma) / 1.8556);
+                    uv[1] = (uint8_t)qRound(128 + 224 * (color.redF() - luma) / 1.5748);
+                }
+            }
+        }
+        if (writable){
+            card.unmap();
+        }
+        for (const AVPixelFormat kind : {AV_PIX_FMT_NV12, AV_PIX_FMT_YUV420P}){
+            const FFmpegLibrary& ff = ffmpeg_library();
+            std::unique_ptr<AVFrame, FrameDeleter> frames[2];
+            bool ready = writable;
+            for (std::unique_ptr<AVFrame, FrameDeleter>& frame : frames){
+                frame.reset(ff.av_frame_alloc());
+                ready = ready && frame;
+                if (ready){
+                    frame->format = kind;
+                    frame->width = 854;
+                    frame->height = 480;
+                    ready = ff.av_frame_get_buffer(frame.get(), 0) >= 0;
+                }
+            }
+            const QString what = kind == AV_PIX_FMT_NV12 ? "NV12" : "YUV420P";
+            SwsContext* sws = nullptr;
+            QString error;
+            if (!ready || !frame_from_image(frames[0].get(), sws, image, error)){
+                check(false, "a picture for the encoder can be made (" + what + ") " + error);
+                continue;
+            }
+            ff.sws_freeContext(sws);
+            DirectStream::Nv12Shrinker shrinker;
+            std::vector<uint8_t> colors;
+            if (!frame_from_card(frames[1].get(), shrinker, colors, card)){
+                log += "  SKIPPED the picture of the card (" + what + "): no AVX2 here, it goes through RGB.\n";
+                continue;
+            }
+            int most = 0;
+            for (int plane = 0; plane < (kind == AV_PIX_FMT_NV12 ? 2 : 3); plane++){
+                const int across = plane == 0 ? 1 : 2;              //  pixels of the brightness for each
+                const int each = plane != 0 && kind == AV_PIX_FMT_NV12 ? 2 : 1;
+                for (int y = 0; y < 480 / across; y++){
+                    for (int x = 0; x < 854 / across; x++){
+                        //  (Beside an edge the two ways mix the colors a little differently.)
+                        const int in_bar = x * across * w / 854 % bar;
+                        if (in_bar < 8 || in_bar >= bar - 8){
+                            continue;
+                        }
+                        for (int c = 0; c < each; c++){
+                            const int a = frames[0]->data[plane][(ptrdiff_t)y * frames[0]->linesize[plane] + x * each + c];
+                            const int b = frames[1]->data[plane][(ptrdiff_t)y * frames[1]->linesize[plane] + x * each + c];
+                            most = std::max(most, std::abs(a - b));
+                        }
+                    }
+                }
+            }
+            check(most <= 4, QString("a picture of the card goes to the encoder (%1) with the same colors as through RGB (at most %2 of 255 beside it)")
+                .arg(what).arg(most));
+
+            //  Other colors than the stream's: through RGB.
+            QVideoFrameFormat other(QSize(w, h), QVideoFrameFormat::Format_NV12);
+            other.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
+            QVideoFrameFormat full = format;
+            full.setColorRange(QVideoFrameFormat::ColorRange_Full);
+            check(
+                !frame_from_card(frames[1].get(), shrinker, colors, QVideoFrame(other)) &&
+                !frame_from_card(frames[1].get(), shrinker, colors, QVideoFrame(full)) &&
+                !frame_from_card(frames[1].get(), shrinker, colors, QVideoFrame(QVideoFrameFormat(QSize(w, h), QVideoFrameFormat::Format_YUYV))) &&
+                !frame_from_card(frames[1].get(), shrinker, colors, QVideoFrame()),
+                "and one with other colors or another format goes through RGB (" + what + ")"
+            );
+        }
+    }
+
     //  A real encoder of this computer, when it has one. In a thread of its
     //  own, as the program uses it (the pictures of player 2 are made in a
     //  thread). Made in the thread of the window (where COM is Qt's), Windows'
@@ -442,6 +623,19 @@ int run_live_h264_self_check(QString& log){
         }
         log += "  encoder: " + QString::fromStdString(encoder.name()) + "\n";
         QImage image(640, 360, QImage::Format_RGB32);
+        QVideoFrameFormat card_format(QSize(640, 360), QVideoFrameFormat::Format_NV12);
+        card_format.setColorSpace(QVideoFrameFormat::ColorSpace_BT709);
+        QVideoFrame card(card_format);
+        const auto fill_gray = [](QVideoFrame& frame, int brightness){
+            if (!frame.map(QVideoFrame::WriteOnly)){
+                return false;
+            }
+            memset(frame.bits(0), brightness, (size_t)frame.bytesPerLine(0) * (size_t)frame.height());
+            memset(frame.bits(1), 128, (size_t)frame.bytesPerLine(1) * (size_t)(frame.height() / 2));
+            frame.unmap();
+            return true;
+        };
+        int from_card = 0;
         QByteArray first;
         bool first_key = false;
         int pictures = 0;
@@ -451,7 +645,14 @@ int run_live_h264_self_check(QString& log){
             QByteArray out;
             bool key = false;
             const auto start = std::chrono::steady_clock::now();
-            const bool ok = encoder.encode(image, c == 0 || c == 20, out, key, error);
+            //  The second half as the card gives them (a picture without colors).
+            bool ok = false;
+            if (c >= 15 && fill_gray(card, c * 8) && encoder.take(card)){
+                from_card++;
+                ok = encoder.encode_taken(c == 20, out, key, error);
+            }else{
+                ok = encoder.encode(image, c == 0 || c == 20, out, key, error);
+            }
             const int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
             slowest_ms = std::max(slowest_ms, ms);
             if (!ok){
@@ -477,7 +678,7 @@ int run_live_h264_self_check(QString& log){
             reinterpret_cast<const uint8_t*>(first.constData()), (size_t)first.size()
         );
         check(codec.size() == 11, "the browser gets a codec string (" + QString::fromStdString(codec) + ")");
-        log += QString("  slowest picture: %1 ms\n").arg(slowest_ms);
+        log += QString("  slowest picture: %1 ms, %2 of the card without RGB\n").arg(slowest_ms).arg(from_card);
     });
     worker.join();
     return failed;

@@ -19,6 +19,14 @@ QImage shrink_to_width(const QImage& image, int width){
     if (image.isNull() || width <= 0 || image.width() <= width){
         return image;
     }
+    const int height = std::max(1, (int)std::lround((double)image.height() * width / image.width()));
+    return shrink_to(image, QSize(width, height));
+}
+
+QImage shrink_to(const QImage& image, const QSize& size){
+    if (image.isNull() || size.isEmpty() || size == image.size()){
+        return image;
+    }
     QImage source = image;
     switch (source.format()){
     case QImage::Format_ARGB32:
@@ -28,8 +36,7 @@ QImage shrink_to_width(const QImage& image, int width){
     default:
         source = source.convertToFormat(QImage::Format_ARGB32);
     }
-    const int height = std::max(1, (int)std::lround((double)source.height() * width / source.width()));
-    QImage out(width, height, source.format());
+    QImage out(size, source.format());
     if (out.isNull()){
         return image;
     }
@@ -38,7 +45,7 @@ QImage shrink_to_width(const QImage& image, int width){
         cv::Mat half;
         //  Halved while it is twice as wide or more: an average of 2x2, the
         //  fast case of the area average.
-        while (work.cols >= 2 * width && work.rows >= 4){
+        while (work.cols >= 2 * size.width() && work.rows >= 4){
             cv::Mat next;
             cv::resize(work, next, cv::Size(work.cols / 2, work.rows / 2), 0, 0, cv::INTER_AREA);
             half = next;
@@ -48,10 +55,10 @@ QImage shrink_to_width(const QImage& image, int width){
         cv::resize(work, target, target.size(), 0, 0, cv::INTER_LINEAR);
         if (target.data != out.bits()){
             //  (OpenCV made a buffer of its own: not expected for the same size and type.)
-            return image.scaledToWidth(width, Qt::SmoothTransformation);
+            return image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
         }
     }catch (...){
-        return image.scaledToWidth(width, Qt::SmoothTransformation);
+        return image.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
     return out;
 }
@@ -86,6 +93,8 @@ int image_shrink_tests(QStringList& report){
         }
     }
     check(shrink_to_width(image, 1920).cacheKey() == image.cacheKey(), "as wide as it is: the same picture");
+    const QImage exact = shrink_to(image, QSize(540, 300));
+    check(exact.size() == QSize(540, 300) && qRed(exact.pixel(10, 290)) == 220 && qBlue(exact.pixel(530, 10)) == 220, "or in both sizes that are asked");
     return failures;
 }
 

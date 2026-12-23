@@ -743,6 +743,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `.../RngManipulation/PokemonFRLG_StaticRng.h`, `PokemonFRLG_GiftRng.h` (Find the target myself, 7 December 2026)
 - M `.../RngManipulation/PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_WildRng.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_EggRng.cpp`
 
+## More room around a line of text for the text reader (23 December 2026)
+
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp` (`crop_to_text_region_with_padding()`)
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp` (one test left out)
+
 ## A program without a video input takes the card of the setup page (after build 118)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSourceOption.h`, `UI/VideoSourceSelectorWidget.cpp`
@@ -759,6 +764,25 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 
+## A window on this computer as the video input (23 December 2026)
+
+- M `.github/workflows/aiplaysall-windows.yml` (the step "Window test")
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
+## The AutoStory of Legends: Z-A (experimental, 23 December 2026)
+
+Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #644 there](https://github.com/dayfine/Arduino-Source/pull/644)); see [CREDITS.md](CREDITS.md).
+
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/`, `Programs/PokemonLZA_BallThrow.*`, `Programs/PokemonLZA_LockOnSweep.*`, `Inference/Battles/PokemonLZA_BattleHudDetectors.*`, `Inference/Map/PokemonLZA_MapPinReader.*`, `PokemonLZA_MapPoint.h`, `PokemonLZA_MinimapMatch*` and 24 files in `Inference/` (the readers of the story's screens and their tests)
+- A `SerialPrograms/Source/Pokemon/AutoStory/` (`Data/`, `Engine/`, `Options/`, `Testing/`, `Types/`, `Pokemon_StoryFailure.h`, `Pokemon_StoryLog*`, `Pokemon_AutoStory_Tests.h`)
+- A `SerialPrograms/Source/CommonTools/ScreenEvents/`, `CommonTools/ScreenMachine/`, `Common/Cpp/Json/JsonTools_Tests.*`, `NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.*`, `NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.*`, `SerialPrograms/cmake/EmbedTextFiles.cmake`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_DialogDetector.cpp`, `PokemonLZA_DialogDetector.h`, `Programs/PokemonLZA_GameEntry.h`, `Programs/Farming/PokemonLZA_InPlaceCatcher.cpp` (the sweep of the camera is in `LockOnSweep` now)
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default), `Programs/PokemonLZA_FastTravelNavigation.cpp` (a list shorter than a page), `Common/Cpp/Filesystem/Filesystem.cpp` (`list_directory()`)
+- M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
@@ -773,6 +797,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
 
+## Two small fixes from open pull requests of Pokémon Automation (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
+
 ## mGBA built into the program (8 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (links libmgba), A `SerialPrograms/cmake/Mgba.cmake`
@@ -780,17 +809,37 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## Game Boy and Game Boy Color games in the built-in mGBA (23 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (a comment)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
+
+## The tables of the Safari Zone on Linux (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp`, `PokemonFRLG_SafariOptimalAction.h` (`safari_table_file()`)
 
 ## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
 
+## A virtual controller on this computer, instead of a board (23 December 2026)
+
+- M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Harmless log lines as Info instead of warnings (12 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`
+
+## Waiting for a listener without using the processor (23 December 2026)
+
+- M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
 
 ## Stream without OBS on Linux: VAAPI and OpenH264 (14 December 2026)
 
@@ -800,6 +849,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/CMakeLists.txt` (links libdatachannel), A `SerialPrograms/cmake/DataChannel.cmake`
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h`
+
+## Messages on a phone, and at any other address (23 December 2026)
+
+- M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
 ## Signed updates (15 December 2026)
 

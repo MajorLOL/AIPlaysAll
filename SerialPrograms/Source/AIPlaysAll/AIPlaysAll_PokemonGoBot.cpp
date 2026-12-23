@@ -47,6 +47,24 @@ std::vector<Detection> PhoneDetector::map(const cv::Mat& img, const cv::Rect& bo
     return m_phone.map_objects(img(inside), threshold, top);
 }
 
+std::vector<std::vector<Detection>> PhoneDetector::maps(const cv::Mat& img, const std::vector<cv::Rect>& boxes, double threshold, int top){
+    std::vector<cv::Mat> parts;
+    std::vector<size_t> which;                  //  (a box outside the picture shows nothing)
+    for (size_t c = 0; c < boxes.size(); c++){
+        const cv::Rect inside = boxes[c] & cv::Rect(0, 0, img.cols, img.rows);
+        if (inside.width > 0 && inside.height > 0){
+            parts.push_back(img(inside));
+            which.push_back(c);
+        }
+    }
+    std::vector<std::vector<Detection>> found = m_phone.map_looks(parts, threshold, top);
+    std::vector<std::vector<Detection>> out(boxes.size());
+    for (size_t c = 0; c < which.size(); c++){
+        out[which[c]] = std::move(found[c]);
+    }
+    return out;
+}
+
 
 Switches playable(const Switches& asked, bool heat){
     Switches out = asked;
@@ -107,16 +125,57 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
             }
         }
     }
+    PartCounts::tells_its_parts();
+    m_phone.set_on_line([this](const QString& line){ on_line(line); });
 }
 
 PhoneBot::~PhoneBot(){
     m_phone.watch_size(false);
-    std::lock_guard<std::mutex> lock(m_running_lock);
-    for (auto& one : m_running){
-        if (one.second->thread.joinable()){
-            one.second->thread.join();
+    {
+        std::lock_guard<std::mutex> lock(m_running_lock);
+        for (auto& one : m_running){
+            if (one.second->thread.joinable()){
+                one.second->thread.join();
+            }
         }
     }
+    m_phone.set_on_line(std::function<void(const QString&)>());
+}
+
+
+//  ---- how the parts go (AIPlaysAll_PokemonGoParts.h)
+
+namespace{
+//  The lines of the log that are kept for the reason of a go: more than the longest go writes (a round of the gifts).
+const qsizetype LINES_KEPT = 1000;
+}
+
+void PhoneBot::on_line(const QString& text){
+    std::optional<Parts::LineWatch::Note> note;
+    {
+        std::lock_guard<std::mutex> lock(m_lines_lock);
+        m_lines << text;
+        m_lines_count++;
+        if (m_lines.size() > 2 * LINES_KEPT){
+            m_lines.remove(0, m_lines.size() - LINES_KEPT);
+        }
+        note = m_line_watch.line(text, monotonic());
+        m_ran_away = m_ran_away || text == "too many misses - running away";
+    }
+    if (note.has_value()){
+        PartCounts::note(part_name(note->part, note->kind), note->result.outcome, note->result.why, (int64_t)(note->seconds * 1000), note->kind);
+    }
+}
+
+uint64_t PhoneBot::lines_told(){
+    std::lock_guard<std::mutex> lock(m_lines_lock);
+    return m_lines_count;
+}
+
+QStringList PhoneBot::lines_since(uint64_t count){
+    std::lock_guard<std::mutex> lock(m_lines_lock);
+    const uint64_t first = m_lines_count - (uint64_t)m_lines.size();        //  (how many were let go of)
+    return count <= first ? m_lines : m_lines.mid((qsizetype)(count - first));
 }
 
 cv::Mat PhoneBot::quick_screenshot(){
@@ -163,10 +222,24 @@ bool PhoneBot::wanted(const QString& key){
 QString PhoneBot::count(const QString& key){
     if (key == "stops"){
         m_stops++;
-    }else if (key == "caught"){
-        m_caught++;
-    }else if (key == "fled"){
-        m_fled++;
+    }else if (key == "caught" || key == "fled"){
+        const bool caught = key == "caught";
+        (caught ? m_caught : m_fled)++;
+        bool ran_away = false;
+        {
+            std::lock_guard<std::mutex> lock(m_lines_lock);
+            std::swap(ran_away, m_ran_away);
+        }
+        //  (A catch is counted in the middle of the look at the catch screen: that time is its own too.)
+        const double now = monotonic();
+        const double took = m_encounter_s + (m_encounter_from.has_value() ? now - *m_encounter_from : 0);
+        PartCounts::note(Parts::CATCH, caught ? PartCounts::Outcome::WORKED : PartCounts::Outcome::FAILED,
+            caught ? "" : ran_away ? "not caught with all its balls: the bot ran away" : "it fled, or was gone after the last ball",
+            (int64_t)(took * 1000), PartCounts::Kind::LUCK);
+        m_encounter_s = 0;
+        if (m_encounter_from.has_value()){
+            m_encounter_from = now;
+        }
     }
     if (m_on_count){
         m_on_count(key);
@@ -175,24 +248,33 @@ QString PhoneBot::count(const QString& key){
 }
 
 void PhoneBot::gifts_round(){
-    Gifts::gifts_round(*this);
+    counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{
+        Gifts::gifts_round(*this);
+        return true;
+    }, [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
 }
 bool PhoneBot::quests_due(const cv::Mat& img){
     return Quests::quests_due(*this, m_quests, img);
 }
 QString PhoneBot::claim_quests(){
-    return Quests::claim_quests(*this, m_quests);
+    return counted(Parts::QUESTS, PartCounts::Kind::NORMAL, [&]{ return Quests::claim_quests(*this, m_quests); }, Parts::menu_result);
 }
 bool PhoneBot::eggs_due(){
     return Quests::eggs_due(*this, m_eggs);
 }
 QString PhoneBot::incubate_eggs(){
-    return Quests::incubate_eggs(*this, m_eggs);
+    return counted(Parts::EGGS, PartCounts::Kind::NORMAL, [&]{ return Quests::incubate_eggs(*this, m_eggs); }, Parts::menu_result);
+}
+QString PhoneBot::rocket_battle(){
+    m_rocket_fights = 0;
+    return counted(Parts::ROCKET, PartCounts::Kind::NORMAL, [&]{ return Rocket::rocket_battle(*this); },
+        [&](const QString& result, const QStringList& lines){ return Parts::rocket_result(result, m_rocket_fights > 0, lines); });
 }
 QString PhoneBot::screen_state(const cv::Mat& small){
     return Loop::fight_state(*this, small);
 }
 void PhoneBot::rocket_fight(){
+    m_rocket_fights++;
     RocketFight::rocket_fight(*this);
 }
 void PhoneBot::check_menu_full(){
@@ -202,7 +284,7 @@ void PhoneBot::check_all_full(){
     Bag::check_all_full(*this, m_map);
 }
 int PhoneBot::clean_bag(){
-    return Bag::clean_bag(*this, m_bag);
+    return counted(Parts::BAG, PartCounts::Kind::NORMAL, [&]{ return Bag::clean_bag(*this, m_bag); }, Parts::bag_result);
 }
 void PhoneBot::bag_to_map(){
     Bag::bag_to_map(*this);
@@ -425,6 +507,8 @@ void PhoneBot::reset_for_game(){
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_map.misses.clear();
+    m_map.spin_fails = 0;
+    m_map.stops_rest_until = 0.0;
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
     m_daily.done = false;
@@ -446,7 +530,13 @@ void PhoneBot::close_game_completely(){
 }
 
 std::vector<std::pair<QString, int>> PhoneBot::shiny_check(){
-    const Teams::StorageLook res = Teams::storage_look(*this, QString::fromUtf8(Nav::SHINY_SEARCH));
+    const Teams::StorageLook res = counted(Parts::SHINIES, PartCounts::Kind::NORMAL,
+        [&]{ return Teams::storage_look(*this, QString::fromUtf8(Nav::SHINY_SEARCH)); },
+        [](const Teams::StorageLook& look, const QStringList&){
+            return look.ok && !look.shot.empty() ? Parts::Result{PartCounts::Outcome::WORKED, ""}
+                : Parts::Result{PartCounts::Outcome::FAILED, look.why.isEmpty() ? "the storage was not searched" : look.why.toStdString()};
+        }
+    );
     if (!res.ok || res.shot.empty()){
         log("shinies: the storage was not searched (" + (res.why.isEmpty() ? QString("unknown") : res.why) + ")");
         return {};
@@ -491,6 +581,9 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
     //  Every app of the run fights its own battles (MajorLOL, 22 December 2026); 'battle_app' says which one goes first.
     Start::Settings settings = battle_settings();
     settings.app = package;
+    const Start::Runner battles = [this](Flow::Host& host, const std::vector<Battle::Mon>& team, int count){
+        return counted(Parts::BATTLES, PartCounts::Kind::NORMAL, [&]{ return Flow::battle_run(host, team, count); }, Parts::battles_result);
+    };
     return Start::auto_battle(m_phone, package, settings, m_phone.battles_done_today(), [&]{
         const std::vector<Battle::Mon> team = battle_team();
         m_team_names.clear();
@@ -498,7 +591,7 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
             m_team_names << mon.name;
         }
         return team;
-    }, Start::Runner(), [this]{ Map::bag_before_battles(*this, m_map); });
+    }, battles, [this]{ Map::bag_before_battles(*this, m_map); });
 }
 
 std::vector<Battle::Mon> PhoneBot::battle_team(){
@@ -531,7 +624,9 @@ bool PhoneBot::teams_due(const QString&){
 }
 
 void PhoneBot::teams_refresh(const QString&, const Daily::Ask& stop){
-    Teams::teams_refresh(*this, [&]{ return stop && stop(); });
+    counted(Parts::TEAMS, PartCounts::Kind::NORMAL, [&]{ return Teams::teams_refresh(*this, [&]{ return stop && stop(); }); },
+        [&](bool done, const QStringList& lines){ return Parts::teams_result(done, stop && stop(), lines); }
+    );
 }
 
 bool PhoneBot::parties_due(const QString&){
@@ -542,7 +637,12 @@ bool PhoneBot::parties_due(const QString&){
 }
 
 void PhoneBot::make_parties(const QString&, const Daily::Beat& beat, const Daily::Ask& stop){
-    Teams::make_battle_parties(*this, load_teams(), [&]{ if (beat){ beat(); } }, [&]{ return stop && stop(); });
+    counted(Parts::PARTY, PartCounts::Kind::NORMAL,
+        [&]{ return Teams::make_battle_parties(*this, load_teams(), [&]{ if (beat){ beat(); } }, [&]{ return stop && stop(); }); },
+        [&](int made, const QStringList& lines){
+            return Parts::party_result(made, (int)Teams::party_wanted(load_teams(), table()).size(), stop && stop(), lines);
+        }
+    );
 }
 
 
@@ -660,6 +760,7 @@ QStringList PhoneBot::event_notes(double now){
 
 
 double PhoneBot::throw_ball(std::optional<bool>& hit){
+    m_memory.ball = m_map.enc.throws + 1;
     const double t = Throw::throw_ball(*this, m_memory);
     hit = m_memory.hit;
     return t;
@@ -1034,11 +1135,28 @@ double PhoneBot::do_map(const cv::Mat& img){
     return Map::do_map(*this, m_map, m_eyes, img);
 }
 double PhoneBot::do_pokestop(const cv::Mat& img){
-    return Map::do_pokestop(*this, m_map, img);
+    const int before = m_stops;
+    return counted(Parts::SPIN, PartCounts::Kind::LUCK, [&]{ return Map::do_pokestop(*this, m_map, img); },
+        [&](double, const QStringList& lines){ return Parts::spin_result(m_stops > before, lines); });
 }
 double PhoneBot::do_encounter(const cv::Mat& img){
     if (m_map.catching && wanted("catch")){
-        return Catch::do_encounter(*this, m_map, img);
+        if (m_map.enc.start == 0){                      //  (another Pokémon: what was left of the last one is not its time)
+            m_encounter_s = 0;
+        }
+        m_encounter_from = monotonic();
+        const auto look_ended = [&]{
+            m_encounter_s += monotonic() - *m_encounter_from;
+            m_encounter_from.reset();
+        };
+        try{
+            const double wait = Catch::do_encounter(*this, m_map, img);
+            look_ended();
+            return wait;
+        }catch (...){
+            look_ended();
+            throw;
+        }
     }
     //  Not catching (only spinning, or the storage is full): the catch screen opened anyway (a Pokémon came up by itself, or was tapped
     //  by the person).

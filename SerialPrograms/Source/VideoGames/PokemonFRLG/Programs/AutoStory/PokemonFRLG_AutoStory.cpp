@@ -52,6 +52,7 @@
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchChannel.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "PokemonFRLG_AutoStoryParts.h"
 #include "NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h"
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
@@ -848,6 +849,14 @@ std::vector<std::string> write_boxes_file(
     return lines;
 }
 
+//  The list of the PC's boxes that an earlier run left. False without one,
+//  and for one that may have a box twice or miss one.
+bool read_boxes_file(AutoStoryBoxes::BoxCensus& census){
+    std::string text;
+    return read_text_file(SETTINGS_PATH() + BOXES_FILE, text) &&
+        AutoStoryBoxes::census_from_text(text, census) && census.closed;
+}
+
 //  Is there a list of the PC's boxes? The one read in this run, else the
 //  file an earlier run left. (What a list says of a cell is read again on
 //  the screen before anything is pressed there.)
@@ -855,22 +864,152 @@ bool boxes_list_known(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, con
     if (rt.boxes_known){
         return true;
     }
-    const std::string file = SETTINGS_PATH() + BOXES_FILE;
-    std::string text;
     AutoStoryBoxes::BoxCensus census;
-    if (!read_text_file(file, text) || !AutoStoryBoxes::census_from_text(text, census) || !census.closed){
+    if (!read_boxes_file(census)){
         return false;
     }
     rt.boxes = census;
     rt.boxes_at_save = census;
     rt.boxes_known = true;
     env.log(
-        label + ": the list of the PC's boxes is the one an earlier run left (" + file + ": " +
+        label + ": the list of the PC's boxes is the one an earlier run left (" + SETTINGS_PATH() + BOXES_FILE + ": " +
         std::to_string(census.pokemon.size()) + " Pokemon in " + std::to_string(census.boxes_used()) +
         " boxes). What it says of a cell is read again on the screen before anything is pressed there.",
         COLOR_BLUE
     );
     return true;
+}
+
+//  What the PC's boxes have for the POKeDEX table, with the species caught as
+//  the game counts them: at the load of the save, and new since. "table" gets
+//  how many the table has of each species.
+AutoStoryBoxes::BoxesForTable boxes_for_story_table(
+    const StoryRuntime& rt, const AutoStoryBoxes::BoxCensus& census, std::map<std::string, int>& table
+){
+    table.clear();
+    for (const auto& item : rt.collection->snapshot()){
+        table[item.first] = item.second.caught;
+    }
+    return AutoStoryBoxes::boxes_for_table(
+        census, table,
+        rt.dex_count_at_load < 0 ? -1 : rt.dex_count_at_load + (int)rt.dex_new_since_load.size()
+    );
+}
+
+//  The PC's boxes were read just now: a legendary Pokemon that got away and
+//  stands in the POKeDEX table as caught (AutoStoryBoxes::
+//  legendaries_in_no_box()) leaves it, and the story goes back for it.
+void lost_legendaries_off_table(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& label
+){
+    if (rt.collection == nullptr){
+        return;
+    }
+    std::map<std::string, int> table;
+    const size_t too_many = (size_t)boxes_for_story_table(rt, rt.boxes, table).too_many();
+    if (too_many == 0){
+        return;
+    }
+    std::set<std::string> lost = AutoStoryBoxes::legendaries_in_no_box(rt.boxes, table);
+    if (lost.empty()){
+        return;
+    }
+    //  Not those with the player.
+    const int party = story_party_count(rt);
+    for (int slot = 1; slot <= party; slot++){
+        std::string species;
+        if (story_read_slot(rt, slot, &species) < 0 || species.empty()){
+            return;
+        }
+        lost.erase(species);
+    }
+    if (lost.empty()){
+        return;
+    }
+    std::string names;
+    for (const std::string& slug : lost){
+        names += (names.empty() ? "" : ", ") + slug;
+    }
+    const std::string found =
+        label + ": the POKeDEX table has " + names + ", but in no box and not with the player, and the game counts " +
+        std::to_string(too_many) + " species less than the table and the boxes. ";
+    if (lost.size() > too_many){
+        env.log(found + "Not all of them got away, and which one did is not known: the table stays as it is.", COLOR_ORANGE);
+        return;
+    }
+    std::map<std::string, StoryCollectionCount> counts = rt.collection->snapshot();
+    for (const std::string& slug : lost){
+        counts.erase(slug);
+        rt.caught.erase(slug);
+    }
+    rt.collection->restore(counts);
+    env.log(found + "It got away: out of the table, and the story goes back for it.", COLOR_ORANGE);
+}
+
+//  The POKeDEX table learns from the PC's boxes what it does not know of
+//  (AutoStoryBoxes::boxes_for_table()), as it does from the ball mark in a
+//  battle: the game has it, so it is looked for no more. True when something
+//  was new to the table. fresh: the boxes were read just now, not taken from
+//  a list made before.
+bool table_from_boxes(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const std::string& label,
+    const AutoStoryBoxes::BoxCensus& census, bool fresh
+){
+    if (rt.collection == nullptr || !census.closed){
+        return false;
+    }
+    std::map<std::string, int> table;
+    const AutoStoryBoxes::BoxesForTable found = boxes_for_story_table(rt, census, table);
+    if (found.more.empty()){
+        return false;
+    }
+    std::string names;
+    size_t named = 0;
+    for (const auto& item : found.more){
+        if (named == 20){
+            names += " and " + std::to_string(found.more.size() - named) + " more";
+            break;
+        }
+        names += (named == 0 ? "" : ", ") + item.first +
+            (item.second > 1 ? " (" + std::to_string(item.second) + ")" : std::string());
+        named++;
+    }
+    if (!found.fits()){
+        env.log(
+            label + ": the PC's boxes have what the POKeDEX table does not: " + names + ". " +
+            (found.counted
+                ? "But with the " + std::to_string(found.species) + " that are new to it the table would have " +
+                    std::to_string(found.too_many()) + " species more than the game counts: a name was misread, the "
+                    "list is not of this save, or the table has one that got away"
+                : std::string("The game's own number of species was not read, to check it with")) +
+            ". The table stays as it is.",
+            fresh ? COLOR_ORANGE : Color()
+        );
+        return false;
+    }
+    for (const auto& item : found.more){
+        rt.caught.insert(item.first);
+        rt.collection->at_least(item.first, item.second);
+    }
+    const int left = found.missing - found.species;
+    env.log(
+        label + ": the PC's boxes have what the POKeDEX table did not know of: " + names + ". The table has it now" +
+        (left > 0 ? ", and the game still counts " + std::to_string(left) + " species more than the table" : std::string()) +
+        ".",
+        COLOR_BLUE
+    );
+    return true;
+}
+
+//  The same right after the game loaded its last save, with the list of the
+//  boxes as that save has them: what the table learns belongs to that save.
+void table_from_boxes_at_save(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt, const AutoStoryBoxes::BoxCensus& census
+){
+    if (rt.dex_count_at_load >= 0 && table_from_boxes(env, rt, "The last save", census, false)){
+        rt.collection_at_save = rt.collection->snapshot();
+        rt.caught_at_save = rt.caught;
+    }
 }
 
 const char* const RAISE_FILE = "PokemonFRLG-AutoStory-Raise.txt";
@@ -989,6 +1128,10 @@ void read_boxes_step(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, cons
         error = std::current_exception();
         closed = rt.boxes.closed;
     }
+    if (closed && !error){
+        lost_legendaries_off_table(env, rt, label);
+    }
+    table_from_boxes(env, rt, label, rt.boxes, true);
     //  What there is to evolve, and the list as a file.
     write_boxes_file(env, rt, label, true);
     if (!closed){
@@ -1037,6 +1180,16 @@ void AutoStory::run_segment(
     //  No trip to a place of the collection is under way yet: a trip starts
     //  at its check (a retry after a reset comes by that check again).
     rt.trip_place.clear();
+    //  For "What failed" (AIPlaysAll_PartCounts.h): a trip that ended well,
+    //  unless what it was for was skipped on the way (no parents for the Day
+    //  Care, nothing out of the box), or only its way back was left.
+    bool trip_skipped = false;
+    const auto note_trip = [&]{
+        if (!rt.round_given_up){
+            using AIPlaysAll::PartCounts::Outcome;
+            AIPlaysAll::PartCounts::note(story_part_place(rt.trip_place), trip_skipped ? Outcome::NOTHING : Outcome::WORKED);
+        }
+    };
 
     //  A round of the Elite Four for experience: the Pokemon that rides along
     //  (the EXP. SHARE on it) is not valued, and the League's battles must
@@ -1164,6 +1317,7 @@ void AutoStory::run_segment(
         //  the place's failures in a row are over.
         if (!rt.trip_place.empty() && i > rt.trip_last){
             rt.places.went_well(rt.trip_place);
+            note_trip();
             rt.trip_place.clear();
         }
 
@@ -1424,6 +1578,7 @@ void AutoStory::run_segment(
                 //  battle: the team fainting ends the step from inside it.)
                 const bool can_wait = step.p2 > 0 && (step.p2 & 4) != 0;
                 rt.legendary_can_wait = can_wait ? label : std::string();
+                rt.legendary_try = label;
                 StoryBattleResult result = story_battle(rt, StoryBattleKind::CATCH, label);
                 if (result != StoryBattleResult::CAUGHT){
                     rt.legendary_missed = true;
@@ -1478,6 +1633,10 @@ void AutoStory::run_segment(
                     env.log(label + " was left for later: no longer.", COLOR_BLUE);
                 }
                 env.log(label + " caught!", COLOR_BLUE);
+                AIPlaysAll::PartCounts::note(
+                    story_part_catch(label), AIPlaysAll::PartCounts::Outcome::WORKED, std::string(), 0,
+                    AIPlaysAll::PartCounts::Kind::LUCK
+                );
                 //  A highlight on Twitch: a clip of the catch with its title
                 //  (AIPlaysAll_TwitchChannel.h). The throws and the shakes
                 //  take a while: 45 seconds.
@@ -2016,6 +2175,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (!story_box_out(rt, label, step.text, story_trade_after(script, segment, i))){
                 if (rt.out_made_before){
                     rt.out_made_before = false;
@@ -2028,6 +2188,7 @@ void AutoStory::run_segment(
                     env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 }
                 i += skip;
+                trip_skipped = true;
             }
             break;
         }
@@ -2103,6 +2264,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (step.p1 > 0 && rt.boxes.count(baby) >= (int)step.p1){
                 //  (Build 64) A TYROGUE that is in a box is trained first (by the
                 //  segments after this one): no second one is bred for it.
@@ -2113,9 +2275,11 @@ void AutoStory::run_segment(
                     COLOR_BLUE
                 );
                 i += skip;
+                trip_skipped = true;
             }else if (!story_daycare_out(rt, label, baby, hatch_steps)){
                 env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 i += skip;
+                trip_skipped = true;
             }
             //  The file of the boxes waits for the end of the trip: nothing is
             //  saved before that, so after a stop on the way the game still has
@@ -2249,6 +2413,7 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += skip;
+                trip_skipped = true;
             }else{
                 const LevelMode mode = step.p1 == 2 ? LevelMode::EXP :
                     step.p1 == 1 ? LevelMode::FRIENDSHIP : LevelMode::LEVEL;
@@ -2261,6 +2426,7 @@ void AutoStory::run_segment(
                 })){
                     env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                     i += skip;
+                    trip_skipped = true;
                 }else if (mode == LevelMode::EXP){
                     //  The EXP. SHARE on the one that rides along: a holder
                     //  that is not sent out gets half of what each battle
@@ -2618,6 +2784,7 @@ void AutoStory::run_segment(
     //  (A trip that ends with the segment.)
     if (!rt.trip_place.empty()){
         rt.places.went_well(rt.trip_place);
+        note_trip();
         rt.trip_place.clear();
     }
 }
@@ -2626,6 +2793,7 @@ void AutoStory::run_segment(
 
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
+    AIPlaysAll::PartCounts::tells_its_parts();
     DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_CURRENT);
 
     //  Which build runs (the number of the Windows build, see Globals.cpp).
@@ -3150,6 +3318,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     bool saved_since_start = false;
     rt.on_saved = [&](const std::string& segment_id, size_t step){
         saved_since_start = true;
+        rt.part_from = current_time();
         last_save_where = segment_id + ", step " + std::to_string(step);
         {
             //  For the overlay on the stream: the part by its title.
@@ -3547,6 +3716,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             string_to_file(trip_file, "\n");
             string_to_file(round_file, "\n");
             string_to_file(collection_file, story_collection_to_text(starter_name(starter), {}));
+            string_to_file(SETTINGS_PATH() + BOXES_FILE, "\n");
         }catch (...){
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
         }
@@ -3581,6 +3751,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "save on the cartridge)\" at the top of the options. To go on with this save, choose the segment and step where it "
                 "was saved."
             );
+        }
+        AutoStoryBoxes::BoxCensus census;
+        if (read_boxes_file(census)){
+            table_from_boxes_at_save(env, rt, census);
         }
     }
     if (rt.find_language && !story_find_language_in_start_menu(rt)){
@@ -3645,6 +3819,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (rt.boxes_known){
             //  And what was changed in the boxes since.
             rt.boxes = rt.boxes_at_save;
+            table_from_boxes_at_save(env, rt, rt.boxes);
         }
         rt.out_box = -1;
         rt.out_cell = -1;
@@ -4144,11 +4319,27 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             rt.trip_wins = 0;
             rt.trip_wins_at_save = 0;
         }
+        const WallClock segment_start = current_time();
+        rt.part_from = segment_start;
         try{
             {
                 AutoStoryTimes::Timer timer(segment_times, segment.id, segment.title, segment.chapter);
                 run_segment(env, rt, script, segment, current_step);
                 timer.done();
+            }
+            {
+                //  (Not one that was passed over: everything in it was done.
+                //  Nor the way back of a round that was given up.)
+                using AIPlaysAll::PartCounts::Outcome;
+                const int64_t took = std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - segment_start).count();
+                const bool no_money = current_segment == money_segment && rt.trip_wins < 3;     //  (see below)
+                if (took >= 1000 && !rt.round_given_up){
+                    AIPlaysAll::PartCounts::note(
+                        segment.title, no_money ? Outcome::FAILED : Outcome::WORKED,
+                        no_money ? "the money trip brought " + std::to_string(rt.trip_wins) + " battles won" : std::string(), took
+                    );
+                }
+                rt.round_given_up = false;
             }
             stats.segments++;
             env.update_stats();
@@ -4381,6 +4572,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  rod) was under way: the failure counts for that place, and
             //  after two in a row the place is left out for the run.
             bool place_left_now = false;
+            //  For "What failed" (AIPlaysAll_PartCounts.h): one part, and what
+            //  was done since the last save is lost.
+            AIPlaysAll::PartCounts::note(
+                rt.legendary_missed ? story_part_catch(rt.legendary_try) :
+                    !rt.trip_place.empty() ? story_part_place(rt.trip_place) : std::string(segment.title),
+                AIPlaysAll::PartCounts::Outcome::FAILED, e.message(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - rt.part_from).count(),
+                rt.legendary_missed ? AIPlaysAll::PartCounts::Kind::LUCK : AIPlaysAll::PartCounts::Kind::NORMAL
+            );
             if (!rt.trip_place.empty() && rt.legendary_missed){
                 //  (A legendary Pokemon that was not caught: its tries are
                 //  counted below, not as failures of the place.)
@@ -4668,6 +4868,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                                 env.log("Could not write " + round_file + ".", COLOR_ORANGE);
                             }
                             current_step = give_up;
+                            rt.round_given_up = true;
                             resume_segment = current_segment;
                             resume_step = give_up;
                             failures = 0;
@@ -5051,6 +5252,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  normally". Say what that means, and what is still missing.
     if (current_segment > last){
         const bool route_end = last + 1 >= script.segment_count;
+        std::string at_places;
+        left_on_route(at_places);
         std::string missing;
         size_t missing_count = 0;
         if (rt.collection != nullptr){
@@ -5066,9 +5269,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? "The program is at the end of the route: the last segment (" +
                     std::string(script.segments[script.segment_count - 1].id) + ") is through, and there is nothing after it to run."
                 : "The program is at the segment it was told to end after (" +
-                    std::string(script.segments[last].id) + "): it is through.") +
-            " Segments that were done in an earlier run are skipped by the save they were done from, so a start from"
-            " this save ends here again" + (route_end ? "." : " (choose a later end segment to go on).") +
+                    std::string(script.segments[last].id) + "): it is through.") + " " +
+            (route_end
+                ? story_next_start(
+                    script, resume_segment, resume_step == 0,
+                    [&](const std::string& slug){
+                        return rt.collection == nullptr ? 99 : rt.collection->caught(slug);     //  No table: none open.
+                    },
+                    rt.fossil, at_places,
+                    collect_first < script.segment_count ? script.segments[collect_first].id : script.segments[0].id
+                )
+                : std::string("Segments that were done in an earlier run are skipped by the save they were done from, "
+                    "so a start from this save ends here again (choose a later end segment to go on).")) +
             (missing_count == 0
                 ? std::string(" The POKeDEX table has everything it wants.")
                 : " The POKeDEX table still wants " + std::to_string(missing_count) +
@@ -5092,7 +5304,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ? std::string("None of them at a place of the route")
                 : std::to_string(on_the_route) + " of them at a place of the route: " + names) +
             (to_catch > on_the_route
-                ? "; the other " + std::to_string(to_catch - on_the_route) + " are of species the route has no place for."
+                ? "; the other " + std::to_string(to_catch - on_the_route) +
+                    " are not caught at a place (an egg, an evolution, a gift or a trade)."
                 : ".");
         env.log(table_at_the_end, COLOR_BLUE);
     }

@@ -129,6 +129,10 @@ private:
 };
 
 
+//  How many threads this program has now; -1: not known here. Next to free.
+int64_t usage_thread_count();
+
+
 //  The window of "widget" is on the screen: visible, not minimized, and on
 //  Windows not in a window that is hidden (the main window hides the
 //  installations it does not show). A widget that nobody sees need not be drawn.

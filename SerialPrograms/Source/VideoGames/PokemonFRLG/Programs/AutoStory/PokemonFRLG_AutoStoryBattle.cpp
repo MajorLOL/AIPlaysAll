@@ -55,6 +55,7 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNameMark.h"
+#include "PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_AutoStorySafari.h"
 #include "PokemonFRLG_AutoStoryTextLines.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
@@ -523,7 +524,7 @@ AutoStoryNameMark::Mark read_name_mark(const ImageViewRGB32& frame, std::string&
 }
 
 //  What the text reading makes of the name in the foe's HP box, as it
-//  stands: its letters and digits in upper case. (The reading of
+//  stands: in upper case, without spaces. (The reading of
 //  WildEncounterReader, which keeps the species only.)
 std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     ImageViewRGB32 game = extract_box_reference(frame, GameSettings::instance().GAME_BOX);
@@ -543,7 +544,7 @@ std::string read_name_text(ConsoleHandle& console, const ImageViewRGB32& frame){
     std::string text;
     if (!result.results.empty()){
         for (char c : result.results.begin()->second.original_text){
-            if (std::isalnum((unsigned char)c)){
+            if (!std::isspace((unsigned char)c)){
                 text += (char)std::toupper((unsigned char)c);
             }
         }
@@ -653,58 +654,35 @@ const SpeciesInfo* read_opponent(
         if (seen.empty()){
             seen = "nothing";
         }
-        //  The text reading has a word on it too. In the runs of 14 and 15
-        //  November 2026 (a 720p capture) it had "NIDORANE" for the male
-        //  one, its mark as an E (99 times: all 27 on Route 3, where the
-        //  female one is 1 in 100, and each with the ball mark from the
-        //  moment one that read so was caught), and "NIDORAN" for the
-        //  female one (10 times, the same with the ball mark). An E is
-        //  taken as the male mark where the mark itself was not made out;
-        //  where the two readings say different things, neither counts.
+        //  The text reading only has a say where the mark was not made out
+        //  (which_nidoran()).
         const std::string text = screen ? read_name_text(console, screen) : std::string();
-        const bool text_male = text == "NIDORANE";
-        const bool text_female = text == "NIDORAN";
         const std::string text_seen = "the text reading: \"" + text + "\"";
-        bool told = false;
-        bool male = false;
-        if (mark == Mark::NOT_TOLD){
-            if (text_male){
-                told = true;
-                male = true;
-                console.log(
-                    "Opponent: NIDORAN, the male one (" + text_seen + ", the mark as an E; the mark itself was not "
-                    "made out, seen: " + seen + ").",
-                    COLOR_ORANGE
-                );
-            }else{
-                console.log(
-                    "Opponent: NIDORAN, the male or the female one: the mark at the end of its name was not read "
-                    "(seen: " + seen + "; " + text_seen + ").",
-                    COLOR_ORANGE
-                );
-            }
-        }else{
-            male = mark == Mark::MALE;
-            if (male ? text_female : text_male){
-                console.log(
-                    std::string("Opponent: NIDORAN, the male or the female one: the mark at the end of its name "
-                    "looks like the ") + (male ? "male" : "female") + " one (seen: " + seen + "), but " + text_seen +
-                    ", as for the " + (male ? "female" : "male") + " one.",
-                    COLOR_ORANGE
-                );
-            }else{
-                told = true;
-                console.log(
-                    std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") +
-                    " one (the mark at the end of its name: " + seen + "; " + text_seen + ")."
-                );
-            }
+        const Mark which = AutoStoryNameMark::which_nidoran(mark, text);
+        if (which == Mark::NOT_TOLD){
+            console.log(
+                "Opponent: NIDORAN, the male or the female one: the mark at the end of its name was not read "
+                "(seen: " + seen + "; " + text_seen + ").",
+                COLOR_ORANGE
+            );
+            return find_species(slug);
         }
-        if (told){
-            slug = male ? "nidoran-m" : "nidoran-f";
-            if (mark_told != nullptr){
-                *mark_told = true;
-            }
+        const bool male = which == Mark::MALE;
+        if (mark == Mark::NOT_TOLD){
+            console.log(
+                std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") + " one (" + text_seen +
+                "; the mark itself was not made out, seen: " + seen + ").",
+                COLOR_ORANGE
+            );
+        }else{
+            console.log(
+                std::string("Opponent: NIDORAN, the ") + (male ? "male" : "female") +
+                " one (the mark at the end of its name: " + seen + "; " + text_seen + ")."
+            );
+        }
+        slug = male ? "nidoran-m" : "nidoran-f";
+        if (mark_told != nullptr){
+            *mark_told = true;
         }
         return find_species(slug);
     }
@@ -2467,16 +2445,16 @@ StoryBattleResult run_story_battle(
             );
         }
         if (!shiny_caught && ball_last && legendary && !roamer && !shiny_safari && !lost){
-            //  A legendary Pokemon of the story cannot flee, and nothing
-            //  else ends the battle on its turn: over right after a ball
-            //  is a catch whose text was not read. (LUGIA, 20 December
-            //  2026: four tries ended so, the "Gotcha!" not recognized, the
-            //  nickname question and the POKeDEX page pressed through
-            //  blind, and each catch was thrown away with the save loaded
-            //  again.)
-            console.log("The battle ended right after a ball, without the battle menu again: caught.", COLOR_BLUE);
-            shiny_caught = true;
-            shiny_catching = false;
+            //  Not a catch: that is seen ("Gotcha!", the POKeDEX page, the
+            //  nickname question). It got away, by a NO to "Use next
+            //  POKeMON?" (PokemonFRLG_AutoStoryQuestion.h), or it fainted.
+            //  From 21 to 23 December 2026 this counted as a catch: HO-OH
+            //  stood in the POKeDEX table, and was still on Navel Rock. The
+            //  save in front of it is loaded for another try.
+            console.log(
+                "The battle ended right after a ball, and no catch was seen: it got away, or it fainted.",
+                COLOR_ORANGE
+            );
         }
         if (!shiny_caught){
             return result;
@@ -2491,7 +2469,7 @@ StoryBattleResult run_story_battle(
 
     while (current_time() < deadline){
         BattleMenuWatcher battle_menu(COLOR_RED);
-        BattleLearnDialogWatcher question(COLOR_RED);
+        StoryQuestionWatcher question(COLOR_RED);
         PartyMenuWatcher party_menu(COLOR_RED);
         AdvanceBattleDialogWatcher advance(COLOR_RED);
         //  After a ball: the POKeDEX page of a species caught the first time.
@@ -2626,7 +2604,7 @@ StoryBattleResult run_story_battle(
                 //  game takes no input before it is over. Anything of a
                 //  battle in that time: it goes on.
                 BattleMenuWatcher menu_again(COLOR_RED);
-                BattleLearnDialogWatcher question_again(COLOR_RED);
+                StoryQuestionWatcher question_again(COLOR_RED);
                 PartyMenuWatcher party_again(COLOR_RED);
                 AdvanceBattleDialogWatcher advance_again(COLOR_RED);
                 battle_goes_on = wait_until(
@@ -3475,8 +3453,9 @@ StoryBattleResult run_story_battle(
                 answer(context, true);
                 break;
             case Question::USE_NEXT:
-                memory.lead_faints++;
-                result = StoryBattleResult::LEAD_FAINTED;
+                //  YES: the party menu comes, and counts the faint. (NO
+                //  runs from the battle.)
+                ball_last = false;
                 answer(context, true);
                 break;
             case Question::SWITCH:
@@ -3931,9 +3910,15 @@ StoryBattleResult run_story_battle(
                 //  when the battle menu comes with it, it does not open the
                 //  bag (the cursor is on BAG after a ball). No evolution can
                 //  be stopped by it here, and on the nickname question it is
-                //  the "NO" wanted.
+                //  the "NO" wanted. Not on "Use next POKeMON?", should its
+                //  YES/NO box not have been seen: "NO" runs from the battle.
                 if (balls_thrown > 0 && shiny_catching && !shiny_caught){
-                    pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                    const std::string text = read_text(screen, BATTLE_TEXT_BOX, true);
+                    const bool use_next = story_says(text, "next");
+                    console.log(
+                        "While catching, a text box without the arrow (\"" + text + "\"): " + (use_next ? "A." : "B.")
+                    );
+                    pbf_press_button(context, use_next ? BUTTON_A : BUTTON_B, 160ms, 840ms);
                     context.wait_for_all_requests();
                     break;
                 }
