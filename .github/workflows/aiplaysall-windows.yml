@@ -1765,7 +1765,11 @@ jobs:
           #  after it was updated (Source/AIPlaysAll/AIPlaysAll_Update.h), so it
           #  comes first. When the script cannot read GitHub: GitHub's own
           #  generated notes; without pull requests, the title of the commit.
-          PREV=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | first // empty' || true)
+          #  The last build is the one with the highest number, not the first of
+          #  GitHub's list: that puts v0.3.19.9 before v0.3.19.13, so from the
+          #  eleventh build of a version on, the changes of older builds were
+          #  listed again.
+          PREV=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^v[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$"))] | max_by(ltrimstr("v") | split(".") | map(tonumber)) // empty' || true)
           NEWS=$(python3 .github/scripts/release_notes.py "$REPO" "$PREV" "${{ github.sha }}" | grep -E '^[*-] ' || true)
           if [ -z "$NEWS" ]; then
             ARGS=(-f "tag_name=$TAG" -f "target_commitish=${{ github.sha }}")
