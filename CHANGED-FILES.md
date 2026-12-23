@@ -880,7 +880,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 
 ## Pokémon Automation's Qt-free video frames and fixed video descriptors (21 December 2026)
 
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager.h` (moved from `Backends/` by #2049; this fork's `VideoFrameConverter` makes the pictures)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/SnapshotManager.cpp`, `SnapshotManager.h` (moved from `Backends/` by #2049; this fork's `VideoFrameConverter` makes the pictures; closing it waits for the tasks themselves), `SnapshotManager_Tests.cpp` (a test of that)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`, `VideoFrameConversion.h`, `VideoFrameQt.cpp`, `VideoFrameQt.h`, `CameraWidgetQt6_QQuickWidget.cpp`, `CameraWidgetQt6_QQuickWidget.h`
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceOption.cpp`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`, `Sources/VideoSource_MgbaLink.cpp`, `Sources/VideoSource_MgbaLink.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`

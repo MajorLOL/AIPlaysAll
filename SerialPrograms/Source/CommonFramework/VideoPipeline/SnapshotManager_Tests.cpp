@@ -12,8 +12,11 @@
 #include <thread>
 #include <mutex>
 #include "Common/Cpp/Time.h"
+#include "Common/Cpp/Concurrency/AsyncTask.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
+#include "Common/Cpp/Concurrency/ThreadPool.h"
+#include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "SnapshotManager.h"
 #include "SnapshotManager_Tests.h"
 
@@ -276,6 +279,48 @@ UnitTestResult test_nonblocking(Logger& logger){
     return true;
 }
 
+//  AIPlaysAll: a manager that goes away while its last conversion ends. That
+//  hung once in some hundreds of times, so try it often. It runs on a thread of
+//  its own, so that a hang fails this test and doesn't stop the whole test run.
+constexpr size_t DESTROY_ROUNDS = 5000;
+constexpr std::chrono::seconds DESTROY_TIME{5};
+constexpr std::chrono::seconds DESTROY_LIMIT{60};
+
+UnitTestResult test_destroy(Logger& logger){
+    struct State{
+        Mutex lock;
+        ConditionVariable cv;
+        bool done = false;
+    };
+    std::shared_ptr<State> state = std::make_shared<State>();
+    auto task = std::make_unique<AsyncTask>(
+        GlobalThreadPools::unlimited_normal().dispatch_now_blocking([state, &logger]{
+            const WallClock end = current_time() + DESTROY_TIME;
+            for (size_t c = 0; c < DESTROY_ROUNDS && current_time() < end; c++){
+                VideoFrameCache cache(logger);
+                SnapshotManager manager(logger, cache, &force_full_range);
+                cache.push_frame(std::make_shared<SolidFrame>(current_time(), 0xff112233));
+                while (!manager.snapshot_recent_nonblocking(WallClock::min())){
+                    std::this_thread::yield();
+                }
+            }
+            {
+                std::lock_guard<Mutex> lg(state->lock);
+                state->done = true;
+            }
+            state->cv.notify_all();
+        })
+    );
+
+    std::unique_lock<Mutex> lg(state->lock);
+    if (!state->cv.wait_for(lg, DESTROY_LIMIT, [&]{ return state->done; })){
+        //  Leave the task: its destructor would wait for the end that never comes.
+        (void)task.release();
+        return std::string("A manager never finished its destructor.");
+    }
+    return true;
+}
+
 
 class Test_SnapshotManager : public UnitTest{
 public:
@@ -303,6 +348,7 @@ void add_tests_SnapshotManager(UnitTestDatabase& database){
     database.add<Test_SnapshotManager>("empty cache", &test_empty);
     database.add<Test_SnapshotManager>("blocking snapshot", &test_blocking);
     database.add<Test_SnapshotManager>("nonblocking snapshot", &test_nonblocking);
+    database.add<Test_SnapshotManager>("destroyed while converting", &test_destroy);
 }
 
 
