@@ -82,7 +82,10 @@ private:
 //  "dialog box, player can move"; "nothing" when empty.
 template <>
 struct std::formatter<PokemonAutomation::ScreenEvents> : std::formatter<std::string_view>{
-    auto format(const PokemonAutomation::ScreenEvents& events, std::format_context& context) const{
+    //  AIPlaysAll: for any context, not only std::format_context: the Mac's
+    //  std::format() asks for it.
+    template <typename Context>
+    auto format(const PokemonAutomation::ScreenEvents& events, Context& context) const{
         auto out = context.out();
         bool first = true;
         for (const auto& [event, name] : PokemonAutomation::SCREEN_EVENT_NAMES()){

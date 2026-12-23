@@ -51,7 +51,10 @@ inline StoryFailure game_not_running_failure(){
 //  "probe_exhausted: 4 rows", or the code alone when there is no detail.
 template <>
 struct std::formatter<PokemonAutomation::Pokemon::StoryFailure> : std::formatter<std::string_view>{
-    auto format(const PokemonAutomation::Pokemon::StoryFailure& failure, std::format_context& context) const{
+    //  AIPlaysAll: for any context, not only std::format_context: the Mac's
+    //  std::format() asks for it.
+    template <typename Context>
+    auto format(const PokemonAutomation::Pokemon::StoryFailure& failure, Context& context) const{
         if (failure.detail.empty()){
             return std::format_to(context.out(), "{}", failure.code);
         }
