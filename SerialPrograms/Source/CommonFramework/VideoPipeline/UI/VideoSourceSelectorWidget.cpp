@@ -144,6 +144,9 @@ void VideoSourceSelectorWidget::update_source_list(){
         m_session.save(option);
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::None));
         m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::StillImage));
+        //  AIPlaysAll: a window of another program (Remote Play, a game of this
+        //  computer). Picking it asks which one.
+        m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::Window));
         //  AIPlaysAll: the emulator mGBA (experimental).
         if (MgbaLink::lab_opt_in()){
             m_sources.emplace_back(option.get_descriptor_from_cache(VideoSourceType::MgbaLink));

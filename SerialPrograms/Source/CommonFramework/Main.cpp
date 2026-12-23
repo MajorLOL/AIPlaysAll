@@ -80,6 +80,7 @@
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
 #include "PersistentSettings.h"
@@ -252,6 +253,8 @@ int run_program(int argc, char *argv[]){
                 //  (Also while the program is open: it only looks.)
                 strcmp(argv[i], AIPlaysAll::SELF_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::CRASH_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::WINDOW_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::WINDOW_TEST_WINDOW_OPTION) == 0 ||
                 strcmp(argv[i], "--command-line-test-mode") == 0
             ){
                 test_run = true;
@@ -660,6 +663,11 @@ int run_program(int argc, char *argv[]){
         //  of Mobile/agent with a phone that is not there.
         if (mobile_test){
             return AIPlaysAll::run_mobile_test(application, mobile_folder);
+        }
+        //  A window on this computer as the video input, with a window of
+        //  another process (this one is also that window).
+        if (AIPlaysAll::is_window_test(argc, argv)){
+            return AIPlaysAll::run_window_test(application, argc, argv);
         }
         //  The proof of the embedding: a window in a window of another process.
         if (embed_probe){

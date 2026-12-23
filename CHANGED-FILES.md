@@ -848,3 +848,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/CMakeLists.txt` (a comment)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+
+## A window on this computer as the video input (23 December 2026)
+
+- M `.github/workflows/aiplaysall-windows.yml` (the step "Window test")
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
