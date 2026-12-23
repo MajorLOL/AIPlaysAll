@@ -82,6 +82,8 @@ struct PlayEvent{
 struct PlayUsage{
     uint64_t requests = 0;
     uint64_t tokens = 0;
+    //  Of the requests: the pictures are most of them.
+    uint64_t sent_bytes = 0;
     //  At Anthropic's public prices: an estimate. Not known for a model
     //  whose price this build does not have.
     double cost_usd = 0;

@@ -72,7 +72,7 @@ std::string money(double usd){
 
 std::string usage_line(const PlayUsage& usage){
     std::string line = std::to_string(usage.tokens) + " tokens in " + std::to_string(usage.requests) +
-        (usage.requests == 1 ? " request" : " requests");
+        (usage.requests == 1 ? " request" : " requests") + ", " + std::to_string(usage.sent_bytes / 1000) + " kB sent";
     if (usage.cost_known && usage.requests > 0){
         line += usage.cost_usd < 0.005 ? ", less than $0.01" : ", about " + money(usage.cost_usd);
     }
