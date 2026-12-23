@@ -3351,6 +3351,26 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(bag_got == bag_want && other_app && other_line && stopped,
                           "the shell lines of the bag reach the phone through the agent, pidof stops the bot, any other is refused ("
                           + QString::number(bag_got.size()) + " commands)");
+                    //  The search field of the storage, emptied as the teams and the shiny look do it: many keys, as one word of the command.
+                    const QStringList keys_start = read_lines(adb_log);
+                    QString keys_error;
+                    try{
+                        bot.shell({"shell", "input keyevent 123 67 67 67"});
+                        bot.shell({"shell", "input", "keyevent", "66"});
+                        bot.shell({"shell", "input text 'age0-7%s&shadow'"});
+                    }catch (const std::exception& e){
+                        keys_error = QString::fromUtf8(e.what());
+                    }
+                    const QStringList keys_got = read_lines(adb_log).mid(keys_start.size());
+                    const QStringList keys_want{"shell input keyevent 123", "shell input keyevent 67", "shell input keyevent 67", "shell input keyevent 67",
+                                                "shell input keyevent 66", "shell input text 'age0-7%s&shadow'"};
+                    check(keys_error.isEmpty() && keys_got == keys_want, "the search field is emptied, typed in and searched ("
+                          + QString::number(keys_got.size()) + " commands" + (keys_error.isEmpty() ? QString() : ", " + keys_error) + ")");
+                    if (keys_got != keys_want){
+                        for (const QString& phone_line : keys_got){
+                            report << "         it was asked: " + phone_line;
+                        }
+                    }
                     //  A touch that lasts and several swipes in one command (the gifts and the bag).
                     const QStringList touch_start = read_lines(adb_log);
                     bot.tap_press(100, 200, 200);
