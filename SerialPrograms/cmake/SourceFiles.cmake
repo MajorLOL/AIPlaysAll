@@ -822,6 +822,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/VideoPipeline/Backends/QFormatAggregator.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp
+    Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.cpp
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache.h
     Source/CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache_Tests.cpp
@@ -1730,6 +1732,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.h
     Source/AIPlaysAll/AIPlaysAll_Firmware.cpp
     Source/AIPlaysAll/AIPlaysAll_Firmware.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg.h
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.cpp
+    Source/AIPlaysAll/AIPlaysAll_FastJpeg_x64_AVX2.h
     Source/AIPlaysAll/AIPlaysAll_Embed.cpp
     Source/AIPlaysAll/AIPlaysAll_Embed.h
     Source/AIPlaysAll/AIPlaysAll_HardwareOverview.cpp

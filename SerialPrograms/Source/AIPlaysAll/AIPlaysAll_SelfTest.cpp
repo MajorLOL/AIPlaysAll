@@ -119,6 +119,7 @@
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
 #include "AIPlaysAll_Home.h"
+#include "AIPlaysAll_FastJpeg.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
@@ -2766,6 +2767,105 @@ int check_history_frames(Logger& logger){
 
     logger.log(
         "History frames test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The own conversion of a frame has a second version, for processors with
+//  AVX2: six times as fast. Its pictures must be those of the first version to
+//  the last bit, for every kind of frame a card gives and at every width (the
+//  programs look for exact colors). In the log: how long both take here.
+int check_frame_conversion(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("Frame conversion test: FAILED: " + what, COLOR_RED);
+        }
+    };
+
+    uint32_t state = 20261223;
+    const auto noise = [&](const QSize& size, QVideoFrameFormat::PixelFormat format){
+        QVideoFrame frame(QVideoFrameFormat(size, format));
+        if (!frame.isValid() || !frame.map(QVideoFrame::WriteOnly)){
+            return QVideoFrame();
+        }
+        for (int plane = 0; plane < frame.planeCount(); plane++){
+            uchar* bytes = frame.bits(plane);
+            for (int c = 0; c < frame.mappedBytes(plane); c++){
+                state = state * 1664525u + 1013904223u;
+                bytes[c] = (uchar)(state >> 24);
+            }
+        }
+        frame.unmap();
+        return frame;
+    };
+    const auto same = [](const ImageViewRGB32& a, const ImageViewRGB32& b){
+        if (!a || !b || a.width() != b.width() || a.height() != b.height()){
+            return false;
+        }
+        for (size_t row = 0; row < a.height(); row++){
+            for (size_t c = 0; c < a.width(); c++){
+                if (a.pixel(c, row) != b.pixel(c, row)){
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+
+    struct Kind{
+        QVideoFrameFormat::PixelFormat format;
+        const char* name;
+    };
+    for (const Kind& kind : {
+        Kind{QVideoFrameFormat::Format_NV12, "NV12"},
+        Kind{QVideoFrameFormat::Format_NV21, "NV21"},
+        Kind{QVideoFrameFormat::Format_YUV420P, "YUV420P"},
+        Kind{QVideoFrameFormat::Format_YV12, "YV12"},
+        Kind{QVideoFrameFormat::Format_YUYV, "YUYV"},
+        Kind{QVideoFrameFormat::Format_UYVY, "UYVY"},
+    }){
+        for (int width : {30, 32, 33, 46, 47, 48, 50, 64, 99, 160}){
+            for (int height : {2, 4, 10}){
+                QVideoFrame frame = noise(QSize(width, height), kind.format);
+                if (!frame.isValid() || !frame.map(QVideoFrame::ReadOnly)){
+                    check(false, std::string("no ") + kind.name + " frame could be made to test with");
+                    continue;
+                }
+                for (const YuvConversion& conversion : YUV_CONVERSIONS){
+                    check(
+                        same(yuv_frame_to_image(frame, conversion, true), yuv_frame_to_image(frame, conversion, false)),
+                        std::string(kind.name) + " of " + std::to_string(width) + " x " + std::to_string(height) + ", " + conversion.name
+                    );
+                }
+                frame.unmap();
+            }
+        }
+    }
+
+    //  The frame of a 1080p capture card, a few times: the best of each.
+    double best[2] = {1e9, 1e9};
+    QVideoFrame large = noise(QSize(1920, 1080), QVideoFrameFormat::Format_NV12);
+    if (large.isValid() && large.map(QVideoFrame::ReadOnly)){
+        const YuvConversion& conversion = YUV_CONVERSIONS[5];       //  BT.709 limited, bilinear
+        for (int c = 0; c < 10; c++){
+            const bool fast = c % 2 == 0;
+            const auto start = std::chrono::steady_clock::now();
+            const ImageRGB32 picture = yuv_frame_to_image(large, conversion, fast);
+            const double msec = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+            best[fast ? 0 : 1] = std::min(best[fast ? 0 : 1], msec);
+        }
+        large.unmap();
+    }
+
+    logger.log(
+        "Frame conversion test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed. " +
+        "A frame of 1920 x 1080: " + std::to_string(best[0]) + " ms, without AVX2 " + std::to_string(best[1]) + " ms.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -8439,8 +8539,10 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
         failed += check_history_frames(logger);
+        failed += check_frame_conversion(logger);
         failed += check_periodic_runner(logger);
         failed += check_old_settings(logger);
+        failed += fast_jpeg_tests(logger);
         failed += run_instances_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);

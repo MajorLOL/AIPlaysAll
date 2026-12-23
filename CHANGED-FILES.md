@@ -774,6 +774,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
 
+## The tables of the Safari Zone on Linux (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp`, `PokemonFRLG_SafariOptimalAction.h` (`safari_table_file()`)
+
 ## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
@@ -814,6 +818,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
 
+## An own JPEG encoder (23 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_FastJpeg.cpp`, `AIPlaysAll_FastJpeg.h`, `AIPlaysAll_FastJpeg_x64_AVX2.cpp`, `AIPlaysAll_FastJpeg_x64_AVX2.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp` (the JPEG of a frame)
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Device Aliases per installation (22 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Options/DeviceDropdownAliases.cpp`, `DeviceDropdownAliases.h` (the table shows what this installation uses, `AIPlaysAll_OwnDevices`; the other rows are hidden and saved)
@@ -835,6 +845,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
 
-## The tables of the Safari Zone on Linux (23 December 2026)
+## A faster conversion of the capture card's frames (23 December 2026)
 
-- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp`, `PokemonFRLG_SafariOptimalAction.h` (`safari_table_file()`)
+- A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.cpp`, `VideoFrameConversion.h`
+- M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
