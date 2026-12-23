@@ -160,12 +160,17 @@ POINTS = [
         "part": "first", "key": "go-pass", "title": "GO Pass rewards",
         "when": "*GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).",
         "does": "Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, "
-                "VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the "
-                "reward of the research does not fit: its pop-up is closed with the X.",
+                "VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by "
+                "their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the "
+                "normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass "
+                "has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a "
+                "reward there is not claimed but named in the log, because the next page of a research can ask for a choice "
+                "that is yours.",
         "log": ["quests: the quest button is gold", "quests: CLAIM REWARD of the research", "quests: CLAIM ALL",
-                "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open"],
-        "pictures": ["g_quest_0", "g_quest_rewards"],
-        "funcs": ["quests_due", "claim_quests", "_claim_research"],
+                "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open",
+                "quests: the quest button is still gold", "has a reward to claim, which is left to you"],
+        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special"],
+        "funcs": ["quests_due", "claim_quests", "_claim_research", "claim_rest"],
         "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
                 "claimed.",
     },

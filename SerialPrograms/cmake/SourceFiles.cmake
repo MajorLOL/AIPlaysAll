@@ -1853,6 +1853,7 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPartyCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPhone.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoPretend.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoPy.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStart.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoStart.h

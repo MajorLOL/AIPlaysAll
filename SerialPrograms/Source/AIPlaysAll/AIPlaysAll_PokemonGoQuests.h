@@ -21,6 +21,13 @@
  *
  *  Where it differs from the Python code (the stories leave these out):
  *  - a picture that has no pixels left where quest_gold() looks (an empty picture) is read as 'not gold' (Python stops with a cv2.error).
+ *  - WHITE LETTERS ON AN ORANGE OR GREEN BUTTON (23 December 2026).  In grey such a button is nearly as light as its letters, and the text reader does not
+ *    see them: from 5 to 23 December the bot looked 105 times and never once tapped CLAIM ALL.  What the reader does not give is found by its colour:
+ *    the orange dot beside GO PASS (pass_dot), the orange bar CLAIM REWARD of a research that is done (claim_bars, read in the darkest of the three
+ *    colours: darkest), the green button VIEW REWARDS under 'Claimable rewards', the orange button CLAIM ALL (claim_all_button) and the green button
+ *    START ENCOUNTER under 'A Pokémon has appeared!'.  A picture without those colours (those of the stories) is looked at as before.
+ *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).
+ *  - claim_rest(): nothing in the GO PASS while the button stays gold: the rest of the research (further down TODAY, EVENTS, SPECIAL).
  *
  */
 
@@ -61,6 +68,14 @@ inline constexpr int CLOSES = 3;                        //  the X is tapped this
 inline constexpr int RESEARCH_CLAIMS = 3;               //  CLAIM REWARD of the research (TODAY) is tapped at most this often in one visit
 inline constexpr double BAG_FULL_X = 0.5;               //  the round X under 'Your Item Bag is full!' (gamebot.BAG_FULL_CLOSE)
 inline constexpr double BAG_FULL_Y = 0.912;
+inline constexpr double REST = 3 * 60 * 60;             //  s: after a look at all of it (claim_rest()) that found nothing, the next one waits this long
+inline constexpr int REST_LOOKS = 3;                    //  claim_rest(): the pictures looked at going down TODAY, EVENTS or SPECIAL
+inline constexpr double ROW_FROM = 0.225;               //  the row of names under the two tabs (TODAY | EVENTS | SPECIAL, or the passes)
+inline constexpr double ROW_TO = 0.27;
+inline constexpr double LETTER = 0.0161;                //  the width of a letter in that row, a fraction of the width
+inline constexpr double NAMES_APART = 0.07;             //  two words further apart than this are two names
+inline constexpr double DOT_TO_NAME = 0.06;             //  the name GO PASS is this far right of its orange dot
+inline constexpr double BESIDE_X = 0.14;                //  VIEW REWARDS is tapped this far left of its middle: the round X can lie over it
 
 
 //  gamebot.quest_state: when the quests were looked at last (the wall clock, time.time()).
@@ -76,12 +91,36 @@ bool quest_gold(const cv::Mat& img);
 //  Is it time to claim the quests: they are switched on, 15 minutes have passed and the button is gold?
 bool quests_due(Map::Host& host, const State& state, const cv::Mat& img);
 
+//  ---- what can be claimed is orange
+
+//  The darkest of the three colours of every pixel: white letters stay white, and the orange or green button under them goes dark.  The text reader
+//  sees them in this picture, and not in a grey one.
+cv::Mat darkest(const cv::Mat& img);
+//  The orange dot of the tab GO PASS (something of it can be claimed): in the left half of the picture, in the row of the tab RESEARCH (its y).
+std::optional<Loop::Point> pass_dot(const cv::Mat& img, int row);
+//  The wide orange bars of the research (CLAIM REWARD on a task that is done), the top one first.
+std::vector<cv::Rect> claim_bars(const cv::Mat& img);
+//  The middle of the orange button CLAIM ALL at the bottom left of the list of rewards of a pass.  (The orange cards of that list begin further right.)
+std::optional<Loop::Point> claim_all_button(const cv::Mat& img);
+//  The names in the row under the two tabs, left to right, each with its middle: TODAY, EVENTS and SPECIAL of the research, or the passes that run now.
+struct Name{
+    QString text;
+    int x = 0;
+    int y = 0;
+};
+std::vector<Name> row_names(const Nav::Lines& lines, int w, int h);
+
 
 //  ---- the visit
 
 //  The quest button is gold: claim what the GO Pass has.  Returns 'claimed', 'nothing', 'catch' or 'failed'.  (Throws what the host throws: a phone that
 //  does not answer, the person who stops the bot.)
 QString claim_quests(Map::Host& host, State& state);
+
+//  claim_quests() said 'nothing', and the button is still gold: something of the research can be claimed.  Goes down TODAY and claims what is done there.
+//  What can be claimed in EVENTS or SPECIAL is not touched (the next page of a research can ask for a choice that is yours): the log says that it
+//  waits.  Returns 'claimed', 'nothing' (also when the button is white by now: it was gold for something new), 'catch', 'full' or 'failed'.
+QString claim_rest(Map::Host& host, State& state);
 
 
 //  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'

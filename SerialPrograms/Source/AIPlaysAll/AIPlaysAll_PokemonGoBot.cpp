@@ -274,7 +274,10 @@ bool PhoneBot::quests_due(const cv::Mat& img){
     return Quests::quests_due(*this, m_quests, img);
 }
 QString PhoneBot::claim_quests(){
-    return counted(Parts::QUESTS, PartCounts::Kind::NORMAL, [&]{ return Quests::claim_quests(*this, m_quests); }, Parts::menu_result);
+    return counted(Parts::QUESTS, PartCounts::Kind::NORMAL, [&]{
+        const QString got = Quests::claim_quests(*this, m_quests);
+        return got == "nothing" ? Quests::claim_rest(*this, m_quests) : got;        //  (still gold: the rest of the research)
+    }, Parts::menu_result);
 }
 bool PhoneBot::eggs_due(){
     return Quests::eggs_due(*this, m_eggs);
