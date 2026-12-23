@@ -102,7 +102,9 @@ What keeps a session cheap:
 - Text instead of pictures: the line about the screen after every action, and `read_text` for dialogs and menus. A picture of the whole screen is 640 x 360 unless you choose another size (about 299 tokens), packed as a JPEG. In FireRed and LeafGreen it is the game's own 240 x 160 pixels doubled (about 216 tokens), and the program's own reading of the screen comes with every result.
 - One call for many presses, a held stick, a mashed button, a wait for the end of a loading screen. In FireRed and LeafGreen the AutoStory's routines do a whole battle or scene for one call, without a token in between.
 - The smallest model, Claude Haiku 5.5, is the default.
-- A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with Claude's own notes and the last six actions, so that a long session does not send its whole past with every request.
+- A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with Claude's own notes and the last six actions, so that Claude does not read the whole past of a long session again with every request.
+
+What keeps the wait short: Anthropic's API keeps the conversation for a few minutes (a [message thread](https://platform.claude.com/docs/en/build-with-claude/message-threads), a beta of the API), so a request sends only what is new, the last result with its picture, and not all the earlier pictures once more. For a conversation with 3 MB of pictures that is about 1.6 seconds per action on a line that uploads 20 Mbit per second (arithmetic, not a measurement). The API keeps it in memory, encrypted, and deletes it at most an hour after the last request. When it no longer has the conversation, the program sends all of it once more by itself. The line in the log after every ten actions says how much was sent. The Claude panel works the same way; a local model gets the whole conversation each time.
 
 It ends when Claude says it is done, after the number of actions you set (100 unless you change it), at the estimated cost you set ($0.50 unless you change it), or when you stop the program. By the prices below, a hundred actions come to a few cents with the smallest model and to some tens of cents with Sonnet 5.6. That is arithmetic, not a measurement: no session has run yet.
 
@@ -139,7 +141,7 @@ The amount is an estimate: Anthropic's invoice is what counts, and prices change
 
 - The lookups above happen on your computer and through GitHub; only what Claude asked for is sent on.
 - The instructions and the earlier part of a conversation are read from Anthropic's cache at a fraction of the price, as long as the conversation goes on within a few minutes.
-- A long conversation is sent again with every message. **New chat** starts a small one: use it for a new subject.
+- Claude reads the whole conversation again with every message. **New chat** starts a small one: use it for a new subject.
 - "Ask before a conversation costs more than" (under "Settings", $1 unless you change it) stops and asks before going on.
 - "Effort" (under "Settings") sets how much the model thinks and looks up before it answers.
 - "The most Claude may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, AI Plays and Claude's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`AIPlaysAll-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its Claude to $4 a day and $120 a month.
@@ -163,6 +165,7 @@ A program that runs for hours can go on pressing buttons at a screen that is no 
 
 - holds a conversation with a made-up Claude and a made-up GitHub behind the same connection the real ones use (a question that reads the log and the source, then a change that ends in a commit), and checks that the change is on a branch `claude/...` and the base branch is as it was;
 - checks the parts that need no connection: reading the API's stream (cut into pieces, with thinking blocks, notes between two calls and errors), what a request asks for and what happens when the API does not take it, the prices, the headers of a request with and without a workspace ID and what the panel says when the API misses one, the line ends and byte order mark of changed files, the errors of a build's log, and that the file with the keys is encrypted and comes back after a new start;
+- lets a made-up API keep conversations by the rules Anthropic documents, and checks that each request sends only what is new, also after an answer that broke off, with another model, or when the API has lost the conversation or keeps none;
 - checks that the build can make secure connections at all;
 - checks the picture the chat gets when it looks at the game (the parts of the screen by name, the right part of a frame of four colours in each, the size, JPEG), and asks the tool `look_at_game` with the real hook of the window: it gives a picture or says why there is none, and refuses a part that does not exist;
 - plays three turns from a thread of its own, as AI Plays does (a look with its picture, a press, the end);
