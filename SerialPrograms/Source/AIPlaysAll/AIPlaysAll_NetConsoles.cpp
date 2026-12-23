@@ -20,6 +20,7 @@
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Setup.h"
+#include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_NetConsoles.h"
@@ -232,6 +233,9 @@ void fill_net_consoles(SetupRequest& request){
 
 bool check_net_console(const QString& code, const QString& host_typed, const QString& token_typed, QString& message){
     const QString host = host_typed.trimmed();
+    if (code == VIRTUAL_PAD_CODE){
+        return check_virtual_pad(host, message);
+    }
     if (host.isEmpty()){
         message = tr_ui("Type the address first.");
         return false;
@@ -264,6 +268,11 @@ bool check_net_console(const QString& code, const QString& host_typed, const QSt
 }
 
 bool keep_net_console(const QString& code, const QString& host_typed, const QString& token_typed, QString& error){
+    if (code == VIRTUAL_PAD_CODE){
+        keep_virtual_pad(true);
+        global_logger_tagged().log("Setup: this installation uses a virtual controller on this computer, and no board.");
+        return true;
+    }
     if (!is_net_console(code) && code != "sysbot"){
         error = "not a console over the network: " + code;
         return false;
@@ -324,6 +333,8 @@ int net_consoles_self_test(QStringList& report){
     check(!check_net_console("sysbot", "", "", message) && !message.isEmpty(), "sys-botbase: no address, no test");
     QString error;
     check(!keep_net_console("switch", "1.2.3.4", "", error) && !error.isEmpty(), "only those three are kept");
+    check(takes_virtual_pad("psremote") && takes_virtual_pad("xboxremote") && takes_virtual_pad("steam"), "a virtual controller for what this computer plays");
+    check(!takes_virtual_pad("switch") && !takes_virtual_pad("ps3") && !takes_virtual_pad("psdirect") && !takes_virtual_pad(""), "and for no console with a board of its own");
     return failures;
 }
 

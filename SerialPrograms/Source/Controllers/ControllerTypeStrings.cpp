@@ -17,6 +17,7 @@ const EnumStringMap<ControllerInterface> CONTROLLER_INTERFACE_STRINGS{
     {ControllerInterface::TcpSysbotBase,        "TCP: sys-botbase"},
 //    {ControllerInterface::UsbSysbotBase,        "USB: sys-botbase"},
     {ControllerInterface::MgbaLink,             "TCP: mGBA Link"},
+    {ControllerInterface::VirtualPad,           "PC: Virtual Controller"},
 };
 
 const EnumStringMap<ControllerType> CONTROLLER_TYPE_STRINGS{

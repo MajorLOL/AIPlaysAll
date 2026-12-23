@@ -859,3 +859,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 ## Waiting for a listener without using the processor (23 December 2026)
 
 - M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
+
+## A virtual controller on this computer, instead of a board (23 December 2026)
+
+- M `Common/Cpp/Sockets/ClientSocket_POSIX.cpp`, `ClientSocket_WinSocket.cpp` (small packets go out at once)
+- M `SerialPrograms/Source/Controllers/ControllerTypes.h`, `ControllerTypeStrings.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`

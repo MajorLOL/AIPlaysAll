@@ -88,6 +88,11 @@ void ClientSocket_WinSocket::connect(const std::string& address, uint16_t port){
                 error = "ioctlsocket() failed: WSA Error Code: " + std::to_string(WSAGetLastError());
                 ::closesocket(socket);
             }else{
+                //  AIPlaysAll: send small packets (the buttons of a
+                //  controller) at once, instead of holding them back until
+                //  the one before has arrived. Without it they still arrive.
+                BOOL no_delay = TRUE;
+                (void)::setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, (const char*)&no_delay, sizeof(no_delay));
                 m_socket.store(socket, std::memory_order_release);
             }
         }

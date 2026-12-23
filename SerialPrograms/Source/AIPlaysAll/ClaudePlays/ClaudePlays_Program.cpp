@@ -48,6 +48,8 @@
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Takeover.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
+#include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
+#include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
@@ -971,7 +973,8 @@ std::string setup_text(const GameProfile& profile){
                   ? "with both its cables in this computer: chiaki-ng takes it as a USB gamepad"
                   : "plugged into a Raspberry Pi Pico with OGX-Mini in its XInput mode, which is plugged into this "
                     "computer: the browser takes it as an Xbox 360 controller") +
-              ". Not tried yet: first check that the d-pad moves in the console's menu"
+              ". Or without a board: PC: Virtual Controller, a controller that the free program VIIPER makes on this "
+              "computer (the setup shows how). Not tried yet: first check that the d-pad moves in the console's menu"
             : console == "iphone"
             ? std::string(
                 "an iPhone with Full Keyboard Access turned on (Settings, Accessibility, Keyboards), its screen "
@@ -982,7 +985,9 @@ std::string setup_text(const GameProfile& profile){
             ? std::string(
                 "a Steam Deck or a PC with Steam and a game on the screen, and the wired board (the ESP32-S3) "
                 "with NS1: Wired Controller as the type, plugged into the Steam Deck's dock or into the PC, as "
-                "its USB gamepad. Not tried yet: first check that the d-pad moves in Steam's menu")
+                "its USB gamepad. For a game on this PC there is a way without a board: PC: Virtual Controller, a "
+                "controller that the free program VIIPER makes (the setup shows how). Not tried yet: first check "
+                "that the d-pad moves in Steam's menu")
             : console == "psdirect" || console == "xboxdirect"
             ? std::string(console == "psdirect"
                 ? "a PlayStation 4 or 5 with a game on the screen (on a PlayStation 5 a PS4 game), and the wired board "
@@ -1376,13 +1381,17 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     ){
         //  The Xbox 360 and the PlayStation Classic (OGX-Mini), Remote Play,
         //  and the direct way through a bought adapter: the wired controller.
+        //  What this computer plays takes a virtual controller too.
         ProController& controller = env.console.controller<ProController>();
-        if (dynamic_cast<PABotBase2_WiredController*>(&controller) == nullptr){
+        const bool virtual_pad =
+            takes_virtual_pad(QString::fromStdString(profile.console)) &&
+            dynamic_cast<ProController_VirtualPad*>(&controller) != nullptr;
+        if (!virtual_pad && dynamic_cast<PABotBase2_WiredController*>(&controller) == nullptr){
             throw UserSetupError(
                 env.console,
                 profile.console == "steam"
                     ? "Steam takes the board as a plain USB gamepad: pick NS1: Wired Controller as the type of "
-                      "the controller (on a wired board, the ESP32-S3)."
+                      "the controller (on a wired board, the ESP32-S3). Without a board: PC: Virtual Controller."
                 : profile.console == "psdirect" || profile.console == "xboxdirect"
                     ? "The adapter (a Brook Wingman) takes a Switch pad: pick NS1: Wired Controller as the type of "
                       "the controller (on a wired board, the ESP32-S3)."
@@ -1390,7 +1399,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
                     ? "The Pico with OGX-Mini takes a Switch pad: pick NS1: Wired Controller as the type of the "
                       "controller (on a wired board, the ESP32-S3)."
                     : "The Remote Play client takes a plain USB gamepad: pick NS1: Wired Controller as the type of "
-                      "the controller (on a wired board, the ESP32-S3)."
+                      "the controller (on a wired board, the ESP32-S3). Without a board: PC: Virtual Controller."
             );
         }
         ProControllerContext context(scope, controller);

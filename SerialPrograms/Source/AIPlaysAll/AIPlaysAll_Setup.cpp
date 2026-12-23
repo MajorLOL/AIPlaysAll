@@ -130,6 +130,7 @@
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
 
 namespace PokemonAutomation{
@@ -2673,6 +2674,7 @@ public:
         ))
         , m_needs(console_needs(canvas.console_code()))
         , m_sysbot(canvas.console_code() == "switch" || canvas.console_code().isEmpty())
+        , m_virtual_pad(takes_virtual_pad(canvas.console_code()))
     {
         canvas.set_focus_id("bar");
     }
@@ -2726,6 +2728,12 @@ public:
             draw_text(painter, T("No board, but a modded Switch?"), 144, link_y, ui_font(26, 600), white(0.85 * a));
             draw_button(canvas, painter, "sysbot", T("Connect it over Wi-Fi with sys-botbase..."), 140, link_y + 40, ButtonKind::LINK, a);
         }
+        if (m_virtual_pad){
+            //  What this computer plays (a stream, or a game on it) can have a
+            //  controller without hardware (its page: NetPage "virtualpad").
+            const double a = eo(prog(t, in.bar, in.bar + 0.6));
+            draw_button(canvas, painter, VIRTUAL_PAD_CODE, T("No board? Use a virtual controller on this computer..."), 140, 836, ButtonKind::LINK, a);
+        }
         {
             //  The controllers that people ask about and the program cannot
             //  work yet (RoutesPage): what each is, and what to use instead.
@@ -2757,6 +2765,9 @@ public:
             m_menu.close();
             canvas.result().board = "sysbot";
             canvas.go_net("sysbot");
+        }else if (id == VIRTUAL_PAD_CODE && m_virtual_pad){
+            m_menu.close();
+            canvas.go_net(VIRTUAL_PAD_CODE);
         }else if (id == "skip"){
             canvas.result().board_done = true;
             canvas.end_board([&canvas]{ canvas.go_board(); });
@@ -2922,6 +2933,8 @@ private:
     const std::vector<const char*> m_needs;
     //  The first Switch: the way without a board, for a modded Switch.
     bool m_sysbot = false;
+    //  And for a console that this computer plays: a virtual controller.
+    bool m_virtual_pad = false;
 };
 
 
@@ -13867,7 +13880,9 @@ private:
 //  ---------------------------------------------------------------------
 //  The consoles over the network: the Wii U, the Vita and the 3DS. No board:
 //  a page with the steps on the console, its address (the Vita: its token as
-//  well) and a test of the connection (AIPlaysAll_NetConsoles.h).
+//  well) and a test of the connection (AIPlaysAll_NetConsoles.h). The other
+//  ways without a board have the same page: a modded Switch, and a virtual
+//  controller on this computer (AIPlaysAll_VirtualPadSetup.h).
 //  ---------------------------------------------------------------------
 
 struct NetStep{
@@ -13878,6 +13893,7 @@ struct NetStep{
 struct NetSpec{
     const char* heading;
     const char* sub;
+    //  The address; nullptr: there is none to ask for.
     const char* label;
     const char* placeholder;
     const char* panel_title;
@@ -13897,7 +13913,8 @@ struct NetSpec{
     };
     std::vector<Link> links = {};
 };
-const NetSpec& net_spec(const QString& console){
+//  "console": the one that a virtual controller plays; the others do not look at it.
+const NetSpec& net_spec(const QString& route, const QString& console){
     static const NetSpec WIIU{
         "Connect the Wii U",
         "A Raspberry Pi with a 5 GHz Wi-Fi adapter becomes the Wii U's GamePad. AIPlaysAll sees the GamePad's screen and presses its buttons through the Pi. The Wii U needs no modification.",
@@ -13961,18 +13978,52 @@ const NetSpec& net_spec(const QString& console){
             {"Atmosphere's documentation", "https://github.com/Atmosphere-NX/Atmosphere"},
         },
     };
-    return console == "sysbot" ? SYSBOT : console == "vita" ? VITA : console == "3ds" ? N3DS : WIIU;
+    //  A controller without hardware on this computer (AIPlaysAll_VirtualPad.h).
+    //  Picked on the page of the boards of a console that this computer plays.
+    auto virtual_pad = [](const char* how_to_play){
+        return NetSpec{
+            "A virtual controller on this computer",
+            "VIIPER, a free program, makes a controller without hardware: this computer sees an Xbox 360 controller or a DualShock 4, and AIPlaysAll presses its buttons. No board and no cables. Experimental: not tried with a console yet.",
+            nullptr, nullptr,
+            "On this computer",
+            {
+                {"Download VIIPER, start it and choose Install/Update VIIPER. It also installs its driver (usbip-win2), for which Windows asks for an administrator.", nullptr},
+                {"Restart the computer. From then on VIIPER starts by itself when you sign in. Then test it here.", nullptr},
+                {how_to_play, nullptr},
+                {"A program without a controller takes it by itself. In another one, pick PC: Virtual Controller in the first dropdown. The picture comes from A window on this computer, under Video Input.", nullptr},
+            },
+            "No board and no cable in between: the makers of VIIPER measure less than a tenth of a millisecond for a press. With Remote Play the stream is the slow part.",
+            false,
+            "The installer of the driver adds a test certificate that Windows trusts from then on. Remove it afterwards: start certmgr.msc as administrator and delete USBIP under Trusted Root Certification Authorities, Certificates.",
+            {
+                {"Download VIIPER", "https://github.com/Alia5/VIIPER/releases"},
+                {"About its driver", "https://github.com/vadimgrn/usbip-win2"},
+            },
+        };
+    };
+    static const NetSpec PAD_PS_REMOTE = virtual_pad("Open a program in AIPlaysAll, then start the stream in chiaki-ng: it sees a DualShock 4.");
+    static const NetSpec PAD_XBOX_REMOTE = virtual_pad("Open a program in AIPlaysAll, then start Remote Play in Edge or Chrome: it sees an Xbox 360 controller. Keep the browser in front.");
+    static const NetSpec PAD_STEAM = virtual_pad("Open a program in AIPlaysAll, then the game: it sees an Xbox 360 controller. Not for online games with anti-cheat.");
+    if (route == VIRTUAL_PAD_CODE){
+        return console == "psremote" ? PAD_PS_REMOTE : console == "xboxremote" ? PAD_XBOX_REMOTE : PAD_STEAM;
+    }
+    return route == "sysbot" ? SYSBOT : route == "vita" ? VITA : route == "3ds" ? N3DS : WIIU;
 }
 
 class NetPage : public Page{
 public:
-    //  "route": "sysbot" for a modded Switch (from the page of the boards);
-    //  empty: the console that was picked.
+    //  "route": what was picked on the page of the boards ("sysbot" for a modded
+    //  Switch, "virtualpad"); empty: the console that was picked.
     NetPage(Canvas& canvas, const QString& route)
         : m_canvas(&canvas)
-        , m_console(route.isEmpty() ? canvas.console_code() : route)
-        , m_spec(net_spec(m_console))
+        , m_picked(canvas.console_code())
+        , m_console(route.isEmpty() ? m_picked : route)
+        , m_spec(net_spec(m_console, m_picked))
     {
+        if (m_spec.label == nullptr){
+            canvas.set_focus_id("net-test");
+            return;
+        }
         const SetupRequest& request = canvas.request();
         const SetupResult& result = canvas.result();
         //  What was typed before (the page is opened again) wins over what was kept.
@@ -14029,15 +14080,17 @@ public:
         const QFont label_font = ui_font(24, 600);
         const QRectF host_box(140, top + 34, 780, 58);
         const QRectF token_box(140, top + 148, 780, 58);
-        draw_text(painter, T(m_spec.label), 144, top, label_font, white(0.7 * shown));
+        if (m_host != nullptr){
+            draw_text(painter, T(m_spec.label), 144, top, label_font, white(0.7 * shown));
+        }
         if (m_token != nullptr){
             draw_text(painter, T("Token"), 144, top + 114, label_font, white(0.7 * shown));
         }
         place(host_box, token_box, shown >= 0.99 && canvas.page_fade() >= 0.98);
 
         //  The test, and what it found.
-        const double test_y = m_token != nullptr ? top + 234 : top + 120;
-        const bool can_test = canvas.request().net_check && m_stage != 1 && !m_host->text().trimmed().isEmpty();
+        const double test_y = m_token != nullptr ? top + 234 : m_host != nullptr ? top + 120 : top;
+        const bool can_test = canvas.request().net_check && m_stage != 1 && !host().isEmpty();
         const QString test_text = m_stage == 1 ? T("Testing...") : T("Test the connection");
         const double test_width = draw_button(canvas, painter, "net-test", test_text, 140, test_y, ButtonKind::SECONDARY, shown, can_test);
         if (m_spec.links.empty()){
@@ -14050,7 +14103,8 @@ public:
         }
         if (m_stage != 0){
             //  The answer of the console: its first line here, what to try at the right.
-            const QString line = m_stage == 1 ? T("Asking the console...") : m_message.section('\n', 0, 0);
+            const QString asking = m_host != nullptr ? T("Asking the console...") : T("Asking VIIPER...");
+            const QString line = m_stage == 1 ? asking : m_message.section('\n', 0, 0);
             const QColor color = m_stage == 1 ? white(0.62 * shown) : m_stage == 2 ? with_alpha(QColor(126, 214, 146), shown) : with_alpha(QColor(255, 126, 114), shown);
             const QFont font = ui_font(23, 500);
             const double x = 140 + test_width + 24;
@@ -14155,10 +14209,17 @@ public:
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
         const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : m_canvas->request().vita_token_kept ? "kept" : "none";
         return QString("console=%1;host=%2;token=%3;steps=%4;test=%5;message=%6")
-            .arg(m_console, m_host->text(), token, QString::number(m_spec.steps.size()), QString(test), m_message);
+            .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString(test), m_message);
     }
 
 private:
+    bool instead_of_board() const{
+        return m_console == "sysbot" || m_console == VIRTUAL_PAD_CODE;
+    }
+    //  What was typed; without an address, the console that it is for.
+    QString host() const{
+        return m_host != nullptr ? m_host->text().trimmed() : m_picked;
+    }
     PiField* make_field(const QString& text, const QString& placeholder){
         PiField* field = new PiField(m_canvas);
         field->setText(text);
@@ -14198,19 +14259,19 @@ private:
                 }
             }
         }
-        if (visible && !m_focused && m_host->text().isEmpty()){
+        if (visible && !m_focused && m_host != nullptr && m_host->text().isEmpty()){
             m_focused = true;
             m_host->setFocus();
         }
     }
     void start_check(){
         const SetupRequest& request = m_canvas->request();
-        if (!request.net_check || m_check || m_host->text().trimmed().isEmpty()){
+        if (!request.net_check || m_check || this->host().isEmpty()){
             return;
         }
         const std::function<bool(const QString&, const QString&, const QString&, QString&)> check = request.net_check;
         const QString console = m_console;
-        const QString host = m_host->text().trimmed();
+        const QString host = this->host();
         const QString token = m_token != nullptr ? m_token->text().trimmed() : QString();
         std::shared_ptr<PiCheck> state = std::make_shared<PiCheck>();
         m_check = state;
@@ -14232,9 +14293,9 @@ private:
     //  Back to the consoles: what was typed stays for when this page comes again.
     void back(Canvas& canvas){
         canvas.result().net_console = m_console;
-        canvas.result().net_host = m_host->text().trimmed();
+        canvas.result().net_host = host();
         canvas.setFocus();
-        if (m_console == "sysbot"){
+        if (instead_of_board()){
             //  It was picked among the boards.
             canvas.go_board();
         }else{
@@ -14245,11 +14306,11 @@ private:
         SetupResult& result = canvas.result();
         result.net_done = true;
         result.net_console = m_console;
-        result.net_host = m_host->text().trimmed();
+        result.net_host = host();
         //  There is no board to ask about: the setup counts as done.
         result.board_done = true;
-        if (m_console == "sysbot"){
-            result.board = "sysbot";
+        if (instead_of_board()){
+            result.board = m_console;
         }
         const SetupRequest& request = canvas.request();
         if (request.net_keep){
@@ -14261,6 +14322,11 @@ private:
             }
         }
         canvas.setFocus();
+        if (m_console == VIRTUAL_PAD_CODE){
+            //  What it plays is on this computer: the picture is a window.
+            canvas.end_installation();
+            return;
+        }
         //  (sys-botbase takes the place of the board only: the picture of the
         //  Switch still comes from a capture card.)
         const QString route = m_console == "sysbot" ? m_console : QString();
@@ -14328,6 +14394,9 @@ private:
 
 private:
     Canvas* m_canvas;
+    //  The console of the page before this one, and what this page is about
+    //  (that console, or the route that was picked for it).
+    const QString m_picked;
     QString m_console;
     const NetSpec& m_spec;
     PiField* m_host = nullptr;
@@ -14371,11 +14440,6 @@ const std::vector<OtherRoute>& other_routes(){
             "Xbox Adaptive Controller",
             "Microsoft's own controller, with a jack for every button. A board could press those jacks, but that needs wiring that is not made or tested yet.",
             "Xbox One and Series: the direct tile with a Brook Wingman XB 3.",
-        },
-        {
-            "Virtual pad on the PC",
-            "A gamepad made in software (for example VIIPER) on the computer that runs the game: no board and no cable, the quickest for PC games. Not built in yet.",
-            "PC games: the tile Steam Deck and PC, with the ESP32-S3.",
         },
         {
             "Joypad OS",
@@ -20612,14 +20676,17 @@ int run_setup_test(QApplication& application, const QString& folder){
             s2_canvas.wait(2.5);
             s2_canvas.click("continue");
             s2_canvas.wait(2.8);
-            checker.check(s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot"), "the Switch 2 has no way without a board (no custom firmware)");
+            checker.check(
+                s2_canvas.page_name() == "board" && !s2_canvas.has_hit("sysbot") && !s2_canvas.has_hit(VIRTUAL_PAD_CODE),
+                "the Switch 2 has no way without a board (no custom firmware)"
+            );
 
             //  The other controllers (RoutesPage): what each is and what to use
             //  instead; both of its buttons lead back to the boards.
             checker.check(s2_canvas.has_hit("routes"), "the boards link to the other controllers");
             s2_canvas.click("routes");
             s2_canvas.wait(2.8);
-            checker.check(s2_canvas.page_name() == "routes" && s2_canvas.page_state() == "routes=5", "which is the page of the other controllers (" + s2_canvas.page_state() + ")");
+            checker.check(s2_canvas.page_name() == "routes" && s2_canvas.page_state() == "routes=4", "which is the page of the other controllers (" + s2_canvas.page_state() + ")");
             checker.check(s2_canvas.has_hit("back") && s2_canvas.has_hit("boards"), "with Back and Choose a board");
             save(s2_canvas, folder, "setup-67-routes");
             save_preview(s2_canvas, folder, "preview-routes");
@@ -20668,6 +20735,76 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(2.8);
         checker.check(kept.size() == 1 && kept[0] == "sysbot|192.168.7.30:6000|", "the address is kept (" + kept.join(",") + ")");
         checker.check(sb_canvas.result().board == "sysbot" && sb_canvas.result().board_done && sb_canvas.result().console_code == "switch", "the answer: the Switch, with sys-botbase");
+    }
+
+    //  ---- a virtual controller on this computer, in place of a board (the
+    //  same page, without an address)
+    for (const char* console : {"psremote", "xboxremote", "steam"}){
+        const QString code = console;
+        QStringList kept;
+        SetupRequest pad_request;
+        pad_request.ask_console = true;
+        pad_request.ask_board = true;
+        pad_request.ask_card = true;
+        pad_request.console_code = code;
+        pad_request.games = test_games_with_consoles();
+        pad_request.net_check = [](const QString& route, const QString& host, const QString& token, QString& message){
+            (void)token;
+            //  The console that it plays comes in place of an address. The
+            //  longest answers, to see that they fit.
+            if (route == VIRTUAL_PAD_CODE && host == "psremote"){
+                message = tr_ui("VIIPER %1 answers, and this computer takes the virtual controller.").arg("0.6.1-dev-3-gab12cd3");
+                return true;
+            }
+            message = tr_ui("VIIPER does not run on this computer.") + " " + tr_ui("Install it once, or start it from the Start menu.");
+            return false;
+        };
+        pad_request.net_keep = [&kept](const QString& route, const QString& host, const QString& token, QString& error){
+            (void)error;
+            kept << route + "|" + host + "|" + token;
+            return true;
+        };
+        Canvas pad(pad_request, true);
+        pad.resize(1280, 720);
+        QEventLoop pad_loop;
+        pad.start(&pad_loop);
+        pad.show();
+        pad.wait(2.5);
+        pad.click("continue");
+        pad.wait(2.8);
+        checker.check(pad.page_name() == "board" && pad.has_hit(VIRTUAL_PAD_CODE) && !pad.has_hit("sysbot"), "the boards offer a virtual controller (" + code + ")");
+        save(pad, folder, "setup-67-board-virtualpad-" + code);
+        pad.click(VIRTUAL_PAD_CODE);
+        pad.wait(2.8);
+        checker.check(
+            pad.page_name() == "net" && pad.page_state() == "console=virtualpad;host=" + code + ";token=no;steps=4;test=idle;message=",
+            "which is its page (" + pad.page_state().left(80) + ")"
+        );
+        checker.check(pad.has_hit("net-link:0") && pad.has_hit("net-link:1") && !pad.has_hit("net-guide"), "with VIIPER and its driver");
+        pad.click("net-link:0");
+        checker.check(pad.last_url() == "https://github.com/Alia5/VIIPER/releases", "the link to VIIPER");
+        checker.check(pad.result().board.isEmpty(), "looking at it chooses nothing");
+        pad.click("net-test");
+        for (int c = 0; c < 80 && pad.page_state().contains("test=running"); c++){
+            QThread::msleep(50);
+            pad.wait(0.1);
+        }
+        checker.check(pad.page_state().contains(code == "psremote" ? "test=ok" : "test=failed"), "its test (" + code + ")");
+        pad.wait(0.3);
+        save(pad, folder, "setup-67-net-virtualpad-" + code);
+        pad.click("back");
+        pad.wait(2.8);
+        checker.check(pad.page_name() == "board" && kept.isEmpty(), "Back leads to the boards, and nothing is kept");
+        pad.click(VIRTUAL_PAD_CODE);
+        pad.wait(2.8);
+        pad.click("continue");
+        pad.wait(2.8);
+        checker.check(kept == QStringList{"virtualpad|" + code + "|"}, "Continue keeps it (" + kept.join(",") + ")");
+        checker.check(
+            pad.result().board == VIRTUAL_PAD_CODE && pad.result().board_done && pad.result().console_code == code,
+            "the answer: a virtual controller, and no board (" + code + ")"
+        );
+        checker.check(pad.page_name() == "games", "and no capture card is asked: the picture is a window (" + pad.page_name() + ")");
     }
 
     //  ---- the PlayStation 3 and the original Xbox: only the wired board,
