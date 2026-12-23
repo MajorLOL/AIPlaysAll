@@ -592,15 +592,24 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 if (any_text(shown, {"WHICH", "GIFT"})){
                     host.sleep(2);                      //  let the gift list finish its animation
                     std::optional<Button> btn;
+                    int touch = 0;
                     for (const Point& spot : GIFT_SPOTS){   //  postcard, bow, place name of the first gift
+                        touch++;
                         host.tap_press(spot.x, spot.y, GIFT_PRESS_MS);
                         host.sleep(3);
-                        img = host.screenshot();
-                        btn = send_button(host, img);
+                        //  Look twice before the next touch: a gift that is slow to open would get it.  (13 to 23 December 2026: 20 of 59
+                        //  gifts were not sent, most of them while the phone was slow; the picture of the last one shows the list still open.)
+                        for (int look = 1; look <= GIFT_LOOKS && !btn.has_value(); look++){
+                            if (look > 1){
+                                host.sleep(GIFT_LOOK_AGAIN);
+                            }
+                            img = host.screenshot();
+                            btn = send_button(host, img);
+                        }
                         if (btn.has_value()){
                             break;
                         }
-                        host.save_picture("g_gift_select.png", img);
+                        host.save_picture(QString("g_gift_select%1.png").arg(touch), img);     //  (one for each touch: they show what it did)
                     }
                     if (!btn.has_value()){
                         host.save_picture("g_send_nobutton.png", img);
