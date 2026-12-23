@@ -807,6 +807,14 @@ int setup_log_level(const QString& text, int by_color){
     if (text.contains(HARMLESS)){
         return 0;
     }
+    //  A serial port that went away comes in red, whichever board it was of:
+    //  the cable of a second board that was moved to another USB port stood as
+    //  the first error of a run on a board that worked all night (build
+    //  0.3.18.8). Worth seeing, no error: a board that goes away in use has
+    //  lines of its own ("ReadFile() failed. Error = 5").
+    if (text.contains("Serial Port Removed: ")){
+        return 1;
+    }
     if (by_color > 0){
         return by_color;
     }
