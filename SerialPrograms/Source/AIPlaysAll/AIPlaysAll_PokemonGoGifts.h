@@ -11,14 +11,15 @@
  *    bottom right of the avatar: sent_arrow());
  *  - is_friend_list(), is_gift_screen(), find_pill_button(), send_button(), has_sticker_button(), any_text(): the readers of the screens (the green
  *    pill buttons OPEN and SEND are found by their colour and shape; ADD STICKER is read, because the SEND label below it is not);
- *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, whether opening or sending is over for today),
- *    one file for each Pokémon GO app on the phone;
+ *  - load_gift_state(), save_gift_state(): the memory of the day (who was sent a gift, whose gift was opened, whether opening or sending is over for today)
+ *    and the place in the list where the next round starts, one file for each Pokémon GO app on the phone;
  *  - visit_friend(): tap the friend, open the gift that waits (and skip the overview of what it holds, if it is still there), scroll the profile in
  *    small slow steps until the SEND GIFT or TRADE label is in view (never starting the scroll on the row FRIENDSHIP LEVEL: profile_swipe_y(); a
  *    friendship level that opened anyway is closed: is_friendship_screen()), look at the colour of the gift icon above it (pink: a gift can be sent,
  *    grey: not today), choose the first gift of the list and press SEND, with a look at every step whether the screen did what it should;
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
- *    wanted once and go back to the map;
+ *    wanted once and go back to the map; a list that is longer than one round goes on in the next one (new here: until 23 December 2026 every round
+ *    started at the top, and in a list of 214 friends none of the rounds of two weeks got past the letter P);
  *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.
  *
  *  Like the rest it knows nothing of the phone: it is given a Host, which adds to that of the map what the gifts need (a touch that lasts, the file of
@@ -28,7 +29,7 @@
  *  the same things remembered afterwards.
  *
  *  Where it differs from the Python code (the stories leave these out):
- *  - a memory of the day that is no JSON object, or that has other keys than the five of the code, is taken as damaged and a new day is begun (Python
+ *  - a memory of the day that is no JSON object, or that has other keys than those of the code, is taken as damaged and a new day is begun (Python
  *    stops with an AttributeError or a KeyError, and the bot goes on with the next thing); the keys that the code does not know are not written back.
  *  - a picture that has no rows left where the code looks (smaller than 150 rows, or find_pill_button() from a row past the end) is read as 'nothing
  *    found' (Python stops with a cv2.error).
@@ -74,7 +75,9 @@ inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift 
 inline constexpr int GIFT_LOOKS = 2;                    //  after a touch on a gift: this many looks for SEND before the next touch ...
 inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
-inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most
+inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most (the next round goes on there)
+inline constexpr double SCROLL_ON = 0.8;                //  s: between two scrolls on the way to that place
+inline constexpr int SCROLLS_MAX = 300;                 //  (no list is longer than this many scrolls)
 inline constexpr int CLEANED_ROUNDS = 2;                //  this many times at the most: the bag got full, so it is cleaned up and another round follows
 inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...
 inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far below it (the hearts)
@@ -108,6 +111,7 @@ struct State{
     bool open_blocked = false;                          //  the limit of gifts: no opening any more today
     bool bag_full_round = false;                        //  gamebot.gift_round['bag_full']: a full bag, no more opening in this round (not kept)
     bool send_blocked = false;                          //  no gifts left to send today
+    int scrolled = 0;                                   //  (new here) how far down the list the next round starts, in scrolls; kept from day to day
 };
 QJsonObject state_json(const State& state);
 
@@ -155,7 +159,7 @@ bool any_text(const Nav::Lines& lines, const QStringList& needles);
 
 //  The name of the file for the game that is on the phone ('gifts_state.json' for the Play Store version, 'gifts_state_<last word of the package>.json').
 QString state_file(Host& host);
-//  What was done today: a new day when there is no file, it cannot be read or it is of another day.
+//  What was done today: a new day when there is no file, it cannot be read or it is of another day (only the place in the list is kept then).
 State load_gift_state(Host& host);
 void save_gift_state(Host& host, const State& state);
 
@@ -178,7 +182,12 @@ int profile_swipe_y(const Nav::Lines& lines, int y);
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
 //  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.
 void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
-//  The whole round: map, avatar, FRIENDS, the list from top to bottom, and back to the map.  Returns whether the bag got full (gifts are left then).
+//  Where the next round starts, in scrolls from the top of the list.  This one was to start at `start` and stopped at `scrolled`, which was the end of the
+//  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last
+//  time too and nothing was `opened`: a bag that stays full does not keep the friends further down waiting.
+int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
+//  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  Returns whether the bag got full
+//  (gifts are left then, and the next round starts there).
 bool gifts_round(Host& host);
 //  A round, and when the bag got full in it (`round` returns true): the clean-up, and another round for the gifts that are left.  Not when nothing could go
 //  (`clean_bag` returns how many items went).  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the daily run has one round for each
