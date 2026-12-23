@@ -593,6 +593,38 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(self.json("POST", "/v1/tap", raw=b"[1, 2]")[0], 400)
         self.assertEqual(self.json("POST", "/v1/tap", raw=b"x" * (agent.MAX_BODY + 1))[0], 413)
 
+    def test_an_answer_comes_with_a_clean_end(self):
+        """Also when the body was not needed for it. An agent that closes with a part of the request unread breaks the
+        connection off, and on Windows the answer is then lost too (it failed about ten builds in December 2026)."""
+        for head, status in (("Authorization: Bearer wrong\r\n", b"401"), ("", b"401"),
+                             ("Authorization: Bearer %s\r\n" % self.agent.token, b"413")):
+            with socket.create_connection(("127.0.0.1", self.agent.port), timeout=10) as link:
+                body = b"x" * (agent.MAX_BODY + 1)            # more than the agent reads along with the headers
+                link.sendall(("POST /v1/tap HTTP/1.1\r\nHost: agent\r\n%sContent-Length: %d\r\n\r\n"
+                              % (head, len(body))).encode() + body)
+                answer = b""
+                while True:
+                    part = link.recv(65536)                   # a connection that is broken off raises here
+                    if not part:
+                        break
+                    answer += part
+                time.sleep(0.1)
+                broken = link.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)      # Linux gives the answer and then this
+            self.assertEqual((answer.split(b" ", 2)[1], broken), (status, 0))
+
+    def test_a_body_that_never_comes_does_not_hold_the_agent(self):
+        with socket.create_connection(("127.0.0.1", self.agent.port), timeout=10) as link:
+            link.sendall(b"POST /v1/tap HTTP/1.1\r\nHost: agent\r\nContent-Length: 20\r\n\r\n")
+            start = time.monotonic()
+            answer = b""
+            while True:
+                part = link.recv(65536)
+                if not part:
+                    break
+                answer += part
+        self.assertEqual(answer.split(b" ", 2)[1], b"401")
+        self.assertLess(time.monotonic() - start, 5)
+
     def test_every_answer_says_what_it_is(self):
         for path in ("/v1/ping", "/v1/info", "/nothing"):
             self.assertEqual(self.agent.ask("GET", path)[2]["X-Content-Type-Options"], "nosniff", path)
