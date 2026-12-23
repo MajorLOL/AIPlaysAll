@@ -388,6 +388,8 @@ def scrcpy_server_args(version, scid, max_size, fps, display=None, audio=False, 
                 "scid=%08x" % scid, "log_level=warn", "tunnel_forward=true", "audio=false", "control=false",
                 "cleanup=false", "raw_stream=true", "send_dummy_byte=true", "video_codec=h264",
                 "video_bit_rate=%d" % SCRCPY_BIT_RATE, "max_size=%d" % max_size, "max_fps=%d" % fps]
+    #  Real-time priority for the phone's encoder, and each picture as soon as it has it (scrcpy asks both itself since 4.0).
+    args.append("video_codec_options=priority=0,latency=1")
     if display:
         args.append("display_id=%d" % int(display))
     return args
