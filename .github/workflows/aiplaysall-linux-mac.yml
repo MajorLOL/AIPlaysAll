@@ -429,14 +429,10 @@ jobs:
           TESSDATA_PREFIX: ${{ github.workspace }}/Arduino-Source/SerialPrograms/bin/Resources/Tesseract
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
-            DOWNLOADED_RESOURCES="$HOME/Library/Application Support/SerialPrograms/DownloadedResources"
             EXE="./SerialPrograms.app/Contents/MacOS/SerialPrograms"
           else
-            DOWNLOADED_RESOURCES="Arduino-Source/SerialPrograms/bin/DownloadedResources"
             EXE="./AIPlaysAll"
           fi
-          mkdir -p "$DOWNLOADED_RESOURCES/PaddleOCRDetection"
-          (cd "$DOWNLOADED_RESOURCES/PaddleOCRDetection" && cmake -E tar xf "$GITHUB_WORKSPACE/Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip")
           cd Arduino-Source/SerialPrograms/bin
           "$EXE" --command-line-test-mode --disable-file-logger
 
