@@ -121,9 +121,6 @@ inline constexpr double POLL_PAUSE = 0.3;
 inline constexpr double POLL_PAUSE_LIVE = 0.05;
 inline constexpr double AFTER_OK_WAIT = 1.5;
 inline constexpr double AFTER_TAP_WAIT = 2.0;
-inline constexpr double FAST_BACK_AFTER = 1.2;
-inline constexpr double FAST_BACK_LATEST = 5.0;
-inline constexpr double FAST_LOOK_AFTER = 1.0;
 
 
 //  ---- the rings

@@ -238,15 +238,15 @@ The Pokémon is looked at a second time on a new picture (an effect that flashes
 
 ### Catching
 
-<img src="images/go-autoplay/g_vangscherm.jpg" width="220" alt="g_vangscherm.png"> <img src="images/go-autoplay/g_berries.jpg" width="150" alt="g_berries.png"> <img src="images/go-autoplay/g_ring_1.jpg" width="150" alt="g_ring_1.png"> <img src="images/go-autoplay/g_fast_back.jpg" width="150" alt="g_fast_back.png">
+<img src="images/go-autoplay/g_vangscherm.jpg" width="220" alt="g_vangscherm.png"> <img src="images/go-autoplay/g_berries.jpg" width="150" alt="g_berries.png"> <img src="images/go-autoplay/g_ring_1.jpg" width="150" alt="g_ring_1.png">
 
 **When:** The catch screen is open.
 
-Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back after a clear hit to skip the animation and checks on the map whether it was caught.
+Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short at the same Pokémon it throws further with every ball.
 
 **In the log:** `encounter opened`, `thrown`, `too many misses - running away`, `berry fed`
 
-**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_catch_wait.png`, `g_berry_open.png`, `g_fast_back.png`
+**Picture:** `g_vangscherm.png`, `g_berries.png`, `g_richten.png`, `g_ring_<n>.png`, `g_ring_unreadable_<n>.png`, `g_ring_none_<n>.png`, `g_flight_<n>.png`, `g_catch_result.png`, `g_catch_wait.png`, `g_berry_open.png`
 
 **Then:** The map.
 

@@ -70,7 +70,6 @@ All options, as the program shows them, with their defaults:
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |
 | **Throw:** Where the ball is aimed. Realistic: like a person does, no matter what the ring says. The others aim for that kind of throw. | Realistic |
 | Always throw a curveball | off |
-| Fast catch: after a clear hit press Back to skip the catch animation | off |
 | My buddy walks along on the map | off |
 | Spin PokéStops when the Pokémon storage is full (catching pauses until there is room) | off |
 | Open gifts from friends | on |

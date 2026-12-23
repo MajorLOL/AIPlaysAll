@@ -2438,8 +2438,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(differ == 0, start.isEmpty() ? QString("the start of the game and the battles of a run are done as gamebot.py does them") : start.last());
     }
     //  A step on the map, ported to C++ (issue #31): the looks of the Brain at the map, do_map() (a Pokémon, a PokéStop, turning the
-    //  camera, the gifts of the hour, the full storage, a fast catch that is checked) and do_pokestop(), with the readers of pixels, played
-    //  on the stories of the Python code.
+    //  camera, the gifts of the hour, the full storage) and do_pokestop(), with the readers of pixels, played on the stories of the
+    //  Python code.
     {
         QStringList map;
         const int differ = PokemonGo::Map::run_map_checks(agent_folder + "/../tests/fixtures/map_golden.json.qz", map);
@@ -2477,9 +2477,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         check(differ == 0, play_report.isEmpty() ? QString("the throw of a ball is done as gamebot.py does it") : play_report.last());
     }
     //  The catch screen around the throw, ported to C++ (issue #31): the ball that is chosen, the berry that is fed (the berry tray read
-    //  by the tesseract program), the throws, waiting for the result, the OK of the result screen, the fast catch (BACK while the ball comes
-    //  down) and finishing a catch when the time is up - little stories played on a pretend phone with a pretend clock, event by event as the
-    //  Python code did them.
+    //  by the tesseract program), the throws, waiting for the result, the OK of the result screen and finishing a catch when the time is
+    //  up - little stories played on a pretend phone with a pretend clock, event by event as the Python code did them.
     {
         QStringList catch_report;
         const int differ = PokemonGo::Catch::run_catch_checks(agent_folder + "/../tests/fixtures/catch_golden.json.qz", catch_report);
@@ -4126,7 +4125,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         for (const std::string& program : {autoplay, battles, teams, part}){
             const std::vector<std::pair<std::string, bool>> switches = PokemonGo::pokemon_go_switches(program);
             const bool service = program == autoplay;
-            check(service ? switches.size() == 19 : !switches.empty(), "each program says what it asks of the bot's switches (" + QString::fromStdString(program) + ")");
+            check(service ? switches.size() == 18 : !switches.empty(), "each program says what it asks of the bot's switches (" + QString::fromStdString(program) + ")");
         }
     }
 

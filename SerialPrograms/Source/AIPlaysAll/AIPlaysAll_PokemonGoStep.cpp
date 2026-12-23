@@ -387,7 +387,6 @@ double step(Host& host, Map::State& map, State& state){
         return 3;
     }
     if (tapped_pokemon && name == "encounterScreen"){
-        map.enc_xy = last.xy;                       //  (fast catch: where this Pokémon is on the map)
         if (host.sight() != nullptr){
             host.sight()->outcome(host.wall(), true, name);
         }

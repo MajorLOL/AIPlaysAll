@@ -159,12 +159,6 @@ QJsonObject state_json(const State& st){
         {"ball_set", st.enc.ball_set}, {"berry", st.enc.berry}, {"caught", st.enc.caught}, {"start", st.enc.start},
         {"t_result", st.enc.t_result}, {"t_tap", st.enc.t_tap}, {"t_throw", st.enc.t_throw}, {"throws", st.enc.throws},
     };
-    out["enc_xy"] = QJsonObject{{"xy", point_json(st.enc_xy)}};
-    out["fast_pending"] = QJsonObject{
-        {"looks", st.fast_pending.looks}, {"t", st.fast_pending.t}, {"t_back", st.fast_pending.t_back}, {"t_throw", st.fast_pending.t_throw},
-        {"xy", point_json(st.fast_pending.xy)},
-    };
-    out["fast_state"] = QJsonObject{{"fails", st.fast_fails}, {"off_until", st.fast_off_until}};
     out["gift_timer"] = QJsonObject{{"last", st.gift_last}};
     QJsonValue alt = QJsonValue(QJsonValue::Null);
     if (st.last_tap.alt.has_value()){
@@ -232,24 +226,10 @@ State state_of(const QJsonObject& init){
             e.t_throw = o.value("t_throw").toDouble(e.t_throw);
             e.t_result = o.value("t_result").toDouble(e.t_result);
             e.t_tap = o.value("t_tap").toDouble(e.t_tap);
-        }else if (key == "enc_xy"){
-            st.enc_xy = point_of(o.value("xy"));
         }else if (key == "throw_info"){
             if (o.value("hit").isBool()){
                 st.throw_hit = o.value("hit").toBool();
             }
-        }else if (key == "fast_pending"){
-            FastPending& f = st.fast_pending;
-            if (o.contains("xy")){
-                f.xy = point_of(o.value("xy"));
-            }
-            f.t = o.value("t").toDouble(f.t);
-            f.t_throw = o.value("t_throw").toDouble(f.t_throw);
-            f.t_back = o.value("t_back").toDouble(f.t_back);
-            f.looks = o.value("looks").toInt(f.looks);
-        }else if (key == "fast_state"){
-            st.fast_fails = o.value("fails").toInt(st.fast_fails);
-            st.fast_off_until = o.value("off_until").toDouble(st.fast_off_until);
         }else if (key == "last_tap"){
             if (o.value("kind").isString()){
                 st.last_tap.kind = o.value("kind").toString();

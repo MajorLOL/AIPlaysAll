@@ -6,13 +6,13 @@
  *  A port of what Mobile/gamebot.py does at the catch screen around the throw itself (issue #31):
  *
  *  - do_encounter(): the whole encounter - run away when the storage is full, the start of the catch (log line, picture), the limit of
- *    throws, the choice of ball, the berry that is picked from the tray, the throw loop (the throw itself is Throw::throw_ball, the fast
- *    catch is checked on the way) and how long to wait after it;
+ *    throws, the choice of ball, the berry that is picked from the tray, the throw loop (the throw itself is Throw::throw_ball) and how
+ *    long to wait after it;
  *  - wait_for_result(): after a throw, look at the screen again and again until the ball is back in the hand (a miss, or the Pokémon broke
  *    free), the result screen ('TOTAL XP') shows its teal OK button (it is tapped right there) or another screen is there (the picture is
  *    handed to the next step, there is no second screenshot of the same screen);
- *  - fast_catch_leave() and finish_catch(): what to do when the catch is over (the screen kinds map, exit, discard, bag, menu and other of
- *    gamebot's _screen_kind, which is not the Nav one);
+ *  - screen_kind(): what the screen is when its words are read (the kinds map, exit, discard, bag, menu and other of gamebot's
+ *    _screen_kind, which is not the Nav one), and finish_catch(): a catch that is finished first when the time is up;
  *  - catch_result_button(), tap_catch_result() and mark_caught(): the OK of the result screen, and the count of the catch;
  *  - tap_button(): a wide button in the middle of the screen (OK, CLAIM REWARD, 'I am a passenger'), never one that starts a battle or joins a group;
  *  - tray_labels() and pick_berry(): the table of the text reader turned into the labels of the berry tray (with the quirks of Python's
@@ -121,9 +121,6 @@ std::optional<std::pair<QString, Point>> pick_berry(Host& host, const cv::Mat& i
 
 //  A Pokémon is on the catch screen: choose the ball, feed a berry, throw until it is caught or gone.  Returns the seconds to wait.
 double do_encounter(Host& host, State& state, const cv::Mat& img);
-//  The last ball came down on the Pokémon: press BACK so that the catch animation is skipped.  Returns the seconds to wait when the game is
-//  back on the map (or a question over the map was answered), nothing when the normal way of waiting for the result has to carry on.
-std::optional<double> fast_catch_leave(Host& host, State& state, double t_throw);
 //  What the screen is when the words are read (gamebot._screen_kind()): "map", "exit" ('Do you want to exit?'), "discard", "bag", "menu" or "other".
 QString screen_kind(Loop::Host& host, const cv::Mat& img, const Nav::Lines& lines);
 //  The time is up: a catch that is going on is finished first (at most FINISH_MAX_S).  `with_beat`: the host is told of every step (host.beat()).

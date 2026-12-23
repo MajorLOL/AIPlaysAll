@@ -199,7 +199,6 @@ QJsonObject state_json(Replay& host, const Map::State& map, const State& st){
         {"ball_set", map.enc.ball_set}, {"berry", map.enc.berry}, {"caught", map.enc.caught}, {"start", num(map.enc.start)},
         {"t_result", num(map.enc.t_result)}, {"t_tap", num(map.enc.t_tap)}, {"t_throw", num(map.enc.t_throw)}, {"throws", map.enc.throws},
     });
-    out.insert("enc_xy", QJsonObject{{"xy", point_json(map.enc_xy)}});
     out.insert("handoff", QJsonObject{
         {"img", map.handoff.img.empty() ? QJsonValue(QJsonValue::Null) : QJsonValue(host.index_of(map.handoff.img))},
         {"t", num(map.handoff.t)},
@@ -276,8 +275,6 @@ void apply_init(Replay& host, Map::State& map, State& st, const QJsonObject& ini
             e.t_throw = o.value("t_throw").toDouble(e.t_throw);
             e.t_result = o.value("t_result").toDouble(e.t_result);
             e.t_tap = o.value("t_tap").toDouble(e.t_tap);
-        }else if (key == "enc_xy"){
-            map.enc_xy = point_of(o.value("xy"));
         }else if (key == "last_tap"){
             if (o.contains("kind")){
                 map.last_tap.kind = o.value("kind").isString() ? std::optional<QString>(o.value("kind").toString()) : std::nullopt;
