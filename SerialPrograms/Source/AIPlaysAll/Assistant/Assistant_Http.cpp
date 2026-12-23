@@ -62,6 +62,12 @@ public:
             network_request.setRawHeader(header.name, header.value);
         }
         network_request.setTransferTimeout(request.idle_timeout_ms);
+        //  HTTP/1.1. Qt opens one connection where HTTP/2 is allowed, and that
+        //  one tries the server's addresses one after the other, 30 seconds
+        //  each, IPv6 first (QTBUG-140556). Without HTTP/2 it tries IPv6 and
+        //  IPv4 next to each other and takes the first that answers. In the
+        //  logs of 20 to 23 December 2026 one new connection in three hung.
+        network_request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
         network_request.setAttribute(
             QNetworkRequest::RedirectPolicyAttribute,
             request.follow_redirects
