@@ -425,6 +425,8 @@ void PhoneBot::reset_for_game(){
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_map.misses.clear();
+    m_map.spin_fails = 0;
+    m_map.stops_rest_until = 0.0;
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
     m_daily.done = false;
