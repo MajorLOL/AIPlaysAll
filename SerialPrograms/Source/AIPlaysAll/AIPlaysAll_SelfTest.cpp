@@ -118,6 +118,7 @@
 #include "ClaudePlays/ClaudePlays_Program.h"
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
+#include "AIPlaysAll_CardReader.h"
 #include "AIPlaysAll_Home.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
@@ -8442,6 +8443,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_periodic_runner(logger);
         failed += check_old_settings(logger);
         failed += run_instances_checks(logger);
+        failed += run_card_reader_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);
         failed += check_ferry_talk(logger);
