@@ -72,6 +72,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `Common/Cpp/Cryptography/SecretSeal.cpp`
 - A `Common/Cpp/Cryptography/SecretSeal.h`
 - M `Common/Cpp/ExpressionEvaluator.cpp`
+- M `Common/Cpp/Filesystem/FileIO.cpp`
 - M `Common/Cpp/ListenerSet.h`
 - M `Common/Cpp/Logging/FileLogger.cpp`
 - M `Common/Cpp/Logging/FileLogger.h`
