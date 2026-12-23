@@ -57,6 +57,9 @@ public:
     //  Brain._ssd() with the map detector on the part `box` of the picture: the boxes it found (at most `top`, at least `threshold`
     //  sure), the best first, with their middles and sizes in pixels of that part.
     virtual std::vector<Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int top) = 0;
+    //  The same on several parts: what each shows, in their order.  (Here one after the other; the detector of the phone does some at
+    //  once.)
+    virtual std::vector<std::vector<Detection>> maps(const cv::Mat& img, const std::vector<cv::Rect>& boxes, double threshold, int top);
 };
 
 //  The bars of the looks (TH_POKEMON, TH_WEAK, TH_TILE to begin with).  vote: a weak hit this sure goes to the vote over pictures.
@@ -116,7 +119,8 @@ private:
         Detection found;
         Box box;
     };
-    std::vector<Hit> look(const cv::Mat& img, const Box& box, char source);
+    static cv::Rect inside(const cv::Mat& img, const Box& box);
+    std::vector<Hit> hits_of(const std::vector<Detection>& found, const Box& box, char source);
 
     Detector& m_detector;
     std::map<std::pair<int, int>, Box> m_src;       //  (x, y) of a Pokémon -> the part of the screen it was seen in

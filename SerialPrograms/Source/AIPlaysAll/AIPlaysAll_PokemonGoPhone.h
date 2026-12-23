@@ -208,6 +208,8 @@ public:
     //  detector on the picture as it is given) and the buttons that can be clicked.  Nothing when there are no models.
     bool has_models();
     std::vector<Models::Detection> map_objects(const cv::Mat& img, double threshold, int top);
+    //  The same for several pictures, some at once: as many answers.
+    std::vector<std::vector<Models::Detection>> map_looks(const std::vector<cv::Mat>& parts, double threshold, int top);
     std::vector<Models::Detection> buttons(const cv::Mat& img);
     //  Wake the screen of the phone up (/v1/wake of the agent; what fails is told in the log).
     void wake();

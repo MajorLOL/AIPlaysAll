@@ -37,6 +37,15 @@ Thresholds default_thresholds(){
     return th;
 }
 
+std::vector<std::vector<Detection>> Detector::maps(const cv::Mat& img, const std::vector<cv::Rect>& boxes, double threshold, int top){
+    std::vector<std::vector<Detection>> out;
+    for (const cv::Rect& box : boxes){
+        out.push_back(map(img, box, threshold, top));
+    }
+    return out;
+}
+
+
 Eyes::Eyes(Detector& detector)
     : th(default_thresholds())
     , m_detector(detector)
@@ -62,10 +71,14 @@ bool pokemon_near(const std::vector<Detection>& res, const Detection& o){
 }
 
 
-std::vector<Eyes::Hit> Eyes::look(const cv::Mat& img, const Box& box, char source){
+cv::Rect Eyes::inside(const cv::Mat& img, const Box& box){
+    return cv::Rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0) & cv::Rect(0, 0, img.cols, img.rows);
+}
+
+//  What an enlarged look (a part of the screen) found: every Pokémon goes to `raw`, the ones that are sure enough are the hits.
+std::vector<Eyes::Hit> Eyes::hits_of(const std::vector<Detection>& found, const Box& box, char source){
     std::vector<Hit> hits;
-    const cv::Rect part = cv::Rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0) & cv::Rect(0, 0, img.cols, img.rows);
-    for (const Detection& o : m_detector.map(img, part, 0.2, 10)){
+    for (const Detection& o : found){
         if (o.label != "pokemon"){
             continue;
         }
@@ -93,11 +106,13 @@ std::vector<Detection> Eyes::map_objects(const cv::Mat& img, bool tiles){
         zoom = m_seen_zoom;
         raw = m_seen_raw;
     }else{
-        res = m_detector.map(img, cv::Rect(0, 0, img.cols, img.rows), 0.2, 10);
+        const Box middle{ZOOM_X0, ZOOM_Y0, ZOOM_X1, ZOOM_Y1};
+        std::vector<std::vector<Detection>> looks = m_detector.maps(img, {cv::Rect(0, 0, img.cols, img.rows), inside(img, middle)}, 0.2, 10);
+        res = std::move(looks[0]);
         for (const Detection& o : res){
             raw.push_back(RawHit{o, 'w'});
         }
-        zoom = look(img, Box{ZOOM_X0, ZOOM_Y0, ZOOM_X1, ZOOM_Y1}, 'z');
+        zoom = hits_of(looks[1], middle, 'z');
         m_seen_img = img;
         m_seen_whole = res;
         m_seen_zoom = zoom;
@@ -122,11 +137,18 @@ std::vector<Detection> Eyes::map_objects(const cv::Mat& img, bool tiles){
     if (tiles){
         //  the thorough (slower) scan in overlapping square tiles; a real Pokémon is seen in several looks
         std::vector<Hit> hits = zoom;
+        std::vector<Box> parts;
+        std::vector<cv::Rect> boxes;
         for (int y0 : TILE_Y){
             for (int x0 : TILE_X){
-                for (const Hit& h : look(img, Box{x0, y0, x0 + TILE, y0 + TILE}, 't')){
-                    hits.push_back(h);
-                }
+                parts.push_back(Box{x0, y0, x0 + TILE, y0 + TILE});
+                boxes.push_back(inside(img, parts.back()));
+            }
+        }
+        const std::vector<std::vector<Detection>> looks = m_detector.maps(img, boxes, 0.2, 10);
+        for (size_t c = 0; c < parts.size(); c++){
+            for (const Hit& h : hits_of(looks[c], parts[c], 't')){
+                hits.push_back(h);
             }
         }
         std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b){ return a.found.score > b.found.score; });
@@ -159,10 +181,15 @@ std::optional<Seen> Eyes::vote_look(const cv::Mat& img, int x, int y, double thr
     if (ZOOM_X0 <= x && x < ZOOM_X1 && ZOOM_Y0 <= y && y < ZOOM_Y1){
         boxes.push_back(Box{ZOOM_X0, ZOOM_Y0, ZOOM_X1, ZOOM_Y1});
     }
-    std::optional<Seen> best;
+    std::vector<cv::Rect> parts;
     for (const Box& b : boxes){
-        const cv::Rect part = cv::Rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0) & cv::Rect(0, 0, img.cols, img.rows);
-        for (const Detection& o : m_detector.map(img, part, std::min(threshold, 0.2), 10)){
+        parts.push_back(inside(img, b));
+    }
+    const std::vector<std::vector<Detection>> looks = m_detector.maps(img, parts, std::min(threshold, 0.2), 10);
+    std::optional<Seen> best;
+    for (size_t c = 0; c < boxes.size(); c++){
+        const Box& b = boxes[c];
+        for (const Detection& o : looks[c]){
             const int ox = o.cx + b.x0;
             const int oy = o.cy + b.y0;
             if (o.label == "pokemon" && o.score >= threshold && std::abs(ox - x) < 150 && std::abs(oy - y) < 150
@@ -191,9 +218,8 @@ std::optional<Seen> Eyes::second_look(const cv::Mat& img, int x, int y){
     for (const auto& one : looks){
         const Box& b = one.first;
         const double bar = one.second;
-        const cv::Rect part = cv::Rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0) & cv::Rect(0, 0, img.cols, img.rows);
         std::vector<Seen> near;
-        for (const Detection& o : m_detector.map(img, part, 0.15, 10)){
+        for (const Detection& o : m_detector.map(img, inside(img, b), 0.15, 10)){
             if (o.label == "pokemon" && std::abs(o.cx + b.x0 - x) < 150 && std::abs(o.cy + b.y0 - y) < 150){
                 near.push_back(Seen{o.score, o.cx + b.x0, o.cy + b.y0, o.w, o.h});
             }
