@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 #include "Concurrency/Mutex.h"
+#include "CpuUtilization/CpuUtilization.h"
 #include "TestRunners/UnitTestDatabase.h"
 #include "ListenerSet.h"
 
@@ -399,6 +400,53 @@ public:
 
 
 //
+//  AIPlaysAll: remove() of a listener that is running for a long time: it
+//  waits without using the processor.
+//
+class Test_ListenerSet_RemoveWaitsQuietly : public UnitTest{
+public:
+    Test_ListenerSet_RemoveWaitsQuietly()
+        : UnitTest("Common::ListenerSet - remove() does not use the processor while it waits")
+    {
+        m_threads = 2;
+    }
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        BlockingListener b;
+        ListenerSet<BlockingListener> set(true);
+        set.add(b);
+        std::thread runner([&]{
+            set.run_method(&BlockingListener::ping);
+        });
+        while (!b.entered.load(std::memory_order_acquire)){
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+        WallDuration used = WallDuration::zero();
+        std::thread remover([&]{
+            const ThreadHandle handle = current_thread_handle();
+            const WallDuration before = thread_cpu_time(handle);
+            set.remove(b);
+            used = thread_cpu_time(handle) - before;
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        b.release.store(true, std::memory_order_release);
+        runner.join();
+        remover.join();
+
+        if (used > std::chrono::milliseconds(200)){
+            return UnitTestResult(
+                "remove() waited half a second, and used the processor for " +
+                std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(used).count()) + " ms of it."
+            );
+        }
+        return true;
+    }
+};
+
+
+
+//
 //  Exception semantics: a listener that throws does not stop the rest of the
 //  listeners from running, and the first exception is rethrown.
 //
@@ -575,6 +623,7 @@ void add_tests_ListenerSet(UnitTestDatabase& database){
     database.add<Test_ListenerSet_Ordering>();
     database.add<Test_ListenerSet_TryRemove>();
     database.add<Test_ListenerSet_RemoveRunningListener>();
+    database.add<Test_ListenerSet_RemoveWaitsQuietly>();
     database.add<Test_ListenerSet_Exceptions>();
     database.add<Test_ListenerSet_ConcurrentChurn>();
 }
