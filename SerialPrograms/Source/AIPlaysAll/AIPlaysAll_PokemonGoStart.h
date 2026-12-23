@@ -73,7 +73,7 @@ std::optional<Found> find_green_button(const cv::Mat& img);
 QString ocr_text(Loop::Host& host, const cv::Mat& img, int y0, int y1);
 //  A news card over the map: it has the word DISMISS at the very bottom of the screen.
 bool news_popup(Loop::Host& host, const cv::Mat& img);
-//  The notice of the start ('Stay Aware of Your Surroundings', 'Do not trespass ...'): it only goes away with OK.
+//  The notice of the start ('Stay Aware of Your Surroundings', 'Do not trespass ...', or the yellow warning sign): it only goes away with OK.
 bool safety_notice(Loop::Host& host, const cv::Mat& img);
 //  The card of the Weekly Challenge, after a start or over the SOCIAL tab of the profile: it only goes away with its X.
 bool weekly_challenge(Loop::Host& host, const cv::Mat& img);
@@ -117,7 +117,7 @@ public:
 };
 
 //  Close Pokémon GO and start it again.  Looks at a screenshot every couple of seconds for at most 100 s; ends when the map has been
-//  there twice in a row.  Throws what the Host throws for closing the game (and Flow::Interrupted when the person stops the bot);
+//  there twice in a row.  A card that startup_screen() does not know is tapped away when it is still there at the second look.  Throws what the Host throws for closing the game (and Flow::Interrupted when the person stops the bot);
 //  a screenshot or a reading that fails is told and tried again.
 void restart_game(Host& host);
 

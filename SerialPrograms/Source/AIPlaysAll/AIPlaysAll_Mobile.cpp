@@ -57,6 +57,7 @@
 #include "AIPlaysAll_PiTls.h"
 #include "AIPlaysAll_PokemonGo.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
+#include "AIPlaysAll_PokemonGoCards.h"
 #include "AIPlaysAll_PokemonGoFight.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoMinigame.h"
@@ -1838,6 +1839,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, flow.isEmpty() ? QString("the walk around a fight is walked as gamebot.py walks it") : flow.last());
+    }
+    //  The cards of the first start of a day (the notice of the start, an invitation, an update, the kilometres of last week): the round X, the
+    //  words that say no, and a game that shows those cards one after the other, started and walked through by the code of the bot.
+    {
+        QStringList cards;
+        const int failed = PokemonGo::Cards::run_cards_checks(cards);
+        for (const QString& line : cards){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(failed == 0, cards.isEmpty() ? QString("the cards of the first start of a day are tapped away") : cards.last());
     }
     //  Starting the game and the battles of a run, ported to C++ (issue #30): the two kinds of green button, the notices of the start,
     //  restart_game() and auto_battle(), played on the stories of the Python code.

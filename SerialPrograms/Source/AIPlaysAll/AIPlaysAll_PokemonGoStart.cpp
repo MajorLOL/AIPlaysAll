@@ -15,6 +15,7 @@
 #include <QRegularExpression>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoStart.h"
+#include "AIPlaysAll_PokemonGoCards.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -124,6 +125,9 @@ bool news_popup(Loop::Host& host, const cv::Mat& img){
 }
 
 bool safety_notice(Loop::Host& host, const cv::Mat& img){
+    if (Cards::warning_sign(img).has_value()){  //  (since December 2026 it is a picture, without words)
+        return true;
+    }
     const QString t = ocr_text(host, img, 1100, 1800);
     for (const char* word : {"SURROUNDINGS", "TRESPASS", "WHILE DRIVING", "DANGEROUS AREAS"}){
         if (t.contains(QLatin1String(word))){
@@ -164,6 +168,11 @@ QString weekly_done(Loop::Host& host, const cv::Mat& img){
 
 
 Look startup_screen(Flow::Host& host, const cv::Mat& img){
+    if (const std::optional<Vision::Spot> ok = Cards::warning_sign(img)){
+        host.log("startup safety notice (the yellow warning sign) - tapping OK");
+        host.tap((int)(ok->x * Loop::REF_W), (int)(ok->y * Loop::REF_H));
+        return Look::Handled;
+    }
     if (news_popup(host, img)){
         host.log("news popup at start-up - tapping DISMISS");
         host.tap(DISMISS_BTN.x, DISMISS_BTN.y);
@@ -210,6 +219,29 @@ Look startup_screen(Flow::Host& host, const cv::Mat& img){
 }
 
 
+namespace{
+
+//  A card with a button, or with a round X, that startup_screen() does not know: the reward of a finished Weekly Challenge is claimed, every other
+//  card is tapped away.  Without this the start waited its whole 100 seconds in front of it.
+bool close_unknown_card(Flow::Host& host, const cv::Mat& img){
+    for (const Vision::Button& button : Vision::wide_buttons(img)){
+        if (button.color != "green"){
+            continue;
+        }
+        if (host.button_label(img, button).remove(QRegularExpression("[^A-Z]")).contains("CLAIMREWARD")){
+            const Vision::Spot at = Vision::button_spot(button);
+            host.log("Weekly Challenge finished at start-up - tapping CLAIM REWARDS");
+            host.tap((int)(at.x * Loop::REF_W), (int)(at.y * Loop::REF_H));
+            return true;
+        }
+        break;                          //  (only the lowest one)
+    }
+    return Cards::close_card(host, img, host.ocr_lines(img, 100, std::nullopt, 0.6), true);
+}
+
+}
+
+
 void restart_game(Host& host){
     host.log("restarting Pokémon GO");
     const double t_begin = host.wall();
@@ -222,6 +254,7 @@ void restart_game(Host& host){
     host.sleep(2);                      //  (nothing useful to see in the first moments)
     const double t0 = host.wall();
     int on_map_frames = 0;
+    int unknown = 0;                    //  looks in a row at a screen that is not known and has something to tap on it
     std::optional<double> first_shot;
     bool up = false;
     while (host.wall() - t0 < START_SECONDS){
@@ -232,6 +265,11 @@ void restart_game(Host& host){
                 first_shot = host.wall() - t_begin;
             }
             result = startup_screen(host, img);
+            unknown = result == Look::Nothing && Cards::something_to_tap(img) ? unknown + 1 : 0;
+            if (unknown >= 2 && close_unknown_card(host, img)){
+                unknown = 0;
+                result = Look::Handled;
+            }
         }catch (const Flow::Interrupted&){
             throw;
         }catch (const std::exception& e){

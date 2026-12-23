@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
+#include "AIPlaysAll_PokemonGoCards.h"
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoThrow.h"
 #include "AIPlaysAll_PokemonGoSight.h"
@@ -105,7 +106,14 @@ bool leave_group_screen(Host& host, const cv::Mat& img, int tries){
     const bool question = text.contains("GROUP WITH OTHER TRAINERS") || (text.contains("ARE YOU SURE") && text.contains("GROUP"));
     const bool screen = text.contains("FIND ME A GROUP") || text.contains("WEEKLY CHALLENGE") || text.contains("JOIN GROUP");
     if (!(question || screen)){
-        return weekly_result(host, lines, tries);
+        return weekly_result(host, lines, tries) || Cards::close_card(host, img, lines, tries >= 2);
+    }
+    if (screen && !question){               //  (an invitation for the Weekly Challenge has no X and BACK does not close it: MAYBE LATER)
+        if (const std::optional<Cards::WayOut> no = Cards::refusal(img, lines, [&](const cv::Mat& line){ return host.ocr_line(line, 1); })){
+            host.log(QString("Weekly Challenge / group screen - tapping %1 at (%2, %3)").arg(no->what).arg(no->at.x).arg(no->at.y));
+            host.tap(no->at.x, no->at.y);
+            return true;
+        }
     }
     std::optional<Point> cancel;
     for (const Nav::Line& line : lines){
@@ -138,12 +146,15 @@ bool weekly_result(Host& host, const Nav::Lines& lines, int tries){
     std::optional<Nav::Line> claim;
     std::optional<Nav::Line> go_on;
     for (const Nav::Line& line : lines){
-        if (line.y < Start::WEEKLY_DONE_Y){
+        if (line.y < WEEKLY_CLAIM_Y){
             continue;
         }
         QString joined = QString(line.text).remove(' ');
         if (!claim.has_value() && joined.contains("CLAIMREWARD")){
             claim = line;
+        }
+        if (line.y < Start::WEEKLY_DONE_Y){
+            continue;
         }
         //  (Python: t.replace(" ", "").strip("!."))
         while (!joined.isEmpty() && (joined.front() == '!' || joined.front() == '.')){
