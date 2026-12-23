@@ -230,6 +230,12 @@ std::optional<Result> spin_result(bool spun, const QStringList& lines){
 }
 
 
+bool round_goes_on(const QString& line){
+    static const QRegularExpression next("^(scan: \\d+: |teams: \\S+ CP \\d+: moves |tags: .* has the tag |party: slot \\d)");
+    return next.match(line).hasMatch();
+}
+
+
 std::optional<LineWatch::Note> LineWatch::line(const QString& text, double now){
     const auto done = [&](std::optional<double>& since, const char* part, Kind kind, Outcome outcome, const std::string& why){
         Note out{part, kind, Result{outcome, why}, since.has_value() ? now - *since : 0.0};
@@ -352,6 +358,13 @@ int run_self_check(QString& log){
             && teams_result(true, false, {"scan: APPRAISE is not in the menu (x)", u("scan: 0 Pokémon read in 3 min")}).outcome == Outcome::FAILED
             && teams_result(true, true, {}).outcome == Outcome::NOTHING && teams_result(true, false, {}).outcome == Outcome::WORKED
             && teams_result(false, false, {"leagues: not read - x"}).why == "not read - x", "the weekly round: read, not read, and cut short");
+    }
+    {
+        check(round_goes_on("scan: 12: azumarill CP 1498 IVs 0/15/15 level 40 (12)") && round_goes_on("teams: ho_oh CP 2151: moves None / FIRE_BLAST, candy None, XL None")
+            && round_goes_on("tags: Azumarill CP 1498 has the tag 'Great League'") && round_goes_on("party: slot 1: Azumarill CP 1498 at (1, 2)"),
+            "the weekly round goes on: no reason to say that the bot is stuck");
+        check(!round_goes_on("scan: the appraisal bars did not come (debug/g_scan_appraise.png)") && !round_goes_on("teams: weekly round for ares - the leagues changed")
+            && !round_goes_on("party: tapping the tab PARTY at (1, 2)") && !round_goes_on(""), "a line of the weekly round that is no next Pokemon");
     }
     {
         check(bag_result(120, {}).outcome == Outcome::WORKED, "the bag: items discarded is a success");

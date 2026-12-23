@@ -1276,6 +1276,100 @@ int scan_collection(Host& host, std::optional<int> limit, const QString& search,
 //  The teams on the phone
 //  ---------------------------------------------------------------------
 
+std::optional<long long> number_above(const Nav::Lines& lines, const QString& word, double k, const QString& exclude){
+    static const QRegularExpression number("^\\d[\\d.,]*$", UCP);
+    static const QRegularExpression marks("[.,]");
+    for (const Nav::Line& l : lines){
+        for (size_t i = 0; i < l.words.size(); i++){
+            const Nav::Word& label = l.words[i];
+            if (!label.text.contains(word)){
+                continue;
+            }
+            if (!exclude.isEmpty() && (label.text.contains(exclude) || (i + 1 < l.words.size() && l.words[i + 1].text.contains(exclude)
+                && l.words[i + 1].x - label.x < 200 * k))){
+                continue;                                   //  (CANDY of CANDY XL)
+            }
+            std::optional<std::pair<int, QString>> best;
+            for (const Word& w : words_of(lines)){
+                const int dx = std::abs(w.x - label.x);
+                if (0 < label.y - w.y && label.y - w.y < 130 * k && dx < 260 * k && number.match(w.w).hasMatch()
+                    && (!best.has_value() || dx < best->first)){
+                    best = {dx, w.w};
+                }
+            }
+            if (best.has_value()){
+                return best->second.remove(marks).toLongLong();
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+PageNumbers page_numbers(const Nav::Lines& lines, int w, double k){
+    static const QRegularExpression number("^\\D?(\\d[\\d.,]*)$", UCP);            //  (the sign in front of a number can be read as a letter: "S50")
+    static const QRegularExpression marks("[.,]");
+    const std::vector<Word> words = words_of(lines);
+    //  (the picture in front of a number can be read as a digit, "1 123.456": the longest one, of two as long the one on the right)
+    const auto at = [&](double x0, double x1, int y) -> std::optional<long long>{
+        QString best;
+        int best_x = 0;
+        for (const Word& word : words){
+            const QRegularExpressionMatch m = number.match(word.w);
+            if (m.hasMatch() && word.x >= x0 * w && word.x <= x1 * w && std::abs(word.y - y) < 30 * k){
+                const QString digits = QString(m.captured(1)).remove(marks);
+                if (digits.size() > best.size() || (digits.size() == best.size() && word.x > best_x)){
+                    best = digits;
+                    best_x = word.x;
+                }
+            }
+        }
+        return best.isEmpty() ? std::nullopt : std::optional<long long>(best.toLongLong());
+    };
+    for (const Word& middle : words){
+        //  (the row of POWER UP has its numbers at 0.58 and 0.72, and the one of the weight and the height has none in the middle)
+        const std::optional<long long> candy = at(0.45, 0.57, middle.y);
+        const std::optional<long long> stardust = at(0.18, 0.42, middle.y);
+        const std::optional<long long> xl = at(0.62, 0.82, middle.y);
+        if (candy.has_value() && stardust.has_value() && xl.has_value()){
+            return PageNumbers{stardust, candy, xl};
+        }
+    }
+    //  Not the whole row: what stands over a label.  A CANDY on the right is that of CANDY XL, also when its XL was not read.
+    const auto candy_labels = [&](bool right){
+        Nav::Lines out = lines;
+        for (Nav::Line& line : out){
+            std::erase_if(line.words, [&](const Nav::Word& word){ return word.text.contains("CANDY") && (word.x > 0.60 * w) != right; });
+        }
+        return out;
+    };
+    const std::optional<long long> xl = number_above(lines, "XL", k);
+    return PageNumbers{number_above(lines, "STARDUST", k), number_above(candy_labels(false), "CANDY", k, "XL"),
+        xl.has_value() ? xl : number_above(candy_labels(true), "CANDY", k)};
+}
+
+QString move_of_line(const QString& text, const Collection::Species* row){
+    static const QRegularExpression not_letter("[^\\p{L}]");
+    if (text.contains("BONUS")){
+        return QString();
+    }
+    const auto known = [&](const QString& move){
+        return !move.isEmpty() && (move == "FRUSTRATION" || move == "RETURN" || (row != nullptr && (row->fast.contains(move) || row->charged.contains(move))));
+    };
+    const QString whole = Battle::find_move(text);
+    if (known(whole)){
+        return whole;
+    }
+    QStringList words;
+    for (const QString& w : text.split(' ', Qt::SkipEmptyParts)){
+        if (QString(w).remove(not_letter).size() >= 3){
+            words << w;
+        }
+    }
+    const QString move = Battle::find_move(words.join(' '));
+    return known(move) ? move : QString();
+}
+
+
 namespace{
 
 cv::Mat search_and_open(Host& host, const Nav::Lines& lines, const cv::Mat& shot, const QString& text){
@@ -1283,29 +1377,6 @@ cv::Mat search_and_open(Host& host, const Nav::Lines& lines, const cv::Mat& shot
     const cv::Mat res = Flow::settled(host, 2.0);
     tap_at(host, xy(res, FIRST_TILE[0], FIRST_TILE[1]));
     return Flow::settled(host, 2.0);
-}
-
-std::optional<long long> number_above(const Nav::Lines& lines, const QString& word, double k, const QString& exclude = QString()){
-    static const QRegularExpression number("\\d[\\d.,]*", UCP);
-    static const QRegularExpression marks("[.,]");
-    for (const Nav::Line& l : lines){
-        if (l.text.contains(word) && !(!exclude.isEmpty() && l.text.contains(exclude))){
-            std::vector<std::pair<int, QString>> above;
-            for (const Nav::Line& l2 : lines){
-                if (0 < l.y - l2.y && l.y - l2.y < 130 * k && std::abs(l2.x - l.x) < 260 * k){
-                    above.emplace_back(l.y - l2.y, l2.text);
-                }
-            }
-            std::sort(above.begin(), above.end());
-            for (const std::pair<int, QString>& a : above){
-                const QRegularExpressionMatch m = number.match(a.second);
-                if (m.hasMatch()){
-                    return QString(m.captured(0)).remove(marks).toLongLong();
-                }
-            }
-        }
-    }
-    return std::nullopt;
 }
 
 QJsonValue opt_number(const std::optional<long long>& x){
@@ -1386,9 +1457,10 @@ int check_team(Host& host, const Stop& stop){
             const cv::Mat page = search_and_open(host, got->second, got->first, QString("%1&cp%2").arg(name).arg(m.value("cp").toInt()));
             const Nav::Lines pl = host.ocr_lines(page, 60, 2150);
             const double k = page.rows / 2208.0;
-            m["candy"] = opt_number(number_above(pl, "CANDY", k, "XL"));
-            m["xl"] = opt_number(number_above(pl, "XL", k));
-            m["stardust"] = opt_number(number_above(pl, "STARDUST", k));
+            const PageNumbers has = page_numbers(pl, page.cols, k);
+            m["candy"] = opt_number(has.candy);
+            m["xl"] = opt_number(has.xl);
+            m["stardust"] = opt_number(has.stardust);
             const int h = page.rows;
             const int w = page.cols;
             host.swipe(w / 2, (int)(h * 0.80), w / 2, (int)(h * 0.35), 400);     //  down to the moves
@@ -1398,13 +1470,13 @@ int check_team(Host& host, const Stop& stop){
             QString fast;
             QStringList charged;
             for (const Nav::Line& l : ll){
-                const QString mv = Battle::find_move(l.text);
+                const QString mv = move_of_line(l.text, row);
                 if (mv.isEmpty()){
                     continue;
                 }
-                if (row != nullptr && row->fast.contains(mv) && fast.isEmpty()){
-                    fast = mv;
-                }else if (row != nullptr && row->charged.contains(mv) && !charged.contains(mv)){
+                if (row != nullptr && row->fast.contains(mv)){
+                    fast = fast.isEmpty() ? mv : fast;
+                }else if (!charged.contains(mv)){
                     charged.append(mv);
                 }
             }

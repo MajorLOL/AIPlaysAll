@@ -66,6 +66,11 @@ std::optional<Result> spin_result(bool spun, const QStringList& lines);
 std::string last_reason(const QStringList& lines, const QString& start = QString());
 
 
+//  A line of the weekly round of the teams that says that it went on to the next Pokémon.  The round takes more than half an hour and counts nothing (no
+//  PokéStop, no catch), so these lines are its progress for the stuck watch.
+bool round_goes_on(const QString& line);
+
+
 //  The parts that only the lines of the log tell: starting the game, opening a Pokémon on the map, the fast catch.
 class LineWatch{
 public:

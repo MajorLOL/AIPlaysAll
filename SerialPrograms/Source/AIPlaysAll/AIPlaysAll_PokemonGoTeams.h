@@ -107,6 +107,22 @@ struct Page{
     std::optional<QStringList> types;
 };
 Page read_page(Host& host, const cv::Mat& img, const Nav::Lines& lines);
+//  The number over a label of a Pokémon's page (STARDUST, CANDY, CANDY XL): the one closest to the label from the left or the right.  The reader puts
+//  the three numbers in one line, and the labels too: the first number of that line was the stardust, which was kept as the candy (23 December).
+//  `k`: the size of the screen (1 for a height of 2208); `exclude`: a label with this word next to it is another one.
+std::optional<long long> number_above(const Nav::Lines& lines, const QString& word, double k, const QString& exclude = QString());
+//  The three of them on a page of `w` wide.  The labels are small and pale, and were not read at all on 8 of 12 pages on 23 December: the row with a
+//  number in the middle and one on each side ("123.456 317 50") is looked for first, the labels say which number is which when one of the three is missing.
+struct PageNumbers{
+    std::optional<long long> stardust;
+    std::optional<long long> candy;
+    std::optional<long long> xl;
+};
+PageNumbers page_numbers(const Nav::Lines& lines, int w, double k);
+//  A move of this species in a line of its page, "" when there is none.  Next to the name are the sign of the type, the bars of a charged attack and
+//  the damage, and with a bonus that is "14+6": the whole line is not close enough to the name then, the words of three letters or more are.  The line
+//  SHADOW BONUS under the moves of a shadow Pokémon is not the move Shadow Bone.
+QString move_of_line(const QString& text, const Collection::Species* row);
 
 
 //  ---- the steps
