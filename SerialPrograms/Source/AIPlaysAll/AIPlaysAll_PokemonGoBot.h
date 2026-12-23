@@ -18,7 +18,7 @@
  *    and the closing of the game that the bag needs sent to the agent (see shell()); when the storage and the bag are both full and the game
  *    has been closed, the bot stops (gamebot.py waits there until it sees the game running again - `pidof` -, which the agent cannot tell);
  *  - the GO Pass (Quests::claim_quests: the quest button that turns gold, the tab GO PASS, VIEW REWARDS, CLAIM ALL; the memory of the last look is in
- *    the program): the ported code, over the same touches and swipes;
+ *    the program): the ported code, over the same touches and swipes; only here: the rest of the research when that had nothing (Quests::claim_rest);
  *  - the temperatures: from the agent (0.2.4 and later: /v1/heat); with an older agent the pause when it gets hot does not happen;
  *  - the layout of the screen: taken to be the one of the canvas (the agent brings every screenshot to the canvas);
  *  - the camera that turns while the next picture is looked at: the swipe is made right away and waited for, which is slower but the same
