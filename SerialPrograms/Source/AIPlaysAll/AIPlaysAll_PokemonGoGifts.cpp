@@ -472,6 +472,7 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
         return;
     }
 
+    bool message_closed = false;                        //  a message over the gift (the bag is full, the limit of the day) was closed
     if (f.gift || is_gift_screen(img)){                 //  tapping a friend with a gift opens the gift
         std::optional<Button> btn = pill_button(img);
         if (!btn.has_value() && is_gift_screen(img)){
@@ -490,11 +491,13 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
             }else if (any_text(lines, {"BAG", "FULL"})){  //  (build 0.3.0.32: this blocked the whole day, also after the bag had room)
                 host.log("gifts: the bag is full - no more opening in this round (the next round tries again)");
                 state.bag_full_round = true;
+                message_closed = true;
                 host.back();
                 host.sleep(2);
             }else if (any_text(lines, {"MAXIMUM"}) || any_text(lines, {"LIMIT"})){
                 host.log("gift limit reached - no more opening today");
                 state.open_blocked = true;
+                message_closed = true;
                 host.back();
                 host.sleep(2);
             }else{
@@ -518,6 +521,13 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
         bool found = false;
         for (int k = 0; k < PROFILE_LOOKS; k++){
             img = host.screenshot();
+            if (message_closed && is_gift_screen(img)){ //  under the message the gift was still open, in front of the profile: close it too
+                //  (5 to 23 December 2026: after such a message the label was never found, 9 of 9 times, about a minute each.)
+                message_closed = false;
+                host.back();
+                host.sleep(2.5);
+                continue;
+            }
             lines = host.ocr_lines(img, 0, 2208);
             if (is_friendship_screen(lines)){           //  a scroll opened the friendship level: close it, scroll again
                 host.save_picture("g_friendship_level.png", img);
