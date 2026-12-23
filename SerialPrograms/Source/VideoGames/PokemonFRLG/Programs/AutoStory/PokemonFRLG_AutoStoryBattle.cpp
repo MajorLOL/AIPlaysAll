@@ -54,6 +54,7 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNameMark.h"
+#include "PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_AutoStorySafari.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 
@@ -2439,16 +2440,16 @@ StoryBattleResult run_story_battle(
             );
         }
         if (!shiny_caught && ball_last && legendary && !roamer && !shiny_safari && !lost){
-            //  A legendary Pokemon of the story cannot flee, and nothing
-            //  else ends the battle on its turn: over right after a ball
-            //  is a catch whose text was not read. (LUGIA, 20 December
-            //  2026: four tries ended so, the "Gotcha!" not recognized, the
-            //  nickname question and the POKeDEX page pressed through
-            //  blind, and each catch was thrown away with the save loaded
-            //  again.)
-            console.log("The battle ended right after a ball, without the battle menu again: caught.", COLOR_BLUE);
-            shiny_caught = true;
-            shiny_catching = false;
+            //  Not a catch: that is seen ("Gotcha!", the POKeDEX page, the
+            //  nickname question). It got away, by a NO to "Use next
+            //  POKeMON?" (PokemonFRLG_AutoStoryQuestion.h), or it fainted.
+            //  From 21 to 23 December 2026 this counted as a catch: HO-OH
+            //  stood in the POKeDEX table, and was still on Navel Rock. The
+            //  save in front of it is loaded for another try.
+            console.log(
+                "The battle ended right after a ball, and no catch was seen: it got away, or it fainted.",
+                COLOR_ORANGE
+            );
         }
         if (!shiny_caught){
             return result;
@@ -2463,7 +2464,7 @@ StoryBattleResult run_story_battle(
 
     while (current_time() < deadline){
         BattleMenuWatcher battle_menu(COLOR_RED);
-        BattleLearnDialogWatcher question(COLOR_RED);
+        StoryQuestionWatcher question(COLOR_RED);
         PartyMenuWatcher party_menu(COLOR_RED);
         AdvanceBattleDialogWatcher advance(COLOR_RED);
         //  After a ball: the POKeDEX page of a species caught the first time.
@@ -2598,7 +2599,7 @@ StoryBattleResult run_story_battle(
                 //  game takes no input before it is over. Anything of a
                 //  battle in that time: it goes on.
                 BattleMenuWatcher menu_again(COLOR_RED);
-                BattleLearnDialogWatcher question_again(COLOR_RED);
+                StoryQuestionWatcher question_again(COLOR_RED);
                 PartyMenuWatcher party_again(COLOR_RED);
                 AdvanceBattleDialogWatcher advance_again(COLOR_RED);
                 battle_goes_on = wait_until(
@@ -3447,8 +3448,9 @@ StoryBattleResult run_story_battle(
                 answer(context, true);
                 break;
             case Question::USE_NEXT:
-                memory.lead_faints++;
-                result = StoryBattleResult::LEAD_FAINTED;
+                //  YES: the party menu comes, and counts the faint. (NO
+                //  runs from the battle.)
+                ball_last = false;
                 answer(context, true);
                 break;
             case Question::SWITCH:
@@ -3903,9 +3905,15 @@ StoryBattleResult run_story_battle(
                 //  when the battle menu comes with it, it does not open the
                 //  bag (the cursor is on BAG after a ball). No evolution can
                 //  be stopped by it here, and on the nickname question it is
-                //  the "NO" wanted.
+                //  the "NO" wanted. Not on "Use next POKeMON?", should its
+                //  YES/NO box not have been seen: "NO" runs from the battle.
                 if (balls_thrown > 0 && shiny_catching && !shiny_caught){
-                    pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                    const std::string text = read_text(screen, BATTLE_TEXT_BOX, true);
+                    const bool use_next = story_says(text, "next");
+                    console.log(
+                        "While catching, a text box without the arrow (\"" + text + "\"): " + (use_next ? "A." : "B.")
+                    );
+                    pbf_press_button(context, use_next ? BUTTON_A : BUTTON_B, 160ms, 840ms);
                     context.wait_for_all_requests();
                     break;
                 }
