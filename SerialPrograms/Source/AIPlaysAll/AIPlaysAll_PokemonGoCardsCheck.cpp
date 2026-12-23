@@ -286,6 +286,51 @@ Screen eggs_screen(){
     out.back = true;
     return out;
 }
+//  What came at the start on 13 and 23 December: an egg that hatches, the page of the new Pokémon and a new friendship level.  The last two have no
+//  button and no X, only BACK closes them.
+Screen egg_screen(){
+    Screen out{"the egg that hatches", page(cv::Scalar(60, 40, 90)), {line_at("OH?", 884, 300)}, {}, {}};
+    out.closes = around(0.35, 0.65, 0.35, 0.65);
+    return out;
+}
+Screen new_pokemon_screen(){
+    Screen out{"the page of the hatched Pokémon", page(cv::Scalar(225, 240, 235)), {line_at("CP 512", 884, 260), line_at("BUDEW", 884, 1010),
+        line_at("64 / 64 HP", 884, 1110), line_at("0,95 KG GRASS / POISON 0,2 M", 884, 1260), line_at("123.456 STARDUST 41 BUDEW CANDY", 884, 1500),
+        line_at("POWER UP 1.300 1", 884, 1700)}, {}, {}};
+    out.back = true;
+    return out;
+}
+//  While it hatches the reader makes words of the sparks; it goes on by itself.
+Screen sparks_screen(){
+    Screen out{"the sparks of the egg", page(cv::Scalar(240, 250, 255)), {line_at("X II", 500, 700), line_at("TI A", 900, 1200), line_at("I", 1200, 1500)}, {}, {}};
+    out.looks = 9;
+    return out;
+}
+//  What the reader gave for the whole page of a Pokémon on 23 December (other numbers), and one without the weight.
+Screen real_page_screen(){
+    Screen out = new_pokemon_screen();
+    out.lines = {line_at("496", 906, 193), line_at("MAGNEZONE", 885, 1147), line_at("232,5KG 1,25M", 884, 1467), line_at("1 123.456 \u00bb 317 S50", 884, 1733)};
+    return out;
+}
+Screen faint_page_screen(){
+    Screen out = new_pokemon_screen();
+    out.lines = {line_at("496", 906, 193), line_at("MAGNEZONE", 885, 1147), line_at("GYMS & RAIDS", 680, 2176)};
+    return out;
+}
+//  A BACK that came when the map was there already.
+Screen exit_screen(){
+    Screen out{"the question about the exit", page(cv::Scalar(240, 245, 240)), {line_at("DO YOU WANT TO EXIT POKÉMON GO?", 884, 950), line_at("CANCEL", 884, 1480)}, "OK", {}};
+    draw_button(out.picture, 0.53, 0.60, 0.33, 0.73);
+    out.closes = around(0.65, 0.69, 0.40, 0.60);
+    out.yes = around(0.53, 0.60, 0.33, 0.73);
+    return out;
+}
+Screen forever_screen(){
+    Screen out{"the new friendship level", page(cv::Scalar(225, 200, 240)), {line_at("YOU AND TRAINER ARE NOW FOREVER FRIENDS!", 884, 1300),
+        line_at("3 NEW BONUSES UNLOCKED!", 884, 1420), line_at("SEE DETAILS", 884, 1520), line_at("225.000 XP", 884, 1700)}, {}, {}};
+    out.back = true;
+    return out;
+}
 
 }
 
@@ -434,6 +479,13 @@ int run_cards_checks(QStringList& report){
         {"with a finished Weekly Challenge", {loading_screen(), notice_screen(), finished_screen(), friends_screen(), map_screen()}},
         {"with the question about an update", {loading_screen(), update_screen(), map_screen()}},
         {"on a Monday", {loading_screen(), notice_screen(), walked_screen(), map_screen()}},
+        {"with an egg", {loading_screen(), egg_screen(), new_pokemon_screen(), map_screen()}},
+        {"with an egg that hatches slowly", {loading_screen(), egg_screen(), sparks_screen(), real_page_screen(), map_screen()}},
+        {"with an egg and a page that takes BACK twice", {loading_screen(), egg_screen(), new_pokemon_screen(), new_pokemon_screen(), map_screen()}},
+        {"with an egg and a page of which little is read", {loading_screen(), egg_screen(), faint_page_screen(), map_screen()}},
+        {"with an egg and the question about the exit", {loading_screen(), egg_screen(), new_pokemon_screen(), exit_screen(), map_screen()}},
+        {"with an egg and a new friendship level", {loading_screen(), egg_screen(), new_pokemon_screen(), forever_screen(), map_screen()}},
+        {"with a new friendship level", {loading_screen(), forever_screen(), map_screen()}},
     };
     for (const auto& start : starts){
         Game game(start.second);
@@ -448,6 +500,22 @@ int run_cards_checks(QStringList& report){
         Game game({unknown, map_screen()});
         Start::restart_game(game);
         check(!game.at_the_end() && game.wrong == 0, "the green button of an unknown card is tapped at the start");
+    }
+    {   //  The sparks get no BACK, and a page that stays gets three.
+        Screen sparks = sparks_screen();
+        Game game({egg_screen(), sparks, map_screen()});
+        Start::restart_game(game);
+        check(game.backs == 0 && game.at_the_end(), QString("BACK is used %1 time(s) while an egg hatches").arg(game.backs));
+        Screen stays = new_pokemon_screen();
+        stays.back = false;
+        Game stuck({egg_screen(), stays, map_screen()});
+        Start::restart_game(stuck);
+        check(stuck.backs == 3, QString("BACK is used %1 times on the page of a hatched Pokémon").arg(stuck.backs));
+    }
+    {   //  A page with many words that comes without an egg is left alone (BACK on a page that is loading would ask to close the game).
+        Game game({new_pokemon_screen(), map_screen()});
+        Start::restart_game(game);
+        check(!game.at_the_end() && game.backs == 0, "BACK is used at the start on a page that is not known");
     }
     //  The walk back to the map and the walk to the battles, from each of the cards.
     for (const Screen& card : {notice_screen(), invitation_screen(), friends_screen(), update_screen(), walked_screen(), eggs_screen()}){

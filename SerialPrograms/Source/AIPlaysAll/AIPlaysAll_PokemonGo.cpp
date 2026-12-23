@@ -1305,6 +1305,14 @@ private:
                         reserves << v.toObject().value("mon").toObject().value("name").toString();
                     }
                     env.log(("teams: " + title + ": " + members.join(", ") + (reserves.isEmpty() ? QString() : " | reserves: " + reserves.join(", "))).toStdString());
+                    QStringList now;
+                    for (const QJsonValue& v : PokemonGo::Teams::team_to_play(t, title)){
+                        const QJsonObject m = v.toObject().value("mon").toObject();
+                        now << QString("%1 CP %2").arg(m.value("name").toString()).arg(m.value("cp").toInt());
+                    }
+                    if (!now.isEmpty()){
+                        env.log(("teams: " + title + ": to fight with now: " + now.join(", ")).toStdString());
+                    }
                 }
                 ok = !all.isEmpty();
                 how = ok ? QString("the teams are made") : QString("no teams: scan your Pokémon first");

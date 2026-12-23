@@ -42,6 +42,7 @@
 #include <QCryptographicHash>
 #include <QPainter>
 #include <QPixmap>
+#include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -127,6 +128,7 @@
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
 #include "Common/Cpp/Concurrency/PeriodicRunner.h"
+#include "Common/Cpp/Logging/FileLogger.h"
 #include "ClaudePlays/ClaudePlays_Program.h"
 #include "ClaudePlays/ClaudePlays_Sees.h"
 #include "AIPlaysAll_About.h"
@@ -1856,6 +1858,40 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
         }
     }
+    //  ... and the steps in it, from every save of the story: none of them a
+    //  save, and the path goes on right after the last one.
+    {
+        using namespace NintendoSwitch::PokemonFRLG;
+        const StoryScript& script = AutoStoryData::story_CHARMANDER();
+        std::string failed;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            for (size_t from = 0; from < segment.step_count; from++){
+                if (from > 0 && script.step(segment, from - 1).type != StepType::SAVE){
+                    continue;
+                }
+                size_t until = 0;
+                const std::string steps = story_steps_for_rescue(script, segment, from, until);
+                size_t expected = 0;
+                size_t at = 0;
+                for (size_t k = from; k < until && at != std::string::npos; k++){
+                    if (script.step(segment, k).type != StepType::SAVE){
+                        at = steps.find(std::to_string(k + 1) + ". ", at);
+                        expected++;
+                    }
+                }
+                if (until != std::min<size_t>(segment.step_count, from + 30) || at == std::string::npos ||
+                    (size_t)std::count(steps.begin(), steps.end(), '\n') != expected
+                ){
+                    failed = std::string(segment.id) + " from step " + std::to_string(from + 1) + ":\n" + steps;
+                }
+            }
+        }
+        if (!failed.empty()){
+            wrong++;
+            logger.log("Assistant test: failed: the steps for Claude's rescue in the AutoStory: " + failed, COLOR_RED);
+        }
+    }
     //  The way back after a chat's detour that paused the AutoStory in the
     //  middle of a step: the spot, the facing, what the detour did, the
     //  time, and no saving.
@@ -3230,6 +3266,77 @@ int check_periodic_runner(Logger& logger){
 
     logger.log(
         "Periodic runner test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The rotation of the log (Common/Cpp/Logging/FileLogger.h) while a program
+//  that was started with the log open still runs. On Windows it had the open
+//  file too, and the rename failed until it ended: after an update from the
+//  window of an installation, for as long as the new main window was open (23
+//  December 2026).
+int check_log_rotation(Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("Log rotation test: FAILED: " + what, COLOR_RED);
+        }
+    };
+
+    const int LINES = 500;
+    QTemporaryDir folder;
+    const QDir dir(folder.path());
+    QProcess child;
+    child.setStandardOutputFile(QProcess::nullDevice());
+    {
+        FileLoggerConfig config;
+        config.file_path = dir.filePath("rotation.log").toStdString();
+        config.max_file_size_bytes = 2000;
+        FileLogger file_logger(GlobalThreadPools::unlimited_normal(), config);
+#ifdef _WIN32
+        //  How it was: a file that the child does get.
+        const std::wstring before = dir.filePath("before.txt").toStdWString();
+        FILE* inherited = _wfopen(before.c_str(), L"wb");
+        child.start("ping", {"-n", "60", "127.0.0.1"});
+#else
+        child.start("sleep", {"60"});
+#endif
+        check(child.waitForStarted(30000), "a program that runs for a while starts");
+#ifdef _WIN32
+        if (inherited != nullptr){
+            fclose(inherited);
+        }
+        logger.log(
+            std::string("Log rotation test: a file that the other program inherited ") +
+            (QFile::rename(dir.filePath("before.txt"), dir.filePath("after.txt")) ? "can" : "cannot") +
+            " be renamed while that runs."
+        );
+#endif
+        for (int line = 0; line < LINES; line++){
+            file_logger.log("line " + std::to_string(line));
+        }
+    }
+    check(child.state() == QProcess::Running, "it still runs after the rotation");
+    int lines = 0;
+    const QStringList files = dir.entryList({"rotation*.log"}, QDir::Files);
+    for (const QString& name : files){
+        QFile file(dir.filePath(name));
+        if (file.open(QIODevice::ReadOnly)){
+            lines += (int)file.readAll().count('\n');
+        }
+    }
+    check(files.size() > 1, "the log is renamed while another program runs");
+    check(lines == LINES, "no line is lost (" + std::to_string(lines) + " of " + std::to_string(LINES) + ")");
+    child.kill();
+    child.waitForFinished(10000);
+
+    logger.log(
+        "Log rotation test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
@@ -5646,6 +5753,88 @@ int check_place(Logger& logger){
         const Screen black;
         place = AutoStoryPlace::find_place(black, "Mt Moon 1F", 18, 9);
         check(!place.clear, "a black screen passed for Mt. Moon (" + place.summary() + ")");
+    }
+
+    //  In front of the nurse, where the player is after a lost battle: every
+    //  Pokemon Center of the route, with people in it. (23 December 2026:
+    //  AGATHA won, the text of it was read wrong, and the program saved there
+    //  and went on to LANCE.)
+    {
+        using AutoStoryPlace::Nurse;
+        auto nurse_at = [&](const std::string& map, int x, int y, int people){
+            Screen screen;
+            check(draw(screen, map, x, y, people), "no such map: " + map);
+            return AutoStoryPlace::nurse_after_loss(screen);
+        };
+        std::set<std::string> centers;
+        for (const StoryScript* script : {
+            &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+        }){
+            for (size_t i = 0; i < script->map_name_count; i++){
+                const std::string map = script->map_names[i];
+                if (map.find(" Pokemon Center 1F") != std::string::npos){
+                    centers.insert(map);
+                }
+            }
+        }
+        for (const std::string& map : centers){
+            const bool indigo = map.rfind("Indigo Plateau", 0) == 0;
+            const bool one = map.rfind("One Island", 0) == 0;
+            const int x = indigo ? 13 : one ? 5 : 7;
+            const int y = indigo ? 12 : 4;
+            const Nurse nurse = indigo ? Nurse::INDIGO_PLATEAU : one ? Nurse::ONE_ISLAND : Nurse::POKEMON_CENTER;
+            check(nurse_at(map, x, y, 0) == nurse && nurse_at(map, x, y, 3) == nurse, "in front of the nurse: " + map);
+            check(
+                nurse_at(map, x, y + 2, 0) == Nurse::NONE && nurse_at(map, x - 1, y, 0) == Nurse::NONE,
+                "not in front of the nurse: " + map
+            );
+        }
+        check(centers.size() >= 12, "Pokemon Centers on the route: " + std::to_string(centers.size()));
+        //  Where battles end.
+        for (const Case& c : {
+            Case{"LORELEI", "Pokemon League Loreleis Room", 6, 6, 0, 0},
+            Case{"BRUNO", "Pokemon League Brunos Room", 6, 6, 0, 0},
+            Case{"AGATHA", "Pokemon League Agathas Room", 6, 6, 0, 0},
+            Case{"LANCE", "Pokemon League Lances Room", 6, 9, 0, 0},
+            Case{"BROCK", "Pewter City Gym", 6, 6, 0, 0},
+            Case{"BLAINE", "Cinnabar Island Gym", 5, 5, 0, 0},
+            Case{"GIOVANNI", "Viridian City Gym", 2, 3, 0, 0},
+            Case{"Mt. Moon", "Mt Moon 1F", 18, 9, 0, 0},
+            Case{"Route 10", "Route 10", 5, 4, 0, 0},
+        }){
+            check(nurse_at(c.map, c.x, c.y, 2) == Nurse::NONE, std::string("no nurse: ") + c.what);
+        }
+        check(AutoStoryPlace::nurse_after_loss(Screen()) == Nurse::NONE, "no nurse on a black screen");
+    }
+
+    //  The steps in the rooms of the League, for the save that was made after
+    //  such a loss: all of them, and no step that starts anywhere else.
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        int leagues = 0;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            bool battle = false;
+            int walks = 0;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::WALK && step.leg >= 0){
+                    const std::string map = script->map_names[script->leg(step.leg).start_map];
+                    const bool rooms = map.rfind("Pokemon League ", 0) == 0;
+                    const bool champion = std::string(segment.id).find("_CHAMPION") != std::string::npos;
+                    check(
+                        story_in_league_rooms(*script, segment, k) == (rooms && (battle || champion)),
+                        std::string("the rooms of the League: ") + segment.id + " step " + std::to_string(k + 1) + " (" + map + ")"
+                    );
+                    walks += rooms ? 1 : 0;
+                }
+                battle |= step.type == StepType::BATTLE;
+            }
+            leagues += walks > 0 ? 1 : 0;
+        }
+        //  C10, C13 (three), C15: two segments each; 28 rounds for experience.
+        check(leagues == 2 + 6 + 2 + 28, "the segments with a League: " + std::to_string(leagues));
     }
 
     //  Every map a leg starts on is in the map data, under the same name.
@@ -9369,6 +9558,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_history_frames(logger);
         failed += check_frame_conversion(logger);
         failed += check_periodic_runner(logger);
+        failed += check_log_rotation(logger);
         failed += check_model_memory(logger);
         failed += check_old_settings(logger);
         failed += fast_jpeg_tests(logger);

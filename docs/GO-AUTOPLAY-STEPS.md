@@ -62,11 +62,11 @@ The run starts at *Daily start* and plays every Pokémon GO app of the phone (ea
 
 **When:** At the start of each app of the run (and after a restart).
 
-The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X.
+The game is closed and started again. While it starts, a news card is dismissed, the safety notice (since December 2026 a yellow warning sign) gets OK and the Weekly Challenge screen is closed; a finished Weekly Challenge gets CLAIM REWARDS and the screen after it (add the trainers as Great Friends) CONTINUE, never a friend request; until the map is there. Any other card that is still there at the second look is tapped away: an invitation gets MAYBE LATER, the question about a new version CONTINUE (never its green button, that opens the store), and a card with a round X its X. The page of a Pokémon that just hatched and the card of a new friendship level have no button: BACK closes them. When BACK came too late and the game asks if you want to exit it, the answer is CANCEL.
 
-**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `did not reach the map within 100 s`
+**In the log:** `daily run: starting`, `restarting Pokémon GO`, `news popup at start-up`, `startup safety notice`, `Weekly Challenge screen at start-up`, `Weekly Challenge finished at start-up`, `CONTINUE at start-up`, `a card of the game is in the way - tapping`, `the page of the hatched Pokémon at start-up`, `a new friendship level at start-up`, `'Do you want to exit Pokémon GO?' at start-up`, `did not reach the map within 100 s`
 
-**Picture:** none
+**Picture:** `g_start_unknown.png`
 
 **Then:** The layout check, then the bag and the battles (only when chosen) or the GO Pass, the bag and the gifts.
 
@@ -98,9 +98,9 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 
 **When:** A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before the battles, on each app.
 
-The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section): each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone.
+The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
 
-**In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`
+**In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`, `party: no party for`
 
 **Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
 
@@ -114,11 +114,11 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **When:** *GO Battle League: fight the battles first* is on: before anything else, on each app (the app under *Pokémon GO app* is played first).
 
-From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
+From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
-**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
+**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
 
-**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
+**Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_swap.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
 **Then:** Starting the app again for the normal play of this app.
 
@@ -134,11 +134,11 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 **When:** *GO Pass* is on and the quest button on the map is gold (it can come at any time on the map).
 
-Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL. A Pokémon as a reward is caught by the normal play. When the bag is full the reward of the research does not fit: its pop-up is closed with the X.
+Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a reward there is not claimed but named in the log, because the next page of a research can ask for a choice that is yours.
 
-**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`
+**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`
 
-**Picture:** `g_quest_0.png`, `g_quest_rewards.png`
+**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`
 
 **Then:** The bag (at the start of an app), otherwise back to what it was doing on the map.
 

@@ -57,9 +57,18 @@ std::string story_fold(const std::string& text);
 //  Whether "text" (as read_story_text() gives it: folded) has the words that
 //  are "english" in the English game, in the game's language. The English
 //  game: the English words themselves. Another language: one of the
-//  alternatives of the table.
+//  alternatives of the table. A full stop or a comma that the text reading
+//  saw inside a word does not matter ("u.sable" is "usable").
 bool story_says(const std::string& text, const char* english);
 bool story_says(const std::string& text, const std::string& english);
+
+//  Whether "text" says that a battle was lost: "MAJOR is out of usable
+//  POKeMON!", "Player lost against ELITE FOUR AGATHA!", "MAJOR paid $9900 as
+//  the prize money...", "MAJOR panicked and lost $500...", "MAJOR whited
+//  out!", and the nurse's "First, you should restore your POKeMON to full
+//  health." right after it. In the English game also with a few letters read
+//  wrong, as far as no other text of the game comes near.
+bool story_says_lost(const std::string& text);
 
 //  Where those words are in the text (std::string::npos: not there), and
 //  how long the alternative found is.

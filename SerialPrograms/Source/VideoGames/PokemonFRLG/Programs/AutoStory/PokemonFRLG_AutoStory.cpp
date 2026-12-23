@@ -65,6 +65,7 @@
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
+#include "PokemonFRLG_AutoStoryPlace.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
@@ -1395,6 +1396,27 @@ void AutoStory::run_segment(
             rt.talk_alt_back = DPAD_NONE;
             env.log("One step back to where the route goes on: " + label);
             story_checked_step(rt, back, false, false, StoryBattleKind::WILD, label + " (back)");
+        }
+
+        //  The run goes on from a save in the rooms of the League. In front
+        //  of the nurse: a battle was lost before that save, and the program
+        //  that made it did not notice (build 0.3.19.5 read the text of a loss
+        //  wrong; the save of 23 December 2026 was to be in AGATHA's room, and
+        //  the walk to LANCE failed from it every time). The loss stands.
+        if (i == begin && story_in_league_rooms(script, segment, i)){
+            AutoStoryScroll::Screen picture;
+            if (story_take_picture(rt, picture) &&
+                AutoStoryPlace::nurse_after_loss(picture) == AutoStoryPlace::Nurse::INDIGO_PLATEAU
+            ){
+                rt.whited_out = true;
+                rt.loss_in_save = true;
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "The save is not in the rooms of the League: the player stands in front of the nurse of the "
+                    "Indigo Plateau. A battle was lost there before the save was made.",
+                    rt.console
+                );
+            }
         }
 
         //  A scene that turned into a battle: run the battle, then finish the scene.
@@ -4254,6 +4276,30 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         return true;
     };
 
+    //  Claude got the game past the steps before "until" of the part that was
+    //  stuck (story_steps_for_rescue()): the game is saved there, and the
+    //  path goes on with that step, or with the next part.
+    auto go_on_after_rescue = [&](size_t until, const std::string& what){
+        if (until >= script.segments[current_segment].step_count){
+            current_segment++;
+            until = 0;
+            if (current_segment < script.segment_count){
+                rt.segment_id = script.segments[current_segment].id;
+                rt.segment_steps = script.segments[current_segment].step_count;
+                rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
+                rt.has_dex = script.segments[current_segment].has_dex;
+            }
+        }
+        current_step = until;
+        story_back_to_overworld(rt, what);
+        story_save_and_note(rt, until, rt.has_dex);
+        resume_segment = current_segment;
+        resume_step = until;
+        failures = 0;
+        failed_segment = (size_t)-1;
+        failed_step = (size_t)-1;
+    };
+
     while (current_segment <= last){
         const StorySegment& segment = script.segments[current_segment];
         //  The Twitch logo was switched while the program runs: the chat is
@@ -4617,6 +4663,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     );
                 }
             }
+            const bool loss_in_save = rt.loss_in_save;
+            rt.loss_in_save = false;
             const std::string id = segment.id;
             const bool league = id.rfind("C10_03", 0) == 0 || id.rfind("C10_04", 0) == 0;
             if (rt.whited_out && league && league_training != (size_t)-1 && league_losses < 6){
@@ -4635,8 +4683,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 const uint16_t extra = (uint16_t)std::min(30, (int)(uint16_t)EXTRA_LEVELS + 3);
                 EXTRA_LEVELS.set(extra);
                 env.log(
-                    "Lost in " + segment_name(segment) + ". Not reloading: the save before this room has "
-                    "the PP of the rooms before used up. The team is healed at the Indigo Plateau and the "
+                    "Lost in " + segment_name(segment) + ". Not reloading: " +
+                    (loss_in_save
+                        ? "the save was made after the loss"
+                        : "the save before this room has the PP of the rooms before used up") +
+                    ". The team is healed at the Indigo Plateau and the "
                     "Elite Four start over. Training " + std::to_string(extra) + " levels above the plan "
                     "(\"Extra levels\"), then the League again.",
                     COLOR_RED
@@ -4789,9 +4840,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         }
                     }
                 }
-                if ((worn || legendary_misses >= 3) && after_nurse != (size_t)-1 && after_nurse < rooms.step_count){
+                //  (Not either from a save made after the loss: it stands.)
+                if ((worn || legendary_misses >= 3 || loss_in_save) &&
+                    after_nurse != (size_t)-1 && after_nurse < rooms.step_count
+                ){
                     league_again_losses++;
-                    const std::string why = worn
+                    const std::string why = loss_in_save
+                        ? std::string("the save was made after the loss, in front of the nurse")
+                        : worn
                         ? std::to_string(were_down) + " of the " + std::to_string(fighters) +
                             " of the team were down when the battle began"
                         : "lost " + std::to_string(legendary_misses) + " times from the same save";
@@ -5001,8 +5057,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  The Twitch chat's rescue mission: the same segment failed
                 //  twice from its own save. The chat gives a tip, Claude has
                 //  at most 10 minutes to get past it from the save; then the
-                //  game is saved there and the path goes on with the next
-                //  segment. Otherwise the program stops. Once a segment.
+                //  game is saved there and the path goes on after it.
+                //  Otherwise the retries go on as without the chat (it
+                //  stopped the program before, also when Claude gave up
+                //  within 3 seconds). Once a segment.
                 //  Not without Claude (no API key): no vote of the chat and
                 //  no reset for a rescue that cannot be played (build
                 //  0.2.0.137: a minute of voting, then "the deviation cannot
@@ -5022,12 +5080,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 ){
                     rescued_segment = current_segment;
                     const std::string where = segment_name(segment);
-                    std::string path;
-                    for (size_t index = resume_step; index < segment.step_count && index < resume_step + 30; index++){
-                        const StoryStep& step = script.step(segment, index);
-                        path += std::to_string(index + 1) + ". " + (step.label != nullptr ? step.label : "") +
-                            (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
-                    }
+                    size_t until = 0;
+                    const std::string path = story_steps_for_rescue(script, segment, resume_step, until);
                     env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
                     reset_to_save();
                     AIPlaysAll::Commentary::comment_on(
@@ -5047,32 +5101,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     if (rescue.played && rescue.reached){
                         twitch->returning("Rescued! The auto play goes on from here.");
                         env.log("Twitch: rescued. Saving here and going on after " + where + ".", COLOR_BLUE);
-                        current_segment++;
-                        current_step = 0;
-                        if (current_segment < script.segment_count){
-                            rt.segment_id = script.segments[current_segment].id;
-                            rt.segment_steps = script.segments[current_segment].step_count;
-                            rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
-                            rt.has_dex = script.segments[current_segment].has_dex;
-                        }
-                        story_back_to_overworld(rt, "after the rescue mission");
-                        story_save_and_note(rt, 0, rt.has_dex);
-                        resume_segment = current_segment;
-                        resume_step = 0;
-                        failures = 0;
-                        failed_segment = (size_t)-1;
-                        failed_step = (size_t)-1;
+                        go_on_after_rescue(until, "after the rescue mission");
                         twitch->deviation_ended();
                         continue;
                     }
-                    twitch->returning(rescue.played ? "The rescue did not work: the auto play stops here." : rescue.note);
+                    twitch->returning(
+                        rescue.played ? "The rescue did not work: the auto play tries it again by itself." : rescue.note
+                    );
                     twitch->deviation_ended();
-                    if (rescue.played){
-                        env.log("Twitch: the rescue mission did not get past " + where + ". The program stops here.", COLOR_RED);
-                        throw;
-                    }
-                    //  (Claude could not play: the retries go on as without
-                    //  the chat.)
+                    env.log(
+                        "Twitch: the rescue mission did not get past " + where + ". The retries go on from the save.",
+                        COLOR_ORANGE
+                    );
                 }
                 //  Claude as the rescuer (CLAUDE_RESCUE, without the chat):
                 //  the player did not move after the 3 recoveries of the
@@ -5094,12 +5134,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         env.log("Claude rescue: not possible: " + unavailable, COLOR_ORANGE);
                     }else{
                         claude_rescues++;
-                        std::string path;
-                        for (size_t index = resume_step; index < segment.step_count && index < resume_step + 30; index++){
-                            const StoryStep& step = script.step(segment, index);
-                            path += std::to_string(index + 1) + ". " + (step.label != nullptr ? step.label : "") +
-                                (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
-                        }
+                        size_t until = 0;
+                        const std::string path = story_steps_for_rescue(script, segment, resume_step, until);
                         const int64_t limit_ms = (int64_t)(uint16_t)RESCUE_MINUTES * 60 * 1000;
                         env.log(
                             "Claude rescue " + std::to_string(claude_rescues) + " of " + std::to_string((uint16_t)RESCUE_COUNT) +
@@ -5124,22 +5160,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             COLOR_BLUE
                         );
                         if (rescue.played && rescue.reached){
-                            env.log("Claude rescue: past " + where + ". Saving here and going on with the next part.", COLOR_BLUE);
-                            current_segment++;
-                            current_step = 0;
-                            if (current_segment < script.segment_count){
-                                rt.segment_id = script.segments[current_segment].id;
-                                rt.segment_steps = script.segments[current_segment].step_count;
-                                rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
-                                rt.has_dex = script.segments[current_segment].has_dex;
-                            }
-                            story_back_to_overworld(rt, "after the rescue by Claude");
-                            story_save_and_note(rt, 0, rt.has_dex);
-                            resume_segment = current_segment;
-                            resume_step = 0;
-                            failures = 0;
-                            failed_segment = (size_t)-1;
-                            failed_step = (size_t)-1;
+                            env.log("Claude rescue: past " + where + ". Saving here and going on after it.", COLOR_BLUE);
+                            go_on_after_rescue(until, "after the rescue by Claude");
                             continue;
                         }
                         env.log(

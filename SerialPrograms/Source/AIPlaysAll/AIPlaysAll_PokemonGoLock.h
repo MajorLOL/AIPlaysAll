@@ -11,7 +11,7 @@
  *  unlock(): the swipe lock screen of the phone (no PIN): when the phone shows it, dismiss it, swipe it away like by hand, and say when it stays.
  *
  *  unlock_game(): Pokémon GO dims and locks itself (Samsung's Game Booster): tap, drag the little lock up, to the right and down, one after the other,
- *  looking at the screen after each, until the picture is not dimmed any more.
+ *  looking at the screen after each, until the picture is not dimmed any more.  The walk to a battle and back (Flow) uses it too.
  *
  *  Like the rest it knows nothing of the phone: it is given a Host (the map's, with two questions for the phone's lock screen on top of it).
  *  run_lock_checks() holds all of it, in every build, to tests/fixtures/lock_golden.json.qz that Mobile/tools/make_lock_golden.py made with the Python
@@ -53,8 +53,8 @@ bool is_dimmed(const cv::Mat& img);
 //  Remove the swipe lock screen of the phone; says whether it is gone (false: it was not there to begin with, or it stays).
 bool unlock(Host& host);
 //  The picture, or the one after the game was woken: the first that is not dimmed (the last one when none is).  Without a picture one is taken.
-cv::Mat unlock_game(Host& host, const cv::Mat& img);
-cv::Mat unlock_game(Host& host);
+cv::Mat unlock_game(Flow::Host& host, const cv::Mat& img);
+cv::Mat unlock_game(Flow::Host& host);
 
 
 //  ---- the check

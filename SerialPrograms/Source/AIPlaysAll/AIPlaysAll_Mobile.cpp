@@ -69,6 +69,7 @@
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
 #include "AIPlaysAll_PokemonGoParts.h"
+#include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoLock.h"
 #include "AIPlaysAll_PokemonGoLoop.h"
 #include "AIPlaysAll_PokemonGoText.h"
@@ -2412,6 +2413,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(failed == 0, cards.isEmpty() ? QString("the cards of the first start of a day are tapped away") : cards.last());
     }
+    //  The battle parties: a party that a cup does not take (USE THIS PARTY is pale), and the PARTY tab of an unfolded phone, on pictures that are
+    //  drawn and on a pretend game that the code of the bot plays.
+    {
+        QStringList party;
+        const int failed = PokemonGo::Party::run_party_checks(party);
+        for (const QString& line : party){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(failed == 0, party.isEmpty() ? QString("the battle parties are made and changed") : party.last());
+    }
     //  Starting the game and the battles of a run, ported to C++ (issue #30): the two kinds of green button, the notices of the start,
     //  restart_game() and auto_battle(), played on the stories of the Python code.
     {
@@ -2671,6 +2684,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     {
         const QString strokes = PhoneUsb::check_strokes();
         check(strokes.isEmpty(), strokes.isEmpty() ? QString("presses in a row have a pause between them, swipes have none") : strokes);
+        const QString time = PhoneUsb::check_touch_time();
+        check(time.isEmpty(), time.isEmpty() ? QString("a press of 200 ms lasts 200 ms") : time);
     }
     //  The phone side of the fight loop (issue #30), what needs no phone: the pictures of the agent as pictures of OpenCV, the
     //  canvas and the real screen, the files of what the bot learns (in the format of gamebot.py).

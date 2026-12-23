@@ -69,6 +69,26 @@ Place find_place(
     int reach = DEFAULT_REACH
 );
 
+//  Where the game puts the player after a battle that was lost: in front of
+//  the nurse of the Pokemon Center where the team was healed last (pokefirered,
+//  src/heal_location.c), or at home, before the first of them.
+enum class Nurse{
+    NONE,               //  Not at a nurse, or the picture does not tell.
+    INDIGO_PLATEAU,
+    ONE_ISLAND,
+    POKEMON_CENTER,     //  Any of the other seventeen: they look the same.
+};
+
+//  Whether the player stands there, on that very tile: no battle ends in a
+//  Pokemon Center, so after one this means that it was lost. The player must
+//  stand still. "place": what the comparison gave, for the log. The two
+//  other places, at home and in the lobby of the Trainer Tower, are not
+//  told: they look like places where battles are fought.
+Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place = nullptr);
+
+//  That place in words: "the Pokemon Center of the Indigo Plateau".
+const char* nurse_name(Nurse nurse);
+
 //  How bright the cells of the screen are with the player on (x, y), row by
 //  row, -1 where the map data does not tell. False: no such map. (For the
 //  test.)

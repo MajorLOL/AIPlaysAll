@@ -240,6 +240,8 @@ void tell_steps(std::vector<StoryCheckpoint>& checkpoints, FailedStep& failed){
     }
 }
 
+} // namespace
+
 const EnumDropdownDatabase<NewGameLanguage>& new_game_language_database(){
     static const EnumDropdownDatabase<NewGameLanguage> database{
         {NewGameLanguage::English,             "en",      "English"},
@@ -255,6 +257,8 @@ const EnumDropdownDatabase<NewGameLanguage>& new_game_language_database(){
     };
     return database;
 }
+
+namespace{
 
 //  Throws UserSetupError, before any press, if `choices` cannot play the new game.
 void check_new_game_choices(ConsoleHandle& console, std::span<const StoryCheckpoint> checkpoints, const NewGameChoices& choices){

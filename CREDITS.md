@@ -11,6 +11,7 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 - The pictures and models the programs read the games with, and the firmware of the boards, come from its repository [Packages](https://github.com/PokemonAutomation/Packages). They are **for non-commercial use**. The program downloads what is not in its build from Pokémon Automation's GitHub and checks each file by its SHA-256. Its menu sprites for Pokémon Champions come from the [Bulbagarden Archives](https://archives.bulbagarden.net).
 - The Legends: Arceus Seed Finder is a port of the PLA-SeedFinder by Mysticial, in [PokemonAutomation/Experimental](https://github.com/PokemonAutomation/Experimental): BSD 3-Clause, Copyright (c) 2022 Pokémon Automation (`PLA-SeedFinder-BSD-3-Clause.txt`).
 - A tiny part of Pokémon Automation is not open source: by its own README, "mostly related to telemetry and internal research experiments". That part is not in this repository, so a build of AIPlaysAll does not contain it.
+- The color measurements of ten capture cards in the minimap reader of Legends: Z-A (`PokemonLZA_MinimapReader.cpp`, and four of them in its tests) come from [PokemonAutomation/CommandLineTests](https://github.com/PokemonAutomation/CommandLineTests), `CaptureCardCalibration/color_profile_to_transform.json`, commit `430b560e`. That repository names no license.
 
 ## Code and data from other projects
 

@@ -167,7 +167,7 @@ QString weekly_done(Loop::Host& host, const cv::Mat& img){
 }
 
 
-Look startup_screen(Flow::Host& host, const cv::Mat& img){
+Look startup_screen(Flow::Host& host, const cv::Mat& img, bool* egg){
     if (const std::optional<Vision::Spot> ok = Cards::warning_sign(img)){
         host.log("startup safety notice (the yellow warning sign) - tapping OK");
         host.tap((int)(ok->x * Loop::REF_W), (int)(ok->y * Loop::REF_H));
@@ -213,6 +213,9 @@ Look startup_screen(Flow::Host& host, const cv::Mat& img){
     if (hatching_at_start(host, img)){
         host.log("an egg hatches at start-up ('Oh?') - tapping the middle of the screen");
         host.tap((int)(HATCH_TAP_X * Loop::REF_W), (int)(HATCH_TAP_Y * Loop::REF_H));
+        if (egg != nullptr){
+            *egg = true;
+        }
         return Look::Handled;
     }
     return Look::Nothing;
@@ -236,8 +239,70 @@ bool close_unknown_card(Flow::Host& host, const cv::Mat& img){
         }
         break;                          //  (only the lowest one)
     }
-    return Cards::close_card(host, img, host.ocr_lines(img, 100, std::nullopt, 0.6), true);
+    const Nav::Lines lines = host.ocr_lines(img, 100, std::nullopt, 0.6);
+    const auto word = [&](const char* text) -> const Nav::Word*{
+        for (const Nav::Line& line : lines){
+            for (const Nav::Word& one : line.words){
+                if (Nav::like(one.text, text, 0.8)){
+                    return &one;
+                }
+            }
+        }
+        return nullptr;
+    };
+    const Nav::Word* cancel = word("CANCEL");
+    if (cancel != nullptr && word("EXIT") != nullptr){
+        host.log("'Do you want to exit Pokémon GO?' at start-up - tapping CANCEL");     //  (a BACK that came when the map was there already)
+        host.tap(cancel->x, cancel->y);
+        return true;
+    }
+    return Cards::close_card(host, img, lines, true);
 }
+
+//  'You and ... are now Forever Friends! 3 new bonuses unlocked!': no button and no X.
+bool friends_card(const Nav::Lines& lines){
+    const auto has = [&](const char* word){
+        for (const Nav::Line& line : lines){
+            if (line.text.contains(QLatin1String(word))){
+                return true;
+            }
+        }
+        return false;
+    };
+    return has("NOW") && has("FRIENDS") && (has("BONUS") || has("UNLOCKED"));
+}
+
+//  The page of a Pokémon that came out of an egg: many words, and one that only such a page has (its weight is read best: "232,5KG").  While the egg
+//  hatches the reader can make words of the sparks: BACK is not for that.
+bool new_pokemon_page(const Nav::Lines& lines){
+    static const QRegularExpression sign("\\b([0-9]+ ?KG|CP ?[0-9]+|[0-9]+ ?HP|STARDUST|POWER UP)\\b");
+    return Nav::hatched_page(lines) && std::any_of(lines.begin(), lines.end(), [](const Nav::Line& line){ return line.text.contains(sign); });
+}
+
+//  A page that only BACK closes: the page of the Pokémon that just hatched (an egg was tapped through; `backs`: BACK is used so often more for it;
+//  `long_there`: the hatching is over by now, so any page with words is it) and the card of a new friendship level.  The start waited its whole
+//  100 seconds in front of them (13 and 23 December).
+bool close_page(Flow::Host& host, const cv::Mat& img, int& backs, bool long_there){
+    const Nav::Lines lines = host.ocr_lines(img, 100, std::nullopt, 0.6);
+    if (friends_card(lines)){
+        host.log("a new friendship level at start-up - closing the card with BACK");
+    }else if (backs > 0 && (long_there ? Nav::hatched_page(lines) : new_pokemon_page(lines))){
+        host.log("the page of the hatched Pokémon at start-up - closing it with BACK");
+        host.back();
+        backs--;                        //  (a BACK that did not come through does not count)
+        return true;
+    }else{
+        return false;
+    }
+    host.back();
+    return true;
+}
+
+const int NOTHING_LOOKS = 8;            //  looks in a row (about 1.5 s each) at a screen that says nothing before all of its text is read ...
+const int NOTHING_AGAIN = 4;            //  ... and then every so many
+const int HATCHED_LOOKS = 2;            //  the same after an egg that was tapped through
+const int HATCHED_LONG = 10;            //  ... and by then (some 15 seconds) the hatching is over
+const int HATCHED_BACKS = 3;            //  BACK this often at most for the page of one hatched Pokémon
 
 }
 
@@ -255,19 +320,31 @@ void restart_game(Host& host){
     const double t0 = host.wall();
     int on_map_frames = 0;
     int unknown = 0;                    //  looks in a row at a screen that is not known and has something to tap on it
+    int nothing = 0;                    //  ... and at one without anything to tap
+    int hatched = 0;                    //  an egg was tapped through: BACK so often at most for the page of the new Pokémon that comes after it
+    cv::Mat last;
     std::optional<double> first_shot;
     bool up = false;
     while (host.wall() - t0 < START_SECONDS){
         Look result = Look::Nothing;
         try{
             const cv::Mat img = host.screenshot();
+            last = img;
             if (!first_shot.has_value()){
                 first_shot = host.wall() - t_begin;
             }
-            result = startup_screen(host, img);
+            bool egg = false;
+            result = startup_screen(host, img, &egg);
+            hatched = egg ? HATCHED_BACKS : hatched;
             unknown = result == Look::Nothing && Cards::something_to_tap(img) ? unknown + 1 : 0;
             if (unknown >= 2 && close_unknown_card(host, img)){
                 unknown = 0;
+                result = Look::Handled;
+            }
+            nothing = result == Look::Nothing && unknown == 0 ? nothing + 1 : 0;
+            const int looks = hatched > 0 ? HATCHED_LOOKS : NOTHING_LOOKS;
+            if (nothing >= looks && (nothing - looks) % NOTHING_AGAIN == 0 && close_page(host, img, hatched, nothing >= HATCHED_LONG)){
+                nothing = 0;
                 result = Look::Handled;
             }
         }catch (const Flow::Interrupted&){
@@ -290,6 +367,9 @@ void restart_game(Host& host){
     }
     if (!up){
         host.log("Pokémon GO did not reach the map within 100 s - carrying on");
+        if (!last.empty()){
+            host.save_picture("g_start_unknown.png", last);     //  (what was in the way)
+        }
         on_map_frames = 0;
     }
     const Launch launch = host.start_state();

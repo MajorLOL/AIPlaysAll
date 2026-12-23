@@ -213,6 +213,46 @@ Place find_place(
     return place;
 }
 
+Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place){
+    //  Every tile of every map of the game was compared with these places (23
+    //  December 2026): outside of the Pokemon Centers none is taken for one
+    //  of them. (A tile or more beside them is not told: the black around a
+    //  room makes a corner of Viridian Forest look like that.) Pictures of a
+    //  capture card fit 0.98 and better.
+    constexpr double MIN_NURSE_FIT = 0.85;
+    struct Spot{
+        Nurse nurse;
+        const char* map;
+        int x;
+        int y;
+    };
+    static const Spot SPOTS[] = {
+        {Nurse::POKEMON_CENTER, "Viridian City Pokemon Center 1F", 7, 4},
+        {Nurse::INDIGO_PLATEAU, "Indigo Plateau Pokemon Center 1F", 13, 12},
+        {Nurse::ONE_ISLAND, "One Island Pokemon Center 1F", 5, 4},
+    };
+    for (const Spot& spot : SPOTS){
+        const Place found = find_place(screen, spot.map, spot.x, spot.y);
+        if (found.clear && found.x == 0 && found.y == 0 && found.best >= MIN_NURSE_FIT){
+            if (place != nullptr){
+                *place = found;
+            }
+            return spot.nurse;
+        }
+    }
+    return Nurse::NONE;
+}
+
+const char* nurse_name(Nurse nurse){
+    switch (nurse){
+    case Nurse::INDIGO_PLATEAU: return "the Pokemon Center of the Indigo Plateau";
+    case Nurse::ONE_ISLAND:     return "the Pokemon Center of One Island";
+    case Nurse::POKEMON_CENTER: return "a Pokemon Center";
+    case Nurse::NONE:           break;
+    }
+    return "no Pokemon Center";
+}
+
 bool view_from(int16_t (&cells)[CELLS_X * CELLS_Y], const std::string& map, int x, int y){
     const int index = find_map(map);
     if (index < 0){

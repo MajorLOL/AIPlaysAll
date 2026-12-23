@@ -196,7 +196,8 @@ constexpr Milliseconds RELOAD_SETTLE = 1s;
 //  The game gives control back a moment after the party bar shows.
 constexpr Milliseconds FAST_TRAVEL_SETTLE = 500ms;
 
-//  Launches PLZA's own tile, whichever game ran. Fails as "launch_failed".
+} // namespace
+
 std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env){
     env.cached_map_pin.reset();
     ConsoleHandle& console = env.env.console;
@@ -215,14 +216,12 @@ std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env){
     return std::nullopt;
 }
 
-//  AIPlaysAll: with the fast travel of the other programs (Donut Maker). A
-//  place that the map does not offer leaves the map closed again.
-std::optional<Pokemon::StoryFailure> fast_travel_to(StoryEnv& env, PlzaBackend& backend, Location to){
+std::optional<Pokemon::StoryFailure> fast_travel_to(StoryEnv& env, PlzaBackend& backend, Location to, bool zoom_to_max){
     env.cached_map_pin.reset();
     ConsoleHandle& console = env.env.console;
     const std::string& slug = get_location_item_from_enum(to).slug;
     try{
-        switch (open_map_and_fly_to(console, env.context, new_game_ocr_language(env.new_game.language), to)){
+        switch (open_map_and_fly_to(console, env.context, new_game_ocr_language(env.new_game.language), to, zoom_to_max)){
         case FastTravelState::SUCCESS:
             backend.log(std::format("[PLZA] fast_travel: at {}", slug));
             env.context.wait_for(FAST_TRAVEL_SETTLE);
@@ -240,8 +239,6 @@ std::optional<Pokemon::StoryFailure> fast_travel_to(StoryEnv& env, PlzaBackend& 
     }
     return Pokemon::StoryFailure{.code = "fast_travel_failed", .detail = std::format("no fast travel to {}", slug)};
 }
-
-} // namespace
 
 PlzaConsoleHooks plza_console_hooks(StoryEnv& env, AutosaveSightings& sightings, std::optional<StoryMove> starter_move){
     return PlzaConsoleHooks{

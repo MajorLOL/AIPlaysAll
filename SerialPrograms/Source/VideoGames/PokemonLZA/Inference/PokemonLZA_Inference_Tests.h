@@ -21,6 +21,7 @@ void add_tests_MinimapMatch(UnitTestDatabase& database);
 void add_tests_Detectors(UnitTestDatabase& database);
 void add_tests_DialogDetectors(UnitTestDatabase& database);
 void add_tests_IntroScreens(UnitTestDatabase& database);
+void add_tests_PilotReaders(UnitTestDatabase& database);
 
 inline void add_tests_InferenceLogic(UnitTestDatabase& database){
     add_tests_MinimapMatch(database);
@@ -30,6 +31,7 @@ inline void add_tests_InferenceImage(UnitTestDatabase& database){
     add_tests_Detectors(database);
     add_tests_DialogDetectors(database);
     add_tests_IntroScreens(database);
+    add_tests_PilotReaders(database);
 }
 
 

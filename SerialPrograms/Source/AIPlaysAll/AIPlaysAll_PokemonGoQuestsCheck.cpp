@@ -10,14 +10,20 @@
  *  pictures that are kept, and at the end of every call what it returned (or raised) and the time of its last look.  The first event that differs ends
  *  that story.
  *
+ *  The stories have a text reader that reads every button.  On a phone it does not see white letters on orange or green (AIPlaysAll_PokemonGoQuests.h),
+ *  so the bot plays a pretend game as well (Season): drawn here with the places and colours that the game has on an unfolded phone, and with a reader that
+ *  gives those letters only for the picture of the darkest colours.
+ *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoStory.h"
 
@@ -128,6 +134,470 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
+
+//  ---- the pretend game
+
+const int W = CANVAS_W;
+const int H = CANVAS_H;
+const cv::Scalar ORANGE(62, 155, 240);                      //  (blue, green, red)
+const cv::Scalar GREEN(146, 205, 100);
+const cv::Scalar TEAL(125, 135, 35);
+const cv::Scalar WHITE(255, 255, 255);
+const cv::Scalar NIGHT(36, 30, 19);                         //  behind the research
+const cv::Scalar GOLD(48, 106, 138);                        //  behind a pass
+const cv::Scalar INK(100, 90, 55);
+const int TABS_Y = 356;                                     //  the row GO PASS | RESEARCH
+const int ROW_Y = 541;                                      //  the row under it
+const cv::Point ROUND_X(884, 1976);                         //  the round X at the bottom
+const int ROUND_X_R = 104;
+
+//  Something on the screen: what it looks like, what is written on it and what a tap on it is.
+struct Thing{
+    cv::Rect box;
+    cv::Scalar colour;
+    bool round = false;                                     //  (with round ends)
+    QString text;                                           //  the middle of its first word is at (x, y)
+    int x = 0;
+    int y = 0;
+    bool white = false;                                     //  white letters on orange or green: not in the grey picture
+    QString is;
+};
+
+struct Pass{
+    QString name;
+    int x = 884;
+    int rewards = 0;
+};
+
+class Season : public Pretend::Game{
+public:
+    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG};
+
+    //  What the game holds.
+    std::vector<Pass> passes{{"DECEMBER", 884, 0}};
+    std::vector<std::vector<bool>> research{{false, false, false, false}, {false}, {false, false}};     //  TODAY, EVENTS, SPECIAL: is the task done?
+    bool new_things = false;                                //  the quest button is gold until the quests have been opened
+    bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
+    bool bag_full = false;
+    bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
+    int list_down = 0;                                      //  how far the list of rewards has been scrolled
+    int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
+
+    //  What happened.
+    QStringList taps;
+    QStringList wrong;                                      //  what is never to be tapped: it costs something, or throws something away
+    int claimed = 0;
+
+    Season(){ map = true; }
+
+    bool gold() const{
+        bool any = new_things;
+        for (const Pass& pass : passes){
+            any = any || pass.rewards > 0;
+        }
+        for (const std::vector<bool>& tab : research){
+            any = any || std::find(tab.begin(), tab.end(), true) != tab.end();
+        }
+        return any;
+    }
+
+    cv::Mat map_picture() override{
+        cv::Mat img = Game::map_picture();
+        cv::circle(img, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, gold() ? ORANGE : WHITE, cv::FILLED);
+        return img;
+    }
+    cv::Mat picture() override{
+        cv::Mat img(H, W, CV_8UC3, m_screen == Screen::RESEARCH ? NIGHT : m_screen == Screen::PASS ? GOLD : WHITE);
+        for (const Thing& thing : things()){
+            draw(img, thing);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{ return read(false); }
+    Nav::Lines white_lines() override{ return read(true); }
+
+    void touch(int x, int y) override{
+        if (map){
+            if (std::hypot(x - BUTTON_X * W, y - BUTTON_Y * H) < 64){
+                map = false;
+                new_things = false;
+                show(Screen::RESEARCH);
+                m_tab = 0;
+            }
+            return;
+        }
+        const std::vector<Thing> all = things();
+        for (size_t i = all.size(); i-- > 0;){
+            if (!all[i].is.isEmpty() && all[i].box.contains(cv::Point(x, y))){
+                taps << all[i].is;
+                act(all[i].is);
+                return;
+            }
+        }
+        taps << "nothing";
+    }
+    void drag(int, int y1, int, int y2) override{
+        if (m_screen == Screen::RESEARCH || m_screen == Screen::PASS){
+            m_down = std::clamp(m_down + y1 - y2, 0, page() - H);
+        }
+    }
+    void go_back() override{ act("X"); }
+
+private:
+    Screen m_screen = Screen::RESEARCH;
+    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag
+    size_t m_tab = 0;
+    size_t m_pass = 0;
+    int m_down = 0;                                         //  how far the page has been scrolled
+
+    void show(Screen screen){
+        m_screen = screen;
+        m_down = 0;
+    }
+    //  The height of the page.
+    int page() const{
+        return m_screen == Screen::PASS ? 5000 : std::max(H, 1485 + 479 * (int)research[m_tab].size() + 300);
+    }
+
+    static cv::Scalar at(const cv::Mat& img, int x, int y){
+        const cv::Vec3b c = img.at<cv::Vec3b>(std::clamp(y, 0, img.rows - 1), std::clamp(x, 0, img.cols - 1));
+        return cv::Scalar(c[0], c[1], c[2]);
+    }
+    static void draw(cv::Mat& img, const Thing& thing){
+        const cv::Rect& b = thing.box;
+        if (thing.is == "PANEL"){                           //  (half of it shows what is under it)
+            cv::Mat part = img(b);
+            cv::addWeighted(part, 0.35, cv::Mat(part.size(), part.type(), WHITE), 0.65, 0, part);
+        }else if (thing.round){
+            const int r = b.height / 2;
+            if (b.width > 2 * r){
+                cv::rectangle(img, cv::Rect(b.x + r, b.y, b.width - 2 * r, b.height), thing.colour, cv::FILLED);
+            }
+            cv::circle(img, cv::Point(b.x + r, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
+            cv::circle(img, cv::Point(b.x + b.width - r - 1, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
+        }else{
+            cv::rectangle(img, b, thing.colour, cv::FILLED);
+        }
+        if (thing.text.isEmpty() || thing.y < 0 || thing.y >= H){
+            return;
+        }
+        const cv::Scalar under = at(img, thing.x, thing.y);
+        const bool light = thing.white || under[0] + under[1] + under[2] < 300;
+        const std::string text = thing.text.toStdString();
+        const int first = (int)thing.text.section(' ', 0, 0).size();
+        cv::putText(img, text, cv::Point(thing.x - (int)(LETTER * W * first / 2), thing.y + 20), cv::FONT_HERSHEY_SIMPLEX, 1.5,
+            light ? WHITE : INK, 7, cv::LINE_AA);
+    }
+
+    //  What the text reader gives: nothing that is under the round X, and white letters on a button only in the picture of the darkest colours.
+    Nav::Lines read(bool white){
+        Nav::Lines out;
+        for (const Thing& thing : things()){
+            if (thing.text.isEmpty() || (thing.white && !white) || std::hypot(thing.x - ROUND_X.x, thing.y - ROUND_X.y) < ROUND_X_R + 60){
+                continue;
+            }
+            Nav::Line line;
+            line.text = thing.text;
+            line.x = thing.x;
+            line.y = thing.y;
+            double x = thing.x;
+            const QStringList words = thing.text.split(' ');
+            for (qsizetype i = 0; i < words.size(); i++){
+                x += i == 0 ? 0 : LETTER * W * ((double)(words[i - 1].size() + words[i].size()) / 2 + 0.9);
+                line.words.push_back(Nav::Word{words[i], (int)x, thing.y});
+            }
+            //  (what stands in one row is one line)
+            const auto same = std::find_if(out.begin(), out.end(), [&](const Nav::Line& other){ return other.y == line.y; });
+            if (same == out.end()){
+                out.push_back(line);
+                continue;
+            }
+            same->words.insert(same->words.end(), line.words.begin(), line.words.end());
+            std::sort(same->words.begin(), same->words.end(), [](const Nav::Word& a, const Nav::Word& b){ return a.x < b.x; });
+            QStringList all;
+            for (const Nav::Word& word : same->words){
+                all << word.text;
+            }
+            same->text = all.join(' ');
+            same->x = same->words.front().x;
+        }
+        std::sort(out.begin(), out.end(), [](const Nav::Line& a, const Nav::Line& b){ return a.y < b.y; });
+        return out;
+    }
+
+    //  What is on the screen now, the top ones last.
+    std::vector<Thing> things(){
+        std::vector<Thing> out;
+        const int down = m_down;
+        const auto letters = [&](const QString& text, int x, int y){ out.push_back(Thing{cv::Rect(), WHITE, false, text, x, y, false, QString()}); };
+        if (m_screen == Screen::RESEARCH){
+            for (size_t i = 0; i < research[m_tab].size(); i++){
+                const int top = 1485 + 479 * (int)i - down;
+                const bool done = research[m_tab][i];
+                out.push_back(Thing{cv::Rect(46, top, 1667, 447), done ? ORANGE : WHITE, false, done ? "CLAIM REWARD" : "CATCH A POKEMON", done ? 700 : 300,
+                    top + 220, done, done ? QString("CLAIM %1").arg(i) : QString("TASK")});
+                if (!done){
+                    out.push_back(Thing{cv::Rect(1600, top + 20, 100, 100), cv::Scalar(180, 180, 180), false, QString(), 0, 0, false, "TRASH"});
+                }
+            }
+        }else if (m_screen == Screen::PASS){
+            out.push_back(Thing{cv::Rect(840, 1050 - down, 420, 140), cv::Scalar(70, 200, 240), true, "GET DELUXE", 980, 1120 - down, false, "DELUXE"});
+            out.push_back(Thing{cv::Rect(62, 1340 - down, 1645, 3500), WHITE, false, "GO PASS: " + passes[m_pass].name, 180, 1475 - down, false, QString()});
+            if (passes[m_pass].rewards > 0){
+                letters(QString("CLAIMABLE REWARDS: %1").arg(passes[m_pass].rewards), 700, view_at - 237 - down);
+            }
+            out.push_back(Thing{cv::Rect(418, view_at - 118 - down, 932, 236), GREEN, true, "VIEW REWARDS", 670, view_at - down, true, "VIEW"});
+            letters("DAILY TASKS", 800, view_at + 500 - down);
+        }else if (m_screen == Screen::LIST){
+            out.push_back(Thing{cv::Rect(0, 0, 47, H), cv::Scalar(60, 178, 232), false, QString(), 0, 0, false, QString()});
+            letters("ENDS IN 2 DAYS", 600, 550);
+            letters("NEXT RANK: 0/100", 420, 700);
+            out.push_back(Thing{cv::Rect(1000, 760, 620, 140), GREEN, true, "UPGRADE", 1310, 830, true, "UPGRADE"});
+            for (int top = 1010 - list_down; top < H; top += 404){
+                out.push_back(Thing{cv::Rect(303, top, 635, 325), passes[m_pass].rewards > 0 ? ORANGE : cv::Scalar(250, 235, 215), false, QString(), 0, 0, false, "CARD"});
+            }
+            if (passes[m_pass].rewards > 0){
+                out.push_back(Thing{cv::Rect(0, 1850, 533, 235), WHITE, false, QString(), 0, 0, false, "PANEL"});
+                out.push_back(Thing{cv::Rect(108, 1899, 370, 142), ORANGE, true, "CLAIM ALL", 220, 1970, true, "CLAIM ALL"});
+            }
+        }else if (m_screen == Screen::APPEARED){
+            letters("A POKÉMON HAS APPEARED!", 404, 487);
+            letters("YOU HAVE 5 POKÉMON LEFT TO CATCH.", 340, 1375);
+            out.push_back(Thing{cv::Rect(418, 1519, 932, 236), GREEN, true, "START ENCOUNTER", 660, 1637, true, "START"});
+            out.push_back(Thing{cv::Rect(700, 1880, 370, 110), WHITE, false, "LATER", 884, 1934, false, "LATER"});
+            return out;
+        }else{
+            letters("YOUR ITEM BAG IS FULL!", 500, 700);
+            out.push_back(Thing{cv::Rect(418, 1200, 932, 236), GREEN, true, "MANAGE ITEMS", 660, 1318, true, "MANAGE"});
+            out.push_back(Thing{cv::Rect(418, 1500, 932, 236), GREEN, true, "UPGRADE", 884, 1618, true, "UPGRADE"});
+            out.push_back(Thing{cv::Rect(780, 1909, 208, 208), TEAL, true, QString(), 0, 0, false, "X"});
+            return out;
+        }
+        if (m_screen != Screen::LIST){
+            const int up = row_goes_along ? down : 0;
+            const bool dot = m_screen == Screen::RESEARCH && std::any_of(passes.begin(), passes.end(), [](const Pass& pass){ return pass.rewards > 0; });
+            out.push_back(Thing{cv::Rect(0, -up, W, 640), m_screen == Screen::PASS ? GOLD : NIGHT, false, QString(), 0, 0, false, QString()});
+            out.push_back(Thing{cv::Rect(0, 150 - up, 884, 290), m_screen == Screen::PASS ? GOLD : NIGHT, false, "GO PASS", 425, TABS_Y - up, dot, "PASS"});
+            out.push_back(Thing{cv::Rect(884, 150 - up, 884, 290), m_screen == Screen::PASS ? GOLD : NIGHT, false, "RESEARCH", 1270, TABS_Y - up, false, "RESEARCH"});
+            if (dot){                                       //  (what the reader makes of the dot and the name beside it)
+                out.push_back(Thing{cv::Rect(317, TABS_Y - 18 - up, 36, 36), ORANGE, true, QString(), 0, 0, false, "PASS"});
+            }
+            if (m_screen == Screen::RESEARCH){
+                const std::vector<std::pair<QString, int>> tabs{{"TODAY", 335}, {"EVENTS", 884}, {"SPECIAL", 1430}};
+                for (const auto& [name, x] : tabs){
+                    out.push_back(Thing{cv::Rect(x - 250, 480 - up, 500, 120), NIGHT, false, name, x, ROW_Y - up, false, name});
+                }
+            }else{
+                for (size_t i = 0; i < passes.size(); i++){
+                    const int first = (int)passes[i].name.section(' ', 0, 0).size();
+                    const int x = passes[i].x - (int)(LETTER * W * (double)(passes[i].name.size() - first) / 2);
+                    out.push_back(Thing{cv::Rect(passes[i].x - 400, 480 - up, 800, 120), GOLD, false, passes[i].name, x, ROW_Y - up, false, QString("NAME %1").arg(i)});
+                }
+            }
+        }
+        out.push_back(Thing{cv::Rect(ROUND_X.x - ROUND_X_R, ROUND_X.y - ROUND_X_R, 2 * ROUND_X_R, 2 * ROUND_X_R), TEAL, true, QString(), 0, 0, false, "X"});
+        return out;
+    }
+
+    void act(const QString& what){
+        if (what == "PASS"){
+            show(Screen::PASS);
+        }else if (what == "RESEARCH"){
+            show(Screen::RESEARCH);
+            m_tab = 0;
+        }else if (what == "TODAY" || what == "EVENTS" || what == "SPECIAL"){
+            show(Screen::RESEARCH);
+            m_tab = what == "TODAY" ? 0 : what == "EVENTS" ? 1 : 2;
+        }else if (what.startsWith("NAME ")){
+            show(Screen::PASS);
+            m_pass = (size_t)what.mid(5).toInt();
+        }else if (what == "VIEW"){
+            m_screen = Screen::LIST;
+        }else if (what == "CLAIM ALL" || what.startsWith("CLAIM ")){
+            if (bag_full){
+                m_under = m_screen;
+                m_screen = Screen::BAG;
+            }else if (what == "CLAIM ALL"){
+                claimed += passes[m_pass].rewards;
+                passes[m_pass].rewards = 0;
+                m_screen = pokemon ? Screen::APPEARED : m_screen;
+            }else{
+                claimed++;
+                research[m_tab].erase(research[m_tab].begin() + what.mid(6).toInt());
+                m_down = std::clamp(m_down, 0, page() - H);
+            }
+        }else if (what == "X"){
+            if (m_screen == Screen::BAG){
+                m_screen = m_under;
+            }else if (m_screen == Screen::LIST){
+                m_screen = Screen::PASS;                    //  (as far down as it was)
+            }else{
+                map = true;
+            }
+        }else if (what != "START" && what != "CARD" && what != "TASK" && what != "PANEL"){
+            wrong << what;                                  //  LATER, TRASH, DELUXE, UPGRADE, MANAGE
+        }
+    }
+};
+
+const std::vector<Pass> TWO_PASSES{{"TROPICAL PARADISE", 472, 0}, {"DECEMBER", 1294, 0}};
+
+int run_season_checks(QStringList& report){
+    int failed = 0;
+    const auto check = [&](bool good, const QString& what){
+        if (!good){
+            failed++;
+            report << "FAILED: the pretend game of the quests: " + what;
+        }
+    };
+    const auto end = [&](const Season& game, const QString& result, const QString& got, const QString& what){
+        check(got == result && game.wrong.isEmpty() && (game.map || result == "catch"), QString("%1: it said '%2', tapped %3%4; the log: %5")
+            .arg(what, got, game.taps.join(", "), game.wrong.isEmpty() ? QString() : " (never to be tapped: " + game.wrong.join(", ") + ")", game.told.join(" / ")));
+    };
+    const auto told = [](const Season& game, const QString& text){
+        return std::any_of(game.told.begin(), game.told.end(), [&](const QString& line){ return line.contains(text); });
+    };
+
+    //  ---- the readers of the colours, wherever the page has been scrolled to
+    {
+        Season game;
+        game.passes[0].rewards = 4;
+        game.research[0] = {false, true, false};
+        game.touch((int)(BUTTON_X * W), (int)(BUTTON_Y * H));
+        const std::optional<Loop::Point> dot = pass_dot(game.picture(), TABS_Y);
+        check(dot.has_value() && std::abs(dot->x - 335) <= 3 && std::abs(dot->y - TABS_Y) <= 3, "the orange dot of the tab GO PASS");
+        for (int down = 0; down <= 600; down += 50){
+            const std::vector<cv::Rect> bars = claim_bars(game.picture());
+            const int top = 1485 + 479 - down;
+            const bool right = top > H - 90 || (bars.size() == 1 && std::abs(bars[0].y - top) <= 3 && std::abs(bars[0].width - 1667) <= 6);
+            check(right, QString("the orange bar of a task that is done, %1 down: %2 seen").arg(down).arg(bars.size()));
+            game.drag(0, 50, 0, 0);
+        }
+        game.research[0] = {false, false, false};
+        check(claim_bars(game.picture()).empty(), "no orange bar when no task is done");
+        game.passes[0].rewards = 0;
+        check(!pass_dot(game.picture(), TABS_Y).has_value(), "no dot when the pass has nothing to claim");
+    }
+    {
+        Season game;
+        game.passes[0].rewards = 4;
+        game.touch((int)(BUTTON_X * W), (int)(BUTTON_Y * H));
+        game.touch(425, TABS_Y);
+        for (int k = 0; k < 2; k++){
+            game.drag(0, 1700, 0, 900);
+        }
+        game.touch(600, game.view_at - 1600);
+        for (game.list_down = 0; game.list_down < 404; game.list_down += 25){
+            const std::optional<Loop::Point> button = claim_all_button(game.picture());
+            check(button.has_value() && std::abs(button->x - 293) <= 4 && std::abs(button->y - 1970) <= 4, QString("CLAIM ALL by its colour, the list %1 down").arg(game.list_down));
+        }
+        game.passes[0].rewards = 0;
+        check(!claim_all_button(game.picture()).has_value(), "no CLAIM ALL when everything has been claimed");
+    }
+
+    //  ---- the visit: VIEW REWARDS anywhere on the page, also under the round X
+    for (const int at : {3560, 3576, 2700, 3000, 3300, 3700, 4000}){
+        Season game;
+        game.view_at = at;
+        game.passes[0].rewards = 4;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, QString("the dot, VIEW REWARDS at %1 and CLAIM ALL").arg(at));
+        check(game.claimed == 4 && !game.gold() && game.kept.contains("g_quest_claimed.png"), "the four rewards of the pass are claimed: " + game.taps.join(", "));
+    }
+    for (const bool along : {false, true}){
+        Season game;
+        game.row_goes_along = along;
+        game.passes = TWO_PASSES;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, QString("two passes, the second has the rewards%1").arg(along ? " (the tabs scroll along)" : ""));
+        check(game.claimed == 3 && game.taps.contains("NAME 0") && game.taps.contains("NAME 1"), "both passes are looked at: " + game.taps.join(", "));
+    }
+    {
+        Season game;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "two passes with rewards");
+        check(game.claimed == 5 && game.taps.count("CLAIM ALL") == 2, "both are claimed in one visit: " + game.taps.join(", "));
+    }
+    {
+        Season game;
+        game.research[0] = {true, false, true};
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "a task of TODAY that is done");
+        check(game.claimed >= 1 && told(game, "quests: CLAIM REWARD of the research"), "CLAIM REWARD, read in the darkest colours: " + game.taps.join(", "));
+    }
+    {
+        Season game;
+        game.passes[0].rewards = 1;
+        game.pokemon = true;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "catch", got, "a Pokémon as a reward");
+        check(!game.taps.isEmpty() && game.taps.last() == "START" && std::abs(state.t - (game.t - EVERY + 60)) < 1, "START ENCOUNTER, and another look a minute later");
+    }
+    {
+        Season game;
+        game.passes[0].rewards = 1;
+        game.bag_full = true;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "failed", got, "a full bag");
+        check(game.claimed == 0 && told(game, "Your Item Bag is full!") && std::abs(state.t - (game.t + NOTHING - EVERY)) < 1, "it is closed with its X, and the next look is an hour away");
+    }
+
+    //  ---- the rest of the research
+    {
+        Season game;
+        game.research[0] = {false, false, false, true};
+        State state;
+        const QString first = claim_quests(game, state);
+        const QString got = first == "nothing" ? claim_rest(game, state) : first;
+        end(game, "claimed", got, "a task that is done further down TODAY");
+        check(first == "nothing" && game.claimed == 1 && !game.gold(), "it is claimed: " + game.taps.join(", "));
+    }
+    for (const bool along : {false, true}){
+        Season game;
+        game.row_goes_along = along;
+        game.research[2] = {false, true};
+        State state;
+        state.t = game.t;
+        const QString got = claim_rest(game, state);
+        end(game, "nothing", got, "a task that is done in SPECIAL");
+        check(game.claimed == 0 && told(game, "SPECIAL has a reward to claim, which is left to you") && game.kept.count("g_quest_special.png") == 2
+            && std::abs(state.t - (game.t + REST - EVERY)) < 1, "it is left to the person, and said: " + game.taps.join(", "));
+    }
+    {
+        Season game;
+        game.new_things = true;
+        State state;
+        const QString first = claim_quests(game, state);
+        const QStringList before = game.taps;
+        const QString got = claim_rest(game, state);
+        end(game, "nothing", got, "a button that is white again");
+        check(first == "nothing" && game.taps == before, "the quests are not opened again");
+    }
+    {
+        Season game;
+        game.research[0] = {false, true};
+        game.bag_full = true;
+        State state;
+        const QString got = claim_rest(game, state);
+        end(game, "failed", got, "a full bag at a reward of the research");
+        check(game.claimed == 0 && std::abs(state.t - (game.t + NOTHING - EVERY)) < 1, "the next look is an hour away");
+    }
+    if (failed == 0){
+        report << "quests: the pretend game was played, with the buttons that the text reader does not see";
+    }
+    return failed;
+}
+
 }
 
 
@@ -158,6 +628,7 @@ int run_quests_checks(const QString& golden, QStringList& report, bool stop_at_f
         return failed + 1;
     }
     report << QString("quests: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
+    failed += run_season_checks(report);
     return failed;
 }
 
