@@ -162,8 +162,8 @@ std::optional<Pokemon::StoryFailure> chain_into(
 struct RunEnd{
     std::optional<Pokemon::CheckpointFailure> failure = std::nullopt;
     size_t failed = 0;
-    //  Failed on the way into `failed`, before its first step.
-    bool in_chain = false;
+    //  Its attempts were made, all of them from the latest save.
+    bool tried_from_save = false;
     std::optional<size_t> save = std::nullopt;
 };
 
@@ -195,6 +195,22 @@ std::optional<size_t> save_after_failure(
     return !checkpoint.steps.empty() && checkpoint.steps.back().name == *seen_in ? std::optional<size_t>(index + 1) : std::nullopt;
 }
 
+//  Nobody asks for a save at a checkpoint's start once the run is over.
+class SaveAtStartWatch{
+public:
+    explicit SaveAtStartWatch(AutosaveSightings& sightings)
+        : m_sightings(sightings)
+    {}
+    ~SaveAtStartWatch(){
+        m_sightings.tell_save_at_start({});
+    }
+    SaveAtStartWatch(const SaveAtStartWatch&) = delete;
+    SaveAtStartWatch& operator=(const SaveAtStartWatch&) = delete;
+
+private:
+    AutosaveSightings& m_sightings;
+};
+
 //  Runs the checkpoints from `from`, where the game is now. `save`: as RunEnd's.
 RunEnd run_from(
     CheckpointRun& run, std::span<Pokemon::StoryCheckpoint> checkpoints, size_t from, std::optional<size_t> save, Pokemon::RunState& state
@@ -203,6 +219,14 @@ RunEnd run_from(
     PlzaBackend& backend = run.backend;
     CheckpointRunOptions& options = run.options;
     AutosaveSightings& sightings = run.sightings;
+    //  The latest save turns out to be at this checkpoint's start.
+    const auto saved_at_start = [&run, &save](size_t index){
+        if (save != index){
+            save = index;
+            tell_saved(run, index);
+        }
+    };
+    const SaveAtStartWatch watch(sightings);
     for (size_t index = from; index < checkpoints.size(); index++){
         Pokemon::StoryCheckpoint& checkpoint = checkpoints[index];
         if (index > from){
@@ -210,11 +234,11 @@ RunEnd run_from(
                 backend.log(std::format("[Event] {}/0 chain: failed: {}", checkpoint.id, *chained));
                 return RunEnd{
                     .failure = Pokemon::CheckpointFailure{.checkpoint_id = checkpoint.id, .failure = std::move(*chained)},
-                    .failed = index, .in_chain = true, .save = save,
+                    .failed = index, .save = save,
                 };
             }
             if (options.reload_when_chained.contains(checkpoint.id)){
-                save = index;
+                saved_at_start(index);
             }
         }
         const bool start_saved = save == index;
@@ -225,6 +249,7 @@ RunEnd run_from(
             backend.log(std::format("[Checkpoint] {}: no autosave seen at its start, so no reload if it fails", checkpoint.id));
         }
         sightings.restart();
+        sightings.tell_save_at_start([&saved_at_start, index]{ saved_at_start(index); });
         Pokemon::StoryGame retry{
             .save = [&game](PlzaBackend& on, const Pokemon::StoryCheckpoint& passed) -> std::optional<Pokemon::StoryFailure>{
                 return game.save ? game.save(on, passed) : std::nullopt;
@@ -249,17 +274,11 @@ RunEnd run_from(
                 tell_saved(run, *moved);
             }
             save = moved;
-            return RunEnd{.failure = std::move(failure), .failed = index, .save = save};
+            return RunEnd{.failure = std::move(failure), .failed = index, .tried_from_save = start_saved, .save = save};
         }
         save = save_after(run, index, save);
     }
     return RunEnd{.save = save};
-}
-
-//  A start only one place has: its minimap, or inside a wild zone. "Not in a
-//  wild zone" with a full party is most of the city.
-bool names_one_place(const StartSignature& signature){
-    return signature.minimap || signature.wild_zone == true;
 }
 
 //  The start the loaded save is at, by the screen: `save`'s own, else the one
@@ -303,8 +322,9 @@ std::optional<size_t> read_landing(
 
 //  Loads the latest save after `end`'s failure. Returns the checkpoint it is
 //  at the start of: by the screen, or, when that checkpoint names no start
-//  signature, by the autosave seen at its start. Nothing: the run stops.
-std::optional<size_t> back_to_save(CheckpointRun& run, std::span<const Pokemon::StoryCheckpoint> checkpoints, const RunEnd& end){
+//  signature, by the autosave seen at its start. Nothing: the run stops, and
+//  `end.save` is unset when the save loaded and is at no start that is known.
+std::optional<size_t> back_to_save(CheckpointRun& run, std::span<const Pokemon::StoryCheckpoint> checkpoints, RunEnd& end){
     PlzaBackend& backend = run.backend;
     const size_t load = end.save.value_or(end.failed);
     if (const std::optional<Pokemon::StoryFailure> loaded = load_checkpoint_start(run.game, backend, checkpoints[load])){
@@ -318,6 +338,7 @@ std::optional<size_t> back_to_save(CheckpointRun& run, std::span<const Pokemon::
         backend.log(std::format("[Save] {} names no start signature: on from it by the autosave at its start", checkpoints[*end.save].id));
         return end.save;
     }
+    end.save.reset();
     return std::nullopt;
 }
 
@@ -330,8 +351,16 @@ bool can_go_back(const RunEnd& end, size_t checkpoints){
     if (end.save && *end.save >= checkpoints){
         return false;
     }
-    //  Its attempts were all from this save.
-    return end.in_chain || end.save != end.failed;
+    //  A save that showed only during the attempts gives it more of them.
+    return !end.tried_from_save || end.save != end.failed;
+}
+
+//  The run stops with `end`'s failure.
+std::optional<Pokemon::CheckpointFailure> stopped(CheckpointRun& run, RunEnd& end){
+    if (!end.save && run.options.on_save_lost){
+        run.options.on_save_lost();
+    }
+    return std::move(end.failure);
 }
 
 } // namespace
@@ -352,7 +381,7 @@ std::optional<Pokemon::CheckpointFailure> run_plza_checkpoints(
             return std::nullopt;
         }
         if (options.recoveries == 0 || !can_go_back(end, checkpoints.size())){
-            return std::move(end.failure);
+            return stopped(run, end);
         }
         if (end.save && *end.save > back_at){
             back = 0;
@@ -360,7 +389,7 @@ std::optional<Pokemon::CheckpointFailure> run_plza_checkpoints(
         }
         if (back >= options.recoveries){
             backend.log(std::format("[Save] back to the latest save {} times already with no save further: stopping", back));
-            return std::move(end.failure);
+            return stopped(run, end);
         }
         back++;
         backend.log(std::format(
@@ -372,7 +401,7 @@ std::optional<Pokemon::CheckpointFailure> run_plza_checkpoints(
         const std::optional<size_t> at = back_to_save(run, checkpoints, end);
         if (!at){
             backend.log("[Save] where the latest save is, is not known: nothing is run from it");
-            return std::move(end.failure);
+            return stopped(run, end);
         }
         backend.log(std::format("[Save] on from {}", checkpoints[*at].id));
         state = Pokemon::RunState{};

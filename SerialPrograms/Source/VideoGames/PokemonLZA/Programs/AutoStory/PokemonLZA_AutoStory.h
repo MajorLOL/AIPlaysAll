@@ -50,7 +50,7 @@ public:
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
 
 private:
-    void allow_restart(bool new_game_unsaved) const;
+    void allow_restart(bool new_game_unsaved, std::string problem = {}) const;
 
     Pokemon::StoryRangeOptions RANGE;
     EnumDropdownOption<NewGameLanguage> GAME_LANGUAGE;

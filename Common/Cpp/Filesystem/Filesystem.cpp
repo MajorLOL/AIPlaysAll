@@ -147,9 +147,12 @@ std::vector<Path> list_directory(const Path& path, bool recursive){
     std::vector<Path> ret;
     std::error_code ec;
     auto add_entry = [](std::vector<Path>& ret, const std::filesystem::path& p){
-        const std::string name = p.filename().string();
+        //  AIPlaysAll: in UTF-8. std::filesystem's own string() throws on
+        //  Windows for a name with a character its code page does not have.
+        Path entry(p);
+        const std::string name = entry.filename().string();
         if (!name.empty() && name.front() != '.'){
-            ret.emplace_back(Path(p));
+            ret.emplace_back(std::move(entry));
         }
     };
     if (recursive){

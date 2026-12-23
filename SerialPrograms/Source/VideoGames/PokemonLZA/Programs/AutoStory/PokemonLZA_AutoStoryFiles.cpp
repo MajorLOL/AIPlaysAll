@@ -45,7 +45,12 @@ OwnStoryFiles read_own_story_files(const std::string& folder){
         try{
             load_plza_story(no_hooks, ret.plans);
         }catch (const ParseException& error){
-            ret.problems.push_back(error.message());
+            //  A built-in part after it can be the one that no longer fits.
+            ret.problems.push_back(
+                error.message().starts_with(name + ": ")
+                    ? error.message()
+                    : std::format("{}: the built-in story does not fit after it: {}", name, error.message())
+            );
             ret.plans.pop_back();
         }
     }

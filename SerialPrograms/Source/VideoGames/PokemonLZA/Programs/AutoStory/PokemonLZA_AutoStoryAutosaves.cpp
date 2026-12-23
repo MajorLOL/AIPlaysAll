@@ -100,6 +100,9 @@ void AutosaveSightings::note(PlzaBackend& backend, const ScreenObservation& look
             m_earlier_badge_logged = true;
             backend.log(std::format("[PLZA] autosave badge in {}: still up from the last checkpoint's save, not counted", step));
         }
+        if (new_sighting && m_save_at_start){
+            m_save_at_start();
+        }
         return;
     }
     if (!m_seen_in){

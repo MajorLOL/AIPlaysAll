@@ -14,6 +14,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonValue.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonTools/ScreenEvents/ScreenEventTypes.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_ScreenMatch.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_ScreenWait.h"
@@ -222,8 +223,13 @@ std::optional<StoryFailure> walk_step(
         if (!hooks.arrow){
             return StoryFailure{.code = std::string(CONSOLE_ONLY), .detail = std::format("{}: its heading needs the minimap arrow", name), .repeats = true};
         }
-        if (std::optional<StoryFailure> faced = face_heading(backend, *hooks.arrow, *walk.heading)){
-            return faced;
+        try{
+            if (std::optional<StoryFailure> faced = face_heading(backend, *hooks.arrow, *walk.heading)){
+                return faced;
+            }
+        }catch (OperationFailedException& e){
+            //  AIPlaysAll: a failure like the others, so that the run goes back to the save.
+            return StoryFailure{.code = "heading_not_read", .detail = std::format("{}: {}", name, e.message())};
         }
     }
     if (walk.into_talk){

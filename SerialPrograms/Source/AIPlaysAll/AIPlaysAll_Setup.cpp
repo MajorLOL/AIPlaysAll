@@ -8084,6 +8084,10 @@ private:
             return;
         }
         m_run = RunState::NONE;
+        //  A program can change its own options (a story program sets its
+        //  start to the last save): they are made again from the settings.
+        //  Nothing is lost: they were locked while it ran.
+        release_options();
         //  It ended here (Stop, done or an error): nothing to start again after a crash.
         run_ended_here();
         if (!m_run_spans.empty() && m_run_spans.back().second < 0){

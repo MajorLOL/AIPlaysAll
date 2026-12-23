@@ -200,12 +200,16 @@ constexpr Milliseconds FAST_TRAVEL_SETTLE = 500ms;
 std::optional<Pokemon::StoryFailure> reload_latest_save(StoryEnv& env){
     env.cached_map_pin.reset();
     ConsoleHandle& console = env.env.console;
-    launch_plza_from_home(console, env.context);
-    const bool loaded =
-        openedgame_to_gamemenu(console, env.context, GameSettings::instance().START_GAME_WAIT) &&
-        gamemenu_to_ingame(console, env.context, GameSettings::instance().ENTER_GAME_WAIT0);
-    if (!loaded){
-        return Pokemon::StoryFailure{.code = "launch_failed", .detail = "the game did not reach the overworld after the reload"};
+    try{
+        launch_plza_from_home(console, env.context);
+        const bool loaded =
+            openedgame_to_gamemenu(console, env.context, GameSettings::instance().START_GAME_WAIT) &&
+            gamemenu_to_ingame(console, env.context, GameSettings::instance().ENTER_GAME_WAIT0);
+        if (!loaded){
+            return Pokemon::StoryFailure{.code = "launch_failed", .detail = "the game did not reach the overworld after the reload"};
+        }
+    }catch (OperationFailedException& e){
+        return Pokemon::StoryFailure{.code = "launch_failed", .detail = e.message()};
     }
     env.context.wait_for(RELOAD_SETTLE);
     return std::nullopt;

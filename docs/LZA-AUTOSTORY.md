@@ -56,6 +56,8 @@ With *Start again by itself after an error* the programs page then presses Start
 | `03.10` | Up the Research Lab's elevator to the Director's Office | the autosave before it |
 | `03.11` | Mable's research, the Rock Smash TM | the autosave before it |
 
+"The autosave before it" only counts within a run, for a save the program saw the game make. When you choose such a checkpoint as the start yourself, nothing is checked: choose the one where your save really is.
+
 ## Adding the next part of the story yourself
 
 Nobody has published a part after Main Mission 3 yet. How long to walk and what shows on the screen can only be found out on a console, so the program also plays **files of your own**, without a new build:
@@ -69,7 +71,7 @@ A file with the id of a built-in checkpoint takes its place. That is how to try 
 
 A file with a mistake is not played: Start says which file, which step and what is wrong with it.
 
-**Let Claude do it.** With *MCP server for AI agents* on in the settings, Claude Code on the same computer sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, start it and mend what does not work. Give it this page.
+**Let Claude do it.** With *MCP server for AI agents* on in the settings, Claude Code on the same computer sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
 
 ### The file
 
@@ -78,7 +80,7 @@ A file with a mistake is not played: Start says which file, which step and what 
   "format": "pokesim-authored-checkpoint/1",
   "game": "plza",
   "checkpoint": {
-    "id": "04.01",
+    "id": "05.01",
     "title": "What this part does",
     "events": [
       {
@@ -111,12 +113,12 @@ A file with a mistake is not played: Start says which file, which step and what 
 
 | Action | What it does | Args |
 |---|---|---|
-| `walk` | Waits until the player can walk, then does the legs one after the other. A leg is `[turn, ms]`: turn that many degrees to the right (`-90` is left, `180` is back) from where the player looks, then go straight on for so many milliseconds *at walking speed*. The program runs (B held), 1.65 times as fast: a stretch that takes 2 seconds of running is `[0, 3300]`. | `legs` (needed). `end`: go on until this shows: `"prompt"` (an A prompt), `"talk"` (press A at the first prompt), `"talk_after_legs"` (press A at the prompt after the last leg), `"dialog"`, `"fade_black"`, `"fade_white"` or `"scene"`. `end_after_ms`: pass what shows in the first ms of the last leg. `heading`: face this way first, in degrees on the minimap (0 is up). `wait_ms`: wait first. `held`: tilt the stick without turning the camera. |
+| `walk` | Waits until the player can walk, then does the legs one after the other. A leg is `[turn, ms]`: turn that many degrees to the right (`-90` is left, `180` is back) from where the player looks, then go straight on for so many milliseconds *at walking speed*. The program runs (B held), 1.65 times as fast: a stretch that takes 2 seconds of running is `[0, 3300]`. Except the last leg of a walk with an `end`: that one runs on for its milliseconds in real time, or until the end shows, so it is a time limit. | `legs` (needed). `end`: go on until this shows: `"prompt"` (an A prompt), `"talk"` (press A at the first prompt), `"talk_after_legs"` (press A at the prompt after the last leg; let that one be `[turn, 0]`, so that the player does not run past), `"dialog"`, `"fade_black"`, `"fade_white"` or `"scene"`. `end_after_ms`: pass what shows in the first ms of the last leg. `heading`: face this way first, in degrees on the minimap (0 is up); only where there is a minimap, so not indoors. `wait_ms`: wait first. `held`: tilt the stick without turning the camera. |
 | `scene` | Presses through talk and scenes until the player can walk again. | `button`: `"A"` (default) or `"B"` (when A would start something new). `press_a_first`: A on the prompt the player stands at. `stop_at_choice`: stop when a choice shows. `battle_start`: stop when the battle starts. `start_window_ms`: fail when no scene starts in this time. `end_on_black_fade`. |
 | `choose_0`, `choose_1` | Takes the first or the second line of a choice. | |
 | `story_battle` | Fights the battle that just started (after a `scene` with `battle_start`), with the options of *Battle AI*. | `allow_loss`: the story goes on after a lost battle too. |
 | `plus_skip` | Holds + to skip a film, from the black fade it starts with. | |
-| `fast_travel` | Opens the map and travels to a place. The place must be unlocked. | `to`: the name of the place, for example `"hotel-z"`, `"vert-pokemon-center"`, `"wild-zone-3"` ([the list](../SerialPrograms/Source/VideoGames/PokemonLZA/Resources/PokemonLZA_Locations.cpp)). |
+| `fast_travel` | Opens the map and travels to a place. The place must be unlocked, and the game only opens fast travel during Main Mission 4. | `to`: the name of the place, for example `"hotel-z"`, `"vert-pokemon-center"`, `"wild-zone-3"` ([the list](../SerialPrograms/Source/VideoGames/PokemonLZA/Resources/PokemonLZA_Locations.cpp)). |
 | `press` | Presses a button, whatever is on the screen. For a menu that no other action knows. | `button` (needed): `A`, `B`, `X`, `Y`, `L`, `R`, `ZL`, `ZR`, `PLUS`, `MINUS`, `LSTICK`, `RSTICK`, `UP`, `DOWN`, `LEFT`, `RIGHT`. `times`: 1 to 100. `hold_ms` (160), `release_ms` (500). |
 
 The other actions in the built-in files (`catch_tutorial`, `run_out_of_zone_1` and so on) are made for one place in the story.
@@ -128,6 +130,6 @@ The other actions in the built-in files (`catch_tutorial`, `run_out_of_zone_1` a
 - **Start from a fast travel** when a part begins somewhere in the city.
 - **Let a part end where the game saves.** The log has a line `autosave badge at 12.3s in <step>` when it sees the game save. Then set `"execution": {"save": "autosave", "autosave_step": "<that step>"}`; it must be the last step.
 - A start can be checked with `"start_signature"` in `execution`: `"party"` (how many Pokémon are in the party bar), `"talk_prompt"` (whether the player stands at an A prompt).
-- Try it at least five times in a row before you trust it.
+- Try it at least five times in a row before you trust it. A part that ends where the game saves can only be tried again from an earlier save: after it, the save is past it. The game's autosave cannot be switched off, so leave the last step, the one that saves, out of the file until the steps before it hold up.
 
 **It works? Share it**: open an [issue](https://github.com/MajorLOL/AIPlaysAll/issues) with the file and the log, and it can go into the program for everyone.

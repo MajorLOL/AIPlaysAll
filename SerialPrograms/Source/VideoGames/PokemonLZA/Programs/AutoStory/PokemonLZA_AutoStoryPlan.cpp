@@ -209,7 +209,11 @@ StoryCheckpoint read_plza_checkpoint(
 //  The id of the checkpoint in a file; ParseException naming the file.
 std::string plan_id(const std::pair<std::string, std::string>& plan){
     try{
-        return parse_json(plan.second).to_object_throw().get_object_throw("checkpoint").get_string_throw("id");
+        const JsonValue json = parse_json(plan.second);
+        if (json.is_null()){
+            throw ParseException("this is no valid JSON: a comma, quote or bracket is missing or one too many, or the file is not saved as UTF-8");
+        }
+        return json.to_object_throw().get_object_throw("checkpoint").get_string_throw("id");
     }catch (const ParseException& error){
         throw ParseException(std::format("{}: {}", plan.first, error.message()));
     }

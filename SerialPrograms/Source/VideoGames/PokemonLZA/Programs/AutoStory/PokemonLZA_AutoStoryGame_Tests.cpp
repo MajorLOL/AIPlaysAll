@@ -773,6 +773,8 @@ struct ScriptedRun{
     std::string saves_in = {};
     std::string fails_in = {};
     bool repeats = false;
+    //  The autosave badge of the save before it shows on its first look.
+    bool late_badge = false;
 };
 
 struct RecoveryCase{
@@ -786,6 +788,8 @@ struct RecoveryCase{
         //  The minimap start of 01.02, if its plan names one, and what the screen reads after a reload.
         std::optional<StartSignature> start = std::nullopt;
         StartSignature landed = {};
+        //  01.02 loads its save when the run gets there.
+        bool reload_when_chained = false;
     };
     Input input;
     struct Expectation{
@@ -794,6 +798,8 @@ struct RecoveryCase{
         //  on_saved()'s indices, in order.
         std::string saved = {};
         std::string line = {};
+        //  on_save_lost() was called.
+        bool lost = false;
     };
     Expectation expectation;
 };
@@ -846,7 +852,7 @@ const RecoveryCase RECOVERY_CASES[] = {
         .input = {.runs = {{.checkpoint = "01.01", .saves_in = "first", .fails_in = "last"}}},
         .expectation = {
             .verdict = "failed at 01.01 chain: start_unknown", .loads = 1,
-            .line = "[Save] where the latest save is, is not known: nothing is run from it",
+            .line = "[Save] where the latest save is, is not known: nothing is run from it", .lost = true,
         },
     },
     {
@@ -856,6 +862,21 @@ const RecoveryCase RECOVERY_CASES[] = {
             {.checkpoint = "01.02"}, {.checkpoint = "01.03"},
         }, .start = HOTEL_FRONT, .landed = HOTEL_FRONT},
         .expectation = {.verdict = "done", .loads = 1, .saved = "1"},
+    },
+    {
+        .name = "an autosave that shows only at the next checkpoint's start is that checkpoint's save",
+        .input = {.runs = {
+            {.checkpoint = "01.01", .saves_in = "last"}, {.checkpoint = "01.02"}, {.checkpoint = "01.03", .fails_in = "last", .late_badge = true},
+            {.checkpoint = "01.03", .fails_in = "last"}, {.checkpoint = "01.03", .fails_in = "last"}, {.checkpoint = "01.03", .fails_in = "last"},
+        }},
+        .expectation = {.verdict = "failed at 01.03 last: scripted", .loads = 3, .saved = "1, 2, 2", .line = "[Save] on from 01.03"},
+    },
+    {
+        .name = "a checkpoint that loads its save on the way in has it at its start, also when no autosave was seen",
+        .input = {.runs = {
+            {.checkpoint = "01.01"}, {.checkpoint = "01.02", .fails_in = "first"}, {.checkpoint = "01.02", .fails_in = "first"},
+        }, .attempts = 2, .start = HOTEL_FRONT, .landed = HOTEL_FRONT, .reload_when_chained = true},
+        .expectation = {.verdict = "failed at 01.02 first: scripted", .loads = 2, .saved = "1"},
     },
     {
         .name = "its attempts were all from the save: no more of them",
@@ -877,7 +898,7 @@ const RecoveryCase RECOVERY_CASES[] = {
     {
         .name = "a new game before its first save has nothing to load",
         .input = {.runs = {{.checkpoint = "01.01", .fails_in = "first"}}, .first_start_saved = false, .reloads = false},
-        .expectation = {.verdict = "failed at 01.01 first: scripted", .loads = 1, .line = "[Save] back to the latest save failed: reload_failed: the reload is at no checkpoint's start"},
+        .expectation = {.verdict = "failed at 01.01 first: scripted", .loads = 1, .line = "[Save] back to the latest save failed: reload_failed: the reload is at no checkpoint's start", .lost = true},
     },
 };
 
@@ -904,6 +925,9 @@ UnitTestResult check_recovery(const RecoveryCase& test, CancellableScope& scope)
                     return Pokemon::StoryFailure{.code = "not_in_the_script", .repeats = true};
                 }
                 const ScriptedRun& run = test.input.runs[runs - 1];
+                if (run.late_badge && name == "first"){
+                    sightings.note(backend, reading_look(AUTOSAVE_READING, runs * 100000ms));
+                }
                 if (run.saves_in == name){
                     sightings.saved(backend, "the script saves");
                 }
@@ -926,7 +950,12 @@ UnitTestResult check_recovery(const RecoveryCase& test, CancellableScope& scope)
     options.recoveries = test.input.recoveries;
     options.first_start_saved = test.input.first_start_saved;
     options.on_saved = [&saved](size_t index){ saved += std::format("{}{}", saved.empty() ? "" : ", ", index); };
-    Pokemon::FakeStoryBackend backend({}, scope);
+    bool lost = false;
+    options.on_save_lost = [&lost]{ lost = true; };
+    if (test.input.reload_when_chained){
+        options.reload_when_chained = {"01.02"};
+    }
+    Pokemon::FakeStoryBackend backend({.looks = {IN_CONTROL}}, scope);
     Pokemon::RunState state;
     const std::string verdict = verdict_of(run_plza_checkpoints(game, rows, options, backend, state, sightings), rows, /*with_checkpoint=*/true);
     if (!error.empty()){
@@ -936,10 +965,11 @@ UnitTestResult check_recovery(const RecoveryCase& test, CancellableScope& scope)
     if (checked.result != UnitTestResult::PASSED){
         return checked;
     }
-    if (runs != test.input.runs.size() || loads != test.expectation.loads || saved != test.expectation.saved){
+    if (runs != test.input.runs.size() || loads != test.expectation.loads || saved != test.expectation.saved || lost != test.expectation.lost){
         return std::format(
-            "expected {} runs, {} loads and saves at \"{}\", got {}, {} and \"{}\"; log:\n{}",
-            test.input.runs.size(), test.expectation.loads, test.expectation.saved, runs, loads, saved, joined(backend.lines(), "\n")
+            "expected {} runs, {} loads, saves at \"{}\" and the save lost: {}, got {}, {}, \"{}\" and {}; log:\n{}",
+            test.input.runs.size(), test.expectation.loads, test.expectation.saved, test.expectation.lost,
+            runs, loads, saved, lost, joined(backend.lines(), "\n")
         );
     }
     return true;

@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include "Common/Cpp/Concurrency/SpinLock.h"
 #include "Common/Cpp/Options/GroupOption.h"
 #include "CommonTools/Options/StringSelectOption.h"
 
@@ -49,8 +50,35 @@ public:
     //  Checks that the start checkpoint does not come after the end.
     virtual std::string check_validity() const override;
 
+    //  AIPlaysAll: the list can change with the user's story files. A start or
+    //  end in the settings that is not in it now would silently become the
+    //  first or the last one: the slug is remembered here (else ""), and kept
+    //  in the settings, until something is chosen in that dropdown.
+    std::string missing_checkpoint() const;
+    virtual JsonValue to_json() const override;
+    virtual void load_json(const JsonValue& json) override;
+
     StringSelectOption START_CHECKPOINT;
     StringSelectOption END_CHECKPOINT;
+
+private:
+    //  The slug from the settings that is not in the list, until a choice.
+    class Missing final : private ConfigOption::Listener{
+    public:
+        explicit Missing(StringSelectOption& option);
+        ~Missing();
+        std::string slug() const;
+        void load(const JsonValue* json);
+
+    private:
+        virtual void on_config_value_changed(void* object) override;
+
+        StringSelectOption& m_option;
+        mutable SpinLock m_lock;
+        std::string m_slug;
+    };
+    Missing m_missing_start;
+    Missing m_missing_end;
 };
 
 

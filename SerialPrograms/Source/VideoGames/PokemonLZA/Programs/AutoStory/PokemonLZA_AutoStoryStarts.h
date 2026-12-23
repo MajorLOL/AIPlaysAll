@@ -55,6 +55,10 @@ std::optional<size_t> checkpoint_at(
 //  True when every field specified in `known` is present in `read` and equals it.
 bool start_confirmed(const StartSignature& known, const StartSignature& read);
 
+//  AIPlaysAll: a start only one place has: its minimap, or inside a wild zone.
+//  "Not in a wild zone" with a full party is most of the city.
+bool names_one_place(const StartSignature& signature);
+
 //  Returns whether `pin` lies inside Wild Zone 1, or std::nullopt if `pin` is unset.
 std::optional<bool> wild_zone_from_map(const std::optional<MapPoint>& pin);
 

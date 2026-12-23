@@ -41,6 +41,13 @@ public:
     //  Records any debounced autosave badge present in `look`.
     void note(PlzaBackend& backend, const ScreenObservation& look);
 
+    //  AIPlaysAll: `at_start` is called for a new badge on a checkpoint's
+    //  first looks: the last checkpoint's save, which nobody saw there, so the
+    //  latest save is at the active checkpoint's start. Empty: nobody asks.
+    void tell_save_at_start(MoveOnlyFunction<void()> at_start){
+        m_save_at_start = std::move(at_start);
+    }
+
     //  Records a guaranteed save (e.g. catch autosave) in the current step.
     void saved(PlzaBackend& backend, std::string_view how);
 
@@ -76,6 +83,7 @@ private:
     bool m_last_saved_midway = false;
     bool m_badge_is_ours = false;
     bool m_earlier_badge_logged = false;
+    MoveOnlyFunction<void()> m_save_at_start;
 };
 
 //  Validates that `autosave_step` matches `checkpoint`'s last step when required; returns error text or std::nullopt.

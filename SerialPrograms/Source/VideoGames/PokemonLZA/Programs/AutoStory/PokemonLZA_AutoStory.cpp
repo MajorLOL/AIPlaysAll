@@ -121,7 +121,15 @@ StoryPlanTexts own_plans(ConsoleHandle& console){
 }
 
 //  The dropdowns list the checkpoints as they were when the page was opened.
-void check_same_checkpoints(ConsoleHandle& console, const StringSelectDatabase& listed, std::span<const StoryCheckpoint> checkpoints){
+void check_same_checkpoints(ConsoleHandle& console, const Pokemon::StoryRangeOptions& range, std::span<const StoryCheckpoint> checkpoints){
+    if (const std::string missing = range.missing_checkpoint(); !missing.empty()){
+        throw UserSetupError(console, std::format(
+            "Checkpoint {} was set as the start or the end, but it is not in the list now: its story file is gone or has another id. "
+            "Put the file back, or choose the start and end checkpoints again.", missing
+        ));
+    }
+    const std::shared_ptr<const StringSelectDatabase> database = range.START_CHECKPOINT.database();
+    const StringSelectDatabase& listed = *database;
     const std::vector<StringSelectEntry>& entries = listed.case_list();
     const bool same = std::equal(
         entries.begin(), entries.end(), checkpoints.begin(), checkpoints.end(),
@@ -195,17 +203,38 @@ int mission_of(std::string_view checkpoint_id){
     return mission;
 }
 
-//  Each step tells the stream's overlay what it does.
-void tell_steps(std::vector<StoryCheckpoint>& checkpoints){
+//  The last step that failed, for the messages. A failed checkpoint's own
+//  failure can be another one: the reload after it that had no start.
+struct FailedStep{
+    size_t number = 0;
+    std::string name = {};
+    std::string failure = {};
+};
+
+//  "03.02b, step 5 battle_totodile: battle_lost: ...".
+std::string failure_for_people(const CheckpointFailure& failed, const FailedStep& step){
+    if (step.number == 0){
+        return std::format("{}: {}", failed.checkpoint_id, failed.failure);
+    }
+    return std::format("{}, step {} {}: {}", failed.checkpoint_id, step.number, step.name, step.failure);
+}
+
+//  Each step tells the stream's overlay what it does, and `failed` how it failed.
+void tell_steps(std::vector<StoryCheckpoint>& checkpoints, FailedStep& failed){
     for (StoryCheckpoint& checkpoint : checkpoints){
         const size_t count = checkpoint.steps.size();
         for (size_t c = 0; c < count; c++){
             StoryStep& step = checkpoint.steps[c];
-            step.run = [number = c + 1, count, doing = step_for_viewers(step.name), run = std::move(step.run)](
+            step.run = [&failed, number = c + 1, count, name = step.name, doing = step_for_viewers(step.name), run = std::move(step.run)](
                 PlzaBackend& backend, Pokemon::RunState& state
-            ) mutable{
+            ) mutable -> std::optional<Pokemon::StoryFailure>{
                 AIPlaysAll::story_progress_step(number, count, doing);
-                return run(backend, state);
+                failed = FailedStep{};
+                std::optional<Pokemon::StoryFailure> failure = run(backend, state);
+                if (failure && !failure->resume_at_action){
+                    failed = FailedStep{.number = number, .name = name, .failure = std::format("{}", *failure)};
+                }
+                return failure;
             };
         }
     }
@@ -327,7 +356,11 @@ size_t checked_first_checkpoint(
     const StartSignature read = reads_map
         ? read_start_position(story, backend)
         : read_start_signature(console, story.context);
-    const std::optional<size_t> from = checkpoint_at(checkpoints, starts, first, read);
+    std::optional<size_t> from = checkpoint_at(checkpoints, starts, first, read);
+    //  AIPlaysAll: an earlier start that half the city fits is a guess.
+    if (from && *from != first && !names_one_place(find_start(starts, checkpoints[*from].id)->signature)){
+        from.reset();
+    }
     if (!from){
         stop_with_error(
             console, story.context, ErrorReportMode::NO_ERROR_REPORT,
@@ -418,8 +451,9 @@ AutoStory::AutoStory()
 }
 
 //  May the programs page start it again after a failure? A new game only
-//  after its first save: before it there is nothing to go on from.
-void AutoStory::allow_restart(bool new_game_unsaved) const{
+//  after its first save: before it there is nothing to go on from. `problem`:
+//  what else keeps a restart from going on from the save.
+void AutoStory::allow_restart(bool new_game_unsaved, std::string problem) const{
     std::string why_not;
     if (!RESTART_AFTER_ERROR){
         //  Off: nothing to say.
@@ -427,6 +461,8 @@ void AutoStory::allow_restart(bool new_game_unsaved) const{
         why_not = "The new game had not saved yet, so there is no save to go on from.";
     }else if (!LOAD_SAVE_FIRST){
         why_not = "\"Load the save first\" is off, so a restart would not know where the game is.";
+    }else{
+        why_not = std::move(problem);
     }
     AIPlaysAll::allow_restart(RESTART_AFTER_ERROR && why_not.empty(), why_not);
 }
@@ -442,16 +478,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     StoryData story_data = load_plza_story(hooks, own_plans(env.console));
     note_autosaves(story_data.checkpoints, sightings);
     std::vector<StoryCheckpoint>& checkpoints = story_data.checkpoints;
-    check_same_checkpoints(env.console, *RANGE.START_CHECKPOINT.database(), checkpoints);
+    check_same_checkpoints(env.console, RANGE, checkpoints);
     walk_before(checkpoints, RUN_FROM, story);
-    tell_steps(checkpoints);
+    FailedStep failed_step;
+    tell_steps(checkpoints, failed_step);
     size_t first = RANGE.start_index();
     const size_t last = RANGE.end_index();
     check_checkpoint_range(env.console, first, last, checkpoints.size());
     check_new_game_choices(env.console, std::span<const StoryCheckpoint>(checkpoints).subspan(first, last - first + 1), new_game);
     connect_controller(env.console, context, checkpoints[first]);
     const bool without_save = checkpoint_starts_without_save(checkpoints[first]);
-    allow_restart(without_save);
+    bool new_game_unsaved = without_save;
+    allow_restart(new_game_unsaved);
     //  The game has no gym badges.
     AIPlaysAll::StoryProgressScope progress_scope("Pokemon Legends: Z-A: AutoStory", {});
 
@@ -469,9 +507,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         if (LOAD_SAVE_FIRST){
             load_first_save(env.console, context, game, backend, checkpoints[first]);
         }
+        allow_restart(new_game_unsaved, "The save is not at the start that is set.");
         first = checked_first_checkpoint(
             story, backend, checkpoints, first, run_options.starts, start_reads_map(story_data, checkpoints[first].id)
         );
+        allow_restart(new_game_unsaved);
     }
 
     //  AIPlaysAll: a failure goes back to the latest save, the start follows
@@ -509,7 +549,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const VideoSnapshot frame = env.console.video().snapshot();
         send_program_recoverable_error_notification(
             env, NOTIFICATION_ERROR_RECOVERABLE,
-            std::format("{} failed ({}). Going back to the latest save.", failed.checkpoint_id, failed.failure),
+            std::format("{}. Going back to the latest save.", failure_for_people(failed, failed_step)),
             frame ? ImageViewRGB32(frame) : ImageViewRGB32()
         );
     };
@@ -518,6 +558,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     run_options.on_saved = [&](size_t index){
         //  One past the last: the story as far as the program knows it.
         const size_t at = std::min(first + index, checkpoints.size() - 1);
+        if (first + index >= checkpoints.size()){
+            env.console.log(std::format(
+                "AutoStory: the save is now past the end of {}, the last checkpoint there is: a new start from this save has nothing to play.", checkpoints[at].id
+            ), COLOR_ORANGE);
+        }
         if (at > saved_at){
             saved_at = at;
             stats.saves++;
@@ -527,7 +572,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         //  The next Start, also after the program was closed, goes on here.
         RANGE.START_CHECKPOINT.set_by_index(at);
         request_panel_settings_save();
-        allow_restart(false);
+        new_game_unsaved = checkpoint_starts_without_save(checkpoints[at]);
+        allow_restart(new_game_unsaved);
+    };
+    run_options.on_save_lost = [&]{
+        allow_restart(new_game_unsaved, "The game saved in the middle of a checkpoint, so a restart would not know where to go on.");
     };
 
     const std::optional<CheckpointFailure> failure = run_plza_checkpoints(
@@ -538,7 +587,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         env.update_stats();
         stop_with_error(
             env.console, context, ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("AutoStory stopped at {}: {}", failure->checkpoint_id, failure->failure)
+            std::format("AutoStory stopped at {}", failure_for_people(*failure, failed_step))
         );
     }
     stats.checkpoints++;

@@ -774,7 +774,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - A `SerialPrograms/Source/Pokemon/AutoStory/` (`Data/`, `Engine/`, `Options/`, `Testing/`, `Types/`, `Pokemon_StoryFailure.h`, `Pokemon_StoryLog*`, `Pokemon_AutoStory_Tests.h`)
 - A `SerialPrograms/Source/CommonTools/ScreenEvents/`, `CommonTools/ScreenMachine/`, `Common/Cpp/Json/JsonTools_Tests.*`, `NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.*`, `NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.*`, `SerialPrograms/cmake/EmbedTextFiles.cmake`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Inference/PokemonLZA_DialogDetector.cpp`, `PokemonLZA_DialogDetector.h`, `Programs/PokemonLZA_GameEntry.h`, `Programs/Farming/PokemonLZA_InPlaceCatcher.cpp` (the sweep of the camera is in `LockOnSweep` now)
-- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default)
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TrainerBattle.cpp`, `PokemonLZA_TrainerBattle.h` (`set_alternate_ties()`, off by default), `Programs/PokemonLZA_FastTravelNavigation.cpp` (a list shorter than a page), `Common/Cpp/Filesystem/Filesystem.cpp` (`list_directory()`)
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
 

@@ -63,6 +63,8 @@ struct CheckpointRunOptions{
     MoveOnlyFunction<void(size_t index)> on_saved = {};
     //  Back to the latest save after this failure, for the time `recovery` of `recoveries`.
     MoveOnlyFunction<void(const Pokemon::CheckpointFailure& failure, size_t recovery)> on_recovery = {};
+    //  The run stops, and the latest save is at no checkpoint's start that is known.
+    MoveOnlyFunction<void()> on_save_lost = {};
 };
 
 //  Runs `checkpoints` in order; returns std::nullopt when all pass.

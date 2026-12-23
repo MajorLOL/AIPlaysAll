@@ -124,6 +124,10 @@ bool start_confirmed(const StartSignature& known, const StartSignature& read){
         && (known.talk_prompt || known.wild_zone || known.party || known.minimap);
 }
 
+bool names_one_place(const StartSignature& signature){
+    return signature.minimap || signature.wild_zone == true;
+}
+
 std::optional<bool> wild_zone_from_map(const std::optional<MapPoint>& pin){
     if (!pin){
         return std::nullopt;

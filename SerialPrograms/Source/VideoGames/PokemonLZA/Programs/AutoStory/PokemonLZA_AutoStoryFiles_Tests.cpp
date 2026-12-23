@@ -83,7 +83,7 @@ const std::vector<OwnPlansCase>& OWN_PLANS_CASES(){
         {
             .name = "a file that is no JSON is named",
             .own = {{"broken.json", "{\"format\": "}},
-            .problem = "broken.json: ",
+            .problem = "broken.json: this is no valid JSON",
         },
         {
             .name = "an action that does not exist is named with its file and step",
@@ -204,14 +204,19 @@ public:
         string_to_file(folder + "04.01.json", "\xef\xbb\xbf" + plan_text("04.01", WAIT_STEP));
         string_to_file(folder + "04.02.json", plan_text("04.02", R"({"id": "x", "action": "fly"})"));
         string_to_file(folder + "04.03.json", plan_text("04.03", WAIT_STEP));
+        //  03.04 loads the save that 03.03c ends on: this one has none.
+        string_to_file(folder + "03.03c.json", plan_text("03.03c", WAIT_STEP));
         string_to_file(folder + "notes.txt", "not a part of the story");
         const OwnStoryFiles files = read_own_story_files(folder);
         Filesystem::remove_all(path);
         if (files.plans.size() != 2 || files.plans[0].first != "04.01.json" || files.plans[1].first != "04.03.json"){
             return std::format("expected 04.01.json and 04.03.json, got {} files", files.plans.size());
         }
-        if (files.problems.size() != 1 || !files.problems[0].starts_with("04.02.json: step x: unknown action")){
-            return std::format("expected one problem, of 04.02.json, got {}: {}", files.problems.size(), files.problems.empty() ? "" : files.problems[0]);
+        if (files.problems.size() != 2 ||
+            !files.problems[0].starts_with("03.03c.json: the built-in story does not fit after it: ") ||
+            !files.problems[1].starts_with("04.02.json: step x: unknown action")
+        ){
+            return std::format("expected a problem of 03.03c.json and of 04.02.json, got {}: {}", files.problems.size(), files.problems.empty() ? "" : files.problems[0]);
         }
         return true;
     }

@@ -11,6 +11,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStorySelect.h"
 #include "Pokemon_StoryRangeOptions.h"
@@ -132,6 +134,83 @@ const StoryRangeCase STORY_RANGE_CASES[] = {
     },
 };
 
+//  AIPlaysAll: settings with a checkpoint that is not in the list.
+struct StoryRangeMissingCase{
+    //  The settings, and a start chosen after they are loaded (empty: none).
+    struct Input{
+        std::string start_slug;
+        std::string end_slug;
+        std::string chosen_start = {};
+    };
+
+    //  What is told as missing, and what the settings are after that.
+    struct Expectation{
+        std::string missing;
+        std::string start_slug;
+        std::string end_slug;
+    };
+
+    std::string name;
+    Input input;
+    Expectation expectation;
+};
+
+class Test_StoryRangeMissing : public UnitTest{
+public:
+    Test_StoryRangeMissing(StoryRangeMissingCase test_case)
+        : UnitTest(std::format("Pokemon::StoryRangeOptions missing - {}", test_case.name))
+        , m_case(std::move(test_case))
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        StoryRangeOptions range("Checkpoints", main_story_database());
+        JsonObject settings;
+        settings["START_CHECKPOINT"] = m_case.input.start_slug;
+        settings["END_CHECKPOINT"] = m_case.input.end_slug;
+        range.load_json(JsonValue(std::move(settings)));
+        if (!m_case.input.chosen_start.empty()){
+            range.START_CHECKPOINT.set_by_slug(m_case.input.chosen_start);
+        }
+        const JsonValue kept = range.to_json();
+        const std::string& start = kept.to_object_throw().get_string_throw("START_CHECKPOINT");
+        const std::string& end = kept.to_object_throw().get_string_throw("END_CHECKPOINT");
+        const StoryRangeMissingCase::Expectation& expected = m_case.expectation;
+        if (range.missing_checkpoint() != expected.missing || start != expected.start_slug || end != expected.end_slug){
+            return std::format(
+                "Expected \"{}\" missing and {} to {} kept, got \"{}\" and {} to {}",
+                expected.missing, expected.start_slug, expected.end_slug, range.missing_checkpoint(), start, end
+            );
+        }
+        return true;
+    }
+
+private:
+    const StoryRangeMissingCase m_case;
+};
+
+const StoryRangeMissingCase STORY_RANGE_MISSING_CASES[] = {
+    {
+        .name = "none when both are in the list",
+        .input = {.start_slug = "3", .end_slug = "4"},
+        .expectation = {.missing = "", .start_slug = "3", .end_slug = "4"},
+    },
+    {
+        .name = "a start that is gone is told and kept",
+        .input = {.start_slug = "9", .end_slug = "4"},
+        .expectation = {.missing = "9", .start_slug = "9", .end_slug = "4"},
+    },
+    {
+        .name = "an end that is gone is told and kept",
+        .input = {.start_slug = "3", .end_slug = "9"},
+        .expectation = {.missing = "9", .start_slug = "3", .end_slug = "9"},
+    },
+    {
+        .name = "a new choice takes its place",
+        .input = {.start_slug = "9", .end_slug = "4", .chosen_start = "3"},
+        .expectation = {.missing = "", .start_slug = "3", .end_slug = "4"},
+    },
+};
+
 //  The dropdown labels a program passes, and the labels the dropdowns show.
 struct StoryRangeLabelsCase{
     //  The labels passed to the constructor; none uses the default.
@@ -198,6 +277,9 @@ const StoryRangeLabelsCase STORY_RANGE_LABELS_CASES[] = {
 void add_tests_StoryRangeOptions(UnitTestDatabase& database){
     for (const StoryRangeCase& test_case : STORY_RANGE_CASES){
         database.add<Test_StoryRange>(test_case);
+    }
+    for (const StoryRangeMissingCase& test_case : STORY_RANGE_MISSING_CASES){
+        database.add<Test_StoryRangeMissing>(test_case);
     }
     for (const StoryRangeLabelsCase& test_case : STORY_RANGE_LABELS_CASES){
         database.add<Test_StoryRangeLabels>(test_case);
