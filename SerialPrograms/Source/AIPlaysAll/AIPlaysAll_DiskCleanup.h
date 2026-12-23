@@ -6,7 +6,7 @@
  *  12 December 2026: the disk of the program went from 10.6 GB free (10
  *  December) to 2.0 GB, and nothing was ever cleaned up. What the program
  *  itself keeps grows with every run: the pictures of the Pokemon GO sight
- *  diary (PokemonGo/sight/<day>/, 200-500 MB a day, stopped at 1 GB), the
+ *  diary (PokemonGo/sight/<day>/, 200-500 MB a day, at most 1 GB), the
  *  pictures of the GO bot, the error pictures and error reports (a video of
  *  17 MB each), the pictures of failed AutoStory steps, the pictures of every
  *  reset of a shiny hunt (AIPlaysAll_ResetPictures.h), crash reports, test

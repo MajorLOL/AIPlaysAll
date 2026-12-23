@@ -224,9 +224,9 @@ Opens that stop, talks to the grunt, chooses the recommended party (a third Pok�
 
 **When:** *Catch wild Pokémon* is on and the map shows a Pokémon.
 
-The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
+The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
 
-**In the log:** `Pokémon on map (`, `gone at second look`, `no encounter after tapping`
+**In the log:** `Pokémon on map (`, `gone at second look`, `the screen after the tap is not known yet`, `no encounter after tapping`
 
 **Picture:** `g_pokemon_kaart.png`, `g_look1.png`, `g_look2.png`, `g_pokemon_na_tik.png`
 
@@ -389,7 +389,7 @@ Lines like "stuck on 'menusScreen'" name the screen as the bot's screen classifi
 | `rewardScreen` | a reward or result with a button (TOTAL XP after a catch, ...) |
 | `rocketScreen` | Team GO Rocket |
 | `summaryScreen` | the Pokémon's page after a catch |
-| `unknown screen` | a screen the classifier is not sure of |
+| `unknown screen` | a screen the classifier is not sure of (with a ball ready to throw it counts as the catch screen) |
 
 ## Pictures of other programs
 

@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include "AIPlaysAll_PokemonGoSight.h"
 
 namespace PokemonAutomation{
@@ -27,7 +28,6 @@ namespace Sight{
 
 namespace{
 
-const int64_t PICTURES_MAX = (int64_t)1024 * 1024 * 1024;     //  bytes: at most this much of pictures in the folder sight/
 const double PLAIN_PICTURE_EVERY = 30.0;                        //  s: at most one picture of a look that led to nothing
 const int SUMMARY_EVERY = 20;                                   //  taps between two lines of numbers in the log
 const double NIGHT_BELOW = 80.0;                                //  the mean brightness of the night map (a guess, to be checked)
@@ -107,9 +107,10 @@ bool load_thresholds(const QString& file, Brain::Thresholds& th, QString& said){
 }
 
 
-Diary::Diary(const QString& folder, std::function<void(const QString&)> log)
+Diary::Diary(const QString& folder, std::function<void(const QString&)> log, int64_t most)
     : m_log(std::move(log))
     , m_run(QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss"))
+    , m_most(most)
 {
     if (folder.isEmpty()){
         return;
@@ -144,15 +145,43 @@ void Diary::write(const QJsonObject& record){
     }
 }
 
+//  The diary is full: the pictures of the oldest day go, never those of today.  What the game looks like now is what one wants to see (it had been full
+//  since 21 December 2026, so there was no picture of what the holiday event of the next day put on the map).
+bool Diary::drop_oldest_day(){
+    static const QRegularExpression DAY("^\\d{8}$");
+    const QString today = QDateTime::currentDateTime().toString("yyyyMMdd");
+    const QStringList days = QDir(m_folder).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QString& day : days){
+        if (!DAY.match(day).hasMatch() || day >= today){
+            continue;
+        }
+        int64_t freed = 0;
+        const QFileInfoList pictures = QDir(m_folder + "/" + day).entryInfoList(QStringList{"*.jpg"}, QDir::Files);
+        for (const QFileInfo& picture : pictures){
+            const int64_t size = picture.size();
+            if (QFile::remove(picture.filePath())){
+                freed += size;
+            }
+        }
+        QDir(m_folder).rmdir(day);                  //  (only when nothing else is in it)
+        if (freed > 0){
+            m_bytes -= freed;
+            m_log(QString("sight: the pictures of the diary were full - those of %1 are gone (%2 MB)").arg(day).arg(freed / (1024 * 1024)));
+            return true;
+        }
+    }
+    return false;
+}
+
 bool Diary::save_picture(const cv::Mat& img, QString& name){
     if (m_folder.isEmpty() || img.empty()){
         return false;
     }
-    if (m_bytes >= PICTURES_MAX){
+    while (m_bytes >= m_most && drop_oldest_day()){}
+    if (m_bytes >= m_most){
         if (!m_full_told){
             m_full_told = true;
-            m_log("sight: the pictures of the diary take 1 GB - no more pictures (the numbers go on); delete the folder "
-                  + m_folder + " to start again");
+            m_log("sight: the pictures of today are full - no more pictures today (the numbers go on), in " + m_folder);
         }
         return false;
     }

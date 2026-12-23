@@ -300,6 +300,19 @@ double step(Host& host, Map::State& map, State& state){
         host.tap(alt.x, alt.y);
         return 3;
     }
+    //  An unknown screen after a tap on a Pokémon is most likely its catch screen, which is still opening (22 December 2026: 7.5 s after the tap instead of
+    //  3.5): look again, because BACK (what an unknown screen gets below) runs away from the Pokémon.
+    if (name == "encounterScreen"){
+        state.opening.seen = map.enc.start == 0 ? host.wall() : -1e9;
+    }
+    if (name != "onbekend"){
+        state.opening.looks = 0;
+    }else if (host.setting("sight_filters", false) && state.opening.looks < OPENING_LOOKS && !host.on_map(img)
+              && (tapped_pokemon || host.wall() - state.opening.seen < OPENING_TIME)){
+        state.opening.looks++;
+        host.log(QString("the screen after the tap is not known yet - looking again (%1 of %2)").arg(state.opening.looks).arg(OPENING_LOOKS));
+        return OPENING_WAIT;
+    }
     if (tapped_pokemon && name != "encounterScreen"){
         if (host.sight() != nullptr){
             host.sight()->outcome(host.wall(), false, name);

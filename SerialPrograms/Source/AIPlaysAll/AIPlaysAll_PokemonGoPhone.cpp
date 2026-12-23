@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QTemporaryDir>
+#include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_StuckWatch.h"
@@ -897,7 +898,7 @@ std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
     }
     try{
         const Models::ScreenGuess guess = models->screen(img);
-        return {QString::fromStdString(guess.name), guess.score};
+        return Catch::believed({QString::fromStdString(guess.name), guess.score}, img);
     }catch (const std::exception& e){
         models_broke(e);
         return {QString("onbekend"), 0.0};
