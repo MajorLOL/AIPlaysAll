@@ -149,7 +149,7 @@ def components(commit):
                   files=("SDL3.dll",), sums=sums, url="https://www.libsdl.org/"),
         component("zlib", source_version("zlib1.dll"), "Zlib", "pkg:github/madler/zlib@v%s" % source_version("zlib1.dll"),
                   files=("zlib1.dll",), sums=sums, url="https://zlib.net/"),
-        component("mGBA (libmgba, GBA core)", mgba, "MPL-2.0", "pkg:github/mgba-emu/mgba@%s" % mgba,
+        component("mGBA (libmgba, Game Boy and GBA cores)", mgba, "MPL-2.0", "pkg:github/mgba-emu/mgba@%s" % mgba,
                   description="Built from the release tag; inside it blip_buf (LGPL-2.1-or-later) and inih (BSD-3-Clause)",
                   url="https://mgba.io/"),
         component("nlohmann json", nlohmann, "MIT", "pkg:github/nlohmann/json@v%s" % nlohmann,

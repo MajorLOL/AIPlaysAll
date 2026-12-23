@@ -1,4 +1,5 @@
-/*  AIPlaysAll: the Game Boy Advance core of mGBA, built into the program
+/*  AIPlaysAll: mGBA's cores for the Game Boy, Game Boy Color and Game Boy
+ *  Advance, built into the program
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -25,6 +26,8 @@ std::string MgbaCore::library_version(){ return std::string(); }
 std::string MgbaCore::load_rom_file(const std::string&, const std::string&){ return NOT_BUILT; }
 std::string MgbaCore::load_rom_bytes(std::vector<uint8_t>){ return NOT_BUILT; }
 bool MgbaCore::loaded() const{ return false; }
+size_t MgbaCore::width() const{ return GBA_WIDTH; }
+size_t MgbaCore::height() const{ return GBA_HEIGHT; }
 std::string MgbaCore::game_code() const{ return "????"; }
 std::string MgbaCore::game_title() const{ return std::string(); }
 uint64_t MgbaCore::frame() const{ return 0; }
@@ -32,7 +35,7 @@ void MgbaCore::set_keys(uint16_t){}
 uint16_t MgbaCore::keys() const{ return 0; }
 void MgbaCore::run_frame(){}
 void MgbaCore::copy_frame(uint32_t* pixels) const{
-    for (size_t c = 0; c < WIDTH * HEIGHT; c++){
+    for (size_t c = 0; c < GBA_WIDTH * GBA_HEIGHT; c++){
         pixels[c] = 0xff000000u;
     }
 }
@@ -86,6 +89,18 @@ void silence_libmgba(){
     std::call_once(once, []{ mLogSetDefaultLogger(&SILENT_LOGGER); });
 }
 
+const char* console_name(mPlatform platform){
+    return platform == mPLATFORM_GB ? "Game Boy" : "Game Boy Advance";
+}
+
+//  A game code is four letters and digits. The first Game Boy games have the
+//  end of their title in its place ("POKEMON YELLOW": "LOW").
+bool is_game_code(const std::string& text){
+    return text.size() == 4 && std::all_of(text.begin(), text.end(), [](char ch){
+        return (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+    });
+}
+
 }
 
 
@@ -93,8 +108,10 @@ struct MgbaCore::Data{
     mCore* core = nullptr;
     bool config_ready = false;
     bool loaded = false;
-    //  libmgba draws into this (color_t, 240 x 160).
+    //  libmgba draws into this (color_t, width x height).
     std::vector<color_t> video;
+    size_t width = GBA_WIDTH;
+    size_t height = GBA_HEIGHT;
     //  A game loaded from memory: the core reads from it while it runs.
     std::vector<uint8_t> rom;
 
@@ -113,16 +130,21 @@ struct MgbaCore::Data{
         core->deinit(core);
         core = nullptr;
     }
-    std::string open(){
+    //  Starts the core that plays the game in "vf".
+    std::string open(VFile* vf){
         close();
         silence_libmgba();
-        core = mCoreCreate(mPLATFORM_GBA);
+        const mPlatform platform = mCoreIsCompatible(vf);
+        if (platform != mPLATFORM_GBA && platform != mPLATFORM_GB){
+            return "not a Game Boy, Game Boy Color or Game Boy Advance game.";
+        }
+        core = mCoreCreate(platform);
         if (core == nullptr){
-            return "libmgba has no Game Boy Advance core.";
+            return std::string("libmgba has no ") + console_name(platform) + " core.";
         }
         if (!core->init(core)){
             core = nullptr;
-            return "libmgba could not start its Game Boy Advance core.";
+            return std::string("libmgba could not start its ") + console_name(platform) + " core.";
         }
         //  Its own defaults only: no mGBA settings from the user's disk.
         mCoreInitConfig(core, nullptr);
@@ -133,17 +155,22 @@ struct MgbaCore::Data{
         mCoreConfigSetDefaultIntValue(&core->config, "skipBios", 1);
         //  Skip the game's idle loops when found (faster, same result).
         mCoreConfigSetDefaultValue(&core->config, "idleOptimization", "detect");
+        //  The picture of the game alone, without the border that a Super Game
+        //  Boy draws around it (that picture would be 256 x 224).
+        mCoreConfigSetDefaultIntValue(&core->config, "sgb.borders", 0);
         mCoreLoadConfig(core);
 
-        unsigned width = 0;
-        unsigned height = 0;
-        core->desiredVideoDimensions(core, &width, &height);
-        if (width != WIDTH || height != HEIGHT){
+        width = platform == mPLATFORM_GB ? GB_WIDTH : GBA_WIDTH;
+        height = platform == mPLATFORM_GB ? GB_HEIGHT : GBA_HEIGHT;
+        unsigned core_width = 0;
+        unsigned core_height = 0;
+        core->desiredVideoDimensions(core, &core_width, &core_height);
+        if (core_width != width || core_height != height){
             close();
-            return "libmgba's picture is not 240 x 160.";
+            return "libmgba's picture is not " + std::to_string(width) + " x " + std::to_string(height) + ".";
         }
-        video.assign(WIDTH * HEIGHT, 0);
-        core->setVideoBuffer(core, video.data(), WIDTH);
+        video.assign(width * height, 0);
+        core->setVideoBuffer(core, video.data(), width);
         return std::string();
     }
 };
@@ -161,19 +188,15 @@ std::string MgbaCore::library_version(){
 }
 
 std::string MgbaCore::load_rom_file(const std::string& rom_path, const std::string& save_path){
-    std::string error = m_data->open();
-    if (!error.empty()){
-        return error;
-    }
     VFile* vf = VFileOpen(rom_path.c_str(), O_RDONLY);
     if (vf == nullptr){
         m_data->close();
         return "Cannot open the game file " + rom_path + ".";
     }
-    if (mCoreIsCompatible(vf) != mPLATFORM_GBA){
+    const std::string error = m_data->open(vf);
+    if (!error.empty()){
         vf->close(vf);
-        m_data->close();
-        return rom_path + " is not a Game Boy Advance game.";
+        return rom_path + ": " + error;
     }
     if (!m_data->core->loadROM(m_data->core, vf)){
         vf->close(vf);
@@ -199,16 +222,20 @@ std::string MgbaCore::load_rom_file(const std::string& rom_path, const std::stri
 }
 
 std::string MgbaCore::load_rom_bytes(std::vector<uint8_t> rom){
-    std::string error = m_data->open();
-    if (!error.empty()){
-        return error;
-    }
+    //  (The game that ran reads from "rom" until it is closed.)
+    m_data->close();
     m_data->rom = std::move(rom);
     VFile* vf = VFileFromConstMemory(m_data->rom.data(), m_data->rom.size());
-    if (vf == nullptr || !m_data->core->loadROM(m_data->core, vf)){
-        if (vf != nullptr){
-            vf->close(vf);
-        }
+    if (vf == nullptr){
+        return "libmgba could not read the game from memory.";
+    }
+    const std::string error = m_data->open(vf);
+    if (!error.empty()){
+        vf->close(vf);
+        return "The game in memory: " + error;
+    }
+    if (!m_data->core->loadROM(m_data->core, vf)){
+        vf->close(vf);
         m_data->close();
         return "libmgba could not load the game from memory.";
     }
@@ -220,6 +247,12 @@ std::string MgbaCore::load_rom_bytes(std::vector<uint8_t> rom){
 bool MgbaCore::loaded() const{
     return m_data->loaded;
 }
+size_t MgbaCore::width() const{
+    return m_data->width;
+}
+size_t MgbaCore::height() const{
+    return m_data->height;
+}
 
 std::string MgbaCore::game_code() const{
     if (!m_data->loaded){
@@ -230,8 +263,12 @@ std::string MgbaCore::game_code() const{
     std::string text(code, strnlen(code, sizeof(code) - 1));
     if (text.starts_with("AGB-")){
         text = text.substr(4);
+        return text.empty() ? "????" : text;
     }
-    return text.empty() ? "????" : text;
+    if (text.starts_with("DMG-") || text.starts_with("CGB-")){
+        text = text.substr(4);
+    }
+    return is_game_code(text) ? text : "????";
 }
 std::string MgbaCore::game_title() const{
     if (!m_data->loaded){
@@ -240,6 +277,17 @@ std::string MgbaCore::game_title() const{
     char title[32] = {};
     m_data->core->getGameTitle(m_data->core, title);
     std::string text(title, strnlen(title, sizeof(title) - 1));
+    if (m_data->core->platform(m_data->core) == mPLATFORM_GB && game_code() == "????"){
+        //  mGBA cuts the title off where the game code goes ("POKEMON YEL");
+        //  without a code there is more of it.
+        text.clear();
+        for (uint8_t ch : read(0x134, 16)){
+            if (ch < 0x20 || ch > 0x7e){
+                break;
+            }
+            text += (char)ch;
+        }
+    }
     while (!text.empty() && text.back() == ' '){
         text.pop_back();
     }
@@ -267,7 +315,7 @@ void MgbaCore::run_frame(){
 
 void MgbaCore::copy_frame(uint32_t* pixels) const{
     const std::vector<color_t>& video = m_data->video;
-    for (size_t c = 0; c < WIDTH * HEIGHT; c++){
+    for (size_t c = 0; c < m_data->width * m_data->height; c++){
 #ifdef COLOR_16_BIT
         //  Not used by this build (32-bit colour), kept for completeness.
         const uint32_t x = video[c];

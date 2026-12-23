@@ -1,11 +1,12 @@
-# libmgba: the Game Boy Advance core of mGBA, built into AIPlaysAll (experimental).
+# libmgba: mGBA's cores for the Game Boy, Game Boy Color and Game Boy Advance, built into
+# AIPlaysAll (experimental).
 #
 # mGBA (https://mgba.io/, Jeffrey Pfau and contributors) is under the Mozilla Public
 # License 2.0. Its source is not kept in this repository: CMake downloads the release
-# tag below from mGBA's own repository and builds only the library with the GBA core
-# (LIBMGBA_ONLY: no Game Boy core, no frontends, no scripting, no debugger, no
-# third-party libraries such as zlib, libpng or SQLite). The program links it
-# statically; the license and where to get the source are in CREDITS.md.
+# tag below from mGBA's own repository and builds only the library with its two cores
+# (LIBMGBA_ONLY: no frontends, no scripting, no debugger, no third-party libraries such as
+# zlib, libpng or SQLite). The program links it statically; the license and where to get
+# the source are in CREDITS.md.
 #
 # Defines the target "aiplaysall_mgba" and AIPLAYSALL_MGBA_FOUND, or leaves both out
 # with -DAIPLAYSALL_MGBA=OFF (the program then says the built-in mGBA is not in this
@@ -15,7 +16,7 @@
 #     -DAIPLAYSALL_MGBA_SOURCE_DIR=/path/to/mgba
 # Another version on purpose: change AIPLAYSALL_MGBA_TAG (and AIPLAYSALL_MGBA_COMMIT).
 
-option(AIPLAYSALL_MGBA "Build mGBA's GBA core into the program (libmgba, MPL 2.0)" ON)
+option(AIPLAYSALL_MGBA "Build mGBA's Game Boy and GBA cores into the program (libmgba, MPL 2.0)" ON)
 set(AIPLAYSALL_MGBA_SOURCE_DIR "" CACHE PATH "A local mGBA source folder instead of downloading it")
 
 set(AIPLAYSALL_MGBA_TAG "0.10.5")
@@ -68,7 +69,7 @@ if (AIPLAYSALL_MGBA)
         set(LIBMGBA_ONLY ON)
         set(BINARY_NAME aiplaysall_mgba)
         set(M_CORE_GBA ON)
-        set(M_CORE_GB OFF)
+        set(M_CORE_GB ON)
         set(USE_DEBUGGERS OFF)
         set(ENABLE_SCRIPTING OFF)
         set(BUILD_GL OFF)
