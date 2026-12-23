@@ -80,6 +80,8 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **3.3 Memory reader.** Do: run FRLG *AI Plays* on mGBA. Expect: the log after each action has the team (species, level, HP), the badges, the Pokédex and the money, and they match the game.
 - [ ] **3.4 Memory reader in the AutoStory.** Do: run the FRLG AutoStory on mGBA from a save after Brock. Expect: at the start of each segment a log line `Game memory (mGBA): ...` with the team, the badges and the money as the game has them, and no red line about the badges. Started on a segment before the save's last badge (or after it), the log says the save does not fit the segment.
 
+- [ ] **3.5 A Game Boy game in the built-in mGBA.** Do: open the tile *Pokémon Red, Blue, and Yellow* or *Pokémon Gold, Silver, and Crystal*, pick *Built-in mGBA* under Video Input with your own `.gb` or `.gbc` file, and *TCP: mGBA Link* as the controller. Expect: the game's picture over the whole height, the buttons on the page move the game, a save made in the game is there again after AIPlaysAll was closed, and *AI Plays* walks around with a small goal.
+
 ## 4. Nintendo 3DS (Luma3DS with InputRedirection and NTR-HR)
 
 - [ ] **4.1 Connect the 3DS.** Do: run *Connect the 3DS* with the 3DS's address. Expect: a picture of both screens saved, and the test button pressed on the 3DS.

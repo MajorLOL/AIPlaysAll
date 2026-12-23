@@ -245,7 +245,7 @@ include(cmake/CoreLib.cmake)
 # Create the GUI library
 add_library(SerialProgramsLib STATIC ${CORE_LIBRARY_SOURCES} ${LIBRARY_SOURCES})
 
-# AIPlaysAll: mGBA's Game Boy Advance core (libmgba, MPL 2.0), built into the
+# AIPlaysAll: mGBA's Game Boy and Game Boy Advance cores (libmgba, MPL 2.0), built into the
 # program for the built-in mGBA. Downloaded at its release tag; see cmake/Mgba.cmake.
 include(cmake/Mgba.cmake)
 aiplaysall_link_mgba(SerialProgramsLib)

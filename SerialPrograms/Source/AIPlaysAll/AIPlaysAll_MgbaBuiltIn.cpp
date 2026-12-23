@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <filesystem>
@@ -103,12 +104,12 @@ std::string path_utf8(const std::filesystem::path& path){
 }
 
 //  The picture as a PNG (RGBA), through miniz (no Qt here).
-bool write_png(const std::string& path, const std::vector<uint32_t>* pixels){
-    const size_t w = MgbaCore::WIDTH;
-    const size_t h = MgbaCore::HEIGHT;
+bool write_png(const std::string& path, const MgbaBuiltIn::Frame& frame){
+    const size_t w = frame.width;
+    const size_t h = frame.height;
     std::vector<uint8_t> rgba(w * h * 4, 0);
     for (size_t c = 0; c < w * h; c++){
-        const uint32_t p = pixels != nullptr ? (*pixels)[c] : 0xff000000u;
+        const uint32_t p = frame.pixels ? (*frame.pixels)[c] : 0xff000000u;
         rgba[4 * c + 0] = (uint8_t)(p >> 16);
         rgba[4 * c + 1] = (uint8_t)(p >> 8);
         rgba[4 * c + 2] = (uint8_t)(p >> 0);
@@ -140,7 +141,7 @@ MgbaBuiltIn::MgbaBuiltIn(Logger& logger, ThreadPool& thread_pool, Options option
     , m_core(std::make_unique<MgbaCore>())
 {
     if (m_options.rom_bytes.empty() && m_options.rom_path.empty()){
-        m_error = "No game chosen. Under Video Input, pick \"Built-in mGBA\" again and choose your .gba file.";
+        m_error = "No game chosen. Under Video Input, pick \"Built-in mGBA\" again and choose your game (.gba, .gbc or .gb).";
     }else if (m_options.rom_bytes.empty()){
         m_error = m_core->load_rom_file(m_options.rom_path, m_options.save_path);
     }else{
@@ -153,6 +154,8 @@ MgbaBuiltIn::MgbaBuiltIn(Logger& logger, ThreadPool& thread_pool, Options option
     }
     m_game_code = m_core->game_code();
     m_game_title = m_core->game_title();
+    m_latest.width = m_core->width();
+    m_latest.height = m_core->height();
 
     m_server = std::make_unique<ServerSocket>(thread_pool);
     m_server->add_listener(*this);
@@ -286,12 +289,12 @@ void MgbaBuiltIn::run_loop(){
         m_core->run_frame();
         m_frames_run++;
 
-        auto pixels = std::make_shared<std::vector<uint32_t>>(MgbaCore::WIDTH * MgbaCore::HEIGHT);
+        auto pixels = std::make_shared<std::vector<uint32_t>>(m_latest.width * m_latest.height);
         m_core->copy_frame(pixels->data());
         m_latest.number = m_core->frame();
         m_latest.pixels = std::move(pixels);
 
-        //  Free running (no client, or no GRANT yet): keep to the GBA's own
+        //  Free running (no client, or no GRANT yet): keep to the console's own
         //  speed times "speed". Paced, the client's grants set the speed.
         const bool paced = m_grant && m_client;
         if (paced || m_options.speed <= 0){
@@ -403,10 +406,10 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
     }
     if (cmd == "FRAME"){
         const std::string path = frame_path();
-        if (!write_png(path, m_latest.pixels.get())){
+        if (!write_png(path, m_latest)){
             return "ERR internal cannot write " + path;
         }
-        return std::format("FRAME {} {} {} {}", m_latest.number, MgbaCore::WIDTH, MgbaCore::HEIGHT, path);
+        return std::format("FRAME {} {} {} {}", m_latest.number, m_latest.width, m_latest.height, path);
     }
     if (cmd == "SAVE" || cmd == "LOAD"){
         const std::string file = rest_of_line(line);
@@ -592,15 +595,18 @@ void stop_builtin_mgba(){
 
 
 //
-//  Tests: a tiny made-up game, written here (no Nintendo code or picture).
-//  It turns the screen on, writes "AIPL" to 0x02000000 and then, in a loop,
-//  the keys as the GBA reads them (0x02000004, pressed = 0), a counter
-//  (0x02000008), and the top-left pixel: green while A is held, red if not.
+//  Tests: a tiny made-up game for each console, written here (no Nintendo
+//  code or picture). It writes "AIPL" to the console's memory and then, in a
+//  loop, the keys as the console reads them (4 bytes on, pressed = 0), a
+//  counter (8 bytes on), and its picture: one color while A is held, another
+//  if not.
 //
 
 namespace{
 
-std::vector<uint8_t> make_test_rom(){
+//  The Game Boy Advance: "AIPL" at 0x02000000, and the top-left pixel green
+//  while A is held, red if not.
+std::vector<uint8_t> make_test_rom_gba(){
     std::vector<uint8_t> rom(0x400, 0);
     auto put32 = [&](size_t at, uint32_t word){
         rom[at + 0] = (uint8_t)(word >> 0);
@@ -639,14 +645,96 @@ std::vector<uint8_t> make_test_rom(){
     return rom;
 }
 
+//  The Game Boy, and with "color" the Game Boy Color: "AIPL" at 0xC000, and the
+//  whole screen black while A is held, white if not. It writes an "S" to the
+//  cartridge's memory, which a battery keeps (the game's own save). "code"
+//  false: the title goes on where a later game has its code, as in the first
+//  games.
+std::vector<uint8_t> make_test_rom_gb(bool color, bool code){
+    std::vector<uint8_t> rom(0x8000, 0);
+    //  nop;  jp $0150
+    const uint8_t entry[] = {0x00, 0xC3, 0x50, 0x01};
+    std::copy(std::begin(entry), std::end(entry), rom.begin() + 0x100);
+    //  The four bytes by which libmgba knows a Game Boy game.
+    const uint8_t mark[] = {0xCE, 0xED, 0x66, 0x66};
+    std::copy(std::begin(mark), std::end(mark), rom.begin() + 0x104);
+    const std::string title = code ? std::string("AIPLAYSALL\0AIPG", 15) : "AIPLAYSALL TWO";
+    std::copy(title.begin(), title.end(), rom.begin() + 0x134);
+    rom[0x143] = color ? 0xC0 : 0x00;
+    rom[0x147] = 0x1B;      //  A cartridge with 8 KB of memory and a battery.
+    rom[0x149] = 0x02;
+    rom[0x14B] = 0x33;
+    uint8_t check = 0;
+    for (size_t c = 0x134; c < 0x14D; c++){
+        check = (uint8_t)(check - rom[c] - 1);
+    }
+    rom[0x14D] = check;
+    const uint8_t program[] = {
+        0x3E, 0x0A, 0xEA, 0x00, 0x00,   //      ld a, $0A;  ld ($0000), a      (the cartridge's memory on)
+        0x3E, 0x53, 0xEA, 0x00, 0xA0,   //      ld a, "S";  ld ($A000), a
+        0x21, 0x00, 0xC0,               //      ld hl, $C000
+        0x3E, 0x41, 0x22,               //      ld a, "A";  ld (hl+), a
+        0x3E, 0x49, 0x22,               //      ld a, "I";  ld (hl+), a
+        0x3E, 0x50, 0x22,               //      ld a, "P";  ld (hl+), a
+        0x3E, 0x4C, 0x22,               //      ld a, "L";  ld (hl+), a
+        0x11, 0x00, 0x00,               //      ld de, 0
+        0x3E, 0x10, 0xE0, 0x00,         //  loop:  ld a, $10;  ldh ($00), a    (the buttons, not the d-pad)
+        0xF0, 0x00, 0xF0, 0x00,         //      ldh a, ($00);  ldh a, ($00)
+        0xEA, 0x04, 0xC0, 0x47,         //      ld ($C004), a;  ld b, a
+        0x13,                           //      inc de
+        0x7B, 0xEA, 0x08, 0xC0,         //      ld a, e;  ld ($C008), a
+        0x7A, 0xEA, 0x09, 0xC0,         //      ld a, d;  ld ($C009), a
+        0x0E, 0x00,                     //      ld c, $00                      (white)
+        0xCB, 0x40, 0x20, 0x02,         //      bit 0, b;  jr nz, +2
+        0x0E, 0xFF,                     //      ld c, $FF                      (black)
+        0x79, 0xE0, 0x47,               //      ld a, c;  ldh ($47), a         (the Game Boy's palette)
+        0x3E, 0x80, 0xE0, 0x68,         //      ld a, $80;  ldh ($68), a       (the Game Boy Color's first color)
+        0x79, 0x2F,                     //      ld a, c;  cpl
+        0xE0, 0x69, 0xE0, 0x69,         //      ldh ($69), a;  ldh ($69), a
+        0x18, 0xD4,                     //      jr loop
+    };
+    std::copy(std::begin(program), std::end(program), rom.begin() + 0x150);
+    return rom;
+}
+
 uint32_t read32(const std::vector<uint8_t>& data, size_t at){
     return (uint32_t)data[at] | ((uint32_t)data[at + 1] << 8) | ((uint32_t)data[at + 2] << 16) | ((uint32_t)data[at + 3] << 24);
 }
 
+//  What a made-up game shows, and where.
+struct TestGame{
+    std::string console;
+    std::vector<uint8_t> rom;
+    std::string code;
+    std::string title;
+    size_t width;
+    size_t height;
+    //  Where "AIPL" is; the keys and the counter come after it.
+    uint32_t memory;
+    //  The bits of the keys there (A is bit 0).
+    uint32_t key_bits;
+    //  0xRRGGBB of the top-left pixel ("whole_screen": of every pixel).
+    uint32_t color_free;
+    uint32_t color_held;
+    bool whole_screen;
+};
+
+bool is_color(uint32_t pixel, uint32_t color){
+    for (int shift = 0; shift < 24; shift += 8){
+        const int difference = (int)((pixel >> shift) & 0xff) - (int)((color >> shift) & 0xff);
+        if (difference < -0x40 || difference > 0x40){
+            return false;
+        }
+    }
+    return true;
+}
+
 class Test_MgbaBuiltIn : public UnitTest{
 public:
-    Test_MgbaBuiltIn()
-        : UnitTest("AIPlaysAll::MgbaBuiltIn - libmgba runs a made-up game: keys, memory, picture, grant, save state, MgbaLink over TCP")
+    explicit Test_MgbaBuiltIn(TestGame game)
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - libmgba runs a made-up " + game.console +
+            " game: keys, memory, picture, grant, save state, MgbaLink over TCP")
+        , m_game(std::move(game))
     {}
     virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
         std::string failures;
@@ -665,9 +753,17 @@ public:
             }
             return true;
         };
+        auto shows = [&](const MgbaBuiltIn::Frame& frame, uint32_t color){
+            if (!frame.pixels || frame.pixels->size() != m_game.width * m_game.height){
+                return false;
+            }
+            return m_game.whole_screen
+                ? std::all_of(frame.pixels->begin(), frame.pixels->end(), [&](uint32_t pixel){ return is_color(pixel, color); })
+                : is_color((*frame.pixels)[0], color);
+        };
 
         MgbaBuiltIn::Options options;
-        options.rom_bytes = make_test_rom();
+        options.rom_bytes = m_game.rom;
         std::mt19937 rng{std::random_device{}()};
         //  Below 49152: Windows hands out ports from there for outgoing
         //  connections, and reserves blocks of them (WSA error 10013).
@@ -678,26 +774,30 @@ public:
         if (!emulator.ok()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
         }
-        check(emulator.game_code() == "AIPT", "game code AIPT, got " + emulator.game_code());
+        check(emulator.game_code() == m_game.code, "game code " + m_game.code + ", got " + emulator.game_code());
+        check(emulator.game_title() == m_game.title, "game title " + m_game.title + ", got " + emulator.game_title());
         check(wait_for([&]{ return emulator.frames_run() >= 10; }), "10 frames run");
 
         //  In the program itself.
-        check(emulator.command("HELLO 1").starts_with("OK 1 AIPT builtin-"), "HELLO: " + emulator.command("HELLO 1"));
+        const std::string read_magic = std::format("READ 0x{:08x} 4", m_game.memory);
+        check(emulator.command("HELLO 1").starts_with("OK 1 " + m_game.code + " builtin-"), "HELLO: " + emulator.command("HELLO 1"));
         check(emulator.command("HELLO 2") == "ERR version 1", "HELLO 2");
         check(emulator.command("NOPE") == "ERR unknown NOPE", "unknown command");
-        check(emulator.command("READ 0x02000000 4") == "OK 4149504C", "READ magic: " + emulator.command("READ 0x02000000 4"));
+        check(emulator.command(read_magic) == "OK 4149504C", "READ magic: " + emulator.command(read_magic));
         check(emulator.command("READ 0 0").starts_with("ERR usage READ"), "READ 0 bytes");
         check(emulator.command("KEYS 1 2000").starts_with("ERR usage KEYS"), "KEYS out of range");
 
-        //  Red while A is not held.
+        //  The picture while A is not held.
         MgbaBuiltIn::Frame frame = emulator.latest_frame();
-        check(frame.pixels && ((*frame.pixels)[0] & 0x00ffffff) > 0x00c00000 && ((*frame.pixels)[0] & 0x0000ff00) < 0x4000,
-            std::format("top-left pixel red, got {:08x}", frame.pixels ? (*frame.pixels)[0] : 0));
+        check(frame.width == m_game.width && frame.height == m_game.height,
+            std::format("a picture of {} x {}, got {} x {}", m_game.width, m_game.height, frame.width, frame.height));
+        check(shows(frame, m_game.color_free),
+            std::format("the picture is {:06x}, got {:08x}", m_game.color_free, frame.pixels ? (*frame.pixels)[0] : 0));
 
         {
             //  FRAME: the picture as a PNG, for a client in another program.
             std::optional<FrameReply> reply = parse_frame_reply(emulator.command("FRAME"));
-            check(reply && reply->width == 240 && reply->height == 160, "FRAME reply");
+            check(reply && reply->width == m_game.width && reply->height == m_game.height, "FRAME reply");
             if (reply){
                 std::error_code ec;
                 check(std::filesystem::file_size(utf8_path(reply->path), ec) > 100 && !ec, "FRAME wrote a PNG");
@@ -709,11 +809,11 @@ public:
         Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
         try{
             HelloReply hello = connection.open();
-            check(hello.game_code == "AIPT" && hello.mode == "paced" && hello.bridge_version.starts_with("builtin-"), "HELLO over TCP");
+            check(hello.game_code == m_game.code && hello.mode == "paced" && hello.bridge_version.starts_with("builtin-"), "HELLO over TCP");
 
-            std::vector<uint8_t> memory = connection.read_memory(0x02000000, 12);
+            std::vector<uint8_t> memory = connection.read_memory(m_game.memory, 12);
             check(memory.size() == 12 && read32(memory, 0) == 0x4C504941, "READ over TCP: the magic");
-            check(memory.size() == 12 && (read32(memory, 4) & 0x3ff) == 0x3ff, "no key held");
+            check(memory.size() == 12 && (read32(memory, 4) & m_game.key_bits) == m_game.key_bits, "no key held");
             const uint32_t counter = memory.size() == 12 ? read32(memory, 8) : 0;
             check(counter > 0, "the game's counter runs");
 
@@ -721,13 +821,11 @@ public:
             const uint64_t now = emulator.latest_frame().number;
             connection.keys(now, 1);
             check(wait_for([&]{
-                std::vector<uint8_t> keys = connection.read_memory(0x02000004, 2);
+                std::vector<uint8_t> keys = connection.read_memory(m_game.memory + 4, 2);
                 return keys.size() == 2 && (keys[0] & 1) == 0;
             }), "A held: the game reads it");
-            check(wait_for([&]{
-                MgbaBuiltIn::Frame f = emulator.latest_frame();
-                return f.pixels && ((*f.pixels)[0] & 0x0000ff00) > 0x0000c000 && ((*f.pixels)[0] & 0x00ff0000) < 0x00400000;
-            }), "A held: the top-left pixel is green");
+            check(wait_for([&]{ return shows(emulator.latest_frame(), m_game.color_held); }),
+                std::format("A held: the picture is {:06x}", m_game.color_held));
             connection.keys(emulator.latest_frame().number, 0);
 
             //  A GRANT for a frame that has already run holds the game where
@@ -747,19 +845,20 @@ public:
 
             //  A save state, and back to it. (mGBA keeps counting frames
             //  across a LOAD, as in bridge.lua; the game's memory goes back.)
+            const uint32_t counter_at = m_game.memory + 8;
             const std::filesystem::path state = std::filesystem::temp_directory_path() / std::format("aiplaysall-mgba-test-{}.ss0", emulator.port());
             const std::string state_text = path_utf8(state);
             std::optional<uint64_t> saved = parse_ok_frame_reply(connection.command("SAVE " + state_text));
             check(saved && *saved == grant, "SAVE at the grant");
-            const uint32_t counter_saved = read32(connection.read_memory(0x02000008, 4), 0);
+            const uint32_t counter_saved = read32(connection.read_memory(counter_at, 4), 0);
             connection.command(std::format("GRANT {}", grant + 30));
             check(wait_for([&]{ return emulator.latest_frame().number == grant + 30; }), "runs on to a later grant");
-            const uint32_t counter_later = read32(connection.read_memory(0x02000008, 4), 0);
+            const uint32_t counter_later = read32(connection.read_memory(counter_at, 4), 0);
             check(counter_later != counter_saved, "the game's counter moved on");
             std::optional<uint64_t> loaded = parse_ok_frame_reply(connection.command("LOAD " + state_text));
             check(loaded.has_value(), "LOAD");
             //  Held at the loaded frame until the next GRANT: nothing runs.
-            const uint32_t counter_loaded = read32(connection.read_memory(0x02000008, 4), 0);
+            const uint32_t counter_loaded = read32(connection.read_memory(counter_at, 4), 0);
             check(counter_loaded == counter_saved, std::format("LOAD: the game's memory as saved ({} = {})", counter_loaded, counter_saved));
             std::error_code ec;
             std::filesystem::remove(state, ec);
@@ -775,13 +874,97 @@ public:
 
         return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
     }
+
+private:
+    const TestGame m_game;
+};
+
+//  A game from a file: its own save lands next to it as .sav.
+class Test_MgbaBuiltIn_File : public UnitTest{
+public:
+    Test_MgbaBuiltIn_File()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - a Game Boy game from a file, with its save next to it")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::mt19937 rng{std::random_device{}()};
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / std::format("aiplaysall-mgba-test-{}", rng());
+        std::filesystem::create_directory(folder);
+        //  (A name that is not plain ASCII, as "Pokemon" with its accent is not.)
+        const std::filesystem::path rom_path = folder / std::filesystem::path(u8"Gam\u00e9.gbc");
+        {
+            const std::vector<uint8_t> rom = make_test_rom_gb(true, true);
+            std::ofstream file(rom_path, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(rom.data()), (std::streamsize)rom.size());
+        }
+        std::string error;
+        {
+            MgbaBuiltIn::Options options;
+            options.rom_path = path_utf8(rom_path);
+            options.first_port = (uint16_t)(20000 + rng() % 12000);
+            options.speed = 0;
+            const MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+            error = emulator.error();
+            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            while (error.empty() && emulator.frames_run() < 10 && current_time() < deadline){
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        }
+        std::string save;
+        {
+            std::ifstream file(folder / std::filesystem::path(u8"Gam\u00e9.sav"), std::ios::binary);
+            save.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(folder, ec);
+        if (!error.empty()){
+            return UnitTestResult("The game did not start: " + error);
+        }
+        if (save.size() != 0x2000 || save[0] != 'S'){
+            return UnitTestResult(std::format("The save has {} bytes, or not what the game wrote.", save.size()));
+        }
+        return UnitTestResult(true);
+    }
+};
+
+//  A file that is no game: an error that says so, and nothing runs.
+class Test_MgbaBuiltIn_NoGame : public UnitTest{
+public:
+    Test_MgbaBuiltIn_NoGame()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - a file that is no game")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        MgbaBuiltIn::Options options;
+        options.rom_bytes = std::vector<uint8_t>(0x8000, 0x55);
+        const MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+        if (emulator.ok() || emulator.error().find("not a Game Boy") == std::string::npos){
+            return UnitTestResult("Expected an error, got \"" + emulator.error() + "\".");
+        }
+        return UnitTestResult(true);
+    }
 };
 
 }  // namespace
 
 
 void add_tests_MgbaBuiltIn(UnitTestDatabase& database){
-    database.add<Test_MgbaBuiltIn>();
+    database.add<Test_MgbaBuiltIn>(TestGame{
+        "Game Boy Advance", make_test_rom_gba(), "AIPT", "AIPLAYSALL",
+        240, 160, 0x02000000, 0x3ff, 0xff0000, 0x00ff00, false,
+    });
+    database.add<Test_MgbaBuiltIn>(TestGame{
+        "Game Boy", make_test_rom_gb(false, true), "AIPG", "AIPLAYSALL",
+        160, 144, 0xC000, 0x0f, 0xffffff, 0x000000, true,
+    });
+    database.add<Test_MgbaBuiltIn>(TestGame{
+        "Game Boy Color", make_test_rom_gb(true, true), "AIPG", "AIPLAYSALL",
+        160, 144, 0xC000, 0x0f, 0xffffff, 0x000000, true,
+    });
+    database.add<Test_MgbaBuiltIn>(TestGame{
+        "Game Boy (without a game code)", make_test_rom_gb(false, false), "????", "AIPLAYSALL TWO",
+        160, 144, 0xC000, 0x0f, 0xffffff, 0x000000, true,
+    });
+    database.add<Test_MgbaBuiltIn_File>();
+    database.add<Test_MgbaBuiltIn_NoGame>();
 }
 
 

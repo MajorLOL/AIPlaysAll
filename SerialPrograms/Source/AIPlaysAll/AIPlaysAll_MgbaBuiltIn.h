@@ -3,8 +3,9 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Runs a Game Boy Advance game in the program itself with libmgba
- *  (AIPlaysAll_MgbaCore), so no separate mGBA and no bridge.lua are needed.
+ *  Runs a Game Boy, Game Boy Color or Game Boy Advance game in the program
+ *  itself with libmgba (AIPlaysAll_MgbaCore), so no separate mGBA and no
+ *  bridge.lua are needed.
  *  It speaks the same line protocol as bridge.lua (MgbaLink v1,
  *  mGBA/PROTOCOL.md) on 127.0.0.1, so the existing mGBA controller, video
  *  source, frame pacing and the FRLG memory reader work on it unchanged. The
@@ -86,9 +87,12 @@ public:
         std::string frame_path;
     };
 
-    //  A finished frame: its number and 240 x 160 pixels, 0xAARRGGBB.
+    //  A finished frame: its number and width x height pixels, 0xAARRGGBB
+    //  (Game Boy Advance: 240 x 160, Game Boy and Game Boy Color: 160 x 144).
     struct Frame{
         uint64_t number = 0;
+        size_t width = 0;
+        size_t height = 0;
         std::shared_ptr<const std::vector<uint32_t>> pixels;
     };
 

@@ -780,6 +780,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Main.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 
+## Game Boy and Game Boy Color games in the built-in mGBA (23 December 2026)
+
+- M `SerialPrograms/CMakeLists.txt` (a comment)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`

@@ -145,6 +145,31 @@ std::map<GameId, GameProfile> make_profiles(){
         PadKind::PRO_CONTROLLER,
         false,
     });
+    //  The Game Boy's, in the mGBA built into the program.
+    auto game_boy = [&](GameId id, const char* identifier, const char* category, const char* name, const char* title, const char* notes){
+        GameProfile profile{
+            id, identifier, POKEMON + category, name, POKEMON + title,
+            std::string(notes) + " The picture is in the middle of the screen, with black beside it. The d-pad "
+            "walks and moves the cursor, A confirms and talks, B cancels. The overworld is a grid of tiles, and "
+            "the player cannot run. The game saves from its menu. Leave the sticks and the other buttons "
+            "alone: they are not the game's.",
+            PadKind::PRO_CONTROLLER, false,
+        };
+        profile.built_in_mgba = true;
+        add(std::move(profile));
+    };
+    game_boy(
+        GameId::RED_BLUE_YELLOW, "PokemonRBY:ClaudePlays", " RBY",
+        "Pokemon Red, Blue or Yellow", " Red, Blue, and Yellow",
+        "A Game Boy game. START is PLUS on this controller and opens the menu, SELECT is MINUS and swaps two "
+        "moves or items of a list."
+    );
+    game_boy(
+        GameId::GOLD_SILVER_CRYSTAL, "PokemonGSC:ClaudePlays", " GSC",
+        "Pokemon Gold, Silver or Crystal", " Gold, Silver, and Crystal",
+        "A Game Boy Color game with a clock: day and night differ. START is PLUS on this controller and opens "
+        "the menu, SELECT is MINUS and uses the item that is registered to it."
+    );
     add(GameProfile{
         GameId::ZELDA_TOTK,
         "ZeldaTotK:ClaudePlays",
@@ -437,6 +462,8 @@ bool has_only_claude_plays(GameId id){
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
     //  bulk.)
+    case GameId::RED_BLUE_YELLOW:
+    case GameId::GOLD_SILVER_CRYSTAL:
     case GameId::PLAYSTATION_3:
     case GameId::ORIGINAL_XBOX:
     case GameId::PLAYSTATION_1:
@@ -460,7 +487,8 @@ bool has_only_claude_plays(GameId id){
 }
 
 bool is_other_games_choice(GameId id){
-    return has_only_claude_plays(id) && game_profile(id).console == "switch";
+    const GameProfile& profile = game_profile(id);
+    return has_only_claude_plays(id) && profile.console == "switch" && !profile.built_in_mgba;
 }
 
 std::vector<std::string> consoles_of_list(const std::string& list_name){
@@ -486,6 +514,8 @@ const std::vector<GameId>& all_games(){
         GameId::LEGENDS_ZA,
         GameId::POKOPIA,
         GameId::RUBY_SAPPHIRE_EMERALD,
+        GameId::RED_BLUE_YELLOW,
+        GameId::GOLD_SILVER_CRYSTAL,
         GameId::ZELDA_TOTK,
         GameId::ZELDA_BOTW,
         GameId::OCTOPATH_TRAVELER_0,
