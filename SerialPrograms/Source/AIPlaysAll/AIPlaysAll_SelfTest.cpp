@@ -4334,12 +4334,15 @@ int check_bump(Logger& logger){
     //  the first input falls short (the game standing still on the way).
     //  "battle_at": a wild battle stops an input there (-1: none). "blind":
     //  tries at the end at which the video sees no movement without being
-    //  sure of it.
-    auto travel = [&](int water, int land, int planned, int short_by, int battle_at, int blind){
+    //  sure of it. "waves": at the end, the video takes the waves for
+    //  movement every time.
+    auto travel = [&](
+        int water, int land, int planned, int short_by, int battle_at, int blind, bool waves = false
+    ){
         Trip trip;
         const int end = water + land;
         AutoStoryBump::Run run;
-        Act act = AutoStoryBump::first(run);
+        Act act = AutoStoryBump::first(run, planned);
         bool battle_done = battle_at < 0;
         bool first_input = true;
         while (act == Act::WHOLE || act == Act::PART){
@@ -4365,7 +4368,7 @@ int check_bump(Logger& logger){
             Seen seen = Seen::MOVED;
             if (stopped){
                 seen = Seen::STOPPED;
-            }else if (trip.at == from){
+            }else if (trip.at == from && !waves){
                 seen = blind > 0 ? Seen::STILL : Seen::STOOD;
                 blind -= blind > 0 ? 1 : 0;
             }
@@ -4411,6 +4414,44 @@ int check_bump(Logger& logger){
         arrived(never_sure, 29) && never_sure.inputs == channel.inputs + AutoStoryBump::STILL_TO_END - AutoStoryBump::SURE_TO_END,
         "the video never sure at the end"
     );
+    //  The waves taken for movement at every input at the end: there all the
+    //  same, because the inputs are long enough. Over water, with land at
+    //  the end, and with land all the way.
+    bool waves_arrive = true;
+    int most_inputs = 0;
+    for (int short_by = 0; short_by <= 3; short_by++){
+        for (int battle_at = -1; battle_at <= 40; battle_at++){
+            for (const auto& [water, land] : {
+                std::pair<int, int>{29, 0}, {16, 7}, {30, 10}, {0, 16}, {0, 29}, {0, 40}
+            }){
+                const Trip trip = travel(
+                    water, land, water + land, short_by, battle_at <= water + land ? battle_at : -1, 0, true
+                );
+                waves_arrive &= arrived(trip, water + land);
+                most_inputs = std::max(most_inputs, trip.inputs);
+            }
+        }
+    }
+    check(waves_arrive, "the waves taken for movement at the end every time");
+    //  What the video read at the rock below Resort Gorgeous on 20 and 23
+    //  December 2026 (S: the player stands, s: no movement seen, M:
+    //  movement). The player was there from the third input on at the
+    //  latest; after 40 the run failed.
+    int log_inputs = 0;
+    for (const std::string readings : {
+        "MMMsMMsMSssMMSMMMSMssMSssMsssMsMSMssMSMs",
+        "MMsMSsMsMsMMMsssMSMMsMsMsMsMSsMsMSsMssMM",
+    }){
+        AutoStoryBump::Run run;
+        Act act = AutoStoryBump::first(run, 29);
+        int inputs = 0;
+        while ((act == Act::WHOLE || act == Act::PART) && inputs < (int)readings.size()){
+            const char seen = readings[(size_t)inputs++];
+            act = AutoStoryBump::next(run, seen == 'S' ? Seen::STOOD : (seen == 's' ? Seen::STILL : Seen::MOVED));
+        }
+        check(act == Act::DONE && run.by_time && inputs <= 8, "the readings at the rock of December 2026");
+        log_inputs = std::max(log_inputs, inputs);
+    }
     //  The way shut from the start (not on the water): an error, not an arrival.
     check(travel(0, 0, 29, 0, -1, 0).end == Act::SHUT, "the way shut from the start");
 
@@ -4483,6 +4524,8 @@ int check_bump(Logger& logger){
         "up the channel in " + std::to_string(channel.inputs) + " inputs with the first one a tile short, "
         "onto the beach in " + std::to_string(beach.inputs) + "; " + std::to_string(ways) +
         " ways with a wild battle on the way; the video not sure at the end, the way shut from the start; "
+        "the waves taken for movement: there after at most " + std::to_string(most_inputs) +
+        " inputs, with the readings of December 2026 after " + std::to_string(log_inputs) + "; "
         "in the story's data " + std::to_string(money_bumps) + " such runs on the money trip, " +
         std::to_string(cave_bumps) + " to the Lost Cave, " + std::to_string(lap_bumps) + " on the laps off Five Island): " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",

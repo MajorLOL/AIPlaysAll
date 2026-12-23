@@ -2479,7 +2479,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
     }
 
     AutoStoryBump::Run state;
-    Act act = AutoStoryBump::first(state);
+    Act act = AutoStoryBump::first(state, planned);
     int box_talks = 0;      //  text boxes without the arrow taken for someone talking
     while (act != Act::DONE){
         if (act == Act::SHUT){
@@ -2550,7 +2550,7 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
                 stopped = true;
             }
         }
-        if (!stopped && still){
+        if (!stopped && (still || AutoStoryBump::last_by_time(state))){
             //  A battle that started unseen, or someone talking, also stops
             //  the player.
             VideoSnapshot screen = rt.console.video().snapshot();
@@ -2579,7 +2579,9 @@ void bump_run(StoryRuntime& rt, const StoryLeg& leg, const StoryRun& run, const 
         );
     }
     rt.console.log(
-        "The way is shut: there, after " + std::to_string(state.tries) + " inputs. " + where,
+        "The way is shut: there, after " + std::to_string(state.tries) + " inputs" +
+        (state.by_time ? " (long enough for the way twice; the video takes the waves for movement)" : "") +
+        ". " + where,
         COLOR_BLUE
     );
     rt.steps += (uint64_t)planned;
