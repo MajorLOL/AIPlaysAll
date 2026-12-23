@@ -30,6 +30,11 @@
  *      like the other secrets: a file of its own, encrypted for the Windows
  *      account). The key is never written to the log.
  *    - Lost connection: it tries again every few seconds until Stop.
+ *    - A second destination (YouTube, Kick, or another server): the same
+ *      H.264 and AAC go there too, so it takes no processor, only upload. It
+ *      has a thread and a connection of its own: when that server is slow or
+ *      gone, the stream to Twitch goes on. Off by default, with a key of
+ *      its own.
  *    - The button "Start stream" of the top bar starts and stops it (since
  *      13 December 2026 the only way to stream: OBS is no longer driven).
  *    - A program that stops by an error can stop the stream too (option
@@ -105,10 +110,21 @@ enum class EncoderChoice{
 };
 
 
+//  Where the same stream goes besides Twitch.
+enum class SecondChoice{
+    NONE,
+    YOUTUBE,
+    OTHER,          //  a server that the user fills in (Kick, Facebook, their own)
+};
+//  YouTube's ingest (RTMPS), the same for every channel.
+const char* const YOUTUBE_SERVER = "rtmps://a.rtmps.youtube.com:443/live2";
+
+
 //  What the panel Twitch sets for it (kept in AIPlaysAll-DirectStream.json
 //  in the settings folder).
-class DirectStreamOption : public GroupOption{
+class DirectStreamOption : public GroupOption, private ConfigOption::Listener{
 public:
+    ~DirectStreamOption();
     DirectStreamOption();
 
     StringOption SERVER;
@@ -120,6 +136,12 @@ public:
     BooleanCheckBoxOption CHAT;
     BooleanCheckBoxOption ASK_BEFORE_STOP;
     BooleanCheckBoxOption STOP_AFTER_ERROR;
+    EnumDropdownOption<SecondChoice> SECOND;
+    StringOption SECOND_SERVER;
+
+private:
+    //  The field of the server is only there for "another server".
+    virtual void on_config_value_changed(void* object) override;
 };
 DirectStreamOption& direct_settings();
 void save_direct_settings();
@@ -128,6 +150,15 @@ void save_direct_settings();
 //  The stream key of Twitch (Creator Dashboard > Settings > Stream).
 QString stream_key();
 bool set_stream_key(const QString& key, QString& error);
+//  The one of the second destination (YouTube Studio > Create > Go live >
+//  Stream; Kick: Creator Dashboard > Settings > Stream key).
+QString second_stream_key();
+bool set_second_stream_key(const QString& key, QString& error);
+
+//  The server of the second destination. Empty: there is none (yet).
+QString second_server(SecondChoice choice, const QString& other);
+//  How it is called (translated): "YouTube", "The other server"; empty: none.
+QString second_name(SecondChoice choice);
 
 //  Where FFmpeg sends the stream: the server and the key. Empty when either
 //  is missing.
@@ -173,6 +204,11 @@ struct Status{
     bool overlay = false;
     //  The chat column is on, and reads the chat.
     bool chat = false;
+    //  The second destination: which one, whether it gets the stream now, and
+    //  its last problem (English; empty when there is none).
+    SecondChoice second = SecondChoice::NONE;
+    bool second_live = false;
+    QString second_error;
     //  The last problem (English), empty when there is none.
     QString error;
 };
@@ -193,6 +229,8 @@ bool running();
 //  picture: whether Twitch's server answers. "done" is called in the
 //  window's thread.
 void test_connection(std::function<void(bool ok)> done);
+//  The same for the second destination.
+void test_second_connection(std::function<void(bool ok)> done);
 
 
 //  The parameter sets (SPS and PPS, with their start codes) of an H.264

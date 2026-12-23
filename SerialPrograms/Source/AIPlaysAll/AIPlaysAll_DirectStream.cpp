@@ -195,6 +195,25 @@ DirectStreamOption::DirectStreamOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         false
     )
+    , SECOND(
+        "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the "
+        "processor, but twice the upload.",
+        {
+            {SecondChoice::NONE,        "none",     "Nowhere else"},
+            {SecondChoice::YOUTUBE,     "youtube",  "YouTube"},
+            {SecondChoice::OTHER,       "other",    "Another server (Kick, Facebook or your own)"},
+        },
+        LockMode::UNLOCK_WHILE_RUNNING,
+        SecondChoice::NONE
+    )
+    , SECOND_SERVER(
+        false,
+        "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// "
+        "or rtmp://.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "",
+        "rtmps://..."
+    )
 {
     PA_ADD_OPTION(SERVER);
     PA_ADD_OPTION(QUALITY);
@@ -205,6 +224,19 @@ DirectStreamOption::DirectStreamOption()
     PA_ADD_OPTION(CHAT);
     PA_ADD_OPTION(ASK_BEFORE_STOP);
     PA_ADD_OPTION(STOP_AFTER_ERROR);
+    PA_ADD_OPTION(SECOND);
+    PA_ADD_OPTION(SECOND_SERVER);
+
+    DirectStreamOption::on_config_value_changed(this);
+    SECOND.add_listener(*this);
+}
+DirectStreamOption::~DirectStreamOption(){
+    SECOND.remove_listener(*this);
+}
+void DirectStreamOption::on_config_value_changed(void*){
+    SECOND_SERVER.set_visibility(
+        SECOND == SecondChoice::OTHER ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
 }
 
 DirectStreamOption& direct_settings(){
@@ -237,6 +269,36 @@ QString stream_key(){
 bool set_stream_key(const QString& key, QString& error){
     Assistant::SecretStore store = make_key_store();
     return store.set(Assistant::Secret::TWITCH_STREAM_KEY, key.trimmed(), error);
+}
+
+QString second_stream_key(){
+    return make_key_store().get(Assistant::Secret::SECOND_STREAM_KEY);
+}
+bool set_second_stream_key(const QString& key, QString& error){
+    Assistant::SecretStore store = make_key_store();
+    return store.set(Assistant::Secret::SECOND_STREAM_KEY, key.trimmed(), error);
+}
+QString second_server(SecondChoice choice, const QString& other){
+    switch (choice){
+    case SecondChoice::NONE:
+        return QString();
+    case SecondChoice::YOUTUBE:
+        return YOUTUBE_SERVER;
+    case SecondChoice::OTHER:
+        return other.trimmed();
+    }
+    return QString();
+}
+QString second_name(SecondChoice choice){
+    switch (choice){
+    case SecondChoice::NONE:
+        return QString();
+    case SecondChoice::YOUTUBE:
+        return "YouTube";
+    case SecondChoice::OTHER:
+        return tr_ui("The other server");
+    }
+    return QString();
 }
 
 QString ingest_url(const QString& server, const QString& key){
@@ -806,6 +868,39 @@ CodecPtr open_audio(const QualitySpec& spec, QString& error){
 }
 
 
+//  What goes out: the H.264 and AAC of the encoders, and the time base of
+//  their packets. Taken from the encoders once, so that the thread of the
+//  second destination needs nothing of them while they work.
+struct ParametersDeleter{
+    void operator()(AVCodecParameters* parameters) const{
+        ffmpeg().avcodec_parameters_free(&parameters);
+    }
+};
+using ParametersPtr = std::unique_ptr<AVCodecParameters, ParametersDeleter>;
+struct StreamFormat{
+    ParametersPtr video;
+    ParametersPtr audio;
+    AVRational video_time_base{0, 1};
+    AVRational audio_time_base{0, 1};
+
+    bool take(const AVCodecContext* video_codec, const AVCodecContext* audio_codec, QString& error){
+        const FFmpeg& ff = ffmpeg();
+        video.reset(ff.avcodec_parameters_alloc());
+        audio.reset(ff.avcodec_parameters_alloc());
+        if (!video || !audio ||
+            ff.avcodec_parameters_from_context(video.get(), video_codec) < 0 ||
+            ff.avcodec_parameters_from_context(audio.get(), audio_codec) < 0
+        ){
+            error = "out of memory.";
+            return false;
+        }
+        video_time_base = video_codec->time_base;
+        audio_time_base = audio_codec->time_base;
+        return true;
+    }
+};
+
+
 //  The FLV that goes to the server (or to a file, for the test). Until the
 //  H.264 header is known (from the encoder, else from the first key frame),
 //  the packets wait.
@@ -822,10 +917,16 @@ public:
         return static_cast<const std::atomic<bool>*>(opaque)->load() ? 1 : 0;
     }
 
-    bool open(const QString& url, bool network, AVCodecContext* video, AVCodecContext* audio, QString& error){
+    //  Each packet also goes to "also", before it is written (in the time
+    //  base of its encoder; it may not be changed).
+    void also_to(std::function<void(const AVPacket* packet, bool is_video)> also){
+        m_also = std::move(also);
+    }
+
+    bool open(const QString& url, bool network, const StreamFormat& format, QString& error){
         const FFmpeg& ff = ffmpeg();
-        m_video_codec = video;
-        m_audio_codec = audio;
+        m_video_time_base = format.video_time_base;
+        m_audio_time_base = format.audio_time_base;
         const QByteArray url_bytes = url.toUtf8();
         int result = ff.avformat_alloc_output_context2(&m_context, nullptr, "flv", url_bytes.constData());
         if (result < 0 || m_context == nullptr){
@@ -837,14 +938,15 @@ public:
 
         m_video = ff.avformat_new_stream(m_context, nullptr);
         m_audio = ff.avformat_new_stream(m_context, nullptr);
-        if (m_video == nullptr || m_audio == nullptr){
+        if (m_video == nullptr || m_audio == nullptr ||
+            ff.avcodec_parameters_copy(m_video->codecpar, format.video.get()) < 0 ||
+            ff.avcodec_parameters_copy(m_audio->codecpar, format.audio.get()) < 0
+        ){
             error = "out of memory.";
             return false;
         }
-        ff.avcodec_parameters_from_context(m_video->codecpar, video);
-        ff.avcodec_parameters_from_context(m_audio->codecpar, audio);
-        m_video->time_base = video->time_base;
-        m_audio->time_base = audio->time_base;
+        m_video->time_base = format.video_time_base;
+        m_audio->time_base = format.audio_time_base;
 
         AVDictionary* options = nullptr;
         if (network){
@@ -875,6 +977,9 @@ public:
         //  the time base of the streams).
         packet->stream_index = is_video ? m_video->index : m_audio->index;
         m_bytes += (uint64_t)packet->size;
+        if (m_also){
+            m_also(packet, is_video);
+        }
 
         if (!m_header){
             if (is_video && m_video->codecpar->extradata_size == 0 && (packet->flags & AV_PKT_FLAG_KEY)){
@@ -962,9 +1067,8 @@ private:
     bool send(AVPacket* packet, QString& error){
         const FFmpeg& ff = ffmpeg();
         const bool is_video = packet->stream_index == m_video->index;
-        AVCodecContext* codec = is_video ? m_video_codec : m_audio_codec;
         AVStream* stream = is_video ? m_video : m_audio;
-        ff.av_packet_rescale_ts(packet, codec->time_base, stream->time_base);
+        ff.av_packet_rescale_ts(packet, is_video ? m_video_time_base : m_audio_time_base, stream->time_base);
         UsageScope usage(UsagePart::STREAM_SEND);
         const int result = ff.av_interleaved_write_frame(m_context, packet);
         if (result < 0){
@@ -979,12 +1083,203 @@ private:
     AVFormatContext* m_context = nullptr;
     AVStream* m_video = nullptr;
     AVStream* m_audio = nullptr;
-    AVCodecContext* m_video_codec = nullptr;
-    AVCodecContext* m_audio_codec = nullptr;
+    AVRational m_video_time_base{0, 1};
+    AVRational m_audio_time_base{0, 1};
+    std::function<void(const AVPacket* packet, bool is_video)> m_also;
     bool m_network = false;
     bool m_header = false;
     uint64_t m_bytes = 0;
     std::vector<PacketPtr> m_waiting;
+};
+
+
+//  The second destination of the stream (YouTube, Kick, ...). It gets the
+//  packets of the encoders as they are, so it takes no work of the processor.
+//  It has a thread and a connection of its own: offer() only puts a packet in
+//  a queue, so a server that is slow or gone never holds up the stream to
+//  Twitch. Each connection begins with a key frame, at time 0.
+class SecondOutput{
+public:
+    //  Called in the thread of this output: whether the stream goes out now,
+    //  and if not, why (English; empty: it only just starts, or it is over).
+    using Changed = std::function<void(bool live, const QString& error)>;
+
+    SecondOutput(QString url, QString shown, bool network, StreamFormat format, Changed changed)
+        : m_url(std::move(url))
+        , m_shown(std::move(shown))
+        , m_network(network)
+        , m_format(std::move(format))
+        , m_changed(std::move(changed))
+        , m_thread([this]{ run(); })
+    {}
+    ~SecondOutput(){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_stop.store(true);
+        }
+        m_wake.notify_all();
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+
+    //  A packet of an encoder: a reference to it is kept. Returns at once.
+    void offer(const AVPacket* packet, bool is_video){
+        const bool key = is_video && (packet->flags & AV_PKT_FLAG_KEY) != 0;
+        PacketPtr copy(ffmpeg().av_packet_clone(packet));
+        std::lock_guard<std::mutex> lg(m_lock);
+        //  Not connected yet: only what came since the last key frame waits.
+        //  Too slow a server: what waits is left out, up to the next one.
+        const bool full = m_queued_bytes > MOST_QUEUED_BYTES;
+        if (full || (key && !m_connected)){
+            m_left_out = m_left_out || full;
+            m_queue.clear();
+            m_queued_bytes = 0;
+            m_need_key = true;
+        }
+        if (m_need_key && !key){
+            return;
+        }
+        if (!copy){
+            m_need_key = true;
+            return;
+        }
+        m_need_key = false;
+        m_queued_bytes += (size_t)copy->size;
+        m_queue.emplace_back(std::move(copy), is_video);
+        m_wake.notify_all();
+    }
+
+    //  No more packets come: waits until what waits is written, and closes
+    //  (for the test; a stream that is stopped just ends).
+    void finish(){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_ended = true;
+        }
+        m_wake.notify_all();
+        if (m_thread.joinable()){
+            m_thread.join();
+        }
+    }
+
+private:
+    void run(){
+        usage_name_thread("Stream, second server");
+        while (!m_stop.load()){
+            QString error;
+            Output output(m_stop);
+            if (!output.open(m_url, m_network, m_format, error)){
+                error = QString("%1 does not answer: %2").arg(m_shown, error);
+            }else if (send_all(output, error)){
+                output.close(true);
+                m_changed(false, QString());
+                return;
+            }else{
+                error = QString("the connection was lost (%1)").arg(error);
+            }
+            output.close(false);
+
+            std::unique_lock<std::mutex> lg(m_lock);
+            m_connected = false;
+            m_queue.clear();
+            m_queued_bytes = 0;
+            m_need_key = true;
+            if (m_stop.load()){
+                break;
+            }
+            lg.unlock();
+            log_line("the second destination: " + error.toStdString() +
+                (m_network ? "; trying again in " + std::to_string(RETRY_MS / 1000) + " seconds." : std::string()), true);
+            m_changed(false, error);
+            if (!m_network){
+                return;
+            }
+            lg.lock();
+            m_wake.wait_for(lg, std::chrono::milliseconds(RETRY_MS), [this]{ return m_stop.load(); });
+        }
+        m_changed(false, QString());
+    }
+
+    //  Sends what is offered. True: finish() was called and all is sent.
+    //  False: stopped, or "error" says why the connection is lost.
+    bool send_all(Output& output, QString& error){
+        {
+            std::lock_guard<std::mutex> lg(m_lock);
+            m_connected = true;
+        }
+        bool started = false;
+        bool live = false;
+        int64_t video_start = 0;
+        int64_t audio_start = 0;
+        while (true){
+            PacketPtr packet;
+            bool is_video = false;
+            bool left_out = false;
+            {
+                std::unique_lock<std::mutex> lg(m_lock);
+                m_wake.wait(lg, [this]{ return m_stop.load() || m_ended || !m_queue.empty(); });
+                if (m_stop.load()){
+                    return false;
+                }
+                if (m_queue.empty()){
+                    return true;
+                }
+                packet = std::move(m_queue.front().first);
+                is_video = m_queue.front().second;
+                m_queue.pop_front();
+                m_queued_bytes -= (size_t)packet->size;
+                left_out = m_left_out;
+                m_left_out = false;
+            }
+            if (left_out){
+                log_line("the second destination is too slow: a few seconds of the stream are left out there.", true);
+            }
+            if (!started){
+                //  (The first one is a key frame.)
+                started = true;
+                video_start = packet->dts;
+                const AVRational video = m_format.video_time_base;
+                const AVRational audio = m_format.audio_time_base;
+                audio_start = video_start * video.num * audio.den / ((int64_t)video.den * audio.num);
+            }
+            const int64_t start = is_video ? video_start : audio_start;
+            packet->pts -= start;
+            packet->dts -= start;
+            if (packet->dts < 0){
+                continue;   //  the sound of before the first picture
+            }
+            if (!output.write(packet.get(), is_video, error)){
+                return false;
+            }
+            if (!live && output.header_written()){
+                live = true;
+                log_line("also live on " + m_shown.toStdString() + ".");
+                m_changed(true, QString());
+            }
+        }
+    }
+
+private:
+    //  About 15 seconds of the best quality.
+    static constexpr size_t MOST_QUEUED_BYTES = 12 * 1024 * 1024;
+
+    const QString m_url;        //  with the key: never in the log
+    const QString m_shown;
+    const bool m_network;
+    const StreamFormat m_format;
+    const Changed m_changed;
+
+    std::atomic<bool> m_stop{false};
+    std::mutex m_lock;
+    std::condition_variable m_wake;
+    std::deque<std::pair<PacketPtr, bool>> m_queue;     //  with "is_video"
+    size_t m_queued_bytes = 0;
+    bool m_connected = false;
+    bool m_need_key = true;
+    bool m_left_out = false;
+    bool m_ended = false;
+    std::thread m_thread;       //  the last member: it uses the others
 };
 
 
@@ -1575,6 +1870,9 @@ struct Plan{
     QString url;            //  with the key: never in the log
     QString shown;          //  for the log
     bool network = true;
+    //  The second destination (empty: none), likewise.
+    QString second_url;
+    QString second_shown;
     QualitySpec spec;
     EncoderChoice encoder = EncoderChoice::AUTOMATIC;
     //  For the test: this many pictures, then the end (0: until stop).
@@ -1633,6 +1931,17 @@ public:
             return false;
         }
         plan.shown = shown_url(QString::fromStdString(settings.SERVER));
+        const SecondChoice second = settings.SECOND;
+        QString second_error;
+        if (second != SecondChoice::NONE){
+            const QString server = second_server(second, QString::fromStdString(settings.SECOND_SERVER));
+            plan.second_url = ingest_url(server, second_stream_key());
+            plan.second_shown = shown_url(server);
+            if (plan.second_url.isEmpty()){
+                second_error = server.isEmpty() ? "its address is not filled in." : "no stream key of it is saved.";
+                log_line("the second destination gets no stream: " + second_error.toStdString(), true);
+            }
+        }
         plan.spec = quality_spec(settings.QUALITY);
         plan.encoder = settings.ENCODER;
         plan.picture = settings.PICTURE;
@@ -1673,13 +1982,16 @@ public:
             m_status.sound = m_audio != nullptr;
             m_status.target_fps = plan.spec.fps;
             m_status.target_kbps = plan.spec.video_kbps;
+            m_status.second = second;
+            m_status.second_error = second_error;
             m_card_sound = m_audio != nullptr;
         }
         m_phone_ms.store(0);
         m_stop.store(false);
         m_running.store(true);
         g_wanted.store(true);
-        log_line("starting to " + plan.shown.toStdString() + ", " +
+        log_line("starting to " + plan.shown.toStdString() +
+            (plan.second_url.isEmpty() ? std::string() : " and " + plan.second_shown.toStdString()) + ", " +
             std::to_string(plan.spec.width) + "x" + std::to_string(plan.spec.height) + " " +
             std::to_string(plan.spec.fps) + " fps, " + std::to_string(plan.spec.video_kbps) + " kbps (" +
             ff.version.toStdString() + ").");
@@ -1730,10 +2042,17 @@ public:
     //  The test of the program: the same path to a file, with made-up
     //  pictures and sound, in this thread. Returns what went wrong, empty
     //  when it went well; "encoder" says which one was used.
-    static QString run_test(const QString& file, bool& skipped, QString& encoder){
+    //  "second_file": the second destination (empty: none), and what went
+    //  wrong there.
+    static QString run_test(
+        const QString& file, bool& skipped, QString& encoder,
+        const QString& second_file = QString(), QString* second_error = nullptr
+    ){
         Plan plan;
         plan.url = file;
         plan.shown = file;
+        plan.second_url = second_file;
+        plan.second_shown = second_file;
         plan.network = false;
         plan.spec = {640, 360, 30, 1000, 128};
         plan.test_frames = 60;
@@ -1749,6 +2068,9 @@ public:
         encoder = session.encoder_text();
         if (!session.encoder_label_text().isEmpty()){
             encoder += " (" + session.encoder_label_text() + ")";
+        }
+        if (second_error != nullptr){
+            *second_error = session.second_error();
         }
         return result == Session::Result::DONE ? QString() : error;
     }
@@ -1892,6 +2214,10 @@ private:
         QString encoder_label_text() const{
             return m_encoder_label;
         }
+        //  The last problem of the second destination (after run()).
+        QString second_error() const{
+            return m_second_error;
+        }
 
         Result run(QString& error){
             const FFmpeg& ff = ffmpeg();
@@ -1931,13 +2257,34 @@ private:
                 m_owner->set_encoder(m_encoder);
             }
 
+            StreamFormat format;
+            if (!format.take(video->context(), audio.get(), error)){
+                return Result::FATAL;
+            }
             Output output(m_stop);
-            if (!output.open(m_plan.url, m_plan.network, video->context(), audio.get(), error)){
+            if (!output.open(m_plan.url, m_plan.network, format, error)){
                 error = QString("%1 does not answer: %2").arg(m_plan.shown, error);
                 return m_plan.network ? Result::LOST : Result::FATAL;
             }
             if (m_plan.network){
                 log_line("connected to " + m_plan.shown.toStdString() + ".");
+            }
+            //  The second destination, as long as this connection.
+            std::unique_ptr<SecondOutput> second;
+            if (!m_plan.second_url.isEmpty()){
+                second = std::make_unique<SecondOutput>(
+                    m_plan.second_url, m_plan.second_shown, m_plan.network, std::move(format),
+                    [this](bool live, const QString& problem){
+                        if (m_owner != nullptr){
+                            m_owner->set_second(live, problem);
+                        }else if (!problem.isEmpty()){
+                            m_second_error = problem;
+                        }
+                    }
+                );
+                output.also_to([to = second.get()](const AVPacket* packet, bool is_video){
+                    to->offer(packet, is_video);
+                });
             }
 
             //  "base": the game and the chat column, as they last came;
@@ -2446,6 +2793,9 @@ private:
                 return Result::FATAL;
             }
             output.close(true);
+            if (second && !m_plan.network){
+                second->finish();
+            }
             return Result::DONE;
         }
 
@@ -2499,6 +2849,7 @@ private:
         SoundBuffer* m_sound;
         QString m_encoder;
         QString m_encoder_label;
+        QString m_second_error;
     };
 
     void add_late(uint64_t count){
@@ -2527,6 +2878,12 @@ private:
     }
     void phone_picture(){
         m_phone_ms.store(now_ms());
+    }
+    //  The second destination (its thread).
+    void set_second(bool live, const QString& error){
+        std::lock_guard<std::mutex> lg(m_lock);
+        m_status.second_live = live;
+        m_status.second_error = error;
     }
     void set_overlay(bool on){
         std::lock_guard<std::mutex> lg(m_lock);
@@ -2588,15 +2945,21 @@ bool running(){
 }
 
 
-void test_connection(std::function<void(bool ok)> done){
-    const QString url = ingest_url(QString::fromStdString(direct_settings().SERVER), stream_key());
-    const QString shown = shown_url(QString::fromStdString(direct_settings().SERVER));
-    std::thread([url, shown, done]{
+namespace{
+
+//  Whether a server answers and takes the key. "name": for the log.
+void test_server(const QString& server, const QString& key, const std::string& name, std::function<void(bool ok)> done){
+    const QString url = ingest_url(server, key);
+    const QString shown = shown_url(server);
+    const bool no_server = server.trimmed().isEmpty();
+    std::thread([url, shown, no_server, name, done]{
         bool ok = false;
         const FFmpeg& ff = ffmpeg();
         log_line("Test: start (" + shown.toStdString() + ").");
         if (!ff.ok){
             log_line("Test: FAILED: " + ff.error.toStdString(), true);
+        }else if (no_server){
+            log_line("Test: FAILED: no address of the server is filled in.", true);
         }else if (url.isEmpty()){
             log_line("Test: FAILED: no stream key is saved.", true);
         }else{
@@ -2611,7 +2974,7 @@ void test_connection(std::function<void(bool ok)> done){
             }else{
                 ok = true;
                 ff.avio_closep(&io);
-                log_line("Test: passed: Twitch's server answers and takes the key (" + ff.version.toStdString() + ").");
+                log_line("Test: passed: " + name + " answers and takes the key (" + ff.version.toStdString() + ").");
             }
         }
         QCoreApplication* app = QCoreApplication::instance();
@@ -2619,6 +2982,20 @@ void test_connection(std::function<void(bool ok)> done){
             QMetaObject::invokeMethod(app, [done, ok]{ done(ok); }, Qt::QueuedConnection);
         }
     }).detach();
+}
+
+}
+
+void test_connection(std::function<void(bool ok)> done){
+    test_server(QString::fromStdString(direct_settings().SERVER), stream_key(), "Twitch's server", std::move(done));
+}
+void test_second_connection(std::function<void(bool ok)> done){
+    const SecondChoice choice = direct_settings().SECOND;
+    test_server(
+        second_server(choice, QString::fromStdString(direct_settings().SECOND_SERVER)), second_stream_key(),
+        choice == SecondChoice::YOUTUBE ? "YouTube's server" : "the other server",
+        std::move(done)
+    );
 }
 
 
@@ -2695,6 +3072,21 @@ int run_direct_stream_self_check(QString& log){
     check(ingest_url(TWITCH_SERVER, "").isEmpty() && ingest_url("", "live_1").isEmpty(), "no address without a server or a key");
     check(!shown_url("rtmps://example/app").contains("live_") && shown_url("rtmps://example/app//") == "rtmps://example/app/<stream key>",
         "the log shows the address without the key");
+
+    //  The second destination: off by default, its server, and the field of
+    //  the server only for another server than YouTube's.
+    {
+        DirectStreamOption option;
+        bool ok = option.SECOND == SecondChoice::NONE && option.SECOND_SERVER.visibility() == ConfigOptionState::HIDDEN;
+        option.SECOND.set(SecondChoice::OTHER);
+        ok &= option.SECOND_SERVER.visibility() == ConfigOptionState::ENABLED;
+        option.SECOND.set(SecondChoice::YOUTUBE);
+        ok &= option.SECOND_SERVER.visibility() == ConfigOptionState::HIDDEN;
+        ok &= second_server(SecondChoice::NONE, "rtmps://example/app").isEmpty();
+        ok &= second_server(SecondChoice::YOUTUBE, "rtmps://example/app") == YOUTUBE_SERVER;
+        ok &= second_server(SecondChoice::OTHER, " rtmps://example/app ") == "rtmps://example/app";
+        check(ok, "the second destination is off by default, and only another server than YouTube's is filled in");
+    }
 
     //  The H.264 header from a key frame.
     {
@@ -2779,17 +3171,21 @@ int run_direct_stream_self_check(QString& log){
 #endif
     }
     const QString file = QDir::temp().filePath(QString("AIPlaysAll-DirectStream-test-%1.flv").arg(QCoreApplication::applicationPid()));
+    const QString second_file = QDir::temp().filePath(QString("AIPlaysAll-DirectStream-test-%1-second.flv").arg(QCoreApplication::applicationPid()));
     QFile::remove(file);
+    QFile::remove(second_file);
     QString error;
+    QString second_error;
     QString encoder;
     bool skipped = false;
     std::thread worker([&]{
-        error = Streamer::run_test(file, skipped, encoder);
+        error = Streamer::run_test(file, skipped, encoder, second_file, &second_error);
     });
     worker.join();
     if (skipped){
         log += "  SKIPPED stream without OBS: encoding (no H.264 encoder here: " + error + ")\n";
         QFile::remove(file);
+        QFile::remove(second_file);
         return failed;
     }
     check(error.isEmpty(), "two seconds of a made-up picture with the overlay and the chat column, and a tone, are encoded to FLV");
@@ -2798,10 +3194,10 @@ int run_direct_stream_self_check(QString& log){
     }else{
         log += "    H.264 on " + encoder + ", " + QString::number(QFileInfo(file).size()) + " bytes\n";
     }
-    //  The file read back: one H.264 and one AAC stream.
-    if (error.isEmpty()){
+    //  The files read back: one H.264 and one AAC stream each.
+    const auto read_back = [&](const QString& path){
         AVFormatContext* input = nullptr;
-        const QByteArray name = file.toUtf8();
+        const QByteArray name = path.toUtf8();
         bool ok = ff.avformat_open_input(&input, name.constData(), nullptr, nullptr) >= 0;
         if (ok){
             ok = ff.avformat_find_stream_info(input, nullptr) >= 0 && input->nb_streams == 2;
@@ -2819,9 +3215,29 @@ int run_direct_stream_self_check(QString& log){
             }
             ff.avformat_close_input(&input);
         }
-        check(ok, "the file has H.264 and AAC and lasts about two seconds");
+        return ok;
+    };
+    if (error.isEmpty()){
+        check(read_back(file), "the file has H.264 and AAC and lasts about two seconds");
+        check(second_error.isEmpty() && read_back(second_file), "the second destination gets the same stream");
+        if (!second_error.isEmpty()){
+            log += "    " + second_error + "\n";
+        }
     }
     QFile::remove(file);
+    QFile::remove(second_file);
+    //  A second destination that does not work (a folder that is not there):
+    //  the first gets its stream all the same.
+    {
+        const QString nowhere = QDir::temp().filePath(QString("AIPlaysAll-no-such-folder-%1/second.flv").arg(QCoreApplication::applicationPid()));
+        std::thread again([&]{
+            error = Streamer::run_test(file, skipped, encoder, nowhere, &second_error);
+        });
+        again.join();
+        check(error.isEmpty() && !second_error.isEmpty() && read_back(file),
+            "a second destination that does not answer leaves the first alone");
+        QFile::remove(file);
+    }
 #if defined(__linux__)
     //  Linux: each encoder on the processor that is here, on its own (the
     //  run above takes the first that works).

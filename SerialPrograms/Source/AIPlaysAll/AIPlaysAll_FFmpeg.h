@@ -75,6 +75,9 @@ namespace AIPlaysAll{
     X(avcodec,      avcodec_open2)                      \
     X(avcodec,      avcodec_send_frame)                 \
     X(avcodec,      avcodec_receive_packet)             \
+    X(avcodec,      avcodec_parameters_alloc)           \
+    X(avcodec,      avcodec_parameters_copy)            \
+    X(avcodec,      avcodec_parameters_free)            \
     X(avcodec,      avcodec_parameters_from_context)    \
     X(avcodec,      av_packet_alloc)                    \
     X(avcodec,      av_packet_free)                     \
