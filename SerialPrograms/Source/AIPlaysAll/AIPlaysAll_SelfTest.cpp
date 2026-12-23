@@ -104,6 +104,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
@@ -3829,6 +3830,26 @@ int check_name_mark(Logger& logger){
 }
 
 
+//  The FRLG AutoStory reads a text box of the game line by line: the part
+//  that cuts the box into lines, on boxes drawn for it.
+int check_text_lines(Logger& logger){
+    int checks = 0;
+    std::string failures;
+    const int wrong = NintendoSwitch::PokemonFRLG::AutoStoryTextLines::check_lines(checks, failures);
+    size_t at = 0;
+    while (at < failures.size()){
+        const size_t end = std::min(failures.size(), failures.find('\n', at));
+        logger.log("AutoStory test: failed: " + failures.substr(at, end - at), COLOR_RED);
+        at = end + 1;
+    }
+    logger.log(
+        "AutoStory test: the lines of a text box: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  What the FRLG AutoStory catches where: a place's list for each game and
 //  which place is worth a wait for a species, and the POKeDEX table through
 //  its own file and back, as this build writes and reads it.
@@ -5620,6 +5641,11 @@ int check_next_steps(Logger& logger){
         Fishing::is_rod_description(2, "an awesome, high tech fishing rod.") &&
         Fishing::is_rod_description(0, "an old and beat up fishing rod."),
         "a rod's description with its hyphen read as a space"
+    );
+    check(
+        Fishing::is_rod_description(1, "i new \"quality fishing rod. use it by any body of water to fish for wild pokamon.") &&
+        !Fishing::is_rod_description(0, "i new \"quality fishing rod. use it by any body of water to fish for wild pokamon."),
+        "the GOOD ROD's description without its \"good-\""
     );
     check(
         !Fishing::is_rod_description(1, "a device that indicates trainers who want to battle. the battery charges while traveling.") &&
@@ -8433,6 +8459,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_device_aliases(logger);
         failed += check_assistant(out, logger);
         failed += check_name_mark(logger);
+        failed += check_text_lines(logger);
         failed += check_updates(logger);
         failed += check_updater(out, logger);
         failed += check_disk_cleanup(out, logger);

@@ -1,0 +1,12 @@
+{
+    "why": "FRLG AutoStory did not find the GOOD ROD in the bag (4 of 4 searches from 20 to 23 December 2026): the text reading left the \"good-\" of \"A new, good-quality fishing rod.\" out, as it did with a word or more of most descriptions of three lines. The story reads each line on its own now. This pins the whole description of another item, whose first word was lost before.",
+    "from": "MajorLOL, log of 20 to 23 December 2026; the picture is Pokemon Automation's",
+    "fixed_in": "the PR that adds this case",
+    "picture": "CommandLineTests/PokemonFRLG/Bag/KeyItems_Top_True.png",
+    "checks": {
+        "frlg_bag_text": [
+            "a very convenient map that can be viewed anytime",
+            "even shows your present location"
+        ]
+    }
+}

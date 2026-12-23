@@ -305,7 +305,7 @@ std::string ocr_box(ConsoleHandle& console, const ImageFloatBox& box, uint32_t m
     ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
     ImageViewRGB32 image = extract_box_reference(game, box);
     ImageRGB32 bw = to_blackwhite_rgb32_range(image, true, mins, maxs);
-    return story_fold(OCR::ocr_read(story_language(), bw, OCR::PageSegMode::SINGLE_BLOCK));
+    return read_story_letters(story_language(), bw, (double)game.height() / 160.0);
 }
 
 //  Oak's text box (the standard one at the bottom): dark grey text, and
