@@ -168,11 +168,11 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 **When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
 
-Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched.
 
-**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: the incubator`
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`
 
-**Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`
+**Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`, `g_eggs_incubators.png`, `g_eggs_after.png`
 
 **Then:** Back to the map.
 

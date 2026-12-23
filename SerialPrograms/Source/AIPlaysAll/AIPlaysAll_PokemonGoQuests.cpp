@@ -146,6 +146,7 @@ std::vector<Match> matches(const Nav::Line& line, const QRegularExpression& patt
 const QRegularExpression EGG_KM("(\\d+(?:[.,]\\d+)?) ?/ ?(\\d+) ?KM");
 const QRegularExpression EGG_USES("(\\d+) ?USES?\\b");
 const char* const EGG_INFINITE[] = {"∞", "OO", "CO", "0O", "O0", "C0"};
+const char* const INFINITE = "the infinite one";
 const char* const EGG_BUY[] = {"BUY", "PURCHASE", "POKECOIN", "POKÉCOIN", "SHOP"};
 
 bool egg_unhatched(const Nav::Lines& lines){
@@ -708,13 +709,18 @@ std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h){
     return out;
 }
 
-std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
+std::optional<int> incubators_title(const Nav::Lines& lines){
     std::optional<int> top;
     for (const Nav::Line& line : lines){
         if (line.text.toUpper().remove(' ').contains("INCUBATORS")){
             top = top.has_value() ? std::min(*top, line.y) : line.y;
         }
     }
+    return top;
+}
+
+std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
+    const std::optional<int> top = incubators_title(lines);
     if (!top.has_value()){
         return {};
     }
@@ -724,10 +730,16 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
         if (line.y <= *top){
             continue;
         }
-        for (const Nav::Word& word : line.words){
+        for (size_t i = 0; i < line.words.size(); i++){
+            const Nav::Word& word = line.words[i];
+            //  (a round sign with a number right beside it is the coin of a price: '1 USE 2 USE CO 200')
+            static const QRegularExpression PRICE("^\\d+$");
+            if (i + 1 < line.words.size() && line.words[i + 1].x - word.x < 0.12 * CANVAS_W && line.words[i + 1].text.contains(PRICE)){
+                continue;
+            }
             for (const char* sign : EGG_INFINITE){
                 if (word.text.toUpper() == QString::fromUtf8(sign)){
-                    infinite.push_back(Incubator{"the infinite one", word.x, word.y});
+                    infinite.push_back(Incubator{INFINITE, word.x, word.y});
                     break;
                 }
             }
@@ -739,6 +751,63 @@ std::vector<Incubator> egg_incubators(const Nav::Lines& lines){
     std::stable_sort(uses.begin(), uses.end(), [](const Incubator& a, const Incubator& b){ return a.x < b.x; });
     infinite.insert(infinite.end(), uses.begin(), uses.end());
     return infinite;
+}
+
+std::optional<Incubator> infinite_incubator(const cv::Mat& img, int title){
+    const int w = img.cols;
+    const cv::Rect row = cv::Rect(0, title, w, (int)(EGG_ROW * w)) & cv::Rect(0, 0, img.cols, img.rows);
+    if (row.width <= 0 || row.height <= 0 || img.type() != CV_8UC3){
+        return std::nullopt;
+    }
+    cv::Mat hsv, low, high;
+    cv::cvtColor(img(row), hsv, cv::COLOR_BGR2HSV);
+    cv::inRange(hsv, cv::Scalar(0, 150, 120), cv::Scalar(12, 255, 255), low);
+    cv::inRange(hsv, cv::Scalar(170, 150, 120), cv::Scalar(180, 255, 255), high);
+    const cv::Mat red = low | high;
+    //  (closed over the glass, so that the rim and the ring are one part)
+    cv::Mat whole;
+    cv::morphologyEx(red, whole, cv::MORPH_CLOSE, cv::Mat::ones((int)(0.13 * w), (int)(0.03 * w), CV_8U));
+    cv::Mat labels, stats, centroids;
+    const int n = cv::connectedComponentsWithStats(whole, labels, stats, centroids);
+    for (int i = 1; i < n; i++){
+        const cv::Rect part(
+            stats.at<int>(i, cv::CC_STAT_LEFT), stats.at<int>(i, cv::CC_STAT_TOP),
+            stats.at<int>(i, cv::CC_STAT_WIDTH), stats.at<int>(i, cv::CC_STAT_HEIGHT)
+        );
+        if (0.08 * w <= part.width && part.width <= 0.17 * w && 0.10 * w <= part.height && part.height <= 0.20 * w
+            && cv::countNonZero(red(part)) >= 0.0006 * w * w){
+            const int middle = row.y + part.y + part.height / 2;
+            return Incubator{INFINITE, part.x + part.width / 2, middle + (int)(EGG_TILE_UP * w)};       //  (as with the others: the place of what is under it)
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<Incubator> free_incubators(const cv::Mat& img, const Nav::Lines& lines){
+    const std::optional<int> title = incubators_title(lines);
+    if (!title.has_value()){
+        return {};
+    }
+    std::vector<Incubator> out;
+    if (const std::optional<Incubator> infinite = infinite_incubator(img, *title)){
+        static const QRegularExpression NUMBER("\\d");
+        bool priced = false;                                //  (or it has a number of uses: then it is in the list of those)
+        for (const Nav::Line& line : lines){
+            for (const Nav::Word& word : line.words){
+                priced = priced || (std::abs(word.x - infinite->x) < 0.12 * img.cols && std::abs(word.y - infinite->y) < 0.08 * img.cols
+                    && word.text.contains(NUMBER));
+            }
+        }
+        if (!priced){
+            out.push_back(*infinite);
+        }
+    }
+    for (const Incubator& one : egg_incubators(lines)){
+        if (one.name != INFINITE){
+            out.push_back(one);
+        }
+    }
+    return out;
 }
 
 std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h){
@@ -781,6 +850,92 @@ bool still_main_menu(const Nav::Lines& lines){
 bool eggs_due(Map::Host& host, const EggState& state){
     return host.setting("eggs", true) && host.wall() - state.t >= EGG_EVERY;
 }
+
+namespace{
+
+//  The page of an egg of `km` km without an incubator is open, and INCUBATE is the green `button` on it: puts the egg in an incubator of the row that slides up.
+//  Returns 'incubated', 'nothing' (no free one that costs nothing) or 'failed'; `why` says what it was.  The row is closed again.
+QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, int km, QString& why){
+    const char* const SELLS = "a screen to buy something came up - not touching it";
+    Nav::Lines lines;
+    const auto look = [&]{
+        shot = Flow::settled(host, 2.0);
+        lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
+    };
+    //  (left of the middle: the round X can lie over it)
+    const auto incubate = [&]{
+        host.log(QString("eggs: INCUBATE at (%1, %2)").arg(button.x).arg(button.y));
+        host.tap(button.x - (int)(BESIDE_X * shot.cols), button.y);
+        look();
+    };
+    for (int attempt = 0; attempt < EGG_OPEN_TRIES; attempt++){
+        incubate();
+        if (egg_buying(lines) || incubators_title(lines).has_value() || !egg_unhatched(lines)){
+            break;                                          //  (still the page of the egg: the tap was lost)
+        }
+    }
+    host.save_picture("g_eggs_incubators.png", shot);       //  (what there is, to see afterwards)
+    if (egg_buying(lines)){
+        why = SELLS;
+        return "failed";
+    }
+    if (!incubators_title(lines).has_value()){
+        if (!egg_unhatched(lines) && !egg_labels(lines, shot.rows).empty() && !Start::find_pill_button(shot, 0).has_value()){
+            why = QString("the egg of %1 km went into an incubator at once").arg(km);
+            return "incubated";
+        }
+        why = QString("the incubators did not open (%1, debug/g_eggs_incubators.png)").arg(Nav::reads(lines, 60));
+        return "failed";
+    }
+    const std::vector<Incubator> tiles = free_incubators(shot, lines);
+    QString result = "nothing";
+    why = "no free incubator that costs no PokéCoins";
+    for (const Incubator& tile : tiles){
+        if (!incubators_title(lines).has_value()){
+            break;
+        }
+        result = "failed";
+        host.log(QString("eggs: the incubator %1 at (%2, %3)").arg(tile.name).arg(tile.x).arg(tile.y));
+        host.tap(tile.x, (int)(tile.y - EGG_TILE_UP * shot.cols));
+        bool again = false;
+        for (int k = 0; k < EGG_LOOKS; k++){
+            look();
+            host.save_picture("g_eggs_after.png", shot);
+            if (egg_buying(lines)){
+                why = SELLS;
+                return "failed";
+            }
+            if (incubators_title(lines).has_value()){
+                break;                                      //  (it did not take the egg: the next one)
+            }
+            if (egg_unhatched(lines)){
+                //  The row has closed and the egg has no incubator: INCUBATE once more, for the one that was chosen.
+                const std::optional<Start::Found> green = green_under(shot, lines, "INCUBATOR");
+                if (again || !green.has_value()){
+                    break;
+                }
+                again = true;
+                button = *green;
+                incubate();
+            }
+            if (!incubators_title(lines).has_value() && !egg_unhatched(lines) && !egg_labels(lines, shot.rows).empty()){
+                why = QString("the egg of %1 km is in the incubator %2").arg(km).arg(tile.name);
+                return "incubated";
+            }
+        }
+    }
+    if (result == "failed"){
+        why = QString("the incubators did not take the egg (%1, debug/g_eggs_after.png)").arg(Nav::reads(lines, 60));
+    }
+    if (incubators_title(lines).has_value()){
+        tap_fraction(host, CLOSE_X, CLOSE_Y);
+        host.sleep(1.5);
+    }
+    return result;
+}
+
+}
+
 
 QString incubate_eggs(Map::Host& host, EggState& state){
     state.t = host.wall();
@@ -851,6 +1006,15 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                     host.back();
                     shot = Flow::settled(host, 2.0);
                     continue;
+                }
+                if (!incubators_title(lines).has_value()){
+                    if (const std::optional<Start::Found> button = green_under(shot, lines, "INCUBATOR")){
+                        result = fill_incubator(host, shot, *button, km, why);
+                        if (result != "incubated"){
+                            state.t = host.wall() + EGG_NONE - EGG_EVERY;
+                        }
+                        break;
+                    }
                 }
                 const std::vector<Incubator> tiles = egg_incubators(lines);
                 if (tiles.empty()){

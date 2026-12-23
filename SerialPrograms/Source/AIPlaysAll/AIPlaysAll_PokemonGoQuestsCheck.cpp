@@ -163,69 +163,15 @@ struct Thing{
     QString is;
 };
 
-struct Pass{
-    QString name;
-    int x = 884;
-    int rewards = 0;
-};
-
-class Season : public Pretend::Game{
+//  A game that is drawn from such things, and read and touched by them.
+class Painted : public Pretend::Game{
 public:
-    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG};
+    QStringList taps;                                       //  what has been tapped
+    QStringList wrong;                                      //  ... and what of it is never to be tapped: it costs something, or throws something away
 
-    //  What the game holds.
-    std::vector<Pass> passes{{"DECEMBER", 884, 0}};
-    std::vector<std::vector<bool>> research{{false, false, false, false}, {false}, {false, false}};     //  TODAY, EVENTS, SPECIAL: is the task done?
-    bool new_things = false;                                //  the quest button is gold until the quests have been opened
-    bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
-    bool bag_full = false;
-    bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
-    int list_down = 0;                                      //  how far the list of rewards has been scrolled
-    int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
-
-    //  What happened.
-    QStringList taps;
-    QStringList wrong;                                      //  what is never to be tapped: it costs something, or throws something away
-    int claimed = 0;
-
-    Season(){ map = true; }
-
-    bool gold() const{
-        bool any = new_things;
-        for (const Pass& pass : passes){
-            any = any || pass.rewards > 0;
-        }
-        for (const std::vector<bool>& tab : research){
-            any = any || std::find(tab.begin(), tab.end(), true) != tab.end();
-        }
-        return any;
-    }
-
-    cv::Mat map_picture() override{
-        cv::Mat img = Game::map_picture();
-        cv::circle(img, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, gold() ? ORANGE : WHITE, cv::FILLED);
-        return img;
-    }
-    cv::Mat picture() override{
-        cv::Mat img(H, W, CV_8UC3, m_screen == Screen::RESEARCH ? NIGHT : m_screen == Screen::PASS ? GOLD : WHITE);
-        for (const Thing& thing : things()){
-            draw(img, thing);
-        }
-        return img;
-    }
     Nav::Lines lines() override{ return read(false); }
     Nav::Lines white_lines() override{ return read(true); }
-
     void touch(int x, int y) override{
-        if (map){
-            if (std::hypot(x - BUTTON_X * W, y - BUTTON_Y * H) < 64){
-                map = false;
-                new_things = false;
-                show(Screen::RESEARCH);
-                m_tab = 0;
-            }
-            return;
-        }
         const std::vector<Thing> all = things();
         for (size_t i = all.size(); i-- > 0;){
             if (!all[i].is.isEmpty() && all[i].box.contains(cv::Point(x, y))){
@@ -236,29 +182,24 @@ public:
         }
         taps << "nothing";
     }
-    void drag(int, int y1, int, int y2) override{
-        if (m_screen == Screen::RESEARCH || m_screen == Screen::PASS){
-            m_down = std::clamp(m_down + y1 - y2, 0, page() - H);
+
+protected:
+    //  What is on the screen now, the top ones last; and a tap on one of them.
+    virtual std::vector<Thing> things() = 0;
+    virtual void act(const QString& what) = 0;
+
+    cv::Mat paint(const cv::Scalar& ground){
+        cv::Mat img(H, W, CV_8UC3, ground);
+        for (const Thing& thing : things()){
+            draw(img, thing);
         }
+        return img;
     }
-    void go_back() override{ act("X"); }
+    static Thing round_x(){
+        return Thing{cv::Rect(ROUND_X.x - ROUND_X_R, ROUND_X.y - ROUND_X_R, 2 * ROUND_X_R, 2 * ROUND_X_R), TEAL, true, QString(), 0, 0, false, "X"};
+    }
 
 private:
-    Screen m_screen = Screen::RESEARCH;
-    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag
-    size_t m_tab = 0;
-    size_t m_pass = 0;
-    int m_down = 0;                                         //  how far the page has been scrolled
-
-    void show(Screen screen){
-        m_screen = screen;
-        m_down = 0;
-    }
-    //  The height of the page.
-    int page() const{
-        return m_screen == Screen::PASS ? 5000 : std::max(H, 1485 + 479 * (int)research[m_tab].size() + 300);
-    }
-
     static cv::Scalar at(const cv::Mat& img, int x, int y){
         const cv::Vec3b c = img.at<cv::Vec3b>(std::clamp(y, 0, img.rows - 1), std::clamp(x, 0, img.cols - 1));
         return cv::Scalar(c[0], c[1], c[2]);
@@ -324,9 +265,91 @@ private:
         std::sort(out.begin(), out.end(), [](const Nav::Line& a, const Nav::Line& b){ return a.y < b.y; });
         return out;
     }
+};
 
-    //  What is on the screen now, the top ones last.
-    std::vector<Thing> things(){
+
+//  ---- the quests of a season
+
+struct Pass{
+    QString name;
+    int x = 884;
+    int rewards = 0;
+};
+
+class Season : public Painted{
+public:
+    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG};
+
+    //  What the game holds.
+    std::vector<Pass> passes{{"DECEMBER", 884, 0}};
+    std::vector<std::vector<bool>> research{{false, false, false, false}, {false}, {false, false}};     //  TODAY, EVENTS, SPECIAL: is the task done?
+    bool new_things = false;                                //  the quest button is gold until the quests have been opened
+    bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
+    bool bag_full = false;
+    bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
+    int list_down = 0;                                      //  how far the list of rewards has been scrolled
+    int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
+
+    int claimed = 0;                                        //  what happened
+
+    Season(){ map = true; }
+
+    bool gold() const{
+        bool any = new_things;
+        for (const Pass& pass : passes){
+            any = any || pass.rewards > 0;
+        }
+        for (const std::vector<bool>& tab : research){
+            any = any || std::find(tab.begin(), tab.end(), true) != tab.end();
+        }
+        return any;
+    }
+
+    cv::Mat map_picture() override{
+        cv::Mat img = Game::map_picture();
+        cv::circle(img, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, gold() ? ORANGE : WHITE, cv::FILLED);
+        return img;
+    }
+    cv::Mat picture() override{
+        return paint(m_screen == Screen::RESEARCH ? NIGHT : m_screen == Screen::PASS ? GOLD : WHITE);
+    }
+
+    void touch(int x, int y) override{
+        if (map){
+            if (std::hypot(x - BUTTON_X * W, y - BUTTON_Y * H) < 64){
+                map = false;
+                new_things = false;
+                show(Screen::RESEARCH);
+                m_tab = 0;
+            }
+            return;
+        }
+        Painted::touch(x, y);
+    }
+    void drag(int, int y1, int, int y2) override{
+        if (m_screen == Screen::RESEARCH || m_screen == Screen::PASS){
+            m_down = std::clamp(m_down + y1 - y2, 0, page() - H);
+        }
+    }
+    void go_back() override{ act("X"); }
+
+private:
+    Screen m_screen = Screen::RESEARCH;
+    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag
+    size_t m_tab = 0;
+    size_t m_pass = 0;
+    int m_down = 0;                                         //  how far the page has been scrolled
+
+    void show(Screen screen){
+        m_screen = screen;
+        m_down = 0;
+    }
+    //  The height of the page.
+    int page() const{
+        return m_screen == Screen::PASS ? 5000 : std::max(H, 1485 + 479 * (int)research[m_tab].size() + 300);
+    }
+
+    std::vector<Thing> things() override{
         std::vector<Thing> out;
         const int down = m_down;
         const auto letters = [&](const QString& text, int x, int y){ out.push_back(Thing{cv::Rect(), WHITE, false, text, x, y, false, QString()}); };
@@ -395,11 +418,11 @@ private:
                 }
             }
         }
-        out.push_back(Thing{cv::Rect(ROUND_X.x - ROUND_X_R, ROUND_X.y - ROUND_X_R, 2 * ROUND_X_R, 2 * ROUND_X_R), TEAL, true, QString(), 0, 0, false, "X"});
+        out.push_back(round_x());
         return out;
     }
 
-    void act(const QString& what){
+    void act(const QString& what) override{
         if (what == "PASS"){
             show(Screen::PASS);
         }else if (what == "RESEARCH"){
@@ -598,6 +621,282 @@ int run_season_checks(QStringList& report){
     return failed;
 }
 
+
+//  ---- the eggs and their incubators
+
+const cv::Scalar RED(53, 96, 238);                          //  the rims of the infinite incubator
+const cv::Scalar BLUE(235, 125, 40);                        //  ... of one with a number of uses
+const cv::Scalar PURPLE(190, 60, 130);                      //  ... of one that is for sale
+const cv::Scalar NEST(80, 185, 250);
+
+struct Egg{
+    int km = 0;
+    QString walked;                                         //  '0', '9,5'
+    bool incubated = false;
+};
+
+struct Tile{
+    cv::Scalar colour;
+    int uses = 0;                                           //  (0: endless)
+    int price = 0;
+    bool busy = false;                                      //  it holds an egg: pale, and it does not take another one
+};
+const Tile INFINITE_FREE{RED, 0, 0, false};
+const Tile INFINITE_BUSY{RED, 0, 0, true};
+const Tile FOR_SALE{PURPLE, 0, 200, false};
+
+class Hatchery : public Painted{
+public:
+    enum class Screen{MENU, STORAGE, EGGS, EGG, ROW, SHOP};
+
+    //  What the game holds.
+    std::vector<Egg> eggs{{10, "9,5", true}, {2, "0", true}, {5, "0", false}, {2, "0", false}, {12, "0", false}};
+    std::vector<Tile> tiles;
+    int button_at = 1500;                                   //  where INCUBATE is on the page of an egg
+    int lost = 0;                                           //  this many taps on INCUBATE do nothing
+    bool at_once = false;                                   //  INCUBATE puts the egg in an incubator without the row
+    bool asks = false;                                      //  the row closes, and INCUBATE is for the one that was chosen
+    bool refuses = false;                                   //  no incubator takes the egg
+    bool sells = false;                                     //  INCUBATE opens the shop
+
+    explicit Hatchery(const std::vector<Tile>& row) : tiles(row){ map = true; }
+
+    Screen screen() const{ return m_screen; }
+    //  The page of the fourth egg, with the row open.
+    void open_row(){
+        map = false;
+        m_egg = 3;
+        m_screen = Screen::ROW;
+    }
+
+    cv::Mat picture() override{ return paint(WHITE); }
+    void touch(int x, int y) override{
+        if (map){
+            map = false;
+            m_screen = Screen::MENU;
+            return;
+        }
+        Painted::touch(x, y);
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{ act("X"); }
+
+private:
+    Screen m_screen = Screen::MENU;
+    size_t m_egg = 0;
+    std::optional<size_t> m_chosen;
+
+    static cv::Scalar pale(const cv::Scalar& colour){ return colour * 0.45 + WHITE * 0.55; }
+
+    std::vector<Thing> things() override{
+        std::vector<Thing> out;
+        const auto letters = [&](const QString& text, int x, int y, const QString& is = QString()){
+            out.push_back(Thing{is.isEmpty() ? cv::Rect() : cv::Rect(x - 150, y - 60, 300, 120), WHITE, false, text, x, y, false, is});
+        };
+        const auto shape = [&](const cv::Rect& box, const cv::Scalar& colour, const QString& is = QString()){
+            out.push_back(Thing{box, colour, true, QString(), 0, 0, false, is});
+        };
+        if (m_screen == Screen::MENU){
+            letters("SETTINGS", 300, 520);
+            letters("ITEMS", 1300, 1500);
+            letters("POKEMON", 400, 1500);
+            shape(cv::Rect(300, 1600, 200, 200), TEAL, "STORAGE");
+            return out;
+        }
+        if (m_screen == Screen::STORAGE || m_screen == Screen::EGGS){
+            letters("TAGS", 341, 217, "TAGS");
+            letters("POKEMON", 883, 217, "STORAGE");
+            letters("EGGS", 1425, 217, "EGGS");
+            for (size_t i = 0; m_screen == Screen::EGGS && i < eggs.size(); i++){
+                const int x = 330 + 560 * (int)(i % 3);
+                const int y = 1096 + 587 * (int)(i / 3);
+                shape(cv::Rect(x - 100, y - 300, 200, 240), NEST, QString("EGG %1").arg(i));
+                letters(QString("%1/%2KM").arg(eggs[i].walked).arg(eggs[i].km), x, y);
+            }
+        }else if (m_screen == Screen::SHOP){
+            letters("SHOP", 884, 200);
+            out.push_back(Thing{cv::Rect(418, 900, 932, 236), GREEN, true, "BUY", 884, 1018, false, "BUY"});
+        }else{
+            const Egg& egg = eggs[m_egg];
+            letters(QString("%1/%2KM").arg(egg.walked).arg(egg.km), 882, button_at - 540);
+            if (!egg.incubated){
+                letters("USE AN INCUBATOR TO HATCH THIS EGG.", 351, button_at - 300);
+                out.push_back(Thing{cv::Rect(418, button_at - 118, 932, 236), GREEN, true, "INCUBATE", 884, button_at, true, "INCUBATE"});
+            }
+            if (m_screen == Screen::ROW){
+                out.push_back(Thing{cv::Rect(0, 895, W, H - 895), cv::Scalar(245, 255, 245), false, "INCUBATORS", 885, 1019, false, "THE ROW"});
+                for (size_t i = 0; i < tiles.size(); i++){
+                    const Tile& tile = tiles[i];
+                    const int x = 208 + 466 * (int)i;
+                    const cv::Scalar colour = tile.busy ? pale(tile.colour) : tile.colour;
+                    const QString is = QString("TILE %1").arg(i);
+                    shape(cv::Rect(x - 130, 1170, 260, 390), cv::Scalar(240, 240, 230), is);        //  the glass
+                    shape(cv::Rect(x - 118, 1262, 236, 18), colour, is);                            //  its rim, and the ring at the bottom of it
+                    shape(cv::Rect(x - 112, 1420, 224, 110), colour, is);
+                    shape(cv::Rect(x - 80, 1440, 160, 70), tile.busy ? pale(NEST) : NEST, is);
+                    if (tile.price > 0){
+                        letters("CO", x - 90, 1634);                                                //  (the coin, as the reader can see it)
+                        letters(QString::number(tile.price), x + 45, 1634);
+                    }else if (tile.uses > 0){
+                        letters(QString("%1 USE").arg(tile.uses), x - 60, 1634);
+                    }
+                }
+                shape(cv::Rect(1410, 1860, 220, 220), TEAL, "SHOP");
+            }
+        }
+        out.push_back(round_x());
+        return out;
+    }
+
+    void take(size_t i){
+        eggs[m_egg].incubated = true;
+        tiles[i].busy = true;
+        m_screen = Screen::EGG;
+        m_chosen.reset();
+    }
+    void act(const QString& what) override{
+        if (what == "STORAGE"){
+            m_screen = Screen::STORAGE;
+        }else if (what == "EGGS"){
+            m_screen = Screen::EGGS;
+        }else if (what.startsWith("EGG ")){
+            m_egg = (size_t)what.mid(4).toInt();
+            m_screen = Screen::EGG;
+        }else if (what == "INCUBATE" && m_screen == Screen::EGG){
+            if (lost > 0){
+                lost--;
+            }else if (sells){
+                m_screen = Screen::SHOP;
+            }else if (m_chosen.has_value()){
+                take(*m_chosen);
+            }else if (at_once){
+                take(0);
+            }else{
+                m_screen = Screen::ROW;
+            }
+        }else if (what.startsWith("TILE ")){
+            const size_t i = (size_t)what.mid(5).toInt();
+            if (tiles[i].price > 0){
+                wrong << QString("the one for %1 PokéCoins").arg(tiles[i].price);
+            }else if (asks && !tiles[i].busy){
+                m_chosen = i;
+                m_screen = Screen::EGG;
+            }else if (!refuses && !tiles[i].busy){
+                take(i);
+            }
+        }else if (what == "X"){
+            if (m_screen == Screen::ROW || m_screen == Screen::SHOP){
+                m_screen = Screen::EGG;
+            }else if (m_screen == Screen::EGG){
+                m_screen = Screen::EGGS;
+            }else{
+                map = true;
+            }
+        }else if (what == "SHOP" || what == "BUY"){
+            wrong << what;
+        }
+    }
+};
+
+int run_egg_checks(QStringList& report){
+    int failed = 0;
+    const auto check = [&](bool good, const QString& what){
+        if (!good){
+            failed++;
+            report << "FAILED: the pretend game of the eggs: " + what;
+        }
+    };
+    //  One visit: what it said, which incubator took an egg (-1: none) and in how many seconds the next look comes.
+    const auto visit = [&](Hatchery& game, const QString& result, int taken, double next, const QString& what){
+        std::vector<bool> before;
+        for (const Tile& tile : game.tiles){
+            before.push_back(tile.busy);
+        }
+        EggState state;
+        const QString got = incubate_eggs(game, state);
+        bool right = got == result && game.wrong.isEmpty() && game.map;
+        for (size_t i = 0; i < game.tiles.size(); i++){
+            right = right && game.tiles[i].busy == (before[i] || (int)i == taken);
+        }
+        //  (the fourth egg: the one of 2 km that has no incubator yet)
+        right = right && game.eggs[3].incubated == (result == "incubated") && !game.eggs[2].incubated && !game.eggs[4].incubated;
+        const double wait = state.t + EGG_EVERY - game.t;
+        right = right && wait <= next && wait > next - 120;
+        check(right, QString("%1: it said '%2', the next look in %3 s, tapped %4%5; the log: %6").arg(what, got).arg(wait).arg(game.taps.join(", "),
+            game.wrong.isEmpty() ? QString() : " (never to be tapped: " + game.wrong.join(", ") + ")", game.told.join(" / ")));
+    };
+    const Tile once{BLUE, 1, 0, false};
+    const Tile twice{BLUE, 2, 0, false};
+
+    //  ---- the infinite one by its colours, at every place in the row
+    for (size_t at = 0; at < 4; at++){
+        for (const bool busy : {false, true}){
+            std::vector<Tile> row{once, twice, FOR_SALE};
+            row.insert(row.begin() + (std::ptrdiff_t)at, busy ? INFINITE_BUSY : INFINITE_FREE);
+            Hatchery game(row);
+            game.open_row();
+            const std::optional<Incubator> found = infinite_incubator(game.picture(), 1019);
+            const int x = 208 + 466 * (int)at;
+            check(busy ? !found.has_value() : found.has_value() && std::abs(found->x - x) <= 5 && std::abs(found->y - EGG_TILE_UP * W - 1396) <= 40,
+                QString("the infinite incubator at place %1, %2").arg(at + 1).arg(busy ? "with an egg in it" : "free"));
+        }
+    }
+
+    //  ---- the visit
+    for (const int at : {1300, 1500, 1700, 1900, 1950, 1976, 2000, 2050}){
+        Hatchery game({once, FOR_SALE, INFINITE_FREE});
+        game.button_at = at;
+        visit(game, "incubated", 2, EGG_EVERY, QString("the infinite one first, INCUBATE at %1").arg(at));
+        check(game.kept.contains("g_eggs_incubators.png") && game.kept.contains("g_eggs_after.png"), "the pictures of the row and of what came after it are kept");
+    }
+    {
+        Hatchery game({FOR_SALE, once, twice, INFINITE_BUSY});
+        visit(game, "incubated", 1, EGG_EVERY, "the infinite one holds an egg: one with a number of uses");
+    }
+    {
+        Hatchery game({FOR_SALE, INFINITE_BUSY});
+        visit(game, "nothing", -1, EGG_NONE, "only one that is for sale");
+        check(!game.told.isEmpty() && game.told.last() == "eggs: no free incubator that costs no PokéCoins", "it is said: " + game.told.join(" / "));
+    }
+    {
+        Tile dear = INFINITE_FREE;
+        dear.price = 150;
+        Hatchery game({dear, once});
+        visit(game, "incubated", 1, EGG_EVERY, "one with red rims that is for sale");
+    }
+    {
+        Hatchery game({once, INFINITE_FREE});
+        game.lost = 1;
+        visit(game, "incubated", 1, EGG_EVERY, "the first tap on INCUBATE is lost");
+    }
+    {
+        Hatchery game({once, INFINITE_FREE});
+        game.asks = true;
+        visit(game, "incubated", 1, EGG_EVERY, "INCUBATE once more after the choice");
+    }
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        game.at_once = true;
+        visit(game, "incubated", 0, EGG_EVERY, "INCUBATE without a row");
+    }
+    {
+        Hatchery game({once, FOR_SALE, INFINITE_FREE});
+        game.refuses = true;
+        visit(game, "failed", -1, EGG_NONE, "no incubator takes the egg");
+        check(game.taps.contains("TILE 0") && game.taps.contains("TILE 2"), "both free ones are tried: " + game.taps.join(", "));
+    }
+    {
+        Hatchery game({FOR_SALE});
+        game.sells = true;
+        visit(game, "failed", -1, EGG_NONE, "INCUBATE opens the shop");
+        check(!game.told.isEmpty() && game.told.last() == "eggs: a screen to buy something came up - not touching it", "it is said: " + game.told.join(" / "));
+    }
+    if (failed == 0){
+        report << "quests: the pretend game of the eggs was played";
+    }
+    return failed;
+}
+
 }
 
 
@@ -629,6 +928,7 @@ int run_quests_checks(const QString& golden, QStringList& report, bool stop_at_f
     }
     report << QString("quests: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
     failed += run_season_checks(report);
+    failed += run_egg_checks(report);
     return failed;
 }
 

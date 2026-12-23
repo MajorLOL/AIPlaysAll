@@ -193,11 +193,13 @@ POINTS = [
         "part": "first", "key": "eggs", "title": "Eggs",
         "when": "On the map, at most every 30 minutes (2 hours after a look that found no free incubator).",
         "does": "Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a "
-                "free incubator (the infinite one or one with 'N USE'). An incubator that costs PokeCoins, or a "
-                "screen that sells something, is never touched.",
-        "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: the incubator "],
-        "pictures": ["g_eggs_menu", "g_eggs_tabs"],
-        "funcs": ["eggs_due", "incubate_eggs", "egg_tab"],
+                "free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite "
+                "one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, "
+                "or a screen that sells something, is never touched.",
+        "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: INCUBATE at ",
+                "eggs: the incubator "],
+        "pictures": ["g_eggs_menu", "g_eggs_tabs", "g_eggs_incubators", "g_eggs_after"],
+        "funcs": ["eggs_due", "incubate_eggs", "egg_tab", "free_incubators"],
         "stop": "Go back to the map and press Start.",
     },
     {
