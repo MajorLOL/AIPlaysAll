@@ -257,6 +257,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonTools/InferencePivots/VisualInferencePivot.cpp`
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_RawTesseractOCR.cpp`
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_Tests.cpp`
 - M `SerialPrograms/Source/CommonTools/Options/QtWidgets/StringSelectWidget.cpp`
 
 ## `SerialPrograms/Source/ComputerPrograms`
@@ -292,7 +293,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/ML`
 
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRDetector.cpp`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRDetector.h`
 - M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.h`
 - M `SerialPrograms/Source/ML/Models/ML_ONNXRuntimeHelpers.cpp`
 
 ## `SerialPrograms/Source/NintendoSwitch`
@@ -428,6 +432,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchWake.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SysBot.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TextFinder.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TextFinder.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Theme.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Theme.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Update.cpp`
@@ -445,6 +451,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/check-light.png`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/check-light@2x.png`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/intro.mp4`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/PP-OCRv6_tiny_det.onnx`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
@@ -492,6 +499,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 ## `SerialPrograms/Source/Tests`
 
 - M `SerialPrograms/Source/Tests/CommandLineTests.h`
+- M `SerialPrograms/Source/Tests/ImageUnitTest.h`
 
 ## `SerialPrograms/Source/VideoGames/PokemonFRLG`
 

@@ -9,6 +9,10 @@
  *  The detection model is PP-OCRv5 det, a DBNet ("Differentiable Binarization") model.
  *  Model source: https://huggingface.co/monkt/paddleocr-onnx/tree/main/detection/v5
  *  The same detection model is shared by all languages.
+ *
+ *  AIPlaysAll brings PP-OCRv6 tiny det in the program instead
+ *  (AIPlaysAll/AIPlaysAll_TextFinder.h). It is a DBNet model too, with the same input
+ *  and output, and other settings: `PaddleOCRDetectorParams::ppocr_v6_tiny()`.
  */
 
 #ifndef PokemonAutomation_ML_PaddleOCRDetector_H
@@ -16,6 +20,7 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <onnxruntime_cxx_api.h>
 #include "Common/Cpp/Rectangle.h"
@@ -60,6 +65,9 @@ struct PaddleOCRDetectorParams{
     float min_box_size = 3.0f;
     // Postprocessing: maximum number of contours to consider.
     size_t max_candidates = 1000;
+
+    // The settings for PP-OCRv6 tiny det, the model in AIPlaysAll.
+    static PaddleOCRDetectorParams ppocr_v6_tiny();
 };
 
 
@@ -92,6 +100,15 @@ public:
     // Throws `MLModelSessionCreationError` if the ONNX session cannot be created.
     PaddleOCRDetector(const std::string& model_path, PaddleOCRDetectorParams params = {});
 
+    // Load the detection model from its bytes, which only need to stay valid until the
+    // constructor returns. `model_name` is for the log. Always runs on the CPU: this is
+    // for the small model in the program, and nearly every image has another size, which
+    // a GPU would have to prepare for first.
+    PaddleOCRDetector(
+        const std::string& model_name, std::string_view model_bytes,
+        PaddleOCRDetectorParams params
+    );
+
     // Detect text regions in a BGR image (CV_8UC3). Returns boxes in unspecified order.
     // Returns an empty vector if the image is empty or contains no text.
     // Thread-safe: ONNX Runtime sessions can be run concurrently.
@@ -101,6 +118,8 @@ public:
     const PaddleOCRDetectorParams& params() const{ return m_params; }
 
 private:
+    PaddleOCRDetector(Ort::Session session, PaddleOCRDetectorParams params);
+
     // Run the DBNet postprocessing on the model's output probability map.
     // `prob` is a CV_32F map of the model input size. `scale_x`, `scale_y` map model
     // input pixel coordinates back to original image coordinates, after subtracting

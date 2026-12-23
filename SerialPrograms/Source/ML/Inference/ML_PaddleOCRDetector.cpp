@@ -160,14 +160,46 @@ int round_to_32(double x){
 
 
 
+PaddleOCRDetectorParams PaddleOCRDetectorParams::ppocr_v6_tiny(){
+    PaddleOCRDetectorParams params;
+    // Chosen on 111 pieces of screenshots (FRLG, SV, LZA, LA, BDSP and the menu of the
+    // Switch), around the settings the model comes with (0.2, 0.4, 1.4):
+    // https://github.com/PaddlePaddle/PaddleOCR/blob/main/configs/det/PP-OCRv6/PP-OCRv6_tiny_det.yml
+    // A larger image costs time and finds no more text. A lower box threshold finds more
+    // things that are not text.
+    params.max_side_len = 1120;
+    params.binary_threshold = 0.2f;
+    params.box_threshold = 0.6f;
+    params.unclip_ratio = 1.4f;
+    return params;
+}
+
+
 PaddleOCRDetector::PaddleOCRDetector(const std::string& model_path, PaddleOCRDetectorParams params)
-    : m_params(params)
-    , m_session(
+    : PaddleOCRDetector(
         create_session({
             .model_path = model_path,
             .try_gpu = PerformanceOptions::instance().ONNX_OPTIONS.USE_GPU,
-        })
+        }),
+        params
     )
+{}
+PaddleOCRDetector::PaddleOCRDetector(
+    const std::string& model_name, std::string_view model_bytes,
+    PaddleOCRDetectorParams params
+)
+    : PaddleOCRDetector(
+        create_session({
+            .model_path = model_name,
+            .model_bytes = model_bytes,
+            .try_gpu = false,
+        }),
+        params
+    )
+{}
+PaddleOCRDetector::PaddleOCRDetector(Ort::Session session, PaddleOCRDetectorParams params)
+    : m_params(params)
+    , m_session(std::move(session))
     , m_input_name(m_session.GetInputNameAllocated(0, Ort::AllocatorWithDefaultOptions{}).get())
     , m_output_name(m_session.GetOutputNameAllocated(0, Ort::AllocatorWithDefaultOptions{}).get())
 {}

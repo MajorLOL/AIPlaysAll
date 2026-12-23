@@ -36,6 +36,7 @@
 #include "ML/Models/ML_ONNXRuntimeHelpers.h"
 #include "ML_PaddleOCRPipeline.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
+#include "AIPlaysAll/AIPlaysAll_TextFinder.h"
 
 using std::cout;
 using std::endl;
@@ -136,9 +137,12 @@ std::pair<std::string, std::string> PaddleOCRPipeline::get_paths(Language langua
 PaddleOCRPipeline::PaddleOCRPipeline(Language language)
     : PaddleOCRPipeline(
         language,
-        // Shared by all languages. This is the downloadable resource "PaddleOCRDetection",
-        // see Packages/Resources/ResourceDownloadList.json.
-        DOWNLOADED_RESOURCE_PATH() + "PaddleOCRDetection/det.onnx",
+        // Shared by all languages. In AIPlaysAll the model is in the program. If it is
+        // not, this is the downloadable resource "PaddleOCRDetection", see
+        // Packages/Resources/ResourceDownloadList.json.
+        AIPlaysAll::text_finder_model().empty()
+            ? DOWNLOADED_RESOURCE_PATH() + "PaddleOCRDetection/det.onnx"
+            : std::string(),
         get_paths(language).first,
         get_paths(language).second
     )
@@ -164,6 +168,13 @@ PaddleOCRPipeline::PaddleOCRPipeline(
 
 PaddleOCRDetector& PaddleOCRPipeline::detector(){
     std::lock_guard<Mutex> lg(m_detector_lock);
+    if (!m_detector && m_det_path.empty()){
+        m_logger.log(std::string("Loading the text detection model in the program: ") + AIPlaysAll::TEXT_FINDER_NAME);
+        m_detector = std::make_unique<PaddleOCRDetector>(
+            AIPlaysAll::TEXT_FINDER_NAME, AIPlaysAll::text_finder_model(),
+            PaddleOCRDetectorParams::ppocr_v6_tiny()
+        );
+    }
     if (!m_detector){
         // The detection model is a downloadable resource, so it may be missing.
         // Programs that use multi-line OCR should list "PaddleOCRDetection" in their
@@ -295,12 +306,13 @@ std::vector<PaddleOCRTextResult> PaddleOCRPipeline::detect_and_recognize(const I
             if (crop.empty()){
                 continue;
             }
+            crop = crop_empty_rows(crop);
             // Same as `recognize()`: pad narrow crops (e.g. a lone "1") so the
             // recognition model does not stretch them.
             add_horizontal_padding(crop, debug_image_index);
 
             PaddleOCRTextResult result;
-            result.text = recognize_line(crop);
+            result.text = recognize_line(crop, &result.confidence);
             result.box = box;
             result.line_index = line_index;
             if (STATIC_GLOBALS.PADDLE_OCR_DEBUG){
@@ -309,8 +321,12 @@ std::vector<PaddleOCRTextResult> PaddleOCRPipeline::detect_and_recognize(const I
                     "[OCR-DET-DEBUG] Line " + std::to_string(line_index) +
                     ", box (" + std::to_string(r.min_x) + ", " + std::to_string(r.min_y) + ", " +
                     std::to_string(r.width()) + ", " + std::to_string(r.height()) +
-                    "), score " + std::to_string(box.score) + ": '" + result.text + "'"
+                    "), score " + std::to_string(box.score) + ": '" + result.text +
+                    "', confidence " + std::to_string(result.confidence)
                 );
+            }
+            if (result.text.empty() || result.confidence < MIN_CONFIDENCE){
+                continue;
             }
             results.emplace_back(std::move(result));
         }
@@ -335,9 +351,6 @@ std::string PaddleOCRPipeline::recognize_multiline(const ImageViewRGB32& image){
     size_t current_line = 0;
     bool line_empty = true;
     for (const PaddleOCRTextResult& result : detect_and_recognize(image)){
-        if (result.text.empty()){
-            continue;
-        }
         if (!text.empty()){
             if (result.line_index != current_line){
                 text += "\n";
@@ -355,7 +368,7 @@ std::string PaddleOCRPipeline::recognize_multiline(const ImageViewRGB32& image){
 }
 
 
-std::string PaddleOCRPipeline::recognize_line(const cv::Mat& cropped_image){
+std::string PaddleOCRPipeline::recognize_line(const cv::Mat& cropped_image, float* confidence){
 
     const bool debugging = STATIC_GLOBALS.PADDLE_OCR_DEBUG;
 
@@ -474,7 +487,8 @@ std::string PaddleOCRPipeline::recognize_line(const cv::Mat& cropped_image){
         return decode_CTC(
             output.GetTensorMutableData<float>(),
             output.GetTensorTypeAndShapeInfo().GetShape(),
-            m_dictionary
+            m_dictionary,
+            confidence
         );
     }catch (Ort::Exception& e){
         throw InternalProgramError(
@@ -574,6 +588,20 @@ cv::Mat crop_to_text_region_with_padding(const cv::Mat& image, int debug_image_i
 
 
     return cropped_image;
+}
+
+cv::Mat crop_empty_rows(const cv::Mat& image){
+    std::vector<cv::Point> text_pixels;
+    cv::findNonZero(get_binary_image(image), text_pixels);
+    if (text_pixels.empty()){
+        return image;
+    }
+    const cv::Rect text = cv::boundingRect(text_pixels);
+    const int margin = std::max(1, (int)std::round(text.height * 0.2));
+    const int top = std::max(0, text.y - margin);
+    const int bottom = std::min(image.rows, text.y + text.height + margin);
+    // A copy: a view would let copyMakeBorder() pad it with the rows that were cut off.
+    return image.rowRange(top, bottom).clone();
 }
 
 cv::Mat get_binary_image(const cv::Mat& image){
@@ -774,10 +802,15 @@ void write_recognition_input_NCHW(const cv::Mat& image_bgr, float* dst, int dst_
 }
 
 
-std::string PaddleOCRPipeline::decode_CTC(float* data, const std::vector<int64_t>& shape, const std::vector<std::string>& dict){
+std::string PaddleOCRPipeline::decode_CTC(
+    float* data, const std::vector<int64_t>& shape, const std::vector<std::string>& dict,
+    float* confidence
+){
 
     const bool debugging = STATIC_GLOBALS.PADDLE_OCR_DEBUG;
 
+    double sum_probability = 0;
+    size_t num_characters = 0;
     std::string text = "";
     size_t seq_len = static_cast<size_t>(shape[1]);
     int64_t num_cls = shape[2];
@@ -803,6 +836,8 @@ std::string PaddleOCRPipeline::decode_CTC(float* data, const std::vector<int64_t
         // Rule A: Index 0 is the CTC Blank. Skip it.
         // Rule B: Skip consecutive duplicate characters (e.g., "aa" -> "a").
         if (argmax > 0 && argmax != last_index){
+            sum_probability += row[argmax];
+            num_characters++;
             // Index 1 from the model maps to the 1st line of your .txt file (Vector index 0)
             size_t dict_idx = argmax - 1; 
             if (dict_idx < dict.size()){
@@ -833,6 +868,9 @@ std::string PaddleOCRPipeline::decode_CTC(float* data, const std::vector<int64_t
         m_logger.log("[OCR-CTC-DEBUG] Complete loop execution tracking finish. Resulting string extraction: '" + text + "'");
     }
 
+    if (confidence){
+        *confidence = num_characters == 0 ? 0.0f : (float)(sum_probability / (double)num_characters);
+    }
     return text;
 }
 
