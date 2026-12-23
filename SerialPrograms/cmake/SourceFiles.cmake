@@ -2363,6 +2363,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Options/PokemonBDSP_EggStepOption.h
     Source/PokemonBDSP/Options/PokemonBDSP_EncounterBotCommon.h
     Source/PokemonBDSP/Options/PokemonBDSP_LearnMove.h
+    Source/PokemonBDSP/Options/PokemonBDSP_RngFilter.cpp
+    Source/PokemonBDSP/Options/PokemonBDSP_RngFilter.h
     Source/PokemonBDSP/Options/PokemonBDSP_ShortcutDirection.cpp
     Source/PokemonBDSP/Options/PokemonBDSP_ShortcutDirection.h
     Source/PokemonBDSP/PokemonBDSP_Panels.cpp
@@ -2465,6 +2467,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery_Tests.h
     Source/PokemonBDSP/Rng/PokemonBDSP_BoxDrawing.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_BoxDrawing.h
+    Source/PokemonBDSP/Rng/PokemonBDSP_RngDatabases.cpp
+    Source/PokemonBDSP/Rng/PokemonBDSP_RngDatabases.h
     Source/PokemonBDSP/Rng/PokemonBDSP_RngDisplays.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_RngDisplays.h
     Source/PokemonBDSP/Rng/PokemonBDSP_RngTools.cpp
