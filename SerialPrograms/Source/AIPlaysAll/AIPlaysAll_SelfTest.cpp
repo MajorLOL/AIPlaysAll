@@ -2969,6 +2969,7 @@ int check_updates(Logger& logger){
     const ReleaseLocation location = release_location(PROJECT_URL);
     check(
         location.api_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases?per_page=100" &&
+        location.latest_url == "https://api.github.com/repos/MajorLOL/AIPlaysAll/releases/latest" &&
         location.page_url == "https://github.com/MajorLOL/AIPlaysAll/releases" &&
         location.tag_page_url == "https://github.com/MajorLOL/AIPlaysAll/releases/tag/",
         "the addresses of the releases"
@@ -3156,6 +3157,49 @@ int check_updates(Logger& logger){
         });
         let_run(50);
         check(done_calls == 2 && transport.requests.size() == 2, "a check can be made again");
+    }
+    {
+        //  The betas when more than a hundred dev builds came after the
+        //  newest one: it is asked for by itself.
+        const char DEV_BUILDS[] =
+            "[{\"tag_name\":\"v0.1.0.90\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-30T08:00:00Z\"},"
+            "{\"tag_name\":\"v0.1.0.89\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-29T08:00:00Z\"}]";
+        const char NEWEST_BETA[] =
+            "{\"tag_name\":\"v0.1.0.50\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-20T08:00:00Z\","
+            "\"body\":\"## What's new\\n\\n* Fifty\\n\"}";
+        const auto look = [&](
+            const QByteArray& list, const Assistant::HttpResponse& newest, UpdateChannel channel, size_t requests, const char* what
+        ){
+            ScriptedTransport transport;
+            transport.answer = releases_answer(200, list);
+            transport.answers_by_end = {{"/releases/latest", newest}};
+            UpdateCheck update(transport, PROJECT_URL, "0.1.0.40", channel);
+            UpdateResult got;
+            int done_calls = 0;
+            update.start([&](const UpdateResult& result){
+                done_calls++;
+                got = result;
+            });
+            let_run(50);
+            check(done_calls == 1 && !update.running() && transport.requests.size() == requests, what);
+            return got;
+        };
+        UpdateResult got = look(DEV_BUILDS, releases_answer(200, NEWEST_BETA), UpdateChannel::BETA, 2, "no beta in the list: two requests, one answer");
+        check(
+            got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50) && got.latest.date == "2026-11-20" &&
+            got.news.size() == 1 && got.news[0].items == QStringList{"Fifty"},
+            "beta 50 is found behind the dev builds of the list"
+        );
+        got = look(DEV_BUILDS, releases_answer(404, "{}"), UpdateChannel::BETA, 2, "no beta at all: two requests, one answer");
+        check(got.state == UpdateState::NO_BUILDS && got.channel == UpdateChannel::BETA, "no beta at all: nothing to offer, and no error");
+        got = look(DEV_BUILDS, releases_answer(500, "{}"), UpdateChannel::BETA, 2, "no answer about the beta: two requests, one answer");
+        check(got.state == UpdateState::FAILED && !got.error.isEmpty(), "no answer about the beta is said, not \"no beta\"");
+        got = look(DEV_BUILDS, releases_answer(200, "[]"), UpdateChannel::BETA, 2, "an odd answer about the beta: two requests, one answer");
+        check(got.state == UpdateState::NO_BUILDS, "an odd answer about the beta changes nothing");
+        got = look(CHANNELS_JSON, releases_answer(500, "{}"), UpdateChannel::BETA, 1, "a beta in the list: one request");
+        check(got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50), "the beta of the list");
+        got = look("[]", releases_answer(500, "{}"), UpdateChannel::DEV, 1, "the dev channel: one request");
+        check(got.state == UpdateState::NO_BUILDS, "the dev channel does not ask for a beta");
     }
     {
         //  Stopped by its end: nothing is called afterwards.
