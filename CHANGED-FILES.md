@@ -855,3 +855,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
+## Waiting for a listener without using the processor (23 December 2026)
+
+- M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
