@@ -25,6 +25,10 @@ static const std::set<std::string> SAFARI_ZONE_POKEMON_SUBSET = {
     "chansey", "doduo", "dragonair", "dratini", "exeggcute", "goldeen", "kangaskhan", "magikarp", "nidoran", "nidorina", "nidorino", "paras", "parasect", "pinsir", "poliwag", "psyduck", "rhyhorn", "scyther", "seaking", "slowpoke", "tauros", "venomoth", "venonat"
 };
 
+// The file with the table of a Pokemon of SAFARI_ZONE_POKEMON_SUBSET.
+// The files start with a capital ("Venonat.json"): Windows does not mind, Linux does.
+std::string safari_table_file(const std::string& pokemon_name);
+
 class SafariOptimalAction
 {
 public:

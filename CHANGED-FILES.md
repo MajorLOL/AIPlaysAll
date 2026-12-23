@@ -802,6 +802,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
 
+## The tables of the Safari Zone on Linux (23 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.cpp`, `PokemonFRLG_SafariOptimalAction.h` (`safari_table_file()`)
+
 ## NS2: Wired Pro Controller without developer mode, experimental (12 December 2026)
 
 - M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`
