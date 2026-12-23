@@ -514,6 +514,12 @@ std::string stream_title_of(const std::string& pattern, const std::string& game)
 //  The text of a stream marker: one line, at most 140 bytes.
 std::string marker_description(const std::string& text);
 
+//  Whether to ask for a new token: it expires within a day and nothing
+//  renews it. The tokens of "Log in with Twitch" last about four hours and
+//  are renewed in time by the program itself ("renews"). "expires_in": in
+//  seconds, 0 for a token without an end.
+bool new_token_needed(int64_t expires_in, bool renews);
+
 
 //  The checks of this file: empty if all is well, else a line for each that
 //  failed. (Also the unit test "AIPlaysAll::Twitch".)

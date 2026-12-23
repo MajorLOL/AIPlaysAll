@@ -1287,7 +1287,7 @@ void Stream::check_token(){
             ": the login fails. Set \"The account that answers\" to " + check.login + ".", true
         );
     }
-    if (check.expires_in > 0 && check.expires_in < 24 * 3600){
+    if (new_token_needed(check.expires_in, twitch_token_refreshes())){
         m_logger.log("Twitch: the token expires within a day. Save a new one in the panel Twitch.", COLOR_ORANGE);
         twitch_debug().add("The token expires within a day: save a new one before the next stream.", true);
     }
