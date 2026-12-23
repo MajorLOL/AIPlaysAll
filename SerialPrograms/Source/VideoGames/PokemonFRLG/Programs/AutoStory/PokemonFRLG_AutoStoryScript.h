@@ -1017,6 +1017,28 @@ inline std::string story_where_for_claude(
     return out;
 }
 
+//  For a rescue: a part fails again and again from the save at step "from",
+//  and Claude is to get the game past it. Its next steps, 30 at most, in the
+//  program's own notes. Not the saves: Claude may not save (the program does
+//  once Claude is done), and gave a rescue up at once over them (23 December
+//  2026). "until": the step the path goes on with after these; the step count
+//  of the part: with the next part.
+inline std::string story_steps_for_rescue(
+    const StoryScript& script, const StorySegment& segment, size_t from, size_t& until
+){
+    until = segment.step_count < from + 30 ? segment.step_count : from + 30;
+    std::string out;
+    for (size_t k = from; k < until; k++){
+        const StoryStep& step = script.step(segment, k);
+        if (step.type == StepType::SAVE){
+            continue;
+        }
+        out += std::to_string(k + 1) + ". " + (step.label != nullptr ? step.label : "") +
+            (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
+    }
+    return out;
+}
+
 }
 }
 }
