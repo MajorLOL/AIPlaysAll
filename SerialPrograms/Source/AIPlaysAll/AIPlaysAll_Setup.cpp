@@ -94,6 +94,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/QFormatAggregator.h"
 #include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
+#include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -1357,6 +1358,20 @@ public:
     //  Why the film ended ("it played to the end", "it was skipped", ...).
     const QString& intro_note() const{
         return m_intro_note;
+    }
+    //  The test: how far the picture that is held after the film is from the one
+    //  that Qt makes of the same frame (the mean of the colors; -1: there is none).
+    double intro_still_difference() const{
+        double mean = -1;
+        int largest = 0;
+        if (m_intro_still.isNull() || m_intro_image.isNull() || !compare_images(
+            QImage_to_ImageRGB32(m_intro_still.convertToFormat(QImage::Format_ARGB32)),
+            QImage_to_ImageRGB32(m_intro_image.convertToFormat(QImage::Format_ARGB32)),
+            mean, largest
+        )){
+            return -1;
+        }
+        return mean;
     }
 
     //  ---- after the end: the screen stays up (the page fades out, the
@@ -6129,8 +6144,7 @@ public:
             return;
         }
         if (m_since_fps >= 1.0){
-            m_fps = (double)m_window_frames / m_since_fps;
-            m_window_frames = 0;
+            m_fps = (double)m_window_frames.exchange(0) / m_since_fps;
             m_since_fps = 0;
         }
         poll_audio(dt);
@@ -6243,8 +6257,7 @@ private:
             return;
         }
         if (m_since_fps >= 1.0){
-            m_fps = (double)m_window_frames / m_since_fps;
-            m_window_frames = 0;
+            m_fps = (double)m_window_frames.exchange(0) / m_since_fps;
             m_since_fps = 0;
         }
         step_phone_sound(dt);
@@ -6424,16 +6437,9 @@ private:
         stop_video();
     }
     void stop_video(){
-        if (m_camera != nullptr){
-            m_camera->stop();
-        }
-        if (m_session != nullptr){
-            m_session->setCamera(nullptr);
-            m_session->setVideoSink(nullptr);
-        }
-        m_session.reset();
         m_camera.reset();
-        m_sink.reset();
+        m_opened++;
+        m_frame_waits = false;
         //  Closed: free for the other installations.
         if (!m_claimed.isEmpty()){
             CardClaim::release(m_claimed, false);
@@ -6550,7 +6556,6 @@ private:
             }
             m_claimed = device.id();
         }
-        m_camera.reset(new QCamera(device));
         //  The format a program takes when nothing was chosen under its video,
         //  by the same rule (QFormatAggregator.cpp: 1080p at 60 before 4K at
         //  30, at most 60 fps when the settings say so). Before, the page took
@@ -6558,9 +6563,6 @@ private:
         //  the program's, which the card then had to switch to at the start.
         VideoFormatSet formats;
         const QCameraFormat best = build_format_set(global_logger_tagged(), formats, device, Resolution(), VideoFormat::OTHER, 0);
-        if (!best.isNull()){
-            m_camera->setCameraFormat(best);
-        }
         //  The rate it was opened with: a card that sends more (the HD60 X
         //  sends 120 a second when opened at 60) has the extra frames left
         //  out, as for a program (surplus_frame(), PR #361). Before, this page
@@ -6571,20 +6573,22 @@ private:
         //  And what to tell about the card (the button "i" on the picture).
         m_advice = capture_advice(device.description(), capture_modes(device));
         m_has_advice = true;
-        m_sink.reset(new QVideoSink());
-        m_session.reset(new QMediaCaptureSession());
-        m_session->setCamera(m_camera.get());
-        m_session->setVideoSink(m_sink.get());
-        QObject::connect(m_sink.get(), &QVideoSink::videoFrameChanged, &m_context, [this](const QVideoFrame& frame){
-            on_frame(frame);
-        });
-        QObject::connect(m_camera.get(), &QCamera::errorOccurred, &m_context, [this](QCamera::Error, const QString& text){
-            m_error = text.isEmpty() ? QString("The card gives no picture.") : text;
-        });
-        m_camera->start();
+        //  Opened as for a program (QCameraWorker.h).
+        m_camera.reset(new QCameraWorker(
+            device, best,
+            [this](const QVideoFrame& frame){
+                on_card_frame(frame);
+            },
+            [this](QCamera::Error, const QString& text){
+                m_error = text.isEmpty() ? QString("The card gives no picture.") : text;
+            }
+        ));
     }
 
-    void on_frame(const QVideoFrame& frame){
+    //  On the thread of the card (Windows): OBS, the run health and the count
+    //  see every frame, and only those that the page makes a picture of go to
+    //  the window's thread. Before, all of them went there, 120 a second.
+    void on_card_frame(const QVideoFrame& frame){
         if (CameraQt6_QQuickWidget::surplus_frame(m_kept_time, frame.startTime(), m_open_fps)){
             return;
         }
@@ -6603,7 +6607,19 @@ private:
         if (m_has_picture && !g_window_on_screen.load(std::memory_order_relaxed)){
             return;
         }
-        m_last_convert = now;
+        if (m_frame_waits.exchange(true)){
+            return;
+        }
+        QMetaObject::invokeMethod(&m_context, [this, frame, opened = m_opened]{
+            if (opened != m_opened){
+                return;     //  (of the card that was open before)
+            }
+            m_frame_waits = false;
+            make_picture(frame);
+        }, Qt::QueuedConnection);
+    }
+    void make_picture(const QVideoFrame& frame){
+        m_last_convert = (double)m_clock.elapsed() / 1000.0;
         UsageScope usage(UsagePart::PAGE_PICTURE);
         //  Not QVideoFrame::toImage(): on some computers the memory of the
         //  process grows with each one (VideoFrameConversion.h).
@@ -6745,9 +6761,11 @@ private:
     QList<QByteArray> m_device_ids;
     QStringList m_audio_inputs;
     int m_video_index = -1;
-    std::unique_ptr<QCamera> m_camera;
-    std::unique_ptr<QMediaCaptureSession> m_session;
-    std::unique_ptr<QVideoSink> m_sink;
+    std::unique_ptr<QCameraWorker> m_camera;
+    //  Counts each card that is opened or closed (only while no camera is).
+    int m_opened = 0;
+    //  A frame is on its way to make_picture().
+    std::atomic<bool> m_frame_waits{false};
     //  The card this page has claimed (AIPlaysAll_CardClaim.h); empty: none.
     QByteArray m_claimed;
     //  The card is open in another installation: its picture from there,
@@ -6762,15 +6780,15 @@ private:
     QImage m_picture;
     int m_preview_w = 640;
     QSize m_size;
-    bool m_has_picture = false;
+    std::atomic<bool> m_has_picture{false};
     quint64 m_picture_serial = 0;
-    int m_window_frames = 0;
+    std::atomic<int> m_window_frames{0};
     size_t m_open_fps = 0;      //  0: not known, every frame is kept
     qint64 m_kept_time = -1;
     double m_since_fps = 0;
     double m_since_devices = 0;
-    double m_last_frame = -10;
-    double m_last_convert = -10;
+    std::atomic<double> m_last_frame{-10};
+    std::atomic<double> m_last_convert{-10};
     double m_fps = 0;
     QString m_error;
     CaptureAdvice m_advice;
@@ -16139,6 +16157,22 @@ void Canvas::drop_intro_player(){
     m_intro_overlay.reset();
 }
 
+namespace{
+//  A picture of the film. Not QVideoFrame::toImage() for it: Qt makes a graphics
+//  device for the thread of the window then, for this one picture, and keeps it
+//  until the program ends.
+QImage film_picture(const QVideoFrame& frame){
+    const YuvConversion* conversion = declared_conversion(frame);
+    if (conversion != nullptr){
+        const ImageRGB32 image = yuv_frame_to_image_mapping(frame, *conversion);
+        if (image){
+            return to_QImage_owning(image);
+        }
+    }
+    return frame.toImage();
+}
+}
+
 void Canvas::end_intro(const QString& note){
     if (m_intro != IntroState::FILM){
         return;
@@ -16158,7 +16192,7 @@ void Canvas::end_intro(const QString& note){
     //  away and this picture is drawn in its place, the same, and fades out.
     m_intro_still = QImage();
     if (m_intro_last.isValid()){
-        m_intro_still = m_intro_last.toImage();
+        m_intro_still = film_picture(m_intro_last);
     }else if (!m_intro_image.isNull()){
         m_intro_still = m_intro_image;
     }
@@ -19985,6 +20019,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         bool saw_fade = false;
         bool preview_film = false;
         bool preview_fade = false;
+        double still_difference = -1;
         QElapsedTimer since_picture;
         since_picture.start();
         QElapsedTimer fade_clock;
@@ -19993,6 +20028,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             if (state == "fade" && !saw_fade){
                 saw_fade = true;
                 fade_clock.start();
+                still_difference = fifth.intro_still_difference();
             }
             if (state == "none"){
                 return true;
@@ -20023,6 +20059,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(intro_note == "it played to the end", "the film plays to the end on the window (" + intro_note + ")");
             checker.check(fifth.intro_frames() >= 150, "the film has its pictures (" + QString::number(fifth.intro_frames()) + ")");
             checker.check(saw_fade, "the last picture of the film fades over into the first question");
+            checker.check(still_difference >= 0 && still_difference <= 1.5,
+                "that picture is made without the graphics card, in the colors of the film (" + QString::number(still_difference, 'f', 2) + " apart)");
             checker.check(pictures >= 20 && empty_pictures == 0,
                 "no empty window between film and question (" + QString::number(empty_pictures) + " of " + QString::number(pictures) + ")");
         }

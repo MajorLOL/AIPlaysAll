@@ -31,6 +31,7 @@
 #include "CommonFramework/ResourceDownload/GlobalResourceDownloadManager.h"
 #include "CommonFramework/ResourceDownload/ResourceDownloadHelpers.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/AIPlaysAll_TextFinder.h"
 
 namespace PokemonAutomation{
 
@@ -584,6 +585,10 @@ RequiredResourceResult ProgramSession::find_missing_resources(){
 
     std::vector<std::string> missing_resources;
     for(const std::string& resource_type : m_descriptor.required_resources()){
+        //  AIPlaysAll: a model that is in the program needs no download.
+        if (AIPlaysAll::replaces_download(resource_type)){
+            continue;
+        }
         //  AIPlaysAll: a resource the package's list does not have (see
         //  validate_resource_list()): what to do, instead of an internal error.
         if (!all_resource_names().contains(resource_type)){

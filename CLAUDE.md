@@ -15,9 +15,10 @@ shares no git history with Pokémon Automation.
   no longer fits. What AI may do here, and why Pokémon Automation's own policy applies to
   what goes to them: [CONTRIBUTING.md](CONTRIBUTING.md#using-ai-in-aiplaysall).
 - Upstream's own rules for agents (Qt, filesystem, threads, code style, tests):
-  [AGENTS.md](AGENTS.md). They still apply. Two things there are out of date for this
-  fork: upstream's `cpp-ci-*` workflows are removed (see "Build and test" below), and test
-  images come from `PokemonAutomation/CommandLineTests`, pinned in our workflow.
+  [AGENTS.md](AGENTS.md). They still apply. Three things there are out of date for this
+  fork: upstream's `cpp-ci-*` workflows are removed (see "Build and test" below), test
+  images come from `PokemonAutomation/CommandLineTests`, pinned in our workflow, and the
+  tests need no `PaddleOCRDetection` (`AIPlaysAll_TextFinder` has the model in the program).
 - What differs from upstream and why: [CHANGES.md](CHANGES.md); every changed file:
   [CHANGED-FILES.md](CHANGED-FILES.md).
 - Plans and status of each idea: [ROADMAP.md](ROADMAP.md), an index of

@@ -12,7 +12,8 @@
  *    nothing was most likely no Pokémon (or a buddy), so the share that opened is how often a tap was right, per band of how sure the
  *    detector was and for day and night;
  *  - pictures of the screen (JPEG) of the looks that led to something, and now and then (at most one in 30 s) of a look with only a weak
- *    hit or nothing at all: those show what was missed.  At most 1 GB in all; then no more pictures (the numbers go on).
+ *    hit or nothing at all: those show what was missed.  At most 1 GB in all: then the pictures of the oldest day make room (the numbers of
+ *    that day stay).
  *
  *  All of it stays on this computer, in the folder of the bot: sight/<date>.jsonl and sight/<date>/ (the .jpg files).  Pictures of the game never go
  *  into the repository.  Every 20 taps (and at the end) the log gets one line with the numbers so far.
@@ -55,10 +56,15 @@ QString band(double score);
 bool load_thresholds(const QString& file, Brain::Thresholds& th, QString& said);
 
 
+//  Bytes: at most this much of pictures in the folder sight/.
+inline constexpr int64_t PICTURES_MAX = (int64_t)1024 * 1024 * 1024;
+
+
 class Diary{
 public:
-    //  `folder`: the folder of the bot (the diary is its folder sight/); empty: the numbers only, nothing is written.
-    Diary(const QString& folder, std::function<void(const QString&)> log);
+    //  `folder`: the folder of the bot (the diary is its folder sight/); empty: the numbers only, nothing is written.  `most`: the bytes of pictures
+    //  that are kept.
+    Diary(const QString& folder, std::function<void(const QString&)> log, int64_t most = PICTURES_MAX);
     ~Diary();
 
     //  A look at the map: what the looks found.  `wall`: the time (s).
@@ -80,10 +86,12 @@ private:
     void flush();
     void write(const QJsonObject& record);
     bool save_picture(const cv::Mat& img, QString& name);
+    bool drop_oldest_day();
 
     QString m_folder;                   //  .../sight (empty: nothing is written)
     std::function<void(const QString&)> m_log;
     QString m_run;                      //  when this bot started: the looks of a run are numbered from 1 again (records carry it)
+    const int64_t m_most;
     int64_t m_bytes = 0;                //  what the pictures of the diary take now
     bool m_full_told = false;
     int m_looks = 0;

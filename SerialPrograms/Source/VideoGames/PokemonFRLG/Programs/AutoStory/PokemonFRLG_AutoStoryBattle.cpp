@@ -18,6 +18,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
@@ -55,6 +56,7 @@
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryNameMark.h"
 #include "PokemonFRLG_AutoStorySafari.h"
+#include "PokemonFRLG_AutoStoryTextLines.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 
 namespace PokemonAutomation{
@@ -97,7 +99,37 @@ ImageViewRGB32 game_box(const ImageViewRGB32& frame, const ImageFloatBox& box){
     return extract_box_reference(game_screen, box);
 }
 
+//  How many pixels of the frame one pixel of the game is high.
+double pixels_per_game_pixel(const ImageViewRGB32& frame){
+    return (double)extract_box_reference(frame, GameSettings::instance().GAME_BOX).height() / 160.0;
+}
+
 }   //  namespace (readers below are declared in the header: tests read pictures with them)
+
+
+std::string read_story_letters(Language language, const ImageViewRGB32& black_white, double game_pixel){
+    //  Tesseract, the other text reading of the settings, finds the lines itself.
+    std::string text;
+    AutoStoryTextLines::Lines found;
+    if (GlobalSettings::instance().OCR_LIBRARY == OcrLibrary::PADDLE_OCR){
+        found = AutoStoryTextLines::find_lines(
+            black_white.data(), black_white.width(), black_white.height(), black_white.bytes_per_row(), game_pixel
+        );
+    }
+    if (found.is_text){
+        for (const AutoStoryTextLines::Line& line : found.lines){
+            text += (text.empty() ? "" : " ") + OCR::ocr_read(
+                language,
+                black_white.sub_image(line.min_x, line.min_y, line.max_x - line.min_x, line.max_y - line.min_y),
+                OCR::PageSegMode::SINGLE_LINE
+            );
+        }
+    }else{
+        text = OCR::ocr_read(language, black_white, OCR::PageSegMode::SINGLE_BLOCK);
+    }
+    //  Lower case, the accents of the other languages gone (story_says()).
+    return story_fold(text);
+}
 
 
 //  An HP bar in a single battle: 48 GBA pixels from x = "left", rows "top"
@@ -690,35 +722,26 @@ const SpeciesInfo* read_opponent(
 
 //  The same, of a picture taken before (the text may be gone from the
 //  screen by now).
-std::string read_text(const VideoSnapshot& screen, const ImageFloatBox& box, bool bright, Language language = Language::None){
+std::string read_text(const ImageViewRGB32& frame, const ImageFloatBox& box, bool bright, Language language = Language::None){
     if (language == Language::None){
         language = story_language();
     }
-    StoryMemoryScope memory_scope("reading text");
-    if (!screen){
+    if (frame.width() == 0 || frame.height() == 0){
         return "";
     }
-    ImageViewRGB32 image = game_box(screen, box);
-    ImageRGB32 bw = bright
-        ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
-        : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
-}
-
-std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
-    if (language == Language::None){
-        language = story_language();
-    }
     StoryMemoryScope memory_scope("reading text");
-    VideoSnapshot screen = console.video().snapshot();
-    ImageViewRGB32 image = game_box(screen, box);
+    ImageViewRGB32 image = game_box(frame, box);
     //  The OCR wants dark text on a light background: the text pixels
     //  become black, everything else white.
     ImageRGB32 bw = bright
         ? to_blackwhite_rgb32_range(image, true, combine_rgb(180, 180, 180), combine_rgb(255, 255, 255))
         : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(128, 128, 128));
-    //  Lower case, the accents of the other languages gone (story_says()).
-    return story_fold(OCR::ocr_read(language, bw, OCR::PageSegMode::SINGLE_BLOCK));
+    return read_story_letters(language, bw, pixels_per_game_pixel(frame));
+}
+
+std::string read_text(ConsoleHandle& console, const ImageFloatBox& box, bool bright, Language language = Language::None){
+    VideoSnapshot screen = console.video().snapshot();
+    return screen ? read_text(screen, box, bright, language) : "";
 }
 
 bool menu_is_safari(ConsoleHandle& console){
@@ -1567,11 +1590,8 @@ void handle_move_learning(
 const ImageFloatBox BAG_DESCRIPTION_BOX(0.170, 0.705, 0.810, 0.280);
 
 std::string read_bag_text(ConsoleHandle& console){
-    std::string text = read_text(console, BAG_DESCRIPTION_BOX, true);
-    if (text.size() < 8){
-        text += " " + read_text(console, BAG_DESCRIPTION_BOX, false);
-    }
-    return text;
+    VideoSnapshot screen = console.video().snapshot();
+    return screen ? read_story_bag_text(screen) : "";
 }
 
 //  How good a ball is, by its description in the bag (items.json). 0: not
@@ -1990,6 +2010,14 @@ std::string read_story_text(
     return read_text(console, box, bright, language);
 }
 
+std::string read_story_bag_text(const ImageViewRGB32& frame){
+    std::string text = read_text(frame, BAG_DESCRIPTION_BOX, true);
+    if (text.size() < 8){
+        text += " " + read_text(frame, BAG_DESCRIPTION_BOX, false);
+    }
+    return text;
+}
+
 std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
     StoryMemoryScope memory_scope("reading text");
     VideoSnapshot screen = console.video().snapshot();
@@ -2007,7 +2035,7 @@ std::string read_people_text(ConsoleHandle& console, const ImageFloatBox& box){
         ImageRGB32 bw = kind == 0
             ? to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(140, 170, 255))
             : to_blackwhite_rgb32_range(image, true, combine_rgb(0, 0, 0), combine_rgb(255, 128, 128));
-        const std::string lower = story_fold(OCR::ocr_read(story_language(), bw, OCR::PageSegMode::SINGLE_BLOCK));
+        const std::string lower = read_story_letters(story_language(), bw, pixels_per_game_pixel(screen));
         int letters = 0;
         for (char c : lower){
             letters += std::isalpha((unsigned char)c) ? 1 : 0;

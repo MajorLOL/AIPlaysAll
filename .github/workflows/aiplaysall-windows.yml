@@ -411,13 +411,6 @@ jobs:
           #  The program only adds to an existing stats file ("Unable to save stats." otherwise).
           New-Item -ItemType Directory -Force -Path "$out/UserSettings" | Out-Null
           if (-not (Test-Path "$out/UserSettings/PA-Stats.txt")) { New-Item -ItemType File -Path "$out/UserSettings/PA-Stats.txt" | Out-Null }
-          #  The OCR model the AutoStory needs. Without it, the program
-          #  downloads it at the first start, which fails on a slow or
-          #  filtered connection to raw.githubusercontent.com.
-          $res = "$out/DownloadedResources/PaddleOCRDetection"
-          New-Item -ItemType Directory -Force -Path $res | Out-Null
-          Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
-          Get-ChildItem $res | Format-Table Name, Length
           #  The licenses: of Pokemon Automation, which AIPlaysAll is built
           #  on, and of what AIPlaysAll adds.
           Copy-Item -Recurse "Arduino-Source/SerialPrograms/Source/AIPlaysAll/Licenses" "$out/Licenses"
@@ -559,9 +552,7 @@ jobs:
             }
           }
           #  Pokemon Automation's scripts for its developers, which the
-          #  program does not use, and the OCR model that the program
-          #  downloads from Pokemon Automation itself, as its own program does
-          #  (Resources/ResourceDownloadList.json, which is in the list).
+          #  program does not use, and what a test may have downloaded.
           Remove-Item -Recurse -Force "$pkg/Scripts", "$pkg/DownloadedResources" -ErrorAction SilentlyContinue
           #  Folders that are empty now.
           Get-ChildItem $pkg -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending | Where-Object {
@@ -1458,8 +1449,7 @@ jobs:
       #  goes on (continue-on-error) so that the summary below still names
       #  every test that failed, and the summary fails the job. The program finds
       #  the test repository by walking up from its folder, so it is checked
-      #  out next to Arduino-Source, and the OCR model goes where the program
-      #  looks for downloadable resources: bin/DownloadedResources.
+      #  out next to Arduino-Source.
       - name: Checkout CommandLineTests
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -1507,9 +1497,6 @@ jobs:
         shell: pwsh
         run: |
           $bin = (Resolve-Path "Arduino-Source/SerialPrograms/bin").Path
-          $res = "$bin/DownloadedResources/PaddleOCRDetection"
-          New-Item -ItemType Directory -Force -Path $res | Out-Null
-          Expand-Archive -Path "Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip" -DestinationPath $res -Force
           $process = Start-Process -FilePath "$bin/RelWithDebInfo/AIPlaysAll.exe" -WorkingDirectory $bin -ArgumentList "--command-line-test-mode" -NoNewWindow -PassThru
           $handle = $process.Handle
           if ($process.WaitForExit(1200000)) {

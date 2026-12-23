@@ -1652,6 +1652,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardColors.h
     Source/AIPlaysAll/AIPlaysAll_CardFeed.cpp
     Source/AIPlaysAll/AIPlaysAll_CardFeed.h
+    Source/AIPlaysAll/AIPlaysAll_CardReader.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardReader.h
+    Source/AIPlaysAll/AIPlaysAll_CardStream.cpp
+    Source/AIPlaysAll/AIPlaysAll_CardStream.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
@@ -1899,6 +1903,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SelfTest.h
     Source/AIPlaysAll/AIPlaysAll_TestLog.cpp
     Source/AIPlaysAll/AIPlaysAll_TestLog.h
+    Source/AIPlaysAll/AIPlaysAll_TextFinder.cpp
+    Source/AIPlaysAll/AIPlaysAll_TextFinder.h
     Source/AIPlaysAll/AIPlaysAll_Theme.cpp
     Source/AIPlaysAll/AIPlaysAll_Theme.h
     Source/AIPlaysAll/AIPlaysAll_Update.cpp
@@ -2411,6 +2417,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.cpp
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.cpp

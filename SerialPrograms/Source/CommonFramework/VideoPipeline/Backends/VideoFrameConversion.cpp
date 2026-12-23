@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <string>
 #include <map>
+#include <set>
 #include <tuple>
 #include <vector>
 #include <QImage>
@@ -18,9 +19,14 @@
 #define PA_YUV_SSE2
 #endif
 #include <QVideoFrameFormat>
+#include "Common/Cpp/Filesystem/Filesystem.h"
+#include "Common/Cpp/Json/JsonArray.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/CpuId/CpuId.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "VideoFrameBufferCache.h"
@@ -334,6 +340,26 @@ ImageRGB32 qt_frame_to_image(const QVideoFrame& frame){
     return QImage_to_ImageRGB32(std::move(image));
 }
 
+const YuvConversion* declared_conversion(const QVideoFrame& frame){
+    const QVideoFrameFormat format = frame.surfaceFormat();
+    bool bt709 = false;
+    switch (format.colorSpace()){
+    case QVideoFrameFormat::ColorSpace_BT601:
+        break;
+    case QVideoFrameFormat::ColorSpace_BT709:
+        bt709 = true;
+        break;
+    case QVideoFrameFormat::ColorSpace_Undefined:
+        //  (Qt's own rule: more lines than a television had before HD.)
+        bt709 = format.frameHeight() > 576;
+        break;
+    default:
+        return nullptr;
+    }
+    const bool full = format.colorRange() == QVideoFrameFormat::ColorRange_Full;
+    return YUV_CONVERSIONS + 4 + (full ? 2 : 0) + (bt709 ? 1 : 0);
+}
+
 
 bool compare_images(const ImageViewRGB32& a, const ImageViewRGB32& b, double& mean, int& largest){
     if (!a || !b || a.width() != b.width() || a.height() != b.height()){
@@ -388,6 +414,22 @@ bool image_has_colors(const ImageViewRGB32& image){
 
 namespace{
 
+//  The video a choice is for: its size, its pixels, and what it says of its
+//  colors (toImage() goes by that).
+using VideoKey = std::tuple<int, int, int, int, int>;
+VideoKey video_key(const QVideoFrame& frame){
+    const QVideoFrameFormat format = frame.surfaceFormat();
+    return {
+        frame.width(), frame.height(), (int)frame.pixelFormat(),
+        (int)format.colorSpace(), (int)format.colorRange()
+    };
+}
+std::string video_text(const VideoKey& key){
+    return
+        QVideoFrameFormat::pixelFormatToString((QVideoFrameFormat::PixelFormat)std::get<2>(key)).toStdString() + " " +
+        std::to_string(std::get<0>(key)) + " x " + std::to_string(std::get<1>(key));
+}
+
 //  One comparison for all converters of the program: the program's
 //  snapshots, the stream history and AIPlaysAll's own pictures (OBS, the
 //  setup page) each had their own, each with 8 conversions a second for 8
@@ -405,14 +447,91 @@ struct SharedDecision{
     int width = 0;
     int height = 0;
     int format = 0;
-    //  The choices made: (width, height, format) -> conversion, or USE_QT.
-    std::map<std::tuple<int, int, int>, int> decided;
+    //  The choices made: the video -> conversion, or USE_QT.
+    std::map<VideoKey, int> decided;
+    //  Of those, the ones of an earlier start that no frame has used yet.
+    std::set<VideoKey> known;
+    bool known_read = false;
 };
 SharedDecision& shared_decision(){
     static SharedDecision decision;
     return decision;
 }
 
+//  The choices that matched, kept for the next start. Not the ones where Qt
+//  converts: those are tried again at every start.
+std::string known_file(){
+    return SETTINGS_PATH() + "AIPlaysAll-VideoColors.json";
+}
+size_t read_known_file(SharedDecision& shared, const std::string& path){
+    size_t added = 0;
+    try{
+        if (!Filesystem::exists(Filesystem::Path(path))){
+            return 0;
+        }
+        const JsonValue json = load_json_file(path);
+        const JsonObject& root = json.to_object_throw(path);
+        if (root.get_string_throw("Qt", path) != qVersion()){
+            return 0;
+        }
+        for (const JsonValue& item : root.get_array_throw("Videos", path)){
+            const JsonObject& video = item.to_object_throw(path);
+            const VideoKey key{
+                (int)video.get_integer_throw("Width", path), (int)video.get_integer_throw("Height", path),
+                (int)video.get_integer_throw("Pixels", path),
+                (int)video.get_integer_throw("Space", path), (int)video.get_integer_throw("Range", path)
+            };
+            const std::string& name = video.get_string_throw("Conversion", path);
+            for (size_t i = 0; i < YUV_CONVERSION_COUNT; i++){
+                if (name == YUV_CONVERSIONS[i].name && shared.decided.emplace(key, (int)i).second){
+                    shared.known.insert(key);
+                    added++;
+                }
+            }
+        }
+    }catch (...){
+        //  Not a file of this program: the frames are compared, as at a first start.
+    }
+    return added;
+}
+bool write_known_file(const SharedDecision& shared, const std::string& path){
+    try{
+        JsonArray videos;
+        for (const auto& item : shared.decided){
+            if (item.second < 0){
+                continue;
+            }
+            JsonObject video;
+            video["Video"] = video_text(item.first);
+            video["Width"] = std::get<0>(item.first);
+            video["Height"] = std::get<1>(item.first);
+            video["Pixels"] = std::get<2>(item.first);
+            video["Space"] = std::get<3>(item.first);
+            video["Range"] = std::get<4>(item.first);
+            video["Conversion"] = YUV_CONVERSIONS[item.second].name;
+            videos.push_back(std::move(video));
+        }
+        JsonObject root;
+        root["Qt"] = qVersion();
+        root["Videos"] = std::move(videos);
+        root.dump(path);
+        return true;
+    }catch (...){
+        return false;
+    }
+}
+
+}
+
+size_t VideoFrameConverter::read_known(const std::string& path){
+    SharedDecision& shared = shared_decision();
+    std::lock_guard<std::mutex> lg(shared.lock);
+    return read_known_file(shared, path);
+}
+bool VideoFrameConverter::write_known(const std::string& path){
+    SharedDecision& shared = shared_decision();
+    std::lock_guard<std::mutex> lg(shared.lock);
+    return write_known_file(shared, path);
 }
 
 
@@ -429,14 +548,21 @@ VideoFrameConverter::VideoFrameConverter(Logger& logger)
 }
 
 bool VideoFrameConverter::matches(const QVideoFrame& frame) const{
-    return frame.width() == m_width.load(std::memory_order_relaxed) &&
-        frame.height() == m_height.load(std::memory_order_relaxed) &&
-        (int)frame.pixelFormat() == m_format.load(std::memory_order_relaxed);
+    return video_key(frame) == VideoKey{
+        m_width.load(std::memory_order_relaxed),
+        m_height.load(std::memory_order_relaxed),
+        m_format.load(std::memory_order_relaxed),
+        m_space.load(std::memory_order_relaxed),
+        m_range.load(std::memory_order_relaxed)
+    };
 }
 void VideoFrameConverter::take_choice(const QVideoFrame& frame, int choice){
-    m_width.store(frame.width(), std::memory_order_relaxed);
-    m_height.store(frame.height(), std::memory_order_relaxed);
-    m_format.store((int)frame.pixelFormat(), std::memory_order_relaxed);
+    const VideoKey key = video_key(frame);
+    m_width.store(std::get<0>(key), std::memory_order_relaxed);
+    m_height.store(std::get<1>(key), std::memory_order_relaxed);
+    m_format.store(std::get<2>(key), std::memory_order_relaxed);
+    m_space.store(std::get<3>(key), std::memory_order_relaxed);
+    m_range.store(std::get<4>(key), std::memory_order_relaxed);
     m_choice.store(choice, std::memory_order_release);
 }
 
@@ -474,12 +600,23 @@ ImageRGB32 VideoFrameConverter::convert(const QVideoFrame& frame){
         //  for it, if there is one.
         choice = DECIDING;
         SharedDecision& shared = shared_decision();
+        const VideoKey key = video_key(frame);
         //  (Not waiting while another converter compares: Qt's picture.)
         std::unique_lock<std::mutex> lg(shared.lock, std::try_to_lock);
         if (lg.owns_lock()){
-            auto iter = shared.decided.find({frame.width(), frame.height(), (int)frame.pixelFormat()});
+            if (!shared.known_read){
+                shared.known_read = true;
+                read_known_file(shared, known_file());
+            }
+            auto iter = shared.decided.find(key);
             if (iter != shared.decided.end()){
                 choice = iter->second;
+                if (shared.known.erase(key) != 0){
+                    m_logger.log(
+                        "Video frames (" + video_text(key) + "): converted without Qt (" +
+                        YUV_CONVERSIONS[choice].name + "), as was found at an earlier start."
+                    );
+                }
             }
             lg.unlock();
         }
@@ -522,7 +659,7 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
     if (!lg.owns_lock()){
         return;
     }
-    const std::tuple<int, int, int> key{frame.width(), frame.height(), (int)frame.pixelFormat()};
+    const VideoKey key = video_key(frame);
     if (shared.decided.find(key) != shared.decided.end()){
         return;     //  (decided a moment ago: taken at the next frame)
     }
@@ -574,8 +711,7 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
         shared.decided[key] = USE_QT;
         take_choice(frame, USE_QT);
         m_logger.log(
-            "Video frames: " + QVideoFrameFormat::pixelFormatToString(frame.pixelFormat()).toStdString() +
-            " " + std::to_string(frame.width()) + " x " + std::to_string(frame.height()) +
+            "Video frames: " + video_text(key) +
             ", a format the own conversion does not know. Converted by Qt (QVideoFrame::toImage())."
         );
         return;
@@ -595,9 +731,7 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
         }
     }
     const double best_mean = shared.mean[best] / shared.compared;
-    const std::string what =
-        QVideoFrameFormat::pixelFormatToString(frame.pixelFormat()).toStdString() + " " +
-        std::to_string(frame.width()) + " x " + std::to_string(frame.height());
+    const std::string what = video_text(key);
     const int choice = best_mean <= 1.5 ? (int)best : USE_QT;
     shared.decided[key] = choice;
     shared.compared = 0;
@@ -608,6 +742,7 @@ void VideoFrameConverter::compare(const QVideoFrame& frame, const ImageRGB32& qt
             YUV_CONVERSIONS[best].name + "). Color difference with QVideoFrame::toImage() over " +
             std::to_string(FRAMES_TO_COMPARE) + " frames, mean / largest: " + table + "."
         );
+        write_known_file(shared, known_file());
     }else{
         m_logger.log(
             "Video frames (" + what + "): the own conversion's colors differ from QVideoFrame::toImage(), "

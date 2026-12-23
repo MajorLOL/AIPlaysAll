@@ -29,8 +29,11 @@ namespace ML{
 
 // One piece of text found by `PaddleOCRPipeline::detect_and_recognize()`.
 struct PaddleOCRTextResult{
-    // Recognized text of this box. May be empty if recognition found nothing.
+    // Recognized text of this box. Never empty.
     std::string text;
+    // How sure the recognition model is of the text: the mean probability of its
+    // characters, `MIN_CONFIDENCE` to 1.
+    float confidence = 0;
     // Where the text is, in pixel coordinates of the input image.
     PaddleOCRTextBox box;
     // Index of the text line this box belongs to, counting from the top (0-based).
@@ -39,8 +42,8 @@ struct PaddleOCRTextResult{
 };
 
 
-// Full PaddleOCR pipeline: text detection (PP-OCRv5 det, DBNet) + text recognition
-// (PP-OCRv5 rec, CTC).
+// Full PaddleOCR pipeline: text detection (PP-OCRv5 det, DBNet; in AIPlaysAll PP-OCRv6
+// tiny det, AIPlaysAll/AIPlaysAll_TextFinder.h) + text recognition (PP-OCRv5 rec, CTC).
 //
 // There are two ways to use it:
 // - `recognize()`: single-line OCR. Assumes the image is already cropped around one
@@ -61,6 +64,13 @@ struct PaddleOCRTextResult{
 // All public methods are thread-safe.
 class PaddleOCRPipeline{
 public:
+    // `detect_and_recognize()` leaves out text that the recognition model is less sure
+    // of than this. The detection model also finds things that are not text, e.g. the
+    // arrow at the end of a dialog box, and recognition always reads something in them.
+    // This is PaddleOCR's own `drop_score`:
+    // https://github.com/PaddlePaddle/PaddleOCR/blob/dab3fe35379033fdcb2d0e9572fac0b36c9a9ebf/tools/infer/predict_system.py
+    static constexpr float MIN_CONFIDENCE = 0.5f;
+
     PaddleOCRPipeline(Language language);
     PaddleOCRPipeline(
         Language language,
@@ -74,6 +84,7 @@ public:
 
     // Multi-line OCR: detect all text regions in `image` and recognize each of them.
     // Results are in reading order: top to bottom, then left to right within a line.
+    // Regions without text, or read with less than `MIN_CONFIDENCE`, are left out.
     // Throws FileException if the detection model has not been downloaded, or
     // `MLModelSessionCreationError` if it cannot be loaded.
     std::vector<PaddleOCRTextResult> detect_and_recognize(const ImageViewRGB32& image);
@@ -85,9 +96,10 @@ public:
     std::string recognize_multiline(const ImageViewRGB32& image);
 
     // Get the text detector, loading the detection model if it's not loaded yet.
-    // The detection model is the downloadable resource "PaddleOCRDetection".
-    // Downloads it at its first use if it is missing (FatalProgramException
-    // with what to do if that fails).
+    // The detection model is in the program (AIPlaysAll/AIPlaysAll_TextFinder.h).
+    // Without it there, or with a `det_path` of its own, it is that file: the
+    // downloadable resource "PaddleOCRDetection", downloaded at its first use if it is
+    // missing (FatalProgramException with what to do if that fails).
     PaddleOCRDetector& detector();
 
     // Return the (recognition model path, dictionary path) for a language.
@@ -102,7 +114,11 @@ public:
     // FatalProgramException with what to do if that fails.
     static void ensure_downloaded(Language language);
 
-    std::string decode_CTC(float* data, const std::vector<int64_t>& shape, const std::vector<std::string>& dict);
+    // `confidence`: set to the mean probability of the characters read, 0 if there are none.
+    std::string decode_CTC(
+        float* data, const std::vector<int64_t>& shape, const std::vector<std::string>& dict,
+        float* confidence = nullptr
+    );
 
 private:
     void load_dictionary(const Filesystem::Path& path);
@@ -110,7 +126,8 @@ private:
     // Run the recognition model on a BGR image (CV_8UC3) that is already cropped
     // tightly around a single line of text. Resizes it to the model height, prepares
     // the input tensor, runs the model and CTC-decodes the output.
-    std::string recognize_line(const cv::Mat& line_bgr);
+    // `confidence`: see `decode_CTC()`.
+    std::string recognize_line(const cv::Mat& line_bgr, float* confidence = nullptr);
 
     // The recognition model group.
     PaddleOCRRecognizerVariants m_recognizers;
@@ -122,13 +139,20 @@ private:
     // (see PADDLE_OCR_DEBUG_IMAGE). Atomic because `recognize()` runs on many threads.
     std::atomic<int> m_debug_image_index{0};
 
-    std::string m_det_path;
+    std::string m_det_path;     // Empty: the model in the program.
     Mutex m_detector_lock;
     std::unique_ptr<PaddleOCRDetector> m_detector;
 };
 
 // assumes the input image is BGR
 cv::Mat crop_to_text_region_with_padding(const cv::Mat& image, int image_index);
+
+// Cut off the empty rows above and below the text, but for a margin of a fifth of the
+// text's height. For the box of a detected line, which can be a good deal taller than
+// its text: the recognition model scales a line to a fixed height, so the letters would
+// get too small. The width stays as it is.
+// Assumes the input image is BGR.
+cv::Mat crop_empty_rows(const cv::Mat& image);
 
 // returns binary image of given image
 // text pixels are white.

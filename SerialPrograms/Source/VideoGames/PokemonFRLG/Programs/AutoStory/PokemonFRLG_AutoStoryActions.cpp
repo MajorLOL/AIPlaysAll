@@ -60,10 +60,6 @@ namespace{
 //  Window 6 of sSinglePartyMenuWindowTemplate: tiles (1,15) 28x4.
 const ImageFloatBox PARTY_MESSAGE_BOX(0.040, 0.755, 0.920, 0.190);
 
-//  Item description in the bag. Window 1 of sDefaultBagWindowsStd:
-//  tiles (5,14) 25x6.
-const ImageFloatBox BAG_DESCRIPTION_BOX(0.170, 0.705, 0.810, 0.280);
-
 //  Party menu, the actions of a Pokemon: with the cursor on a field move its
 //  description shows ("Fly to a known town."). sFieldMoveDescriptionWindowTemplate:
 //  tiles (0,13) 18x3.
@@ -225,11 +221,8 @@ int weakest_move_on_summary(StoryRuntime& rt, int prefer, bool lead){
 
 //  Text of the bag's item description, both text colors tried.
 std::string read_bag_description(StoryRuntime& rt){
-    std::string text = read_story_text(rt.console, BAG_DESCRIPTION_BOX, true);
-    if (text.size() < 8){
-        text += " " + read_story_text(rt.console, BAG_DESCRIPTION_BOX, false);
-    }
-    return text;
+    VideoSnapshot screen = rt.console.video().snapshot();
+    return screen ? read_story_bag_text(screen) : "";
 }
 
 enum class BagPocket{
@@ -262,18 +255,14 @@ bool select_bag_item(
     bool optional = false
 ){
     ProControllerContext& context = rt.context;
+    auto is_it = [&](const std::string& text){
+        const auto has = [&](const char* word){ return contains(text, word); };
+        return std::any_of(words.begin(), words.end(), has) && std::none_of(avoid.begin(), avoid.end(), has);
+    };
     if (as_opened){
         pbf_wait(context, 300ms);
         context.wait_for_all_requests();
-        const std::string here = read_bag_description(rt);
-        bool match = false;
-        for (const char* word : words){
-            match |= contains(here, word);
-        }
-        for (const char* word : avoid){
-            match &= !contains(here, word);
-        }
-        if (match){
+        if (is_it(read_bag_description(rt))){
             return true;
         }
     }
@@ -287,15 +276,7 @@ bool select_bag_item(
     if (here_first){
         pbf_wait(context, 500ms);
         context.wait_for_all_requests();
-        const std::string here = read_bag_description(rt);
-        bool match = false;
-        for (const char* word : words){
-            match |= contains(here, word);
-        }
-        for (const char* word : avoid){
-            match &= !contains(here, word);
-        }
-        if (match){
+        if (is_it(read_bag_description(rt))){
             rt.console.log("Found in the bag, under the cursor: " + what);
             return true;
         }
@@ -308,17 +289,11 @@ bool select_bag_item(
     context.wait_for_all_requests();
 
     std::string last;
+    std::string seen;       //  what the descriptions began with
     int same = 0;
     for (int i = 0; i < 45; i++){
         std::string text = read_bag_description(rt);
-        bool match = false;
-        for (const char* word : words){
-            match |= contains(text, word);
-        }
-        for (const char* word : avoid){
-            match &= !contains(text, word);
-        }
-        if (match){
+        if (is_it(text)){
             rt.console.log("Found in the bag: " + what);
             return true;
         }
@@ -329,6 +304,7 @@ bool select_bag_item(
             }
         }else{
             same = 0;
+            seen += (seen.empty() ? "" : " | ") + text.substr(0, 40);
         }
         last = text;
         dpad(context, DPAD_DOWN, 300ms);
@@ -337,7 +313,10 @@ bool select_bag_item(
     if (optional){
         rt.console.log("None in the bag: " + what);
     }else{
+        //  With what was read: an item that is there but was read wrong looks
+        //  the same as one that is not there.
         rt.console.log("Not found in the bag: " + what, COLOR_RED);
+        rt.console.log("What was read in that pocket of the bag: " + seen);
     }
     return false;
 }

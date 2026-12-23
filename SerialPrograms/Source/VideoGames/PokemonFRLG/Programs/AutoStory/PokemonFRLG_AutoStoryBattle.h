@@ -492,6 +492,16 @@ std::string read_story_text(
     Language language = Language::None
 );
 
+//  The same from a picture that is made black and white already, the letters
+//  black: one of the game's text boxes, cut into its lines where that can be
+//  done (PokemonFRLG_AutoStoryTextLines.h). "game_pixel": how many pixels of
+//  the picture one pixel of the game is high.
+std::string read_story_letters(Language language, const ImageViewRGB32& black_white, double game_pixel);
+
+//  The description of the item under the cursor in the bag ("frame": a whole
+//  capture frame), both text colors tried.
+std::string read_story_bag_text(const ImageViewRGB32& frame);
+
 //  The same for what people say, which read_story_text() does not see: a
 //  man's words are blue, a woman's red (dark text is read as well). For the
 //  log: nothing is decided by it yet.

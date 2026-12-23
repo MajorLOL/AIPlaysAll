@@ -85,7 +85,8 @@ inline RodWords rod_words(int rod){
     case 0:
         return {{"beat-up", "beat up", "beatup", "old and beat"}, {"good-quality", "good quality", "high-tech", "high tech", "awesome"}};
     case 1:
-        return {{"good-quality", "good quality", "goodquality", "new, good", "new good"}, {"beat-up", "beat up", "high-tech", "high tech", "awesome"}};
+        //  (The last one: the reading has left the "good-" out.)
+        return {{"good-quality", "good quality", "goodquality", "new, good", "new good", "quality fishing"}, {"beat-up", "beat up", "high-tech", "high tech", "awesome"}};
     case 2:
         return {{"high-tech", "high tech", "hightech", "awesome"}, {"beat-up", "beat up", "good-quality", "good quality"}};
     default:

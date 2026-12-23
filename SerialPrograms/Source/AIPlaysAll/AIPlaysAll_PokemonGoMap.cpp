@@ -121,6 +121,14 @@ bool rocket_letter(const cv::Mat& img, const Detection& o){
     return n >= 0.3 * all;
 }
 
+//  What stands at the foot of a PokéStop is not a Pokémon either: since 22 December 2026 the game puts a golden decoration on a heap of snow
+//  there, and the detector takes it for one.  Of the 294 taps on a "Pokémon" of that day and the next 55 were on this spot, and every one of
+//  them opened the PokéStop; of the 612 taps of the two weeks before none was.
+bool at_the_foot(const Detection& o, const Detection& stop){
+    const int below = o.cy - stop.cy;
+    return stop.label.find("pokestop") != std::string::npos && std::abs(o.cx - stop.cx) < 0.35 * stop.w && below > 0 && below < 0.8 * stop.h;
+}
+
 int floor_half(int n){
     return n >= 0 ? n / 2 : -((-n + 1) / 2);
 }
@@ -471,6 +479,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         auto on_stop = [&](const Detection& o){         //  a "Pokémon" that is really (part of) a stop or gym
             for (const Detection& b : stop_boxes){
                 if (std::abs(o.cx - b.cx) < b.w / 2.0 && std::abs(o.cy - b.cy) < b.h / 2.0){
+                    return true;
+                }
+                if (filters && at_the_foot(o, b)){
                     return true;
                 }
             }

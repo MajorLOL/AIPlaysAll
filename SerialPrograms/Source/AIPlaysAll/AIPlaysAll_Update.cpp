@@ -92,11 +92,12 @@ ReleaseLocation release_location(const QString& project_url){
     //  merge (about 15 a day), the newest beta was no longer among the last
     //  30 within two days, and the betas would have found none.
     location.api_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases?per_page=100";
-    //  GitHub's "latest": the release the workflow marked so, the stable
-    //  build (or the newest beta while there is none). A stable build is
-    //  older than the last 100 releases within a week of dev builds, so the
-    //  stable channel asks for this one release instead of the list.
-    location.latest_api_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases/latest";
+    //  GitHub's latest release that is not a pre-release: the stable build
+    //  the workflow marked so, or the newest beta while there is none. The
+    //  stable channel asks for this one release instead of the list (a
+    //  stable build is older than the last 100 releases within a week of dev
+    //  builds), and the betas ask for it when the list has no beta either.
+    location.latest_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases/latest";
     location.page_url = "https://github.com/" + owner + "/" + name + "/releases";
     location.tag_page_url = location.page_url + "/tag/";
     location.download_url = location.page_url + "/download/";
@@ -225,6 +226,18 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, U
         }
     }
     return true;
+}
+
+
+QByteArray with_release(const QByteArray& list, const QByteArray& release){
+    const QJsonDocument document = QJsonDocument::fromJson(list);
+    const QJsonObject one = QJsonDocument::fromJson(release).object();
+    if (!document.isArray() || !one.contains("tag_name")){
+        return list;
+    }
+    QJsonArray releases = document.array();
+    releases.push_back(one);
+    return QJsonDocument(releases).toJson(QJsonDocument::Compact);
 }
 
 
@@ -528,6 +541,21 @@ UpdateCheck::~UpdateCheck(){
     }
 }
 
+HttpRequest UpdateCheck::request_for(const QString& url){
+    HttpRequest request;
+    request.method = "GET";
+    request.url = QUrl(url);
+    request.headers.push_back({"accept", "application/vnd.github+json"});
+    request.headers.push_back({"x-github-api-version", "2022-11-28"});
+    //  GitHub's API refuses a request without a user agent.
+    request.headers.push_back({"user-agent", "AIPlaysAll"});
+    request.idle_timeout_ms = 20000;
+    //  A renamed repository answers with a redirect. The request carries
+    //  nothing that must not go along.
+    request.follow_redirects = true;
+    return request;
+}
+
 void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
     if (m_running){
         return;
@@ -546,30 +574,46 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
         return;
     }
 
-    HttpRequest request;
-    request.method = "GET";
-    //  The stable channel asks for GitHub's "latest" release, the others for the list.
-    request.url = QUrl(m_channel == UpdateChannel::STABLE ? m_location.latest_api_url : m_location.api_url);
-    request.headers.push_back({"accept", "application/vnd.github+json"});
-    request.headers.push_back({"x-github-api-version", "2022-11-28"});
-    //  GitHub's API refuses a request without a user agent.
-    request.headers.push_back({"user-agent", "AIPlaysAll"});
-    request.idle_timeout_ms = 20000;
-    //  A renamed repository answers with a redirect. The request carries
-    //  nothing that must not go along.
-    request.follow_redirects = true;
-
     const ReleaseLocation location = m_location;
     const int current = m_current;
     const UpdateChannel channel = m_channel;
+    //  The stable channel asks for GitHub's latest release, the others for
+    //  the list (the betas for the latest release too, when the list has no
+    //  beta).
     m_call = m_transport.send(
-        request,
+        request_for(m_channel == UpdateChannel::STABLE ? m_location.latest_url : m_location.api_url),
         nullptr,
         [this, location, current, channel, done](const HttpResponse& response){
             //  Kept until the end of this handler: it is the handler of the call.
             std::shared_ptr<HttpCall> call = std::move(m_call);
-            m_running = false;
-            done(update_result(response, location, current, channel));
+            const UpdateResult result = update_result(response, location, current, channel);
+            if (channel != UpdateChannel::BETA || result.state != UpdateState::NO_BUILDS){
+                m_running = false;
+                done(result);
+                return;
+            }
+            //  No beta among the releases of the list: more than a hundred
+            //  dev builds came after it. GitHub gives it by itself. (404:
+            //  there is no beta at all.)
+            m_call = m_transport.send(
+                request_for(location.latest_url),
+                nullptr,
+                [this, location, current, channel, done, response, result](const HttpResponse& latest){
+                    std::shared_ptr<HttpCall> latest_call = std::move(m_call);
+                    m_running = false;
+                    if (!latest.error.isEmpty() || !latest.ok()){
+                        done(latest.status == 404 ? result : update_result(latest, location, current, channel));
+                        return;
+                    }
+                    HttpResponse both = response;
+                    both.body = with_release(response.body, latest.body);
+                    done(update_result(both, location, current, channel));
+                }
+            );
+            if (!m_call){
+                m_running = false;
+                done(result);
+            }
         }
     );
     if (!m_call){
