@@ -237,6 +237,75 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
+//  The readers of a Pokémon's page on lines as the reader of an unfolded phone gave them on 23 December (other numbers): not in the Python code.
+int run_reader_checks(QStringList& report){
+    int failed = 0;
+    auto check = [&](bool good, const QString& what){
+        if (!good){
+            failed++;
+            report << "FAILED: " + what;
+        }
+    };
+    auto line = [](int y, const std::vector<std::pair<const char*, int>>& words){
+        Nav::Line out;
+        QStringList all;
+        for (const auto& [text, x] : words){
+            out.words.push_back(Nav::Word{QString::fromUtf8(text), x, y});
+            all << QString::fromUtf8(text);
+        }
+        out.text = all.join(' ');
+        out.x = words.front().second;
+        out.y = y;
+        return out;
+    };
+    {
+        const Nav::Lines page{line(1500, {{"123.456", 480}, {"41", 900}, {"33", 1290}}),
+            line(1570, {{"STARDUST", 480}, {"BUDEW", 840}, {"CANDY", 960}, {"BUDEW", 1180}, {"CANDY", 1300}, {"XL", 1400}})};
+        check(number_above(page, "CANDY", 1.0, "XL") == 41 && number_above(page, "XL", 1.0) == 33 && number_above(page, "STARDUST", 1.0) == 123456,
+              "the candy, the candy XL and the stardust of one line are mixed up");
+        Nav::Lines missing = page;
+        missing[0] = line(1500, {{"123.456", 480}, {"33", 1290}});
+        check(!number_above(missing, "CANDY", 1.0, "XL").has_value(), "the stardust is taken for a candy that was not read");
+        const Nav::Lines apart{line(1500, {{"123.456", 480}}), line(1502, {{"41", 900}}), line(1570, {{"STARDUST", 480}}), line(1571, {{"BUDEW", 840}, {"CANDY", 960}})};
+        check(number_above(apart, "CANDY", 1.0, "XL") == 41 && !number_above(apart, "XL", 1.0).has_value(), "the candy is not read when each number is a line of its own");
+        //  (the whole page without a label, as most were read)
+        const Nav::Lines bare{line(1130, {{"131/131", 840}, {"HP", 930}}), line(1310, {{"232,5kg", 340}, {"1,25m", 1450}}),
+            line(1500, {{"123.456", 540}, {"\u00bb", 830}, {"41", 915}, {"S33", 1290}}), line(1690, {{"POWER", 580}, {"UP", 680}, {"4.050", 1035}, {"4", 1275}})};
+        const PageNumbers row = page_numbers(bare, 1768, 1.0);
+        check(row.stardust == 123456 && row.candy == 41 && row.xl == 33, "the three numbers are not read without their labels");
+        const PageNumbers both = page_numbers(page, 1768, 1.0);
+        check(both.stardust == 123456 && both.candy == 41 && both.xl == 33, "the three numbers are not read by their labels");
+        const PageNumbers part = page_numbers(missing, 1768, 1.0);
+        check(part.stardust == 123456 && !part.candy.has_value() && part.xl == 33, "a candy that was not read is made up");
+        //  (the pictures in front of the numbers read as digits, and as a letter)
+        const PageNumbers signs = page_numbers({line(1500, {{"1", 414}, {"123.456", 538}, {")", 842}, {"317", 918}, {"S50", 1260}})}, 1768, 1.0);
+        check(signs.stardust == 123456 && signs.candy == 317 && signs.xl == 50, "the flask in front of the stardust is taken for it");
+        const PageNumbers balls = page_numbers({line(1500, {{"123.456", 538}, {"8", 842}, {"3", 918}, {"0", 1225}, {"5", 1290}})}, 1768, 1.0);
+        check(balls.candy == 3 && balls.xl == 5, "the ball in front of the candy is taken for it");
+        //  (the XL of its label not read)
+        const Nav::Lines no_xl{page[0], line(1570, {{"STARDUST", 480}, {"CANDY", 1300}})};
+        const PageNumbers whole = page_numbers(no_xl, 1768, 1.0);
+        check(whole.candy == 41 && whole.xl == 33, "the candy XL is taken for the candy when the XL of its label is not read");
+        const PageNumbers two = page_numbers({missing[0], no_xl[1]}, 1768, 1.0);
+        check(two.stardust == 123456 && !two.candy.has_value() && two.xl == 33, "the candy XL is taken for a candy that was not read");
+        const PageNumbers none = page_numbers({bare[0], bare[1], bare[3]}, 1768, 1.0);
+        check(!none.stardust.has_value() && !none.candy.has_value() && !none.xl.has_value(), "the cost of a power-up is taken for the candy");
+    }
+    {
+        Collection::Species row;
+        row.fast = QStringList{"INCINERATE", "FIRE_FANG", "EMBER"};
+        row.charged = QStringList{"FLAME_CHARGE", "OVERHEAT", "SHADOW_BONE"};
+        for (const auto& [text, move] : std::vector<std::pair<const char*, const char*>>{
+            {"INCINERATE 20", "INCINERATE"}, {"Q FIRE FANG 14+6", "FIRE_FANG"}, {"@ FLAME CHARGE mm = 65+13", "FLAME_CHARGE"}, {"OVERHEAT | 130 +26", "OVERHEAT"},
+            {"FRUSTRATION 10", "FRUSTRATION"}, {"SHADOW BONUS", ""}, {"SHADOW BONE 75", "SHADOW_BONE"}, {"HYDRO PUMP 130", ""}, {"WEIGHT 5 KG", ""}, {"", ""},
+        }){
+            const QString got = move_of_line(QString::fromUtf8(text), &row);
+            check(got == QLatin1String(move), QString("the move in '%1' is read as '%2'").arg(QString::fromUtf8(text), got));
+        }
+    }
+    return failed;
+}
+
 }
 
 
@@ -259,7 +328,7 @@ int run_teams_checks(const QString& golden, QStringList& report){
     const Collection::Table table = Collection::species_table(root.value("species").toArray());
     const QString game = root.value("game").toString();
     const QString now = root.value("now").toString();
-    int failed = 0;
+    int failed = run_reader_checks(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

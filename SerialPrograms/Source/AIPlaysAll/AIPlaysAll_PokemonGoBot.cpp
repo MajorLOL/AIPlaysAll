@@ -151,6 +151,9 @@ const qsizetype LINES_KEPT = 1000;
 }
 
 void PhoneBot::on_line(const QString& text){
+    if (Parts::round_goes_on(text)){            //  (23 December: "Stuck? No progress for 30:00" on Discord in the middle of the weekly round)
+        note_run_progress();
+    }
     std::optional<Parts::LineWatch::Note> note;
     {
         std::lock_guard<std::mutex> lock(m_lines_lock);
