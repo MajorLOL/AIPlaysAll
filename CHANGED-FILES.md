@@ -782,6 +782,10 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`
 
+## Waiting for a listener without using the processor (23 December 2026)
+
+- M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
+
 ## Stream without OBS on Linux: VAAPI and OpenH264 (14 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (the headers of `3rdParty/OpenH264-2.6` as a system include folder), A `3rdParty/OpenH264-2.6/` (4 public headers of OpenH264 2.6.0, `README.md`, `LICENSE`)

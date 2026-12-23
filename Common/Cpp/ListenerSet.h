@@ -7,10 +7,12 @@
 #ifndef PokemonAutomation_ListenerSet_H
 #define PokemonAutomation_ListenerSet_H
 
+#include <chrono>
 #include <exception>
 #include <map>
 #include <atomic>
 #include <iostream>
+#include <thread>
 #include "Common/Cpp/Concurrency/SpinLock.h"
 
 
@@ -263,7 +265,16 @@ void ListenerSet<ListenerType>::remove(ListenerType& listener) noexcept{
 
 //    bool printed = false;
 
-    while (true){
+    for (size_t tries = 0; true; tries++){
+        //  AIPlaysAll: the listener is in a callback, which needs "m_lock" at
+        //  its end. Give it the lock and the processor: trying again at once
+        //  kept both, used a whole core, and held up the callback it waits for.
+        if (tries > 100){
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }else if (tries > 0){
+            std::this_thread::yield();
+        }
+
         WriteSpinLock lg(m_lock, m_suppress_lock_prints ? nullptr : "ListenerSet::remove()");
         auto iter = m_listeners.find(&listener);
         if (iter == m_listeners.end()){
