@@ -6398,6 +6398,69 @@ int check_vitamins_and_coins(Logger& logger){
                 "of the sixteen that is left out when the boxes hold a TYROGUE"
             );
         }
+        //  (23 December 2026) The two parents in the party's fifth and sixth place, and
+        //  BULBASAUR's ZAPDOS there: until now no egg was ever bred with that team.
+        {
+            const Boxes::DaycareRoom charmander = Boxes::daycare_room({true, true, true, true});
+            const Boxes::DaycareRoom bulbasaur = Boxes::daycare_room({true, true, true, true, false});
+            const Boxes::DaycareRoom squirtle = Boxes::daycare_room({true, false, true, true, true, false});
+            const Boxes::DaycareRoom sixth = Boxes::daycare_room({true, true, true, true, false, true});
+            const Boxes::DaycareRoom two = Boxes::daycare_room({true, true, true, true, false, false});
+            check(
+                charmander.fits && charmander.waits == 0 && bulbasaur.fits && bulbasaur.waits == 5 &&
+                !squirtle.fits && squirtle.stays == 5 && !sixth.fits && sixth.stays == 6 && !two.fits,
+                "room for the Day Care's parents: CHARMANDER's team has it, BULBASAUR's when the one that is only "
+                "carried along waits in the PC, SQUIRTLE's not"
+            );
+            //  The trip never flies, saves or heals with the member away, and it ends at the PC.
+            size_t trips = 0;
+            bool trips_fine = true;
+            for (const StoryScript* story : {
+                &AutoStoryData::story_CHARMANDER(), &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE()
+            }){
+                for (size_t s = 0; s < story->segment_count; s++){
+                    const StorySegment& segment = story->segments[s];
+                    for (size_t k = 0; k < segment.step_count; k++){
+                        const StoryStep& out = story->step(segment, k);
+                        if (out.type != StepType::DAYCARE_OUT){
+                            continue;
+                        }
+                        trips++;
+                        const size_t end = k + (size_t)out.p0;
+                        int hatches = 0;
+                        for (size_t j = k + 1; j <= end && j < segment.step_count; j++){
+                            const StoryStep& step = story->step(segment, j);
+                            trips_fine &= step.type != StepType::FLY && step.type != StepType::SAVE && step.type != StepType::HEAL;
+                            hatches += step.type == StepType::HATCH && step.p0 >= 2000 ? 1 : 0;
+                        }
+                        trips_fine &= hatches == 1 && end + 1 < segment.step_count &&
+                            story->step(segment, end).type == StepType::DAYCARE_END;
+                    }
+                }
+            }
+            check(
+                trips == 48 && trips_fine,
+                "the trips to the Day Care (" + std::to_string(trips) + " in the three stories): one egg hatches in "
+                "each, no FLY, nurse or save before the PC is reached again"
+            );
+            //  What the woman asks: 100 and 100 for each level, a point for each step.
+            const int pichu = Boxes::DAYCARE_EGG_STEPS + 3605;
+            check(
+                Boxes::daycare_fee("pikachu", 3, pichu) == 1600 && Boxes::daycare_fee("ditto", 58, pichu) == 200 &&
+                Boxes::daycare_fee("jigglypuff", 5, pichu) == 1600 && Boxes::daycare_fee("ditto", 100, pichu) == 100 &&
+                Boxes::daycare_fee("pikachu", -1, pichu) == 1700 && Boxes::daycare_fee("ditto", 58, 0) == 100,
+                "the Day Care's fee: a PIKACHU of level 3 gains fifteen levels in 6305 steps, a DITTO of level 58 one"
+            );
+            check(
+                Boxes::daycare_money(932, 1800, true) == Boxes::DaycareMoney::EARN_FIRST &&
+                Boxes::daycare_money(932, 1800, false) == Boxes::DaycareMoney::TOO_LITTLE &&
+                Boxes::daycare_money(0, 200, true) == Boxes::DaycareMoney::EARN_FIRST &&
+                Boxes::daycare_money(1800, 1800, true) == Boxes::DaycareMoney::ENOUGH &&
+                Boxes::daycare_money(-1, 1800, true) == Boxes::DaycareMoney::ENOUGH,
+                "the money for the Day Care: earned first when a counter showed too little, no trip without it, "
+                "and a trip when no counter was seen"
+            );
+        }
         if (vitamins != nullptr){
             int protein = 0;
             int iron = 0;

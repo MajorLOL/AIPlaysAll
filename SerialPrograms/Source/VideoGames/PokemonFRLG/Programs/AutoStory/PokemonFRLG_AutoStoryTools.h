@@ -197,6 +197,19 @@ struct StoryRuntime{
     //  battles since is gone with it). What the trip buys goes by them.
     int trip_wins = 0;
     int trip_wins_at_save = 0;
+    //  The money: as the last counter showed it after the purchase, with the
+    //  prize money of the REMATCH steps and the Day Care's fees since (-1: no
+    //  counter was seen in this run), and as of the last save.
+    long long money_seen = -1;
+    long long money_seen_at_save = -1;
+    //  The Day Care's fee (experimental). "daycare_poor": the woman kept the
+    //  parents, most likely for lack of money (not undone by the reset that
+    //  follows). "daycare_trip_open": the money trip can still be made for the
+    //  Day Care (set by the program's loop). "daycare_waits": a Day Care segment
+    //  was left out until that trip was made; the loop makes it and comes back.
+    bool daycare_poor = false;
+    bool daycare_trip_open = false;
+    bool daycare_waits = false;
     uint64_t dex_new = 0;
     //  Species dropped from the list of a DEX step because the game showed
     //  the ball mark (caught before, the program did not know).
@@ -363,6 +376,17 @@ struct StoryRuntime{
     //  parents came out of the boxes. The place was changed with the party's
     //  fifth or sixth one before the trip, and is changed back after it.
     int dc_team_slot = 0;
+    //  The member of the team in the party's fifth or sixth place (BULBASAUR's
+    //  ZAPDOS, AutoStoryBoxes::daycare_room()): its party slot (0: there is
+    //  none) and what it is. "dc_member_for": the parent whose cell it waits in
+    //  during the trip ("": it stays in the party), and that cell.
+    int dc_member_slot = 0;
+    std::string dc_member;
+    std::string dc_member_for;
+    int dc_member_box = -1;
+    int dc_member_cell = -1;
+    //  What the woman will ask for the two, at most (AutoStoryBoxes::daycare_fee()).
+    int dc_fee = 0;
     //  Evolution stones (build 35), by their names in the POKeDEX table
     //  ("Moon Stone"): seen in the bag in this run (at least one), and not
     //  to be had (not in the bag and not sold, or not there after buying).

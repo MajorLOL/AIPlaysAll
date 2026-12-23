@@ -768,6 +768,16 @@ void set_wanted(StoryRuntime& rt, const StoryScript& script, const StorySegment&
     }
 }
 
+//  A segment with a trip to the Four Island Day Care.
+bool daycare_segment(const StoryScript& script, const StorySegment& segment){
+    for (size_t k = 0; k < segment.step_count; k++){
+        if (script.step(segment, k).type == StepType::DAYCARE_OUT){
+            return true;
+        }
+    }
+    return false;
+}
+
 //  A round of the Elite Four for experience (C20_EXP_nn_ELITE_FOUR, build 46):
 //  the Pokemon of the box that has the most levels to go rides through the
 //  League in the party's sixth place with the EXP. SHARE on it, and the
@@ -1817,6 +1827,16 @@ void AutoStory::run_segment(
                     COLOR_ORANGE
                 );
                 i += (size_t)std::max(0, (int)step.p0 - 1);
+            }else if (i == 0 && daycare_segment(script, segment) && !story_daycare_room(rt).fits){
+                //  Not known at the PC first, after the flight there.
+                env.log(
+                    label + ": the POKeDEX table has no " + slug + " yet, but party slot " +
+                    std::to_string(story_daycare_room(rt).stays) + " is of the team, and the trip to the Day Care "
+                    "needs it: the two parents have no room in the party. The next " + std::to_string(step.p0) +
+                    " steps are skipped.",
+                    COLOR_ORANGE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
             }else{
                 env.log(label + ": the POKeDEX table has no " + slug + " yet: the next steps go and get it.", COLOR_BLUE);
                 if (i == 0 && story_once_segment(script, segment)){
@@ -2070,6 +2090,12 @@ void AutoStory::run_segment(
             //  left out (the player stays at this PC).
             const size_t skip = (size_t)std::max(0, (int)step.p0);
             const std::string baby = step.text != nullptr ? std::string(step.text) : std::string();
+            int hatch_steps = 0;
+            for (size_t k = i + 1; k <= i + skip && k < segment.step_count; k++){
+                if (script.step(segment, k).type == StepType::HATCH){
+                    hatch_steps = std::max(0, (int)script.step(segment, k).p0);
+                }
+            }
             if (rt.collection == nullptr || !boxes_list_known(env, rt, label)){
                 env.log(
                     label + ": the PC's boxes were not read yet (no list of them from this run or an earlier one): "
@@ -2087,12 +2113,13 @@ void AutoStory::run_segment(
                     COLOR_BLUE
                 );
                 i += skip;
-            }else if (!story_daycare_out(rt, label, baby)){
+            }else if (!story_daycare_out(rt, label, baby, hatch_steps)){
                 env.log(label + ": the next " + std::to_string(skip) + " steps are skipped.", COLOR_ORANGE);
                 i += skip;
-            }else{
-                write_boxes_file(env, rt, label, false);
             }
+            //  The file of the boxes waits for the end of the trip: nothing is
+            //  saved before that, so after a stop on the way the game still has
+            //  the boxes as the file has them.
             break;
         }
         case StepType::DAYCARE_GIVE:
@@ -2115,9 +2142,6 @@ void AutoStory::run_segment(
         }
         case StepType::DAYCARE_STORE:
             story_daycare_store(rt, label);
-            if (rt.boxes_known){
-                write_boxes_file(env, rt, label, false);
-            }
             break;
         case StepType::DAYCARE_TAKE:
             story_daycare_take(rt, label);
@@ -2126,14 +2150,17 @@ void AutoStory::run_segment(
             story_coins(rt, step, label);
             break;
         case StepType::DAYCARE_END:
+            //  BULBASAUR's ZAPDOS back into its place, out of a parent's cell.
+            story_daycare_home(rt, label);
             env.log(
                 label + ": " + rt.dc_baby + " hatched and lies in a box; the party has the team and " +
-                rt.dc_parents[0] + " and " + rt.dc_parents[1] + " (the parents).",
+                rt.dc_parents[0] + (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "" : " and ") +
+                rt.dc_parents[1] + " (" +
+                (rt.dc_parents[0].empty() || rt.dc_parents[1].empty() ? "a parent" : "the parents") + ").",
                 COLOR_BLUE
             );
-            //  The parents are the party's fifth and sixth Pokemon now, not
-            //  of the team.
-            rt.party_extras = 2;
+            //  The parents that are still in the party are not of the team.
+            rt.party_extras = std::max(0, 6 - (int)rt.team.size());
             rt.dc_given = false;
             rt.dc_egg = false;
             if (rt.boxes_known){
@@ -3638,6 +3665,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.dc_party = 0;
         rt.dc_given = false;
         rt.dc_egg = false;
+        rt.dc_team_slot = 0;
+        rt.dc_member_slot = 0;
+        rt.dc_member.clear();
+        rt.dc_member_for.clear();
+        rt.dc_member_box = -1;
+        rt.dc_member_cell = -1;
+        rt.daycare_waits = false;
+        rt.money_seen = rt.money_seen_at_save;
         if (rt.friend_known){
             //  What was walked since the save is lost with it.
             rt.friend_records = rt.friend_at_save;
@@ -3867,6 +3902,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t money_segment = (size_t)-1;
     int money_trips = 0;
     bool money_trip_failed = false;
+    //  The same trip for the fee of the Day Care (twice at most in a run), and
+    //  the segment that waits for it: the run goes back to that one.
+    int daycare_trips = 0;
+    size_t daycare_back_to = (size_t)-1;
     for (size_t s = 0; s < script.segment_count; s++){
         const std::string id = script.segments[s].id;
         if (id.rfind("C20_", 0) != 0){
@@ -4077,6 +4116,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         env.log("Segment " + segment_name(segment) + " from step " + std::to_string(current_step + 1), COLOR_BLUE);
 
+        //  After the money trip for the Day Care: back to its segment. (Given up
+        //  when the run is somewhere else by now.)
+        if (current_segment != money_segment){
+            daycare_back_to = (size_t)-1;
+        }
+        const size_t segment_after = daycare_back_to != (size_t)-1 ? daycare_back_to : current_segment + 1;
+
         //  Saved in this segment: a reset continues from that save.
         auto take_resume = [&](){
             if (rt.resume_at == (size_t)-1){
@@ -4085,13 +4131,15 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             resume_segment = current_segment;
             resume_step = rt.resume_at;
             if (resume_step >= segment.step_count){
-                resume_segment++;
+                resume_segment = segment_after;
                 resume_step = 0;
             }
         };
         rt.resume_at = (size_t)-1;
-        rt.next_segment_id = current_segment + 1 < script.segment_count ? script.segments[current_segment + 1].id : "";
+        rt.next_segment_id = segment_after < script.segment_count ? script.segments[segment_after].id : "";
         rt.money_trip_open = money_segment != (size_t)-1 && !money_trip_failed && money_trips < 3;
+        rt.daycare_trip_open = rt.money_trip_open && daycare_trips < 2;
+        rt.daycare_waits = false;
         if (current_segment == money_segment && current_step == 0){
             rt.trip_wins = 0;
             rt.trip_wins_at_save = 0;
@@ -4131,6 +4179,24 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_RED
                     );
                 }
+                if (daycare_back_to != (size_t)-1){
+                    env.log(
+                        std::string("Back to the Day Care's segment that waited for the money: ") +
+                        script.segments[daycare_back_to].id + ".",
+                        COLOR_BLUE
+                    );
+                    current_segment = daycare_back_to;
+                    daycare_back_to = (size_t)-1;
+                }
+            }else if (rt.daycare_waits && rt.daycare_trip_open){
+                daycare_trips++;
+                daycare_back_to = done_segment;
+                env.log(
+                    std::string("The Day Care costs more than the money there is: the money trip (") +
+                    script.segments[money_segment].id + ") now, then " + script.segments[done_segment].id + " again.",
+                    COLOR_BLUE
+                );
+                current_segment = money_segment;
             }else if ((rt.short_of_money || rt.short_of_balls) && rt.money_trip_open &&
                 collect_first != (size_t)-1 && done_segment >= collect_first && done_segment <= collect_last
             ){

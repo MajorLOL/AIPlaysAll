@@ -3611,6 +3611,7 @@ void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.bag_restores_at_save = rt.bag_restores;
     rt.rods_in_bag_at_save = rt.rods_in_bag;
     rt.trip_wins_at_save = rt.trip_wins;
+    rt.money_seen_at_save = rt.money_seen;
     rt.team_down_at_save = rt.memory.team_down;
     for (int i = 0; i < 6; i++){
         rt.team_hp_at_save[i] = rt.memory.team_hp[i];
