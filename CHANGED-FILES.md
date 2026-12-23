@@ -870,3 +870,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
+
+## Messages on a phone, and at any other address (23 December 2026)
+
+- M `SerialPrograms/Source/Integrations/DiscordWebhook.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
