@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <deque>
 #include <iterator>
 #include <map>
@@ -511,6 +512,64 @@ data: {"type":"message_stop"}
 
 )sse";
 
+//  An answer with a remark, a note between the tool calls (in a thinking block,
+//  as the models of Models::NOTES_IN_THINKING send it), and a call.
+const char* const NOTE_STREAM = R"sse(event: message_start
+data: {"type":"message_start","message":{"id":"msg_01","type":"message","role":"assistant","content":[],"model":"claude-sonnet-5-6","usage":{"input_tokens":10,"output_tokens":1}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"thought"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"The door"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" is locked."}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"thinking_delta","thinking":"The clerk spoke of a key. "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"thinking_delta","thinking":"I look for it upstairs."}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"signature_delta","signature":"noted"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2}
+
+event: content_block_start
+data: {"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"toolu_01","name":"press","input":{}}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":3}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":40}}
+
+event: message_stop
+data: {"type":"message_stop"}
+
+)sse";
+
 bool about_equal(double a, double b){
     const double difference = a - b;
     return difference < 1e-9 && difference > -1e-9;
@@ -591,6 +650,44 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             "the tokens read from and written to the cache"
         );
     }
+    //  What Claude notes between two tool calls: read as text when the request
+    //  asked for it, and kept in its block as it came.
+    {
+        const auto told = [](QByteArray data, bool asked, QJsonArray& content){
+            MessageStream stream;
+            stream.notes_in_thinking = asked;
+            QString text;
+            stream.on_text = [&](const QString& more){
+                text += more;
+            };
+            stream.on_tool = [&](const QString& name){
+                text += "[" + name + "]";
+            };
+            data.replace("\r\n", "\n");
+            stream.feed(data);
+            stream.finish();
+            content = stream.content();
+            return text;
+        };
+        QJsonArray content;
+        check(
+            told(NOTE_STREAM, true, content) ==
+                "The door is locked.\n\nThe clerk spoke of a key. I look for it upstairs.[press]",
+            "a note between tool calls is a paragraph of the text, before the call"
+        );
+        const QJsonObject note = content[2].toObject();
+        check(
+            content.size() == 4 && note.value("type").toString() == "thinking" &&
+            note.value("thinking").toString() == "The clerk spoke of a key. I look for it upstairs." &&
+            note.value("signature").toString() == "noted",
+            "its block goes back as it came"
+        );
+        check(told(NOTE_STREAM, false, content) == "The door is locked.[press]", "thinking that was not asked for stays hidden");
+        QByteArray cut_off(NOTE_STREAM);
+        cut_off.replace("The clerk spoke of a key. ", "This part of the response was interrupted ");
+        cut_off.replace("I look for it upstairs.", "before it finished.");
+        check(told(cut_off, true, content) == "The door is locked.[press]", "the API's words about an answer that was cut off are no note");
+    }
     {
         MessageStream stream;
         stream.feed("event: error\ndata: {\"type\": \"error\", \"error\": {\"type\": \"overloaded_error\", \"message\": \"Overloaded\"}}\n\n");
@@ -669,6 +766,77 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             !body.contains("temperature") && !body.contains("top_p") && !body.contains("top_k") &&
             !body.contains("tool_choice") && !body.contains("tools"),
             "the request has nothing the API refuses"
+        );
+        check(!body.contains("thinking"), "without tools there are no notes to ask for");
+        const auto asks_for_notes = [&](const char* model){
+            request.model = model;
+            request.tools = QJsonArray{QJsonObject{{"name", "press"}}};
+            const QJsonObject thinking =
+                QJsonDocument::fromJson(client.request_body(request)).object().value("thinking").toObject();
+            return thinking.value("type").toString() == "adaptive" && thinking.value("display").toString() == "updates";
+        };
+        check(
+            asks_for_notes(Models::SONNET) && asks_for_notes(Models::OPUS) && asks_for_notes(Models::FABLE) &&
+            asks_for_notes("claude-opus-5-5") && asks_for_notes("claude-fable-5"),
+            "with tools the request asks for the notes between them"
+        );
+        check(
+            !asks_for_notes(Models::HAIKU) && !asks_for_notes("claude-sonnet-5") && !asks_for_notes("claude-opus-5"),
+            "but not from a model that writes them as text"
+        );
+    }
+
+    //  An API that does not take the question for the notes: once more without
+    //  it, and without it from then on.
+    {
+        class OldTransport : public HttpTransport{
+        public:
+            QStringList asked;
+            QObject context;
+            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+                const bool in_body = QJsonDocument::fromJson(request.body).object().contains("thinking");
+                const bool in_header = std::any_of(request.headers.begin(), request.headers.end(), [](const HttpHeader& header){
+                    return header.name == "anthropic-beta" && header.value.startsWith("thinking-display-updates");
+                });
+                asked << QString(in_body ? "body" : "-") + (in_header ? "+header" : "");
+                QTimer::singleShot(0, &context, [in_body, on_data, on_done]{
+                    if (in_body){
+                        on_done(json_response(400, QJsonObject{{"type", "error"}, {"error", QJsonObject{
+                            {"type", "invalid_request_error"},
+                            {"message", "thinking.adaptive.display: Input should be 'omitted' or 'summarized'"},
+                        }}}));
+                        return;
+                    }
+                    on_data(make_stream(QJsonArray{QJsonObject{{"type", "text"}, {"text", "Hello."}}}, "end_turn"));
+                    HttpResponse response;
+                    response.status = 200;
+                    on_done(response);
+                });
+                return std::make_shared<TestCall>();
+            }
+        };
+        OldTransport transport;
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-test-0123456789");
+        });
+        client.set_retry_scale(0);
+        ClaudeRequest request;
+        request.model = Models::SONNET;
+        request.tools = QJsonArray{QJsonObject{{"name", "press"}}};
+        request.messages = QJsonArray{QJsonObject{{"role", "user"}, {"content", "Hello"}}};
+        int answered = 0;
+        for (int c = 0; c < 2; c++){
+            QEventLoop loop;
+            const std::shared_ptr<HttpCall> call = client.send(request, ClaudeEvents(), [&](const ClaudeReply& reply){
+                answered += reply.ok ? 1 : 0;
+                loop.quit();
+            });
+            QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+            loop.exec();
+        }
+        check(
+            answered == 2 && transport.asked == QStringList({"body+header", "-", "-"}),
+            "an API that refuses the question for the notes is asked without it"
         );
     }
 

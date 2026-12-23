@@ -77,6 +77,8 @@ Claude does not watch the video. It gets tools, and the program runs each call o
 
 Every result ends with what the program sees by itself: how much of the picture changed through the action, and whether it still moves ("Screen: 21% of the picture differs from before the action; still now."). That tells whether a press did anything, for a few tokens. A picture or the text can also be asked for with an action, so that seeing what a press did needs no call of its own.
 
+What Claude says with a call ("The door is locked, so I look for the key.") is in the program's log and over the video. Sonnet, Opus and Fable give their longer remarks as a note between two calls; Anthropic's API sends a short summary of it, because the program asks for that. Their thinking itself is not shown.
+
 In **FireRed and LeafGreen** the tools are those of the AutoStory instead, and every result says what its detectors find on the screen: a text box and its text, a YES/NO question, a battle, the start menu.
 
 In **Pokémon Legends: Z-A** the program's own detectors for the screen also have a say: when they recognize the main menu, the white dialog box at the bottom, the transparent dialog box of a battle or the blue message box (an item received, or a notice), the result says so after the Screen line: "Screen: still now. The program sees: the main menu." Claude is told what that is worth. It is a hint beside the picture, not instead of it: a result without it does not say that nothing of the kind is on the screen, and a detector can be wrong. The other games are not covered yet: their detectors have too few stored pictures for anyone to know how far they can be trusted (see ROADMAP.md).
@@ -160,7 +162,7 @@ A program that runs for hours can go on pressing buttons at a screen that is no 
 `SerialPrograms --ui-screenshots <folder>`, which every build runs on the build machine, also
 
 - holds a conversation with a made-up Claude and a made-up GitHub behind the same connection the real ones use (a question that reads the log and the source, then a change that ends in a commit), and checks that the change is on a branch `claude/...` and the base branch is as it was;
-- checks the parts that need no connection: reading the API's stream (cut into pieces, with thinking blocks and errors), the prices, the headers of a request with and without a workspace ID and what the panel says when the API misses one, the line ends and byte order mark of changed files, the errors of a build's log, and that the file with the keys is encrypted and comes back after a new start;
+- checks the parts that need no connection: reading the API's stream (cut into pieces, with thinking blocks, notes between two calls and errors), what a request asks for and what happens when the API does not take it, the prices, the headers of a request with and without a workspace ID and what the panel says when the API misses one, the line ends and byte order mark of changed files, the errors of a build's log, and that the file with the keys is encrypted and comes back after a new start;
 - checks that the build can make secure connections at all;
 - checks the picture the chat gets when it looks at the game (the parts of the screen by name, the right part of a frame of four colours in each, the size, JPEG), and asks the tool `look_at_game` with the real hook of the window: it gives a picture or says why there is none, and refuses a part that does not exist;
 - plays three turns from a thread of its own, as AI Plays does (a look with its picture, a press, the end);
