@@ -1309,18 +1309,19 @@ int run_host_test(QApplication& application, const QString& folder){
         qunsetenv("AIPLAYSALL_EMBED_PROBE_SLOW");
         check(shows(quick), "G: and the one that ends at once is shown");
 
-        //  The build that starts again, two seconds later.
-        bool asked = false;
+        //  The build that starts again, two seconds later. (Later than that when the main window hangs with the slow one.)
+        qint64 asked_at = -1;
         bool taken = false;
-        QTimer::singleShot(2000, &window, [&]{
-            asked = true;
-            taken = send_instance_command(hub_name, "open " + quick);
-        });
         QElapsedTimer time;
         time.start();
+        QTimer::singleShot(2000, &window, [&]{
+            asked_at = time.elapsed();
+            taken = send_instance_command(hub_name, "open " + quick);
+        });
         window.close();
         const qint64 took = time.elapsed();
-        check(asked && !taken && commands.isEmpty(), "G: a main window that closes takes no commands, so the next one waits for it");
+        check(asked_at >= 0 && asked_at < 3500, "G: the main window goes on while the slow one is busy (" + QString::number(asked_at) + " ms)");
+        check(asked_at >= 0 && !taken && commands.isEmpty(), "G: a main window that closes takes no commands, so the next one waits for it");
         check(!window.running(slow) && !window.running(quick), "G: both installations have ended");
         check(took >= 4000 && took < CLOSE_MSEC - 1000, "G: the slow one was waited for, and not longer (" + QString::number(took) + " ms)");
     }
