@@ -260,11 +260,11 @@ Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, G
 
 **When:** *Spin PokéStops* is on and an unspun stop is in view (and no Pokémon to catch first).
 
-Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
+Opens the stop, swipes the photo until the ring turns purple and closes it. A stop that is too far away is closed again. Now and then the game takes no spin for a while, also of a stop next to the trainer: after two in a row the bot leaves the stops alone for 10 minutes. When the bag is full it is cleaned up (at most every 20 minutes) or the spinning pauses for 30 minutes.
 
-**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `BAG FULL - clean up your bag`
+**In the log:** `PokéStop on map (`, `stop spun`, `stop already spun`, `spin failed (too far away?)`, `the PokéStops take no spin now (`, `BAG FULL - clean up your bag`
 
-**Picture:** none
+**Picture:** `g_spin_failed.png`
 
 **Then:** The map.
 
