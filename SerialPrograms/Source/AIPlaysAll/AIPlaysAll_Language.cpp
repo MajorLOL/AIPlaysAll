@@ -1000,6 +1000,9 @@ void run_and_keep(bool ask_language, bool ask_board, bool play_intro = false, co
     request.ask_board = ask_board;
     //  The console is a screen of the setup: asked where the board is asked.
     request.ask_console = ask_board;
+    //  And the capture card: before, each installation took the first one
+    //  without a word (22 December 2026).
+    request.ask_card = ask_board;
     request.console_code = console_code_of(settings.GAME_CONSOLE.get());
     //  Opened for one console (the Consoles guide): that one is picked already.
     if (!console_code.isEmpty()){

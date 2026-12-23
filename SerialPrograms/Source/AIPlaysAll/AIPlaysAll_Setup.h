@@ -150,6 +150,11 @@ struct SetupRequest{
     //  now. It belongs to the setup, so it goes with ask_board.
     bool ask_console = false;
 
+    //  Ask which capture card shows the console: a screen of its own, with the
+    //  picture of each card, after the board (also when the steps of the board
+    //  are left out or skipped). Not for a console without a capture card.
+    bool ask_card = false;
+
     //  The console that was chosen before ("switch", "switch2", "mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic" or "wiiu"),
     //  shown as picked; empty: none yet.
     QString console_code;

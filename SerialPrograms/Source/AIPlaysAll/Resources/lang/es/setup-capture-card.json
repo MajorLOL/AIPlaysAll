@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: el paso de la configuración que pregunta qué capturadora muestra la consola, en este idioma.",
+ "Which capture card shows your console?": "¿Qué capturadora muestra tu consola?",
+ "Plug the capture card into this computer: it shows here by itself. You can also go on and choose it later.": "Conecta la capturadora a este ordenador: aparece aquí sola. También puedes continuar y elegirla más tarde.",
+ "Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.": "Elige la capturadora y mira la imagen: debe ser la consola de esta instalación. Cada instalación guarda su propia capturadora."
+}
