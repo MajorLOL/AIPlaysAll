@@ -279,6 +279,38 @@ UnitTestResult test_nonblocking(Logger& logger){
     return true;
 }
 
+//  AIPlaysAll: the first picture of a video, asked for by two at once. The second
+//  has to wait for the conversion that the first one started, while there is no
+//  picture yet at all.
+UnitTestResult test_first(Logger& logger){
+    VideoFrameCache cache(logger);
+    SnapshotManager manager(logger, cache, &force_full_range);
+    std::atomic<size_t> conversions(0);
+    Gate gate;
+    GateOpener opener(gate);
+    gate.close();
+
+    WallClock time0 = current_time();
+    cache.push_frame(std::make_shared<SolidFrame>(time0, 0xff112233, &conversions, &gate));
+    if (manager.snapshot_recent_nonblocking(WallClock::min())){
+        return std::string("Returned a snapshot before the first conversion ended.");
+    }
+
+    AsyncTask later = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        gate.open();
+    });
+    VideoSnapshot snapshot = manager.snapshot_latest_blocking();
+    later.wait_and_ignore_exceptions();
+    if (!is_color(snapshot, 0xff112233) || snapshot.timestamp != time0){
+        return std::string("Didn't wait for the first snapshot.");
+    }
+    if (conversions != 1){
+        return std::format("Expected 1 conversion, got {}.", conversions.load());
+    }
+    return true;
+}
+
 //  AIPlaysAll: a manager that goes away while its last conversion ends. That
 //  hung once in some hundreds of times, so try it often. It runs on a thread of
 //  its own, so that a hang fails this test and doesn't stop the whole test run.
@@ -348,6 +380,7 @@ void add_tests_SnapshotManager(UnitTestDatabase& database){
     database.add<Test_SnapshotManager>("empty cache", &test_empty);
     database.add<Test_SnapshotManager>("blocking snapshot", &test_blocking);
     database.add<Test_SnapshotManager>("nonblocking snapshot", &test_nonblocking);
+    database.add<Test_SnapshotManager>("first snapshot asked for twice", &test_first);
     database.add<Test_SnapshotManager>("destroyed while converting", &test_destroy);
 }
 
