@@ -86,6 +86,7 @@ constexpr qint64 MAX_BODY = 64 * 1024;
 constexpr int MAX_COORDINATE = 20000;
 constexpr int MAX_MS = 10000;
 constexpr int SWIPE_STEP_MS = 8;
+constexpr int PRESS_GAP_MS = 100;
 
 void log(const QString& text){
     global_logger_tagged().log(("Phone (USB): " + text).toStdString());
@@ -728,6 +729,27 @@ Plan swipe_plan(int x1, int y1, int x2, int y2, int ms){
         plan.emplace_back(ms / 1000.0 / steps, touch_message(MOVE, x1 + (x2 - x1) * (double)k / steps, y1 + (y2 - y1) * (double)k / steps, true));
     }
     plan.emplace_back(0.0, touch_message(UP, x2, y2, false));
+    return plan;
+}
+
+struct Stroke{
+    int x1, y1, x2, y2, ms;
+};
+//  Several strokes in one command. A press (a stroke that stays in its place)
+//  comes a moment after the one before it: a finger that is up and down again
+//  at the same time is one long press for a game. (Pokemon GO's bag, 9 to 22
+//  December 2026: 40 presses on + counted for 3, and more than 30 items were
+//  never discarded. `input swipe`, a program of its own for each press, left
+//  a tenth of a second by itself.) Swipes go on without a pause.
+Plan strokes_plan(const std::vector<Stroke>& strokes){
+    Plan plan;
+    for (const Stroke& stroke : strokes){
+        Plan one = swipe_plan(stroke.x1, stroke.y1, stroke.x2, stroke.y2, stroke.ms);
+        if (!plan.empty() && stroke.x1 == stroke.x2 && stroke.y1 == stroke.y2){
+            one.front().first = PRESS_GAP_MS / 1000.0;
+        }
+        plan.insert(plan.end(), one.begin(), one.end());
+    }
     return plan;
 }
 
@@ -1526,7 +1548,7 @@ private:
         if (strokes.isEmpty() || strokes.size() > 50){
             throw HttpError{400, "strokes must be a list of 1 to 50 swipes"};
         }
-        Plan plan;
+        std::vector<Stroke> list;
         QStringList parts;
         for (const QJsonValue& value : strokes){
             const QJsonArray stroke = value.toArray();
@@ -1537,11 +1559,10 @@ private:
             const int x1 = whole(named, "x1", 0, MAX_COORDINATE), y1 = whole(named, "y1", 0, MAX_COORDINATE);
             const int x2 = whole(named, "x2", 0, MAX_COORDINATE), y2 = whole(named, "y2", 0, MAX_COORDINATE);
             const int ms = whole(named, "ms", 1, MAX_MS);
-            const Plan one = swipe_plan(x1, y1, x2, y2, ms);
-            plan.insert(plan.end(), one.begin(), one.end());
+            list.push_back(Stroke{x1, y1, x2, y2, ms});
             parts << QString("input swipe %1 %2 %3 %4 %5").arg(x1).arg(y1).arg(x2).arg(y2).arg(ms);
         }
-        touch_or_input(plan, {parts.join("; ")});
+        touch_or_input(strokes_plan(list), {parts.join("; ")});
     }
 
     void key(const QJsonObject& body){
@@ -1899,6 +1920,37 @@ void prepare(){
 
 bool download_file(const QString& url, const QString& what, QByteArray& data, QString& error){
     return download(url, what, data, error, false);
+}
+
+QString check_strokes(){
+    //  How long the finger is off the screen between two strokes, in ms.
+    const auto gaps = [](const Plan& plan){
+        std::vector<int> out;
+        double clock = 0;
+        double up = -1;
+        for (const auto& step : plan){
+            clock += step.first;
+            const int action = (int)step.second[1];
+            if (action == DOWN && up >= 0){
+                out.push_back((int)std::lround((clock - up) * 1000));
+            }else if (action == UP){
+                up = clock;
+            }
+        }
+        return out;
+    };
+    const Stroke press{500, 900, 500, 900, 70};
+    const std::vector<int> presses = gaps(strokes_plan(std::vector<Stroke>(40, press)));
+    if (presses != std::vector<int>(39, PRESS_GAP_MS)){
+        return "40 presses in a row are not 40 presses with a pause between them";
+    }
+    if (gaps(strokes_plan({Stroke{1, 2, 3, 4, 100}, Stroke{5, 6, 7, 8, 100}, press})) != std::vector<int>{0, PRESS_GAP_MS}){
+        return "two swipes and a press are not sent as they should be";
+    }
+    if (strokes_plan({press}).front().first != 0){
+        return "a press on its own waits";
+    }
+    return QString();
 }
 
 QString download_url(){

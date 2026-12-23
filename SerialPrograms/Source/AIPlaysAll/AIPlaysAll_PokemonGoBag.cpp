@@ -225,22 +225,32 @@ std::vector<Rule> plan(Host& host){
     return out;
 }
 
-std::optional<int> keep_for(const QString& name, const std::vector<Rule>& plan){
+static const Rule* rule_for(const QString& name, const std::vector<Rule>& plan){
     const QString n = plain_name(name);
     const QStringList words = py_split(n);
     if (n.isEmpty() || words.size() > 4){
-        return std::nullopt;
+        return nullptr;
     }
     for (const Rule& rule : plan){
         if (rule.name.endsWith('*')){
             if (words.contains(rule.name.left(rule.name.size() - 1))){
-                return rule.keep;
+                return &rule;
             }
         }else if (n == rule.name || (n.size() >= 6 && Nav::similarity(n, rule.name) >= 0.9 && words.size() == py_split(rule.name).size())){
-            return rule.keep;
+            return &rule;
         }
     }
-    return std::nullopt;
+    return nullptr;
+}
+
+std::optional<int> keep_for(const QString& name, const std::vector<Rule>& plan){
+    const Rule* rule = rule_for(name, plan);
+    return rule != nullptr ? rule->keep : std::nullopt;
+}
+
+QString kind_name(const QString& name, const std::vector<Rule>& plan){
+    const Rule* rule = rule_for(name, plan);
+    return rule != nullptr && !rule->name.endsWith('*') ? rule->name : name;
 }
 
 std::vector<Row> rows(const Nav::Lines& lines, int h, const std::vector<Rule>& plan){
@@ -693,7 +703,9 @@ int clean_bag(Host& host, State& state){
             const Dialog& d = *asked.second;
             QString named = plain_name(QString(d.title).replace("?", ""));
             named.replace("DISCARD", "");
-            if (py_strip(named) != r.name || !d.n.has_value() || *d.n != want){
+            named = py_strip(named);
+            //  (gamebot.py: only the name as it was read in the list.  "Poke Bal" there and POKE BALL in the question: NO, and the balls stayed)
+            if ((named != r.name && named != kind_name(r.name, rules_now)) || !d.n.has_value() || *d.n != want){
                 host.log(QString("bag clean-up: the question reads '%1' with %2 - not %3 %4: answering NO").arg(d.title, d.n_text, shown).arg(want));
                 const std::pair<int, int> no = canvas(shot, d.no.first, d.no.second);
                 host.tap(no.first, no.second);

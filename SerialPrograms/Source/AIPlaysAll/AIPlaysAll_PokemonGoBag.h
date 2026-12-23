@@ -130,6 +130,8 @@ struct State{
 std::vector<Rule> plan(Host& host);
 //  bag_keep(name, plan): how many of the item with this name (as read in the bag) are kept, or nothing: not to be touched.
 std::optional<int> keep_for(const QString& name, const std::vector<Rule>& plan);
+//  The name in the plan of a name as it was read ("POKE BAL": "POKE BALL"), as the game's own question says it; what is not in the plan stays as it is.
+QString kind_name(const QString& name, const std::vector<Rule>& plan);
 
 //  A row of a page of the bag whose item has a rule (bag_rows()).
 struct Row{
