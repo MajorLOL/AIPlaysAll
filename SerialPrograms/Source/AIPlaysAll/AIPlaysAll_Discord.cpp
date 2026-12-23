@@ -146,6 +146,16 @@ QString twitch_channel(){
     return QString::fromStdString((std::string)Twitch::global_twitch_settings().CHANNEL).trimmed().toLower().remove('#');
 }
 
+//  The text of a field. Discord takes at most 1024 characters. Cut as letters
+//  and not as bytes: with half a letter (an é is two bytes), or a byte that
+//  is no UTF-8 (a text of Windows in its old code page), the message cannot be
+//  written as JSON. That ended the thread that sends, and no message went out
+//  any more until the next start.
+std::string field_text(const std::string& value){
+    const QString text = QString::fromStdString(value);
+    return text.size() > 1000 ? QString(text.left(999) + QChar(0x2026)).toStdString() : text.toStdString();
+}
+
 //  The embed of a message: the title, the fields and "Powered By".
 JsonObject make_embed(
     const std::string& title, uint32_t color,
@@ -161,8 +171,7 @@ JsonObject make_embed(
         }
         JsonObject field;
         field["name"] = item.first;
-        //  Discord takes at most 1024 characters in a field.
-        field["value"] = item.second.size() > 1000 ? item.second.substr(0, 1000) + "..." : item.second;
+        field["value"] = field_text(item.second);
         list.push_back(std::move(field));
     }
     JsonObject credits;
@@ -1578,14 +1587,10 @@ std::vector<std::pair<std::string, std::string>> program_end_fields(
     while (!counters.empty() && (counters.back() == '\n' || counters.back() == '\r' || counters.back() == ' ')){
         counters.pop_back();
     }
-    std::string why = reason;
-    if (why.size() > 1000){
-        why = why.substr(0, 999) + "\xe2\x80\xa6";
-    }
     return {
         {"Program:", title},
         {"Installation:", installation.toStdString()},
-        {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : why},
+        {end == ProgramEnd::FAILED ? "Error:" : "Why:", end == ProgramEnd::STOPPED ? std::string() : field_text(reason)},
         {"Ran for:", ran_ms > 0 ? duration_text(ran_ms) : std::string()},
         {"Where:", story.toStdString()},
         {"This run:", run_summary},
@@ -2986,6 +2991,26 @@ int run_discord_self_check(QString& log){
         const std::string text = embed.dump();
         check(text.find("Powered By:") != std::string::npos && text.find("\"Stream live\"") != std::string::npos,
             "the title and Powered By are in the message");
+
+        //  A text that is too long, with an é on each place where it can be cut; and a byte that is no letter (é in the code page of
+        //  Windows). Neither may stop the message: what cannot be written as JSON is thrown in the thread that sends.
+        bool fits = true;
+        std::string all;
+        try{
+            for (int before = 990; before < 1005; before++){
+                const std::string value = std::string(before, 'x') + "\xc3\xa9\xc3\xa9\xc3\xa9" + std::string(100, 'y');
+                const JsonObject cut = make_embed("Test", COLOR_LIVE, {{"What's new:", value}});
+                all += cut.dump();
+                const QString shown = QString::fromStdString(cut.get_array_throw("fields")[0].to_object_throw().get_string_throw("value"));
+                fits = fits && shown.size() <= 1024 && shown.endsWith(QChar(0x2026)) && !shown.contains(QChar(0xfffd));
+            }
+            all += make_embed("Test", COLOR_LIVE, {{"Error:", "Acc\xe8s refus\xe9"}}).dump();
+        }catch (const std::exception& e){
+            all = std::string("thrown: ") + e.what();
+        }
+        check_text(fits && all.find("Acc") != std::string::npos && all.find("thrown: ") != 0,
+            "a text that is cut in a letter, or with a byte that is no letter, is still a message" +
+                (all.find("thrown: ") == 0 ? " (" + all + ")" : std::string()));
     }
 
     //  The test of the webhooks: which row sent it, and rows with one channel.
