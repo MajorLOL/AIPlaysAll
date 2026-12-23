@@ -548,6 +548,9 @@ void AgentHost::log(const QString& text){
     if (m_log){
         m_log(text);
     }
+    if (m_on_line){
+        m_on_line(text);
+    }
 }
 
 cv::Mat AgentHost::screenshot(){

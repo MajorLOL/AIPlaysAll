@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: was immer wieder scheitert (Panel Runs, Discord), in dieser Sprache.",
+ "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.": "<b>Ein Teil eines Programms scheitert immer wieder (während der Rest weiterläuft):</b><br>Ein Pokémon, das es nicht findet, ein Kampf, den es nicht starten kann: so oft hintereinander wie unten, über alle Läufe hinweg, und dann wieder bei doppelt so oft; und eine Nachricht, wenn es wieder klappt. Sagt, was es gekostet hat und warum, und pingt. Tags: Programs, Stuck, Notifs.",
+ "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.": "<b>Ein Teil scheitert immer wieder nach (Male hintereinander):</b><br>0: nie melden, auch nicht im Log. Was von selbst oft scheitert (ein Ball, ein seltenes Pokémon), wird erst nach viermal so vielen gemeldet, wenn das 10 Minuten gekostet hat.",
+ "What failed": "Was gescheitert ist",
+ "%1 of %2": "%1 von %2",
+ "Of all these runs": "Von all diesen Läufen",
+ "What failed in the run that ended at %1": "Was in dem Lauf gescheitert ist, der um %1 endete",
+ "Nothing failed here. (Runs of an older build did not count their parts.)": "Hier ist nichts gescheitert. (Läufe eines älteren Builds zählten ihre Teile noch nicht.)",
+ "The most time lost first. Pick a run above to see only that one. In a row: the failures since it last worked, over all runs; the Discord panel says after how many you get a message.": "Der größte Zeitverlust zuerst. Wähle oben einen Lauf, um nur diesen zu sehen. Hintereinander: wie oft es gescheitert ist, seit es zuletzt geklappt hat, über alle Läufe; im Discord-Panel steht, nach wie vielen Malen du eine Nachricht bekommst.",
+ "Keeps failing: %1 (%2x)": "Scheitert immer wieder: %1 (%2x)",
+ "Part": "Teil",
+ "Failed": "Gescheitert",
+ "In a row": "Hintereinander",
+ "Time lost": "Zeitverlust",
+ "Why": "Warum"
+}

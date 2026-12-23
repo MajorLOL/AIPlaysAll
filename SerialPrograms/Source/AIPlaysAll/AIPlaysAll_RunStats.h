@@ -11,8 +11,8 @@
  *  shinies of its counters and the resets back to the save.
  *
  *  The panel "Runs" (the button next to "Copy for Claude" on the programs
- *  page) shows the totals of a day, a week or all runs, and the runs
- *  themselves.
+ *  page) shows the totals of a day, a week or all runs, the runs
+ *  themselves, and what failed in them (AIPlaysAll_PartCounts.h).
  *
  */
 
@@ -25,6 +25,7 @@
 #include <vector>
 #include <QJsonObject>
 #include <QString>
+#include "AIPlaysAll_PartCounts.h"
 
 class QWidget;
 
@@ -52,6 +53,7 @@ struct Run{
     int badges_won = 0;
     int badges_had = -1;        //  -1: not a story program
     std::string where;          //  the part of the story it was in
+    std::vector<PartCounts::Part> parts;    //  how its parts went
 };
 
 //  "Encounters: 1,234 - Shinies: 2" -> {Encounters: 1234, Shinies: 2}.
@@ -77,6 +79,17 @@ struct Totals{
 Totals totals(const std::vector<Run>& runs, int64_t since);
 //  "Runs today: 3 · 5 h 12 min · Badges: 2 · Shinies: 1 · Errors: 1 · Resets: 4"
 QString totals_text(const Totals& totals);
+
+//  What failed in the runs that ended at or after "since", the most time lost
+//  first: each part of each program (and installation) added up. Its row of
+//  failures is that of the last run that had the part.
+struct Failing{
+    std::string program;
+    std::string installation;
+    PartCounts::Part part;
+};
+std::vector<Failing> failing_parts(const std::vector<Run>& runs, int64_t since);
+
 //  "5 h 12 min", "12 min", "40 s"
 QString duration_text(int64_t ms);
 

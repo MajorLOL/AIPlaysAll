@@ -65,6 +65,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_OtherWebhooks.h"
+#include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_SteadyFile.h"
 #include "AIPlaysAll_StreamPanel.h"
@@ -306,6 +307,19 @@ MessagesOption::MessagesOption()
         LockMode::UNLOCK_WHILE_RUNNING,
         3, 0, 100
     )
+    , PARTS(
+        "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it "
+        "cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when "
+        "it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
+    , PARTS_LIMIT(
+        "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails "
+        "by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        PartCounts::STANDARD_LIMIT, 0, 1000
+    )
     , UPDATES(
         "<b>A newer build of AIPlaysAll is out:</b><br>Once per build, with what is new in it and how to get it "
         "(the green Update button in the top bar, or About). Only when the program checks for updates. "
@@ -322,6 +336,8 @@ MessagesOption::MessagesOption()
     PA_ADD_OPTION(STUCK);
     PA_ADD_OPTION(STUCK_MINUTES);
     PA_ADD_OPTION(STUCK_RECOVERIES);
+    PA_ADD_OPTION(PARTS);
+    PA_ADD_OPTION(PARTS_LIMIT);
     PA_ADD_OPTION(UPDATES);
 }
 
@@ -975,7 +991,7 @@ public:
         m_share->start();
         share();
         m_watch->setInterval(STREAM_WATCH_MS);
-        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); });
+        connect(m_watch, &QTimer::timeout, this, [this]{ watch_stream(); watch_story(); watch_stuck(); watch_parts(); });
         m_watch->start();
         QTimer::singleShot(2000, this, [this]{ tick(); });
     }
@@ -1406,6 +1422,23 @@ private:
         }
     }
 
+    //  A part of the program that keeps failing, or that works again
+    //  (AIPlaysAll_PartCounts.h, which wrote it in the log already).
+    void watch_parts(){
+        for (const auto& item : ProgramTracker::instance().all_programs()){
+            if (item.second.state == ProgramState::RUNNING){
+                PartCounts::watch_counters(item.second.stats);
+                break;
+            }
+        }
+        for (const PartCounts::Alert& alert : PartCounts::take_alerts()){
+            if (!discord_settings().MESSAGES.PARTS){
+                continue;
+            }
+            part_failing(alert);
+        }
+    }
+
     //  The stream: a message when it goes live and when it ends.
     void watch_stream(){
         const bool live = stream_live();
@@ -1753,6 +1786,10 @@ void program_ended(
     std::string heading = "Program " + std::string(what);
     std::vector<std::pair<std::string, std::string>> fields =
         program_end_fields(title, end, reason, stats, ran_ms, story, installation, summary);
+    //  What failed on the way, the most time lost first.
+    fields.emplace_back("What failed:", scrub_private_text(
+        QString::fromStdString(PartCounts::short_list(PartCounts::run_parts().parts))
+    ).toStdString());
     if (story_stop){
         uint64_t id = 0;
         {
@@ -1909,6 +1946,18 @@ void run_stuck(
         title, alert.kind == StuckKind::MOVING_AGAIN ? COLOR_DONE : COLOR_FAILED,
         stuck_fields(alert, program, this_installation(), story, doing, stats, ran_ms),
         {"Programs", "Stuck"}, alert.kind != StuckKind::MOVING_AGAIN
+    );
+}
+
+void part_failing(const PartCounts::Alert& alert){
+    std::vector<std::pair<std::string, std::string>> fields =
+        PartCounts::alert_fields(alert, this_installation().toStdString());
+    for (auto& field : fields){
+        field.second = scrub_private_text(QString::fromStdString(field.second)).toStdString();
+    }
+    send_message(
+        PartCounts::alert_title(alert), alert.works_again ? COLOR_DONE : COLOR_FAILED,
+        fields, {"Programs", "Stuck"}, !alert.works_again
     );
 }
 
@@ -2363,7 +2412,8 @@ QWidget* channels_page(QWidget* parent){
     ));
     layout->addWidget(label(page, "ppCardText",
         "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when "
-        "it moves again. Programs gets these too."
+        "it moves again; and one part of a program that keeps failing, and when it works again. Programs gets "
+        "these too."
     ));
     layout->addWidget(label(page, "ppCardText",
         "The picture and the clip of a shiny come from the capture card, on this computer. A program with "

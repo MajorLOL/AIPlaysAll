@@ -109,6 +109,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
@@ -9101,6 +9102,34 @@ int check_boxes(Logger& logger){
             story_exp_place("tyranitar") != story_level_place("tyranitar"),
             "the targets as one line for the log, and the places of the rounds for the failures of a run"
         );
+        {
+            //  For "What failed": the visit of 15 December 2026 that looked for a
+            //  NIDORAN M that the PC's boxes had.
+            using AIPlaysAll::PartCounts::Outcome;
+            const std::set<std::string> three{"nidoran-m", "paras", "venonat"};
+            const std::map<std::string, int> had{{"nidoran-m", 0}, {"paras", 0}, {"venonat", 1}};
+            const std::map<std::string, int> has{{"nidoran-m", 0}, {"paras", 1}, {"venonat", 2}};
+            const std::vector<StoryVisitPart> visit =
+                story_visit_parts("Route3", three, {"nidoran-m", "venonat"}, had, has, 73, false, false);
+            check(
+                visit.size() == 3 && visit[0].outcome == Outcome::FAILED &&
+                visit[0].why == "none caught in 73 battles at Route3" && visit[1].outcome == Outcome::WORKED &&
+                visit[2].outcome == Outcome::WORKED &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 9, false, false)[0].outcome == Outcome::NOTHING &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 900, true, false)[0].outcome == Outcome::NOTHING &&
+                story_visit_parts("x", {"paras"}, {"paras"}, had, had, 2, false, true)[0].outcome == Outcome::FAILED &&
+                story_part_catch("nidoran-m") == "Catch NIDORAN-M" &&
+                story_part_place(story_exp_place("tyranitar")) == story_part_place(story_exp_place("dragonite")) &&
+                story_part_place(story_level_place("dragonair")) == story_part_place(story_levels_place()) &&
+                story_part_place(story_friend_place("golbat")) == story_part_place(story_friends_place()) &&
+                story_part_kind(4) == AIPlaysAll::PartCounts::Kind::LUCK &&
+                story_part_kind(14) == AIPlaysAll::PartCounts::Kind::NORMAL &&
+                story_part_kind(0) == AIPlaysAll::PartCounts::Kind::NORMAL &&
+                story_part_place("FishViridian") == "Trip: FishViridian",
+                "how a visit went for each species: caught, one of the two caught, none in 73 battles; too short, a "
+                "shiny hunt; and the parts of the places"
+            );
+        }
         {
             const int64_t lost = 1798000000;
             const std::string text = story_round_lost_text("BULBASAUR", lost);

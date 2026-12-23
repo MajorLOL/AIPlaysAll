@@ -178,7 +178,7 @@ Experimental (since 23 December 2026): tried with a made-up server, not with a p
 | **Programs** | A message when any program ends (done, stopped or an error), with how long it ran and its counters. When AutoStory stops on an error it also gives the step, the last save, the test log and what happens next. |
 | **Story** | A message for each badge that AutoStory wins. |
 | **Updates** | A newer build of AIPlaysAll is out, once per build, with what is new and how to update (**Test update message** tries it). |
-| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. |
+| **Stuck** | A warning while a run seems stuck (nothing moved for 30 minutes, or back to its save 3 times in 30 minutes), with a ping, and a message when it moves again. The same for one part of a program that keeps failing while the rest goes on (5 times in a row, then at 10, 20 and so on), and when it works again. |
 | **Stream** | The stream went live, or ended. |
 | **AIPlays** | Each detour of the Twitch chat, and whether Claude made it in time. |
 | **LiveHost** | Pokémon Automation's hosting programs (raids, Max Lair). |

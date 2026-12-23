@@ -71,6 +71,10 @@ struct StoryLaps{
     uint64_t wild_before_lap = 0;
     uint64_t catches_before_lap = 0;
     size_t left_before_lap = 0;
+    //  How many of each species were caught at the start.
+    std::map<std::string, int> had;
+    //  StoryRuntime::detour_time then.
+    std::chrono::milliseconds detours{0};
 };
 
 
@@ -272,6 +276,9 @@ struct StoryRuntime{
     std::string trip_place;
     size_t trip_last = 0;
     bool trip_fishing = false;
+    //  A round of the Elite Four for experience was lost and given up: what
+    //  is played now is only its way back (for "What failed": not a success).
+    bool round_given_up = false;
     StoryPlaceFailures places;
     //  The PC's boxes as the program read them last in this run
     //  (StepType::BOXES, PokemonFRLG_AutoStoryBoxes.h), and the catches
@@ -441,6 +448,14 @@ struct StoryRuntime{
     std::set<std::string> legendary_left;
     std::string legendary_can_wait;
     bool legendary_left_now = false;
+    //  For "What failed" (PokemonFRLG_AutoStoryParts.h): the legendary Pokemon
+    //  of the last such battle, and since when the time is lost if a step
+    //  fails now (the last save, reset, or visit that was counted).
+    std::string legendary_try;
+    WallClock part_from = current_time();
+    //  The time of the chat's detours in the middle of a step, all together:
+    //  not lost by the part they came in.
+    std::chrono::milliseconds detour_time{0};
     //  A legendary Pokemon was caught: the team is worn out from it, so
     //  wild battles are run from until the next Pokemon Center.
     bool flee_until_heal = false;

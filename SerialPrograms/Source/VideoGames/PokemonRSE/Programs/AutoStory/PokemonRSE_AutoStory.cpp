@@ -41,6 +41,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWalkTracker.h"
@@ -1363,6 +1364,7 @@ AutoStory::AutoStory()
 
 void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
+    AIPlaysAll::PartCounts::tells_its_parts();
     const Starter starter = STARTER;
     const StoryScript& script = story_for(starter);
     env.log(std::string("Emerald AutoStory, story data ") + AutoStoryData::DATA_ID + ".");
@@ -1431,8 +1433,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  A new game has no save until its first one.
     bool has_save = !new_run;
     int checkpoint_level = story.level;
+    WallClock saved_when = WallClock::min();
     while (at.segment <= last_segment){
         const StorySegment& segment = script.segments[at.segment];
+        const WallClock segment_start = current_time();
         if (at.step == 0){
             env.log("Segment " + segment_name(segment), COLOR_PURPLE);
         }
@@ -1485,6 +1489,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 case StepType::SAVE:
                     save_game(story, menu_state(step));
                     checkpoint = at;
+                    saved_when = current_time();
                     has_save = true;
                     checkpoint_level = story.level;
                     saved(checkpoint);
@@ -1504,6 +1509,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     //  training from it (the grind starts at the nurse).
                     grind(story, step, here, state, [&](const Checkpoint&){
                         checkpoint = here;
+                        saved_when = current_time();
                         has_save = true;
                         checkpoint_level = story.level;
                         START_SEGMENT.set_value(here.segment);
@@ -1547,6 +1553,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }catch (OperationFailedException& e){
             stats.errors++;
             env.update_stats();
+            AIPlaysAll::PartCounts::note(
+                segment.title, AIPlaysAll::PartCounts::Outcome::FAILED, e.message(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - std::max(segment_start, saved_when)).count()
+            );
             if (tries_left == 0){
                 throw;
             }
@@ -1586,6 +1596,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         stats.segments++;
         env.update_stats();
+        AIPlaysAll::PartCounts::note(
+            segment.title, AIPlaysAll::PartCounts::Outcome::WORKED, std::string(),
+            std::chrono::duration_cast<std::chrono::milliseconds>(current_time() - segment_start).count()
+        );
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE, "Done: " + segment_name(segment));
         at.segment++;
         at.step = 0;
