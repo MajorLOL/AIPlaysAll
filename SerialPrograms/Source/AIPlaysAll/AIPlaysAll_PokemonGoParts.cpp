@@ -30,7 +30,7 @@ QString without_start(QString line){
     line.remove(picture);
     for (const char* start : {
         "battle: ", "rocket: ", "quests: ", "eggs: ", "bag clean-up: ", "bag: ", "gifts: ", "teams: ", "party: ",
-        "leagues: ", "storage: ", "scan: ", "tags: ", "shinies: ", "fast catch: "
+        "leagues: ", "storage: ", "scan: ", "tags: ", "shinies: "
     }){
         if (line.startsWith(QLatin1String(start))){
             return line.mid(QLatin1String(start).size());
@@ -245,7 +245,6 @@ std::optional<LineWatch::Note> LineWatch::line(const QString& text, double now){
     if (text == u("restarting Pokémon GO")){
         m_starting = now;
         m_tapped.reset();
-        m_fast.reset();
         return std::nullopt;
     }
     if (m_starting.has_value()){
@@ -266,24 +265,6 @@ std::optional<LineWatch::Note> LineWatch::line(const QString& text, double now){
         }
         if (text.startsWith("no encounter after tapping")){
             return done(m_tapped, OPEN, Kind::LUCK, Outcome::FAILED, "its catch screen did not open after the tap");
-        }
-    }
-    if (text.startsWith("fast catch: clear hit")){
-        m_fast = now;
-        return std::nullopt;
-    }
-    if (m_fast.has_value()){
-        if (text.startsWith(u("Pokémon CAUGHT ✔ (fast catch"))){
-            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::WORKED, "");
-        }
-        if (text.startsWith("fast catch: after BACK the screen is")){
-            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::FAILED, without_start(text).section(" - ", 0, 0).toStdString());
-        }
-        if (text.startsWith(u("fast catch: the Pokémon is still on the map after BACK"))){
-            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::FAILED, "it was still on the map after BACK");
-        }
-        if (text.startsWith("fast catch: could not check")){
-            return done(m_fast, FAST_CATCH, Kind::LUCK, Outcome::NOTHING, "");
         }
     }
     return std::nullopt;
@@ -388,12 +369,6 @@ int run_self_check(QString& log){
         watch.line(u("restarting Pokémon GO"), 100);
         n = watch.line(u("Pokémon GO is on the map (40 s after starting; closing the old game took 1.0 s, first screenshot after 4 s)"), 140);
         check(n.has_value() && n->part == QString(START) && n->result.outcome == Outcome::WORKED && n->seconds == 40.0, "the game started");
-        watch.line("fast catch: clear hit - pressing BACK (1.0 s after the release)", 200);
-        n = watch.line("fast catch: after BACK the screen is 'other', not the map - waiting for the result the normal way (read: ...)", 204);
-        check(n.has_value() && n->part == QString(FAST_CATCH) && n->result.why == "after BACK the screen is 'other', not the map", "a fast catch that did not leave the screen");
-        watch.line("fast catch: clear hit - pressing BACK (1.0 s after the release)", 210);
-        n = watch.line(u("Pokémon CAUGHT ✔ (fast catch: gone from the map after BACK) (this run: 1 stops, 2 caught, 0 fled)"), 212);
-        check(n.has_value() && n->result.outcome == Outcome::WORKED, "a fast catch");
     }
     return failed;
 }

@@ -392,7 +392,6 @@ public:
             Throw::REALISTIC
         )
         , CURVEBALL("Always throw a curveball", LockMode::LOCK_WHILE_RUNNING, false)
-        , FAST_CATCH("Fast catch: after a clear hit press Back to skip the catch animation", LockMode::LOCK_WHILE_RUNNING, false)
         , BUDDY("My buddy walks along on the map", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ON("Spin PokéStops", LockMode::LOCK_WHILE_RUNNING, true)
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
@@ -487,7 +486,6 @@ public:
             if (preset.catching){
                 PA_ADD_OPTION(THROW_TARGET);
                 PA_ADD_OPTION(CURVEBALL);
-                PA_ADD_OPTION(FAST_CATCH);
                 PA_ADD_OPTION(BUDDY);
             }
             if (preset.catching && preset.spin){
@@ -618,7 +616,6 @@ public:
             add("rocket_fight", m_preset.rocket || (chosen && (bool)ROCKET_ON));
             add("quests", m_preset.quests || (chosen && (bool)QUESTS_ON));
             add("curveball", catching && (bool)CURVEBALL);
-            add("fast_catch", catching && (bool)FAST_CATCH);
             add("buddy", catching && (bool)BUDDY);
             add("spin_only_when_full", catching && spin && (bool)SPIN_ONLY_WHEN_FULL);
             add("close_when_full", (bool)CLOSE_WHEN_FULL);
@@ -1486,7 +1483,6 @@ private:
     BooleanCheckBoxOption BATTLE_GIVE_UP;
     EnumDropdownOption<Throw> THROW_TARGET;
     BooleanCheckBoxOption CURVEBALL;
-    BooleanCheckBoxOption FAST_CATCH;
     BooleanCheckBoxOption BUDDY;
     BooleanCheckBoxOption SPIN_ON;
     BooleanCheckBoxOption CATCH_ON;

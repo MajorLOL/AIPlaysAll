@@ -249,12 +249,11 @@ POINTS = [
         "when": "The catch screen is open.",
         "does": "Feeds a berry when one is allowed, aims at the ring (*Throw*: Realistic, Nice, Great, "
                 "Excellent) and throws, at most 8 balls, then runs away. After two balls that fell short "
-                "at the same Pokémon it throws further with every ball. With *Fast catch* it presses Back "
-                "after a clear hit to skip the animation and checks on the map whether it was caught.",
+                "at the same Pokémon it throws further with every ball.",
         "log": ["encounter opened", " thrown", "too many misses - running away", "berry fed"],
         "pictures": ["g_vangscherm", "g_berries", "g_richten", "g_ring_N", "g_ring_unreadable_N",
-                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_berry_open", "g_fast_back"],
-        "funcs": ["do_encounter", "throw_ball", "fast_catch_leave"],
+                     "g_ring_none_N", "g_flight_N", "g_catch_result", "g_catch_wait", "g_berry_open"],
+        "funcs": ["do_encounter", "throw_ball"],
         "stop": "Finish the catch by hand (or run away) and press Start.",
     },
     {
@@ -373,7 +372,7 @@ MORE = {
     "gifts": ["g_friend_profile"],
     "rocket": ["g_rocket"],
     "find-pokemon": ["g_look1"],
-    "catch": ["g_berries", "g_ring_1", "g_fast_back"],
+    "catch": ["g_berries", "g_ring_1"],
 }
 # Where the run goes on after the step (the start point when you press Start again is always the map).
 NEXT = {

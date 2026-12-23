@@ -10,8 +10,8 @@
  *    spun (it is not purple) is opened; when there is nothing, the camera is turned a little and the map looked at again, in rounds
  *    of about 400 degrees, with swipes of random length, height and speed.  Fast looking starts the swipe the moment the screenshot
  *    has been taken (fire_rotation()) and looks at that picture meanwhile; when something is found in it the camera is turned back
- *    first (undo_rotation()).  The same step starts the gifts of the hour or the day, keeps an eye on the gold Poké Ball button of
- *    the full storage and checks a fast catch (the game was left with BACK while the ball came down) on the map;
+ *    first (undo_rotation()).  The same step starts the gifts of the hour or the day and keeps an eye on the gold Poké Ball button of
+ *    the full storage;
  *  - do_pokestop(): the screen of a stop: swipe the photo until the ring around it turns purple (looking again and again, no fixed
  *    wait), and close it; a message that the bag is full cleans the bag or pauses the spinning;
  *  - the readers of pixels: ring_spun(), bag_full(), looks_spun() (a stop in the colour of a stop that was spun) and box_full_ball().
@@ -107,15 +107,6 @@ struct Encounter{
     double t_tap = 0.0;
 };
 
-//  A fast catch that waits for its check on the map (gamebot.fast_pending).
-struct FastPending{
-    std::optional<Point> xy;
-    double t = 0.0;
-    double t_throw = 0.0;
-    double t_back = 0.0;
-    int looks = 0;
-};
-
 //  What was tapped on the map last (gamebot.last_tap).
 struct LastTap{
     std::optional<QString> kind;
@@ -154,12 +145,8 @@ struct State{
     std::vector<Cool> cooldown;
     std::vector<Cool> misses;           //  gamebot.misses: where tapping a "Pokémon" opened nothing (`until` = when that was)
     Encounter enc;
-    std::optional<Point> enc_xy;
     std::optional<bool> throw_hit;      //  throw_info['hit']
-    FastPending fast_pending;
     Handoff handoff;
-    int fast_fails = 0;                 //  fast_state: in a row
-    double fast_off_until = 0.0;
     LastTap last_tap;
     double near_until = 0.0;            //  near_state['until']
     Rotation rotation;
@@ -226,11 +213,6 @@ void bag_before_battles(Host& host, State& state);
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img);
 //  What a step does at the screen of a PokéStop.  Returns the seconds to wait.
 double do_pokestop(Host& host, State& state, const cv::Mat& img);
-
-//  A fast catch that waits for its check: is the Pokémon still where it was (nothing: no fast catch waits)?
-std::optional<bool> fast_check(Host& host, State& state, const std::vector<Brain::Detection>& objs);
-//  What do_map does with the first look after a fast catch: the seconds to wait (look once more), or nothing (carry on).
-std::optional<double> fast_verdict(Host& host, State& state, const std::vector<Brain::Detection>& objs);
 
 
 //  The numbers of the map by their names in gamebot.py and spin_stop.py ("S." in front of those), for the check.

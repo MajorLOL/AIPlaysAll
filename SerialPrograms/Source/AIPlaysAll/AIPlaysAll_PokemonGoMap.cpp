@@ -42,11 +42,6 @@ const double ROTATE_REST = 0.5;                     //  s: the camera needs this
 const double SHOT_LAG = 0.25;                       //  s: from asking for a screenshot to the moment it is taken
 const double ROTATE_JITTER[2] = {0.0, 0.4};
 const double IDLE_RANGE[2] = {6.0, 11.0};           //  s: the wait when a round is done
-const double FAST_PENDING_MAX = 90;                 //  s: a fast catch has to be checked within this time
-const int FAST_RADIUS = 200;                        //  px: the Pokémon is the same one when it is this near
-const double FAST_SCORE = 0.3;
-const int FAST_MAX_FAILS = 2;
-const int FAST_REST = 1800;                         //  s: no fast catching after two failures in a row
 const double GIFT_INTERVAL = 3600;                  //  s
 const double MENU_CHECK_INTERVAL = 600;             //  s
 const double STOP_LOAD = 0.5;                       //  s: let the stop screen finish loading
@@ -305,87 +300,7 @@ void reset_encounter(Host& host, State& state){
         host.log(QString("Pokémon fled or gone after %1 ball(s) %2").arg(enc.throws).arg(counted));
     }
     enc = Encounter();
-    state.enc_xy.reset();
     state.throw_hit.reset();
-}
-
-
-//  ---- a fast catch
-
-std::optional<bool> fast_check(Host& host, State& state, const std::vector<Detection>& objs){
-    FastPending& fp = state.fast_pending;
-    if (!fp.xy.has_value()){
-        return std::nullopt;
-    }
-    if (host.wall() - fp.t > FAST_PENDING_MAX){
-        host.log("fast catch: could not check the result in time - not counted");
-        fp.xy.reset();
-        return std::nullopt;
-    }
-    const int x0 = fp.xy->x;
-    const int y0 = fp.xy->y;
-    std::vector<Detection> stops;
-    for (const Detection& o : objs){
-        if (stop_like(o.label)){
-            stops.push_back(o);
-        }
-    }
-    auto on_stop = [&](const Detection& o){         //  a "Pokémon" that is really (part of) a stop or gym
-        for (const Detection& b : stops){
-            if (std::abs(o.cx - b.cx) < b.w / 2.0 && std::abs(o.cy - b.cy) < b.h / 2.0){
-                return true;
-            }
-        }
-        return false;
-    };
-    for (const Detection& o : objs){
-        if (o.label == "pokemon" && o.score >= FAST_SCORE && !on_stop(o) && std::abs(o.cx - x0) < FAST_RADIUS && std::abs(o.cy - y0) < FAST_RADIUS){
-            return true;
-        }
-    }
-    return false;
-}
-
-std::optional<double> fast_verdict(Host& host, State& state, const std::vector<Detection>& objs){
-    const std::optional<bool> there = fast_check(host, state, objs);
-    if (!there.has_value()){
-        return std::nullopt;
-    }
-    FastPending& fp = state.fast_pending;
-    const double now = host.wall();
-    if (!*there){
-        const QString counted = host.count("caught");
-        host.log("Pokémon CAUGHT ✔ (fast catch: gone from the map after BACK) " + counted);
-        host.log(QString("fast catch timeline: release -> BACK %1 s, -> map checked %2 s (%3 s in total)")
-            .arg(fixed(fp.t_back - fp.t_throw, 1), fixed(now - fp.t_back, 1), fixed(now - fp.t_throw, 1)));
-        state.fast_fails = 0;
-        fp.xy.reset();
-        return std::nullopt;
-    }
-    fp.looks++;
-    if (fp.looks < 2){                                  //  the map may need a moment to drop it: look once more
-        host.log("fast catch: the Pokémon is still on the map - looking once more");
-        return 1.5;
-    }
-    const int x0 = fp.xy->x;
-    const int y0 = fp.xy->y;
-    std::vector<Cool> keep;
-    for (const Cool& c : state.cooldown){
-        if (!(std::abs(c.x - x0) < 150 && std::abs(c.y - y0) < 150)){
-            keep.push_back(c);
-        }
-    }
-    state.cooldown.swap(keep);
-    state.fast_fails++;
-    host.log(QString("fast catch: the Pokémon is still on the map after BACK - not caught, trying it again (%1 of %2 in a row)")
-        .arg(state.fast_fails).arg(FAST_MAX_FAILS));
-    if (state.fast_fails >= FAST_MAX_FAILS){
-        state.fast_fails = 0;
-        state.fast_off_until = now + FAST_REST;
-        host.log(QString("fast catch does not seem to work here - catching the normal way for %1 min").arg(FAST_REST / 60));
-    }
-    fp.xy.reset();
-    return std::nullopt;
 }
 
 
@@ -578,10 +493,6 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     const std::vector<Detection>& pokemon = seen.second;
     state.perf.detect += host.wall() - t_det;
     state.perf.looks += 1;
-    const std::optional<double> wait_more = fast_verdict(host, state, objs);      //  a fast catch waiting for its check on the map
-    if (wait_more.has_value()){
-        return *wait_more;
-    }
     std::vector<Detection> rockets;
     for (const Detection& o : objs){
         if (o.label == "rocket_pokestop" && o.score >= 0.4){
@@ -866,11 +777,6 @@ std::vector<std::pair<QString, std::vector<double>>> map_constants(){
     out.push_back({"SHOT_LAG", V{SHOT_LAG}});
     out.push_back({"ROTATE_JITTER", V(ROTATE_JITTER, ROTATE_JITTER + 2)});
     out.push_back({"IDLE_RANGE", V(IDLE_RANGE, IDLE_RANGE + 2)});
-    out.push_back({"FAST_PENDING_MAX", V{FAST_PENDING_MAX}});
-    out.push_back({"FAST_RADIUS", V{(double)FAST_RADIUS}});
-    out.push_back({"FAST_SCORE", V{FAST_SCORE}});
-    out.push_back({"FAST_MAX_FAILS", V{(double)FAST_MAX_FAILS}});
-    out.push_back({"FAST_REST", V{(double)FAST_REST}});
     out.push_back({"GIFT_INTERVAL", V{GIFT_INTERVAL}});
     out.push_back({"MENU_CHECK_INTERVAL", V{MENU_CHECK_INTERVAL}});
     out.push_back({"STOP_LOAD", V{STOP_LOAD}});

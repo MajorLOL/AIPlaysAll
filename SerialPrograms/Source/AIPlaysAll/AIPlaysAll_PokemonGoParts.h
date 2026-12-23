@@ -43,7 +43,6 @@ inline constexpr const char* START = "Start Pokemon GO";
 inline constexpr const char* SPIN = "Spin a PokeStop";
 inline constexpr const char* CATCH = "Catch a Pokemon";
 inline constexpr const char* OPEN = "Open a Pokemon on the map";
-inline constexpr const char* FAST_CATCH = "Fast catch";
 
 //  How a go at a part went; none: it was not a go (nothing was tried, or the person stopped it).
 struct Result{
@@ -71,7 +70,7 @@ std::string last_reason(const QStringList& lines, const QString& start = QString
 bool round_goes_on(const QString& line);
 
 
-//  The parts that only the lines of the log tell: starting the game, opening a Pokémon on the map, the fast catch.
+//  The parts that only the lines of the log tell: starting the game, opening a Pokémon on the map.
 class LineWatch{
 public:
     struct Note{
@@ -86,7 +85,6 @@ public:
 private:
     std::optional<double> m_starting;
     std::optional<double> m_tapped;
-    std::optional<double> m_fast;
 };
 
 
