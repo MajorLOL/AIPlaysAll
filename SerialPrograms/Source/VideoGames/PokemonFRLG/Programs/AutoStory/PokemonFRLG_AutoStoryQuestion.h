@@ -1,0 +1,110 @@
+/*  Pokemon FRLG AutoStory Question
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ *  A YES/NO question in a battle: Pokemon Automation's
+ *  BattleLearnDialogDetector, and the one question it does not see.
+ *
+ *  That detector wants a strip at the top of the text box without anything
+ *  in it. In the game's font the "?" is two rows higher than the letters,
+ *  and those two rows are in that strip. Every question has its "?" on the
+ *  second line but one: "Use next POKeMON?", asked in a wild battle when
+ *  the Pokemon that is out has fainted. (The logs of 16 to 23 December
+ *  2026: 243 questions read, and never this one.) The battle loop waited
+ *  some ten seconds each time and then pressed what it presses at a text
+ *  box it does not know: A in a battle that is fought ("YES"), but B while
+ *  a Pokemon is being caught. That is "NO", which runs from the battle:
+ *  HO-OH got away like that on 22 December, and LUGIA four times on the
+ *  20th.
+ *
+ *  So the white YES/NO box is looked for with the edge of the text box
+ *  above that strip as well (BattleDialogDetector). A white floor and a
+ *  text box look the same to those two: the letters of the box tell them
+ *  apart.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonFRLG_AutoStoryQuestion_H
+#define PokemonAutomation_PokemonFRLG_AutoStoryQuestion_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <chrono>
+#include "Common/Cpp/Color.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
+#include "CommonTools/Images/SolidColorTest.h"
+#include "CommonTools/VisualDetector.h"
+#include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+
+class StoryQuestionDetector : public StaticScreenDetector{
+public:
+    StoryQuestionDetector(Color color)
+        : m_question(color)
+        , m_text_box(color)
+        //  The white of the YES/NO box, as BattleLearnDialogDetector has it.
+        , m_box_top(0.805, 0.445, 0.149, 0.006)
+        , m_box_right(0.962, 0.445, 0.006, 0.200)
+        //  The first two letters of "Yes" and "No": x 200 to 212 and y 76
+        //  to 103 of the game's 240 x 160.
+        , m_letters(0.833, 0.475, 0.050, 0.169)
+    {}
+
+    virtual void make_overlays(VideoOverlaySet& items) const override{
+        m_question.make_overlays(items);
+        items.add(COLOR_RED, GameSettings::instance().GAME_BOX.inner_to_outer(m_letters));
+    }
+    virtual bool detect(const ImageViewRGB32& screen) override{
+        if (m_question.detect(screen)){
+            return true;
+        }
+        const ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
+        return
+            is_white(extract_box_reference(game, m_box_top)) &&
+            is_white(extract_box_reference(game, m_box_right)) &&
+            m_text_box.detect(screen) &&
+            has_letters(extract_box_reference(game, m_letters));
+    }
+
+private:
+    //  The letters are (72, 72, 72), their shadow (208, 208, 200) on white:
+    //  some 18 of 100 pixels are dark (13 in a soft picture).
+    static bool has_letters(const ImageViewRGB32& box){
+        const size_t pixels = box.width() * box.height();
+        size_t dark = 0;
+        for (size_t y = 0; y < box.height(); y++){
+            for (size_t x = 0; x < box.width(); x++){
+                const uint32_t p = box.pixel(x, y);
+                dark += ((p >> 16) & 0xff) + ((p >> 8) & 0xff) + (p & 0xff) < 390 ? 1 : 0;
+            }
+        }
+        return dark * 100 > pixels * 5 && dark * 100 < pixels * 45;
+    }
+
+private:
+    BattleLearnDialogDetector m_question;
+    BattleDialogDetector m_text_box;
+    ImageFloatBox m_box_top;
+    ImageFloatBox m_box_right;
+    ImageFloatBox m_letters;
+};
+
+class StoryQuestionWatcher : public DetectorToFinder<StoryQuestionDetector>{
+public:
+    StoryQuestionWatcher(Color color)
+        : DetectorToFinder("StoryQuestionWatcher", std::chrono::milliseconds(250), color)
+    {}
+};
+
+
+}
+}
+}
+#endif

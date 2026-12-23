@@ -109,6 +109,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryNameMark.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
@@ -4753,6 +4754,108 @@ int check_money_trip(Logger& logger){
 }
 
 
+//  The YES/NO questions of a battle for the FRLG AutoStory, on drawn
+//  pictures: the one with its "?" on the first line of the text box too
+//  ("Use next POKeMON?": not seen, it was answered with NO, which runs from
+//  a legendary Pokemon).
+int check_battle_question(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const char* what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log(std::string("AutoStory test: failed: ") + what, COLOR_RED);
+        }
+    };
+
+    const uint32_t WHITE = 0xfff8f8f8;
+    const uint32_t LETTER = 0xff484848;
+    const uint32_t GRASS = 0xff90d080;
+    enum class Right{
+        NOTHING,    //  the ground
+        YES_NO,     //  the box of a question
+        HP_BOX,     //  the player's Pokemon: cream with a dark edge
+    };
+    //  A capture of the game's 240 x 160 pixels, in blocks: the ground, the
+    //  text box with a line of letters and the "?" on its first or second
+    //  line, and what is above it at the right.
+    auto look = [&](uint32_t ground, int question_mark, Right right){
+        const size_t WIDTH = 1920;
+        const size_t HEIGHT = 1080;
+        const ImageFloatBox game = GameSettings::instance().GAME_BOX;
+        ImageRGB32 image(WIDTH, HEIGHT);
+        image.fill(0xff000000);
+        auto block = [&](int x, int y, int width, int height, uint32_t color){
+            const size_t x0 = (size_t)((game.x + game.width * x / 240) * (double)WIDTH + 0.5);
+            const size_t x1 = (size_t)((game.x + game.width * (x + width) / 240) * (double)WIDTH + 0.5);
+            const size_t y0 = (size_t)((game.y + game.height * y / 160) * (double)HEIGHT + 0.5);
+            const size_t y1 = (size_t)((game.y + game.height * (y + height) / 160) * (double)HEIGHT + 0.5);
+            for (size_t py = y0; py < y1 && py < HEIGHT; py++){
+                for (size_t px = x0; px < x1 && px < WIDTH; px++){
+                    image.pixel(px, py) = color;
+                }
+            }
+        };
+        block(0, 0, 240, 112, ground);
+        block(0, 112, 240, 48, 0xff484858);
+        block(8, 119, 224, 34, 0xff285068);
+        for (int line = 0; line < 2; line++){
+            const int top = 122 + 16 * line;
+            for (int n = 0; n < 16; n++){
+                block(10 + 6 * n, top + 3, 1, 9, WHITE);
+                block(10 + 6 * n, top + 7, 4, 1, WHITE);
+            }
+            if (line == question_mark){
+                //  Two rows higher than the letters.
+                block(106, top + 1, 4, 1, WHITE);
+                block(109, top + 1, 1, 6, WHITE);
+                block(107, top + 7, 2, 2, WHITE);
+                block(107, top + 10, 2, 2, WHITE);
+            }
+            if (question_mark == 0){
+                break;      //  One line.
+            }
+        }
+        if (right == Right::YES_NO){
+            block(185, 65, 54, 46, 0xff787390);
+            block(188, 68, 48, 40, WHITE);
+            for (int line = 0; line < 2; line++){
+                for (int n = 0; n < 3 - line; n++){
+                    block(200 + 6 * n, 76 + 16 * line, 1, 10, LETTER);
+                    block(204 + 6 * n, 76 + 16 * line, 1, 10, LETTER);
+                    block(200 + 6 * n, 80 + 16 * line, 5, 1, LETTER);
+                }
+            }
+        }
+        if (right == Right::HP_BOX){
+            block(126, 74, 108, 36, LETTER);
+            block(128, 76, 104, 32, 0xfff8f8d8);
+            for (int n = 0; n < 14; n++){
+                block(142 + 6 * n, 79, 1, 9, LETTER);
+                block(145 + 6 * n, 79, 1, 9, LETTER);
+            }
+            block(160, 92, 66, 5, LETTER);
+        }
+        return image;
+    };
+    StoryQuestionDetector question(COLOR_RED);
+    check(question.detect(look(GRASS, 0, Right::YES_NO)), "\"Use next POKeMON?\", its \"?\" on the first line");
+    check(question.detect(look(WHITE, 0, Right::YES_NO)), "\"Use next POKeMON?\" on a white floor");
+    check(question.detect(look(GRASS, 1, Right::YES_NO)), "a question of two lines");
+    check(!question.detect(look(GRASS, 0, Right::NOTHING)), "a text with a \"?\", and no YES/NO box");
+    check(!question.detect(look(WHITE, 0, Right::NOTHING)), "a text with a \"?\" on a white floor, and no YES/NO box");
+    check(!question.detect(look(WHITE, 0, Right::HP_BOX)), "the HP box of the player's Pokemon on a white floor");
+    logger.log(
+        "AutoStory test: the YES/NO questions of a battle, on drawn pictures: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory at the pier of Vermilion City: the sailor's talk as
 //  the game's script has it, pressed through without any of it read (his
 //  text is blue, which the text reading does not see).
@@ -9244,6 +9347,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += run_card_reader_checks(logger);
         failed += check_collection_lists(out, logger);
         failed += check_money_trip(logger);
+        failed += check_battle_question(logger);
         failed += check_ferry_talk(logger);
         failed += check_bump(logger);
         failed += check_slow_steps(logger);
