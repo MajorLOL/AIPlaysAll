@@ -28,6 +28,7 @@
 #ifndef PokemonAutomation_PokemonFRLG_AutoStoryPlaceList_H
 #define PokemonAutomation_PokemonFRLG_AutoStoryPlaceList_H
 
+#include <stdint.h>
 #include <algorithm>
 #include <cstdlib>
 #include <map>
@@ -213,6 +214,29 @@ inline std::string story_exp_place(const std::string& slug){
         name += ch >= 'a' && ch <= 'z' ? (char)(ch - 'a' + 'A') : ch;
     }
     return name;
+}
+
+//  A lost round keeps the rounds out of the runs of the next three days,
+//  too: it is the same team. (December 2026: each run that came to them tried
+//  and lost again, 47 minutes on the 23rd; no round was won in the logs.) The
+//  program's file has the starter and when a round was lost last, in seconds
+//  since 1970: "BULBASAUR 1798000000".
+const int STORY_ROUND_LOST_HOURS = 72;
+inline std::string story_round_lost_text(const std::string& starter, int64_t now){
+    return starter + " " + std::to_string(now) + "\n";
+}
+//  How many hours more the rounds are left out; 0: not (no such file, one of
+//  another playthrough, long enough ago, or the clock was set back).
+inline int story_round_lost_hours_left(const std::string& text, const std::string& starter, int64_t now){
+    const std::string prefix = starter + " ";
+    if (text.rfind(prefix, 0) != 0){
+        return 0;
+    }
+    const int64_t lost = std::atoll(text.c_str() + prefix.size());
+    if (lost <= 0 || now < lost || now - lost >= (int64_t)STORY_ROUND_LOST_HOURS * 3600){
+        return 0;
+    }
+    return STORY_ROUND_LOST_HOURS - (int)((now - lost) / 3600);
 }
 
 //  The segment that fetches one evolution stone where the game has it

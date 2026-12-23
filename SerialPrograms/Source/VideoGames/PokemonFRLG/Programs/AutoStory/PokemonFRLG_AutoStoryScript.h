@@ -487,6 +487,31 @@ inline bool story_once_segment(const StoryScript& script, const StorySegment& se
         script.step(segment, segment.step_count - 1).type == StepType::SAVE;
 }
 
+//  The last block of segments that train a Pokemon of the PC at Victory Road to the
+//  level it evolves at (C20_75_LEVEL_20 to C20_84_LEVEL_29; the ones before it
+//  stand in front of the Day Care, and the rounds of the Elite Four and the walks
+//  for friendship, whose check has another p1, are not of it). False without one.
+inline bool story_last_level_block(const StoryScript& script, size_t& first, size_t& last){
+    auto trains = [&](size_t s){
+        const StorySegment& segment = script.segments[s];
+        return story_once_segment(script, segment) &&
+            script.step(segment, 0).type == StepType::SKIP_IF_NO_LEVELS && script.step(segment, 0).p1 == 0;
+    };
+    size_t end = script.segment_count;
+    while (end > 0 && !trains(end - 1)){
+        end--;
+    }
+    if (end == 0){
+        return false;
+    }
+    last = end - 1;
+    first = last;
+    while (first > 0 && trains(first - 1)){
+        first--;
+    }
+    return true;
+}
+
 //  The segments for what is there once that lie right before segment "at"
 //  (the story's segment count: before its end), one after the other with no
 //  other kind of segment between them. Each starts with FLY and ends with a

@@ -8449,6 +8449,50 @@ int check_boxes(Logger& logger){
             story_exp_place("tyranitar") != story_level_place("tyranitar"),
             "the targets as one line for the log, and the places of the rounds for the failures of a run"
         );
+        {
+            const int64_t lost = 1798000000;
+            const std::string text = story_round_lost_text("BULBASAUR", lost);
+            const auto left = [&](int64_t now){
+                return story_round_lost_hours_left(text, "BULBASAUR", now);
+            };
+            check(
+                text == "BULBASAUR 1798000000\n" && left(lost) == 72 && left(lost + 3599) == 72 && left(lost + 3600) == 71 &&
+                left(lost + 72 * 3600 - 1) == 1 && left(lost + 72 * 3600) == 0 && left(lost + 1000 * 3600) == 0,
+                "a lost round of the Elite Four keeps the rounds out for three days"
+            );
+            check(
+                left(lost - 1) == 0 && story_round_lost_hours_left(text, "SQUIRTLE", lost) == 0 &&
+                story_round_lost_hours_left("\n", "BULBASAUR", lost) == 0 && story_round_lost_hours_left("", "BULBASAUR", lost) == 0 &&
+                story_round_lost_hours_left("BULBASAUR x", "BULBASAUR", lost) == 0,
+                "not when the clock was set back, for another playthrough, or without a round in the file"
+            );
+        }
+        //  (23 December 2026) A round was lost: what was left to the rounds is trained at Victory Road
+        //  at the end of the run, in the last block of the segments by level.
+        {
+            const std::vector<Boxes::EvolveLine> plan = Boxes::evolve_plan(table, more);
+            auto has_tyranitar = [](const std::vector<Boxes::LevelTarget>& targets){
+                return std::any_of(targets.begin(), targets.end(), [](const Boxes::LevelTarget& target){
+                    return target.slug == "tyranitar";
+                });
+            };
+            bool blocks = true;
+            for (const StoryScript* story : {
+                &AutoStoryData::story_CHARMANDER(), &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE()
+            }){
+                size_t first = 0;
+                size_t last = 0;
+                blocks &= story_last_level_block(*story, first, last) && last == first + 9 &&
+                    std::string(story->segments[first].id) == "C20_75_LEVEL_20" &&
+                    std::string(story->segments[last].id) == "C20_84_LEVEL_29" &&
+                    std::string(story->segments[last + 1].id).rfind("C20_EXP_", 0) == 0;
+            }
+            check(
+                blocks && !has_tyranitar(Boxes::level_targets_light(plan)) && has_tyranitar(Boxes::level_targets(plan)),
+                "the trainings at the end of a run that lost a round of the Elite Four: C20_75_LEVEL_20 to "
+                "C20_84_LEVEL_29 in the three stories, with the ones that were left to the rounds"
+            );
+        }
 
         int rounds = 0;
         bool shape = true;

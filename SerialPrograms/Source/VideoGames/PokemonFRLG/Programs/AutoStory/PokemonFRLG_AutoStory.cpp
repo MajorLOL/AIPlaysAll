@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <bit>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <exception>
@@ -2184,7 +2185,10 @@ void AutoStory::run_segment(
                     (by_exp ? " with " + std::to_string(AutoStoryBoxes::EXP_ROUND_MIN) + " experience points to go or more" :
                         std::string()) +
                     (heavy.empty() ? std::string() :
-                        " (left to the rounds of the Elite Four: " + AutoStoryBoxes::exp_targets_text(heavy) + ")") +
+                        (rt.places.place_out(story_exp_rounds_place())
+                            ? " (for the end of this run, as a round of the Elite Four was lost: "
+                            : " (left to the rounds of the Elite Four: ") +
+                        AutoStoryBoxes::exp_targets_text(heavy) + ")") +
                     ": the next " + std::to_string(skip) + " steps are skipped.",
                     COLOR_BLUE
                 );
@@ -3085,6 +3089,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  goes by them, and a start in the middle of the trip (after an error,
     //  say) would not know of the battles before it.
     const std::string trip_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-Trip.txt";
+    //  When a round of the Elite Four for experience was lost last
+    //  (story_round_lost_hours_left()).
+    const std::string round_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-EliteFour.txt";
+    const auto seconds_now = []{
+        return (int64_t)std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()
+        ).count();
+    };
     if (!new_game){
         std::string text;
         const std::string prefix = std::string(starter_name(starter)) + " ";
@@ -3216,6 +3228,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 "The money trip: how many battles it had won at the last save is not known (" + trip_file +
                 "). Only the battles from here on count for what it buys.",
                 COLOR_ORANGE
+            );
+        }
+    }
+    //  The rounds of the Elite Four for experience, when one was lost not long
+    //  ago. (A start at one of them plays it.)
+    if (!new_game && !exp_segment(script.segments[first].id)){
+        std::string text;
+        const int hours = read_text_file(round_file, text)
+            ? story_round_lost_hours_left(text, starter_name(starter), seconds_now())
+            : 0;
+        if (hours > 0){
+            rt.places.leave_out(story_exp_rounds_place());
+            env.log(
+                "A round of the Elite Four for experience was lost in a run before this one: they are left out for " +
+                std::to_string(hours) + " hours more, as the same team would lose again. (To try one now: start at its "
+                "segment, or delete " + round_file + ".)",
+                COLOR_BLUE
             );
         }
     }
@@ -3489,6 +3518,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             string_to_file(caught_file, "\n");
             string_to_file(left_file, "\n");
             string_to_file(trip_file, "\n");
+            string_to_file(round_file, "\n");
             string_to_file(collection_file, story_collection_to_text(starter_name(starter), {}));
         }catch (...){
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
@@ -3823,6 +3853,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     size_t collect_first = (size_t)-1;
     size_t collect_last = (size_t)-1;
     std::set<std::string> collect_species;
+    //  The trainings at the end of a run that lost a round of the Elite Four
+    //  for experience (StoryRuntime::heavy_training).
+    size_t heavy_first = (size_t)-1;
+    size_t heavy_last = (size_t)-1;
+    const bool heavy_block = story_last_level_block(script, heavy_first, heavy_last);
     //  The money trip of chapter 20 (the VS SEEKER, prize money, POKe
     //  BALLs): once in the order of the story, before the first town; and
     //  again from the end of a town's segment when a Safari Game was
@@ -4169,6 +4204,38 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         COLOR_BLUE
                     );
                 }
+                //  The run would end here. A round of the Elite Four for
+                //  experience was lost in it, so the ones with the most
+                //  experience to go were trained by nobody: the segments by
+                //  level leave them to the rounds, and those are left out. (The
+                //  run of 23 December 2026 ended with DRAGONAIR, RHYHORN,
+                //  SLUGMA, GRIMER and LARVITAR in the boxes and hours of the
+                //  night to go.) Victory Road is slow for them, some 20000
+                //  points an hour, but nothing else is left to do.
+                if (current_segment == collect_last + 1 && heavy_block && heavy_last < collect_last &&
+                    !rt.heavy_training && rt.boxes_known && rt.places.place_out(story_exp_rounds_place())
+                ){
+                    const std::vector<AutoStoryBoxes::LevelTarget> heavy = story_exp_targets(rt);
+                    if (!heavy.empty()){
+                        rt.heavy_training = true;
+                        env.log(
+                            "The route is through, and the rounds of the Elite Four for experience are left out (one was "
+                            "lost). What was left to them is trained at Victory Road now, hours for each: " +
+                            AutoStoryBoxes::exp_targets_text(heavy) + ". On from " +
+                            script.segments[heavy_first].id + ". The program can be stopped at any time: the game is "
+                            "saved at every nurse.",
+                            COLOR_BLUE
+                        );
+                        current_segment = heavy_first;
+                        //  (Each of these segments starts with FLY: from any save outdoors.)
+                        resume_segment = current_segment;
+                        resume_step = 0;
+                    }
+                }
+            }
+            if (rt.heavy_training && current_segment == heavy_last + 1){
+                env.log("The trainings at the end of the run are through.", COLOR_BLUE);
+                current_segment = collect_last + 1;
             }
             if (STOP_AFTER_CURRENT.should_stop()){
                 break;
@@ -4529,6 +4596,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                             );
                         }
                         if (saved){
+                            try{
+                                string_to_file(round_file, story_round_lost_text(starter_name(starter), seconds_now()));
+                            }catch (...){
+                                env.log("Could not write " + round_file + ".", COLOR_ORANGE);
+                            }
                             current_step = give_up;
                             resume_segment = current_segment;
                             resume_step = give_up;
