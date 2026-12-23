@@ -965,7 +965,7 @@ std::string setup_text(const GameProfile& profile){
             ? std::string(
                 "Remote Play of the console on this computer (") +
               (console == "psremote" ? "chiaki-ng for a PlayStation 4 or 5" : "a browser on xbox.com/remoteplay for an Xbox One or Series") +
-              "), its window as the video (OBS Studio's virtual camera), and the wired board (the ESP32-S3) "
+              "), its window as the video (A window on this computer, under Video Input), and the wired board (the ESP32-S3) "
               "with NS1: Wired Controller as the type, " +
               (console == "psremote"
                   ? "with both its cables in this computer: chiaki-ng takes it as a USB gamepad"

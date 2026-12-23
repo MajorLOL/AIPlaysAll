@@ -1232,6 +1232,49 @@ jobs:
           }
           Write-Host "The host test passed."
 
+      #  A window on this computer as the video input (see
+      #  Source/AIPlaysAll/AIPlaysAll_WindowVideo.h): the program looks at a
+      #  real window of a second process of its own, as Windows gives it, and
+      #  checks its colors at the edges (no title bar, no borders). Reports and
+      #  does not stop the build until it has been seen to pass here; exit code
+      #  2: this Windows does not let a program see a window. The pictures go
+      #  with the build.
+      - name: Window test
+        id: window_test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = (Resolve-Path "Arduino-Source/SerialPrograms/bin/RelWithDebInfo").Path
+          New-Item -ItemType Directory -Force -Path "window-screenshots" | Out-Null
+          $shots = (Resolve-Path "window-screenshots").Path
+          $process = Start-Process -FilePath "$dir/AIPlaysAll.exe" -WorkingDirectory $dir -ArgumentList "--window-test", "`"$shots`"" -PassThru
+          $handle = $process.Handle
+          if ($process.WaitForExit(240000)) {
+            $code = $process.ExitCode
+          } else {
+            $process.Kill()
+            $code = -1
+          }
+          Write-Host "The window test: exit code $code."
+          if (Test-Path "$shots/window-test.txt") {
+            Get-Content "$shots/window-test.txt" | ForEach-Object { Write-Host $_ }
+          } else {
+            Write-Host "The test wrote no report."
+          }
+          $log = Join-Path $dir "AIPlaysAll.log"
+          if (Test-Path $log) {
+            Select-String -Path $log -Pattern "Window video" | Select-Object -Last 40 | ForEach-Object { Write-Host $_.Line }
+          }
+          Get-Process AIPlaysAll -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "Still running: $($_.Id)"; $_.Kill() }
+          if ($code -eq 2) {
+            Write-Host "::notice::The window test: this Windows does not let a program see the window of another one."
+            exit 0
+          }
+          if ($code -ne 0) {
+            throw "The window test failed (exit code $code): see the lines above."
+          }
+          Write-Host "The window test passed."
+
       #  The self-test of the setup (AIPlaysAll_Checkup.h), as Claude Code runs it
       #  on a user's computer: no window, a report in JSON and as text, exit code
       #  0 when nothing FAILED. Here there is no capture card, board, key or phone,
@@ -1541,6 +1584,7 @@ jobs:
           INSTALLATIONS: ${{ steps.installations_test.outcome }}
           EMBEDDING: ${{ steps.embedding_test.outcome }}
           HOST: ${{ steps.host_test.outcome }}
+          WINDOW: ${{ steps.window_test.outcome }}
           SELFTEST: ${{ steps.self_test.outcome }}
           CRASH: ${{ steps.crash_test.outcome }}
           PACKAGES: ${{ steps.packages_test.outcome }}
@@ -1550,7 +1594,7 @@ jobs:
           MODELS: ${{ steps.models.outcome }}
           POKEMON: ${{ steps.pokemon_tests.outcome }}
         run: |
-          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Signature test=$SIGNATURE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
+          for pair in "Intro test=$INTRO" "Tutorial film test=$TUTORIAL" "Language test=$LANGUAGE" "Setup test=$SETUP" "Installations test=$INSTALLATIONS" "Update test=$UPDATE" "Signature test=$SIGNATURE" "Embedding test=$EMBEDDING" "Host test=$HOST" "Window test=$WINDOW" "Self test=$SELFTEST" "Crash test=$CRASH" "Packages test=$PACKAGES" "Mobile test=$MOBILE" "Models of the Pokemon GO bot=$MODELS" "Pokemon Automation's tests=$POKEMON"; do
             if [ "${pair#*=}" = "failure" ]; then
               echo "::warning::${pair%%=*} failed: see its step."
             fi
@@ -1573,6 +1617,8 @@ jobs:
             embed-screenshots/*.png
             host-screenshots/*.jpg
             host-screenshots/*.txt
+            window-screenshots/*.png
+            window-screenshots/*.txt
 
       - name: Upload what a failed interface test left behind
         if: failure()

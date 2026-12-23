@@ -9,6 +9,7 @@
 #include "Sources/VideoSource_Camera.h"
 #include "Sources/VideoSource_Null.h"
 #include "Sources/VideoSource_MgbaLink.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 
 namespace PokemonAutomation{
 
@@ -25,6 +26,9 @@ std::shared_ptr<const VideoSourceDescriptor> VideoSourceDescriptor::from_json(Vi
         return VideoSourceDescriptor_MgbaLink::from_json(json);
     case VideoSourceType::MgbaBuiltIn:
         return VideoSourceDescriptor_MgbaBuiltIn::from_json(json);
+    //  AIPlaysAll: a window on this computer.
+    case VideoSourceType::Window:
+        return AIPlaysAll::VideoSourceDescriptor_Window::from_json(json);
     default:
         return std::make_shared<const VideoSourceDescriptor_Null>();
     }

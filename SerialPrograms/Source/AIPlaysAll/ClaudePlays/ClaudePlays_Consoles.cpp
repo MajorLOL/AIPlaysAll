@@ -50,7 +50,7 @@ std::vector<ConsoleTraits> make_traits(){
     add("psdirect", direct, {}, "Through a Brook Wingman adapter, a few milliseconds more: the usual timing.");
     add("xboxdirect", direct, {}, "Through a Brook Wingman adapter, a few milliseconds more: the usual timing.");
     //  A Steam Deck or a PC: the board is a USB pad of it, and Steam reads
-    //  it at once. (A game on this same computer comes in through OBS, a
+    //  it at once. (A game on this same computer comes in from its window, a
     //  frame or two late; that is small next to Claude's own pace.)
     add("steam", direct, {}, "A USB pad of the Steam Deck or the PC: the usual timing.");
     //  The PlayStation Vita: vita-agent-bridge holds the buttons on the Vita
@@ -103,7 +103,7 @@ std::vector<ConsoleTraits> make_traits(){
     }
     {
         //  The press goes over the network to the console and the picture
-        //  comes back as a stream through OBS: both are late, and a press
+        //  comes back as a stream in a window: both are late, and a press
         //  that is too short can fall between two of the client's packets.
         InputTiming timing;
         timing.press_ms = 180;

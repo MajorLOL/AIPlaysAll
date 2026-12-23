@@ -749,6 +749,13 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
 
+## A window on this computer as the video input (23 December 2026)
+
+- M `.github/workflows/aiplaysall-windows.yml` (the step "Window test")
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.cpp`, `VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--window-test`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+
 ## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
 
 - M `SerialPrograms/Source/Controllers/Controller.cpp`
