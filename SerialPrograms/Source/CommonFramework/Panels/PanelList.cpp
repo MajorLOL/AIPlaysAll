@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "PanelList.h"
@@ -17,6 +18,10 @@ namespace PokemonAutomation{
 
 
 
+//  AIPlaysAll: the longest side of a game's logo, in pixels.
+static constexpr size_t MAX_ICON_SIZE = 320;
+
+
 PanelListDescriptor::PanelListDescriptor(
     std::string name,
     const std::string& icon_path,
@@ -28,6 +33,17 @@ PanelListDescriptor::PanelListDescriptor(
     if (!icon_path.empty()){
         try{
             m_icon = ImageRGB32(icon_path);
+            //  AIPlaysAll: no larger than it is shown. Most logos are 256 pixels
+            //  wide, a few were 500 to 837: with a copy for the list, the box and
+            //  the page of games they took 20 MB of every window.
+            //  (By halves first: scale_to() looks at no more than four pixels
+            //  for each new one.)
+            size_t longest = std::max(m_icon.width(), m_icon.height());
+            while (longest > MAX_ICON_SIZE){
+                const size_t wanted = std::max(MAX_ICON_SIZE, longest / 2);
+                m_icon = m_icon.scale_to(m_icon.width() * wanted / longest, m_icon.height() * wanted / longest);
+                longest = wanted;
+            }
         }catch (FileException& e){
             e.log(global_logger_tagged());
         }

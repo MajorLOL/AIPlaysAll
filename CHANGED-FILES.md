@@ -808,6 +808,11 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemoryTest.cpp`
 
+## Smaller logos in memory (23 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Panels/PanelList.cpp` (a logo is kept at 320 pixels at most)
+- M `SerialPrograms/Source/PanelLists.cpp` (the box of the games keeps small ones)
+
 ## Pokémon Automation's MCP server in the settings (21 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)

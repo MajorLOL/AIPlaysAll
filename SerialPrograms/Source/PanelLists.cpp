@@ -555,8 +555,12 @@ void ProgramSelect::add(std::unique_ptr<PanelListDescriptor> list){
     //  Without the series' name in front: the box is narrow.
     const QString short_name = AIPlaysAll::short_game_name(QString::fromStdString(list->name()));
     if (icon){
+        //  AIPlaysAll: twice the size at which the box shows it (a sharp screen),
+        //  not the whole logo once more: 4 MB for all games.
         m_dropdown->addItem(
-            QIcon(QPixmap::fromImage(to_QImage_ref(icon))),
+            QIcon(QPixmap::fromImage(to_QImage_ref(icon).scaled(
+                2 * m_dropdown->iconSize(), Qt::KeepAspectRatio, Qt::SmoothTransformation
+            ))),
             short_name
         );
     }else{
