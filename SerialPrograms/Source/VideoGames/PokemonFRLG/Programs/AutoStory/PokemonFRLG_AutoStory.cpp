@@ -65,6 +65,7 @@
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryNewGame.h"
+#include "PokemonFRLG_AutoStoryPlace.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
@@ -1395,6 +1396,27 @@ void AutoStory::run_segment(
             rt.talk_alt_back = DPAD_NONE;
             env.log("One step back to where the route goes on: " + label);
             story_checked_step(rt, back, false, false, StoryBattleKind::WILD, label + " (back)");
+        }
+
+        //  The run goes on from a save in the rooms of the League. In front
+        //  of the nurse: a battle was lost before that save, and the program
+        //  that made it did not notice (build 0.3.19.5 read the text of a loss
+        //  wrong; the save of 23 December 2026 was to be in AGATHA's room, and
+        //  the walk to LANCE failed from it every time). The loss stands.
+        if (i == begin && story_in_league_rooms(script, segment, i)){
+            AutoStoryScroll::Screen picture;
+            if (story_take_picture(rt, picture) &&
+                AutoStoryPlace::nurse_after_loss(picture) == AutoStoryPlace::Nurse::INDIGO_PLATEAU
+            ){
+                rt.whited_out = true;
+                rt.loss_in_save = true;
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "The save is not in the rooms of the League: the player stands in front of the nurse of the "
+                    "Indigo Plateau. A battle was lost there before the save was made.",
+                    rt.console
+                );
+            }
         }
 
         //  A scene that turned into a battle: run the battle, then finish the scene.
@@ -4617,6 +4639,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     );
                 }
             }
+            const bool loss_in_save = rt.loss_in_save;
+            rt.loss_in_save = false;
             const std::string id = segment.id;
             const bool league = id.rfind("C10_03", 0) == 0 || id.rfind("C10_04", 0) == 0;
             if (rt.whited_out && league && league_training != (size_t)-1 && league_losses < 6){
@@ -4635,8 +4659,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 const uint16_t extra = (uint16_t)std::min(30, (int)(uint16_t)EXTRA_LEVELS + 3);
                 EXTRA_LEVELS.set(extra);
                 env.log(
-                    "Lost in " + segment_name(segment) + ". Not reloading: the save before this room has "
-                    "the PP of the rooms before used up. The team is healed at the Indigo Plateau and the "
+                    "Lost in " + segment_name(segment) + ". Not reloading: " +
+                    (loss_in_save
+                        ? "the save was made after the loss"
+                        : "the save before this room has the PP of the rooms before used up") +
+                    ". The team is healed at the Indigo Plateau and the "
                     "Elite Four start over. Training " + std::to_string(extra) + " levels above the plan "
                     "(\"Extra levels\"), then the League again.",
                     COLOR_RED
@@ -4789,9 +4816,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         }
                     }
                 }
-                if ((worn || legendary_misses >= 3) && after_nurse != (size_t)-1 && after_nurse < rooms.step_count){
+                //  (Not either from a save made after the loss: it stands.)
+                if ((worn || legendary_misses >= 3 || loss_in_save) &&
+                    after_nurse != (size_t)-1 && after_nurse < rooms.step_count
+                ){
                     league_again_losses++;
-                    const std::string why = worn
+                    const std::string why = loss_in_save
+                        ? std::string("the save was made after the loss, in front of the nurse")
+                        : worn
                         ? std::to_string(were_down) + " of the " + std::to_string(fighters) +
                             " of the team were down when the battle began"
                         : "lost " + std::to_string(legendary_misses) + " times from the same save";

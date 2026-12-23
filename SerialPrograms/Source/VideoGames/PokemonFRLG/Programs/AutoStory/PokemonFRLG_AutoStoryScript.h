@@ -729,6 +729,30 @@ inline OnceLeave story_once_leave(const StoryScript& script, const StorySegment&
 }
 
 
+//  Does step "index" come after the first battle of a League (C10, C13, C15
+//  and the rounds for experience, C20_EXP), and before its Hall of Fame? The
+//  way out of those rooms is locked: the player is in one of them, or lost
+//  and stands in front of the nurse of the Indigo Plateau.
+inline bool story_in_league_rooms(const StoryScript& script, const StorySegment& segment, size_t index){
+    const std::string id = segment.id;
+    const bool champion = id.find("_CHAMPION") != std::string::npos;
+    if (!champion && id.find("_ELITE_FOUR") == std::string::npos){
+        return false;
+    }
+    for (size_t k = index < segment.step_count ? index : segment.step_count; k-- > 0;){
+        const StepType type = script.step(segment, k).type;
+        if (type == StepType::BATTLE){
+            return true;
+        }
+        if (type == StepType::HEAL || type == StepType::RESET){
+            return false;
+        }
+    }
+    //  The Champion has a segment of its own: it starts in LANCE's room.
+    return champion;
+}
+
+
 //  (Build 62) The step to go on with (1-based) of a save of build 61 or before
 //  (the program's save file had three words then), as it is in the story data of
 //  this build. Build 62 took a round of Lady Gillian out of the last trip of

@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <mutex>
@@ -401,6 +402,48 @@ std::string fold_char(const std::string& text, size_t& i){
     return bytes;
 }
 
+bool is_letter(char c){
+    return c >= 'a' && c <= 'z';
+}
+
+//  "u.sable" as "usable": without the full stops and commas that stand right
+//  between two letters. The game has them there only in "S.S. ANNE" and the
+//  like.
+std::string without_stray_marks(const std::string& text){
+    std::string ret;
+    ret.reserve(text.size());
+    for (size_t i = 0; i < text.size(); i++){
+        const bool mark = text[i] == '.' || text[i] == ',';
+        if (mark && i > 0 && i + 1 < text.size() && is_letter(text[i - 1]) && is_letter(text[i + 1])){
+            continue;
+        }
+        ret += text[i];
+    }
+    return ret;
+}
+
+//  How many letters of "letters" have to be changed, added or left out for it
+//  to be somewhere in "text": 0 if it is there as it is.
+size_t letters_wrong(const std::string& text, const std::string& letters){
+    //  A row of the edit distance per letter of the text. It may start and
+    //  end anywhere in the text (Sellers).
+    std::vector<size_t> row(letters.size() + 1);
+    for (size_t i = 0; i < row.size(); i++){
+        row[i] = i;
+    }
+    size_t best = row.back();
+    for (char c : text){
+        size_t diagonal = row[0];
+        for (size_t i = 1; i < row.size(); i++){
+            const size_t above = row[i];
+            row[i] = std::min({row[i - 1] + 1, above + 1, diagonal + (letters[i - 1] == c ? 0 : 1)});
+            diagonal = above;
+        }
+        best = std::min(best, row.back());
+    }
+    return best;
+}
+
 
 }
 
@@ -464,10 +507,54 @@ size_t story_find(const std::string& text, const char* english, size_t* length){
 }
 
 bool story_says(const std::string& text, const char* english){
-    return story_find(text, english) != std::string::npos;
+    if (story_find(text, english) != std::string::npos){
+        return true;
+    }
+    //  Build 0.3.19.5 read "MAJOR is out of usable POKeMON!" as "u.sable"
+    //  every time: AGATHA won, and the program went on to LANCE (23 December
+    //  2026).
+    const std::string text_without = without_stray_marks(text);
+    return text_without.size() != text.size() && story_find(text_without, english) != std::string::npos;
 }
 bool story_says(const std::string& text, const std::string& english){
-    return story_find(text, english.c_str()) != std::string::npos;
+    return story_says(text, english.c_str());
+}
+
+bool story_says_lost(const std::string& text){
+    if (story_says(text, "usable") || story_says(text, "whited") || story_says(text, "blacked")){
+        return true;
+    }
+    if (story_language() != Language::English){
+        return false;
+    }
+    //  The letters of each line, without the names and amounts in it, and
+    //  how many of them may be wrong: fewer than any other text of the game
+    //  is away from it (pokefirered, 13828 texts: 7, 6, 4, 6, 2 and 10).
+    struct Line{
+        const char* letters;
+        size_t wrong;
+    };
+    static const Line LINES[] = {
+        {"isoutofusablepokemon", 4},
+        {"playerlostagainst", 3},
+        {"astheprizemoney", 2},
+        {"panickedandlost", 3},
+        {"whitedout", 1},
+        {"youshouldrestoreyourpokemontofullhealth", 4},
+    };
+    std::string letters;
+    letters.reserve(text.size());
+    for (char c : text){
+        if (is_letter(c)){
+            letters += c;
+        }
+    }
+    for (const Line& line : LINES){
+        if (letters_wrong(letters, line.letters) <= line.wrong){
+            return true;
+        }
+    }
+    return false;
 }
 
 std::vector<std::string> story_words_missing(){
@@ -555,6 +642,52 @@ std::string story_words_test_failures(){
     check(story_says(story_fold("CHARMANDER gained 123 EXP. Points!"), "exp"), "English: the EXP text");
     size_t length = 0;
     check(story_find("it restores the hp by 200 points", " by ", &length) == 18 && length == 4, "English: find with length");
+    //  A full stop read inside a word, and those that belong in the text.
+    check(story_says("major is out of u.sable pokemon!", "usable"), "English: u.sable");
+    check(story_says("the wild pidgey evolv,ed into pidgeotto!", "evolved into"), "English: a comma in a word");
+    check(!story_says("it is an item. use it.", "itemuse"), "English: a full stop between two words");
+    check(story_says("the s.s. anne has set sail.", "s.s. anne"), "English: s.s. anne");
+
+    //  A battle that is lost: the game's own lines, and as they were read or
+    //  may be read.
+    for (const char* text : {
+        "major is out of usable pokemon!",
+        "major is out of u.sable pokemon!",
+        "major is 0ut 0f usahle p0kemon!",
+        "ajor is out of uable pokemon!",
+        "player lost against elite four agatha!",
+        "p layer 1ost agalnst elite four agatha!",
+        "major paid $9900 as the prize money...",
+        "major paid $9900 as the pri2e money...",
+        "major panicked and lost $500...",
+        "major panlcked and iost $500...",
+        "major whited out!",
+        "major whlted out!",
+        "major blacked out!",
+        "first, you should restore your pokemon to full health.",
+        "first, you shou1d resfore your pokemon to fu1l health.",
+    }){
+        check(story_says_lost(text), std::string("English: lost: ") + text);
+    }
+    //  ... and lines that come near, of battles that are not.
+    for (const char* text : {
+        "",
+        "... ... ... ...",
+        "player defeated elite four agatha!",
+        "major got $9900 for winning!",
+        "gengar used hypnosis!",
+        "the wild pidgey fled!",
+        "foe misdreavus's perish count fell to 3!",
+        "charizard's attack missed!",
+        "you should be able to win prize money.",
+        "if you win, you earn prize money, and your pokemon will grow.",
+        "it won't have any effect.",
+        "your pokemon have been healed to perfect health.",
+        "would you like me to heal your pokemon back to perfect health?",
+        "articuno is out of energy!",
+    }){
+        check(!story_says_lost(text), std::string("English: not lost: ") + text);
+    }
 
     //  Spanish: the table (the game's own lines, folded).
     story_set_language(Language::Spanish);
@@ -569,6 +702,8 @@ std::string story_words_test_failures(){
     const size_t at = story_find(potion, " by ", &length);
     check(at == 0 && potion.substr(at + length, 3) == "200", "Spanish: the number after the words of \" by \"");
     check(!story_says(story_fold("Es la mejor. Atrapa siempre al POK\xc3\xa9MON."), "camouflage"), "Spanish: no camouflage in the Master Ball");
+    check(story_says_lost(story_fold("\xc2\xa1" "A MAJOR no le que.dan POK\xc3\xa9MON!")), "Spanish: lost");
+    check(!story_says_lost(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!")), "Spanish: not lost");
     //  A word without Spanish: the English one, and the list says so.
     check(story_says("no such words xyzzy", "xyzzy"), "Spanish: an English word without Spanish");
     bool listed = false;

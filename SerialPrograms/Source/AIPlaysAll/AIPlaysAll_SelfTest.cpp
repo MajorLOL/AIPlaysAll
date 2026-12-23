@@ -5648,6 +5648,88 @@ int check_place(Logger& logger){
         check(!place.clear, "a black screen passed for Mt. Moon (" + place.summary() + ")");
     }
 
+    //  In front of the nurse, where the player is after a lost battle: every
+    //  Pokemon Center of the route, with people in it. (23 December 2026:
+    //  AGATHA won, the text of it was read wrong, and the program saved there
+    //  and went on to LANCE.)
+    {
+        using AutoStoryPlace::Nurse;
+        auto nurse_at = [&](const std::string& map, int x, int y, int people){
+            Screen screen;
+            check(draw(screen, map, x, y, people), "no such map: " + map);
+            return AutoStoryPlace::nurse_after_loss(screen);
+        };
+        std::set<std::string> centers;
+        for (const StoryScript* script : {
+            &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+        }){
+            for (size_t i = 0; i < script->map_name_count; i++){
+                const std::string map = script->map_names[i];
+                if (map.find(" Pokemon Center 1F") != std::string::npos){
+                    centers.insert(map);
+                }
+            }
+        }
+        for (const std::string& map : centers){
+            const bool indigo = map.rfind("Indigo Plateau", 0) == 0;
+            const bool one = map.rfind("One Island", 0) == 0;
+            const int x = indigo ? 13 : one ? 5 : 7;
+            const int y = indigo ? 12 : 4;
+            const Nurse nurse = indigo ? Nurse::INDIGO_PLATEAU : one ? Nurse::ONE_ISLAND : Nurse::POKEMON_CENTER;
+            check(nurse_at(map, x, y, 0) == nurse && nurse_at(map, x, y, 3) == nurse, "in front of the nurse: " + map);
+            check(
+                nurse_at(map, x, y + 2, 0) == Nurse::NONE && nurse_at(map, x - 1, y, 0) == Nurse::NONE,
+                "not in front of the nurse: " + map
+            );
+        }
+        check(centers.size() >= 12, "Pokemon Centers on the route: " + std::to_string(centers.size()));
+        //  Where battles end.
+        for (const Case& c : {
+            Case{"LORELEI", "Pokemon League Loreleis Room", 6, 6, 0, 0},
+            Case{"BRUNO", "Pokemon League Brunos Room", 6, 6, 0, 0},
+            Case{"AGATHA", "Pokemon League Agathas Room", 6, 6, 0, 0},
+            Case{"LANCE", "Pokemon League Lances Room", 6, 9, 0, 0},
+            Case{"BROCK", "Pewter City Gym", 6, 6, 0, 0},
+            Case{"BLAINE", "Cinnabar Island Gym", 5, 5, 0, 0},
+            Case{"GIOVANNI", "Viridian City Gym", 2, 3, 0, 0},
+            Case{"Mt. Moon", "Mt Moon 1F", 18, 9, 0, 0},
+            Case{"Route 10", "Route 10", 5, 4, 0, 0},
+        }){
+            check(nurse_at(c.map, c.x, c.y, 2) == Nurse::NONE, std::string("no nurse: ") + c.what);
+        }
+        check(AutoStoryPlace::nurse_after_loss(Screen()) == Nurse::NONE, "no nurse on a black screen");
+    }
+
+    //  The steps in the rooms of the League, for the save that was made after
+    //  such a loss: all of them, and no step that starts anywhere else.
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        int leagues = 0;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            bool battle = false;
+            int walks = 0;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::WALK && step.leg >= 0){
+                    const std::string map = script->map_names[script->leg(step.leg).start_map];
+                    const bool rooms = map.rfind("Pokemon League ", 0) == 0;
+                    const bool champion = std::string(segment.id).find("_CHAMPION") != std::string::npos;
+                    check(
+                        story_in_league_rooms(*script, segment, k) == (rooms && (battle || champion)),
+                        std::string("the rooms of the League: ") + segment.id + " step " + std::to_string(k + 1) + " (" + map + ")"
+                    );
+                    walks += rooms ? 1 : 0;
+                }
+                battle |= step.type == StepType::BATTLE;
+            }
+            leagues += walks > 0 ? 1 : 0;
+        }
+        //  C10, C13 (three), C15: two segments each; 28 rounds for experience.
+        check(leagues == 2 + 6 + 2 + 28, "the segments with a League: " + std::to_string(leagues));
+    }
+
     //  Every map a leg starts on is in the map data, under the same name.
     for (const StoryScript* script : {
         &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
