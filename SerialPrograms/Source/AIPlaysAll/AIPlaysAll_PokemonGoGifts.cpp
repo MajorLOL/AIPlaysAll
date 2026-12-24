@@ -309,6 +309,26 @@ bool is_friend_list(Loop::Host& host, const cv::Mat& img){
     return top.contains("FRIENDS") && (top.contains("SOCIAL") || (top + " ").contains("ME ") || top.contains("PARTY"));
 }
 
+bool same_list(const cv::Mat& a, const cv::Mat& b){
+    const auto texts = [](const cv::Mat& img){
+        const cv::Mat region = img.empty() ? cv::Mat() : part(img, 380, 1750, 480, 1640);
+        cv::Mat grey;
+        if (!region.empty()){
+            cv::cvtColor(region, grey, cv::COLOR_BGR2GRAY);
+            cv::resize(grey, grey, cv::Size(), 1.0 / 8, 1.0 / 8, cv::INTER_AREA);
+        }
+        return grey;
+    };
+    const cv::Mat one = texts(a);
+    const cv::Mat other = texts(b);
+    if (one.empty() || one.size() != other.size()){
+        return false;
+    }
+    cv::Mat differs;
+    cv::absdiff(one, other, differs);
+    return cv::countNonZero(differs > 24) < SAME_LIST * (double)differs.total();
+}
+
 bool any_text(const Nav::Lines& lines, const QStringList& needles){
     for (const Nav::Line& line : lines){
         bool all = true;
@@ -785,6 +805,9 @@ Round gifts_round(Host& host){
     bool ended = false;
     std::set<QString> seen;
     int idle_scrolls = 0;
+    cv::Mat before;                                     //  the list before the last scroll
+    cv::Mat no_name;                                    //  the list after a scroll that gave no new name (nothing: no such list, or it is kept already)
+    bool no_name_kept = false;
     QString last = "opening it";                        //  what was done last, for the log
     bool opened_again = false;
     bool at_map = false;                                //  the list closed, and the map is on the screen: no BACK there
@@ -850,12 +873,26 @@ Round gifts_round(Host& host){
             }
             continue;
         }
-        //  only stop when scrolling shows no new friends any more (end of the list)
+        //  only stop when scrolling does not move the list any more (the end of it)
+        const bool moved = !same_list(before, img);
         idle_scrolls = new_names ? 0 : idle_scrolls + 1;
-        if (idle_scrolls > 1){
-            ended = true;
+        if (idle_scrolls > 1 && (!moved || idle_scrolls > NO_NAME_LOOKS)){
+            if (moved){
+                host.log(QString("gifts: no new name in %1 looks at the friend list - stopping here").arg(idle_scrolls));
+            }
+            ended = true;                               //  (the next round starts at the top)
             break;
         }
+        if (!no_name.empty() && moved){                 //  the list went on after it, so there are friends on it whose names cannot be read
+            host.save_picture("g_gifts_no_name.png", no_name);
+            host.log("gifts: a part of the friend list gave no new name - going on (see debug/g_gifts_no_name.png)");
+            no_name.release();
+            no_name_kept = true;
+        }
+        if (!new_names && moved && !before.empty() && !no_name_kept){
+            no_name = img;
+        }
+        before = img;
         scroll_list(host);
         host.sleep(2);
         scrolled++;

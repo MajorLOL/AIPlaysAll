@@ -79,6 +79,8 @@ inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrol
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most (the next round goes on there)
 inline constexpr double SCROLL_ON = 0.8;                //  s: between two scrolls on the way to that place
 inline constexpr int SCROLLS_MAX = 300;                 //  (no list is longer than this many scrolls)
+inline constexpr int NO_NAME_LOOKS = 8;                 //  a list that moves, but this many looks in a row give no new name: enough
+inline constexpr double SAME_LIST = 0.006;              //  the list did not move when less than this part of its texts is other (measured: see same_list())
 inline constexpr int CLEANED_ROUNDS = 2;                //  this many times at the most: the bag got full, so it is cleaned up and another round follows
 inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...
 inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far below it (the hearts)
@@ -158,6 +160,10 @@ bool has_sticker_button(Loop::Host& host, const cv::Mat& img);
 std::optional<Button> send_button(Loop::Host& host, const cv::Mat& img);
 //  Is it the friend list (the strip at the top says FRIENDS and SOCIAL, ME or PARTY)?
 bool is_friend_list(Loop::Host& host, const cv::Mat& img);
+//  Do two pictures of the friend list show the same part of it?  The names and texts are compared, without the avatars (the glow around a friend who is
+//  online) and the buttons at the bottom.  On a picture of the list of 24 December 2026 less than 0.2% differs for the same list (as JPEG, in the size of
+//  the video, one pixel off), 5% for a list that moved 5 pixels, and 1.1% when only one of the friends is another one.
+bool same_list(const cv::Mat& a, const cv::Mat& b);
 //  Is there a line that holds all of the words?
 bool any_text(const Nav::Lines& lines, const QStringList& needles);
 
@@ -196,6 +202,9 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
 int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
 //  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  (When there is nothing to do for
 //  today the list is not opened: that is no round that failed.)  A list that is lost on the way is opened again, once in a round.
+//  The list is at its end when a swipe does not move it any more.  (Until 24 December 2026 two looks without a new name were the end, and the look right
+//  after a visit was one of them: one screen after it whose names could not be read was enough.  In the run of that day the second round of the gifts ended
+//  that way after two friends, and 8 other rounds of the logs ended halfway down the list.)
 Round gifts_round(Host& host);
 //  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
 //  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
