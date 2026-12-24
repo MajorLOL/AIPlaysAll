@@ -1159,7 +1159,8 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 spots.push_back(Point{s.first, s.second});
             }
             const Loop::Result fought = host.fight(fighting, spots);
-            if (!fought.result.isEmpty()){
+            unfinished = fought.result.isEmpty();
+            if (!unfinished){
                 res.fought++;
                 res.wins += fought.result == "win" ? 1 : 0;
                 failures = 0;
@@ -1167,7 +1168,6 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                          + QString(" (%1 won of %2)").arg(res.wins).arg(res.fought) + done_text(fought));
             }else{
                 failures++;
-                unfinished = true;
                 host.log(QString("battle: battle %1 did not finish normally: %2").arg(n).arg(fought.why.isEmpty() ? QString("no result") : fought.why));
                 if (failures >= 2 || fought.why == "stopped"){
                     break;
