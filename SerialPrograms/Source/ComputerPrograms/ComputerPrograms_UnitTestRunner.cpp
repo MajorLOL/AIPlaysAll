@@ -69,6 +69,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt_Tests.h"
 #include "CommonFramework/VideoPipeline/SnapshotManager_Tests.h"
 #include "CommonFramework/VideoPipeline/YUVFrameConversion_Tests.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "CommonTools/VisualDetectors/BlackBorderDetector.h"
 #include "CommonTools/OCR/OCR_Tests.h"
 #include "CommonTools/ScreenEvents/ScreenEvents_Tests.h"
@@ -116,6 +117,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_HttpServer(ret, GlobalThreadPools::unlimited_normal());
     add_tests_McpServer(ret, GlobalThreadPools::unlimited_normal());
     add_tests_BlackBorderDetector(ret);
+    add_tests_AudioInputCheck(ret);
     add_tests_ExpressionEvaluator(ret);
     add_tests_ListenerSet(ret);
     add_tests_JsonTools(ret);
