@@ -1185,7 +1185,7 @@
  "Automatically calibrate timings to hit a specific RNG target for FRLG gift Pokémon": "Kalibriert die Timings automatisch, um ein bestimmtes RNG-Ziel für Geschenk-Pokémon in FRLG zu treffen",
  "<b>Target:</b>": "<b>Ziel:</b>",
  "<b>Advances:</b><br>The total number of RNG advances for your target.": "<b>Advances:</b><br>Die Gesamtzahl der RNG-Advances für dein Ziel.",
- "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br><i>Warning: can result in larger misses.</i>": "<b>Teachy TV verwenden:</b><br>Öffnet den Teachy TV, um den RNG mit 313-facher Geschwindigkeit voranzutreiben.<br><i>Warnung: kann zu größeren Fehlschüssen führen.</i>",
+ "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br><i>Warning: can result in larger misses.</i>": "<b>Teachy TV verwenden:</b><br>Öffnet den Teachy TV, um den RNG mit 314-facher Geschwindigkeit voranzutreiben.<br><i>Warnung: kann zu größeren Fehlschüssen führen.</i>",
  "TID/SID Results": "TID/SID-Ergebnisse",
  "Observed Stats": "Beobachtete Werte",
  "Soft reset with specific timings for hitting a target Seed and Frame for RNG manipulation.": "Soft-Reset mit bestimmten Timings, um Ziel-Seed und -Frame für RNG-Manipulation zu treffen.",

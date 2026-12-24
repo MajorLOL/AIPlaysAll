@@ -8,6 +8,7 @@
 #define PokemonAutomation_PokemonFRLG_RngDisplays_H
 
 #include <vector>
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
@@ -23,6 +24,13 @@ namespace NintendoSwitch{
 namespace PokemonFRLG{
 
 using namespace Pokemon;
+
+//  AIPlaysAll: the game options that the programs with a list of seeds need
+//  (Starter, Static, Gift, Wild, Roaming and Egg RNG), on top of their page.
+class RngGameOptionsText : public StaticTextOption{
+public:
+    RngGameOptionsText();
+};
 
 class SidHelperDisplay: public GroupOption{
 public:

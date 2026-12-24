@@ -52,7 +52,11 @@ std::unique_ptr<StatsTracker> RngHelper_Descriptor::make_stats() const{
 }
 
 RngHelper::RngHelper()
-    : m_game_info(
+    : GAME_OPTIONS(
+        "<b>Setup:</b><br>In the game options: Text Speed: Fast. Button Mode and Sound: the ones your target seed is listed for."
+        "<br>The button presses are timed for fast text. Most seed lists are for Button Mode: Help; the Seed Button \"L (L=A)\" needs Button Mode: L=A."
+    )
+    , m_game_info(
         "<font size=4><b>Game Information</b></font>"
     )
     , LANGUAGE(
@@ -181,7 +185,7 @@ RngHelper::RngHelper()
     )    
     , USE_TEACHY_TV(
         "<b>Use Teachy TV:</b>"
-        "<br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br>"
+        "<br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br>"
         "<i>Warning: can result in larger misses.</i>",
         LockMode::LOCK_WHILE_RUNNING,
         false // default
@@ -217,6 +221,7 @@ RngHelper::RngHelper()
         &NOTIFICATION_PROGRAM_FINISH,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_game_info);
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(m_target_settings);
@@ -265,7 +270,7 @@ void RngHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     env.log("In-game Advances: " + std::to_string(INGAME_ADVANCES) + " advances");
 
     const RngCalibrations CALIBRATIONS = {
-        static_cast<double>(SEED_CALIBRATION),
+        SEED_CALIBRATION / FRLG_FRAME_DURATION, // the option is in milliseconds, the calibration in frames
         CONTINUE_SCREEN_CALIBRATION,
         INGAME_CALIBRATION
     };
