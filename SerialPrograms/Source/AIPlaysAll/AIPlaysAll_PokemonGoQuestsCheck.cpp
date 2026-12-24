@@ -628,6 +628,7 @@ const cv::Scalar RED(53, 96, 238);                          //  the rims of the 
 const cv::Scalar BLUE(235, 125, 40);                        //  ... of one with a number of uses
 const cv::Scalar PURPLE(190, 60, 130);                      //  ... of one that is for sale
 const cv::Scalar NEST(80, 185, 250);
+const cv::Scalar TURQUOISE(216, 231, 24);                   //  the km walked by an egg in an incubator
 
 struct Egg{
     int km = 0;
@@ -658,6 +659,7 @@ public:
     bool asks = false;                                      //  the row closes, and INCUBATE is for the one that was chosen
     bool refuses = false;                                   //  no incubator takes the egg
     bool sells = false;                                     //  INCUBATE opens the shop
+    bool grey = false;                                      //  the km of an egg in an incubator are as dark as the others
 
     explicit Hatchery(const std::vector<Tile>& row) : tiles(row){ map = true; }
 
@@ -712,6 +714,9 @@ private:
                 const int y = 1096 + 587 * (int)(i / 3);
                 shape(cv::Rect(x - 100, y - 300, 200, 240), NEST, QString("EGG %1").arg(i));
                 letters(QString("%1/%2KM").arg(eggs[i].walked).arg(eggs[i].km), x, y);
+                if (eggs[i].incubated && !grey){
+                    out.push_back(Thing{cv::Rect(x - 112, y - 25, 19, 49), TURQUOISE, false, QString(), 0, 0, false, QString()});   //  (as many px as the 0 of the game)
+                }
             }
         }else if (m_screen == Screen::SHOP){
             letters("SHOP", 884, 200);
@@ -890,6 +895,37 @@ int run_egg_checks(QStringList& report){
         game.sells = true;
         visit(game, "failed", -1, EGG_NONE, "INCUBATE opens the shop");
         check(!game.told.isEmpty() && game.told.last() == "eggs: a screen to buy something came up - not touching it", "it is said: " + game.told.join(" / "));
+    }
+    //  ---- eggs in an incubator that still stand at 0 km (the run of 24 December: the phone lies still, and one was tapped again half an hour later)
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        visit(game, "incubated", 0, EGG_EVERY, "an egg of 0 km in an incubator stands before the free one");
+        check(!game.taps.contains("EGG 1") && game.taps.contains("EGG 3"), "the egg in an incubator is not tapped: " + game.taps.join(", "));
+        game.taps.clear();
+        EggState state;
+        QString got = incubate_eggs(game, state);
+        check(got == "nothing" && game.map && !game.taps.contains("EGG 1") && !game.taps.contains("EGG 3") && game.taps.contains("EGG 2"),
+            QString("the next look goes straight to the egg that has none: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+        //  Every egg is in an incubator: no egg is tapped.  One hatches and a new one comes: that one is.
+        for (Egg& egg : game.eggs){
+            egg.incubated = true;
+        }
+        game.taps.clear();
+        got = incubate_eggs(game, state);
+        check(got == "nothing" && game.map && game.taps.filter("EGG ").isEmpty() && game.told.last() == "eggs: no egg without an incubator",
+            QString("every egg is in an incubator: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+        game.eggs[1] = Egg{2, "0", false};
+        game.tiles[0] = INFINITE_FREE;
+        game.taps.clear();
+        got = incubate_eggs(game, state);
+        check(got == "incubated" && game.eggs[1].incubated && game.wrong.isEmpty() && game.taps.filter("EGG ") == QStringList{"EGG 1"},
+            QString("a new egg in the place of one that hatched: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+    }
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        game.grey = true;
+        visit(game, "incubated", 0, EGG_EVERY, "the colour of the km is not seen");
+        check(game.taps.contains("EGG 1"), "the page of the egg says it then: " + game.taps.join(", "));
     }
     if (failed == 0){
         report << "quests: the pretend game of the eggs was played";

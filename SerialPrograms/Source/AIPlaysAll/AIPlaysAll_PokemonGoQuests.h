@@ -128,6 +128,7 @@ QString claim_rest(Map::Host& host, State& state);
 //  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
 //  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
 //  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> INCUBATE -> an incubator of the row INCUBATORS -> the map.
+//  An egg that is in an incubator already is known by the colour of its km and is not tapped (24 December); its page says it too, for when that is not seen.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.
 
 inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
@@ -153,6 +154,8 @@ struct EggLabel{
     int y = 0;
 };
 std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h);
+//  Whether the egg of that label (one that walked '0') is in an incubator: the km that it walked are turquoise then, and dark grey without one.
+bool egg_incubated(const cv::Mat& img, const EggLabel& egg);
 //  The incubators of the page of an egg that may be used: the infinite one first, then those with 'N USE', left to right.
 struct Incubator{
     QString name;

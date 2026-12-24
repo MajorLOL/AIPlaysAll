@@ -709,6 +709,20 @@ std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h){
     return out;
 }
 
+bool egg_incubated(const cv::Mat& img, const EggLabel& egg){
+    //  (24 Dec 2026, g_eggs_after.png, 1768 px wide: the 0 of the 1 km and of the 2,5 km egg in an incubator has 925 and 932 px of RGB (24, 231, 216), from
+    //  139 to 77 px left of the middle of the label; the 0 of the 5 km egg without one has none, it is (68, 105, 108))
+    const int w = img.cols;
+    const cv::Rect zero = cv::Rect(egg.x - (int)(0.10 * w), egg.y - (int)(0.02 * w), (int)(0.08 * w), (int)(0.04 * w)) & cv::Rect(0, 0, img.cols, img.rows);
+    if (zero.width <= 0 || zero.height <= 0 || img.type() != CV_8UC3){
+        return false;
+    }
+    cv::Mat hsv, turquoise;
+    cv::cvtColor(img(zero), hsv, cv::COLOR_BGR2HSV);
+    cv::inRange(hsv, cv::Scalar(80, 120, 190), cv::Scalar(96, 255, 255), turquoise);
+    return cv::countNonZero(turquoise) >= 0.0001 * w * w;
+}
+
 std::optional<int> incubators_title(const Nav::Lines& lines){
     std::optional<int> top;
     for (const Nav::Line& line : lines){
@@ -985,9 +999,18 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                 Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
                 std::vector<std::tuple<int, int, int>> eggs;        //  (km, y, x)
                 for (const EggLabel& egg : egg_labels(lines, h)){
-                    if (egg.walked == "0" && !tried.count(std::make_tuple(egg.km, egg.x / 40, egg.y / 40))){
-                        eggs.emplace_back(egg.km, egg.y, egg.x);
+                    const std::tuple<int, int, int> place(egg.km, egg.x / 40, egg.y / 40);
+                    if (egg.walked != "0" || tried.count(place)){
+                        continue;
                     }
+                    //  (24 Dec 2026, 11:45: the egg that had gone into the infinite incubator at 11:16 still stood at 0 km, was tapped first and cost 22 s;
+                    //  a phone that lies still would have paid that every half hour, for each egg in an incubator)
+                    if (egg_incubated(shot, egg)){
+                        host.log(QString("eggs: the egg of %1 km at (%2, %3) is in an incubator already - leaving it alone").arg(egg.km).arg(egg.x).arg(egg.y));
+                        tried.insert(place);
+                        continue;
+                    }
+                    eggs.emplace_back(egg.km, egg.y, egg.x);
                 }
                 std::sort(eggs.begin(), eggs.end());
                 if (eggs.empty()){
