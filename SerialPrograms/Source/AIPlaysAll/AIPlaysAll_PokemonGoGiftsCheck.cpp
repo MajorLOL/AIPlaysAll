@@ -11,8 +11,9 @@
  *  wrote to the file of the memory, and at the end of every call what it returned (or raised) and what it remembers.  The first event that differs
  *  ends that story.
  *
- *  What only the C++ bot does is checked after them: the clean-up of the bag between two rounds, the place where the next round starts, and the rounds
- *  that come again in the daily run because they did not come off (on a pretend game, AIPlaysAll_PokemonGoPretend.h).
+ *  What only the C++ bot does is checked after them: the clean-up of the bag between two rounds, the place where the next round starts, the rounds
+ *  that come again in the daily run because they did not come off, and a round on a pretend friend list that shows a gift that is not there, or that
+ *  closes (on a pretend game, AIPlaysAll_PokemonGoPretend.h).
  *
  */
 
@@ -217,7 +218,10 @@ QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
         f.y = o.value("y").toInt();
         f.gift = o.value("gift").toBool();
         f.arrow = o.value("arrow").toBool();
-        visit_friend(host, f, call.value("want_open").toBool(), call.value("want_send").toBool(), state);
+        const bool as_listed = visit_friend(host, f, call.value("want_open").toBool(), call.value("want_send").toBool(), state);
+        if (as_listed == host.logged("the list showed a gift")){
+            host.fail(as_listed ? "there was no gift, and the visit does not say so" : "the visit says that there was no gift");
+        }
         return null;
     }
     if (fn == "gifts_round"){
@@ -336,9 +340,48 @@ private:
     qsizetype m_rounds = 0;
 };
 
+//  A line of a pretend screen; all of its words are in the middle.
+Nav::Line line(const QString& text, int y){
+    Nav::Line out;
+    out.text = text;
+    out.x = 884;
+    out.y = y;
+    for (const QString& word : text.split(' ')){
+        Nav::Word w;
+        w.text = word;
+        w.x = 884;
+        w.y = y;
+        out.words.push_back(w);
+    }
+    return out;
+}
+
+//  A pretend game with a friend list: what the two below have in common.
+class FriendGame : public Pretend::Game, public Gifts::Host{
+public:
+    //  The strip at the top of the screen (is_friend_list()); there is nothing in the other strips.
+    QString ocr_line(const cv::Mat& img, int) override{
+        QStringList out;
+        if (!map && img.rows == 420){
+            for (const Nav::Line& one : lines()){
+                if (one.y < 420){
+                    out << one.text;
+                }
+            }
+        }
+        return out.join(" ");
+    }
+    void drag(int, int, int, int) override{}
+    void tap_press(int, int, int) override{}
+    QString package() override{ return "game"; }
+    QString today() override{ return "2026-12-24"; }
+    std::optional<QByteArray> gift_state_read(const QString&) override{ return std::nullopt; }
+    void gift_state_write(const QString&, const QByteArray&) override{}
+};
+
 //  A friend list with one friend on it, who got a gift today already (or with nobody), and a phone that answers no more, or a person who presses Stop,
 //  when the round is on its way back to the map.
-class FriendList : public Pretend::Game, public Gifts::Host{
+class FriendList : public FriendGame{
 public:
     enum class After{ MAP, NO_ANSWER, STOP };
 
@@ -375,33 +418,105 @@ public:
         return out;
     }
     void touch(int, int) override{}
-    void drag(int, int, int, int) override{}
     void go_back() override{ map = over(); }
-    void tap_press(int, int, int) override{}
-    QString package() override{ return "game"; }
-    QString today() override{ return "2026-12-24"; }
     std::optional<QByteArray> gift_state_read(const QString&) override{ return QByteArray(R"({"day": "2026-12-24", "sent": ["ANNA"]})"); }
-    void gift_state_write(const QString&, const QByteArray&) override{}
 
 private:
     bool over() const{ return !told.filter("gifts: done").isEmpty(); }
-    static Nav::Line line(const QString& text, int y){
-        Nav::Line out;
-        out.text = text;
-        out.x = 884;
-        out.y = y;
-        for (const QString& word : text.split(' ')){
-            Nav::Word w;
-            w.text = word;
-            w.x = 884;
-            w.y = y;
-            out.words.push_back(w);
-        }
-        return out;
-    }
 
     const bool m_nobody;
     const After m_after;
+};
+
+//  The friend list with ANNA and BERT on it, and the screens behind it.  The list shows a gift from both of them, and ANNA got one from you already (the
+//  arrow).  BACK closes a gift, then the profile, then the list; on the map it asks 'Do you want to exit Pokémon GO?'.
+class GiftList : public FriendGame{
+public:
+    enum class Gift{ THERE, SLOW, NONE };
+
+    //  `anna`: is her gift there?  (Slow: her profile is there first, and the gift a moment later.)  `closes`: so many times the list is closed after a
+    //  visit, and the map is on the screen.
+    GiftList(Gift anna, int closes) : m_anna(anna), m_closes(closes){ map = true; }
+
+    //  How the round went, whose gifts were opened, and the screen that it ended on.
+    QString play(){
+        const Round round = Gifts::gifts_round(*this);
+        return QString("%1, opened: %2, %3").arg(round.failed ? "did not come off" : "came off", m_opened.join(" "),
+            m_screen == Screen::MAP ? "at the map" : m_screen == Screen::EXIT ? "at the question to exit" : "somewhere in the list");
+    }
+
+    cv::Mat screenshot() override{
+        if (m_screen == Screen::PROFILE && m_gift_at > 0 && t >= m_gift_at){
+            show(Screen::GIFT);
+        }
+        return Pretend::Game::screenshot();
+    }
+    cv::Mat picture() override{
+        cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(90, 90, 90));
+        if (m_screen == Screen::GIFT){                  //  the pink bow
+            cv::rectangle(img, cv::Rect(600, 300, 500, 400), cv::Scalar(255, 0, 255), cv::FILLED);
+        }
+        if (m_screen == Screen::LIST){                  //  the grey arrow of ANNA
+            cv::rectangle(img, cv::Rect(330, 900, 80, 90), cv::Scalar(140, 140, 140), cv::FILLED);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        switch (m_screen){
+        case Screen::LIST:
+            return {line("SOCIAL FRIENDS PARTY", 230), line("ANNA TODAY", 800), line("ANNA SENT YOU A GIFT!", 870), line("BERT TODAY", 1300), line("BERT SENT YOU A GIFT!", 1370)};
+        case Screen::PROFILE:
+            return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
+        case Screen::EXIT:
+            return {line("DO YOU WANT TO EXIT", 1000)};
+        default:
+            return {};
+        }
+    }
+    void touch(int x, int y) override{
+        if (m_screen == Screen::MAP && x == AVATAR.x && y == AVATAR.y){
+            show(Screen::LIST);
+        }else if (m_screen == Screen::LIST && y > 700){
+            m_friend = y < 1100 ? "ANNA" : "BERT";
+            const Gift gift = m_opened.contains(m_friend) ? Gift::NONE : m_friend == "ANNA" ? m_anna : Gift::THERE;
+            m_gift_at = gift == Gift::SLOW ? t + 5 : 0;
+            show(gift == Gift::THERE ? Screen::GIFT : Screen::PROFILE);
+        }else if (m_screen == Screen::GIFT && y == OPEN_BTN.y){
+            m_opened << m_friend;
+            m_gift_at = 0;
+            show(Screen::PROFILE);
+        }
+    }
+    void go_back() override{
+        switch (m_screen){
+        case Screen::GIFT:
+            m_gift_at = 0;
+            return show(Screen::PROFILE);
+        case Screen::PROFILE:
+            m_gift_at = 0;
+            return show(m_closes-- > 0 ? Screen::MAP : Screen::LIST);
+        case Screen::MAP:
+            return show(Screen::EXIT);
+        default:
+            return show(Screen::MAP);
+        }
+    }
+    bool wanted(const QString& key) override{ return key != "gifts_send"; }
+
+private:
+    enum class Screen{ MAP, LIST, PROFILE, GIFT, EXIT };
+
+    void show(Screen screen){
+        m_screen = screen;
+        map = screen == Screen::MAP;
+    }
+
+    const Gift m_anna;
+    int m_closes;
+    Screen m_screen = Screen::MAP;
+    QString m_friend;
+    double m_gift_at = 0;                               //  the moment at which a slow gift opens
+    QStringList m_opened;
 };
 
 }
@@ -478,6 +593,23 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_list("no picture on the way back to the map", false, FriendList::After::NO_ANSWER, "came off");
     check_list("no friend read, and no picture on the way back", true, FriendList::After::NO_ANSWER, "did not come off");
     check_list("Stop on the way back to the map", false, FriendList::After::STOP, "stopped");
+    const auto check_gifts = [&](const char* what, GiftList::Gift anna, int closes, const char* wanted, const QStringList& pictures){
+        GiftList list(anna, closes);
+        const QString went = list.play();
+        QStringList kept = list.kept;
+        kept.removeAll("g_gifts_start.png");
+        kept.removeAll("g_gift_opened.png");
+        if (went != wanted || kept != pictures){
+            report << QString("FAILED: gifts, %1: the round '%2' and kept '%3', and not '%4' and '%5'").arg(what, went, kept.join(" "), wanted, pictures.join(" "));
+            failed++;
+        }
+    };
+    check_gifts("two gifts", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, at the map", {});
+    //  (Until 24 December 2026 BACK was pressed twice on the profile: the list closed, and the gift of BERT stayed where it was.)
+    check_gifts("the list shows a gift that is not there", GiftList::Gift::NONE, 0, "came off, opened: BERT, at the map", {"g_gift_none.png"});
+    check_gifts("a gift that is slow to open", GiftList::Gift::SLOW, 0, "came off, opened: ANNA BERT, at the map", {});
+    check_gifts("the list closes once", GiftList::Gift::THERE, 1, "came off, opened: ANNA BERT, at the map", {"g_gifts_lost.png"});
+    check_gifts("the list closes twice", GiftList::Gift::THERE, 2, "did not come off, opened: ANNA BERT, at the map", {"g_gifts_lost.png", "g_gifts_lost.png"});
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);

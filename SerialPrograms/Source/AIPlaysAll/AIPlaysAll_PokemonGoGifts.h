@@ -74,7 +74,7 @@ inline constexpr Point CENTER{884, 1104};               //  S.CENTER: the middle
 inline constexpr Point GIFT_SPOTS[3] = {{340, 900}, {370, 640}, {340, 1150}};     //  the first gift of 'Which Gift do you want to send?': postcard, bow, place name
 inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift lasts this long
 inline constexpr int GIFT_LOOKS = 2;                    //  after a touch on a gift: this many looks for SEND before the next touch ...
-inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first
+inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first (also for a gift that is slow to open)
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most (the next round goes on there)
 inline constexpr double SCROLL_ON = 0.8;                //  s: between two scrolls on the way to that place
@@ -173,7 +173,7 @@ void save_gift_state(Host& host, const State& state);
 
 //  ---- the visits
 
-//  BACK up to three times until the friend list is on the screen again.
+//  BACK up to three times until the friend list is on the screen again.  The map ends it: that was one BACK too many.
 bool back_to_list(Host& host);
 //  The screen of the friendship level ('Best Friend', the hearts, BONUS: TRADE ...) that opens when the row FRIENDSHIP LEVEL of the profile is
 //  touched (build 0.3.0.57: a scroll that started on it counted as a tap).  It says TRADE too, but at the left, above 'Stardust discount', and without
@@ -187,14 +187,15 @@ bool is_profile_top(const Nav::Lines& lines, const QString& name);
 int profile_swipe_y(const Nav::Lines& lines, int y);
 //  profile_name_ok(): the profile that opened is that of the friend that was tapped (or nothing was read at its top left).
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
-//  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.
-void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
+//  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.  Returns false when the
+//  list showed a gift, and the profile of the friend opened without one.
+bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
 //  Where the next round starts, in scrolls from the top of the list.  This one was to start at `start` and stopped at `scrolled`, which was the end of the
 //  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last
 //  time too and nothing was `opened`: a bag that stays full does not keep the friends further down waiting.
 int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
 //  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  (When there is nothing to do for
-//  today the list is not opened: that is no round that failed.)
+//  today the list is not opened: that is no round that failed.)  A list that is lost on the way is opened again, once in a round.
 Round gifts_round(Host& host);
 //  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
 //  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
