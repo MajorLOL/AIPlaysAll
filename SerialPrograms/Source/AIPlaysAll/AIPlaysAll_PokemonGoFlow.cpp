@@ -968,10 +968,10 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     Run res;
     int failures = 0;
     QString league = host.league();                 //  (another one from the moment that this one was not on the list, see below)
+    Swaps swaps;                                    //  what was tried on the party
     QString chosen_before;                          //  the league that was chosen on the list in this run
     bool interrupted = false;
     bool unfinished = false;                        //  the last fight ended without a result
-    Swaps swaps;                                    //  what was tried on the party
 
     //  The walk back to the map at the end, whatever way the battles ended.
     auto finally_do = [&](){

@@ -180,6 +180,7 @@ cv::Mat fold_picture(const std::vector<Pokemon>& shown, const QString& search){
     }
     text(img, search, 0.5, FOLD_FIELD, 2.0, INK);
     pill(img, 0.848, 0.908, 0.53, 0.93, GREEN);
+    pill(img, 0.945, 0.985, 0.10, 0.50, GREEN);             //  (green, and not DONE)
     return img;
 }
 Nav::Lines fold_lines(const std::vector<Pokemon>& shown, const QString& search){

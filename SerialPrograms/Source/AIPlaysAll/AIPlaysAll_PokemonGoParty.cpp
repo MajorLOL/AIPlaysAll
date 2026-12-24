@@ -33,13 +33,6 @@ const double TAP_Y = 0.075;                                 //  the middle of th
 const int DARK = 130;                                       //  letters and a Pokémon that takes part have pixels darker than this ...
 const double DARK_SHARE = 0.003;                            //  ... and a faded one has none
 
-//  The search for another Pokémon in the list.
-const double NEAR_TOP = 0.93;                               //  first the ones from this share of the highest CP of the league ...
-const double HALF = 0.50;                                   //  ... then down to WEAK, to this share, and what is left
-const int NAMES_MISSING = 3;                                //  this many Pokémon of the teams file that are not in the list any more: no more of them
-const int SAME_AGAIN = 3;                                   //  a search that only shows the kinds of the party is done again without those, this often at most
-const int ERASE = 40;                                       //  letters taken out of the search field when it is not known what is in it
-
 bool usable(const cv::Mat& img){
     return !img.empty() && img.type() == CV_8UC3;
 }
@@ -113,6 +106,13 @@ Row row_of(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps){
 bool same_name(const QString& a, const QString& b){
     return !a.isEmpty() && !b.isEmpty() && Nav::similarity(a.toUpper(), b.toUpper()) >= 0.8;
 }
+
+//  The search for another Pokémon in the list.
+const double NEAR_TOP = 0.93;                               //  first the ones from this share of the highest CP of the league ...
+const double HALF = 0.50;                                   //  ... then down to WEAK, to this share, and what is left
+const int NAMES_MISSING = 3;                                //  this many Pokémon of the teams file that are not in the list any more: no more of them
+const int SAME_AGAIN = 3;                                   //  a search that only shows the kinds of the party is done again without those, this often at most
+const int ERASE = 40;                                       //  letters taken out of the search field when it is not known what is in it
 
 //  The word Search in the list of the Pokémon: nothing is typed there yet.
 const Nav::Word* search_word(const Nav::Lines& lines){
@@ -312,7 +312,10 @@ QString swap_out(
     Nav::Lines lines = host.ocr_lines(list, 0, std::nullopt);
     host.beat();
     host.save_picture("g_battle_swap.png", list);
-    if (cancel_word(lines, list.rows) == nullptr){
+    Nav::Spot cancel;                           //  (at the bottom, whatever the list shows)
+    if (const Nav::Word* word = cancel_word(lines, list.rows)){
+        cancel = {word->x, word->y};
+    }else{
         return "the list of the Pokémon did not open (see debug/g_battle_swap.png)";
     }
 
@@ -428,26 +431,28 @@ QString swap_out(
             for (const Nav::PartyCp& cp : cps){
                 swaps.weak.insert(cp.cp);
             }
-            const Nav::Word* cancel = cancel_word(lines, list.rows);
-            host.tap(cancel != nullptr ? cancel->x : (int)(0.28 * list.cols), cancel != nullptr ? cancel->y : (int)(Nav::PICKER_DONE[1] * list.rows));
+            host.tap(cancel.first, cancel.second);
         }
         return QString("the list has no %1 Pokémon to take (see debug/g_battle_swap.png)").arg(weak.has_value() ? "better" : "other");
     }
     swaps.cps.insert(chosen->cp);
+    swaps.weak.insert(chosen->cp);              //  (the best there is, also when it is weak: not looked at again)
     host.log(QString("battle: taking %1 CP %2 at (%3, %4)").arg(chosen->name.isEmpty() ? QString("the Pokémon with") : chosen->name).arg(chosen->cp)
         .arg(chosen->at.first).arg(chosen->at.second));
     host.tap(chosen->at.first, chosen->at.second);
     host.sleep(1.2);
     const cv::Mat picked = host.screenshot();
-    Nav::Spot done{(int)(Nav::PICKER_DONE[0] * picked.cols), (int)(Nav::PICKER_DONE[1] * picked.rows)};
-    for (const Vision::Button& button : Vision::wide_buttons(picked, 0.8)){
-        if (button.color == "green"){
-            const Vision::Spot at = Vision::button_spot(button);
-            done = {(int)(at.x * picked.cols), (int)(at.y * picked.rows)};
-            break;
+    const Nav::Spot place{(int)(Nav::PICKER_DONE[0] * picked.cols), cancel.second};     //  (DONE is next to CANCEL)
+    std::optional<Nav::Spot> done;
+    for (const Vision::Button& button : Vision::wide_buttons(picked, 0.8)){             //  (the first green one is the lowest: that need not be it)
+        const Vision::Spot at = Vision::button_spot(button);
+        const Nav::Spot spot{(int)(at.x * picked.cols), (int)(at.y * picked.rows)};
+        const auto off = [&](const Nav::Spot& one){ return std::hypot(one.first - place.first, one.second - place.second); };
+        if (button.color == "green" && (!done.has_value() || off(spot) < off(*done))){
+            done = spot;
         }
     }
-    host.tap(done.first, done.second);
+    host.tap(done.value_or(place).first, done.value_or(place).second);
     return QString();
 }
 
