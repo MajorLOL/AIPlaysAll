@@ -413,9 +413,8 @@ void Eyes::close(){
 //  (something small of the game over the button).
 bool map_visible(const cv::Mat& canvas){
     const int x = 883;
-    const int beside = 48;
     const int reach = 100;
-    if (canvas.rows <= 2030 || canvas.cols <= x + reach + beside){
+    if (canvas.rows <= 2030 || canvas.cols <= x + 2 * reach){
         return false;
     }
     const auto red = [&](int px, int py){
@@ -442,6 +441,7 @@ bool map_visible(const cv::Mat& canvas){
         right++;
     }
     const int middle = (left + right) / 2;
+    const int beside = std::max(48, (int)(0.85 * (right - left) / 2));      //  (a tall phone is drawn wider on the canvas: its ball is an egg)
     const cv::Vec3b& disc = canvas.at<cv::Vec3b>(1991, middle);
     const int light = canvas.at<cv::Vec3b>(2030, x)[1];
     const bool grey = spread(disc) < 40 && disc[1] > 0.4 * light && disc[1] < 0.85 * light;
@@ -1248,7 +1248,7 @@ Result Battle_Loop::run(){
                 break;
             }
             if (started.has_value() && now - *started > FIGHT_SECONDS){
-                out.why = "the fight takes too long";
+                out.why = TOO_LONG;
                 break;
             }
             Look seen;
@@ -1258,7 +1258,7 @@ Result Battle_Loop::run(){
                 errors++;
                 log(QString("battle: screenshot failed (%1)").arg(e.what()));
                 if (errors > 8){
-                    out.why = "the phone does not answer";
+                    out.why = NO_ANSWER;
                     break;
                 }
                 host.sleep(1.0);
@@ -1993,7 +1993,7 @@ Result Battle_Loop::run(){
                 errors++;
                 log(QString("battle: error in the fight loop: %1").arg(e.what()));
                 if (errors > 8){
-                    out.why = "too many errors";
+                    out.why = TOO_MANY_ERRORS;
                     break;
                 }
             }
@@ -2010,12 +2010,16 @@ Result Battle_Loop::run(){
 
 
 bool fight_on_picture(Host& host, const cv::Mat& shot){
-    cv::Mat small = shot;
-    if (shot.cols != VIEW_W){
-        cv::resize(shot, small, cv::Size(VIEW_W, (int)std::nearbyint(shot.rows * 704.0 / shot.cols)), 0, 0, cv::INTER_AREA);
+    try{
+        cv::Mat small = shot;
+        if (shot.cols != VIEW_W){
+            cv::resize(shot, small, cv::Size(VIEW_W, (int)std::nearbyint(shot.rows * 704.0 / shot.cols)), 0, 0, cv::INTER_AREA);
+        }
+        const QString state = fight_state(host, small);
+        return state == "fight" || state == "prompt";
+    }catch (const cv::Exception&){
+        return false;                                   //  (a picture that cannot be read says nothing: no reason to end the battles)
     }
-    const QString state = fight_state(host, small);
-    return state == "fight" || state == "prompt";
 }
 
 bool fight_on_screen(Host& host){

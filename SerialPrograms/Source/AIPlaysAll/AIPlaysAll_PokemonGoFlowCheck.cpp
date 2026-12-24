@@ -511,6 +511,10 @@ public:
     }
     void touch(int, int y) override{
         taps += m_screen == FIGHT ? 1 : 0;
+        if (m_screen == MAP && (size_t)fights < m_script.size()){       //  (the menus between the map and the party screen are not played here)
+            show(PARTY);
+            return;
+        }
         if (asked()){
             const bool yes = y < NO_AT - 60;
             given_up += yes && m_screen == ASK_FIGHT ? 1 : 0;
@@ -534,8 +538,9 @@ public:
         t += 20;
         show(part.after);
         Loop::Result out;
-        out.result = part.result;
-        out.why = !part.result.isEmpty() ? QString() : stopped ? QString("stopped") : QString("back on the map");
+        const bool over = part.result == "win" || part.result == "loss";
+        out.result = over ? part.result : QString();
+        out.why = over ? QString() : stopped ? QString("stopped") : !part.result.isEmpty() ? part.result : QString("back on the map");
         return out;
     }
 
@@ -580,6 +585,10 @@ int check_let_go(const QString& fixtures, QStringList& report){
         {"without a result that ends on its party screen", PARTY, {{"", PARTY}}, 1, false, 1, 0, 0},     //  (YES to the question is right there)
         {"without a result before one that is won", PARTY, {{"", PARTY}, {"win", LIST}}, 2, false, 2, 1, 0},     //  (YES again: that fight is over)
         {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
+        {"that is over, with the leagues not read before the next one", PARTY, {{"loss", LIST}, {"win", MAP}}, 2, false, 2, 2, 0},     //  (YES, and on)
+        {"that hangs", PARTY, {{Loop::TOO_LONG, FIGHT}}, 5, false, 1, 0, 1},        //  (eight minutes of it are enough)
+        {"let go of often, in two battles", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", PARTY}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT},
+            {"", FIGHT}, {"win", MAP}}, 3, false, 10, 2, 0},
         {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
     };
     int wrong = 0;

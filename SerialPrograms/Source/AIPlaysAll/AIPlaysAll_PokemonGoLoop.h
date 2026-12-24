@@ -355,6 +355,10 @@ struct Result{
     int seconds = 0;
     bool gave_up = false;
 };
+//  The answers in `why` of a game or a phone that hangs: the same fight is not taken up again after them.
+inline constexpr const char* TOO_LONG = "the fight takes too long";
+inline constexpr const char* NO_ANSWER = "the phone does not answer";
+inline constexpr const char* TOO_MANY_ERRORS = "too many errors";
 
 //  Plays the battle that is about to start (or is going on) until its result screen (or until `why`).  use_spots: where
 //  USE THIS PARTY is, tapped again when the party screen is still there after a while.

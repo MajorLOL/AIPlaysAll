@@ -516,15 +516,16 @@ std::optional<Battle::TeamEntry> team_entry(const QJsonObject& e){
 
 //  ---- the map or the fight (24 December 2026): drawn, with the colours and places that were measured on the pictures of that run
 
-//  The map: the Poké Ball button at the bottom, its middle moved by (dx, dy) and drawn `size` times as big.
-cv::Mat drawn_map(double dx = 0, double dy = 0, double size = 1.0){
+//  The map: the Poké Ball button at the bottom, its middle moved by (dx, dy), drawn `size` times as big and `wide` times as wide.
+cv::Mat drawn_map(double dx = 0, double dy = 0, double size = 1.0, double wide = 1.0){
     cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(150, 220, 160));
     const cv::Point at((int)std::lround(883 + dx), (int)std::lround(1991 + dy));
     const auto big = [&](double r){ return (int)std::lround(r * size); };
-    cv::circle(img, at, big(85), cv::Scalar(253, 253, 253), cv::FILLED);
-    cv::ellipse(img, at, cv::Size(big(85), big(85)), 0, 180, 360, cv::Scalar(68, 55, 253), cv::FILLED);
-    cv::circle(img, at, big(35), cv::Scalar(253, 253, 253), cv::FILLED);
-    cv::circle(img, at, big(25), cv::Scalar(166, 167, 147), cv::FILLED);
+    const auto egg = [&](double r){ return cv::Size(big(r * wide), big(r)); };
+    cv::ellipse(img, at, egg(85), 0, 0, 360, cv::Scalar(253, 253, 253), cv::FILLED);
+    cv::ellipse(img, at, egg(85), 0, 180, 360, cv::Scalar(68, 55, 253), cv::FILLED);
+    cv::ellipse(img, at, egg(35), 0, 0, 360, cv::Scalar(253, 253, 253), cv::FILLED);
+    cv::ellipse(img, at, egg(25), 0, 0, 360, cv::Scalar(166, 167, 147), cv::FILLED);
     return img;
 }
 
@@ -577,6 +578,11 @@ int check_map_or_fight(QStringList& report){
     }
     for (const double size : {0.9, 1.1}){
         check(map_visible(drawn_map(0, 0, size)), QString("the drawn map is not seen with its button %1 times as big").arg(size));
+    }
+    for (const double wide : {0.9, 1.5, 1.8, 2.2}){             //  (a tall phone, stretched to the canvas)
+        for (const int dy : {0, -15}){
+            check(map_visible(drawn_map(0, dy, 1.0, wide)), QString("the drawn map is not seen with its button %1 times as wide, moved by %2").arg(wide).arg(dy));
+        }
     }
     cv::Mat covered = map.clone();
     cv::circle(covered, cv::Point(940, 1950), 22, cv::Scalar(60, 170, 255), cv::FILLED);
