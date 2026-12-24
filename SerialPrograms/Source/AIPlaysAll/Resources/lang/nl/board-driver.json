@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: een board waarvan het stuurprogramma in Windows ontbreekt (setup en zelftest), in deze taal.",
+ "A board is plugged in, but Windows has no driver for it.": "Er is een board aangesloten, maar Windows heeft er geen stuurprogramma voor.",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "De USB-chip is een %1. Installeer het %2-stuurprogramma, haal het board los en sluit het opnieuw aan.",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "Er is geen COM-poort te zien: er is geen bord voor een console aangesloten, de USB-kabel laadt alleen op, of het stuurprogramma ontbreekt.",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "Nog steeds geen COM-poort? Installeer het stuurprogramma van de USB-chip (CP210x of CH340): de setup heeft voor elk een knop.",
+ "CH343 driver": "CH343-stuurprogramma"
+}

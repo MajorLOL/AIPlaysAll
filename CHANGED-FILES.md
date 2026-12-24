@@ -815,6 +815,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
 
+## Nine pull requests of Pokémon Automation (24 December 2026)
+
+- As they are there: #2145, #2146, #2147 (without `DeviceDropdownAliases.cpp`), #2148, #2133, #2159, #2162, #2178 and, still open there, #2154; so these files differ no more than before
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_PhoneUsb.cpp`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_TestLog.cpp`, `AIPlaysAll_Updater.cpp` (miniz 3.1.2)
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests)
+
 ## mGBA built into the program (8 December 2026)
 
 - M `SerialPrograms/CMakeLists.txt` (links libmgba), A `SerialPrograms/cmake/Mgba.cmake`
@@ -969,3 +975,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - A `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_Tests.cpp`, `StreamHistoryTracker_Tests.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A capture card in another USB port keeps its picture (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`

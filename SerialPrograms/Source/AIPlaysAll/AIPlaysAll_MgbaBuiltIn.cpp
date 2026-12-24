@@ -15,7 +15,7 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Sockets/ServerSocket.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/MgbaLink/MgbaLink_Connection.h"
 #include "Controllers/MgbaLink/MgbaLink_Protocol.h"
