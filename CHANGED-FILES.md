@@ -891,7 +891,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 
 ## No graphics device for a window that does not need one (23 December 2026)
 
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown; the mouse is measured on the video, 24 December 2026)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (no hidden `QQuickWidget` in the main window any more)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`, `VideoFrameConversion.cpp` (the colors that matched are kept for the next start)
 
