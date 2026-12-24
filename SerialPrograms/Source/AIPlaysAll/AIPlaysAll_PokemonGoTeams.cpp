@@ -1849,8 +1849,8 @@ bool keyboard_open(const Nav::Lines& lines, int h){
 }
 
 //  Types our name in 'Set battle party name' and closes it.  `shot` and `lines`: that dialog, and then the screen after it; `how`: what closed it.
-//  false: OK did not close it.  CANCEL did then, so the next party starts on the PARTY tab.
-bool party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines, QString& how){
+//  false: OK did not close it.  CANCEL did then, so the next party starts on the PARTY tab.  `section`: whose party it is, for the log.
+bool party_type_name(Host& host, const QString& section, cv::Mat& shot, Nav::Lines& lines, QString& how){
     const int h = shot.rows;
     if (!keyboard_open(lines, h)){                      //  (with the keyboard open the field has the focus already)
         tap_at(host, Party::name_dialog(shot, lines).field);
@@ -1891,8 +1891,9 @@ bool party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines, QString& how)
     }
     host.save_picture("g_party_name_ok.png", before);
     host.save_picture("g_party_name_after.png", shot);
-    host.log(QString("party: OK does not close 'Set battle party name' (tapped %1; now %2) - CANCEL; see debug/g_party_name_ok.png and g_party_name_after.png")
-        .arg(tapped.join(", then "), reads_of(lines, 80)));
+    //  (two lines: the second is told as the reason of the failure, so it is the same one every time)
+    host.log(QString("party: %1: tapped OK at %2; the screen now: %3").arg(section, tapped.join(", then "), reads_of(lines, 80)));
+    host.log(QString("party: %1: OK does not close 'Set battle party name' - CANCEL; see debug/g_party_name_ok.png and g_party_name_after.png").arg(section));
     const std::optional<Nav::Spot> cancel = Party::name_dialog(shot, lines).cancel;
     if (cancel.has_value()){
         tap_at(host, *cancel);
@@ -1905,7 +1906,7 @@ bool party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines, QString& how)
 }
 
 //  Gives a card our name.  `shot` and `lines`: the screen after it.
-bool party_rename(Host& host, int card_y, cv::Mat& shot, Nav::Lines& lines){
+bool party_rename(Host& host, const QString& section, int card_y, cv::Mat& shot, Nav::Lines& lines){
     shot = host.screenshot();
     const int h = shot.rows;
     const int w = shot.cols;
@@ -1919,7 +1920,7 @@ bool party_rename(Host& host, int card_y, cv::Mat& shot, Nav::Lines& lines){
         return false;
     }
     QString how;
-    if (!party_type_name(host, shot, lines, how)){
+    if (!party_type_name(host, section, shot, lines, how)){
         return false;
     }
     QStringList close_by;
@@ -2093,7 +2094,7 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                     break;
                 }
                 if (card.has_value() && attempt > 0){   //  (just filled: the new card still has the game's name)
-                    if (party_rename(host, card->y, shot, lines)){
+                    if (party_rename(host, p.section, card->y, shot, lines)){
                         made[p.section] = cps_json(p.members);
                     }else{
                         lost = !on_party_tab(lines, h);
@@ -2131,7 +2132,7 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                     if (Nav::party_screen(nl, h) == "name"){    //  (23 December: the + asks for the name first)
                         host.log(QString("party: %1: the + asks for the name of the new party - %2").arg(p.section, Nav::PARTY_NAME));
                         QString how;
-                        if (!party_type_name(host, nxt, nl, how)){
+                        if (!party_type_name(host, p.section, nxt, nl, how)){
                             shot = nxt;
                             lines = nl;
                             lost = !on_party_tab(nl, h);

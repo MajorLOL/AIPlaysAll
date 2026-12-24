@@ -799,7 +799,7 @@ int run_party_checks(QStringList& report){
         tab.ok_fails = 2;
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.sections[2].cards.size() == 1 && tab.wrong_plus == 0 && tab.opened == 1 && tab.map
-              && tab.kept.contains("g_party_name_ok.png") && !tab.told.filter("OK does not close").isEmpty(),
+              && tab.kept.contains("g_party_name_ok.png") && !tab.told.filter("LEAGUE: OK does not close").isEmpty(),
               QString("after a name that is not taken the next party is not made from the same page (%1 made, %2 x opened): %3").arg(made).arg(tab.opened).arg(tab.told.join(" / ")));
     }
     {   //  DONE of the first party does nothing: no swipes over the list, and the second party is made all the same.
