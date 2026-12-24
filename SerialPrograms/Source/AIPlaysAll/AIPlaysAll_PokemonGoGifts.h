@@ -119,7 +119,7 @@ QJsonObject state_json(const State& state);
 //  How a round went.
 struct Round{
     bool bag_full = false;                              //  the bag got full in it: gifts are left, and the next round starts there
-    bool failed = false;                                //  the friend list did not open, or was lost on the way
+    bool failed = false;                                //  the friend list did not open, was lost on the way, or no friend was read on it
 };
 
 

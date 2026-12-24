@@ -345,8 +345,8 @@ void bag_before_battles(Host& host, State& state){
 namespace{
 
 //  Is it time for the gifts?  Once an hour; the daily run has one round for each app.  (Until 24 December 2026 that was its only try: in the logs of
-//  three weeks 23 of the 92 rounds did not find the friend list, lost it on the way or ended in an error.  None of them came back, and 21 of these
-//  apps were played for more than ten minutes after that.)
+//  three weeks 30 of the 92 rounds did not find the friend list (2), lost it on the way (19), read no friend on it (5) or ended in an error (4).
+//  None of them came back, and after 28 of them the app was played for more than ten minutes more.)
 bool gifts_due(Host& host, const State& state){
     if (!host.wanted("daily_cycle")){
         return host.wall() - state.gift_last > GIFT_INTERVAL;

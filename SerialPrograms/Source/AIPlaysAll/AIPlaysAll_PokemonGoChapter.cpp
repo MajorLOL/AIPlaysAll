@@ -343,9 +343,8 @@ Result run(Bot::PhoneBot& bot, const QString& key){
                 : (res.used.has_value() ? QString("searched; %1 of %2 places used").arg(*res.used).arg(res.max.value_or(0)) : QString("searched"))
                     + " - see debug/g_storage_result.png";
         }else if (key == "gifts"){
-            bot.gifts_round();
-            result.ok = true;
-            result.how = "round over (see the gift lines above)";
+            result.ok = bot.gifts_round();
+            result.how = result.ok ? "round over (see the gift lines above)" : "the round did not come off (see the gift lines above)";
         }
     }catch (const Flow::Interrupted&){
         result.ok = false;

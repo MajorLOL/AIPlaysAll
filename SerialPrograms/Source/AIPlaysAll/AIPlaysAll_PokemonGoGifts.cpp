@@ -799,6 +799,9 @@ Round gifts_round(Host& host){
         host.sleep(2);
         scrolled++;
     }
+    if (seen.empty()){                                  //  the list opened, but not one friend was read on it: 5 of the 92 rounds in the logs
+        out.failed = true;                              //  until 24 December 2026, and other rounds of those days read plenty
+    }
     const int next = next_start(state.scrolled, scrolled, ended, full_at, state.opened.size() > opened_before);
     if (next != state.scrolled){
         if (next > 0){
@@ -808,12 +811,18 @@ Round gifts_round(Host& host){
         save_gift_state(host, state);
     }
     host.log(QString("gifts: done (today: %1 opened, %2 sent)").arg(state.opened.size()).arg(state.sent.size()));
-    for (int k = 0; k < 4; k++){                        //  back to the map
-        host.back();
-        host.sleep(2.5);
-        if (host.on_map(host.screenshot())){
-            break;
+    try{
+        for (int k = 0; k < 4; k++){                    //  back to the map
+            host.back();
+            host.sleep(2.5);
+            if (host.on_map(host.screenshot())){
+                break;
+            }
         }
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){                   //  (the round is over: this does not make it one that has to come again)
+        host.log(QString("gifts: on the way back to the map: error ") + QString::fromUtf8(e.what()));
     }
     out.bag_full = state.bag_full_round;
     return out;

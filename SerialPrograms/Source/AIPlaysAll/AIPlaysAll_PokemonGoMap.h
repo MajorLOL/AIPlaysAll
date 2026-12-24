@@ -182,7 +182,7 @@ public:
     //  The count of the day after counting one more of "caught", "fled" or "stops": "(today: 3 caught, ...)".
     virtual QString count(const QString& key) = 0;
     //  The parts that are not here yet.
-    virtual bool gifts_round() = 0;                 //  open the gifts of the friends and send them; false: the friend list did not open, or was lost
+    virtual bool gifts_round() = 0;                 //  open the gifts of the friends and send them; false: it did not come off (Gifts::Round)
     virtual void check_menu_full() = 0;             //  is the bag full as well (through the main menu)?
     virtual void check_all_full() = 0;
     virtual int clean_bag() = 0;                    //  throw away what is too much; how many kinds were thrown away (throws std::runtime_error)

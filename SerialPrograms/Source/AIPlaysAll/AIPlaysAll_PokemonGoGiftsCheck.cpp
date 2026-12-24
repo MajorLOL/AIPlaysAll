@@ -221,9 +221,12 @@ QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
         return null;
     }
     if (fn == "gifts_round"){
-        //  (What it returns is new here: the lines of the Python code say how the round went.)
+        //  (What it returns is new here: the lines of the Python code say how the round went.  Not when there was no friend on the list: then the
+        //  round of the Python code was done.)
         const Round round = gifts_round(host);
-        if (round.failed != (host.logged("friend list not found") || host.logged("lost the friend list"))){
+        const QJsonValue friends = host.spec().value("sim").toObject().value("friends");
+        const bool nobody = friends.isArray() && friends.toArray().isEmpty();
+        if (round.failed != (nobody || host.logged("friend list not found") || host.logged("lost the friend list"))){
             host.fail(round.failed ? "the round came off, but it says that it did not" : "the round did not come off, and it does not say so");
         }
         if (round.bag_full != host.logged("the bag is full")){
@@ -333,6 +336,74 @@ private:
     qsizetype m_rounds = 0;
 };
 
+//  A friend list with one friend on it, who got a gift today already (or with nobody), and a phone that answers no more, or a person who presses Stop,
+//  when the round is on its way back to the map.
+class FriendList : public Pretend::Game, public Gifts::Host{
+public:
+    enum class After{ MAP, NO_ANSWER, STOP };
+
+    FriendList(bool nobody, After after) : m_nobody(nobody), m_after(after){}
+
+    //  How the round went.
+    QString play(){
+        try{
+            const Round round = Gifts::gifts_round(*this);
+            return round.failed ? "did not come off" : "came off";
+        }catch (const Flow::Interrupted&){
+            return "stopped";
+        }catch (const std::exception& e){
+            return QString("error ") + e.what();
+        }
+    }
+
+    cv::Mat screenshot() override{
+        if (over() && m_after == After::STOP){
+            throw Flow::Interrupted();
+        }
+        if (over() && m_after == After::NO_ANSWER){
+            throw std::runtime_error("the screenshot of the phone failed");
+        }
+        return Pretend::Game::screenshot();
+    }
+    cv::Mat picture() override{ return cv::Mat(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(90, 90, 90)); }
+    Nav::Lines lines() override{
+        Nav::Lines out{line("SOCIAL FRIENDS PARTY", 230)};
+        if (!m_nobody){
+            out.push_back(line("ANNA", 800));
+            out.push_back(line("ANNA CAUGHT PIKACHU!", 870));
+        }
+        return out;
+    }
+    void touch(int, int) override{}
+    void drag(int, int, int, int) override{}
+    void go_back() override{ map = over(); }
+    void tap_press(int, int, int) override{}
+    QString package() override{ return "game"; }
+    QString today() override{ return "2026-12-24"; }
+    std::optional<QByteArray> gift_state_read(const QString&) override{ return QByteArray(R"({"day": "2026-12-24", "sent": ["ANNA"]})"); }
+    void gift_state_write(const QString&, const QByteArray&) override{}
+
+private:
+    bool over() const{ return !told.filter("gifts: done").isEmpty(); }
+    static Nav::Line line(const QString& text, int y){
+        Nav::Line out;
+        out.text = text;
+        out.x = 884;
+        out.y = y;
+        for (const QString& word : text.split(' ')){
+            Nav::Word w;
+            w.text = word;
+            w.x = 884;
+            w.y = y;
+            out.words.push_back(w);
+        }
+        return out;
+    }
+
+    const bool m_nobody;
+    const After m_after;
+};
+
 }
 
 
@@ -395,6 +466,18 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_again("no daily run: once an hour, whatever happens", "D", false, 130, "0 61 122");
     check_again("no daily run, and the rounds do not come off", "F", false, 130, "0 61 122");
     check_again("no daily run, and the rounds end in an error", "E", false, 130, "0 61 122");
+    const auto check_list = [&](const char* what, bool nobody, FriendList::After after, const char* wanted){
+        const QString went = FriendList(nobody, after).play();
+        if (went != wanted){
+            report << QString("FAILED: gifts, %1: the round '%2' and not '%3'").arg(what, went, wanted);
+            failed++;
+        }
+    };
+    check_list("every friend has a gift already", false, FriendList::After::MAP, "came off");
+    check_list("no friend can be read on the list", true, FriendList::After::MAP, "did not come off");
+    check_list("no picture on the way back to the map", false, FriendList::After::NO_ANSWER, "came off");
+    check_list("no friend read, and no picture on the way back", true, FriendList::After::NO_ANSWER, "did not come off");
+    check_list("Stop on the way back to the map", false, FriendList::After::STOP, "stopped");
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);
