@@ -29,8 +29,8 @@
  *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
  *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop (of any that a look saw, also one behind the
  *  trainer, since 24 December), the orange "R" of Team GO Rocket over a stop, and what stands too far away or too low on the screen are not
- *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone for ten
- *  minutes when two in a row take no spin.
+ *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, the PokéStops are left alone for ten
+ *  minutes when two in a row take no spin, and a PokéStop with Team GO Rocket is not opened while the Pokémon storage is full.
  *
  */
 

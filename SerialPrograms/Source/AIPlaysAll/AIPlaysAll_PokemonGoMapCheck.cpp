@@ -661,17 +661,24 @@ struct Place{
     const char* name;
     std::vector<Shown> shown;
     std::optional<Point> tap;                   //  where the tap goes (about); none: no tap, the camera is turned
+    bool full = false;                          //  the Poké Ball at the bottom is gold: the Pokémon storage is full (the camera is not turned then)
 };
 
 //  A map without anything on it, and a detector that says what it is told to.  The number of a picture is its colour.
 class Field : public Pretend::Game, public Brain::Detector{
 public:
-    explicit Field(const std::vector<Shown>& all) : m_shown(all){}
+    Field(const std::vector<Shown>& all, bool full) : m_shown(all), m_full(full){}
 
     std::optional<Point> tapped;
     bool turned = false;
 
-    cv::Mat picture() override{ return cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(m_pictures++, 0, 0)); }
+    cv::Mat picture() override{
+        cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(m_pictures++, 0, 0));
+        if (m_full){
+            cv::circle(img, cv::Point(880, 1985), 40, cv::Scalar(40, 190, 250), cv::FILLED);
+        }
+        return img;
+    }
     Nav::Lines lines() override{ return Nav::Lines(); }
     void touch(int x, int y) override{
         if (!tapped.has_value()){
@@ -700,6 +707,7 @@ public:
 
 private:
     std::vector<Shown> m_shown;
+    bool m_full;
     int m_pictures = 0;
 };
 
@@ -795,10 +803,22 @@ int check_places(QStringList& report){
             seen('w', Shown::FIRST, "pokemon", 0.34, 756, 1653, 118, 42),
             seen('w', Shown::NEXT, "pokemon", 0.36, 859, 1675, 197, 110),
         }, std::nullopt},
+        //  24 December, 17:15 to 17:41: eight taps on this Rocket stop with a full storage: the game refuses the fight
+        {"a PokéStop with Team GO Rocket", {
+            seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
+        }, Point{1583, 1452}},
+        {"a PokéStop with Team GO Rocket, and the storage is full", {
+            seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
+            seen('w', ALWAYS, "pokestop", 0.41, 1580, 1460, 240, 420),
+        }, std::nullopt, true},
+        {"another PokéStop, when the storage is full", {
+            seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
+            seen('w', ALWAYS, "pokestop", 0.96, 807, 1145, 200, 370),
+        }, Point{807, 1145}, true},
     };
     int failed = 0;
     for (const Place& place : places){
-        Field game(place.shown);
+        Field game(place.shown, place.full);
         Brain::Eyes eyes(game);
         State state;
         state.bag_start = 0;                            //  (the bag and the gifts of this run are done)
@@ -813,7 +833,7 @@ int check_places(QStringList& report){
             wrong = game.tapped.has_value() ? QString("tapped at (%1, %2)").arg(game.tapped->x).arg(game.tapped->y) : QString("not tapped");
         }else if (place.tap.has_value() && (std::abs(game.tapped->x - place.tap->x) > 3 || std::abs(game.tapped->y - place.tap->y) > 3)){
             wrong = QString("tapped at (%1, %2), not at (%3, %4)").arg(game.tapped->x).arg(game.tapped->y).arg(place.tap->x).arg(place.tap->y);
-        }else if (!place.tap.has_value() && !game.turned){
+        }else if (!place.tap.has_value() && !place.full && !game.turned){
             wrong = "the camera was not turned";
         }
         if (!wrong.isEmpty()){
@@ -821,7 +841,7 @@ int check_places(QStringList& report){
             failed++;
         }
     }
-    report << QString("map: %1 places with a \"Pokémon\" looked at, %2 went another way").arg(places.size()).arg(failed);
+    report << QString("map: %1 places with a \"Pokémon\" or a PokéStop looked at, %2 went another way").arg(places.size()).arg(failed);
     return failed;
 }
 

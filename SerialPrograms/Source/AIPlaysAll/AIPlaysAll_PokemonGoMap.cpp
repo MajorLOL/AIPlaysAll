@@ -540,7 +540,10 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         return false;
     };
     //  Team GO Rocket at a stop: with "rocket_fight" that stop is opened first (the grunt starts the battle), otherwise left alone.
-    const bool fight_rockets = host.wanted("rocket_fight");
+    //  (Not while the storage is full, with the sight filters: the game refuses the fight then, with its notice about the storage.  Of the 24 taps on
+    //  a Rocket stop with a full storage, 9 and 24 December 2026, none became a battle, and 12 of them took two and a half minutes to find out.)
+    const bool full = box_full_ball(img);
+    const bool fight_rockets = host.wanted("rocket_fight") && !(filters && full);
     std::vector<Detection> stops;
     if (fight_rockets){
         for (const Detection& r : rockets){
@@ -556,7 +559,6 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
     }
 
-    const bool full = box_full_ball(img);
     if (full != state.storage_full){
         state.storage_full = full;
         if (full){
