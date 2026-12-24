@@ -12,7 +12,7 @@
  *
  *  The stories have a text reader that reads every button.  On a phone it does not see white letters on orange or green (AIPlaysAll_PokemonGoQuests.h),
  *  so the bot plays a pretend game as well (Season): drawn here with the places and colours that the game has on an unfolded phone, and with a reader that
- *  gives those letters only for the picture of the darkest colours.
+ *  gives those letters only for the picture of the darkest colours, and that misses names in the row under the tabs as the one of the phone does.
  *
  */
 
@@ -64,6 +64,11 @@ public:
     std::pair<QString, double> screen_class(const cv::Mat&) override{
         const QJsonArray event = out("class", "the screen classifier");
         return {event.at(2).toString(), event.at(3).toDouble()};
+    }
+
+    //  A reading of the darkest colours (a picture of one colour) is something of the port alone: the Python code had none, and the stories know nothing of it.
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        return img.channels() == 1 ? Nav::Lines() : Story::Host::ocr_lines(img, y0, y1, scale);
     }
 };
 
@@ -146,6 +151,7 @@ const cv::Scalar WHITE(255, 255, 255);
 const cv::Scalar NIGHT(36, 30, 19);                         //  behind the research
 const cv::Scalar GOLD(48, 106, 138);                        //  behind a pass
 const cv::Scalar INK(100, 90, 55);
+const cv::Scalar PINK(180, 128, 231);
 const int TABS_Y = 356;                                     //  the row GO PASS | RESEARCH
 const int ROW_Y = 541;                                      //  the row under it
 const cv::Point ROUND_X(884, 1976);                         //  the round X at the bottom
@@ -287,6 +293,7 @@ public:
     bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
     bool bag_full = false;
     bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
+    bool dots = false;                                      //  a pass with something to claim has a dot beside its name, as the tabs of the research do
     int list_down = 0;                                      //  how far the list of rewards has been scrolled
     int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
 
@@ -332,6 +339,15 @@ public:
         }
     }
     void go_back() override{ act("X"); }
+    //  (24 December, on a screenshot of the phone: of the top of the page alone, in grey, the reader gives the two tabs and nothing of the row under them)
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        Nav::Lines out = Painted::ocr_lines(img, y0, y1, scale);
+        const int row = ROW_Y - (row_goes_along ? m_down : 0);
+        if (img.channels() == 3 && y1.has_value() && *y1 < H / 2 && (m_screen == Screen::RESEARCH || m_screen == Screen::PASS)){
+            out.erase(std::remove_if(out.begin(), out.end(), [&](const Nav::Line& line){ return line.y == row; }), out.end());
+        }
+        return out;
+    }
 
 private:
     Screen m_screen = Screen::RESEARCH;
@@ -406,15 +422,22 @@ private:
                 out.push_back(Thing{cv::Rect(317, TABS_Y - 18 - up, 36, 36), ORANGE, true, QString(), 0, 0, false, "PASS"});
             }
             if (m_screen == Screen::RESEARCH){
-                const std::vector<std::pair<QString, int>> tabs{{"TODAY", 335}, {"EVENTS", 884}, {"SPECIAL", 1430}};
+                //  (EVENTS has something new: a pink dot beside it, and the reader misses the name in the grey picture)
+                const std::vector<std::pair<QString, int>> tabs{{"TODAY", 335}, {"EVENTS", 909}, {"SPECIAL", 1430}};
                 for (const auto& [name, x] : tabs){
-                    out.push_back(Thing{cv::Rect(x - 250, 480 - up, 500, 120), NIGHT, false, name, x, ROW_Y - up, false, name});
+                    out.push_back(Thing{cv::Rect(x - 250, 480 - up, 500, 120), NIGHT, false, name, x, ROW_Y - up, name == "EVENTS", name});
                 }
+                out.push_back(Thing{cv::Rect(768, ROW_Y - 20 - up, 40, 40), PINK, true, QString(), 0, 0, false, "EVENTS"});
             }else{
                 for (size_t i = 0; i < passes.size(); i++){
                     const int first = (int)passes[i].name.section(' ', 0, 0).size();
                     const int x = passes[i].x - (int)(LETTER * W * (double)(passes[i].name.size() - first) / 2);
-                    out.push_back(Thing{cv::Rect(passes[i].x - 400, 480 - up, 800, 120), GOLD, false, passes[i].name, x, ROW_Y - up, false, QString("NAME %1").arg(i)});
+                    const QString is = QString("NAME %1").arg(i);
+                    const bool marked = dots && passes[i].rewards > 0;
+                    out.push_back(Thing{cv::Rect(passes[i].x - 400, 480 - up, 800, 120), GOLD, false, passes[i].name, x, ROW_Y - up, marked, is});
+                    if (marked){
+                        out.push_back(Thing{cv::Rect(x - (int)(LETTER * W * (first + 3) / 2) - 20, ROW_Y - 20 - up, 40, 40), ORANGE, true, QString(), 0, 0, false, is});
+                    }
                 }
             }
         }
@@ -529,14 +552,27 @@ int run_season_checks(QStringList& report){
         check(game.claimed == 4 && !game.gold() && game.kept.contains("g_quest_claimed.png"), "the four rewards of the pass are claimed: " + game.taps.join(", "));
     }
     for (const bool along : {false, true}){
+        for (const bool dots : {false, true}){
+            Season game;
+            game.row_goes_along = along;
+            game.dots = dots;
+            game.passes = TWO_PASSES;
+            game.passes[1].rewards = 3;
+            State state;
+            const QString got = claim_quests(game, state);
+            end(game, "claimed", got, QString("two passes, the second has the rewards%1%2").arg(along ? " (the tabs scroll along)" : "", dots ? " (and a dot)" : ""));
+            check(game.claimed == 3 && game.taps.contains("NAME 0") && game.taps.contains("NAME 1"), "both passes are looked at: " + game.taps.join(", "));
+            check(told(game, "quests: passes side by side: TROPICAL PARADISE | DECEMBER"), "the log names them: " + game.told.join(" / "));
+        }
+    }
+    {
         Season game;
-        game.row_goes_along = along;
         game.passes = TWO_PASSES;
-        game.passes[1].rewards = 3;
+        game.new_things = true;
         State state;
         const QString got = claim_quests(game, state);
-        end(game, "claimed", got, QString("two passes, the second has the rewards%1").arg(along ? " (the tabs scroll along)" : ""));
-        check(game.claimed == 3 && game.taps.contains("NAME 0") && game.taps.contains("NAME 1"), "both passes are looked at: " + game.taps.join(", "));
+        end(game, "nothing", got, "two passes with nothing to claim");
+        check(game.taps.contains("NAME 0") && game.taps.contains("NAME 1") && !told(game, "is not in the row"), "both are looked at: " + game.taps.join(", "));
     }
     {
         Season game;
@@ -593,6 +629,8 @@ int run_season_checks(QStringList& report){
         state.t = game.t;
         const QString got = claim_rest(game, state);
         end(game, "nothing", got, "a task that is done in SPECIAL");
+        check(game.taps.contains("TODAY") && game.taps.contains("EVENTS") && game.taps.contains("SPECIAL") && !told(game, "is not in the row"),
+            "all three tabs of the research are opened: " + game.taps.join(", "));
         check(game.claimed == 0 && told(game, "SPECIAL has a reward to claim, which is left to you") && game.kept.count("g_quest_special.png") == 2
             && std::abs(state.t - (game.t + REST - EVERY)) < 1, "it is left to the person, and said: " + game.taps.join(", "));
     }

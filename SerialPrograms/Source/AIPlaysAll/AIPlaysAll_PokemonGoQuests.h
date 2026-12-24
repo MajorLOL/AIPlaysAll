@@ -26,7 +26,8 @@
  *    the orange dot beside GO PASS (pass_dot), the orange bar CLAIM REWARD of a research that is done (claim_bars, read in the darkest of the three
  *    colours: darkest), the green button VIEW REWARDS under 'Claimable rewards', the orange button CLAIM ALL (claim_all_button) and the green button
  *    START ENCOUNTER under 'A Pokémon has appeared!'.  A picture without those colours (those of the stories) is looked at as before.
- *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).
+ *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).  That
+ *    row is read in its darkest colours as well: in grey a name with a dot beside it is missed, and in the top of the page alone all of them are.
  *  - claim_rest(): nothing in the GO PASS while the button stays gold: the rest of the research (further down TODAY, EVENTS, SPECIAL).
  *  - the eggs: the row INCUBATORS slides up after INCUBATE (white letters on green too: 'no free incubator' 54 of 54 times, without a look at the row), and
  *    the infinite incubator is found by its colours, because its sign is not read (free_incubators).
@@ -74,6 +75,7 @@ inline constexpr double REST = 3 * 60 * 60;             //  s: after a look at a
 inline constexpr int REST_LOOKS = 3;                    //  claim_rest(): the pictures looked at going down TODAY, EVENTS or SPECIAL
 inline constexpr double ROW_FROM = 0.225;               //  the row of names under the two tabs (TODAY | EVENTS | SPECIAL, or the passes)
 inline constexpr double ROW_TO = 0.27;
+inline constexpr double ROW_ROOM = 0.02;                //  the text reader gets this much more of the page above and below that row
 inline constexpr double LETTER = 0.0161;                //  the width of a letter in that row, a fraction of the width
 inline constexpr double NAMES_APART = 0.07;             //  two words further apart than this are two names
 inline constexpr double DOT_TO_NAME = 0.06;             //  the name GO PASS is this far right of its orange dot

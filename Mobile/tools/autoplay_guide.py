@@ -168,8 +168,9 @@ POINTS = [
                 "that is yours.",
         "log": ["quests: the quest button is gold", "quests: CLAIM REWARD of the research", "quests: CLAIM ALL",
                 "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open",
-                "quests: the quest button is still gold", "has a reward to claim, which is left to you"],
-        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special"],
+                "quests: the quest button is still gold", "has a reward to claim, which is left to you",
+                "quests: passes side by side: ", "is not in the row under the tabs"],
+        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special", "g_quest_row"],
         "funcs": ["quests_due", "claim_quests", "_claim_research", "claim_rest"],
         "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
                 "claimed.",

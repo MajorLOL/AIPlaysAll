@@ -298,9 +298,18 @@ bool open_pass(Map::Host& host, const cv::Mat& shot, const Nav::Lines& lines){
     return false;
 }
 
-//  The one of the names in the row under the tabs that is `text`.
-std::optional<Name> named(const Nav::Lines& lines, const cv::Mat& shot, const QString& text){
-    for (const Name& name : row_names(lines, shot.cols, shot.rows)){
+//  The names in the row under the tabs, as they are on the screen now.  The reader is given that row alone, in the darkest of the three colours.  In grey
+//  it missed names on a screenshot of the phone (24 December): of the whole page EVENTS, which had a dot beside it (something new, or something to claim),
+//  and of the top of the page (rows 100 to 700) all of them.  In the log of that visit: "the pass 'DECEMBER' is not in view any more".
+std::vector<Name> read_row(Map::Host& host, const cv::Mat& shot){
+    const int from = (int)((ROW_FROM - ROW_ROOM) * shot.rows);
+    const int to = (int)((ROW_TO + ROW_ROOM) * shot.rows);
+    return row_names(host.ocr_lines(darkest(shot), from, to, 0.6), shot.cols, shot.rows);
+}
+
+//  The one of those names that is `text`.
+std::optional<Name> named(const std::vector<Name>& names, const QString& text){
+    for (const Name& name : names){
         if (Nav::like(name.text, text, 0.8)){
             return name;
         }
@@ -308,20 +317,32 @@ std::optional<Name> named(const Nav::Lines& lines, const cv::Mat& shot, const QS
     return std::nullopt;
 }
 
-//  ... where it is now.  The page may have been scrolled down (`down` times) and the row with it: then up again first.
+//  All of them, for the log.
+QString all_names(const std::vector<Name>& names){
+    QStringList out;
+    for (const Name& name : names){
+        out << name.text;
+    }
+    return out.isEmpty() ? QString("no names") : out.join(" | ");
+}
+
+//  The name `text` in that row, where it is now.  The page may have been scrolled down (`down` times) and the row with it: then up again first.
 std::optional<Name> find_name(Map::Host& host, const QString& text, int down){
     for (int attempt = 0; attempt < 2; attempt++){
         const cv::Mat shot = host.screenshot();
         if (host.on_map(shot)){
             return std::nullopt;
         }
-        if (const std::optional<Name> name = named(host.ocr_lines(shot, 100, 700, 0.6), shot, text)){
+        const std::vector<Name> names = read_row(host, shot);
+        if (const std::optional<Name> name = named(names, text)){
             return name;
         }
-        if (down == 0){
+        if (down == 0 || attempt > 0){
+            host.log(QString("quests: '%1' is not in the row under the tabs (%2, debug/g_quest_row.png)").arg(text, all_names(names)));
+            host.save_picture("g_quest_row.png", shot);
             return std::nullopt;
         }
-        for (int k = 0; attempt == 0 && k < down; k++){
+        for (int k = 0; k < down; k++){
             host.swipe(884, 900, 884, 1700, 700);
             host.sleep(1.2);
         }
@@ -485,8 +506,11 @@ QString claim_quests(Map::Host& host, State& state){
         }
     }
     //  (7 December: two passes that run at the same time, side by side: TROPICAL PARADISE | DECEMBER)
-    const std::vector<Name> names = pages.empty() ? row_names(lines, shot.cols, h) : std::vector<Name>();
+    const std::vector<Name> names = pages.empty() ? read_row(host, shot) : std::vector<Name>();
     const bool side_by_side = names.size() > 1;
+    if (side_by_side){
+        host.log("quests: passes side by side: " + all_names(names));
+    }
     for (size_t i = 0; side_by_side && i < names.size(); i++){
         pages.push_back(Found{names[i].text, names[i].x, names[i].y});
     }
@@ -500,7 +524,6 @@ QString claim_quests(Map::Host& host, State& state){
         if (side_by_side && p > 0){
             const std::optional<Name> name = find_name(host, page->text, down);
             if (!name.has_value()){
-                host.log(QString("quests: the pass '%1' is not in view any more").arg(page->text));
                 break;
             }
             page = Found{name->text, name->x, name->y};
@@ -613,9 +636,8 @@ QString claim_rest(Map::Host& host, State& state){
         host.log("quests: the quest screen did not open");
         return "failed";
     }
-    const Nav::Lines lines = host.ocr_lines(shot, 100, 700, 0.6);
-    if (!named(lines, shot, "TODAY").has_value() && tap_word(host, lines, {"RESEARCH"}).has_value()){       //  (it opened on the GO PASS)
-        host.sleep(2.0);
+    if (!named(read_row(host, shot), "TODAY").has_value() && tap_word(host, host.ocr_lines(shot, 100, 700, 0.6), {"RESEARCH"}).has_value()){
+        host.sleep(2.0);                                    //  (it opened on the GO PASS)
     }
     int claimed = 0;
     bool bag_full = false;
@@ -625,7 +647,6 @@ QString claim_rest(Map::Host& host, State& state){
     for (const QString& tab : QStringList{"TODAY", "EVENTS", "SPECIAL"}){
         const std::optional<Name> name = find_name(host, tab, down);
         if (!name.has_value()){
-            host.log(QString("quests: no %1 of the research (%2)").arg(tab, Nav::reads(lines, 80)));
             continue;
         }
         seen++;
