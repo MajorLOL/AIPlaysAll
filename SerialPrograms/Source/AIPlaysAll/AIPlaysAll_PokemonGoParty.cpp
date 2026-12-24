@@ -442,17 +442,19 @@ QString swap_out(
     host.tap(chosen->at.first, chosen->at.second);
     host.sleep(1.2);
     const cv::Mat picked = host.screenshot();
-    const Nav::Spot place{(int)(Nav::PICKER_DONE[0] * picked.cols), cancel.second};     //  (DONE is next to CANCEL)
-    std::optional<Nav::Spot> done;
+    Nav::Spot done{(int)(Nav::PICKER_DONE[0] * picked.cols), cancel.second};            //  (DONE is next to CANCEL)
+    const Nav::Spot place = done;
+    double nearest = 0.1 * picked.rows;
     for (const Vision::Button& button : Vision::wide_buttons(picked, 0.8)){             //  (the first green one is the lowest: that need not be it)
         const Vision::Spot at = Vision::button_spot(button);
         const Nav::Spot spot{(int)(at.x * picked.cols), (int)(at.y * picked.rows)};
-        const auto off = [&](const Nav::Spot& one){ return std::hypot(one.first - place.first, one.second - place.second); };
-        if (button.color == "green" && (!done.has_value() || off(spot) < off(*done))){
+        const double off = std::hypot(spot.first - place.first, spot.second - place.second);
+        if (button.color == "green" && off < nearest){
             done = spot;
+            nearest = off;
         }
     }
-    host.tap(done.value_or(place).first, done.value_or(place).second);
+    host.tap(done.first, done.second);
     return QString();
 }
 
