@@ -157,7 +157,7 @@
 #include "AIPlaysAll_Resume.h"
 #include "AIPlaysAll_Rollback.h"
 #include "AIPlaysAll_Mobile.h"
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
