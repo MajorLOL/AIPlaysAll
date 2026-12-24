@@ -1015,3 +1015,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
+
+## Without sound, the audio is not reset every 5 seconds (24 December 2026)
+
+- M `Common/Cpp/Concurrency/Watchdog.h`, `PeriodicRunner_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioSession.h`, `UI/AudioSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`
+- M `SerialPrograms/Source/GameConsole/UI/ConsoleSystemWidget.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h`

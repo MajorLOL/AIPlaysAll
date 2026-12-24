@@ -622,25 +622,6 @@ double VideoSession::fps_display() const{
 }
 
 
-//  Which timeout in a row without video resets the source: the 1st, 2nd,
-//  4th and 8th, then every 12th. With the default of 5 seconds: after 5, 10,
-//  20 and 40 seconds, then once a minute.
-//
-//  A console that went to sleep, or a capture card that lost its signal or
-//  its USB device, gives no frames for hours. Every reset tears the camera
-//  down and builds it again on the GUI thread, and with a device that is
-//  going away the camera driver can take seconds to answer or not answer at
-//  all. Resetting every 5 seconds for hours (seen: 1,809 resets in 3 hours)
-//  gives such a hang many chances and fills the log.
-static bool watchdog_should_reset(uint32_t misses){
-    if (misses <= 2){
-        return true;
-    }
-    if (misses < 12){
-        return (misses & (misses - 1)) == 0;
-    }
-    return misses % 12 == 0;
-}
 void VideoSession::on_watchdog_timeout(){
     auto scope = m_sanitizer.check_scope();
     {
