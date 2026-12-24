@@ -24,6 +24,7 @@
 #include <exception>
 #include <functional>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
@@ -64,6 +65,10 @@ public:
     virtual QString day_count(const QString& key){ (void)key; return QString(); }
     //  The names of the Pokémon of the team (to find them on the party screen).
     virtual QStringList team_names(){ return QStringList(); }
+    //  The player's own Pokémon that can fight now in the league of this party screen, best first: the name to search for and the CP (the teams file).
+    virtual std::vector<std::pair<QString, int>> fighters(const Nav::Lines& party_screen){ (void)party_screen; return {}; }
+    //  Types `text` in the field that was tapped, after `erase` letters were taken out of it, and ENTER.  False: that cannot be done here.
+    virtual bool type_in(const QString& text, int erase){ (void)text; (void)erase; return false; }
     //  The time of the run is up: no new battle.
     virtual bool no_more(){ return false; }
     //  One battle (fight_battle); the checks give a story of their own.
@@ -121,13 +126,38 @@ bool to_map(Host& host, bool leaving_setup = false, bool* fight = nullptr);
 //  'Exit the Trainer Battle?' is about the league screens then, and is answered with YES.
 enum class LastFight{ NONE, NO_RESULT, RESULT };
 
+//  A weak Pokémon that was taken out of the party of a cup: it goes back when the game does not take the party without it.
+struct TakenOut{
+    QString name;                       //  ("" when it was not read)
+    int cp = 0;
+    int slot = 0;                       //  which of the three it was
+    bool again = false;                 //  another one was tried after the first that the game did not take
+};
+
+//  What was tried on the party in a run of battles, so that nothing is done twice (Party::swap_out()).
+struct Swaps{
+    std::vector<std::pair<QString, int>> tried;     //  the Pokémon that were taken out of the party or put in it: name ("" when it was not read) and CP
+    std::set<int> weak;                 //  the CP of the weak ones that a better one was looked for
+    std::optional<TakenOut> back;       //  the last weak one that was taken out, until the game takes the party without it
+    bool no_weak = false;               //  a weak one had to go back: no weak one is changed any more
+    int refused = 0;                    //  the list stayed open after DONE
+    QStringList searched;               //  "Doublade&cp1497": searched for by name
+    int missing = 0;                    //  ... and not in the list
+    std::optional<Spot> field;          //  where the search field of the list is
+    int typed = 0;                      //  the letters of the last search
+    QString league;                     //  the league that was chosen on the list (its name on the party screen is not always read)
+};
+
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
 //  stay: wait on the party screen; restart: when the way back to the map fails, restart the game; leagues_only: stop at the league
 //  list, read the leagues on it and go back.
-//  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon (Party::swap_out())?  Without it the party
-//  stays as it is.  `last`: how the fight before this walk ended.
-Info open_menu(Host& host, bool restart = false, bool stay = false, bool leagues_only = false, const std::function<bool(const Info&)>& may_change = {},
-               LastFight last = LastFight::NONE);
+//  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon or one is far too weak for a cup
+//  (Party::swap_out())?  Without it the party stays as it is.  `swaps`: what was tried before in this run of battles (none: nothing was).
+//  `last`: how the fight before this walk ended.
+Info open_menu(
+    Host& host, bool restart = false, bool stay = false, bool leagues_only = false, const std::function<bool(const Info&)>& may_change = {},
+    Swaps* swaps = nullptr, LastFight last = LastFight::NONE
+);
 
 struct Run{
     int fought = 0;

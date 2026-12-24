@@ -1079,6 +1079,32 @@ QStringList AgentHost::team_names(){
     return m_hooks.team_names ? m_hooks.team_names() : QStringList();
 }
 
+std::vector<std::pair<QString, int>> AgentHost::fighters(const Nav::Lines& party_screen){
+    return m_hooks.fighters ? m_hooks.fighters(party_screen) : std::vector<std::pair<QString, int>>();
+}
+
+bool AgentHost::type_in(const QString& text, int erase){
+    //  (the keys that PhoneBot::shell() gives for the search field of the storage: the end, so many times delete, the text, ENTER)
+    static const QRegularExpression not_taken("[^A-Za-z0-9 ._@:,/+&-]");
+    QString error;
+    bool sent = erase <= 0 || m_agent.keycode(123, &error);
+    for (int i = 0; sent && i < erase; i++){
+        sent = m_agent.keycode(67, &error);
+    }
+    if (sent && erase > 0){
+        sleep(0.4);
+    }
+    sent = sent && m_agent.text(QString(text).remove(not_taken).left(200), &error);
+    if (sent){
+        sleep(0.6);
+        sent = m_agent.keycode(66, &error);
+    }
+    if (!sent){
+        log(QString("the text '%1' did not reach the phone: %2").arg(text, error));
+    }
+    return sent;
+}
+
 bool AgentHost::no_more(){
     return m_hooks.no_more && m_hooks.no_more();
 }

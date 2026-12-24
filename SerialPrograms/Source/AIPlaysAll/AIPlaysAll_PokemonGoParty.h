@@ -7,7 +7,15 @@
  *
  *  - The Holiday Cup takes six types.  The game offered the last party all the same, with a Weezing in it that may not take part: that one is faded
  *    and USE THIS PARTY is pale.  The bot tapped it and waited two times 240 seconds.  use_off() sees the pale button, slots_out() says which
- *    Pokémon are faded (or missing), and swap_out() takes another one from the list that the game shows for that slot (highest CP first).
+ *    Pokémon are faded (or missing), and swap_out() takes another one from the list that the game shows for that slot.
+ *
+ *  - That list is in the order that the player last chose, not the highest CP first, and an unfolded phone shows three tiles of it.  The first one
+ *    was taken: a Snover of CP 507 for a league of 1500, while the last scan had a Doublade of CP 1497, and two battles were fought with it (24
+ *    December 2026).  So the list is searched now: first for the best Pokémon of the teams file, then by CP from the limit of the league down.
+ *
+ *  - The game keeps the party of a cup for the next battle and the next day, so in a cup (is_cup()) a Pokémon that is far under the limit is changed too
+ *    when the party may take part (weak_slot()).  When the game does not take the party after that, one other is tried and then the weak one goes back.
+ *    The party of an open league is only changed when the game does not take it: what is in it can be the player's own choice.
  *
  *  - The PARTY tab of a wide screen (an unfolded phone): the round + of a section and the pencil of a card keep their distance to the right edge, so
  *    they are not where they are on a narrow one.  plus_spot() and pencil_spot() look for them on the picture.
@@ -25,6 +33,7 @@
 
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 #include <opencv2/core.hpp>
 #include <QString>
@@ -45,18 +54,40 @@ bool use_off(const cv::Mat& shot);
 //  The Pokémon that the game does not take: which of the three (0, 1, 2) are faded or missing.  `cps`: the CP numbers that were read (Nav::party_cps()).
 std::vector<int> slots_out(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps);
 
+//  Which of the three (0, 1, 2) this CP belongs to.
+int column_of(const Nav::PartyCp& cp, int w);
+
+//  Is this the party screen of a cup?  Its title (the upper half of the screen) or the league that was chosen on the list of the leagues says CUP.
+bool is_cup(const Nav::Lines& screen, int h, const QString& league);
+//  The highest CP that the league of this party screen takes ("Max CP per Pokémon: 1.500"): 500, 1500 or 2500; 0: no limit, or not read.
+int cap_of(const Nav::Lines& lines);
+//  The weakest Pokémon of the party when it is far under the highest CP of the league (WEAK) and its CP is not in `looked` yet: which of the three.
+inline constexpr double WEAK = 0.80;
+std::optional<int> weak_slot(const std::vector<Nav::PartyCp>& cps, int w, int cap, const std::set<int>& looked);
+
 //  The tiles of the list of the Pokémon, row by row: the CP, the name under it ("" when it is not read) and where to tap.
 struct Tile{
     int cp = 0;
     QString name;
     Nav::Spot at;
 };
-std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h);
+//  `search_y`: the height of the search field, when Search is not read in it (0: where it is on a narrow phone).  Everything under it keeps its
+//  distance to it: on an unfolded phone the field is lower and the tiles are higher.
+std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search_y = 0);
 
-//  Takes another Pokémon for the first slot of slots_out(): its tile, the first Pokémon of the list that is not in the party and not in `tried`
-//  (CP numbers; the one that is taken is added), DONE.  Returns "" when DONE was tapped, else why it could not be done.
-//  `names`: the names of the party that were read (the game takes no two of the same kind).
-QString swap_out(Flow::Host& host, const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps, const QStringList& names, std::set<int>& tried);
+//  The search for the Pokémon of `from` to `to` CP without the ones in `skip` ("cp1395-1496,cp1500"); "" when nothing is left.
+QString cp_search(int from, int to, const std::set<int>& skip);
+
+//  Takes another Pokémon for `slot` of the party (none: the first one of slots_out()): its tile, the best Pokémon that the list has (see the top), DONE.
+//  Returns "" when the list is closed again, else why it could not be done.  With `slot` only one that is not far under the limit is taken, and the
+//  list is left with CANCEL when there is none.  A party that is pale after that is put right first: another one for the same slot, or the weak one
+//  back (Swaps::back).  The search stops after about a minute: then the best one that was seen, or CANCEL.
+//  `screen`: what was read on the party screen; `seen`: the names of the party that were read, with their CP (the game takes no two of the same kind);
+//  `swaps`: what was tried before in this run.
+QString swap_out(
+    Flow::Host& host, const cv::Mat& shot, const Nav::Lines& screen, const std::vector<Nav::PartyCp>& cps,
+    const std::vector<std::pair<QString, int>>& seen, Flow::Swaps& swaps, std::optional<int> slot = std::nullopt
+);
 
 
 //  ---- the PARTY tab of the Battle screen

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <vector>
@@ -167,6 +168,56 @@ Nav::Lines list_lines(const std::vector<Pokemon>& shown){
     return out;
 }
 
+//  The same list on an unfolded phone (24 December 2026): the search field is lower, the tiles are higher, and DONE is under the first three of them.
+const double FOLD_FIELD = 0.431;
+const double FOLD_CP = 0.599;
+const double FOLD_NAME = 0.782;
+const size_t FOLD_TILES = 3;
+cv::Mat fold_picture(const std::vector<Pokemon>& shown, const QString& search){
+    cv::Mat img(H, W, CV_8UC3, CARD);
+    for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
+        text(img, QString::number(shown[i].cp), tile_place(i).x, FOLD_CP, 3.0, INK);
+        text(img, shown[i].name, tile_place(i).x, FOLD_NAME, 2.0, INK);
+    }
+    text(img, search, 0.5, FOLD_FIELD, 2.0, INK);
+    pill(img, 0.848, 0.908, 0.53, 0.93, GREEN);
+    pill(img, 0.945, 0.985, 0.10, 0.50, GREEN);             //  (green, and not DONE)
+    return img;
+}
+Nav::Lines fold_lines(const std::vector<Pokemon>& shown, const QString& search){
+    //  (what is typed is read in pieces: "CP1395-" and "1500", which is no CP of a Pokémon)
+    Nav::Lines out{line_of({{"TAGS", 0.27}, {"POKEMON", 0.73}}, 0.06), line_of({{search.isEmpty() ? QString("SEARCH") : search.toUpper().replace("-", "- "), 0.5}}, FOLD_FIELD)};
+    std::vector<Said> numbers, names;
+    for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
+        numbers.push_back(Said{"CP", tile_place(i).x - 0.08});
+        numbers.push_back(Said{QString::number(shown[i].cp), tile_place(i).x});
+        names.push_back(Said{shown[i].name.toUpper(), tile_place(i).x});
+    }
+    if (!numbers.empty()){
+        out.push_back(line_of(numbers, FOLD_CP));
+        out.push_back(line_of(names, FOLD_NAME));
+    }
+    out.push_back(line_of({{"CANCEL", 0.28}}, 0.878));
+    return out;
+}
+//  Does the search of the game show this one?  "Doublade&cp1497", "cp1395-1496,cp1500".
+bool shows(const QString& search, const Pokemon& one){
+    static const QRegularExpression cp("^cp(\\d+)(?:-(\\d+))?$");
+    for (const QString& part : search.split('&', Qt::SkipEmptyParts)){
+        bool any = false;
+        for (const QString& way : part.split(',')){
+            const QRegularExpressionMatch m = cp.match(way);
+            const int from = m.captured(1).toInt();
+            any = any || (m.hasMatch() ? one.cp >= from && one.cp <= (m.captured(2).isEmpty() ? from : m.captured(2).toInt())
+                                       : one.name.startsWith(way, Qt::CaseInsensitive));
+        }
+        if (!any){
+            return false;
+        }
+    }
+    return true;
+}
+
 
 //  ---- the pretend games
 
@@ -178,23 +229,66 @@ public:
     int slot = -1;                              //  the list is open for this one
     int swaps = 0;
     int used = 0;                               //  taps on USE THIS PARTY
+    int opened = 0;                             //  the list was opened this often
     bool opens = true;                          //  a tap on a tile opens the list
+    bool types = true;                          //  there is a keyboard to type with
+    bool keeps = false;                         //  the list keeps the search when it is opened again
+    bool leagues = false;                       //  the list of the leagues is on the screen
+    QString title = "HOLIDAY CUP: GREAT LEAGUE EDITION";     //  what is read of it on the party screen
+    QString limit = "1.500";
+    double key = 0;                             //  the time that one key takes
+    int sticks = 0;                             //  so many times the keyboard stays open after ENTER: the next tap only closes it
+    int refuses = 0;                            //  the CP of a Pokémon that the list does not let you choose
+    std::map<int, int> misread;                 //  a CP of the party that is read as another one ...
+    int misreadings = 0;                        //  ... the first so many times
+    QString alone;                              //  what is read above one tile of the party alone
+    QString unread;                             //  the Pokémon of the party whose name is not read
+    QStringList searched;
+    QJsonObject teams;                          //  the teams file
     void choose(const QString& league){ m_league = league; }
+    std::vector<std::pair<QString, int>> fighters(const Nav::Lines& screen) override{ return Teams::fighters(teams, screen); }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double threshold) override{
+        if (slot < 0 && !y1.has_value()){
+            m_looks++;
+        }
+        return Pretend::Game::ocr_lines(img, y0, y1, threshold);
+    }
+    QString ocr_line(const cv::Mat&, int) override{ return alone; }
+    bool type_in(const QString& text, int erase) override{
+        t += key * (double)(erase + 2);         //  (the text itself is one command)
+        if (!types){
+            return false;
+        }
+        m_keyboard = sticks > 0;
+        sticks--;
+        if (m_focus){
+            m_field.chop(erase);
+            m_field += text;
+        }
+        m_focus = false;
+        searched << m_field;
+        return true;
+    }
 
-    cv::Mat picture() override{ return slot < 0 ? party_picture(party) : list_picture(m_list, "Search"); }
+    cv::Mat picture() override{ return slot < 0 ? party_picture(party) : fold_picture(found(), m_field.isEmpty() ? QString("Search") : m_field); }
     Nav::Lines lines() override{
         if (slot >= 0){
-            return list_lines(m_list);
+            return fold_lines(found(), m_field);
         }
-        Nav::Lines out{line_of({{"HOLIDAY CUP: GREAT LEAGUE EDITION", 0.5}}, 0.22), line_of({{"MAX CP PER POKEMON: 1.500", 0.5}}, 0.26),
+        if (leagues){
+            return {line_of({{"CHOOSE YOUR LEAGUE", 0.5}}, 0.10), line_of({{"HOLIDAY CUP: GREAT", 0.7}}, 0.58), line_of({{"LEAGUE EDITION", 0.7}}, 0.61),
+                line_of({{"MAX CP PER POKEMON: 1.500", 0.7}}, 0.64)};
+        }
+        Nav::Lines out{line_of({{title, 0.5}}, 0.22), line_of({{"MAX CP PER POKEMON: " + limit, 0.5}}, 0.26),
             line_of({{"CHOOSE YOUR PARTY", 0.5}}, 0.526)};
         std::vector<Said> numbers, names;
         for (size_t i = 0; i < 3; i++){
             const double x = std::array<double, 3>{0.33, 0.517, 0.705}[i];
             if (party[i].cp != 0){
                 numbers.push_back(Said{"CP", x - 0.07});
-                numbers.push_back(Said{QString::number(party[i].cp), x});
-                if (party[i].allowed){
+                const auto wrong = misread.find(party[i].cp);
+                numbers.push_back(Said{QString::number(wrong != misread.end() && m_looks <= misreadings ? wrong->second : party[i].cp), x});
+                if (party[i].allowed && party[i].name != unread){
                     names.push_back(Said{party[i].name.toUpper(), x});
                 }
             }
@@ -204,40 +298,66 @@ public:
         return out;
     }
     void touch(int x, int y) override{
+        if (leagues){
+            leagues = false;
+            return;
+        }
         if (slot < 0){
             for (int i = 0; i < 3; i++){
                 const double middle = std::array<double, 3>{0.312, 0.499, 0.687}[(size_t)i];
                 if (opens && in(x, y, 0.696, 0.80, middle - 0.065, middle + 0.065)){
                     slot = i;
+                    opened++;
                     m_chosen.reset();
+                    m_field = keeps ? m_field : QString();
                 }
             }
             used += in(x, y, 0.827, 0.902, 0.314, 0.684) ? 1 : 0;
             map = map || in(x, y, 0.075, 0.115, 0.075, 0.130);          //  (the round button with the door)
             return;
         }
-        for (size_t i = 0; i < m_list.size(); i++){
-            const Place p = tile_place(i);
-            if (in(x, y, p.y - 0.02, p.y + 0.12, p.x - 0.12, p.x + 0.12)){
-                m_chosen = m_list[i];
+        if (m_keyboard){
+            m_keyboard = false;
+            return;
+        }
+        m_focus = in(x, y, FOLD_FIELD - 0.02, FOLD_FIELD + 0.02, 0.05, 0.95);
+        const std::vector<Pokemon> shown = found();
+        for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
+            const double middle = tile_place(i).x;
+            bool twice = false;                 //  (no two of a kind)
+            for (size_t k = 0; k < 3; k++){
+                twice = twice || ((int)k != slot && party[k].name == shown[i].name);
+            }
+            if (!twice && shown[i].cp != refuses && in(x, y, FOLD_CP - 0.02, FOLD_NAME + 0.01, middle - 0.12, middle + 0.12)){
+                m_chosen = shown[i];
             }
         }
-        if (in(x, y, 0.90, 0.96, 0.53, 0.93)){
-            if (m_chosen.has_value()){
-                party[(size_t)slot] = *m_chosen;
-                swaps++;
-            }
+        if (in(x, y, 0.848, 0.908, 0.53, 0.93) && m_chosen.has_value()){       //  (DONE does nothing when nothing was chosen)
+            party[(size_t)slot] = *m_chosen;
+            swaps++;
+            slot = -1;
+        }else if (in(x, y, 0.848, 0.908, 0.15, 0.40)){
             slot = -1;
         }
     }
     void drag(int, int, int, int) override{}
     void go_back() override{
-        slot = -1;                              //  (on the party screen itself it does nothing, as on the phone on 23 December)
+        slot = m_focus ? slot : -1;             //  (the keyboard first; on the party screen itself it does nothing, as on the phone on 23 December)
+        m_focus = false;
     }
 
 private:
-    std::vector<Pokemon> m_list;
+    std::vector<Pokemon> found() const{
+        std::vector<Pokemon> out;
+        std::copy_if(m_list.begin(), m_list.end(), std::back_inserter(out), [&](const Pokemon& one){ return shows(m_field, one); });
+        return out;
+    }
+    std::vector<Pokemon> m_list;                //  in the order in which the game shows it, whatever that is
     std::optional<Pokemon> m_chosen;
+    QString m_field;
+    bool m_focus = false;
+    bool m_keyboard = false;                    //  still open over the bottom of the list
+    int m_looks = 0;                            //  the numbers of the party were read this often
 };
 
 
@@ -609,6 +729,51 @@ int run_party_checks(QStringList& report){
             line_of({{"WEEZING", 0.18}, {"TOXTRICITY", 0.5}, {QString::fromUtf8("®NOCTOWL"), 0.80}}, 0.451)};
         const std::vector<Tile> read = picker_tiles(real, W, H);
         check(read.size() == 3 && read[2].cp == 1497 && read[2].name == "NOCTOWL", "the sign in front of a name is kept");
+        //  On the unfolded phone of 24 December the names are further down; what is typed in the field is no tile.
+        const std::vector<Pokemon> fold{Pokemon{"Snover", 507}, noctowl, oricorio};
+        const std::vector<Tile> open = picker_tiles(fold_lines(fold, ""), W, H);
+        check(open.size() == 3 && open[0].cp == 507 && open[0].name == "SNOVER" && open[2].name == "ORICORIO", "the tiles of an unfolded phone are not read");
+        const std::vector<Tile> search = picker_tiles(fold_lines({noctowl}, "cp1395-1500"), W, H, py(FOLD_FIELD));
+        check(search.size() == 1 && search[0].cp == 1496 && search[0].name == "NOCTOWL", QString("what is typed is taken for a tile (%1)").arg(search.size()));
+    }
+
+    //  ---- what is searched for
+    {
+        const auto cap = [](const QString& line){ return cap_of({line_of({{line, 0.5}}, 0.27)}); };
+        check(cap("MAX CP PER POKEMON: 1.500") == 1500 && cap("MAX CP PER POKEMON: 500") == 500 && cap("MAX CP PER POKEMON: 2,500") == 2500
+              && cap(QString::fromUtf8("MAX CP PET POKÉMON: 1.500 LIMITED")) == 1500 && cap(QString::fromUtf8("MAX CP POKÉMON: 1.500")) == 1500
+              && cap("MAX CP PER POKEMON: 1.800") == 0 && cap("MAX CP PER POKEMON: NO LIMIT") == 0 && cap("CHOOSE YOUR PARTY") == 0, "the highest CP of the league is not read");
+        check(cp_search(1395, 1500, {}) == "cp1395-1500" && cp_search(1395, 1500, {507, 1497, 1498, 1499}) == "cp1395-1496,cp1500"
+              && cp_search(1395, 1500, {1396, 1500}) == "cp1395,cp1397-1499" && cp_search(10, 9, {}).isEmpty() && cp_search(5, 5, {5}).isEmpty(),
+              "the search by CP: " + cp_search(1395, 1500, {507, 1497, 1498, 1499}));
+        const std::vector<Nav::PartyCp> now = party_numbers({toxtricity, Pokemon{"Snover", 507}, oricorio});
+        check(weak_slot(now, W, 1500, {}) == 1 && !weak_slot(now, W, 1500, {507}).has_value() && !weak_slot(now, W, 0, {}).has_value()
+              && !weak_slot(party_numbers({toxtricity, Pokemon{"Snorlax", 1346}, oricorio}), W, 1500, {}).has_value(), "the weak Pokémon of a party");
+        //  (two parties that the game proposed itself that afternoon: good enough)
+        check(!weak_slot(party_numbers({Pokemon{"Miltank", 1424}, Pokemon{"Indeedee", 1482}, Pokemon{"Snorlax", 1461}}), W, 1500, {}).has_value()
+              && !weak_slot(party_numbers({Pokemon{"Snorlax", 1461}, Pokemon{"Dubwool", 1389}, Pokemon{"Zeraora", 1424}}), W, 1500, {}).has_value(),
+              "a party that the game proposed is changed");
+        const auto title = [](const QString& line, double y){ return Nav::Lines{line_of({{line, 0.5}}, y)}; };
+        check(is_cup(title("HOLIDAY;CUP: GREAT", 0.2), H, "") && is_cup(title("SAD GREAT LEAGUE EDITION", 0.2), H, "Holiday Cup: Great League Edition")
+              && !is_cup(title("GREAT LEAGUE", 0.2), H, "Great League") && !is_cup(title("CUP TEAM", 0.59), H, ""), "which league is a cup");
+    }
+
+    //  The Pokémon that can fight now, of the league that the screen names.
+    const auto ready = [](const QString& name, int cp, double value){
+        return QJsonObject{{"mon", QJsonObject{{"name", "a nickname"}, {"cp", cp}}}, {"eval", QJsonObject{{"form_name", name}, {"value", value}}}};
+    };
+    const QJsonObject holiday{{"team", QJsonArray{ready("Raichu", 1484, 83.8), ready("Lapras (Shadow)", 1489, 87.6)}},
+        {"reserves", QJsonArray{ready("Doublade", 1497, 91.2), ready("Toxtricity", 1498, 87.7), ready("Litleo", 507, 95.0)}}};
+    const QJsonObject great_only{{"ready", QJsonObject{{"Great League", QJsonObject{{"team", QJsonArray{ready("Medicham", 1490, 90)}}}}}}};
+    QJsonObject both = great_only;
+    both["ready"] = QJsonObject{{"Great League", great_only.value("ready").toObject().value("Great League")}, {"Holiday Cup: Great League Edition", holiday}};
+    {
+        const Nav::Lines cup{line_of({{"HOLIDAY.CUP: GREAT", 0.5}}, 0.20), line_of({{"LEAGUE EDITION", 0.5}}, 0.24), line_of({{"MAX CP PER POKEMON: 1.500", 0.4}}, 0.30)};
+        const Nav::Lines plain{line_of({{"GREAT LEAGUE", 0.5}}, 0.24), line_of({{"MAX CP PER POKEMON: 1.500", 0.4}}, 0.30)};
+        const std::vector<std::pair<QString, int>> best = Teams::fighters(both, cup);
+        check(best.size() == 5 && best[1] == std::pair<QString, int>("Doublade", 1497) && best[3] == std::pair<QString, int>("Lapras", 1489), "the best Pokémon of a cup");
+        check(Teams::fighters(both, plain).size() == 1, "the best Pokémon of the league itself");
+        check(Teams::fighters(great_only, cup).empty() && Teams::fighters(QJsonObject(), cup).empty(), "a cup is taken for the league of its CP");
     }
 
     //  ---- a cup with a Pokémon that may not take part
@@ -636,6 +801,184 @@ int run_party_checks(QStringList& report){
         const Flow::Run run = Flow::battle_run(game, {}, 5);
         check(run.fought == 0 && game.used == 0 && game.map && !game.told.contains("RESTARTED") && game.t - t0 < 120 && !game.told.filter("may take part on the phone").isEmpty(),
               QString("a party that cannot be made whole is not given up (%1 s)").arg(game.t - t0, 0, 'f', 0));
+    }
+    //  The run of 24 December: the list was in another order than by CP, and the first of it was taken, a Snover of CP 507.
+    const Pokemon snover{"Snover", 507};
+    const Pokemon vanillite{"Vanillite", 620};
+    const Pokemon doublade{"Doublade", 1497};
+    const Pokemon lapras{"Lapras", 1489};
+    const std::vector<Pokemon> recent{snover, vanillite, Pokemon{"Delibird", 415}, noctowl, weezing, lapras, doublade, Pokemon{"Toxtricity", 1453}, oricorio, toxtricity};
+    {
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.teams = both;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Doublade" && game.searched == QStringList{"Doublade&cp1497"},
+              "the best Pokémon of the teams file is not taken: " + game.party[1].name + " (" + game.searched.join(" / ") + ") " + info.why);
+    }
+    {   //  'Holiday Cup' was not read on the party screen (16:31 that day), but it was on the list of the leagues.
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.choose("Great League");
+        game.teams = both;
+        game.title = "SAD GREAT LEAGUE EDITION";
+        game.leagues = true;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Doublade" && game.searched == QStringList{"Doublade&cp1497"},
+              "the cup of the list of the leagues is not used: " + game.party[1].name + " (" + game.searched.join(" / ") + ") " + info.why);
+    }
+    {   //  The teams file is old: Doublade is gone.
+        Cup game({toxtricity, weezing, oricorio}, {snover, vanillite, noctowl, lapras});
+        game.teams = both;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Lapras" && game.searched == QStringList({"Doublade&cp1497", "Lapras&cp1489"}),
+              "the next one of the teams file is not taken: " + game.party[1].name + " (" + game.searched.join(" / ") + ") " + info.why);
+    }
+    for (const bool keeps : {false, true}){     //  No teams file: by CP; and once more when the league does not take that one.
+        std::vector<Pokemon> list = recent;
+        list[3].allowed = keeps ? false : true;
+        Cup game({toxtricity, weezing, oricorio}, list);
+        game.keeps = keeps;
+        const double t0 = game.t;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.party[1].name == (keeps ? "Lapras" : "Noctowl") && game.swaps == (keeps ? 2 : 1) && game.searched[0] == "cp1395-1496,cp1500" && game.t - t0 < 45,
+              QString("the highest CP is not taken: %1 CP %2 (%3, %4 s) %5").arg(game.party[1].name).arg(game.party[1].cp).arg(game.searched.join(" / "))
+              .arg(game.t - t0, 0, 'f', 0).arg(info.why));
+    }
+    {   //  Only weak ones: the best of them.
+        Cup game({toxtricity, weezing, oricorio}, {snover, vanillite, Pokemon{"Delibird", 415}});
+        const double t0 = game.t;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.opened == 1 && game.party[1].name == "Vanillite" && game.t - t0 < 60,
+              QString("of the weak ones the best is not taken: %1 (%2 s) %3").arg(game.party[1].name).arg(game.t - t0, 0, 'f', 0).arg(info.why));
+    }
+    {   //  Nothing can be typed: the best one that is in view.
+        Cup game({toxtricity, weezing, oricorio}, {snover, lapras, vanillite, noctowl});
+        game.types = false;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Lapras", "without a keyboard the best in view is not taken: " + game.party[1].name + " " + info.why);
+    }
+    {   //  The party of that day may take part, so its Snover would stay for ever: changed, and the next run finds nothing to do.
+        Cup game({toxtricity, snover, oricorio}, recent);
+        game.teams = both;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Doublade", "a weak Pokémon stays in the party: " + game.party[1].name + " " + info.why);
+        const Flow::Info next = Flow::open_menu(game, true, true, false, yes);
+        check(next.ok && game.opened == 1, "a party that is good is changed again");
+    }
+    {   //  Nothing better: it stays, and is looked at once in a run of battles.
+        Cup game({toxtricity, snover, oricorio}, {snover, vanillite, Pokemon{"Toxtricity", 1453}});
+        Flow::Swaps swaps;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes, &swaps);
+        const Flow::Info next = Flow::open_menu(game, true, true, false, yes, &swaps);
+        check(info.ok && next.ok && game.opened == 1 && game.swaps == 0 && game.slot < 0 && game.party[1].name == "Snover" && !game.map,
+              QString("a weak Pokémon with nothing better: opened %1 times, %2 changed, %3").arg(game.opened).arg(game.swaps).arg(info.why + next.why));
+        Cup beginner({Pokemon{"Rattata", 210}, snover, Pokemon{"Pidgey", 190}}, {vanillite, snover});
+        check(Flow::open_menu(beginner, true, true, false, yes).ok && beginner.opened == 1 && beginner.swaps == 0,
+              QString("a party of only weak ones: opened %1 times, %2 changed").arg(beginner.opened).arg(beginner.swaps));
+        Cup walk({toxtricity, snover, oricorio}, recent);
+        check(Flow::open_menu(walk, true, true).ok && walk.opened == 0, "a weak Pokémon is changed on a walk that does not fight");
+    }
+    for (const QString& league : {QString("GREAT LEAGUE"), QString("ULTRA LEAGUE")}){   //  An open league: the party is the player's own.
+        const bool great = league.startsWith("GREAT");
+        Cup game({Pokemon{"Medicham", great ? 1490 : 2490}, Pokemon{"Sableye", 1180}, Pokemon{"Azumarill", great ? 1499 : 2499}},
+                 {Pokemon{"Slaking", great ? 1500 : 2500}, noctowl});
+        game.title = league;
+        game.limit = great ? "1.500" : "2.500";
+        check(Flow::open_menu(game, true, true, false, yes).ok && game.opened == 0 && game.party[1].name == "Sableye",
+              "the player's own party of the " + league + " is changed: " + game.party[1].name);
+        game.party[1] = Pokemon{"Sableye", 1180, false};
+        check(Flow::open_menu(game, true, true, false, yes).ok && game.swaps == 1 && game.party[1].name != "Sableye", "a party that the " + league + " does not take stays");
+    }
+    {   //  A cup of which only the list of the leagues said so.
+        Cup game({toxtricity, snover, oricorio}, recent);
+        game.choose("Great League");
+        game.title = "SAD GREAT LEAGUE EDITION";
+        game.leagues = true;
+        game.teams = both;
+        check(Flow::open_menu(game, true, true, false, yes).ok && game.swaps == 1 && game.party[1].name == "Doublade", "a weak Pokémon stays in a cup of the list");
+    }
+    //  The strong ones may not take part: one other is tried, then Snover goes back and the battles are fought.
+    for (const bool named : {true, false}){     //  (by its name and CP, or by its CP when the name was not read)
+        Cup game({toxtricity, snover, oricorio},
+                 {Pokemon{"Slaking", 1500, false}, Pokemon{"Machamp", 1490, false}, Pokemon{"Medicham", 1480, false}, vanillite, Pokemon{"Delibird", named ? 507 : 508}, snover});
+        game.unread = named ? "" : "Snover";
+        Flow::Swaps swaps;
+        const double t0 = game.t;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes, &swaps);
+        const double took = game.t - t0;
+        check(info.ok && game.swaps == 3 && game.party[1].name == "Snover" && took < 120,
+              QString("a weak Pokémon does not go back: %1 CP %2, %3 changed, %4 s, %5").arg(game.party[1].name).arg(game.party[1].cp).arg(game.swaps)
+              .arg(took, 0, 'f', 0).arg(info.why + game.told.filter("pale").join(" / ")));
+        const Flow::Info next = Flow::open_menu(game, true, true, false, yes, &swaps);
+        check(next.ok && game.opened == 3, QString("a weak Pokémon that went back is changed again: opened %1 times").arg(game.opened));
+    }
+    {   //  The second one may take part.
+        Cup game({toxtricity, snover, oricorio}, {snover, Pokemon{"Slaking", 1500, false}, lapras});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 2 && game.party[1].name == "Lapras", "after a weak one no other one is tried: " + game.party[1].name + " " + info.why);
+    }
+    {   //  It was pale without a weak one, and nobody goes back; the weak one is gone: any other one.
+        Cup game({toxtricity, snover, oricorio}, {Pokemon{"Slaking", 1500, false}, vanillite});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.party[1].name == "Vanillite", "a weak one that is gone leaves no party: " + game.party[1].name + " " + info.why);
+    }
+    //  Toxtricity CP 1498 is read as 498: once with the others, or each time, but not alone.
+    for (const bool always : {false, true}){
+        Cup game({toxtricity, noctowl, oricorio}, {doublade, lapras});
+        game.misread = {{1498, 498}};
+        game.misreadings = always ? 1000 : 1;
+        game.alone = always ? "CP 1498" : "";
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.opened == 0 && game.party[0].name == "Toxtricity" && !game.told.filter("it stays").isEmpty(),
+              "a Pokémon is thrown out for a CP that was misread: " + game.party[0].name + " " + game.told.filter("battle: Pok").join(" / "));
+    }
+    //  Slow keys, and a teams file of which nothing is left.
+    const std::vector<Pokemon> late{snover, vanillite, Pokemon{"Delibird", 415}, Pokemon{"Snorlax", 1461}, noctowl};
+    for (const bool pale : {true, false}){
+        Cup game({toxtricity, pale ? weezing : snover, oricorio}, late);
+        game.teams = both;
+        game.key = 1.2;
+        const double t0 = game.t;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.opened == 1 && game.slot < 0 && game.t - t0 < 85 && game.party[1].name == (pale ? "Noctowl" : "Snover"),
+              QString("with slow keys: %1 (%2 s, %3) %4").arg(game.party[1].name).arg(game.t - t0, 0, 'f', 0).arg(game.searched.join(" / ")).arg(info.why));
+    }
+    {   //  The keyboard is still open after ENTER, so the first tap on the tile is lost.
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.sticks = 1;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.opened == 1 && game.party[1].name == "Noctowl" && !game.told.filter("once more").isEmpty(),
+              QString("a tap that the keyboard took is not done again: %1, opened %2 times, %3").arg(game.party[1].name).arg(game.opened).arg(info.why));
+    }
+    {   //  A Pokémon that cannot be chosen: the next one; a weak one stays.
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.refuses = noctowl.cp;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.party[1].name == "Lapras" && game.opened == 2, "a Pokémon that the list refuses: " + game.party[1].name + " " + info.why);
+        Cup weak({toxtricity, snover, oricorio}, {snover, noctowl});
+        weak.refuses = noctowl.cp;
+        const Flow::Info stays = Flow::open_menu(weak, true, true, false, yes);
+        check(stays.ok && weak.opened == 1 && weak.slot < 0 && weak.party[1].name == "Snover", "a weak Pokémon when the list refuses a better one: " + stays.why);
+    }
+    {   //  Oricorio and Doublade are both CP 1497.
+        Cup game({toxtricity, weezing, oricorio}, {snover, vanillite, doublade, oricorio});
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.party[1].name == "Doublade", "another Pokémon with the CP of one of the party is not taken: " + game.party[1].name + " " + info.why);
+        Cup both_there({doublade, weezing, oricorio}, {oricorio, doublade, lapras});
+        const Flow::Info two = Flow::open_menu(both_there, true, true, false, yes);
+        check(two.ok && both_there.party[1].name == "Lapras" && both_there.swaps == 1, "two of the party with the same CP: " + both_there.party[1].name + " " + two.why);
+    }
+    {   //  A long search that is still in the field is taken out of it whole.
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.keeps = true;
+        Flow::Swaps swaps;
+        for (int cp : {1400, 1410, 1420, 1430, 1440, 1450}){
+            swaps.tried.emplace_back("Pidgey", cp);
+        }
+        check(Flow::open_menu(game, true, true, false, yes, &swaps).ok && game.searched[0].size() > 60, "the long search: " + game.searched.join(" / "));
+        game.party[1] = weezing;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes, &swaps);
+        check(info.ok && game.searched.size() > 1 && game.searched[1].startsWith("cp1395-1399,") && game.searched[1].count("cp1395") == 1,
+              "the search before it is still in the field: " + game.searched.join(" / "));
     }
     {   //  The walk alone, without a fight (the part "To the party screen"), changes nothing.
         Cup game({toxtricity, weezing, oricorio}, {noctowl});
