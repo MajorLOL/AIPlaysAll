@@ -232,6 +232,8 @@ public:
     bool opens = true;                          //  a tap on a tile opens the list
     bool types = true;                          //  there is a keyboard to type with
     bool keeps = false;                         //  the list keeps the search when it is opened again
+    bool leagues = false;                       //  the list of the leagues is on the screen
+    QString title = "HOLIDAY CUP: GREAT LEAGUE EDITION";     //  what is read of it on the party screen
     QStringList searched;
     QJsonObject teams;                          //  the teams file
     void choose(const QString& league){ m_league = league; }
@@ -254,7 +256,11 @@ public:
         if (slot >= 0){
             return fold_lines(found(), m_field);
         }
-        Nav::Lines out{line_of({{"HOLIDAY CUP: GREAT LEAGUE EDITION", 0.5}}, 0.22), line_of({{"MAX CP PER POKEMON: 1.500", 0.5}}, 0.26),
+        if (leagues){
+            return {line_of({{"CHOOSE YOUR LEAGUE", 0.5}}, 0.10), line_of({{"HOLIDAY CUP: GREAT", 0.7}}, 0.58), line_of({{"LEAGUE EDITION", 0.7}}, 0.61),
+                line_of({{"MAX CP PER POKEMON: 1.500", 0.7}}, 0.64)};
+        }
+        Nav::Lines out{line_of({{title, 0.5}}, 0.22), line_of({{"MAX CP PER POKEMON: 1.500", 0.5}}, 0.26),
             line_of({{"CHOOSE YOUR PARTY", 0.5}}, 0.526)};
         std::vector<Said> numbers, names;
         for (size_t i = 0; i < 3; i++){
@@ -272,6 +278,10 @@ public:
         return out;
     }
     void touch(int x, int y) override{
+        if (leagues){
+            leagues = false;
+            return;
+        }
         if (slot < 0){
             for (int i = 0; i < 3; i++){
                 const double middle = std::array<double, 3>{0.312, 0.499, 0.687}[(size_t)i];
@@ -665,6 +675,7 @@ int run_party_checks(QStringList& report){
     {
         const auto cap = [](const QString& line){ return cap_of({line_of({{line, 0.5}}, 0.27)}); };
         check(cap("MAX CP PER POKEMON: 1.500") == 1500 && cap("MAX CP PER POKEMON: 500") == 500 && cap("MAX CP PER POKEMON: 2,500") == 2500
+              && cap(QString::fromUtf8("MAX CP PET POKÉMON: 1.500 LIMITED")) == 1500 && cap(QString::fromUtf8("MAX CP POKÉMON: 1.500")) == 1500
               && cap("MAX CP PER POKEMON: NO LIMIT") == 0 && cap("CHOOSE YOUR PARTY") == 0, "the highest CP of the league is not read");
         check(cp_search(1395, 1500, {}) == "cp1395-1500" && cp_search(1395, 1500, {507, 1497, 1498, 1499}) == "cp1395-1496,cp1500"
               && cp_search(1395, 1500, {1396, 1500}) == "cp1395,cp1397-1499" && cp_search(10, 9, {}).isEmpty() && cp_search(5, 5, {5}).isEmpty(),
@@ -672,6 +683,10 @@ int run_party_checks(QStringList& report){
         const std::vector<Nav::PartyCp> now = party_numbers({toxtricity, Pokemon{"Snover", 507}, oricorio});
         check(weak_slot(now, W, 1500, {}) == 1 && !weak_slot(now, W, 1500, {507}).has_value() && !weak_slot(now, W, 0, {}).has_value()
               && !weak_slot(party_numbers({toxtricity, Pokemon{"Snorlax", 1346}, oricorio}), W, 1500, {}).has_value(), "the weak Pokémon of a party");
+        //  (two parties that the game proposed itself that afternoon: good enough)
+        check(!weak_slot(party_numbers({Pokemon{"Miltank", 1424}, Pokemon{"Indeedee", 1482}, Pokemon{"Snorlax", 1461}}), W, 1500, {}).has_value()
+              && !weak_slot(party_numbers({Pokemon{"Snorlax", 1461}, Pokemon{"Dubwool", 1389}, Pokemon{"Zeraora", 1424}}), W, 1500, {}).has_value(),
+              "a party that the game proposed is changed");
     }
 
     //  The Pokémon that can fight now, of the league that the screen names.
@@ -730,6 +745,16 @@ int run_party_checks(QStringList& report){
         const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
         check(info.ok && game.swaps == 1 && game.party[1].name == "Doublade" && game.searched == QStringList{"Doublade&cp1497"},
               "the best Pokémon of the teams file is not taken: " + game.party[1].name + " (" + game.searched.join(" / ") + ") " + info.why);
+    }
+    {   //  'Holiday Cup' was not read on the party screen (16:31 that day), but it was on the list of the leagues.
+        Cup game({toxtricity, weezing, oricorio}, recent);
+        game.choose("Great League");
+        game.teams = both;
+        game.title = "SAD GREAT LEAGUE EDITION";
+        game.leagues = true;
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Doublade" && game.searched == QStringList{"Doublade&cp1497"},
+              "the cup of the list of the leagues is not used: " + game.party[1].name + " (" + game.searched.join(" / ") + ") " + info.why);
     }
     {   //  The teams file is old: Doublade is gone.
         Cup game({toxtricity, weezing, oricorio}, {snover, vanillite, noctowl, lapras});

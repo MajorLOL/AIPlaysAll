@@ -377,8 +377,11 @@ QString swap_out(
 
     std::optional<Tile> chosen;
     if (swaps.field.has_value()){
-        //  The best ones of the teams file, by name and CP (that file can be weeks old: some are gone).
-        for (const std::pair<QString, int>& one : host.fighters(screen)){
+        //  The best ones of the teams file, by name and CP (that file can be weeks old: some are gone).  The name of the league stands in front of the
+        //  player: 'SAD GREAT LEAGUE EDITION' was read for the Holiday Cup (24 December 2026), so the name on the list of the leagues counts too.
+        Nav::Lines named = screen;
+        named.push_back(Nav::Line{swaps.league, 0, 0, {}});
+        for (const std::pair<QString, int>& one : host.fighters(named)){
             const QString text = QString("%1&cp%2").arg(one.first).arg(one.second);
             if (chosen.has_value() || !searches || swaps.missing >= NAMES_MISSING){
                 break;

@@ -886,6 +886,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 }
                 host.log(QString("battle: choosing the league '%1' at (%2, %3)").arg(spots[0].text).arg(spots[0].x).arg(spots[0].y));
                 info.chosen = spots[0].text;        //  (the party screen that follows is the one of this league)
+                tried.league = info.chosen;
                 host.tap(spots[0].x, spots[0].y);
             }else if (kind == "exit"){
                 cancel_exit(host, lines);

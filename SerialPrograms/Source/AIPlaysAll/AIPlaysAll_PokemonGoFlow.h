@@ -126,6 +126,7 @@ struct Swaps{
     QStringList searched;               //  "Doublade&cp1497": searched for by name
     int missing = 0;                    //  ... and not in the list
     std::optional<Spot> field;          //  where the search field of the list is
+    QString league;                     //  the league that was chosen on the list (its name on the party screen is not always read)
 };
 
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
