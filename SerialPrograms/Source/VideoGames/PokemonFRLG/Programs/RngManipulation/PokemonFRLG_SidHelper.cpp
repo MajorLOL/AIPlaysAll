@@ -334,12 +334,14 @@ void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     const uint64_t SID_DELAY = uint64_t((TARGET_ADVANCES - 2*FINAL_TEXT_FRAMES + FIXED_ADVANCES_OFFSET) * FRLG_FRAME_DURATION / 2); // advances pass 2 by 2
     env.log("Delay: " + std::to_string(SID_DELAY) + "ms");
 
+    // The results of an earlier run belong to another new game, with another Trainer ID: don't leave
+    // them on the page if this run stops with an error.
+    SIDS_DISPLAY.reset();
+
     set_sid_from_name_screen(env, context, SID_DELAY, extra_press_at_end);
     finish_intro_animations(env, context);
     navigate_to_trainer_card(env, context);
 
-    // The results of an earlier run belong to another Trainer ID: don't leave them if the reading fails.
-    SIDS_DISPLAY.reset();
     uint16_t tid = read_tid(env, context, lang);
 
     std::vector<std::pair<std::string, std::string>> sid_messages = get_sid_messages(
