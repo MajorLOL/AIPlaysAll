@@ -9,10 +9,15 @@
  *  POKeMON?", the best answer after a faint; each member uses its
  *  strongest move. The trainer AI is battle-sim's.
  *
+ *  --gauntlet: the five rooms one after the other with one bag, as the
+ *  story plays its first League (chapter 10). The PP do not come back
+ *  between the rooms, HP only with the items of that bag.
+ *
  */
 
 #include <algorithm>
 #include <cstdio>
+#include <stdexcept>
 #include "Json.h"
 #include "Sim.h"
 
@@ -117,14 +122,46 @@ std::pair<std::string, std::vector<std::string>> candidate(
 namespace{
 
 using Members = std::vector<std::pair<std::string, int>>;
+using Bag = std::map<std::string, int>;
 
-Mon make(const Data& data, const std::string& name, int level, PyRandom& rng, const std::string& starter){
-    auto c = Team::candidate(data, name, level, starter);
-    std::array<int, 6> ivs = random_ivs(rng);
-    Nature nature = rng.choice(NATURES);
-    std::array<int, 6> evs;
-    evs.fill(Team::EVS);
-    return Mon(data, c.first, level, c.second, ivs, &nature, &evs);
+//  What the story buys at the Indigo Plateau (C10_02_ITEMS).
+constexpr int STORY_FULL_RESTORES = 15;
+constexpr int STORY_REVIVES = 8;
+//  --retry-room: how often one room is tried.
+constexpr int ROOM_TRIES = 10;
+
+//  What the options change. The lead: the first of the team.
+struct Plan{
+    std::vector<std::string> lead_moves;        //  empty: the ones it learns
+    std::array<int, 6> evs{};                   //  hp atk df spe spa spd
+    std::array<int, 6> lead_evs{};
+    Bag bag;
+    bool retry_room = false;
+};
+
+//  A member's species and moves.
+std::pair<std::string, std::vector<std::string>> member_of(
+    const Data& data, const Members& members, size_t index, const std::string& starter, const Plan& plan
+){
+    auto c = Team::candidate(data, members[index].first, members[index].second, starter);
+    if (index == 0 && !plan.lead_moves.empty()){
+        c.second = plan.lead_moves;
+    }
+    return c;
+}
+
+std::vector<Mon> make_team(const Data& data, const Members& members, PyRandom& rng, const std::string& starter, const Plan& plan){
+    std::vector<Mon> team;
+    for (size_t i = 0; i < members.size(); i++){
+        auto c = member_of(data, members, i, starter, plan);
+        std::array<int, 6> ivs = random_ivs(rng);
+        Nature nature = rng.choice(NATURES);
+        Mon m(data, c.first, members[i].second, c.second, ivs, &nature, i == 0 ? &plan.lead_evs : &plan.evs);
+        m.ability = random_ability(data, c.first, rng);
+        m.badges = Team::BADGES;
+        team.push_back(m);
+    }
+    return team;
 }
 
 double matchup(const Data& data, const Mon& me, const Mon& foe){
@@ -163,22 +200,48 @@ Mon* pick(const Data& data, std::vector<Mon>& team, const Mon& foe, const Mon* e
     return best;
 }
 
+//  The player's turns, and how many of them were STRUGGLE.
+struct Tally{
+    long long turns = 0;
+    long long struggles = 0;
+};
+
 bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foes, const std::vector<std::string>& items_in,
-                 PyRandom& rng, bool smart_ai, const std::string& policy, std::map<std::string, int>& heals,
+                 PyRandom& rng, bool smart_ai, const std::string& policy, Bag& heals, Tally& tally,
                  int max_turns = 300){
     std::vector<std::string> items = items_in;
     std::vector<std::string> none;
     bool smart = policy == "smart";
-    Mon* cur = smart ? pick(data, team, foes[0]) : &team[0];
+    Mon* cur = nullptr;
+    if (smart){
+        cur = pick(data, team, foes[0]);
+    }else{
+        for (Mon& m : team){
+            if (m.hp > 0){
+                cur = &m;
+                break;
+            }
+        }
+    }
+    if (cur == nullptr) return false;
+    cur->reset_volatile();
+    comes_in(*cur, foes[0]);
     for (size_t i = 0; i < foes.size(); i++){
         Mon& foe = foes[i];
+        Mon* before = cur;
         if (i > 0 && smart){
             Mon* best = pick(data, team, foe);
             if (best != nullptr && best != cur && matchup(data, *best, foe) > matchup(data, *cur, foe) + 0.5){
                 cur = best;
             }
         }
-        cur->reset_volatile();
+        if (cur != before){
+            cur->reset_volatile();
+            comes_in(*cur, foe);
+        }else{
+            cur->new_foe();     //  Its stat stages stay until it is switched.
+        }
+        comes_in(foe, *cur);
         bool done = false;
         for (int turn = 0; turn < max_turns; turn++){
             std::string foe_move, heal_item;
@@ -200,7 +263,8 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
             if (my_item.empty()){
                 my_move = !cur->charging.empty() ? cur->charging : lead_choice(data, *cur, foe);
             }
-            if (my_move == "MOVE_STRUGGLE") my_move = cur->moves[0];
+            tally.turns++;
+            if (my_move == "MOVE_STRUGGLE") tally.struggles++;
             if (!my_item.empty()) use_player_item(*cur, my_item, none, heals);
             int lp = my_move.empty() ? 6 : data.move(my_move).priority;
             int fp = foe_move.empty() ? 6 : data.move(foe_move).priority;
@@ -230,13 +294,9 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
                 if (can_move(*x.a, rng)) use_move(data, *x.a, *x.d, *x.mv, rng, x.a == order[0].a);
                 if (x.a->hp <= 0 || x.d->hp <= 0) break;
             }
-            if (cur->hp > 0) end_of_turn(*cur, foe);
-            if (foe.hp > 0) end_of_turn(foe, *cur);
+            if (cur->hp > 0) end_of_turn(*cur, foe, rng);
+            if (foe.hp > 0) end_of_turn(foe, *cur, rng);
             cur->flinch = foe.flinch = false;
-            if (foe.hp <= 0){
-                done = true;
-                break;
-            }
             if (cur->hp <= 0){
                 Mon* nxt = nullptr;
                 if (smart){
@@ -249,9 +309,16 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
                         }
                     }
                 }
+                //  The last one down is a loss, also when it took the foe
+                //  along (recoil, STRUGGLE).
                 if (nxt == nullptr) return false;
                 cur = nxt;
                 cur->reset_volatile();
+                comes_in(*cur, foe);
+            }
+            if (foe.hp <= 0){
+                done = true;
+                break;
             }
         }
         if (!done) return false;
@@ -275,51 +342,132 @@ std::vector<Mon> foes_of(const Data& data, const Trainer& t){
     return out;
 }
 
-std::vector<double> rates(const Data& data, const std::string& starter, const Members& members, int runs,
-                          uint64_t seed, const std::string& policy, bool gauntlet){
-    std::vector<double> out;
-    if (gauntlet){
-        std::vector<int> reached(5, 0), won(5, 0);
-        PyRandom rng(seed);
-        for (int r = 0; r < runs; r++){
-            std::vector<Mon> team;
-            for (const auto& m : members){
-                team.push_back(make(data, m.first, m.second, rng, starter));
-            }
-            std::map<std::string, int> bag;
-            for (size_t i = 0; i < 5; i++){
-                reached[i]++;
-                const Trainer& t = data.trainer(with_rival(E4[i].second, starter));
-                std::vector<Mon> foes = foes_of(data, t);
-                if (!team_battle(data, team, foes, t.items, rng, t.smart, policy, bag)) break;
-                won[i]++;
-                for (Mon& m : team){
-                    m.hp = m.max_hp;
-                    m.status.clear();
-                    m.sleep = 0;
-                    m.toxic = 0;
-                }
-            }
-        }
-        for (size_t i = 0; i < 5; i++){
-            out.push_back(reached[i] ? (double)won[i] / reached[i] : 0.0);
-        }
-        return out;
+//  How much of the damage that all of its PP can do is left: 0 to 1.
+double attack_left(const Data& data, const Mon& m){
+    double left = 0, full = 0;
+    for (const auto& x : m.pp){
+        double value = autostory_value(data, x.first, m.types);
+        left += value * x.second;
+        full += value * data.move(x.first).pp;
     }
+    return full > 0 ? left / full : 1.0;
+}
+
+//  One of the bag, if there is one.
+bool take(Bag& bag, const char* item){
+    auto it = bag.find(item);
+    if (it == bag.end() || it->second <= 0) return false;
+    it->second--;
+    return true;
+}
+
+}
+
+//  After a room. The HP as the program's story_heal_with_items() does in the
+//  first League: a REVIVE for who is down, a FULL RESTORE for who is below
+//  60% of its HP, the lead first (a status alone is left as it is).
+//  The PP: only with --elixirs and --max-elixirs (the program does not do
+//  this), and only the lead's. An ELIXIR gives each of its moves 10 PP, a
+//  MAX ELIXIR all of them (sItemEffect_Elixir, sItemEffect_MaxElixir). They
+//  are used when less than half of its attack is left (attack_left()),
+//  before the last room when any PP of an attack is missing.
+void Team::heal_between(const Data& data, std::vector<Mon>& team, std::map<std::string, int>& bag, bool before_last){
+    for (Mon& m : team){
+        if (m.hp <= 0 && take(bag, "ITEM_REVIVE")){
+            m.hp = m.max_hp / 2;
+            m.clear_status();
+        }
+    }
+    for (Mon& m : team){
+        if (m.hp > 0 && m.hp * 100 < m.max_hp * 60 && take(bag, "ITEM_FULL_RESTORE")){
+            m.hp = m.max_hp;
+            m.clear_status();
+        }
+    }
+    Mon& lead = team[0];
+    while (lead.hp > 0 && attack_left(data, lead) < (before_last ? 1.0 : 0.5)){
+        if (take(bag, "ITEM_ELIXIR")){
+            for (auto& x : lead.pp){
+                x.second = std::min(data.move(x.first).pp, x.second + 10);
+            }
+        }else if (take(bag, "ITEM_MAX_ELIXIR")){
+            lead.reset_pp();
+        }else{
+            break;
+        }
+    }
+}
+
+namespace{
+
+struct Rates{
+    //  Of the ones that got to each room: how many got through it.
+    std::vector<double> rooms;
+    //  The gauntlet only.
+    std::vector<double> first_try;      //  ... at the first try
+    std::vector<double> lost;           //  lost battles in each room, per League
+    Bag used;                           //  items of all the Leagues won
+    int won = 0;
+    Tally tally;
+};
+
+Rates gauntlet_rates(const Data& data, const std::string& starter, const Members& members, int runs,
+                     uint64_t seed, const std::string& policy, const Plan& plan){
+    std::vector<int> reached(5, 0), won(5, 0), first(5, 0), lost(5, 0);
+    Rates out;
+    PyRandom rng(seed);
+    for (int r = 0; r < runs; r++){
+        std::vector<Mon> team = make_team(data, members, rng, starter, plan);
+        Bag bag = plan.bag;
+        size_t room = 0;
+        for (; room < 5; room++){
+            reached[room]++;
+            const Trainer& t = data.trainer(with_rival(E4[room].second, starter));
+            //  The save in front of the room: HP, PP, status and the bag.
+            const std::vector<Mon> saved_team = team;
+            const Bag saved_bag = bag;
+            bool ok = false;
+            for (int k = 0; k < (plan.retry_room ? ROOM_TRIES : 1) && !ok; k++){
+                team = saved_team;
+                bag = saved_bag;
+                std::vector<Mon> foes = foes_of(data, t);
+                ok = team_battle(data, team, foes, t.items, rng, t.smart, policy, bag, out.tally);
+                if (!ok) lost[room]++;
+                else if (k == 0) first[room]++;
+            }
+            if (!ok) break;
+            won[room]++;
+            if (room < 4) Team::heal_between(data, team, bag, room == 3);
+        }
+        if (room < 5) continue;
+        out.won++;
+        for (const auto& x : plan.bag){
+            out.used[x.first] += x.second - bag[x.first];
+        }
+    }
+    for (size_t i = 0; i < 5; i++){
+        out.rooms.push_back(reached[i] ? (double)won[i] / reached[i] : 0.0);
+        out.first_try.push_back(reached[i] ? (double)first[i] / reached[i] : 0.0);
+        out.lost.push_back((double)lost[i] / runs);
+    }
+    return out;
+}
+
+//  Each room on its own, the team at full HP and PP.
+Rates single_rates(const Data& data, const std::string& starter, const Members& members, int runs,
+                   uint64_t seed, const std::string& policy, const Plan& plan){
+    Rates out;
     for (const auto& e : E4){
         const Trainer& t = data.trainer(with_rival(e.second, starter));
         PyRandom rng(seed);
         int wins = 0;
         for (int r = 0; r < runs; r++){
-            std::vector<Mon> team;
-            for (const auto& m : members){
-                team.push_back(make(data, m.first, m.second, rng, starter));
-            }
+            std::vector<Mon> team = make_team(data, members, rng, starter, plan);
             std::vector<Mon> foes = foes_of(data, t);
-            std::map<std::string, int> heals;
-            if (team_battle(data, team, foes, t.items, rng, t.smart, policy, heals)) wins++;
+            Bag bag = plan.bag;
+            if (team_battle(data, team, foes, t.items, rng, t.smart, policy, bag, out.tally)) wins++;
         }
-        out.push_back((double)wins / runs);
+        out.rooms.push_back((double)wins / runs);
     }
     return out;
 }
@@ -335,16 +483,91 @@ std::vector<std::string> split(const std::string& s, char c){
     }
 }
 
+//  --moves, --evs and the items.
+Plan plan_of(const Data& data, const Args& args, bool gauntlet){
+    Plan plan;
+    if (!args.get("--moves").empty()){
+        for (const std::string& name : split(args.get("--moves"), ',')){
+            const std::string id = name.compare(0, 5, "MOVE_") == 0 ? name : "MOVE_" + name;
+            data.move(id);      //  Throws on a move the game does not have.
+            plan.lead_moves.push_back(id);
+        }
+        if (plan.lead_moves.size() > 4) throw std::runtime_error("--moves: four moves at most");
+    }
+
+    plan.evs.fill(Team::EVS);
+    plan.lead_evs = plan.evs;
+    if (!args.get("--evs").empty()){
+        std::vector<int> evs;
+        for (const std::string& x : split(args.get("--evs"), ',')){
+            if (x.empty() || x.size() > 3 || x.find_first_not_of("0123456789") != std::string::npos){
+                throw std::runtime_error("--evs: not a number: \"" + x + "\"");
+            }
+            evs.push_back(std::atoi(x.c_str()));
+        }
+        if (evs.size() == 1){
+            plan.evs.fill(evs[0]);
+            plan.lead_evs = plan.evs;
+        }else if (evs.size() == 6){
+            const int order[6] = {HP, ATK, DF, SPA, SPD, SPE};      //  the summary screen's
+            for (size_t i = 0; i < 6; i++) plan.lead_evs[(size_t)order[i]] = evs[i];
+        }else{
+            throw std::runtime_error("--evs: one number, or HP,ATTACK,DEFENSE,SP.ATK,SP.DEF,SPEED of the lead");
+        }
+        int total = 0;
+        for (int x : plan.lead_evs){
+            if (x < 0 || x > 255) throw std::runtime_error("--evs: 0 to 255 for a stat");
+            total += x;
+        }
+        if (total > 510) throw std::runtime_error("--evs: 510 together at most (85 for each stat)");
+    }
+
+    plan.bag = {
+        {"ITEM_FULL_RESTORE", args.get_int("--full-restores", gauntlet ? STORY_FULL_RESTORES : 0)},
+        {"ITEM_REVIVE", args.get_int("--revives", gauntlet ? STORY_REVIVES : 0)},
+        {"ITEM_ELIXIR", args.get_int("--elixirs", 0)},
+        {"ITEM_MAX_ELIXIR", args.get_int("--max-elixirs", 0)},
+    };
+    plan.retry_room = args.flag("--retry-room");
+    if (!gauntlet){
+        for (const char* option : {"--revives", "--elixirs", "--max-elixirs", "--retry-room"}){
+            if (args.flag(option)) throw std::runtime_error(std::string(option) + ": only with --gauntlet");
+        }
+    }
+    return plan;
+}
+
+std::string percents(const std::vector<double>& v){
+    std::string out;
+    for (size_t i = 0; i < v.size(); i++){
+        if (i) out += " ";
+        out += fmt("%3lld%%", py_round(v[i] * 100));
+    }
+    return out;
+}
+
 }
 
 
 int team_sim_main(const std::vector<std::string>& argv){
-    Args args(argv, {"--decomp", "--runs", "--starter", "--team", "--policy", "--level", "--lead", "--size", "--pool"},
-              {"--search", "--gauntlet"});
+    Args args(argv, {"--decomp", "--runs", "--starter", "--team", "--policy", "--level", "--lead", "--size", "--pool",
+                     "--moves", "--evs", "--full-restores", "--revives", "--elixirs", "--max-elixirs"},
+              {"--search", "--gauntlet", "--retry-room"});
     if (!args.ok() || args.get("--decomp").empty()){
         std::fprintf(stderr, "Usage: frlg_storygen team-sim --decomp <pokefirered> [--runs 300] [--starter CHARMANDER]\n"
                              "    [--team NAME:LEVEL,...] [--policy smart] [--search] [--level 55] [--lead 70] [--size 2]\n"
-                             "    [--gauntlet] [--pool NAME,...]\n");
+                             "    [--gauntlet] [--pool NAME,...]\n"
+                             "  A plan (the lead is the first of the team):\n"
+                             "    [--moves A,B,C,D]     the lead's moves instead of the ones it learns by itself\n"
+                             "    [--evs N]             effort values of each stat of everyone (60), or six numbers\n"
+                             "                          for the lead: HP,ATTACK,DEFENSE,SP.ATK,SP.DEF,SPEED\n"
+                             "    [--full-restores N]   in battle below a third of the HP; with --gauntlet one bag for\n"
+                             "                          the League, between the rooms below 60%% (15; without it 0)\n"
+                             "  With --gauntlet:\n"
+                             "    [--revives N]         for who is down between the rooms (8)\n"
+                             "    [--elixirs N] [--max-elixirs N]  between the rooms, 10 PP or all PP for each of\n"
+                             "                          the lead's four moves (0)\n"
+                             "    [--retry-room]        a lost room again from the save in front of it, 10 tries at most\n");
         return 2;
     }
     int runs = args.get_int("--runs", 300);
@@ -352,21 +575,43 @@ int team_sim_main(const std::vector<std::string>& argv){
     std::string policy = args.get("--policy", "smart");
     bool gauntlet = args.flag("--gauntlet");
     Data data(args.get("--decomp"));
+    const Plan plan = plan_of(data, args, gauntlet);
 
-    auto show = [&](const Members& members){
-        std::vector<double> r = rates(data, starter, members, runs, 1, policy, gauntlet);
+    auto show = [&](const Members& members, bool details){
+        const Rates rates = gauntlet
+            ? gauntlet_rates(data, starter, members, runs, 1, policy, plan)
+            : single_rates(data, starter, members, runs, 1, policy, plan);
+        const std::vector<double>& r = rates.rooms;
         double total = 1.0;
         for (double x : r) total *= x;
-        std::string desc, cols;
+        std::string desc;
         for (size_t i = 0; i < members.size(); i++){
             if (i) desc += ", ";
             desc += fmt("%s %d", py_title(members[i].first).c_str(), members[i].second);
         }
-        for (size_t i = 0; i < r.size(); i++){
-            if (i) cols += " ";
-            cols += fmt("%3lld%%", py_round(r[i] * 100));
+        std::printf("%-60s %s  all: %3lld%%\n", desc.c_str(), percents(r).c_str(), py_round(total * 100));
+        if (details && plan.retry_room){
+            double lost = 0;
+            std::string each;
+            for (double x : rates.lost){
+                lost += x;
+                each += fmt(" %.1f", x);
+            }
+            std::printf("   At the first try%-41s %s\n", ":", percents(rates.first_try).c_str());
+            std::printf("   Lost battles in a League: %.1f (%s)\n", lost, each.substr(1).c_str());
         }
-        std::printf("%-60s %s  all: %3lld%%\n", desc.c_str(), cols.c_str(), py_round(total * 100));
+        if (details && gauntlet && rates.won > 0){
+            std::string items;
+            for (const auto& x : plan.bag){
+                if (x.second <= 0) continue;
+                items += fmt("%s%.1f of %d %ss", items.empty() ? "" : ", ",
+                             (double)rates.used.at(x.first) / rates.won, x.second, py_title(x.first.substr(5)).c_str());
+            }
+            std::printf("   Items used in a League won: %s\n", items.empty() ? "none in the bag" : items.c_str());
+        }
+        if (details){
+            std::printf("   Turns with Struggle: %.1f%%\n", 100.0 * (double)rates.tally.struggles / (double)std::max(1LL, rates.tally.turns));
+        }
         return std::make_pair(r, total);
     };
 
@@ -376,9 +621,10 @@ int team_sim_main(const std::vector<std::string>& argv){
             auto f = split(p, ':');
             members.emplace_back(f.at(0), std::atoi(f.at(1).c_str()));
         }
-        show(members);
-        for (const auto& m : members){
-            auto c = Team::candidate(data, m.first, m.second, starter);
+        show(members, true);
+        for (size_t k = 0; k < members.size(); k++){
+            const auto& m = members[k];
+            auto c = member_of(data, members, k, starter, plan);
             std::string moves;
             for (size_t i = 0; i < c.second.size(); i++){
                 if (i) moves += ", ";
@@ -417,7 +663,7 @@ int team_sim_main(const std::vector<std::string>& argv){
                     auto it = late.find(c);
                     members.emplace_back(c, it == late.end() ? level : it->second);
                 }
-                auto shown = show(members);
+                auto shown = show(members, false);
                 std::vector<double> rounded;
                 for (double x : shown.first) rounded.push_back(py_round2(x, 2));
                 results.push_back(Result{shown.second, rounded, combo});

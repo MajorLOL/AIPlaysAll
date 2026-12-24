@@ -135,6 +135,8 @@ public:
             std::array<int, 6> evs;
             evs.fill(Team::EVS);
             Mon m(data, c.first, l.second, MOVES().at(l.first), ivs, &nature, &evs);
+            m.ability = random_ability(data, c.first, rng);
+            m.badges = Team::BADGES;
             m.key = l.first;
             team.push_back(m);
         }
@@ -143,6 +145,8 @@ public:
             Nature nature = rng.choice(NATURES);
             std::array<int, 6> evs{};
             Mon m(data, b.species, b.level, b.moves, ivs, &nature, &evs);
+            m.ability = random_ability(data, b.species, rng);
+            m.badges = Team::BADGES;
             birds.push_back(m);
         }
     }
@@ -150,9 +154,7 @@ public:
     static void full_heal(std::vector<Mon>& mons){
         for (Mon& m : mons){
             m.hp = m.max_hp;
-            m.status.clear();
-            m.sleep = 0;
-            m.toxic = 0;
+            m.clear_status();
             m.reset_pp();
         }
     }
@@ -160,6 +162,9 @@ public:
     bool battle(std::vector<Mon>& team, std::vector<Mon>& birds, std::vector<Mon>& foes,
                 const std::vector<std::string>& items_in, PyRandom& rng, const Cfg& cfg, Bag& bag) const{
         std::vector<std::string> items = items_in;
+        //  Nothing of the room before (stat stages, confusion).
+        for (Mon& m : team) m.reset_volatile();
+        for (Mon& m : birds) m.reset_volatile();
         Mon* cur = nullptr;
         for (Mon& m : team){
             if (m.hp > 0){
@@ -203,7 +208,9 @@ public:
                     cur = b;
                     cur->reset_volatile();
                 }
+                comes_in(foe, *cur);
             }else{
+                comes_in(foe, *cur);
                 if (b != nullptr && sc(*b, foe) >= sc(*cur, foe) * 1.5 + 0.5){
                     cur = b;
                     switching = true;
@@ -235,7 +242,6 @@ public:
                 if (!my_item && !switching){
                     my_move = !cur->charging.empty() ? cur->charging : lead_choice(data, *cur, foe);
                 }
-                if (my_move == "MOVE_STRUGGLE") my_move = cur->moves[0];
                 if (my_item){
                     bag.pot--;
                     bag.used_pot++;
@@ -267,8 +273,8 @@ public:
                     if (can_move(*x.a, rng)) use_move(data, *x.a, *x.d, *x.mv, rng, x.a == order[0].a);
                     if (x.a->hp <= 0 || x.d->hp <= 0) break;
                 }
-                if (cur->hp > 0) end_of_turn(*cur, foe);
-                if (foe.hp > 0) end_of_turn(foe, *cur);
+                if (cur->hp > 0) end_of_turn(*cur, foe, rng);
+                if (foe.hp > 0) end_of_turn(foe, *cur, rng);
                 cur->flinch = foe.flinch = false;
                 if (foe.hp <= 0){
                     done = true;
@@ -287,6 +293,7 @@ public:
                     if (nxt == nullptr) return false;
                     cur = nxt;
                     cur->reset_volatile();
+                    comes_in(*cur, foe);
                 }
             }
             if (!done) return false;
@@ -300,9 +307,7 @@ public:
                 bag.rev--;
                 bag.used_rev++;
                 m.hp = m.max_hp / 2;
-                m.status.clear();
-                m.sleep = 0;
-                m.toxic = 0;
+                m.clear_status();
             }
         }
         double below = last ? cfg.last_below : cfg.below;
@@ -316,9 +321,7 @@ public:
                 bag.pot--;
                 bag.used_pot++;
                 m.hp = m.max_hp;
-                m.status.clear();
-                m.sleep = 0;
-                m.toxic = 0;
+                m.clear_status();
             }
         }
     }

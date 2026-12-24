@@ -49,12 +49,15 @@ std::string title_list(const std::vector<std::string>& moves){
     return out;
 }
 
-//  One run's lead, as Mon(data, species, level, moves, random_ivs(rng), rng.choice(NATURES)).
+//  One run's lead: random IVs and nature, no EVs.
 Mon random_mon(const Data& data, const std::string& species, int level, const std::vector<std::string>& moves,
-               PyRandom& rng, const std::array<int, 6>* evs = nullptr){
+               PyRandom& rng, int badges){
     std::array<int, 6> ivs = random_ivs(rng);
     Nature nature = rng.choice(NATURES);
-    return Mon(data, species, level, moves, ivs, &nature, evs);
+    Mon out(data, species, level, moves, ivs, &nature);
+    out.ability = random_ability(data, species, rng);
+    out.badges = badges;
+    return out;
 }
 
 std::vector<Mon> party_of(const Data& data, const std::vector<PartyMon>& specs){
@@ -65,7 +68,7 @@ std::vector<Mon> party_of(const Data& data, const std::vector<PartyMon>& specs){
     return out;
 }
 
-double win_rate(const Data& data, const std::string& starter, int level, const std::string& trainer,
+double win_rate(const Data& data, const std::string& starter, int level, const std::string& trainer, int badges,
                 int runs, uint64_t seed, bool cut, const std::vector<std::string>& setup = {}, int target = -2){
     const Trainer& t = data.trainer(trainer);
     const auto& specs = data.party(t.party);
@@ -73,7 +76,7 @@ double win_rate(const Data& data, const std::string& starter, int level, const s
     PyRandom rng(seed);
     int wins = 0;
     for (int i = 0; i < runs; i++){
-        Mon lead = random_mon(data, lm.first, level, lm.second, rng);
+        Mon lead = random_mon(data, lm.first, level, lm.second, rng, badges);
         std::vector<Mon> party = party_of(data, specs);
         if (battle(data, lead, party, t.items, rng, 200, t.smart, setup, nullptr, target)){
             wins++;
@@ -109,7 +112,7 @@ int battle_sim_main(const std::vector<std::string>& argv){
             std::vector<std::pair<int, double>> row;
             int need = -1;
             for (int level = std::max(5, planned - 4); level < std::min(100, planned + 21); level++){
-                double rate = win_rate(data, starter, level, trainer, runs, (uint64_t)level, cut);
+                double rate = win_rate(data, starter, level, trainer, f.badges, runs, (uint64_t)level, cut);
                 row.emplace_back(level, rate);
                 if (need < 0 && rate >= want) need = level;
                 if (rate >= 0.99 && level >= planned) break;
@@ -164,19 +167,19 @@ struct Plan{
     std::string species;
 };
 
-double x_win_rate(const Data& data, const std::string& starter, int level, const std::string& trainer,
+double x_win_rate(const Data& data, const std::string& starter, int level, const std::string& trainer, int badges,
                   int runs, bool cut, const std::string& plan, int target){
-    return win_rate(data, starter, level, trainer, runs, (uint64_t)(level * 1000 + target), cut,
+    return win_rate(data, starter, level, trainer, badges, runs, (uint64_t)(level * 1000 + target), cut,
                     plan_items(plan), target);
 }
 
-Plan best_plan(const Data& data, const std::string& starter, int level, const std::string& trainer, int runs, bool cut){
-    double none = x_win_rate(data, starter, level, trainer, runs, cut, "", -1);
+Plan best_plan(const Data& data, const std::string& starter, int level, const std::string& trainer, int badges, int runs, bool cut){
+    double none = x_win_rate(data, starter, level, trainer, badges, runs, cut, "", -1);
     Plan best{none, "", ""};
     const auto& specs = data.party(data.trainer(trainer).party);
     for (size_t target = 0; target < specs.size(); target++){
         for (const char* plan : PLANS){
-            double rate = x_win_rate(data, starter, level, trainer, runs, cut, plan, (int)target);
+            double rate = x_win_rate(data, starter, level, trainer, badges, runs, cut, plan, (int)target);
             if (rate > best.rate + (best.plan.empty() ? BETTER_BY : 0)){
                 std::string slug = lower(specs[target].species.substr(8));
                 std::replace(slug.begin(), slug.end(), '_', '-');
@@ -206,8 +209,12 @@ int x_items_sim_main(const std::vector<std::string>& argv){
     for (const char* starter : {"BULBASAUR", "SQUIRTLE", "CHARMANDER"}){
         for (const char* key : X_KEYS){
             std::vector<std::pair<std::string, std::string>> fights;
+            std::vector<int> badges;
             for (const Fight& f : FIGHTS){
-                if (std::string(f.key) == key) fights.emplace_back(f.label, with_rival(f.trainer, starter));
+                if (std::string(f.key) == key){
+                    fights.emplace_back(f.label, with_rival(f.trainer, starter));
+                    badges.push_back(f.badges);
+                }
             }
             int planned = Spec::LEVELS(key, starter);
             bool cut = after_cut(key);
@@ -216,10 +223,11 @@ int x_items_sim_main(const std::vector<std::string>& argv){
             for (int level = std::max(5, planned - below); level <= planned; level++){
                 //  The fights of one level side by side (multiprocessing.Pool.map).
                 std::vector<std::future<Plan>> jobs;
-                for (const auto& f : fights){
-                    std::string trainer = f.second;
-                    jobs.push_back(std::async(std::launch::async, [&data, starter, level, trainer, runs, cut](){
-                        return best_plan(data, starter, level, trainer, runs, cut);
+                for (size_t i = 0; i < fights.size(); i++){
+                    std::string trainer = fights[i].second;
+                    int have = badges[i];
+                    jobs.push_back(std::async(std::launch::async, [&data, starter, level, trainer, have, runs, cut](){
+                        return best_plan(data, starter, level, trainer, have, runs, cut);
                     }));
                 }
                 plans.clear();

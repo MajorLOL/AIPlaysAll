@@ -152,6 +152,7 @@ a route), not on a console.
 ```
 build-storygen/frlg_storygen battle-sim --decomp pokefirered [--runs 1000] [--want 0.9] [--starter S] [--fight F]
 build-storygen/frlg_storygen team-sim --decomp pokefirered [--team NAME:LEVEL,...] [--search] [--gauntlet] ...
+build-storygen/frlg_storygen sim-check --decomp pokefirered
 build-storygen/frlg_storygen x-items-sim --decomp pokefirered [--runs 300] [--want 0.7] [--below 12]
 build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] [--lead 78] [--level 62] [--money 15000]
 build-storygen/frlg_storygen move-audit --decomp pokefirered
@@ -163,6 +164,11 @@ build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 
 - `battle-sim`, `team-sim`: simulate the big fights with the
   decompilation's damage formula (Gen 3). They were used to choose the level
   targets (`LEVELS`) and the team; the generator does not run them.
+  `battle-sim` is the starter alone, without items and without a switch, so
+  its percentages are lower than those of the story, where the team is there
+  from Erika on.
+- `sim-check`: the rules below, in small battles whose result is known.
+  Fails when one is wrong.
 - `x-items-sim`: training against X items for each fight (the option "X
   items instead of training").
 - `league-again-sim`: the League again for prize money (chapters 13 and 15),
@@ -183,12 +189,86 @@ build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 
   pauses after each kind of the program's lines. No decompilation needed.
 
 The simulations use Python's random number generator (`PyRandom`:
-MT19937, seeded as Python seeds it), so their numbers are the ones the old
-Python scripts gave.
+MT19937, seeded as Python seeds it): the same command gives the same numbers
+on every system. They are no longer the numbers of the old Python scripts,
+whose battles had the errors listed under "Corrected in December 2026".
+
+### What the battles have
+
+From the source of the game (revision `ce6406d`):
+
+- Damage (`CalculateBaseDamage`, `Cmd_typecalc`), critical hits, accuracy,
+  stat stages, status, confusion, LEECH SEED, moves of two turns.
+- The badges: 10% more ATTACK from the 1st, SPEED from the 3rd, DEFENSE from
+  the 5th, SP. ATK and SP. DEF from the 7th, for the player only. Each fight
+  has the number of badges the story has there.
+- Abilities: LEVITATE, WATER ABSORB, VOLT ABSORB, FLASH FIRE, THICK FAT,
+  OVERGROW, BLAZE, TORRENT, SWARM, GUTS, INTIMIDATE, ROCK HEAD, SHELL ARMOR,
+  BATTLE ARMOR, SHIELD DUST, INNER FOCUS, LIMBER, VITAL SPIRIT, SYNCHRONIZE,
+  STATIC, POISON POINT and SHED SKIN. A trainer's Pokemon has the first
+  ability of its species (its personality value is always even), the player's
+  one of the two at random. The player's side does not know the foe's: like
+  the program, it finds out that a move does nothing by using it.
+- PP. Only without any left there is STRUGGLE: 50 power, no type, a quarter
+  of the damage back.
+- Stat stages, confusion and LEECH SEED of the player's Pokemon stay when the
+  next foe comes, until it is switched or the battle ends.
+
+Not in them: held items (the last Pokemon of each Elite Four member and of
+the Champion holds a SITRUS BERRY), the weather, the other abilities (such as
+PRESSURE and CHLOROPHYLL), natures of the trainers' Pokemon, and the
+experience of the battles themselves.
+
+### A plan for the League
+
+`team-sim` plays each room of the League with the team at full HP and PP.
+`--gauntlet` plays the five rooms one after the other as the story does the
+first time (chapter 10): one bag for the whole League, and the PP do not come
+back. The options change the plan, the lead being the first of `--team`:
+
+| Option | What it does |
+|---|---|
+| `--moves A,B,C,D` | The lead's moves (`FLAMETHROWER` or `MOVE_FLAMETHROWER`), instead of the ones it learns by itself. Not checked: whether it can learn them. |
+| `--evs N` | Effort values of each stat of the whole team (60 without it). With six numbers, `HP,ATTACK,DEFENSE,SP.ATK,SP.DEF,SPEED`, only the lead's. |
+| `--full-restores N` | The bag's FULL RESTOREs. In battle: below a third of its HP, a turn each. With `--gauntlet` also between the rooms, for who is below 60%, the lead first. 15 with `--gauntlet` (what the story buys), otherwise 0. |
+| `--revives N` | With `--gauntlet`: for who is down after a room. 8 (what the story buys). |
+| `--elixirs N`, `--max-elixirs N` | With `--gauntlet`: used on the lead between the rooms, when less than half of the PP of its attacks is left (a PP counts for the damage of its move), and before the Champion when any is missing. An ELIXIR gives each of its four moves 10 PP, a MAX ELIXIR all of them. 0: the program does not use them, and no shop sells them (they lie on the ground: an ELIXIR on Pokemon Tower 4F and in the Power Plant, and hidden ones, such as the MAX ELIXIRs of Route 17 and Route 23). ETHERs, for one move, are not simulated. |
+| `--retry-room` | With `--gauntlet`: a lost room is played again from the save in front of it (the HP, PP, status and bag of then), 10 tries at most. The program itself starts the League over. |
+
+```
+frlg_storygen team-sim --decomp pokefirered --gauntlet --retry-room --elixirs 2 \
+    --moves FLAMETHROWER,EARTHQUAKE,DRAGON_CLAW,AERIAL_ACE \
+    --team STARTER:74,ELECTRODE:58,VAPOREON:58,LAPRAS:58
+```
+
+A line for each team: how many of the ones that got to a room got through it,
+and all of them together. Below it the first tries and lost battles
+(`--retry-room`), the items used in a League that was won, and how many of
+the player's turns were STRUGGLE.
+
+### Corrected in December 2026
+
+The battles had no abilities and no badges, took the first move, without
+limit, for STRUGGLE when the PP were gone, gave the player's Pokemon its stat
+stages back at each new foe, and healed the team between the League's rooms
+for free. The levels in `LEVELS` and `TEAM_TRAINING` were chosen with those
+battles. The planned teams with the corrected ones, `--gauntlet --runs 300`:
+
+| Starter | Before | Corrected |
+|---|---|---|
+| Charmander, 74 and 58 | 89% | 100% |
+| Bulbasaur, 70 and 58 | 18% | 84% |
+| Squirtle, 70 and 58 | 45% | 93% |
+
+The lead alone (`battle-sim --runs 200 --want 0.7`) is weaker in some fights
+than it was, most of all Charmander at the level of its plan against Blaine
+(72% before, 10% now) and the rivals of Silph Co. (88%, 42%) and Route 22
+(67%, 28%): INTIMIDATE lowers its ATTACK, and it stays low.
 
 ## In CI
 
 The workflow `.github/workflows/frlg-storygen.yml` builds the tool on
 Windows, Linux and macOS, writes every header and guide again and checks
-that each is the one in the repository, byte for byte, and runs each
-simulation once with a few battles or laps.
+that each is the one in the repository, byte for byte, runs `sim-check`, and
+runs each simulation once with a few battles or laps (their numbers are not
+compared).
