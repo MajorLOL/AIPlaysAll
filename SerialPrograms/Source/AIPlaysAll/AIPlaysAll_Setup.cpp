@@ -5928,7 +5928,7 @@ public:
             return m_notice;
         }
         if (m_bars){
-            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch.");
+            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch. On a Switch 2, a dock of another brand may first need an update from its maker.");
         }
         return QString();
     }
