@@ -26,7 +26,7 @@ public:
         return m_descriptor;
     }
 
-    //  Use a cache to help create a VideoSoruceDescriptor.
+    //  Use a cache to help create a VideoSourceDescriptor.
     //  The cache remembers the last used descriptor for each interface type. That way when
     //  the user switches back-and-forth between two interfaces, it will reload the previous
     //  one and return faster.
@@ -44,6 +44,11 @@ public:
     //  cache is no sign of that: the setup page's card itself lands in it when
     //  the session is made, before the saved settings are loaded.)
     bool m_none_chosen = false;
+
+    //  AIPlaysAll: a camera that is not there is looked for under another id
+    //  (source_to_open() in VideoSession.cpp). Not in a program for more consoles
+    //  than one: there it could take the card of another console. Not saved.
+    bool m_find_moved_card = true;
 
 
 public:

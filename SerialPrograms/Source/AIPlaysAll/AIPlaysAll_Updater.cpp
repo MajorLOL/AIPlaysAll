@@ -21,7 +21,7 @@
 #include <QSaveFile>
 #include <QThread>
 #include <QTimer>
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Update.h"

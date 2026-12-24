@@ -38,6 +38,40 @@ std::set<VideoSession*>& session_list(){
 
 }
 
+//  AIPlaysAll: what to open for "chosen" (what the user chose, and what is saved)
+//  while "shown" is open. That is "chosen" itself, or for a capture card that has
+//  another id now (another USB port, a driver update) that card, or nothing when
+//  it can be the card of another console.
+static std::shared_ptr<const VideoSourceDescriptor> source_to_open(
+    Logger& logger,
+    const std::shared_ptr<const VideoSourceDescriptor>& chosen,
+    const VideoSourceDescriptor& shown
+){
+    if (chosen->type != VideoSourceType::Camera){
+        return chosen;
+    }
+    auto id = [](const VideoSourceDescriptor& camera) -> const std::string&{
+        return static_cast<const VideoSourceDescriptor_Camera&>(camera).info().device_name();
+    };
+    const std::string shown_id = shown.type == VideoSourceType::Camera ? id(shown) : std::string();
+    const AIPlaysAll::MovedCard card = AIPlaysAll::moved_capture_card(id(*chosen), shown_id);
+    if (card.doubt){
+        logger.log(
+            "Video input: there are two capture cards of the same kind, and the one of this program was moved to "
+            "another USB port before. Choose the card of this console under Video Input.",
+            COLOR_RED
+        );
+        return std::make_shared<const VideoSourceDescriptor_Null>();
+    }
+    if (card.id.empty() || card.id == id(*chosen)){
+        return chosen;
+    }
+    if (card.id != shown_id){
+        logger.log("Video input: the saved capture card has another id now (another USB port?), so it takes: " + card.name, COLOR_BLUE);
+    }
+    return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
+}
+
 //  AIPlaysAll: a program whose video input was never chosen (none, and no
 //  camera in its saved settings, as on a new computer) takes the capture card
 //  of the setup page. Before, it started with no video input at all: no
@@ -123,6 +157,7 @@ VideoSession::VideoSession(Logger& logger, VideoSourceOption& option)
     : m_logger(logger)
     , m_option(option)
     , m_descriptor(std::make_unique<VideoSourceDescriptor_Null>())
+    , m_chosen(m_descriptor)
 {
     uint8_t watchdog_timeout = GlobalSettings::instance().VIDEO_PIPELINE->AUTO_RESET_SECONDS;
     if (watchdog_timeout != 0){
@@ -259,6 +294,9 @@ void VideoSession::choose_source(const std::shared_ptr<const VideoSourceDescript
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
         m_option.m_none_chosen = device->type == VideoSourceType::None;
     }
+    if (device->type == VideoSourceType::Camera){
+        AIPlaysAll::capture_card_chosen(static_cast<const VideoSourceDescriptor_Camera&>(*device).info().device_name());
+    }
     set_source(device);
 }
 void VideoSession::set_resolution(Resolution resolution){
@@ -320,6 +358,13 @@ void VideoSession::internal_reset(){
         source.reset();
     }
 
+    //  AIPlaysAll: the card can have another id now, or be back under its own.
+    if (m_option.m_find_moved_card){
+        std::shared_ptr<const VideoSourceDescriptor> now = source_to_open(m_logger, m_chosen, *m_descriptor);
+        WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
+        m_descriptor = std::move(now);
+    }
+
     source = m_descriptor->make_VideoSource(m_logger, resolution, format, fps);
     if (source){
         resolution = source->current_resolution();
@@ -351,11 +396,24 @@ void VideoSession::internal_set_source(
     auto scope = m_sanitizer.check_scope();
     m_logger.log("Changing video...", COLOR_GREEN);
     m_watchdog_misses.store(0, std::memory_order_relaxed);
-    if (*m_descriptor == *device && !m_descriptor->should_reload() &&
+    //  AIPlaysAll: "device" is what is saved, "now" is what is opened for it.
+    const std::shared_ptr<const VideoSourceDescriptor> now = m_option.m_find_moved_card
+        ? source_to_open(m_logger, device, VideoSourceDescriptor_Null())
+        : device;
+    m_chosen = device;
+    if (*m_descriptor == *now && !m_descriptor->should_reload() &&
         m_option.m_resolution == resolution &&
         m_option.m_format == format &&
         m_option.m_fps == fps
     ){
+        //  AIPlaysAll: the card that is shown is now chosen by hand, under the id
+        //  that it has now: save that one. (Not when the settings name no card:
+        //  such a program keeps following the setup page.)
+        WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
+        const std::shared_ptr<const VideoSourceDescriptor> saved = m_option.descriptor();
+        if (saved->type == VideoSourceType::Camera && !(*saved == *device)){
+            m_option.set_descriptor(device);
+        }
         return;
     }
 
@@ -374,12 +432,12 @@ void VideoSession::internal_set_source(
     {
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
         m_option.set_descriptor(device);
-        m_descriptor = device;
+        m_descriptor = now;
     }
 
     Resolution desired_resolution = resolution ? resolution : m_option.m_resolution;
 //    cout << "desired_resolution = " << desired_resolution.to_string() << endl;
-    source = device->make_VideoSource(m_logger, desired_resolution, format, fps);
+    source = now->make_VideoSource(m_logger, desired_resolution, format, fps);
     if (source){
         resolution = source->current_resolution();
         format = source->current_format();

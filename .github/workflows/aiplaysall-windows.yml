@@ -1512,7 +1512,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: '430b560e0571b0db75620e571a12b66c126335fd'  # main on 22 December 2026 (#81: labels of missing images removed); move it on purpose
+          ref: '878d9eb73fbd399789dc62eab52f249c15427337'  # main on 22 December 2026 (#82: the Champions doubles picture; #83 needs PA's #2153); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon

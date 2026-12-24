@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: ein Board, dessen Treiber in Windows fehlt (Einrichtung und Selbsttest), in dieser Sprache.",
+ "A board is plugged in, but Windows has no driver for it.": "Ein Board ist angeschlossen, aber Windows hat keinen Treiber dafür.",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "Sein USB-Chip ist ein %1. Den %2-Treiber installieren, dann das Board abziehen und wieder anschließen.",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "Kein COM-Port zu sehen: kein Board für eine Konsole ist angeschlossen, das USB-Kabel lädt nur, oder der Treiber fehlt.",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "Immer noch kein COM-Port? Den Treiber des USB-Chips installieren (CP210x oder CH340): Die Einrichtung hat für jeden eine Schaltfläche.",
+ "CH343 driver": "CH343-Treiber"
+}
