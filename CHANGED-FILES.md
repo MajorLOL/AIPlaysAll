@@ -975,3 +975,8 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - A `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_Tests.cpp`, `StreamHistoryTracker_Tests.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A capture card in another USB port keeps its picture (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`

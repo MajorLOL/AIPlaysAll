@@ -31,6 +31,10 @@ MultiConsoleSystemOption::MultiConsoleSystemOption(
 {
     for (size_t c = 0; c < m_max_consoles; c++){
         m_consoles.emplace_back(option_factory(c));
+        //  AIPlaysAll: one console must not take the capture card of another.
+        if (m_max_consoles > 1){
+            m_consoles[c]->m_video.m_find_moved_card = false;
+        }
     }
     consoles = std::max(consoles, m_min_consoles);
     consoles = std::min(consoles, m_max_consoles);
