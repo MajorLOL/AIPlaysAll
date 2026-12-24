@@ -34,6 +34,15 @@
 #include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Firmware.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <cfgmgr32.h>
+#pragma comment(lib, "cfgmgr32.lib")
+#endif
+
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 
@@ -478,7 +487,9 @@ QString port_chip(int vendor, int product){
     case 0x10C4:
         return "CP210x";
     case 0x1A86:
-        return product == 0x55D4 ? "CH9102" : "CH340";
+        //  55D0 to 55DF: the newer chips, which have a driver of their own
+        //  (CH343SER, not the CH341SER of the CH340).
+        return product == 0x55D4 ? "CH9102" : (product & 0xFFF0) == 0x55D0 ? "CH343" : "CH340";
     case 0x0403:
         return "FTDI";
     case 0x303A:
@@ -494,6 +505,106 @@ QString port_chip(int vendor, int product){
 
 bool is_board_port(const PortInfo& port){
     return !port.chip.isEmpty() || port.vendor == 0x2E8A;
+}
+
+namespace{
+//  The chip and the driver of a USB device; empty: no board that needs one.
+MissingDriver driver_of_device(const QString& id){
+    static const QRegularExpression NUMBERS("VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = NUMBERS.match(id);
+    if (!match.hasMatch()){
+        return MissingDriver();
+    }
+    const int vendor = match.captured(1).toInt(nullptr, 16);
+    const int product = match.captured(2).toInt(nullptr, 16);
+    //  Only the serial chips that these drivers are for: the same makers have
+    //  other devices (a CH341A programmer is 1A86:5512). An ESP32-S3 or a Pico
+    //  on its own USB port is left out: Windows has the driver of that port,
+    //  and lists their debug part without one while the board works.
+    const bool serial =
+        (vendor == 0x10C4 && (product & 0xFFE0) == 0xEA60) ||
+        (vendor == 0x1A86 && (product == 0x5523 || product == 0x7522 || product == 0x7523 || (product & 0xFFF0) == 0x55D0));
+    if (!serial){
+        return MissingDriver();
+    }
+    const QString chip = port_chip(vendor, product);
+    return MissingDriver{chip, chip == "CH9102" ? "CH343" : chip};
+}
+}
+
+std::vector<MissingDriver> missing_drivers(const std::vector<UsbDevice>& devices){
+    std::vector<MissingDriver> missing;
+    for (const UsbDevice& device : devices){
+        //  28: "The drivers for this device are not installed". Another code is
+        //  another problem (1: Windows is still setting the device up, 10: the
+        //  driver does not start, 22: the user switched it off).
+        if (device.problem != 28 && (device.problem != 0 || !device.service.isEmpty())){
+            continue;
+        }
+        const MissingDriver found = driver_of_device(device.id);
+        if (found.driver.isEmpty() || std::any_of(missing.begin(), missing.end(), [&](const MissingDriver& other){
+            return other.driver == found.driver;
+        })){
+            continue;
+        }
+        missing.push_back(found);
+    }
+    return missing;
+}
+
+QString driver_url(const QString& driver){
+    if (driver == "CP210x"){
+        return "https://www.silabs.com/documents/public/software/CP210x_Windows_Drivers.zip";
+    }
+    if (driver == "CH340"){
+        return "https://www.arduined.eu/ch340-windows-10-driver-download/";
+    }
+    if (driver == "CH343"){
+        return "https://www.wch-ic.com/downloads/CH343SER_ZIP.html";
+    }
+    return QString();
+}
+
+std::vector<UsbDevice> find_usb_boards(){
+    std::vector<UsbDevice> devices;
+#ifdef _WIN32
+    const ULONG flags = CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT;
+    ULONG size = 0;
+    if (CM_Get_Device_ID_List_SizeW(&size, L"USB", flags) != CR_SUCCESS || size == 0){
+        return devices;
+    }
+    std::vector<wchar_t> ids((size_t)size + 1);
+    if (CM_Get_Device_ID_ListW(L"USB", ids.data(), size, flags) != CR_SUCCESS){
+        //  A device was plugged in between the two calls: the next look has it.
+        return devices;
+    }
+    //  One after the other, each with a zero at its end; an empty one is the last.
+    for (wchar_t* id = ids.data(); *id != 0; id += wcslen(id) + 1){
+        UsbDevice device;
+        device.id = QString::fromWCharArray(id);
+        if (driver_of_device(device.id).driver.isEmpty()){
+            continue;
+        }
+        DEVINST node = 0;
+        ULONG status = 0;
+        ULONG problem = 0;
+        if (CM_Locate_DevNodeW(&node, id, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS ||
+            CM_Get_DevNode_Status(&status, &problem, node, 0) != CR_SUCCESS
+        ){
+            continue;
+        }
+        device.problem = (status & DN_HAS_PROBLEM) != 0 ? (int)problem : 0;
+        wchar_t service[256] = {};
+        ULONG bytes = sizeof(service) - sizeof(wchar_t);
+        const CONFIGRET answer = CM_Get_DevNode_Registry_PropertyW(node, CM_DRP_SERVICE, nullptr, service, &bytes, 0);
+        if (answer != CR_SUCCESS && answer != CR_NO_SUCH_VALUE){
+            continue;
+        }
+        device.service = QString::fromWCharArray(service);
+        devices.push_back(device);
+    }
+#endif
+    return devices;
 }
 
 namespace{
@@ -1015,7 +1126,7 @@ struct ToolCache{
 
 }
 
-HardwareProbe::HardwareProbe(const QString& app_folder, Scan scan)
+HardwareProbe::HardwareProbe(const QString& app_folder, Scan scan, bool drivers)
     : m_app_folder(app_folder)
     , m_scan(std::move(scan))
     , m_shared(std::make_shared<Shared>())
@@ -1023,17 +1134,20 @@ HardwareProbe::HardwareProbe(const QString& app_folder, Scan scan)
     if (!m_scan){
         std::shared_ptr<ToolCache> cache = std::make_shared<ToolCache>();
         const QString folder = app_folder;
-        m_scan = [cache, folder]{
+        m_scan = [cache, folder, drivers]{
             HardwareState state;
             state.drives = find_pico_drives();
             state.ports = find_ports();
             //  The tool is looked for from the second look on: the drives and the
-            //  ports are not kept waiting for Python.
+            //  ports are not kept waiting for Python. So are the boards without a
+            //  driver: the page takes the first look itself, on the screen.
+            bool first = false;
             bool look = false;
             {
                 std::lock_guard<std::mutex> lock(cache->lock);
                 if (!cache->wanted){
                     cache->wanted = true;
+                    first = true;
                 }else if (!cache->checked){
                     look = true;
                 }
@@ -1043,6 +1157,9 @@ HardwareProbe::HardwareProbe(const QString& app_folder, Scan scan)
                 std::lock_guard<std::mutex> lock(cache->lock);
                 cache->tool = tool;
                 cache->checked = true;
+            }
+            if (drivers && !first){
+                state.no_driver = missing_drivers(find_usb_boards());
             }
             {
                 std::lock_guard<std::mutex> lock(cache->lock);
