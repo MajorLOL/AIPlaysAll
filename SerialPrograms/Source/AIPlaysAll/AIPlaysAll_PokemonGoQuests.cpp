@@ -143,7 +143,8 @@ std::vector<Match> matches(const Nav::Line& line, const QRegularExpression& patt
     return out;
 }
 
-const QRegularExpression EGG_KM("(\\d+(?:[.,]\\d+)?) ?/ ?(\\d+) ?KM");
+//  (24 Dec 2026, 17:09: an egg of 5 km that goes into an incubator can stand at '0 / 2,5 km', half the distance)
+const QRegularExpression EGG_KM("(\\d+(?:[.,]\\d+)?) ?/ ?(\\d+(?:[.,]\\d+)?) ?KM");
 const QRegularExpression EGG_USES("(\\d+) ?USES?\\b");
 const char* const EGG_INFINITE[] = {"∞", "OO", "CO", "0O", "O0", "C0"};
 const char* const INFINITE = "the infinite one";
@@ -690,7 +691,25 @@ QString claim_rest(Map::Host& host, State& state){
 }
 
 
-std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h){
+std::vector<EggLabel> egg_labels(const Nav::Lines& read, int h){
+    //  (24 Dec 2026, 17:09: the round X and the incubator under the eggs, y 2015 to 2108, are read as signs in the line of the km, y 1782 to 1790:
+    //  '0/ , 2,5 KM 0/ 2,5 @ KM @' - only words at one height belong together)
+    Nav::Lines lines;
+    for (const Nav::Line& line : read){
+        const size_t first = lines.size();
+        for (const Nav::Word& word : line.words){
+            size_t i = first;
+            while (i < lines.size() && std::abs(lines[i].y - word.y) > EGG_KM_HEIGHT * h){
+                i++;
+            }
+            if (i == lines.size()){
+                lines.push_back(Nav::Line{word.text, word.x, word.y, {word}});
+            }else{
+                lines[i].text += ' ' + word.text;
+                lines[i].words.push_back(word);
+            }
+        }
+    }
     int bonus = 10 * h;
     for (const Nav::Line& line : lines){
         if (line.text.toUpper().contains("BONUS")){
@@ -703,7 +722,7 @@ std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h){
             continue;
         }
         for (const Match& match : matches(line, EGG_KM)){
-            out.push_back(EggLabel{match.m.captured(1), match.m.captured(2).toInt(), match.x, match.y});
+            out.push_back(EggLabel{match.m.captured(1), match.m.captured(2).replace(',', '.').toDouble(), match.x, match.y});
         }
     }
     return out;
@@ -869,7 +888,7 @@ namespace{
 
 //  The page of an egg of `km` km without an incubator is open, and INCUBATE is the green `button` on it: puts the egg in an incubator of the row that slides up.
 //  Returns 'incubated', 'nothing' (no free one that costs nothing) or 'failed'; `why` says what it was.  The row is closed again.
-QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, int km, QString& why){
+QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, double km, QString& why){
     const char* const SELLS = "a screen to buy something came up - not touching it";
     Nav::Lines lines;
     const auto look = [&]{
@@ -992,14 +1011,14 @@ QString incubate_eggs(Map::Host& host, EggState& state){
         }else{
             host.tap(tab->first, tab->second);
             shot = Flow::settled(host, 2.0);
-            std::set<std::tuple<int, int, int>> tried;
+            std::set<std::tuple<double, int, int>> tried;
             why = QString("every egg that was tapped (%1) is in an incubator already").arg(EGG_TRIES);
             result = "nothing";
             for (int attempt = 0; attempt < EGG_TRIES; attempt++){
                 Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
-                std::vector<std::tuple<int, int, int>> eggs;        //  (km, y, x)
+                std::vector<std::tuple<double, int, int>> eggs;     //  (km, y, x)
                 for (const EggLabel& egg : egg_labels(lines, h)){
-                    const std::tuple<int, int, int> place(egg.km, egg.x / 40, egg.y / 40);
+                    const std::tuple<double, int, int> place(egg.km, egg.x / 40, egg.y / 40);
                     if (egg.walked != "0" || tried.count(place)){
                         continue;
                     }

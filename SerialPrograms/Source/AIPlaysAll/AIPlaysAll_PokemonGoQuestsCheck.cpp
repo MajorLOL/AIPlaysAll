@@ -631,7 +631,7 @@ const cv::Scalar NEST(80, 185, 250);
 const cv::Scalar TURQUOISE(216, 231, 24);                   //  the km walked by an egg in an incubator
 
 struct Egg{
-    int km = 0;
+    double km = 0;
     QString walked;                                         //  '0', '9,5'
     bool incubated = false;
 };
@@ -660,6 +660,7 @@ public:
     bool refuses = false;                                   //  no incubator takes the egg
     bool sells = false;                                     //  INCUBATE opens the shop
     bool grey = false;                                      //  the km of an egg in an incubator are as dark as the others
+    bool half = false;                                      //  an egg in an incubator has half the distance: '0/2,5KM'
 
     explicit Hatchery(const std::vector<Tile>& row) : tiles(row){ map = true; }
 
@@ -688,6 +689,10 @@ private:
     size_t m_egg = 0;
     std::optional<size_t> m_chosen;
 
+    QString distance(const Egg& egg) const{
+        const double km = half && egg.incubated ? egg.km / 2 : egg.km;
+        return QString("%1/%2KM").arg(egg.walked, QString::number(km).replace('.', ','));
+    }
     static cv::Scalar pale(const cv::Scalar& colour){ return colour * 0.45 + WHITE * 0.55; }
 
     std::vector<Thing> things() override{
@@ -713,7 +718,7 @@ private:
                 const int x = 330 + 560 * (int)(i % 3);
                 const int y = 1096 + 587 * (int)(i / 3);
                 shape(cv::Rect(x - 100, y - 300, 200, 240), NEST, QString("EGG %1").arg(i));
-                letters(QString("%1/%2KM").arg(eggs[i].walked).arg(eggs[i].km), x, y);
+                letters(distance(eggs[i]), x, y);
                 if (eggs[i].incubated && !grey){
                     out.push_back(Thing{cv::Rect(x - 112, y - 25, 19, 49), TURQUOISE, false, QString(), 0, 0, false, QString()});   //  (as many px as the 0 of the game)
                 }
@@ -723,7 +728,7 @@ private:
             out.push_back(Thing{cv::Rect(418, 900, 932, 236), GREEN, true, "BUY", 884, 1018, false, "BUY"});
         }else{
             const Egg& egg = eggs[m_egg];
-            letters(QString("%1/%2KM").arg(egg.walked).arg(egg.km), 882, button_at - 540);
+            letters(distance(egg), 882, button_at - 540);
             if (!egg.incubated){
                 letters("USE AN INCUBATOR TO HATCH THIS EGG.", 351, button_at - 300);
                 out.push_back(Thing{cv::Rect(418, button_at - 118, 932, 236), GREEN, true, "INCUBATE", 884, button_at, true, "INCUBATE"});
@@ -926,6 +931,46 @@ int run_egg_checks(QStringList& report){
         game.grey = true;
         visit(game, "incubated", 0, EGG_EVERY, "the colour of the km is not seen");
         check(game.taps.contains("EGG 1"), "the page of the egg says it then: " + game.taps.join(", "));
+    }
+    //  ---- half the distance in an incubator (the run of 24 December, 17:09: the egg was in it, 'the incubators did not take the egg' was said, and the
+    //  other free incubators waited for two hours)
+    {
+        Hatchery game({INFINITE_FREE, once, FOR_SALE});
+        game.eggs = {{10, "4,5", true}, {5, "0", true}, {7, "0", false}, {5, "0", false}, {12, "0", false}};
+        game.half = true;
+        visit(game, "incubated", 0, EGG_EVERY, "half the distance in an incubator");
+        check(!game.taps.contains("EGG 1") && game.told.last() == "eggs: the egg of 5 km is in the incubator the infinite one",
+            QString("the egg of 0/2,5 km is known and not tapped: tapped %1; the log: %2").arg(game.taps.join(", "), game.told.join(" / ")));
+        game.taps.clear();
+        EggState state;
+        const QString got = incubate_eggs(game, state);
+        check(got == "incubated" && game.eggs[2].incubated && game.tiles[1].busy && game.wrong.isEmpty() && game.taps.filter("EGG ") == QStringList{"EGG 2"},
+            QString("the next look takes the egg of 7 km: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+    }
+    //  The words of that screen as they were read, at two qualities of the picture: signs of the round X and of the incubator stand between those of the km.
+    {
+        const auto labels = [](const std::vector<Nav::Word>& words){
+            Nav::Line line;
+            line.x = words[0].x;
+            line.y = 1875;
+            line.words = words;
+            QStringList texts;
+            for (const Nav::Word& word : words){
+                texts << word.text;
+            }
+            line.text = texts.join(' ');
+            QStringList out;
+            for (const EggLabel& egg : egg_labels({line}, H)){
+                out << QString("%1/%2 at %3,%4").arg(egg.walked).arg(egg.km).arg(egg.x).arg(egg.y);
+            }
+            return out.join("; ");
+        };
+        const QString one = labels({{"0/", 230, 1782}, {",", 337, 2108}, {"2,5", 339, 1787}, {"KM", 439, 1788}, {"0/", 790, 1783}, {"2,5", 898, 1790},
+            {"@", 905, 2038}, {"KM", 999, 1788}, {"@", 1515, 2015}});
+        check(one == "0/2.5 at 334,1782; 0/2.5 at 894,1783", "the km between the signs: " + one);
+        const QString two = labels({{"0/", 230, 1783}, {",", 337, 2108}, {"2.5", 338, 1790}, {"KM", 439, 1788}, {"0/7", 1407, 1782}, {"@", 1515, 2015},
+            {"KM", 1532, 1788}});
+        check(two == "0/2.5 at 334,1783; 0/7 at 1469,1782", "the km between the signs, with a point: " + two);
     }
     if (failed == 0){
         report << "quests: the pretend game of the eggs was played";
