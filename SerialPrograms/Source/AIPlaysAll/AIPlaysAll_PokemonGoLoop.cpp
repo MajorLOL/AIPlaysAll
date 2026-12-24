@@ -55,6 +55,14 @@ static const int MAP_PICTURES = 3;
 static const double MAP_SECONDS = 2.0;
 static const int SWITCH_TAP_MS = 220;
 static const double SWITCH_TAP_Y[4] = {0.74, 0.78, 0.71, 0.81};
+//  A touch that the loop asks for (the button of a charged attack, a shield, a tile) has this pause before it and after it.  The fast
+//  attacks are ten taps of 70 ms a second: the finger came down on the button at the very moment that it had gone up in the middle, and down
+//  in the middle again right after it.  Presses without a pause between them are one long press for this game (its bag, see PRESS_GAP_MS of
+//  the phone's agent: 40 presses counted for 3).  Four in ten first taps on a charged attack button did not count (6 to 24 December 2026,
+//  246 throws): this is a likely reason, not a proven one - count "the tap did not count" per "throwing" in the log of the next run.
+static const int OWN_TOUCH_PAUSE_MS = 100;
+//  A charged attack that is ready this long and is not thrown: the log says why.
+static const double HELD_BACK_SAY = 3.0;
 static const char* const SWITCH_TOUCH_NAMES[4] = {"quick tap", "finger down and up", "press 60 ms", "press 220 ms"};
 static const int SWITCH_RETAPS = 13;
 static const double RESULT_SETTLE = 0.7;
@@ -239,7 +247,12 @@ void ThreadedTapper::run(){
                         same = (bool)m_sweep;       //  (the little game was not ended meanwhile)
                     }
                     if (same && !m_hold){
+                        if (m_own){
+                            between_touches();
+                        }
                         m_fingers.swipes(strokes);
+                        m_own = false;
+                        m_up = std::chrono::steady_clock::now();
                         m_swipes += (int)strokes.size();
                     }
                 }catch (...){
@@ -267,13 +280,22 @@ void ThreadedTapper::run(){
                         xy = *m_aim;
                     }
                 }
+                if (m_own){
+                    between_touches();
+                }
                 m_fingers.tap(xy.x, xy.y, m_ms);
+                m_own = false;
+                m_up = std::chrono::steady_clock::now();
                 m_taps++;
             }
         }catch (...){
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
     }
+}
+//  Waits until the last finger has been up for the pause (see OWN_TOUCH_PAUSE_MS).
+void ThreadedTapper::between_touches(){
+    std::this_thread::sleep_until(m_up + std::chrono::milliseconds(OWN_TOUCH_PAUSE_MS));
 }
 void ThreadedTapper::go(){
     m_on = true;
@@ -294,7 +316,10 @@ void ThreadedTapper::tap(int x, int y, int ms){
     m_hold = true;
     try{
         std::lock_guard<std::mutex> lock(m_lock);
+        between_touches();
         m_fingers.tap(x, y, ms);
+        m_own = true;
+        m_up = std::chrono::steady_clock::now();
     }catch (...){
         m_hold = false;
         throw;
@@ -305,12 +330,15 @@ void ThreadedTapper::touch(int how, int x, int y){
     m_hold = true;
     try{
         std::lock_guard<std::mutex> lock(m_lock);
+        between_touches();
         switch (how){
         case 0: m_fingers.quick(x, y); break;
         case 1: m_fingers.motion(x, y); break;
         case 2: m_fingers.tap(x, y, 60); break;
         default: m_fingers.tap(x, y, 220); break;
         }
+        m_own = true;
+        m_up = std::chrono::steady_clock::now();
     }catch (...){
         m_hold = false;
         throw;
@@ -1067,6 +1095,7 @@ private:
     std::pair<bool, bool> lit_prev{false, false};
     struct{ double t = -100.0; int n = 0; } fight_pics;     //  the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     std::optional<double> lit_t[2];
+    std::optional<double> held_said;            //  since when the button was lit of which the log said why it is held back
     std::optional<int> last_lit_b;
     double last_lit_t = 0.0;
     ArmState arm;
@@ -1194,6 +1223,7 @@ Result Battle_Loop::run(){
     t0 = m_host.monotonic();
     arm.on = m_host.aim_enabled();
     lead.on = m_host.lead_switch_enabled();
+    m_fight.ask_balls = true;
     {                                           //  the charged attacks of ours that earlier fights read: known from the start
         const std::map<QString, QStringList> kept = m_host.load_mine();
         std::map<int, QStringList> moves;
@@ -1617,6 +1647,16 @@ Result Battle_Loop::run(){
                         {
                             std::lock_guard<std::recursive_mutex> g(flock);
                             throw_ = fight.throw_now();
+                            if (!throw_.has_value() && !fight.held_back.isEmpty()){
+                                const std::optional<double>& lit_since = lit_t[ready.first ? 0 : 1];
+                                if (lit_since.has_value() && t_seen - *lit_since >= HELD_BACK_SAY && held_said != lit_since){
+                                    held_said = lit_since;
+                                    log(QString("battle: a charged attack of %1 is ready for %2 s and is held back - %3 (HP %4, read from its bar %5 "
+                                                "time(s); the foe %6, %7 shield(s))")
+                                        .arg(fight.me_mon().label(), fixed(t_seen - *lit_since, 1), fight.held_back, fixed(100 * fight.my_hp, 0) + "%")
+                                        .arg(fight.my_reads).arg(fixed(100 * fight.foe_hp, 0) + "%").arg(fight.foe_shields));
+                                }
+                            }
                         }
                         if (throw_.has_value()){
                             end_minigame();             //  (one that was given up: this throw takes its place)

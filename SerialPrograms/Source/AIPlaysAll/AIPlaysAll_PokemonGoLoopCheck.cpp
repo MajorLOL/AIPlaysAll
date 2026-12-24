@@ -11,8 +11,10 @@
  *
  */
 
+#include <chrono>
 #include <cmath>
 #include <map>
+#include <thread>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <QDir>
@@ -607,6 +609,10 @@ public:
 
     cv::Mat picture() override{ return m_shown; }
     Nav::Lines lines() override{ return {}; }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        return names.empty() ? Pretend::Game::ocr_lines(img, y0, y1, scale) : names;
+    }
+    Nav::Lines names;                           //  what is read in every place (empty: what the picture says)
     void touch(int, int) override{}
     void drag(int, int, int, int) override{}
     void go_back() override{}
@@ -669,6 +675,95 @@ int check_not_let_go(const QString& fixtures, const std::vector<Battle::Mon>& te
                                           : "two HP bars without name boxes are not taken for a fight");
     }
     return wrong;
+}
+
+//  24 December 2026, 16:34: Payback of Dubwool was ready for ten seconds, held back for the fast attacks, and Dubwool fainted with it.  The log
+//  says why it is held back, and it is thrown when the HP bar says that we go down.
+int check_ready_attack(QStringList& report){
+    std::optional<std::vector<Battle::Mon>> party = Battle::team_from_party({{"Dubwool", 1389}, {"Snorlax", 1461}, {"Zeraora", 1424}}, {});
+    Battle::Move payback;
+    if (!party.has_value() || party->size() != 3 || !Battle::move_by_id("PAYBACK", payback)){
+        report << "FAILED: the party Dubwool, Snorlax, Zeraora is not made from the data";
+        return 1;
+    }
+    (*party)[0].charged = {payback};
+    Endless game(cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90)), 25);
+    Nav::Line line;
+    line.text = "CP 1463 Toxtricity";
+    line.words = {Nav::Word{"CP", 60, 40}, Nav::Word{"1463", 120, 40}, Nav::Word{"Toxtricity", 300, 40}};
+    game.names = {line};
+    game.seen = [](double after){
+        Vision::Seen out;
+        out.hud = true;
+        out.one = after > 4;
+        out.ready = {after > 4, false};
+        out.hp.me = after < 15 ? 0.8 : 0.15;
+        out.hp.foe = 0.64;
+        return out;
+    };
+    (void)fight_battle(game, *party);
+    int held = 0;
+    int thrown = -1;
+    for (int i = 0; i < game.told.size(); i++){
+        if (game.told[i].contains("a charged attack of Dubwool is ready for 3") && game.told[i].contains("held back - farming down")){
+            held++;
+        }
+        if (thrown < 0 && game.told[i].contains("throwing Payback") && game.told[i].contains("before we go down")){
+            thrown = i;
+        }
+    }
+    if (held != 1 || thrown < 0){
+        report << QString("FAILED: Payback was ready all the time: the log said %1 time(s) why it is held back (1 is right), and it was %2 when we went down: %3")
+            .arg(held).arg(thrown < 0 ? "not thrown" : "thrown", game.told.join(" | "));
+        return 1;
+    }
+    return 0;
+}
+
+//  A touch that the loop asks for has a pause before it and after it (see OWN_TOUCH_PAUSE_MS), also in the middle of the fast attacks.
+int check_touches_apart(QStringList& report){
+    typedef std::chrono::steady_clock Clock;
+    struct Hand : Fingers{
+        struct Press{ int x; Clock::time_point down; Clock::time_point up; };
+        std::vector<Press> presses;             //  (only one thread at a time touches; read when the tapper is closed)
+        void tap(int x, int, int ms) override{
+            const Clock::time_point down = Clock::now();
+            std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+            presses.push_back({x, down, Clock::now()});
+        }
+        void swipes(const std::vector<Stroke>&) override{}
+        void quick(int x, int y) override{ tap(x, y, 1); }
+        void motion(int x, int y) override{ tap(x, y, 80); }
+    } hand;
+    {
+        ThreadedTapper tapper(hand, Point{884, 993}, 20);
+        tapper.go();
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        tapper.tap(885, 1801, 30);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        tapper.touch(0, 886, 1722);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        tapper.close();
+    }
+    int own = 0;
+    int close_by = 0;
+    for (size_t i = 0; i < hand.presses.size(); i++){
+        if (hand.presses[i].x == 884){
+            continue;
+        }
+        own++;
+        const auto apart = [&](size_t a, size_t b){
+            return hand.presses[b].down - hand.presses[a].up >= std::chrono::milliseconds(95);
+        };
+        if (i == 0 || i + 1 >= hand.presses.size() || !apart(i - 1, i) || !apart(i, i + 1)){
+            close_by++;
+        }
+    }
+    if (own != 2 || close_by != 0){
+        report << QString("FAILED: %1 of %2 touches that the loop asked for followed a fast attack, or were followed by one, without a pause").arg(close_by).arg(own);
+        return 1;
+    }
+    return 0;
 }
 
 }
@@ -742,6 +837,8 @@ int run_loop_checks(const QString& golden, const QString& fixtures, const QStrin
     const std::vector<Battle::Mon> team = Battle::build_team(entries);
     wrong += check_map_or_fight(report);
     wrong += check_not_let_go(fixtures, team, report);
+    wrong += check_ready_attack(report);
+    wrong += check_touches_apart(report);
 
     int events = 0;
     for (const QJsonValue& value : cases){
