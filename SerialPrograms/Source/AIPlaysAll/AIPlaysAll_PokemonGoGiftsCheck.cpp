@@ -639,6 +639,7 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     const QStringList no_name{"g_gifts_no_name.png"};
     check_gifts("a name that cannot be read, right after a visit", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA, swipes: 3, at the map", no_name, {"", "DORA"});
     check_gifts("three names in a row that cannot be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 6, at the map", no_name, {"DORA", "", "", "", "EMMA"});
+    check_gifts("every name can be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 3, at the map", {}, {"DORA", "EMMA"});
     check_gifts("the last swipe moves the list a little", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 2, at the map", {}, {"BERT"});
     check_gifts("a list that moves and gives no name any more", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 8, at the map", no_name, QStringList(20, ""));
     const auto check_start = [&](const char* what, int got, int wanted){

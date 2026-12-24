@@ -805,7 +805,7 @@ Round gifts_round(Host& host){
     bool ended = false;
     std::set<QString> seen;
     int idle_scrolls = 0;
-    cv::Mat before;                                     //  the list before the last scroll
+    cv::Mat before;                                     //  the list before the scroll that was just made (nothing: a visit came after it)
     cv::Mat no_name;                                    //  the list after a scroll that gave no new name (nothing: no such list, or it is kept already)
     bool no_name_kept = false;
     QString last = "opening it";                        //  what was done last, for the log
@@ -834,6 +834,7 @@ Round gifts_round(Host& host){
                 const int place = scrolled;
                 scrolled = 0;
                 go_down_to(place);
+                before.release();
             }
             img = host.screenshot();
         }
@@ -868,6 +869,7 @@ Round gifts_round(Host& host){
                 host.save_picture("g_gift_none.png", list);     //  (the list that showed a gift: which icon or line was it?)
             }
             last = "the visit to " + todo->name;
+            before.release();                           //  (the next look is at the same friends: that it gives no new name says nothing)
             if (state.bag_full_round && !full_at.has_value()){
                 full_at = scrolled;
             }
