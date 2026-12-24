@@ -19509,9 +19509,9 @@ int run_setup_test(QApplication& application, const QString& folder){
         {
             //  A key that a file still has from an earlier run, which nothing
             //  opened yet.
-            const QString folder = QDir(scratch.path()).filePath("scrub-kept");
-            QDir().mkpath(folder);
-            const QString file = QDir(folder).filePath("AIPlaysAll-Other-Token.json");
+            const QString kept_folder = QDir(scratch.path()).filePath("scrub-kept");
+            QDir().mkpath(kept_folder);
+            const QString file = QDir(kept_folder).filePath("AIPlaysAll-Other-Token.json");
             const QString kept = "Rainbow-Bridge-1234";
             {
                 Assistant::SecretStore store(file);
@@ -19520,7 +19520,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             }
             forget_scrubbed_secrets();
             const bool unknown = scrub_private_text("Sent " + kept + ".").contains(kept);
-            Assistant::hide_kept_keys(folder);
+            Assistant::hide_kept_keys(kept_folder);
             checker.check(unknown && scrub_private_text("Sent " + kept + ".") == "Sent <hidden>.",
                 "the keys in the files of the program are known before anything uses them");
         }
