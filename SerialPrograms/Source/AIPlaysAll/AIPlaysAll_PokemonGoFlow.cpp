@@ -31,7 +31,7 @@ const int REF_H = Loop::REF_H;
 
 const int BATTLE_NAV_STEPS = 20;            //  screens looked at on the way to the party screen
 const double BATTLE_NAV_SECONDS = 240;      //  ... and the most time that may take
-const int FIGHT_AGAIN = 6;                  //  a fight that the fight loop let go of is taken up again at most this often in one run
+const int FIGHT_AGAIN = 6;                  //  a fight that the fight loop let go of is taken up again at most this often
 const int COLLECT_TAPS = 6;                 //  gold COLLECT tiles of a Battle screen with a grey BATTLE button tapped at most
 const int CLAIM_TAPS = 4;                   //  the claim button of the Battle screen is tapped this often at most
 const int CLAIM_STEPS = 14;                 //  screens looked at after it (the rank-up and its rewards) ...
@@ -393,7 +393,7 @@ bool to_map(Host& host, bool leaving_setup, bool* fight){
     return host.on_map(host.screenshot());
 }
 
-Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change, bool after_fight){
+Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change, LastFight last){
     const QString league = host.league();
     Info info;
     const QStringList names = host.team_names();
@@ -404,8 +404,9 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
     std::optional<std::vector<Spot>> menu_spots;
     int others = 0;
     cv::Mat other_shot;                         //  the last screen that was not known
-    bool tapped = after_fight;                  //  (an attack of a fight that is still on looks like a screen that is not known: no BACK at once)
+    bool tapped = last == LastFight::NO_RESULT; //  (an attack of a fight that is still on looks like a screen that is not known: no BACK at once)
     bool in_setup = false;                      //  the league list or party screen was seen
+    int yes_taps = 0;                           //  YES to 'Exit the Trainer Battle?' of a league screen
     struct Claim{                               //  the claim button and what follows it
         int taps = 0;
         double since = 0.0;
@@ -541,7 +542,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
             //  (the caller starts the fight from the party screen, or fights the one that is on the screen)
         }else if (info.leave){
             host.log("battle: the screen is left as it is (no BACK: that could throw a reward away)");
-        }else if (!to_map(host, in_setup, stay ? &info.fight : nullptr)){
+        }else if (!to_map(host, in_setup || last == LastFight::RESULT, stay ? &info.fight : nullptr)){
             if (info.fight){
                 //  (it was still behind 'Exit the Trainer Battle?': no restart, that would give it up)
             }else if (restart){
@@ -892,6 +893,14 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 host.tap(spots[0].x, spots[0].y);
             }else if (kind == "exit"){
                 cancel_exit(host, lines);
+            }else if (kind == "exit_battle" && last == LastFight::RESULT && yes_taps < 3){
+                //  No fight is on: BACK on a league screen that was not recognised asked this (24 December 2026, 16:36: 'YOUR LEAGUE' was read of
+                //  the list; NO was answered for a minute, the game was restarted and the other battles were not fought).
+                yes_taps++;
+                const Nav::ExitSpots spots = Nav::exit_battle_spots(lines, (double)shot.rows / 2208);
+                host.log("battle: the last fight is over - answering YES to 'Exit the Trainer Battle?', at " + spot_text(spots.yes));
+                host.tap(spots.yes.first, spots.yes.second);
+                tapped = true;
             }else if (kind == "exit_battle"){
                 info.why = "a battle is going on (Exit the Trainer Battle?) - not touching it";
                 break;
@@ -974,8 +983,9 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     QString chosen_before;                          //  the league that was chosen on the list in this run
     bool interrupted = false;
     bool unfinished = false;                        //  the last fight ended without a result
+    LastFight last = LastFight::NONE;               //  ... for the walk to the party screen
     int battle = 1;                                 //  the number of the battle (for the log)
-    int again = 0;                                  //  how often a fight was taken up again
+    int again = 0;                                  //  how often this fight was taken up again
     std::vector<Battle::Mon> fighting = team;       //  the party of the last fight, as it was read on the party screen
 
     auto done_text = [&](const Loop::Result& fought) -> QString{
@@ -984,13 +994,22 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
         }
         return QString();
     };
+    auto ended = [&](const Loop::Result& fought){
+        unfinished = fought.result.isEmpty();
+        last = unfinished ? LastFight::NO_RESULT : LastFight::RESULT;
+        if (!unfinished){
+            again = 0;
+        }else if (fought.why == Loop::TOO_LONG || fought.why == Loop::NO_ANSWER || fought.why == Loop::TOO_MANY_ERRORS){
+            again = FIGHT_AGAIN;                    //  (a game or a phone that hangs: the same picture for eight minutes more is of no use)
+        }
+    };
     //  A fight is on the screen while no fight loop runs (the last one let go of it too early): it is fought on, the menus do not
     //  lead anywhere from here.  True when it has a result now.
     auto fight_on = [&]() -> bool{
         again++;
         host.log("battle: a fight is on the screen - fighting it");
         const Loop::Result fought = host.fight(fighting, {});
-        unfinished = fought.result.isEmpty();
+        ended(fought);
         if (unfinished){
             return false;
         }
@@ -1096,7 +1115,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 host.log(QString("battle: the run time is up - no new battle after %1").arg(res.fought));
                 break;
             }
-            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; }, unfinished);
+            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; }, last);
             if (info.fight && again < FIGHT_AGAIN){
                 if (!fight_on()){
                     n--;                            //  (still no result: this battle is not counted, and the screen is looked at again)
@@ -1159,7 +1178,9 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 spots.push_back(Point{s.first, s.second});
             }
             const Loop::Result fought = host.fight(fighting, spots);
-            if (!fought.result.isEmpty()){
+            again = 0;
+            ended(fought);
+            if (!unfinished){
                 res.fought++;
                 res.wins += fought.result == "win" ? 1 : 0;
                 failures = 0;
@@ -1167,7 +1188,6 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                          + QString(" (%1 won of %2)").arg(res.wins).arg(res.fought) + done_text(fought));
             }else{
                 failures++;
-                unfinished = true;
                 host.log(QString("battle: battle %1 did not finish normally: %2").arg(n).arg(fought.why.isEmpty() ? QString("no result") : fought.why));
                 if (failures >= 2 || fought.why == "stopped"){
                     break;

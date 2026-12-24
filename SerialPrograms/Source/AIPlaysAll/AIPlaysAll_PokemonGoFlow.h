@@ -117,13 +117,17 @@ struct Info{
 //  league list or the party screen was seen on the way.
 bool to_map(Host& host, bool leaving_setup = false, bool* fight = nullptr);
 
+//  How the fight before a walk ended.  NO_RESULT: it can still be going on - a screen that is not known gets no BACK at once.  RESULT: it is over -
+//  'Exit the Trainer Battle?' is about the league screens then, and is answered with YES.
+enum class LastFight{ NONE, NO_RESULT, RESULT };
+
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
 //  stay: wait on the party screen; restart: when the way back to the map fails, restart the game; leagues_only: stop at the league
 //  list, read the leagues on it and go back.
 //  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon (Party::swap_out())?  Without it the party
-//  stays as it is.  `after_fight`: the last fight ended without a result, it can still be going on - a screen that is not known gets no BACK at once.
+//  stays as it is.  `last`: how the fight before this walk ended.
 Info open_menu(Host& host, bool restart = false, bool stay = false, bool leagues_only = false, const std::function<bool(const Info&)>& may_change = {},
-               bool after_fight = false);
+               LastFight last = LastFight::NONE);
 
 struct Run{
     int fought = 0;

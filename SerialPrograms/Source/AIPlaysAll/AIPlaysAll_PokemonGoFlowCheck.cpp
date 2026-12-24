@@ -451,8 +451,9 @@ QJsonObject run_object(const Run& run){
 class LetGo : public Pretend::Game{
 public:
     //  ATTACK: the fight during a charged attack, without its name boxes.  BACK there, and on the party screen, brings the question
-    //  'Exit the Trainer Battle?' (ASK_FIGHT, ASK_PARTY).
-    enum Screen{ PARTY, FIGHT, ATTACK, MAP, ASK_FIGHT, ASK_PARTY };
+    //  'Exit the Trainer Battle?' (ASK_FIGHT, ASK_PARTY).  LIST: the leagues, with a word of the title that was not read (16:36 that day: "YOUR
+    //  LEAGUE", so a screen that is not known); BACK asks the same there (ASK_LIST).
+    enum Screen{ PARTY, FIGHT, ATTACK, MAP, ASK_FIGHT, ASK_PARTY, LIST, ASK_LIST };
     struct Part{
         QString result;
         Screen after;
@@ -471,7 +472,7 @@ public:
     cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
     Nav::Lines lines() override{
         Nav::Lines out;
-        if (m_screen == ASK_FIGHT || m_screen == ASK_PARTY){
+        if (asked()){
             for (const auto& [text, y] : {std::pair<const char*, int>("EXIT THE TRAINER BATTLE?", 950), std::pair<const char*, int>("YES", 1231),
                                           std::pair<const char*, int>("NO", NO_AT)}){
                 Nav::Line line;
@@ -481,6 +482,14 @@ public:
                 line.words.push_back(Nav::Word{line.text, 884, y});
                 out.push_back(line);
             }
+        }
+        if (m_screen == LIST){
+            Nav::Line line;
+            line.text = "YOUR LEAGUE";
+            line.x = 884;
+            line.y = 720;
+            line.words.push_back(Nav::Word{line.text, 884, 720});
+            out.push_back(line);
         }
         if (m_screen == PARTY){
             for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
@@ -502,16 +511,20 @@ public:
     }
     void touch(int, int y) override{
         taps += m_screen == FIGHT ? 1 : 0;
-        if (m_screen == ASK_FIGHT || m_screen == ASK_PARTY){
+        if (m_screen == MAP && (size_t)fights < m_script.size()){       //  (the menus between the map and the party screen are not played here)
+            show(PARTY);
+            return;
+        }
+        if (asked()){
             const bool yes = y < NO_AT - 60;
             given_up += yes && m_screen == ASK_FIGHT ? 1 : 0;
-            show(yes ? MAP : m_screen == ASK_FIGHT ? FIGHT : PARTY);
+            show(yes ? MAP : m_screen == ASK_FIGHT ? FIGHT : m_screen == ASK_LIST ? LIST : PARTY);
         }
     }
     void drag(int, int, int, int) override{}
     void go_back() override{
         backs += m_screen == FIGHT ? 1 : 0;
-        show(m_screen == ATTACK ? ASK_FIGHT : m_screen == PARTY ? ASK_PARTY : MAP);
+        show(m_screen == ATTACK ? ASK_FIGHT : m_screen == PARTY ? ASK_PARTY : m_screen == LIST ? ASK_LIST : MAP);
     }
     bool stop() override{ return stopped && fights > 0; }
     Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>&) override{
@@ -525,13 +538,15 @@ public:
         t += 20;
         show(part.after);
         Loop::Result out;
-        out.result = part.result;
-        out.why = !part.result.isEmpty() ? QString() : stopped ? QString("stopped") : QString("back on the map");
+        const bool over = part.result == "win" || part.result == "loss";
+        out.result = over ? part.result : QString();
+        out.why = over ? QString() : stopped ? QString("stopped") : !part.result.isEmpty() ? part.result : QString("back on the map");
         return out;
     }
 
 private:
     static constexpr int NO_AT = 1400;
+    bool asked() const{ return m_screen == ASK_FIGHT || m_screen == ASK_PARTY || m_screen == ASK_LIST; }
     void show(Screen screen){
         m_screen = screen;
         map = screen == MAP;
@@ -560,7 +575,7 @@ int check_let_go(const QString& fixtures, QStringList& report){
         int fought;
         int backs;
     };
-    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, ATTACK = LetGo::ATTACK, MAP = LetGo::MAP;
+    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, ATTACK = LetGo::ATTACK, MAP = LetGo::MAP, LIST = LetGo::LIST;
     const std::vector<Case> cases = {
         {"let go of three times", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", MAP}}, 1, false, 4, 1, 0},
         {"on the screen when the battles begin", FIGHT, {{"", FIGHT}, {"loss", MAP}}, 1, false, 2, 1, 0},
@@ -568,7 +583,12 @@ int check_let_go(const QString& fixtures, QStringList& report){
         {"let go of during an attack", PARTY, {{"", ATTACK}, {"win", MAP}}, 1, false, 2, 1, 0},
         {"let go of during an attack, with more battles to come", PARTY, {{"", ATTACK}, {"", ATTACK}, {"loss", MAP}}, 2, false, 3, 1, 0},
         {"without a result that ends on its party screen", PARTY, {{"", PARTY}}, 1, false, 1, 0, 0},     //  (YES to the question is right there)
+        {"without a result before one that is won", PARTY, {{"", PARTY}, {"win", LIST}}, 2, false, 2, 1, 0},     //  (YES again: that fight is over)
         {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
+        {"that is over, with the leagues not read before the next one", PARTY, {{"loss", LIST}, {"win", MAP}}, 2, false, 2, 2, 0},     //  (YES, and on)
+        {"that hangs", PARTY, {{Loop::TOO_LONG, FIGHT}}, 5, false, 1, 0, 1},        //  (eight minutes of it are enough)
+        {"let go of often, in two battles", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", PARTY}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT},
+            {"", FIGHT}, {"win", MAP}}, 3, false, 10, 2, 0},
         {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
     };
     int wrong = 0;
