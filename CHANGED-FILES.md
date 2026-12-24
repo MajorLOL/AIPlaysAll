@@ -980,3 +980,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
+## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
+
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
