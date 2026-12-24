@@ -734,10 +734,43 @@ int check_places(QStringList& report){
             seen('w', ALWAYS, "pokemon", 0.30, 617, 1803, 158, 122),
             seen('w', Shown::LATER, "unable_pokestop", 0.80, 592, 1576, 293, 402),
         }, std::nullopt},
-        //  and the ones that did open a Pokémon on these two days
+        //  where taps hardly ever open anything: 23 December 2026, and the run of 24 December at 11:18 (that one opened when the camera had turned)
+        {"a Pokémon that is too far away", {
+            seen('w', ALWAYS, "pokemon", 0.82, 479, 863, 120, 110),
+        }, std::nullopt},
+        {"a weak Pokémon that is too far away", {
+            seen('w', ALWAYS, "pokemon", 0.30, 479, 863, 120, 110),
+        }, std::nullopt},
+        {"a Pokémon too low in front of the trainer", {
+            seen('w', ALWAYS, "pokemon", 0.70, 1011, 1797, 229, 190),
+        }, std::nullopt},
+        {"a weak Pokémon too low in front of the trainer", {
+            seen('w', ALWAYS, "pokemon", 0.38, 1011, 1797, 229, 190),
+        }, std::nullopt},
+        //  the run of 24 December, 11:34: the first look saw something next to the trainer, the looks after it the trainer
+        {"a weak hit next to the trainer that is the trainer himself on the new pictures", {
+            seen('t', ALWAYS, "pokemon", 0.34, 1006, 1404, 69, 60),
+            seen('z', Shown::LATER, "pokemon", 0.30, 906, 1509, 154, 262),
+        }, std::nullopt},
+        {"a hit next to the trainer that is the trainer himself at the second look", {
+            seen('w', Shown::FIRST, "pokemon", 0.58, 1003, 1390, 150, 200),
+            seen('w', Shown::LATER, "pokemon", 0.58, 909, 1357, 150, 200),
+        }, std::nullopt},
+        //  and the ones that did open a Pokémon on these days
         {"a Pokémon with nothing near it", {
             seen('w', ALWAYS, "pokemon", 0.66, 382, 1287, 229, 171),
         }, Point{382, 1250}},
+        {"a Pokémon that is higher up on the new picture than on the first", {
+            seen('w', Shown::FIRST, "pokemon", 0.60, 990, 1800, 200, 180),
+            seen('w', Shown::LATER, "pokemon", 0.60, 993, 1777, 200, 180),
+        }, Point{993, 1738}},
+        {"a weak Pokémon at the side of the trainer", {
+            seen('t', ALWAYS, "pokemon", 0.34, 1039, 1390, 100, 100),
+            seen('w', Shown::LATER, "pokemon", 0.34, 962, 1345, 100, 100),
+        }, Point{974, 1350}},
+        {"a Pokémon as low, but not in front of the trainer", {
+            seen('w', ALWAYS, "pokemon", 0.60, 600, 1810, 150, 140),
+        }, Point{600, 1780}},
         {"a Pokémon that one enlarged look takes for a small PokéStop", {
             seen('w', ALWAYS, "pokemon", 0.66, 600, 1290, 170, 160),
             seen('z', ALWAYS, "unable_pokestop", 0.45, 605, 1275, 150, 150),

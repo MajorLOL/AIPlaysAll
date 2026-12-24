@@ -54,6 +54,14 @@ const double SPIN_REST = 600;                       //  ... and the stops are le
                                                     //  spin for 5 to 57 minutes, of a stop right next to the trainer, while Pokémon were caught as usual
 const int VOTE_PICTURES = 2;                        //  the vote over pictures: this many new screenshots after the first (only in C++)
 const double VOTE_PAUSE = 0.3;                      //  s between two pictures of the vote
+//  Where a tap hardly ever opens a Pokémon (only in C++, with the sight filters).  The 1652 taps of 5 - 24 December 2026: of the 59 above FAR_Y one
+//  opened (of the 79 between y 1000 and 1050 it was 58), so what is seen there stands too far away; of the 17 this low in front of the trainer one
+//  opened (of the 21 up to 55 pixels higher it was 10).  Why the game does not take those is not known; a Bidoof that did not open there on
+//  24 December did open as soon as the camera had turned.  Of the 10 on the trainer himself, this close to his middle, none opened.
+const int FAR_Y = 900;
+const int LOW_Y = 1795;
+const int LOW_DX = 210;
+const int TRAINER_DX = 60;
 
 //  spin_stop.py
 const int PLAYER_X = 884;                           //  the place of the player on the map
@@ -386,7 +394,19 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     };
     //  Why the place where the "Pokémon" is now, on the newest picture, is not tapped (empty: it is).
     auto left_alone = [&](int x, int y){
-        return filters && at_a_foot(x, y) ? QString("it is the foot of a PokéStop") : QString();
+        if (!filters){
+            return QString();
+        }
+        if (at_a_foot(x, y)){
+            return QString("it is the foot of a PokéStop");
+        }
+        if (y >= LOW_Y && std::abs(x - px) < LOW_DX){
+            return QString("a tap this low hardly ever opens anything (it can when the camera has turned)");
+        }
+        if (std::abs(x - px) < TRAINER_DX && -300 < y - py && y - py < 40){     //  (scan() leaves him out, but the looks after it can end on him)
+            return QString("it is the trainer");
+        }
+        return QString();
     };
 
     typedef std::pair<std::vector<Detection>, std::vector<Detection>> Scan;
@@ -417,6 +437,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         for (const Detection& o : out.first){
             if (o.label == "pokemon" && o.score >= eyes.th.pokemon
                 && o.cy < 1820 && o.cx < 1400                   //  not the buttons on the right / at the bottom
+                && !(filters && o.cy < FAR_Y)
                 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
                 && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
                 && !(filters && rocket_letter(img, o))){
@@ -427,7 +448,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         for (const Brain::RawHit& h : eyes.raw){
             const Detection& o = h.found;
             if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o)
-                && o.cy < 1820 && o.cx < 1400 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
+                && o.cy < 1820 && o.cx < 1400 && !(filters && o.cy < FAR_Y) && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
                 && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
                 && !(filters && rocket_letter(img, o))){
                 weak.push_back(o);

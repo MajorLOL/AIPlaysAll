@@ -28,8 +28,9 @@
  *  sure enough but a weak hit (from Eyes::th.vote on) is, two more screenshots are looked at, and a weak hit that is seen in all three
  *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
  *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop (of any that a look saw, also one behind the
- *  trainer, since 24 December) and the orange "R" of Team GO Rocket over a stop are not tapped, a small "PokéStop out of reach" (a Porygon
- *  was seen as one) gets the thorough look, and the PokéStops are left alone for ten minutes when two in a row take no spin.
+ *  trainer, since 24 December), the orange "R" of Team GO Rocket over a stop, and what stands too far away or too low on the screen are not
+ *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone for ten
+ *  minutes when two in a row take no spin.
  *
  */
 
