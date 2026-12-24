@@ -2678,12 +2678,12 @@ const std::vector<const char*>& console_needs(const QString& console){
     };
     static const std::vector<const char*> PS_CLASSIC{"A PlayStation Classic", ESP32S3, PICO, CAPTURE};
     static const std::vector<const char*> PS_DIRECT{
-        "A PlayStation 4 or 5 (a PlayStation 5 takes it in PS4 games only)", ESP32S3,
-        "A Brook Wingman XE (bought, about 40 dollars or euros): it answers the console's check", CAPTURE,
+        "A PlayStation 4 or 5", ESP32S3,
+        "A Brook Wingman XE (bought, about 40 dollars or euros; on a PS5 only PS4 games) or a Wingman P5 (about 70 to 80; PS5 games too, says Brook): it answers the console's check", CAPTURE,
     };
     static const std::vector<const char*> XBOX_DIRECT{
         "An Xbox One or Series", ESP32S3,
-        "A Brook Wingman XB 3 (bought): it answers the console's check", CAPTURE,
+        "A Brook Wingman XB 3 (bought; not the XB 2, which no longer works on these consoles, says Brook): it answers the console's check", CAPTURE,
     };
     static const std::vector<const char*> STEAM{
         "A Steam Deck with a USB-C dock that has HDMI, or a PC with Steam", ESP32S3,
@@ -3397,8 +3397,8 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     //  Straight into a PlayStation 4 or 5, or an Xbox One or Series: the
     //  ESP32-S3 as a Switch pad (a licensed HORIPAD) into a bought Brook
     //  Wingman, which plays the console's own controller and answers its
-    //  check of a pad (no open adapter does). Faster than Remote Play: no
-    //  network and no stream.
+    //  check of a pad (open firmware only passes that on to a licensed
+    //  device). Faster than Remote Play: no network and no stream.
     const char* const ADAPTER_CABLES_SUB =
         "Plug the port labeled COM or UART into the computer. The port labeled USB or OTG goes into the adapter, in a later step. They are not interchangeable.";
     const char* const ADAPTER_TYPE_SUB =
@@ -3407,7 +3407,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Connect the ESP32-S3", ADAPTER_CABLES_SUB, Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
-        {"Prepare the adapter", "Update the Brook Wingman XE to its latest firmware with Brook's updater. It plays a PlayStation 4 controller: a PlayStation 5 takes it in PS4 games only.", Action::NONE},
+        {"Prepare the adapter", "Update the Brook Wingman to its latest firmware with Brook's updater. A PlayStation 5 takes the Wingman XE in PS4 games only; the Wingman P5 plays PS5 games too, says Brook.", Action::NONE},
         {"Connect the adapter", "Plug the adapter into a USB port of the console, and the USB or OTG port of the ESP32-S3 into the adapter. The console's picture goes into the capture card over HDMI.", Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", ADAPTER_TYPE_SUB, Action::NONE},
@@ -3423,7 +3423,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     };
     static const BoardSpec ESP32S3_PS_DIRECT_SPEC = {
         ESP32S3_PS_DIRECT, sizeof(ESP32S3_PS_DIRECT) / sizeof(ESP32S3_PS_DIRECT[0]),
-        "Wired, through a bought Brook Wingman XE, straight into the console. Experimental. Seven steps.", "NS1: Wired Controller",
+        "Wired, through a bought Brook Wingman XE or P5, straight into the console. Experimental. Seven steps.", "NS1: Wired Controller",
         1, -1, 5, 6, 6, true
     };
     static const BoardSpec ESP32S3_XBOX_DIRECT_SPEC = {
@@ -12543,7 +12543,7 @@ constexpr ConsoleInfo CONSOLES[] = {
     //  The PlayStation 4 and 5 and the Xbox One and Series once more, straight
     //  into the console through a bought Brook Wingman (faster than Remote
     //  Play: no network, no stream). Experimental: not tried yet.
-    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE",    true},
+    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE or P5",    true},
     {"xboxdirect",  "Xbox One and Series, direct", "Through a bought Brook Wingman XB 3", true},
     //  A Steam Deck or a PC with Steam: the wired board as its USB gamepad.
     //  Experimental: not tried yet.
