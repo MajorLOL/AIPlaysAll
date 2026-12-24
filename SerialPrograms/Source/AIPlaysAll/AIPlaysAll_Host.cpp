@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -64,6 +65,16 @@ namespace{
 bool g_host = false;
 //  The installation that the main window opens first (empty: number 1).
 QString g_open_first;
+
+//  How long an installation that is asked to close may take, and one whose
+//  program runs: that is stopped first (Pokemon GO closes its app on the phone)
+//  and says so on Discord, which took up to 10 seconds.
+constexpr int CLOSE_MSEC = 10000;
+constexpr int CLOSE_RUNNING_MSEC = 20000;
+//  The main window that closes ends after this, whatever hangs in it...
+constexpr std::chrono::seconds CLOSE_ALL_LIMIT(60);
+//  ...and one that is started meanwhile waits a little longer than that.
+constexpr int WAIT_FOR_CLOSE_MSEC = 75000;
 
 }
 
@@ -265,6 +276,10 @@ public:
     void set_arguments(std::function<QStringList(const QString& id, quintptr container)> arguments){
         m_arguments = std::move(arguments);
     }
+    //  Called when this window starts to close.
+    void set_when_closing(std::function<void()> when_closing){
+        m_when_closing = std::move(when_closing);
+    }
     //  More of the same, after the ones that there are.
     void set_extra_arguments(const QStringList& extra){
         const auto before = m_arguments;
@@ -299,7 +314,7 @@ public:
     //  An installation was pressed (or made): it is shown in this window, and
     //  started first when it does not run.
     void open(const QString& id){
-        if (!valid_instance_id(id)){
+        if (!valid_instance_id(id) || m_closing){
             return;
         }
         if (running(id)){
@@ -339,6 +354,9 @@ public:
         }
     }
     void start_others_at_start(const QString& first){
+        if (m_closing){
+            return;
+        }
         for (const InstanceInfo& info : m_registry->list(QDateTime::currentMSecsSinceEpoch(), false)){
             //  One whose program ran when the program was ended (a crash, a
             //  restart of the computer) opens too: it starts that program again.
@@ -368,7 +386,7 @@ public:
     //  start again: started again, at most 3 times an hour (a crash at its
     //  start would repeat).
     bool start_again_after_crash(const QString& id){
-        if (m_test || !resume_pending(id)){
+        if (m_test || m_closing || !resume_pending(id)){
             return false;
         }
         std::vector<qint64>& times = m_crash_restarts[id];
@@ -433,13 +451,21 @@ public:
     //  windows, as its user would, and ended when it does not (the setup, that
     //  only skips what is in front of it).
     void close_installation(const QString& id){
+        const int limit = close_limit(id);
         if (!close_instance(id)){
             global_logger_tagged().log("Installations: installation " + id.toStdString() + " did not answer a request to close.", COLOR_RED);
         }
         auto it = m_embedded.find(id);
         if (it != m_embedded.end()){
+            it->second.close_limit = limit;
             it->second.closing.start();
         }
+    }
+    //  How long it may take, before it is asked: whether its program runs is in
+    //  its status.
+    int close_limit(const QString& id) const{
+        const InstanceInfo info = m_registry->read(id, QDateTime::currentMSecsSinceEpoch(), false);
+        return info.running && info.state == "running" ? CLOSE_RUNNING_MSEC : CLOSE_MSEC;
     }
 
     //  An installation that was asked to close and whose process is still
@@ -457,32 +483,41 @@ public:
 
     //  Every installation of this window is closed, then the ones that do not
     //  end are ended.
-    void close_all(int wait_msec){
-        for (auto& entry : m_embedded){
+    void close_all(){
+        //  By name: poll() takes the ones that have ended out of m_embedded
+        //  while this waits.
+        std::map<QString, int> limits;
+        for (const auto& entry : m_embedded){
             if (running(entry.first)){
-                close_instance(entry.first);
+                limits[entry.first] = close_limit(entry.first);
             }
+        }
+        for (const auto& entry : limits){
+            close_instance(entry.first);
         }
         QElapsedTimer time;
         time.start();
-        while (time.elapsed() < wait_msec){
-            bool any = false;
-            for (const auto& entry : m_embedded){
-                any = any || running(entry.first);
+        while (true){
+            for (auto entry = limits.begin(); entry != limits.end();){
+                const QString& id = entry->first;
+                if (running(id) && time.elapsed() < entry->second){
+                    ++entry;
+                    continue;
+                }
+                if (running(id)){
+                    global_logger_tagged().log("Installations: installation " + id.toStdString() + " did not close: it is ended.", COLOR_RED);
+                    QProcess& process = *m_embedded[id].process;
+                    process.kill();
+                    process.waitForFinished(3000);
+                    //  Closed on purpose (not by a shutdown of Windows): nothing to start again.
+                    forget_run_in(data_folder(id));
+                }
+                entry = limits.erase(entry);
             }
-            if (!any){
-                break;
+            if (limits.empty()){
+                return;
             }
             wait_for(100);
-        }
-        for (auto& entry : m_embedded){
-            if (running(entry.first)){
-                global_logger_tagged().log("Installations: installation " + entry.first.toStdString() + " did not close: it is ended.", COLOR_RED);
-                entry.second.process->kill();
-                entry.second.process->waitForFinished(3000);
-                //  Closed on purpose (not by a shutdown of Windows): nothing to start again.
-                forget_run_in(data_folder(entry.first));
-            }
         }
     }
 
@@ -506,10 +541,22 @@ protected:
         }
     }
     virtual void closeEvent(QCloseEvent* event) override{
+        if (m_closing){
+            //  It closes already.
+            event->ignore();
+            return;
+        }
+        m_closing = true;
+        if (m_when_closing){
+            m_when_closing();
+        }
+        if (!m_test){
+            end_process_after(CLOSE_ALL_LIMIT, 0);
+        }
         //  The installations are in this window: they go with it, and what is
         //  open in them is saved the way it is when their window is closed.
         hide();
-        close_all(8000);
+        close_all();
         event->accept();
         if (!m_test){
             QMetaObject::invokeMethod(QCoreApplication::instance(), []{
@@ -527,6 +574,7 @@ private:
         QElapsedTimer age;
         //  Asked to close: ended when it takes too long.
         QElapsedTimer closing;
+        int close_limit = CLOSE_MSEC;
         //  Its process id (0 when it has ended): to know its status file.
         qint64 pid = 0;
     };
@@ -637,6 +685,13 @@ private:
                 const bool was_shown = m_current == id;
                 const bool asked_to_close = embedded.closing.isValid();
                 drop(id);
+                if (m_closing){
+                    //  This window goes too: nothing is shown any more. (Showing
+                    //  the overview here waited for the window of an installation
+                    //  that was still ending, and this process hung with it: on
+                    //  23 December 2026 an update did not start again for that.)
+                    continue;
+                }
                 //  It crashed while a program ran (AIPlaysAll_Resume.h).
                 if (!asked_to_close && start_again_after_crash(id)){
                     if (!was_shown){
@@ -662,7 +717,7 @@ private:
                     }
                 }
             }
-            if (embedded.closing.isValid() && embedded.closing.elapsed() > 10000){
+            if (embedded.closing.isValid() && embedded.closing.elapsed() > embedded.close_limit){
                 global_logger_tagged().log("Installations: installation " + id.toStdString() + " did not close: it is ended.", COLOR_RED);
                 embedded.closing.invalidate();
                 embedded.process->kill();
@@ -682,7 +737,7 @@ private:
     //  close_instance_if_idle()). Only at the start: one that is opened again
     //  while the program runs stays open.
     void watch_program_start(){
-        if (m_current.isEmpty()){
+        if (m_current.isEmpty() || m_closing){
             return;
         }
         const InstanceInfo info = m_registry->read(m_current, QDateTime::currentMSecsSinceEpoch(), false);
@@ -720,6 +775,9 @@ private:
 private:
     std::shared_ptr<InstanceRegistry> m_registry;
     bool m_test;
+    //  It closes: the installations end, and nothing is opened or shown again.
+    bool m_closing = false;
+    std::function<void()> m_when_closing;
     AppView* m_view = nullptr;
     QTimer m_timer;
     std::function<QStringList(const QString& id, quintptr container)> m_arguments;
@@ -745,10 +803,14 @@ int run_host(QApplication& application){
     const auto registry = std::make_shared<InstanceRegistry>(scratch);
 
     //  There is one main window: a second start asks the first to come forward.
+    //  One that closes is waited for: after an update this is the new build, and
+    //  the old one waits for the installations in it.
     const QString link_name = instance_link_name(scratch, "hub");
-    InstanceGuard guard(QString::fromStdString(instances_root_path(scratch)), "hub.lock");
-    if (!guard.acquired()){
-        send_instance_command(link_name, g_open_first.isEmpty() ? QString("show") : "open " + g_open_first);
+    const std::unique_ptr<InstanceGuard> guard = take_guard_or_send(
+        QString::fromStdString(instances_root_path(scratch)), "hub.lock",
+        link_name, g_open_first.isEmpty() ? QString("show") : "open " + g_open_first, WAIT_FOR_CLOSE_MSEC
+    );
+    if (!guard){
         return 0;
     }
 
@@ -770,6 +832,9 @@ int run_host(QApplication& application){
             //  stayed, empty and black, next to the build that started again.
             QMetaObject::invokeMethod(&window, "close", Qt::QueuedConnection);
         }
+    });
+    window.set_when_closing([&link]{
+        link.refuse();
     });
     window.showMaximized();
     window.raise();
@@ -1199,6 +1264,66 @@ int run_host_test(QApplication& application, const QString& folder){
         save(grab_window(window), "host-f-on-its-own");
         window.close();
         check(!window.running(id), "F: closing the main window ends it");
+    }
+
+    //  ---- G. The main window closes, as an update does it: the installation that is shown ends at once, another one
+    //  still stops its program. On 23 December 2026 the main window went back to the overview then and hung with it, and
+    //  the build that started again found the old main window and ended.
+    {
+        const QString quick = "ci-host-g-quick";
+        const QString slow = "ci-host-g-slow";
+        registry->rename(quick, "Test closing, quick");
+        registry->rename(slow, "Test closing, slow");
+        HostWindow window(registry, true);
+        window.set_arguments([](const QString& installation, quintptr place){
+            return QStringList{
+                EMBED_PROBE_OPTION, INSTANCE_OPTION, installation,
+                EMBED_IN_OPTION, QString::number((qulonglong)place),
+            };
+        });
+        window.resize(900, 560);
+        window.show();
+        window.raise();
+        window.activateWindow();
+        QStringList commands;
+        InstanceLink link(hub_name, [&window, &commands](const QString& command){
+            commands << command;
+            if (command.startsWith("open ")){
+                window.open_from_outside(command.mid(5).trimmed());
+            }
+        });
+        window.set_when_closing([&link]{
+            link.refuse();
+        });
+        wait_for(1500);
+        auto shows = [&](const QString& id){
+            window.open(id);
+            for (int tries = 0; tries < 300 && window.current() != id; tries++){
+                wait_for(200);
+            }
+            wait_for(500);
+            return window.current() == id;
+        };
+        qputenv("AIPLAYSALL_EMBED_PROBE_SLOW", "5000");
+        check(shows(slow), "G: the installation that ends slowly is there");
+        qunsetenv("AIPLAYSALL_EMBED_PROBE_SLOW");
+        check(shows(quick), "G: and the one that ends at once is shown");
+
+        //  The build that starts again, two seconds later. (Later than that when the main window hangs with the slow one.)
+        qint64 asked_at = -1;
+        bool taken = false;
+        QElapsedTimer time;
+        time.start();
+        QTimer::singleShot(2000, &window, [&]{
+            asked_at = time.elapsed();
+            taken = send_instance_command(hub_name, "open " + quick);
+        });
+        window.close();
+        const qint64 took = time.elapsed();
+        check(asked_at >= 0 && asked_at < 3500, "G: the main window goes on while the slow one is busy (" + QString::number(asked_at) + " ms)");
+        check(asked_at >= 0 && !taken && commands.isEmpty(), "G: a main window that closes takes no commands, so the next one waits for it");
+        check(!window.running(slow) && !window.running(quick), "G: both installations have ended");
+        check(took >= 4000 && took < CLOSE_MSEC - 1000, "G: the slow one was waited for, and not longer (" + QString::number(took) + " ms)");
     }
 
     return finish();

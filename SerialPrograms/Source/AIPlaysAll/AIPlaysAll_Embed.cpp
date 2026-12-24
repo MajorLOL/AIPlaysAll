@@ -1086,6 +1086,12 @@ int run_embed_probe(QApplication& application){
     }
     window.show();
     keyboard_on_click(&window);
+    //  Its window first, as an installation does: Qt does not quit while a
+    //  window is visible that is in the window of another process.
+    auto end = [&window]{
+        window.close();
+        QCoreApplication::quit();
+    };
 
     //  As an installation does, when it is not the first: a link that the main
     //  window can ask to close it on, and a status that says it runs (the
@@ -1096,10 +1102,16 @@ int run_embed_probe(QApplication& application){
     if (id != MAIN_INSTANCE){
         link = std::make_unique<InstanceLink>(
             instance_link_name(shared_base_path(), QString::fromStdString("i" + id)),
-            [&application](const QString& command){
+            [&application, end](const QString& command){
                 if (command == "close"){
-                    QMetaObject::invokeMethod(&application, []{
-                        QCoreApplication::quit();
+                    QMetaObject::invokeMethod(&application, [end]{
+                        //  One that takes long to close (its program stops first):
+                        //  its window is still there, and nobody answers for it.
+                        const int slow = qEnvironmentVariableIntValue("AIPLAYSALL_EMBED_PROBE_SLOW");
+                        if (slow > 0){
+                            std::this_thread::sleep_for(std::chrono::milliseconds(slow));
+                        }
+                        end();
                     }, Qt::QueuedConnection);
                 }
             }
@@ -1124,7 +1136,7 @@ int run_embed_probe(QApplication& application){
     QObject::connect(&watch, &QTimer::timeout, &application, [&]{
         ticks++;
         if (ticks > 240){
-            application.quit();
+            end();
         }
     });
     watch.start();

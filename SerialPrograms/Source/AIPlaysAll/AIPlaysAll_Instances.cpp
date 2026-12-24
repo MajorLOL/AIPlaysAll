@@ -10,6 +10,8 @@
 #include <mutex>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <thread>
 #include <utility>
 #include <QApplication>
 #include <QCryptographicHash>
@@ -18,6 +20,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -27,18 +30,27 @@
 #include <QProcess>
 #include <QSaveFile>
 #include <QSettings>
+#include <QSysInfo>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <QUrl>
 #include <QWidget>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Filesystem/Filesystem.h"
+#include "Common/Cpp/Json/JsonArray.h"
+#include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraImplementations.h"
 #include "CommonFramework/VideoPipeline/VideoSession.h"
+#include "Controllers/SerialPort/SerialPortPollerQt.h"
+#include "Integrations/DiscordWebhook.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_Host.h"
 #include "AIPlaysAll_Instances.h"
@@ -53,6 +65,9 @@
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#else
+#include <signal.h>
+#include <unistd.h>
 #endif
 
 namespace PokemonAutomation{
@@ -63,6 +78,7 @@ const char* const INSTANCE_OPTION = "--installation";
 const char* const INSTANCES_OPTION = "--installations";
 const char* const INSTANCE_TEST_OPTION = "--installation-test";
 const char* const INSTANCES_HUB_TEST_OPTION = "--installations-hub-test";
+const char* const CLOSING_TEST_CHILD_OPTION = "--closing-test-child";
 
 
 namespace{
@@ -685,21 +701,25 @@ QString instance_link_name(const std::string& scratch, const QString& what){
     return "AIPlaysAll-" + QString::fromLatin1(hash) + "-" + what;
 }
 
-InstanceLink::InstanceLink(const QString& name, std::function<void(const QString& command)> handler){
+InstanceLink::InstanceLink(const QString& name, std::function<void(const QString& command)> handler)
+    : m_refuses(std::make_shared<bool>(false))
+{
     m_server = std::make_unique<QLocalServer>();
     m_server->setSocketOptions(QLocalServer::UserAccessOption);
     QLocalServer* server = m_server.get();
-    QObject::connect(server, &QLocalServer::newConnection, server, [server, handler]{
+    const std::shared_ptr<const bool> refuses = m_refuses;
+    QObject::connect(server, &QLocalServer::newConnection, server, [server, handler, refuses]{
         while (QLocalSocket* socket = server->nextPendingConnection()){
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, handler]{
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [socket, handler, refuses]{
                 //  One line is one command.
                 while (socket->canReadLine()){
                     const QString command = QString::fromUtf8(socket->readLine()).trimmed();
-                    if (handler){
+                    const bool refused = *refuses;
+                    if (handler && !refused){
                         handler(command);
                     }
-                    socket->write("ok\n");
+                    socket->write(refused ? "closing\n" : "ok\n");
                     socket->flush();
                     socket->disconnectFromServer();
                 }
@@ -722,6 +742,9 @@ InstanceLink::InstanceLink(const QString& name, std::function<void(const QString
 InstanceLink::~InstanceLink() = default;
 bool InstanceLink::listening() const{
     return m_server != nullptr && m_server->isListening();
+}
+void InstanceLink::refuse(){
+    *m_refuses = true;
 }
 
 bool send_instance_command(const QString& name, const QString& command, int timeout_msec){
@@ -758,6 +781,147 @@ bool send_instance_command(const QString& name, const QString& command, int time
     loop.exec(QEventLoop::ExcludeUserInputEvents);
     socket.abort();
     return answered;
+}
+
+namespace{
+void wait_with_events(int msec){
+    QEventLoop loop;
+    QTimer::singleShot(msec, &loop, &QEventLoop::quit);
+    loop.exec();
+}
+}
+
+std::unique_ptr<InstanceGuard> take_guard_or_send(
+    const QString& folder, const QString& file_name,
+    const QString& link_name, const QString& command, int wait_msec
+){
+    QElapsedTimer time;
+    time.start();
+    bool waits = false;
+    while (true){
+        std::unique_ptr<InstanceGuard> guard = std::make_unique<InstanceGuard>(folder, file_name);
+        if (guard->acquired()){
+            if (waits){
+                global_logger_tagged().log(
+                    "Installations: the program that was closing has ended, after " +
+                    std::to_string(time.elapsed() / 1000) + " s.", COLOR_BLUE
+                );
+            }
+            return guard;
+        }
+        if (send_instance_command(link_name, command)){
+            return nullptr;
+        }
+        if (time.elapsed() >= wait_msec){
+            global_logger_tagged().log("Installations: the program still runs and does not answer: this start of it ends.", COLOR_RED);
+            return nullptr;
+        }
+        if (!waits){
+            waits = true;
+            global_logger_tagged().log("Installations: the program is still closing (or does not answer): waiting for it.", COLOR_BLUE);
+        }
+        wait_with_events(200);
+    }
+}
+
+namespace{
+
+//  The process that has the lock "file". 0: none has it (the file that a crash
+//  left behind is no lock), or it is one of another computer.
+qint64 lock_holder(const QString& file){
+    if (!QFile::exists(file)){
+        return 0;
+    }
+    QLockFile lock(file);
+    lock.setStaleLockTime(0);
+    if (lock.tryLock(0) || lock.error() != QLockFile::LockFailedError){
+        return 0;
+    }
+    //  The name of this computer, as QLockFile writes it.
+#ifdef _WIN32
+    const QString this_computer = qEnvironmentVariable("COMPUTERNAME");
+#else
+    const QString this_computer = QSysInfo::machineHostName();
+#endif
+    qint64 pid = 0;
+    QString computer;
+    QString program;
+    if (!lock.getLockInfo(&pid, &computer, &program) || computer != this_computer){
+        return 0;
+    }
+    return pid;
+}
+
+}
+
+InstanceProcess::InstanceProcess(qint64 pid)
+    : m_pid(pid)
+{
+#ifdef _WIN32
+    HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, (DWORD)pid);
+    if (process != nullptr){
+        m_process = std::shared_ptr<void>(process, [](void* handle){ CloseHandle(handle); });
+    }
+#endif
+}
+bool InstanceProcess::running() const{
+#ifdef _WIN32
+    //  (One that cannot be opened has ended, or is not ours to end.)
+    return m_process != nullptr && WaitForSingleObject(m_process.get(), 0) == WAIT_TIMEOUT;
+#else
+    return kill((pid_t)m_pid, 0) == 0;
+#endif
+}
+void InstanceProcess::end(){
+#ifdef _WIN32
+    if (m_process != nullptr){
+        TerminateProcess(m_process.get(), 1);
+    }
+#else
+    kill((pid_t)m_pid, SIGKILL);
+#endif
+}
+
+std::vector<InstanceProcess> instance_processes(const std::string& scratch){
+    const QString root = to_qt(instances_root_path(scratch));
+    QStringList locks{root + "hub.lock"};
+    const QStringList installations = QDir(root).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString& id : installations){
+        locks << root + id + "/running.lock";
+    }
+    std::vector<InstanceProcess> processes;
+    for (const QString& lock : locks){
+        const qint64 pid = lock_holder(lock);
+        if (pid > 0 && pid != QCoreApplication::applicationPid()){
+            processes.emplace_back(pid);
+        }
+    }
+    return processes;
+}
+
+size_t wait_for_or_end(std::vector<InstanceProcess> processes, std::chrono::milliseconds limit){
+    //  For the processes, not for their locks: an installation gives its lock
+    //  back when its window has closed, and can hang after that.
+    auto wait = [&](qint64 msec){
+        QElapsedTimer time;
+        time.start();
+        while (true){
+            std::erase_if(processes, [](const InstanceProcess& process){
+                return !process.running();
+            });
+            if (processes.empty() || time.elapsed() >= msec){
+                return;
+            }
+            wait_with_events(100);
+        }
+    };
+    wait(limit.count());
+    const size_t ended = processes.size();
+    for (InstanceProcess& process : processes){
+        process.end();
+    }
+    wait(5000);
+    return ended;
 }
 
 void mark_instance_window(QWidget* window){
@@ -806,6 +970,24 @@ void close_instance_windows(){
         global_logger_tagged().log("Installations: the windows are closed: the process ends.", COLOR_BLUE);
         QCoreApplication::quit();
     });
+}
+
+void end_process_after(std::chrono::milliseconds limit, int exit_code){
+    std::thread([limit, exit_code]{
+        std::this_thread::sleep_for(limit);
+#ifdef _WIN32
+        //  (There until the end on Windows: the program ends with quick_exit().)
+        global_logger_tagged().log(
+            "Installations: the process did not end in " + std::to_string(limit.count() / 1000) + " s: it is ended.",
+            COLOR_RED
+        );
+        //  The log is written by another thread.
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        TerminateProcess(GetCurrentProcess(), (UINT)exit_code);
+#else
+        _exit(exit_code);
+#endif
+    }).detach();
 }
 
 
@@ -1301,6 +1483,33 @@ int run_instances_checks(Logger& logger){
         check(again.listening(), "the name is free again when the first has ended");
     }
 
+    //  A second start of a program that runs once.
+    {
+        const QString name = instance_link_name(scratch, "once");
+        const QString folder = registry.folder("ci-test");
+        const QString file = "once.lock";
+        QStringList received;
+        auto first = take_guard_or_send(folder, file, name, "show", 0);
+        check(first != nullptr && first->acquired(), "once: the first start takes the lock");
+        InstanceLink link(name, [&](const QString& command){
+            received << command;
+        });
+        QElapsedTimer timer;
+        timer.start();
+        check(!take_guard_or_send(folder, file, name, "open 2", 20000) && received == QStringList({"open 2"}), "once: the second start tells the first what to open");
+        check(timer.elapsed() < 5000, "once: and does not wait");
+        //  The first closes, and has ended a second later.
+        link.refuse();
+        QTimer::singleShot(1000, qApp, [&first]{ first.reset(); });
+        timer.start();
+        auto third = take_guard_or_send(folder, file, name, "open 2", 20000);
+        check(third != nullptr && timer.elapsed() >= 900 && timer.elapsed() < 15000, "once: a start while the first closes waits until it has ended");
+        check(received.size() == 1, "once: and the one that closes opens nothing any more");
+        //  One that does not end.
+        timer.start();
+        check(!take_guard_or_send(folder, file, name, "show", 600) && timer.elapsed() < 10000, "once: it does not wait for ever");
+    }
+
     //  An installation that does nothing closes when another one starts a
     //  program: only when its main window says nothing is lost, never in a
     //  run of the tests, never without a main window (the intro, the setup).
@@ -1325,6 +1534,141 @@ int run_instances_checks(Logger& logger){
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
     return wrong;
+}
+
+namespace{
+
+const char CLOSING_MESSAGE[] = "The program stopped (test of closing)";
+
+//  A request that has come in, to its last byte.
+bool is_whole_request(const QByteArray& request){
+    const qsizetype head = request.indexOf("\r\n\r\n");
+    if (head < 0){
+        return false;
+    }
+    qsizetype length = 0;
+    for (const QByteArray& line : request.left(head).split('\n')){
+        if (line.toLower().startsWith("content-length:")){
+            length = (qsizetype)line.mid(15).trimmed().toLongLong();
+        }
+    }
+    return length > 0 && request.size() - head - 4 >= length;
+}
+
+//  This program, started once more with --closing-test-child.
+struct ClosingRun{
+    bool message = false;   //  The message came, whole.
+    bool ended = false;
+    int exit_code = -1;
+    qint64 msec = 0;        //  From the message (or the start) until the end.
+};
+//  Its message is answered after "answer_msec" (less than 0: never).
+ClosingRun run_closing_process(bool hangs, int answer_msec){
+    ClosingRun run;
+    QElapsedTimer time;
+    time.start();
+
+    QByteArray request;
+    QTcpServer server;
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&]{
+        while (QTcpSocket* socket = server.nextPendingConnection()){
+            QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket]{
+                request += socket->readAll();
+                if (run.message || !is_whole_request(request)){
+                    return;
+                }
+                run.message = request.contains(CLOSING_MESSAGE);
+                time.start();
+                if (answer_msec >= 0){
+                    QTimer::singleShot(answer_msec, socket, [socket]{
+                        socket->write("HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
+                    });
+                }
+            });
+        }
+    });
+    if (!server.listen(QHostAddress::LocalHost)){
+        return run;
+    }
+
+    QProcess process;
+    process.setProgram(QCoreApplication::applicationFilePath());
+    process.setArguments(QStringList{
+        INSTANCE_OPTION, "ci-closing",
+        CLOSING_TEST_CHILD_OPTION, hangs ? QString("hang") : QString::number(server.serverPort()),
+    });
+    process.setWorkingDirectory(to_qt(shared_base_path()));
+    process.setStandardOutputFile(QProcess::nullDevice());
+    process.setStandardErrorFile(QProcess::nullDevice());
+    process.start();
+    //  (A minute for its start, on a build machine that is busy.)
+    while (process.state() != QProcess::NotRunning && time.elapsed() < (run.message ? 20000 : 60000)){
+        wait_with_events(50);
+    }
+    run.msec = time.elapsed();
+    run.ended = process.state() == QProcess::NotRunning;
+    if (!run.ended){
+        process.kill();
+        process.waitForFinished(5000);
+    }
+    run.exit_code = process.exitCode();
+    return run;
+}
+
+}
+
+bool is_closing_test_child(int argc, char* argv[]){
+    for (int c = 1; c + 1 < argc; c++){
+        if (std::strcmp(argv[c], CLOSING_TEST_CHILD_OPTION) == 0){
+            return true;
+        }
+    }
+    return false;
+}
+int run_closing_test_child(int argc, char* argv[]){
+    QString what;
+    for (int c = 1; c + 1 < argc; c++){
+        if (std::strcmp(argv[c], CLOSING_TEST_CHILD_OPTION) == 0){
+            what = QString::fromLocal8Bit(argv[c + 1]);
+        }
+    }
+    if (what == "hang"){
+        end_process_after(std::chrono::seconds(1), 7);
+        std::this_thread::sleep_for(std::chrono::seconds(60));
+        return 1;
+    }
+    if (what.startsWith("hold:")){
+        auto guard = std::make_unique<InstanceGuard>(to_qt(instance_meta_path(shared_base_path(), current_instance())));
+        if (!guard->acquired()){
+            return 4;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(what.section(':', 1, 1).toInt()));
+        guard.reset();
+        std::this_thread::sleep_for(std::chrono::milliseconds(what.section(':', 2, 2).toInt()));
+        return 3;
+    }
+    const int port = what.toInt();
+    if (port <= 0 || port > 65535){
+        return 2;
+    }
+    //  As the program at its start. Its end waits for these, and made here for
+    //  the first time they take seconds: the message was answered by then.
+    SerialPortPoller::instance().ports();
+    get_all_cameras();
+
+    JsonObject embed;
+    embed["title"] = CLOSING_MESSAGE;
+    JsonArray embeds;
+    embeds.push_back(std::move(embed));
+    JsonObject message;
+    message["embeds"] = std::move(embeds);
+    //  (With "/webhooks/" in it, it is sent the way a message to Discord is.)
+    Integration::DiscordWebhook::DiscordWebhookSender::instance().send(
+        global_logger_tagged(),
+        QUrl("http://127.0.0.1:" + QString::number(port) + "/api/webhooks/1/closing"), std::chrono::milliseconds(0),
+        message, std::shared_ptr<PendingFileSend>()
+    );
+    return 0;
 }
 
 int run_instance_test(QApplication& application){
@@ -1402,6 +1746,65 @@ int run_instance_test(QApplication& application){
         });
         check(link.listening(), "it listens on its connection");
         check(send_instance_command(instance_link_name(base, to_qt("i" + current_instance())), "show") && shown, "the overview's 'show' reaches it");
+    }
+
+    //  A process of this program ends, also when it has just said on Discord that
+    //  its program stopped: the message is sent first, and one that nobody
+    //  answers does not hold it up. (On 23 December 2026 such a process stayed
+    //  in the background, with one core busy, and the next build did not start.)
+    {
+        const ClosingRun answered = run_closing_process(false, 1000);
+        check(answered.message, "closing: the last message is sent, whole");
+        check(answered.ended && answered.exit_code == 0, "closing: the process ends when it was answered");
+        const ClosingRun silence = run_closing_process(false, -1);
+        check(silence.message, "closing: a message that nobody answers is sent too");
+        check(silence.ended && silence.exit_code == 0, "closing: and the process ends without the answer");
+        const ClosingRun hangs = run_closing_process(true, -1);
+        check(hangs.ended && hangs.exit_code == 7, "closing: a process that hangs is ended");
+        logger.log(
+            "Installation test: closing took " + std::to_string(answered.msec) + " ms with an answer after 1000 ms, " +
+            std::to_string(silence.msec) + " ms without an answer."
+        );
+    }
+
+    //  An update waits for what is left of the build before it, and ends what
+    //  hangs. Only the process that is started here: more of them can run in
+    //  this folder.
+    {
+        auto update = [&](const QString& holds, std::chrono::milliseconds limit, size_t& ended, int& exit_code, qint64& msec){
+            QProcess process;
+            process.setProgram(QCoreApplication::applicationFilePath());
+            process.setArguments(QStringList{INSTANCE_OPTION, "ci-closing", CLOSING_TEST_CHILD_OPTION, holds});
+            process.setWorkingDirectory(to_qt(base));
+            process.setStandardOutputFile(QProcess::nullDevice());
+            process.setStandardErrorFile(QProcess::nullDevice());
+            process.start();
+            std::vector<InstanceProcess> found;
+            QElapsedTimer time;
+            time.start();
+            while (found.empty() && time.elapsed() < 60000 && process.state() != QProcess::NotRunning){
+                wait_with_events(50);
+                found = instance_processes(base);
+                std::erase_if(found, [&](const InstanceProcess& other){ return other.pid() != process.processId(); });
+            }
+            const bool one = found.size() == 1;
+            time.start();
+            ended = wait_for_or_end(found, limit);
+            msec = time.elapsed();
+            process.waitForFinished(10000);
+            const bool over = process.state() == QProcess::NotRunning;
+            exit_code = process.exitCode();
+            process.kill();
+            process.waitForFinished(5000);
+            return one && over;
+        };
+        size_t ended = 0;
+        int exit_code = 0;
+        qint64 msec = 0;
+        check(update("hold:1500:500", std::chrono::seconds(20), ended, exit_code, msec), "update: an installation that closes is found, and has ended");
+        check(ended == 0 && exit_code == 3 && msec < 10000, "update: it was waited for, and not longer");
+        check(update("hold:1500:60000", std::chrono::seconds(3), ended, exit_code, msec), "update: one that hangs is found, and has ended");
+        check(ended == 1 && exit_code != 3 && msec >= 2900, "update: it was ended, after the limit");
     }
 
     //  It ends: it is not running any more, and what it showed stays.

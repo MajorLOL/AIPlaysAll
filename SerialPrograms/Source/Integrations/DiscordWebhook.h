@@ -46,6 +46,11 @@ private:
 
 public:
     void stop();
+    //  AIPlaysAll: the program closes. The messages that are to go now (that the
+    //  program stopped, say) are sent first, for at most "limit"; then it stops.
+    //  Call this while the QApplication is there: without it Qt does not hand the
+    //  answer of a server to anybody, so a message that is on its way never ends.
+    void finish_and_stop(std::chrono::milliseconds limit);
 
     void send(
         Logger& logger,

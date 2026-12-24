@@ -57,8 +57,9 @@
  *      AIPlaysAll --installations-hub-test <folder>
  *
  *  the first is an installation that starts with a folder of its own, reports
- *  itself and answers on its connection; the second shows the overview with
- *  what the first left behind, and saves a picture of it.
+ *  itself, answers on its connection, and starts this program a few times more
+ *  to see that it ends (--closing-test-child); the second shows the overview
+ *  with what the first left behind, and saves a picture of it.
  *
  */
 
@@ -66,6 +67,7 @@
 #define PokemonAutomation_AIPlaysAll_Instances_H
 
 #include <stdint.h>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -94,6 +96,7 @@ extern const char* const INSTANCE_OPTION;           //  --installation <id>
 extern const char* const INSTANCES_OPTION;          //  --installations
 extern const char* const INSTANCE_TEST_OPTION;      //  --installation-test
 extern const char* const INSTANCES_HUB_TEST_OPTION; //  --installations-hub-test <folder>
+extern const char* const CLOSING_TEST_CHILD_OPTION; //  --closing-test-child <port>, "hang" or "hold:<ms>:<ms>"
 
 
 //  ---------------------------------------------------------------------
@@ -321,13 +324,48 @@ public:
     ~InstanceLink();
     //  False: the name is taken (another process listens on it).
     bool listening() const;
+    //  From now on the handler is not called and the answer is "closing", which
+    //  is no answer to send_instance_command(): for a window that closes.
+    void refuse();
 
 private:
     std::unique_ptr<QLocalServer> m_server;
+    std::shared_ptr<bool> m_refuses;
 };
 
 //  Sends a command; true when somebody listened and answered it.
 bool send_instance_command(const QString& name, const QString& command, int timeout_msec = 800);
+
+//  For a program that runs once: its lock ("file_name" in "folder"), or none
+//  when the one that has it took "command" (it comes forward itself). One that
+//  closes, or hangs, does not take it: its lock is waited for, "wait_msec" at
+//  most. Before, a start while the program was still closing did nothing, and
+//  after an update that was the start of the new build.
+std::unique_ptr<InstanceGuard> take_guard_or_send(
+    const QString& folder, const QString& file_name,
+    const QString& link_name, const QString& command, int wait_msec
+);
+
+//  A process of this program: the main window, or an installation.
+class InstanceProcess{
+public:
+    explicit InstanceProcess(qint64 pid);
+    qint64 pid() const{ return m_pid; }
+    bool running() const;
+    void end();
+
+private:
+    qint64 m_pid;
+    //  Windows: its handle, with which its number stays its own.
+    std::shared_ptr<void> m_process;
+};
+//  The ones that have their lock in "Installations" now, on this computer; not
+//  this process.
+std::vector<InstanceProcess> instance_processes(const std::string& scratch);
+//  Waits until they have ended, "limit" at most, and ends the ones that are left
+//  then. Returns how many those were. For the updater: every window was asked to
+//  close, and one that hangs would keep the new build from starting.
+size_t wait_for_or_end(std::vector<InstanceProcess> processes, std::chrono::milliseconds limit);
 
 //  The windows of this installation (the setup, the main window) to the front,
 //  also when they were minimized.
@@ -335,6 +373,10 @@ void bring_instance_forward();
 //  Closes the windows of this installation (what its user would do with the
 //  close button of the window), which ends the process.
 void close_instance_windows();
+//  This process ends after "limit", also when something in it still hangs then.
+//  For when it has closed its windows and saved everything: an installation
+//  that stays in the background keeps its capture card, its board and its lock.
+void end_process_after(std::chrono::milliseconds limit, int exit_code);
 //  A window of the installation that the overview may bring forward and a
 //  miniature may be made of: the setup's, the main window.
 void mark_instance_window(QWidget* window);
@@ -412,6 +454,15 @@ int run_instances_checks(Logger& logger);
 //  --installation-test: this process is an installation with a folder of its
 //  own; it checks that, reports itself, and answers on its connection. 0: well.
 int run_instance_test(QApplication& application);
+
+//  --closing-test-child: a process of that test. It sends a message to a server
+//  of the test and ends right away, as an installation does whose program says
+//  on Discord that it stopped because its window was closed. With "hang" it
+//  does not end by itself, and end_process_after() has to end it. With
+//  "hold:<ms>:<ms>" it has the lock of its installation for so long, and is
+//  there for so long after that: one that closes (or hangs) during an update.
+bool is_closing_test_child(int argc, char* argv[]);
+int run_closing_test_child(int argc, char* argv[]);
 
 //  The video preview of the overview as a window; see AIPlaysAll_Setup.h
 //  (run_instances_overview): what it needs of the program is made here.

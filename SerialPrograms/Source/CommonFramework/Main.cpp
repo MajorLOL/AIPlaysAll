@@ -1,5 +1,6 @@
 
 #include <charconv>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -211,6 +212,15 @@ int run_program(int argc, char *argv[]){
     QApplication application(argc, argv);
 #endif
 
+    //  AIPlaysAll: the last messages (that the program stopped, when its window
+    //  is closed while it runs) are sent while the QApplication is still there:
+    //  this is made right after it, so it is the last thing before that goes.
+    //  Without it such a message never ends (see finish_and_stop()), and main()
+    //  waited for it: the process stayed, with one core busy.
+    ScopeExit last_messages([]{
+        Integration::DiscordWebhook::DiscordWebhookSender::instance().finish_and_stop(std::chrono::seconds(5));
+    });
+
     //  A run of the tests does not report itself to the overview, does not
     //  start other processes and does not take the lock of its installation.
     {
@@ -223,6 +233,7 @@ int run_program(int argc, char *argv[]){
                 strcmp(argv[i], AIPlaysAll::TUTORIAL_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::INSTANCE_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::INSTANCES_HUB_TEST_OPTION) == 0 ||
+                strcmp(argv[i], AIPlaysAll::CLOSING_TEST_CHILD_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::EMBED_TEST_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::EMBED_PROBE_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::MOBILE_TEST_OPTION) == 0 ||
@@ -622,6 +633,9 @@ int run_program(int argc, char *argv[]){
         if (instance_test){
             return AIPlaysAll::run_instance_test(application);
         }
+        if (AIPlaysAll::is_closing_test_child(argc, argv)){
+            return AIPlaysAll::run_closing_test_child(argc, argv);
+        }
         if (hub_test){
             return AIPlaysAll::run_instances_hub(application, hub_folder);
         }
@@ -1003,6 +1017,12 @@ int main(int argc, char *argv[]){
 
     int ret = run_program(argc, argv);
 
+    //  AIPlaysAll: the window is gone and everything is saved. Whatever hangs
+    //  below, the process ends: one that stays keeps its capture card, its board
+    //  and its log from the next one. (Not in a run of the tests: there it shows.)
+    if (!AIPlaysAll::is_test_run()){
+        AIPlaysAll::end_process_after(std::chrono::seconds(20), ret);
+    }
 
 #ifdef PA_SOCIAL_SDK
     Integration::DiscordSocialSDK::DiscordSocial::instance().stop();
