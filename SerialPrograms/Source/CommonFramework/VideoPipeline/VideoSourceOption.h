@@ -45,6 +45,11 @@ public:
     //  the session is made, before the saved settings are loaded.)
     bool m_none_chosen = false;
 
+    //  AIPlaysAll: a camera that is not there is looked for under another id
+    //  (source_to_open() in VideoSession.cpp). Not in a program for more consoles
+    //  than one: there it could take the card of another console. Not saved.
+    bool m_find_moved_card = true;
+
 
 public:
     void load_json(const JsonValue& json);
