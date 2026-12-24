@@ -21606,7 +21606,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             setup_log_level("[Global]: Serial port refresh took 2,333 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
             setup_log_level("Found 2 unsent error reports.", 0) == 0 &&
-            setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2,
+            setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2 &&
+            setup_log_level("COM4 is in use, most likely by another program. (Error = 5)\nClose it, or unplug the board.", 0) == 2,
             "harmless lines are no warning or error, real ones still are");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
