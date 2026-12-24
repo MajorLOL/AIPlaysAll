@@ -1,0 +1,3 @@
+{
+ "<b>Periodically Save:</b><br>Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never save: a failed round then stops the program.": "<b>Sauvegarder régulièrement :</b><br>Sauvegarde le jeu au début, puis à chaque fois que ce nombre de pépites est atteint (plus tôt après un tour raté). Si un tour échoue, le jeu est réinitialisé et reprend à la dernière sauvegarde, sans les pépites gagnées depuis. Mets zéro pour ne jamais sauvegarder : un tour raté arrête alors le programme."
+}

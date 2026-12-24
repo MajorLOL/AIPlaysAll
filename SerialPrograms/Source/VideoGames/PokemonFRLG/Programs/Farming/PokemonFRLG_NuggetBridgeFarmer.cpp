@@ -4,6 +4,9 @@
  *
  */
 
+#include <algorithm>
+#include <vector>
+#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -38,13 +41,16 @@ struct NuggetBridgeFarmer_Descriptor::Stats : public StatsTracker {
     public:
     Stats()
         : nuggets(m_stats["Nuggets"])
+        , resets(m_stats["Resets"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Nuggets");
+        m_display_order.emplace_back("Resets", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& nuggets;
+    std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& errors;
 };
 
@@ -64,7 +70,9 @@ NuggetBridgeFarmer::NuggetBridgeFarmer()
     , GO_HOME_WHEN_DONE(false)
     , PERIODIC_SAVE(
         "<b>Periodically Save:</b><br>"
-        "Save the game every this many nuggets. This reduces the loss to game crashes. Set to zero to disable.",
+        "Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, "
+        "the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never "
+        "save: a failed round then stops the program.",
         LockMode::UNLOCK_WHILE_RUNNING,
         50,
         0
@@ -83,6 +91,7 @@ NuggetBridgeFarmer::NuggetBridgeFarmer()
     , NOTIFICATIONS({
         &NOTIFICATION_STATUS_UPDATE,
         &NOTIFICATION_PROGRAM_FINISH,
+        &NOTIFICATION_ERROR_RECOVERABLE,
         &NOTIFICATION_ERROR_FATAL,
     })
 {
@@ -113,14 +122,12 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
     //  the bridge (they stand in the two outer columns), no battle starts,
     //  and the program mashed B until someone looked. The same with a bag
     //  that has no room for the Nugget. Now a wait that takes far longer
-    //  than it can stops the program with an error (and its notification),
-    //  and counts in "Errors".
+    //  than it can is an error, which the loop at the end of this function
+    //  counts in "Errors" and gets past.
     auto give_up_after = [&](WallClock started, std::chrono::seconds limit, const std::string& message){
         if (current_time() - started <= limit){
             return;
         }
-        stats.errors++;
-        env.update_stats();
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "NuggetBridgeFarmer: " + message,
@@ -128,19 +135,9 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
         );
     };
 
-    for (uint32_t nuggets_since_last_save = 0;; nuggets_since_last_save++){
-        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
-        if (NUM_NUGGETS != 0 && stats.nuggets >= NUM_NUGGETS){
-            break;
-        }
-
-        if (PERIODIC_SAVE != 0 && nuggets_since_last_save >= PERIODIC_SAVE){
-            env.console.log("Saving game...");
-
-            save_game_to_overworld(env.console, context);
-            nuggets_since_last_save = 0;
-        }
-
+    //  One Nugget: from the nurse to the Rocket and, by losing to him, back
+    //  to the nurse.
+    auto farm_nugget = [&](){
         env.console.log("Exiting Pokemon Center...");
         WallClock wait_start = current_time();
         while (true){
@@ -226,20 +223,46 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
         context.wait_for_all_requests();
 
         env.console.log("Starting battle...");
+        bool rocket_spoke = false;
         wait_start = current_time();
         while (true){
             BattleMenuWatcher battle_menu(COLOR_RED);
+            WhiteDialogWatcher rocket_dialog(COLOR_RED);
+            std::vector<PeriodicInferenceCallback> callbacks{ battle_menu };
+            if (!rocket_spoke){
+                callbacks.emplace_back(rocket_dialog);
+            }
 
             int ret = run_until<ProControllerContext>(
                 env.console, context,
                 [](ProControllerContext& context){
                     pbf_mash_button(context, BUTTON_B, 2000ms);
                 },
-                { battle_menu }
+                callbacks
             );
 
             if (ret == 0){
                 break;
+            }
+            if (ret == 1){
+                env.console.log("The Rocket speaks.");
+                rocket_spoke = true;
+                continue;
+            }
+            //  He speaks when the player steps in front of him (B starts no
+            //  talk by itself), and then battles unless the bag has no room
+            //  for the Nugget. No reset for that: it only takes away the
+            //  Nuggets since the last save, and the bag is full again after
+            //  as many.
+            if (rocket_spoke && current_time() - wait_start > std::chrono::seconds(90)){
+                stats.errors++;
+                env.update_stats();
+                throw UserSetupError(
+                    env.console,
+                    "The Rocket spoke, but no battle started within 90 seconds of the walk to him. That happens "
+                    "when the bag has no room for another Nugget: sell or store some items and start again. The "
+                    "Nuggets since the last save are in the bag, but not saved yet."
+                );
             }
             //  His talk, the Nugget's jingle and the start of the battle
             //  take about 20 seconds.
@@ -318,6 +341,69 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
 
         stats.nuggets++;
         env.update_stats();
+    };
+
+    //  AIPlaysAll: one walk that missed the Rocket ended the program. Every
+    //  save is made where a round starts, in front of the nurse, so after a
+    //  failure a reset puts the player back there, whatever went wrong. (It
+    //  does not matter which way they look: the way out holds down for two
+    //  seconds, which turns them first.)
+    //
+    //  The failures count from the last save on, not from the last Nugget:
+    //  a Nugget that the next reset takes away again gets nowhere. A party
+    //  that beats the Rocket has a Nugget each time and never comes back to
+    //  the nurse; that would go on forever. Each failure halves the number
+    //  of Nuggets to the next save, so that a walk that misses now and then
+    //  still gets there. Not down to 1: that party would save on the bridge,
+    //  where the Rocket is beaten for good.
+    const uint32_t MAX_FAILURES = 5;
+    bool saved = false;
+    uint32_t nuggets_since_last_save = 0;
+    uint32_t failures_since_last_save = 0;
+    while (true){
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
+        if (NUM_NUGGETS != 0 && stats.nuggets >= NUM_NUGGETS){
+            break;
+        }
+
+        const uint32_t save_every = PERIODIC_SAVE;
+        try{
+            const uint32_t next_save = std::max(
+                save_every >> failures_since_last_save, std::min<uint32_t>(save_every, 2)
+            );
+            if (save_every != 0 && (!saved || nuggets_since_last_save >= next_save)){
+                env.console.log("Saving game...");
+
+                save_game_to_overworld(env.console, context);
+                saved = true;
+                nuggets_since_last_save = 0;
+                failures_since_last_save = 0;
+            }
+
+            farm_nugget();
+            nuggets_since_last_save++;
+        }catch (OperationFailedException& e){
+            stats.errors++;
+            env.update_stats();
+            failures_since_last_save++;
+            if (!saved || save_every == 0 || failures_since_last_save >= MAX_FAILURES){
+                throw;
+            }
+            e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+
+            env.console.log(
+                "Failure " + std::to_string(failures_since_last_save) + " of " + std::to_string(MAX_FAILURES) +
+                " since the last save. Going back to that save, without the " +
+                std::to_string(nuggets_since_last_save) + " Nuggets since then.",
+                COLOR_RED
+            );
+            soft_reset(env.console, context);
+            stats.resets++;
+            //  The count is of the Nuggets the player has.
+            stats.nuggets -= nuggets_since_last_save;
+            nuggets_since_last_save = 0;
+            env.update_stats();
+        }
 
         if (STOP_AFTER_CURRENT.should_stop()){
             break;
