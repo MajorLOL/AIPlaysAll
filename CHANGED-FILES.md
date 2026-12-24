@@ -1005,3 +1005,24 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_SewerHunter.cpp`, `PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceLegendary.cpp`, `PokemonLZA_ShinyHunt_OverworldReset.cpp`, `PokemonLZA_ShinyHunt_BenchSit.cpp`, `PokemonLZA_ShinyHunt_FlySpotReset.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`, `PokemonLZA_WildZoneCafe.cpp`, `PokemonLZA_WildZoneEntrance.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The user to start a game with (24 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Settings.cpp`, `NintendoSwitch_Settings.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp`, `NintendoSwitch_GameEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_HardReset.cpp`; the text of the option in `PokemonFRLG_EggRng.cpp`, `PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_StaticRng.cpp`, `PokemonFRLG_WildRng.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp`, `PokemonSwSh_GameEntry.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/user-profile-position.json`
+
+## A picture that is black all over, and a folder in OneDrive (24 December 2026)
+
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`, `StartProgramChecks.h`
+- M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## A serial port that does not open says why (24 December 2026)
+
+- M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`port_refused()`), `ControllerSession.cpp`, `ControllerSession_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`
