@@ -160,6 +160,9 @@ private:
     mutable Mutex m_lock;
     std::string m_lock_controllers_reason;
     bool m_focused = false;
+    //  AIPlaysAll: the last input of the user that went to the controllers was
+    //  not "everything let go".
+    bool m_input_held = false;
     std::string m_status_text;
 
     std::unique_ptr<MemoryUtilizationStats> m_memory_usage;
