@@ -14,6 +14,9 @@
  *  A picture is not in the file: the file says how it is made (white, or white with rectangles of colour), and what the detector found
  *  in it is in the events.
  *
+ *  What only the C++ bot does (the sight filters and the vote over pictures) is not in those stories: check_places() plays it on a pretend
+ *  game (AIPlaysAll_PokemonGoPretend.h), with what the detector said on the runs of December 2026 as numbers.
+ *
  */
 
 #include <algorithm>
@@ -26,6 +29,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoMap.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -641,6 +645,139 @@ QString play(const QJsonObject& test_case, double start){
     return host.failed ? host.message : QString();
 }
 
+
+//  ---- which "Pokémon" is tapped, with the sight filters and the vote on
+
+//  What one kind of look ('w' the whole screen, 'z' the enlarged middle, 't' a part of the thorough scan) sees, in pixels of the whole screen.
+struct Shown{
+    enum When{ ALWAYS, FIRST, LATER };          //  in every picture, only in the first, only in the ones after it
+    char look;
+    When when;
+    Brain::Detection what;
+};
+
+struct Place{
+    const char* name;
+    std::vector<Shown> shown;
+    std::optional<Point> tap;                   //  where the tap goes (about); none: no tap, the camera is turned
+};
+
+//  A map without anything on it, and a detector that says what it is told to.  The number of a picture is its colour.
+class Field : public Pretend::Game, public Brain::Detector{
+public:
+    explicit Field(const std::vector<Shown>& all) : m_shown(all){}
+
+    std::optional<Point> tapped;
+    bool turned = false;
+
+    cv::Mat picture() override{ return cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(m_pictures++, 0, 0)); }
+    Nav::Lines lines() override{ return Nav::Lines(); }
+    void touch(int x, int y) override{
+        if (!tapped.has_value()){
+            tapped = Point{x, y};
+        }
+    }
+    void drag(int, int, int, int) override{ turned = true; }
+    void go_back() override{}
+    bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || key == "sight_vote" || fallback; }
+
+    std::vector<Brain::Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int) override{
+        const bool first = img.at<cv::Vec3b>(0, 0)[0] == 0;
+        const char look = box.width == REF_W ? 'w' : box.width == Brain::TILE ? 't' : 'z';
+        std::vector<Brain::Detection> out;
+        for (const Shown& s : m_shown){
+            if (s.look != look || s.when == (first ? Shown::LATER : Shown::FIRST) || s.what.score < threshold || !box.contains(cv::Point(s.what.cx, s.what.cy))){
+                continue;
+            }
+            out.push_back(s.what);
+            out.back().cx -= box.x;
+            out.back().cy -= box.y;
+        }
+        return out;
+    }
+
+private:
+    std::vector<Shown> m_shown;
+    int m_pictures = 0;
+};
+
+Shown seen(char look, Shown::When when, const char* label, double score, int cx, int cy, int w, int h){
+    Brain::Detection what;
+    what.label = label;
+    what.score = score;
+    what.cx = cx;
+    what.cy = cy;
+    what.w = w;
+    what.h = h;
+    return Shown{look, when, what};
+}
+
+int check_places(QStringList& report){
+    const Shown::When ALWAYS = Shown::ALWAYS;
+    const std::vector<Place> places = {
+        //  the run of 24 December 2026, 11:24: the stop stands behind the trainer
+        {"the foot of a PokéStop behind the trainer", {
+            seen('w', ALWAYS, "pokestop", 0.94, 973, 1220, 208, 375),
+            seen('z', ALWAYS, "pokemon", 0.60, 1002, 1395, 126, 71),
+        }, std::nullopt},
+        //  the same run, 11:35: the disc is seen from the side, and only the thorough scan sees the stop
+        {"the foot of a PokéStop that only an enlarged look saw", {
+            seen('w', ALWAYS, "pokemon", 0.27, 1180, 1491, 130, 95),
+            seen('t', Shown::FIRST, "unable_pokestop", 0.51, 1178, 1362, 119, 203),
+        }, std::nullopt},
+        //  23 December 2026: the stop is only seen in the new picture
+        {"the foot of a PokéStop that only the second look saw", {
+            seen('w', ALWAYS, "pokemon", 0.63, 617, 1803, 158, 122),
+            seen('w', Shown::LATER, "unable_pokestop", 0.80, 592, 1576, 293, 402),
+        }, std::nullopt},
+        {"the foot of a PokéStop that only the pictures of the vote saw", {
+            seen('w', ALWAYS, "pokemon", 0.30, 617, 1803, 158, 122),
+            seen('w', Shown::LATER, "unable_pokestop", 0.80, 592, 1576, 293, 402),
+        }, std::nullopt},
+        //  and the ones that did open a Pokémon on these two days
+        {"a Pokémon with nothing near it", {
+            seen('w', ALWAYS, "pokemon", 0.66, 382, 1287, 229, 171),
+        }, Point{382, 1250}},
+        {"a Pokémon that one enlarged look takes for a small PokéStop", {
+            seen('w', ALWAYS, "pokemon", 0.66, 600, 1290, 170, 160),
+            seen('z', ALWAYS, "unable_pokestop", 0.45, 605, 1275, 150, 150),
+        }, Point{600, 1255}},
+        {"a Pokémon under a PokéStop, but lower than its foot", {
+            seen('w', ALWAYS, "pokemon", 0.26, 667, 1769, 150, 130),
+            seen('w', ALWAYS, "unable_pokestop", 0.98, 535, 1334, 209, 398),
+        }, Point{667, 1741}},
+        {"a Pokémon next to the foot of a PokéStop", {
+            seen('w', ALWAYS, "pokemon", 0.85, 1044, 1578, 144, 78),
+            seen('w', ALWAYS, "unable_pokestop", 0.72, 975, 1222, 193, 377),
+        }, Point{1061, 1581}},
+    };
+    int failed = 0;
+    for (const Place& place : places){
+        Field game(place.shown);
+        Brain::Eyes eyes(game);
+        State state;
+        state.bag_start = 0;                            //  (the bag and the gifts of this run are done)
+        state.gift_last = 1;
+        for (int step = 0; step < 3 && !game.tapped.has_value() && !game.turned; step++){
+            game.sleep(do_map(game, state, eyes, game.screenshot()));
+        }
+        QString wrong;
+        if (game.tapped.has_value() != place.tap.has_value()){
+            wrong = game.tapped.has_value() ? QString("tapped at (%1, %2)").arg(game.tapped->x).arg(game.tapped->y) : QString("not tapped");
+        }else if (place.tap.has_value() && (std::abs(game.tapped->x - place.tap->x) > 3 || std::abs(game.tapped->y - place.tap->y) > 3)){
+            wrong = QString("tapped at (%1, %2), not at (%3, %4)").arg(game.tapped->x).arg(game.tapped->y).arg(place.tap->x).arg(place.tap->y);
+        }else if (!place.tap.has_value() && !game.turned){
+            wrong = "the camera was not turned";
+        }
+        if (!wrong.isEmpty()){
+            report << QString("FAILED: %1: %2 (%3)").arg(QString::fromUtf8(place.name), wrong, game.told.join(" / "));
+            failed++;
+        }
+    }
+    report << QString("map: %1 places with a \"Pokémon\" looked at, %2 went another way").arg(places.size()).arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -655,7 +792,7 @@ int run_map_checks(const QString& golden, QStringList& report){
     const QJsonArray readers = root.value("readers").toArray();
     const QJsonObject constants = root.value("constants").toObject();
     const double start = root.value("start").toDouble();
-    int failed = 0;
+    int failed = check_places(report);
 
     //  the numbers
     const auto mine = map_constants();

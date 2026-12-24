@@ -122,9 +122,11 @@ bool rocket_letter(const cv::Mat& img, const Detection& o){
 //  What stands at the foot of a PokéStop is not a Pokémon either: since 22 December 2026 the game puts a golden decoration on a heap of snow
 //  there, and the detector takes it for one.  Of the 294 taps on a "Pokémon" of that day and the next 55 were on this spot, and every one of
 //  them opened the PokéStop; of the 612 taps of the two weeks before none was.
-bool at_the_foot(const Detection& o, const Detection& stop){
-    const int below = o.cy - stop.cy;
-    return stop.label.find("pokestop") != std::string::npos && std::abs(o.cx - stop.cx) < 0.35 * stop.w && below > 0 && below < 0.8 * stop.h;
+//  (Not in the disc itself: what one look takes for a small stop can be the Pokémon that another look sees at the same place.)
+bool at_the_foot(int x, int y, const Detection& stop){
+    const int below = y - stop.cy;
+    return stop.label.find("pokestop") != std::string::npos && std::abs(x - stop.cx) < 0.35 * stop.w
+        && below > 0.35 * stop.h && below < 0.8 * stop.h;
 }
 
 int floor_half(int n){
@@ -377,6 +379,16 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         return std::abs(x - px) < 200 && -300 < y - py && y - py < 260;
     };
 
+    //  At the foot of a PokéStop that any look saw: also of one that stands behind the trainer (it is not opened itself, so scan() drops it), and
+    //  of one that only an enlarged look or a look at the new picture found.
+    auto at_a_foot = [&](int x, int y){
+        return std::any_of(eyes.raw.begin(), eyes.raw.end(), [&](const Brain::RawHit& h){ return at_the_foot(x, y, h.found); });
+    };
+    //  Why the place where the "Pokémon" is now, on the newest picture, is not tapped (empty: it is).
+    auto left_alone = [&](int x, int y){
+        return filters && at_a_foot(x, y) ? QString("it is the foot of a PokéStop") : QString();
+    };
+
     typedef std::pair<std::vector<Detection>, std::vector<Detection>> Scan;
     std::vector<Detection> weak;                        //  Pokémon that are not sure enough, but would be tapped otherwise (for the vote)
     auto scan = [&](bool tiles){
@@ -399,11 +411,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
                 if (std::abs(o.cx - b.cx) < b.w / 2.0 && std::abs(o.cy - b.cy) < b.h / 2.0){
                     return true;
                 }
-                if (filters && at_the_foot(o, b)){
-                    return true;
-                }
             }
-            return false;
+            return filters && at_a_foot(o.cx, o.cy);
         };
         for (const Detection& o : out.first){
             if (o.label == "pokemon" && o.score >= eyes.th.pokemon
@@ -469,7 +478,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             yes++;
             last = one;
         }
-        if (yes == VOTE_PICTURES){
+        const QString why = yes == VOTE_PICTURES ? left_alone(last->x, last->y) : QString();
+        if (yes == VOTE_PICTURES && why.isEmpty()){
             host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in all %4 pictures - tapping it")
                 .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(VOTE_PICTURES + 1));
             voted = last;
@@ -481,8 +491,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
                 diary->event("vote_yes", cand.cx, cand.cy, cand.score);
             }
         }else{
-            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures - left alone")
-                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1));
+            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures%6 - left alone")
+                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1)
+                .arg(why.isEmpty() ? QString() : ", but " + why));
             state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN});
             if (diary != nullptr){
                 diary->event("vote_no", cand.cx, cand.cy, cand.score);
@@ -572,6 +583,15 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
         const int fx = found->x;                        //  where it is right now
         const int fy = found->y;
+        const QString why = left_alone(fx, fy);         //  (the new picture can show a stop that the first one did not)
+        if (!why.isEmpty()){
+            if (diary != nullptr){
+                diary->event("gone", x, y, sc);
+            }
+            host.log(QString("Pokémon on map (%1, %2) [%3], but %4 - left alone").arg(fx).arg(fy).arg(fixed(sc, 2), why));
+            state.cooldown.push_back(Cool{fx, fy, host.wall() + GONE_COOLDOWN});
+            return 1;
+        }
         const int bw = found->w;
         const int bh = found->h;
         const bool next_to = beside_trainer(fx, fy);
