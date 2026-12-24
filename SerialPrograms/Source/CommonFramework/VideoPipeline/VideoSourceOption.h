@@ -46,7 +46,7 @@ public:
     bool m_none_chosen = false;
 
     //  AIPlaysAll: a camera that is not there is looked for under another id
-    //  (moved_card() in VideoSession.cpp). Not in a program for more consoles
+    //  (source_to_open() in VideoSession.cpp). Not in a program for more consoles
     //  than one: there it could take the card of another console. Not saved.
     bool m_find_moved_card = true;
 

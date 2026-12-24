@@ -178,23 +178,40 @@ SetupCard setup_capture_card();
 //  one of its kind. -1: none, the saved one is there, or it could be another
 //  card: there are two, there ever were ("two_seen", kinds), or another
 //  installation chose one with another id ("others").
-//  other_cards(): "others" without the ids that "saved_id" itself had before
-//  or after a move ("moves": all ids that ever took part in one). One card for
-//  two installations goes back to its old port: that is not another card.
 QByteArray camera_kind(const QByteArray& camera_id);
 QList<QByteArray> kinds_with_two(const QList<QByteArray>& ids);
 int moved_card_index(
     const QList<QByteArray>& ids, const QByteArray& saved_id,
     const QList<QByteArray>& others, const QList<QByteArray>& two_seen
 );
-QList<QByteArray> other_cards(
-    const QList<QByteArray>& others, const QByteArray& saved_id, const QList<QByteArray>& moves
+//  card_now(): which of "ids" a program opens that saved "saved_id" and shows
+//  "shown_id" now (empty: nothing yet). The saved id stays what the user chose:
+//  a card that goes back to its old port is simply there again. "moved_to": the
+//  id under which that card was found before; empty when it never moved.
+//  An id belongs to the port. So when a card moved and there are two of its
+//  kind, the one in the old port can be the card of another console: "doubt",
+//  and the user has to choose.
+struct CardNow{
+    int index;
+    bool doubt;
+};
+CardNow card_now(
+    const QList<QByteArray>& ids, const QByteArray& saved_id, const QByteArray& shown_id,
+    const QByteArray& moved_to, const QList<QByteArray>& others, const QList<QByteArray>& two_seen
 );
 //  Every list of GlobalMediaServices comes here (the first one when the program
 //  starts): it saves the kinds with two. From any thread.
 void remember_cards(const QList<QByteArray>& ids);
-//  That card now; an empty id when there is none.
-SetupCard moved_capture_card(const std::string& saved_id);
+//  card_now() for the cards of this computer. An empty id: open the saved one,
+//  there is nothing better. "doubt": open none. From any thread.
+struct MovedCard{
+    std::string id;
+    std::string name;
+    bool doubt = false;
+};
+MovedCard moved_capture_card(const std::string& saved_id, const std::string& shown_id = std::string());
+//  The user chose this card by hand: it is the right one where it is now.
+void capture_card_chosen(const std::string& id);
 
 //  While one of these lives, a program takes nothing of the setup page (no
 //  card, no sound, no board: setup_capture_card(), setup_card_audio_id() and
