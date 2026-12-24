@@ -116,6 +116,12 @@ void FishingWatcher::make_overlays(VideoOverlaySet& items) const{
     m_detector.make_overlays(items);
 }
 bool FishingWatcher::process_frame(const ImageViewRGB32& frame, WallClock timestamp){
+    //  The frames go on until the program has closed the wait, on a busy
+    //  computer more than one: the next frame has nothing to press, and must
+    //  not wipe out the bite that ended the wait.
+    if (m_action.load() != FishingReactions::Action::NONE){
+        return true;
+    }
     const FishingReactions::Action action = m_reactions.on_frame(m_detector.read(frame), timestamp);
     m_action = action;
     return action != FishingReactions::Action::NONE;

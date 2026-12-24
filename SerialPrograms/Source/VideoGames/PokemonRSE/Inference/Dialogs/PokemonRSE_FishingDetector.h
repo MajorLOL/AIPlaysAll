@@ -93,7 +93,7 @@ private:
 };
 
 
-//  Stops at each thing to press: see action().
+//  Stops at each thing to press: see take_action().
 class FishingWatcher : public VisualInferenceCallback{
 public:
     FishingWatcher(Color color);
@@ -101,7 +101,9 @@ public:
     virtual void make_overlays(VideoOverlaySet& items) const override;
     virtual bool process_frame(const ImageViewRGB32& frame, WallClock timestamp) override;
 
-    FishingReactions::Action action() const{ return m_action; }
+    //  What to press, once: the watcher goes on from here. To be asked when the
+    //  wait is over, whatever ended it.
+    FishingReactions::Action take_action(){ return m_action.exchange(FishingReactions::Action::NONE); }
     const FishingReactions& reactions() const{ return m_reactions; }
 
 private:

@@ -149,10 +149,11 @@ int ShinyHuntWild::fish(SingleSwitchProgramEnvironment& env, ProControllerContex
             if (ret >= 0 && ret <= 2){
                 return handle_encounter(env.console, context, true) ? 1 : 0;
             }
-            if (ret < 0){
+            const FishingReactions::Action action = fishing.take_action();
+            if (action == FishingReactions::Action::NONE){
                 break;
             }
-            if (fishing.action() == FishingReactions::Action::PULL){
+            if (action == FishingReactions::Action::PULL){
                 env.log("A bite: A.");
                 pbf_press_button(context, BUTTON_A, 100ms, 0ms);
                 closed = false;

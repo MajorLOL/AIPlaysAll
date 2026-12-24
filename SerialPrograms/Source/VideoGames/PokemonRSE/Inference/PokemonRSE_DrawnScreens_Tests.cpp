@@ -529,6 +529,35 @@ public:
 };
 
 
+//  On a busy computer more frames come before the program has closed the wait.
+class Test_FishingWatcher : public UnitTest{
+public:
+    Test_FishingWatcher()
+        : UnitTest("PokemonRSE::FishingWatcher - a frame after the bite")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const ImageRGB32 bite = dots(true, 5, true).screen(1280, 720);
+        const WallClock start = WallClock(std::chrono::seconds(1000000));
+        FishingWatcher watcher(COLOR_RED);
+        for (int frame = 0; frame < 3; frame++){
+            if (!watcher.process_frame(bite, start + std::chrono::milliseconds(17 * frame))){
+                return "The wait does not end at the bite.";
+            }
+        }
+        if (watcher.take_action() != FishingReactions::Action::PULL){
+            return "The bite was wiped out by the frame after it.";
+        }
+        if (watcher.process_frame(bite, start + std::chrono::milliseconds(150)) ||
+            watcher.take_action() != FishingReactions::Action::NONE ||
+            watcher.reactions().bites() != 1
+        ){
+            return "The same bite was pulled in twice.";
+        }
+        return true;
+    }
+};
+
+
 }
 
 
@@ -536,6 +565,7 @@ void add_tests_drawn_screens(UnitTestDatabase& database){
     database.add<Test_FishingText>();
     database.add<Test_BatteryDry>();
     database.add<Test_FishingOtherText>();
+    database.add<Test_FishingWatcher>();
     //  From a fast setup to a slow one (300 to 400 ms in all), and one that is
     //  too late for every rod.
     for (int rod = 0; rod < 3; rod++){

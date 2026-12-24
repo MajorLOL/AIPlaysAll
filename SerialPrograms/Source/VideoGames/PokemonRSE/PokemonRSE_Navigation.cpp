@@ -87,9 +87,9 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
 
 //  AIPlaysAll: Until the first row of the menu is chosen. A is only pressed
 //  while the message of a dry battery is on the screen: on CONTINUE it would
-//  load the game. "press_up": the cursor is on another row (it stops at the
-//  first one, and the message does not listen to UP).
-static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& context, bool press_up){
+//  load the game. "ups": the cursor can be this many rows down (it stops at
+//  the first one, and the message does not listen to UP).
+static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& context, int ups){
     BatteryDryDetector battery_dry(COLOR_BLUE);
     LoadMenuDetector load_menu(COLOR_RED);
     bool message_seen = false;
@@ -117,9 +117,15 @@ static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& con
         if (load_menu.detect(screen)){
             return true;
         }
-        if (press_up){
+        if (ups > 0){
+            ups--;
             pbf_press_dpad(context, DPAD_UP, 80ms, 170ms);
+            continue;
         }
+        //  Still the title screen: it starts white, which LoadMenuDetector
+        //  takes for the menu. START does nothing in the menu and in the
+        //  message. The wait is for the fade to the menu, which is white too.
+        pbf_press_button(context, BUTTON_PLUS, 100ms, 900ms);
     }
     return false;
 }
@@ -142,11 +148,13 @@ bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context){
         { load_menu, battery_dry }
     );
     context.wait_for_all_requests();
-    return ret >= 0 && wait_for_load_menu(console, context, false);
+    return ret >= 0 && wait_for_load_menu(console, context, 0);
 }
 
 bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context){
-    return wait_for_load_menu(console, context, true);
+    //  At most five rows (with MYSTERY GIFT and MYSTERY EVENTS), and one look
+    //  while the menu still fades in.
+    return wait_for_load_menu(console, context, 5);
 }
 
 
