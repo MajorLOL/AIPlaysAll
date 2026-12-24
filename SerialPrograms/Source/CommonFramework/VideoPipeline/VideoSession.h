@@ -252,6 +252,10 @@ private:
     EventRateTracker m_fps_tracker_rendered;
 
     std::shared_ptr<const VideoSourceDescriptor> m_descriptor;
+    //  AIPlaysAll: what was chosen (and is saved). "m_descriptor" is another one
+    //  while the capture card has another id than the saved one. Only the
+    //  internal_...() functions use it, one at a time (m_reset_lock).
+    std::shared_ptr<const VideoSourceDescriptor> m_chosen;
     std::unique_ptr<VideoSource> m_video_source;
 
     //  We need to queue up all reset commands and run them on the main thread.
