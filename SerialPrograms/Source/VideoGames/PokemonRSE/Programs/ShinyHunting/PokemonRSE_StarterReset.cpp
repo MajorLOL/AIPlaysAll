@@ -101,7 +101,8 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     * Required to fight, so have to do the SR method instead of run away
     * Soft reset programs are only for Ruby/Sapphire, as Emerald has the 0 seed issue.
     * 
-    * This also assumes no dry battery.
+    * A dry battery is bad for this: soft_reset() closes its message, but Ruby and Sapphire then
+    * have the same starting seed after every reset too.
     * 
     * WARNING: Timings in Emerald for the battle menu are slightly different. This won't work with Emerald at all.
     */
