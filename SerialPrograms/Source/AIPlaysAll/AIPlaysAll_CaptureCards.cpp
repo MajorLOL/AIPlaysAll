@@ -164,6 +164,8 @@ const std::vector<KnownCaptureCard>& known_capture_cards(){
         {"avermedia-gc553", "AVerMedia Live Gamer Ultra", {"live gamer ultra", "gc553"},        CaptureLink::USB3, false, BEST_1080_60, NOTE_4K30},
         {"avermedia-gc551", "AVerMedia Live Gamer Extreme", {"live gamer extreme", "gc550", "gc551"}, CaptureLink::USB3, false, BEST_1080_60, ""},
         {"avermedia-gc555", "AVerMedia Live Gamer Bolt", {"live gamer bolt", "gc555"},          CaptureLink::USB3, false, BEST_4K_60,   ""},
+        //  Before the GC311: "gc311" is in its name too, and that one is USB 2.
+        {"avermedia-gc311g2", "AVerMedia StreamLine MINI+", {"streamline mini+", "gc311g2"},    CaptureLink::USB3, false, BEST_1080_60, ""},
         {"avermedia-gc311", "AVerMedia Live Gamer Mini", {"live gamer mini", "gc311"},          CaptureLink::USB2, false, BEST_1080_60, NOTE_USB2},
         {"avermedia-gc513", "AVerMedia Live Gamer Portable 2", {"live gamer portable 2", "gc513", "gc510"}, CaptureLink::USB2, false, BEST_1080_60, NOTE_USB2},
         {"avermedia-internal", "AVerMedia Live Gamer 4K or HD (internal)", {"live gamer 4k", "live gamer hd", "gc573", "gc575", "gc570", "gc571"}, CaptureLink::INTERNAL, true, BEST_1080_60, NOTE_AVER_DRIVER},
@@ -677,6 +679,8 @@ int capture_card_tests(QStringList& report){
     check(slug("Live Gamer ULTRA-Video") == "avermedia-gc553", "the Live Gamer Ultra");
     check(slug("AVerMedia HD Capture GC573 1") == "avermedia-internal", "an internal AVerMedia");
     check(slug("Live Gamer MINI") == "avermedia-gc311", "the Live Gamer Mini");
+    check(slug("AVerMedia GC311 1") == "avermedia-gc311", "the Live Gamer Mini by its number");
+    check(slug("AVerMedia GC311G2 1") == "avermedia-gc311g2", "the StreamLine MINI+ (GC311G2, USB 3) is not the GC311 (USB 2)");
     check(slug("USB Capture HDMI 4K+") == "magewell", "a Magewell");
     check(slug("Razer Ripsaw HD") == "razer-ripsaw", "a Razer Ripsaw");
     check(slug("USB3 Video") == "dongle-usb3", "a USB 3 dongle");
