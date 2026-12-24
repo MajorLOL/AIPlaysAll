@@ -216,8 +216,10 @@ VideoSnapshot SnapshotManager::snapshot_latest_blocking(){
         if (!m_pending_conversions.empty() && m_pending_conversions.rbegin()->first >= seqnum){
 //            cout << "snapshot_latest_blocking(): Already Converting" << endl;
             while (true){
+                //  AIPlaysAll: there is nothing in the archive until the first
+                //  conversion ends.
                 std::map<uint64_t, VideoSnapshot>::reverse_iterator iter = m_converted_snapshot_archive.rbegin();
-                if (iter->first >= seqnum){
+                if (iter != m_converted_snapshot_archive.rend() && iter->first >= seqnum){
                     return iter->second;
                 }
                 m_cv.wait(lg);

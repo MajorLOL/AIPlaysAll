@@ -2050,16 +2050,22 @@ QString check_touch_time(){
     PreciseWait timer;
     int sent = 0;
     QByteArray last_move;
-    int stall_at = -1;
+    //  Something else holds the program up for 150 ms, this long after the
+    //  finger went down. (Not at the n-th message: a computer whose waits are
+    //  long leaves out more of them, and is at that one near the end.)
+    std::optional<std::chrono::milliseconds> stall_after;
     //  How long the finger is on the screen, in ms.
     const auto play = [&](const Plan& plan){
         Clock::time_point down;
         Clock::time_point up;
         sent = 0;
+        bool stalled = false;
         play_plan(plan, timer, [&](const QByteArray& message){
-            if (sent++ == stall_at){
+            if (stall_after && !stalled && sent > 0 && Clock::now() - down >= *stall_after){
+                stalled = true;
                 std::this_thread::sleep_for(std::chrono::milliseconds(150));
             }
+            sent++;
             switch ((int)message[1]){
             case DOWN: down = Clock::now(); break;
             case MOVE: last_move = message; break;
@@ -2069,7 +2075,9 @@ QString check_touch_time(){
         });
         return std::chrono::duration<double, std::milli>(up - down).count();
     };
-    //  (The best of some tries: this computer can be busy.)
+    //  The best of some tries, and with some room: this computer can be busy, and
+    //  a wait on GitHub's Macs ends up to 35 ms late.
+    constexpr double ROOM = 60;
     const auto shortest = [&](const Plan& plan, double meant){
         double took = play(plan);
         for (int k = 0; k < 9 && took > meant + 20; k++){
@@ -2078,13 +2086,12 @@ QString check_touch_time(){
         return took;
     };
     const double press = shortest(swipe_plan(340, 900, 340, 900, 200), 200);
-    if (press < 180 || press > 220){
+    if (press < 180 || press > 200 + ROOM){
         return QString("a press of 200 ms lasted %1 ms").arg(press, 0, 'f', 1);
     }
-    //  Something else holds the program up for 150 ms, halfway a swipe.
-    stall_at = 20;
+    stall_after = std::chrono::milliseconds(100);
     const double swipe = shortest(swipe_plan(884, 1800, 884, 900, 400), 400);
-    if (swipe < 380 || swipe > 420 || sent > 45){
+    if (swipe < 380 || swipe > 400 + ROOM || sent > 45){
         return QString("a swipe of 400 ms with a pause in it lasted %1 ms (%2 events)").arg(swipe, 0, 'f', 1).arg(sent);
     }
     if (last_move != touch_message(MOVE, 884, 900, true)){
