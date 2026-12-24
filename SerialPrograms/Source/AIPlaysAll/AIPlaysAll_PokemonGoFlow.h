@@ -119,20 +119,32 @@ struct Info{
 //  list or the party screen were looked at, no fight was started) 'Exit the Trainer Battle?' is answered with YES, else with NO.
 bool to_map(Host& host, bool leaving_setup = false);
 
+//  A weak Pokémon that was taken out of the party of a cup: it goes back when the game does not take the party without it.
+struct TakenOut{
+    QString name;                       //  ("" when it was not read)
+    int cp = 0;
+    int slot = 0;                       //  which of the three it was
+    bool again = false;                 //  another one was tried after the first that the game did not take
+};
+
 //  What was tried on the party in a run of battles, so that nothing is done twice (Party::swap_out()).
 struct Swaps{
-    std::set<int> cps;                  //  the CP of the Pokémon that were taken out of the party or put in it
+    std::vector<std::pair<QString, int>> tried;     //  the Pokémon that were taken out of the party or put in it: name ("" when it was not read) and CP
     std::set<int> weak;                 //  the CP of the weak ones that a better one was looked for
+    std::optional<TakenOut> back;       //  the last weak one that was taken out, until the game takes the party without it
+    bool no_weak = false;               //  a weak one had to go back: no weak one is changed any more
+    int refused = 0;                    //  the list stayed open after DONE
     QStringList searched;               //  "Doublade&cp1497": searched for by name
     int missing = 0;                    //  ... and not in the list
     std::optional<Spot> field;          //  where the search field of the list is
+    int typed = 0;                      //  the letters of the last search
     QString league;                     //  the league that was chosen on the list (its name on the party screen is not always read)
 };
 
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
 //  stay: wait on the party screen; restart: when the way back to the map fails, restart the game; leagues_only: stop at the league
 //  list, read the leagues on it and go back.
-//  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon or one is far too weak for it
+//  `may_change`: may the party on this screen be changed, when the league does not take one of its Pokémon or one is far too weak for a cup
 //  (Party::swap_out())?  Without it the party stays as it is.  `swaps`: what was tried before in this run of battles (none: nothing was).
 Info open_menu(
     Host& host, bool restart = false, bool stay = false, bool leagues_only = false, const std::function<bool(const Info&)>& may_change = {},
