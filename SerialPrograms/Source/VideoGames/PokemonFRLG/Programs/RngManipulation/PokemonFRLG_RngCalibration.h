@@ -23,7 +23,8 @@ static const double FRLG_FRAMERATE = 59.999977; // FPS
 static const double FRLG_FRAME_DURATION = 1000.0 / FRLG_FRAMERATE;
 
 // AIPlaysAll: the RNG advances of one frame while the Teachy TV shows its static.
-// Counted in the game's code (pret/pokefirered), not measured on a console:
+// Counted in the game's code (pret/pokefirered), not measured on a console with this program. Someone
+// else's measurement on a Switch gave the same (niart120/Project_NyX, calibration_log.md of frlg_wild_rng):
 //  312: the static, 12 x 26 tiles with a random number each (teachy_tv.c, TeachyTvBg2AnimController())
 //    1: every vertical blank (main.c, VBlankIntr())
 //    1: the wireless adapter (link_rfu_2.c, RfuMain1()). The main menu looks for an adapter when a
