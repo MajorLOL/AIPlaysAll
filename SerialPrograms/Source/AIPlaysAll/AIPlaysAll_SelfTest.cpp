@@ -84,6 +84,7 @@
 #include "CommonFramework/Logging/LoggerWindow.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "CommonFramework/VideoPipeline/Sources/VideoSource_Null.h"
 #include "CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayOption.h"
@@ -147,6 +148,7 @@
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SelfTest.h"
+#include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_DiskCleanup.h"
@@ -3077,6 +3079,32 @@ int check_history_frames(Logger& logger){
 
     //  A frame without anything in it is left out, not an error.
     check(compress_video_frame(converter, QVideoFrame()).empty(), "an empty frame gives nothing");
+
+    //  The video of an error report, written as the program writes it, is one
+    //  that the test log takes (is_finished_mp4()). Not every computer can
+    //  write one: a Windows Server has no Media Foundation.
+    {
+        const QTemporaryDir folder;
+        const QString path = folder.filePath("Video.mp4");
+        StreamHistoryTracker tracker(logger, std::chrono::seconds(30), 0, 0, true);
+        const WallClock start = current_time();
+        for (int c = 0; c < 4; c++){
+            tracker.on_frame(std::make_shared<QtVideoFrame>(start + std::chrono::seconds(c), frame));
+        }
+        //  A thread of the tracker makes the JPEGs first.
+        bool saved = false;
+        for (int tries = 0; tries < 20 && !saved; tries++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            saved = tracker.save(path.toStdString());
+        }
+        QFile video(path);
+        const QByteArray data = saved && video.open(QIODevice::ReadOnly) ? video.readAll() : QByteArray();
+        if (data.isEmpty()){
+            logger.log("History frames test: no video can be written on this computer, so none was looked at.", COLOR_ORANGE);
+        }else{
+            check(is_finished_mp4(data), "the video of an error report is seen as finished once it is saved");
+        }
+    }
 
     logger.log(
         "History frames test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -9616,6 +9644,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_updates(logger);
         failed += check_updater(out, logger);
         failed += check_disk_cleanup(out, logger);
+        failed += check_test_log(out, logger);
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
         failed += check_known_video_colors(logger);
