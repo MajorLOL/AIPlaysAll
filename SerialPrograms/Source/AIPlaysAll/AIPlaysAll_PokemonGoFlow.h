@@ -113,7 +113,8 @@ struct Info{
 
 //  Leave the battle screens: look at what is on the screen and go back, never blindly.  With leaving_setup (only the league
 //  list or the party screen were looked at, no fight was started) 'Exit the Trainer Battle?' is answered with YES, else with NO.
-bool to_map(Host& host, bool leaving_setup = false);
+//  `fight`: stop at a fight that is still going on (then it is set, and nothing is pressed in it).
+bool to_map(Host& host, bool leaving_setup = false, bool* fight = nullptr);
 
 //  Walks from the map (or from the Battle screen after a fight) to the party screen of the league; never presses USE THIS PARTY.
 //  stay: wait on the party screen; restart: when the way back to the map fails, restart the game; leagues_only: stop at the league

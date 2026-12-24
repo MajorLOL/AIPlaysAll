@@ -450,7 +450,7 @@ QJsonObject run_object(const Run& run){
 //  without one) and what is on the screen then.
 class LetGo : public Pretend::Game{
 public:
-    enum Screen{ PARTY, FIGHT, MAP };
+    enum Screen{ PARTY, FIGHT, ATTACK, MAP };    //  ATTACK: the fight during a charged attack, without its name boxes (BACK does nothing there)
     struct Part{
         QString result;
         Screen after;
@@ -488,7 +488,7 @@ public:
     void drag(int, int, int, int) override{}
     void go_back() override{
         backs += m_screen == FIGHT ? 1 : 0;
-        show(MAP);
+        show(m_screen == ATTACK ? FIGHT : MAP);
     }
     bool stop() override{ return stopped && fights > 0; }
     Loop::Result fight(const std::vector<Battle::Mon>&, const std::vector<Point>&) override{
@@ -531,11 +531,13 @@ int check_let_go(const QString& fixtures, QStringList& report){
         int fought;
         int backs;
     };
-    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, MAP = LetGo::MAP;
+    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, ATTACK = LetGo::ATTACK, MAP = LetGo::MAP;
     const std::vector<Case> cases = {
         {"let go of three times", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", MAP}}, 1, false, 4, 1, 0},
         {"on the screen when the battles begin", FIGHT, {{"", FIGHT}, {"loss", MAP}}, 1, false, 2, 1, 0},
         {"still on after the second one without a result", PARTY, {{"", PARTY}, {"", FIGHT}, {"loss", MAP}}, 5, false, 3, 1, 0},
+        {"let go of during an attack", PARTY, {{"", ATTACK}, {"win", MAP}}, 1, false, 2, 1, 0},
+        {"let go of during an attack, with more battles to come", PARTY, {{"", ATTACK}, {"", ATTACK}, {"loss", MAP}}, 2, false, 3, 1, 0},
         {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
         {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
     };

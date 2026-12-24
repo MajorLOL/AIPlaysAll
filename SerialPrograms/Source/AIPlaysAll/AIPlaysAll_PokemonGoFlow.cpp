@@ -336,7 +336,7 @@ bool hatch_egg(Host& host){
     return false;
 }
 
-bool to_map(Host& host, bool leaving_setup){
+bool to_map(Host& host, bool leaving_setup, bool* fight){
     int yes_taps = 0;
     int others = 0;                                     //  looks at a screen that is not known
     int parties = 0;                                    //  looks at the party screen
@@ -351,6 +351,10 @@ bool to_map(Host& host, bool leaving_setup){
         }
         if (host.on_map(shot)){
             return true;
+        }
+        if (fight != nullptr && Loop::fight_on_picture(host, shot)){
+            *fight = true;
+            return false;
         }
         const Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
         const QString kind = battle_kind(host, shot, lines);
@@ -999,20 +1003,29 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
         if (!interrupted && !(res.leave.has_value() && *res.leave)){
             host.beat();
             cv::Mat shot = host.screenshot();
-            //  Not out of a fight that is still going on: BACK can give it up, and what comes after the battles would tap in it (on
-            //  24 December 2026 the friend list for the gifts was looked for in the second fight).  It is fought to its end first.
-            while (again < FIGHT_AGAIN && Loop::fight_on_picture(host, shot)){
-                if (host.stop()){
-                    host.log("battle: stopped in the middle of a fight - the fight is left as it is");
+            //  Not out of a fight that is still going on: YES to 'Exit the Trainer Battle?' or a restart would give it up, and what comes
+            //  after the battles would tap in it (on 24 December 2026 the friend list for the gifts was looked for in the second fight).
+            //  It is fought to its end first, also when it only shows itself on the way to the map (an attack takes its name boxes away).
+            bool fight = Loop::fight_on_picture(host, shot);
+            for (;;){
+                if (fight && again < FIGHT_AGAIN){
+                    if (host.stop()){
+                        host.log("battle: stopped in the middle of a fight - the fight is left as it is");
+                        return;
+                    }
+                    (void)fight_on();
+                    shot = host.screenshot();
+                    fight = Loop::fight_on_picture(host, shot);
+                    continue;
+                }
+                fight = false;
+                if (host.on_map(shot) || to_map(host, true, again < FIGHT_AGAIN ? &fight : nullptr)){
                     return;
                 }
-                (void)fight_on();
-                shot = host.screenshot();
-            }
-            if (!host.on_map(shot)){
-                if (!to_map(host, true)){
+                if (!fight){
                     host.log("battle: could not get back to the map - restarting the game");
                     host.restart_game();
+                    return;
                 }
             }
         }
