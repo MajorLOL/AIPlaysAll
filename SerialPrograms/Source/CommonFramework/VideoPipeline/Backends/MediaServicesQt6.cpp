@@ -11,6 +11,7 @@
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "MediaServicesQt6.h"
 
 namespace PokemonAutomation{
@@ -101,6 +102,10 @@ void GlobalMediaServices::refresh_cameras(){
         // NOTE: This happens OUTSIDE the camera lock, so readers can still
         // access the old camera list while we query for the new one.
         QList<QCameraDevice> cameras = QMediaDevices::videoInputs();
+        QList<QByteArray> ids;
+        for (const QCameraDevice& camera : cameras){
+            ids << camera.id();
+        }
 
         // LOCK ACQUISITION: Briefly acquire camera lock to update the cache
         // `m_cameras`. This is the ONLY place we write to `m_cameras`.
@@ -109,6 +114,9 @@ void GlobalMediaServices::refresh_cameras(){
             m_cameras = std::move(cameras);
         }
         // Camera lock released - readers can now see updated list
+
+        // AIPlaysAll: two cards of one kind are never taken for one that moved.
+        AIPlaysAll::remember_cards(ids);
 
         WallClock end = current_time();
         double seconds = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count() / 1000.;

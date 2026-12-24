@@ -38,6 +38,23 @@ std::set<VideoSession*>& session_list(){
 
 }
 
+//  AIPlaysAll: the camera of "descriptor" is not there, but the same card is, with
+//  another id (another USB port, a driver update): that card. Otherwise null.
+static std::shared_ptr<const VideoSourceDescriptor> moved_card(
+    Logger& logger, const VideoSourceDescriptor& descriptor
+){
+    if (descriptor.type != VideoSourceType::Camera){
+        return nullptr;
+    }
+    const std::string& saved = static_cast<const VideoSourceDescriptor_Camera&>(descriptor).info().device_name();
+    const AIPlaysAll::SetupCard card = AIPlaysAll::moved_capture_card(saved);
+    if (card.id.empty()){
+        return nullptr;
+    }
+    logger.log("Video input: the saved capture card has another id now (another USB port?), so it takes: " + card.name, COLOR_BLUE);
+    return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
+}
+
 //  AIPlaysAll: a program whose video input was never chosen (none, and no
 //  camera in its saved settings, as on a new computer) takes the capture card
 //  of the setup page. Before, it started with no video input at all: no
@@ -45,7 +62,11 @@ std::set<VideoSession*>& session_list(){
 static std::shared_ptr<const VideoSourceDescriptor> source_or_setup_card(Logger& logger, const VideoSourceOption& option){
     std::shared_ptr<const VideoSourceDescriptor> descriptor = option.descriptor();
     if (descriptor && descriptor->type != VideoSourceType::None){
-        return descriptor;
+        std::shared_ptr<const VideoSourceDescriptor> moved;
+        if (option.m_find_moved_card){
+            moved = moved_card(logger, *descriptor);
+        }
+        return moved ? moved : descriptor;
     }
     if (option.m_none_chosen){
         //  "None" was picked by hand: keep that.
@@ -320,6 +341,16 @@ void VideoSession::internal_reset(){
         source.reset();
     }
 
+    //  AIPlaysAll: the card came back with another id while the program was open.
+    //  Not into m_option: the window's thread may be saving that right now. The
+    //  next time the program opens, it finds the card again and saves it then.
+    if (m_option.m_find_moved_card){
+        if (std::shared_ptr<const VideoSourceDescriptor> moved = moved_card(m_logger, *m_descriptor)){
+            WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
+            m_descriptor = std::move(moved);
+        }
+    }
+
     source = m_descriptor->make_VideoSource(m_logger, resolution, format, fps);
     if (source){
         resolution = source->current_resolution();
@@ -356,6 +387,15 @@ void VideoSession::internal_set_source(
         m_option.m_format == format &&
         m_option.m_fps == fps
     ){
+        //  AIPlaysAll: a program opens with the setup page's card and loads its
+        //  settings after that. When those name the old id of this same card
+        //  (moved_card()), save the new one. (Not when they name no card: such a
+        //  program keeps following the setup page.)
+        WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
+        const std::shared_ptr<const VideoSourceDescriptor> saved = m_option.descriptor();
+        if (saved->type == VideoSourceType::Camera && !(*saved == *device)){
+            m_option.set_descriptor(device);
+        }
         return;
     }
 

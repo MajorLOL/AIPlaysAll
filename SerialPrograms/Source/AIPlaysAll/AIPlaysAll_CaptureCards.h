@@ -167,6 +167,35 @@ struct SetupCard{
 };
 SetupCard setup_capture_card();
 
+//  A camera that a program saved and that is not there any more: Windows
+//  gives the same card another id in another USB port (or after a driver
+//  update), and the program then had no picture (24 December 2026).
+//  camera_kind(): the maker and the product in an id of Windows
+//  ("...usb#vid_0fd9&pid_008a&mi_00"); empty when the id does not say them.
+//  kinds_with_two(): the kinds of which "ids" has two cards or more. Cheap
+//  cards of many brands are of one kind.
+//  moved_card_index(): of "ids" the card that must be the saved one: the only
+//  one of its kind. -1: none, the saved one is there, or it could be another
+//  card: there are two, there ever were ("two_seen", kinds), or another
+//  installation chose one with another id ("others").
+//  other_cards(): "others" without the ids that "saved_id" itself had before
+//  or after a move ("moves": all ids that ever took part in one). One card for
+//  two installations goes back to its old port: that is not another card.
+QByteArray camera_kind(const QByteArray& camera_id);
+QList<QByteArray> kinds_with_two(const QList<QByteArray>& ids);
+int moved_card_index(
+    const QList<QByteArray>& ids, const QByteArray& saved_id,
+    const QList<QByteArray>& others, const QList<QByteArray>& two_seen
+);
+QList<QByteArray> other_cards(
+    const QList<QByteArray>& others, const QByteArray& saved_id, const QList<QByteArray>& moves
+);
+//  Every list of GlobalMediaServices comes here (the first one when the program
+//  starts): it saves the kinds with two. From any thread.
+void remember_cards(const QList<QByteArray>& ids);
+//  That card now; an empty id when there is none.
+SetupCard moved_capture_card(const std::string& saved_id);
+
 //  While one of these lives, a program takes nothing of the setup page (no
 //  card, no sound, no board: setup_capture_card(), setup_card_audio_id() and
 //  setup_board_port() answer empty). For the programs that the page with the
