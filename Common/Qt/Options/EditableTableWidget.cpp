@@ -229,7 +229,10 @@ void EditableTableWidget::update_value(){
                 QVBoxLayout* layout = new QVBoxLayout(cell_widget);
                 layout->setContentsMargins(0, 0, 0, 0);
 //                cell_widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-                widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+                //  AIPlaysAll: a hidden cell keeps its width, so that the column fits it when it is shown.
+                QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+                policy.setRetainSizeWhenHidden(true);
+                widget->setSizePolicy(policy);
                 layout->addWidget(widget);
 //                cell_widgets.emplace_back(widget);
                 m_table->setCellWidget((int)index_new, c, cell_widget);
