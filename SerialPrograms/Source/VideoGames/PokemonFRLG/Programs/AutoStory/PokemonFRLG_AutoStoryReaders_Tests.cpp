@@ -547,6 +547,7 @@ public:
         const uint32_t BLUE = 0xff2184ff;
         const uint32_t PINK = 0xffff18ad;
         const uint32_t SHADOW = 0xffd5d5cd;
+        const uint32_t GRAY = 0xff626262;       //  "CONTINUE", "NEW GAME"
         std::string failures;
         auto check = [&](const std::string& what, const ImageRGB32& frame, int expected){
             const int count = read_load_menu_dex_count(frame);
@@ -560,8 +561,9 @@ public:
             check("pink 150" + at, screen(height, "150", PINK, SHADOW), 150);
             check("blue 5" + at, screen(height, "5", BLUE, SHADOW), 5);
             check("pink 5" + at, screen(height, "5", PINK, SHADOW), 5);
-            //  Only shadow: no text.
+            //  Only shadow, or the gray of the menu's other text: not the number.
             check("no text" + at, screen(height, "150", SHADOW, SHADOW), -1);
+            check("gray text" + at, screen(height, "150", GRAY, SHADOW), -1);
         }
         if (failures.empty()){
             return true;
