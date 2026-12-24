@@ -50,6 +50,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 #include "PokemonFRLG_AutoStoryQuestion.h"
+#include "PokemonFRLG_AutoStoryTools.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
 namespace PokemonAutomation{
@@ -531,12 +532,89 @@ private:
 };
 
 
+
+//  The "POKeDEX" number of the load menu, painted at the places of the game's
+//  main_menu.c in the two colors of the text: blue for a boy's save, pink
+//  for a girl's. (The test repository has no picture of the load menu.)
+class Test_LoadMenuDexCount : public UnitTest{
+public:
+    Test_LoadMenuDexCount()
+        : UnitTest("PokemonFRLG::AutoStory the POKeDEX number of the load menu")
+    {
+        m_memory = 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint32_t BLUE = 0xff2184ff;
+        const uint32_t PINK = 0xffff18ad;
+        const uint32_t SHADOW = 0xffd5d5cd;
+        std::string failures;
+        auto check = [&](const std::string& what, const ImageRGB32& frame, int expected){
+            const int count = read_load_menu_dex_count(frame);
+            if (count != expected){
+                failures += what + ": expected " + std::to_string(expected) + ", received " + std::to_string(count) + "; ";
+            }
+        };
+        for (size_t height : {(size_t)720, (size_t)1080}){
+            const std::string at = " at " + std::to_string(height) + "p";
+            check("blue 150" + at, screen(height, "150", BLUE, SHADOW), 150);
+            check("pink 150" + at, screen(height, "150", PINK, SHADOW), 150);
+            check("blue 5" + at, screen(height, "5", BLUE, SHADOW), 5);
+            check("pink 5" + at, screen(height, "5", PINK, SHADOW), 5);
+            //  Only shadow: no text.
+            check("no text" + at, screen(height, "150", SHADOW, SHADOW), -1);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    //  The digits 0, 1 and 5 of the game's normal font: nine rows of 5 pixels.
+    static const char* glyph(char digit){
+        switch (digit){
+        case '0': return ".###." "#...#" "#...#" "#...#" "#...#" "#...#" "#...#" "#...#" ".###.";
+        case '1': return "..#.." ".##.." "..#.." "..#.." "..#.." "..#.." "..#.." "..#.." ".###.";
+        default:  return "#####" "#...." "#...." "#...." "####." "....#" "....#" "#...#" ".###.";
+        }
+    }
+    static ImageRGB32 screen(size_t height, const std::string& number, uint32_t ink, uint32_t shadow){
+        ImageRGB32 frame(height * 16 / 9, height);
+        paint(frame, 0, 0, 240, 160, 0xffa4c5f6);
+        paint(frame, 24, 8, 216, 88, WHITE);
+        //  Of the label, seven letters: one upright line and its shadow each.
+        for (int letter = 0; letter < 7; letter++){
+            const double x = 26 + 6 * letter;
+            paint(frame, x + 1, 60, x + 2, 69, shadow);
+            paint(frame, x, 60, x + 1, 69, ink);
+        }
+        for (size_t c = 0; c < number.size(); c++){
+            const char* bits = glyph(number[c]);
+            const double left = 86 + 6 * (double)c;
+            for (int layer = 0; layer < 2; layer++){
+                for (int row = 0; row < 9; row++){
+                    for (int column = 0; column < 5; column++){
+                        if (bits[row * 5 + column] != '#'){
+                            continue;
+                        }
+                        const double x = left + column + (layer == 0 ? 1 : 0);
+                        paint(frame, x, 60 + row, x + 1, 61 + row, layer == 0 ? shadow : ink);
+                    }
+                }
+            }
+        }
+        return frame;
+    }
+};
+
+
 }
 
 
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_FixedDamageWeakening>();
     database.add<Test_NurseQuestion>();
+    database.add<Test_LoadMenuDexCount>();
     for (const Picture& picture : ENCOUNTERS){
         database.add<Test_CaughtMark>(picture.path, picture.mark);
         database.add<Test_FoeHp>(picture.path);
