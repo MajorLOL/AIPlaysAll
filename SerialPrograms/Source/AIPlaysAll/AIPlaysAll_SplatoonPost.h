@@ -7,7 +7,7 @@
  *  Splatoon 3 (its own tile, ClaudePlays::GameOnlyList). The idea is that of Switch-Fightstick and the printers after
  *  it (no code of theirs): the post is 320 by 120 pixels, the d-pad moves
  *  the cursor one pixel a press, and A paints the pixel under it with the
- *  pen that is picked.
+ *  pen that is picked, for as long as it is held.
  *
  *    - The picture (PNG, JPG, BMP) is fitted inside 320 by 120, centered,
  *      and made black and white: a pixel darker than the threshold is ink.
@@ -17,11 +17,15 @@
  *    - Then row after row, only the rows with ink and only from their first
  *      to their last inked pixel, each row in the direction that is nearest
  *      from where the cursor is (plan_post()).
+ *    - Over a run of neighboring ink pixels, A goes down on the first, stays
+ *      down while the d-pad steps to the last, and is up again before the
+ *      cursor leaves it: a run of n pixels takes n presses instead of 2n - 1.
  *
  *  For the reaction time: every press goes to the board ahead of time, and
  *  the board holds it for its time itself, so the computer adds no wait
  *  between two presses; the time of a press and of the pause after it are
- *  options.
+ *  options. The board gets a held A in pieces, one for each change of the
+ *  d-pad, so a long run is never one long command.
  *
  *  Experimental: not tried on a Switch yet.
  *
@@ -36,12 +40,14 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "Common/Cpp/Time.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Panels/PanelTools.h"
+#include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 
 namespace PokemonAutomation{
@@ -74,23 +80,25 @@ struct PostPicture{
 //  ink.
 PostPicture post_from_image(const ImageViewRGB32& image, int threshold, bool invert);
 
-//  What is pressed, one at a time.
-enum class PostPress : uint8_t{
-    LEFT,
-    RIGHT,
-    UP,
-    DOWN,
-    PAINT,
+//  One press, of the d-pad or of A.
+struct PostPress{
+    NintendoSwitch::DpadPosition dpad;      //  DPAD_NONE: it is A.
+    Milliseconds hold;      //  How long it is held.
+    Milliseconds next;      //  From here to the next press: less than "hold" when that one comes with this one held.
+    bool inks;              //  A pixel gets ink: A goes down on it, or the d-pad steps onto it with A held.
 };
 
 //  The presses that draw "picture", from the top left corner (0, 0). Only
 //  the rows with ink, and in each only from its first to its last inked
 //  pixel, starting at the end nearest the cursor.
-std::vector<PostPress> plan_post(const PostPicture& picture);
+//  Each press of the d-pad is held for "press" and followed by "pause"; A is
+//  held for "press" on every pixel at least, and never changes within a
+//  "pause" of the d-pad. All of it takes (press + pause) for each press.
+std::vector<PostPress> plan_post(const PostPicture& picture, Milliseconds press, Milliseconds pause);
 
 //  The presses that bring the cursor to the top left corner from anywhere:
 //  more LEFT and UP than the post is wide and high.
-std::vector<PostPress> corner_presses();
+std::vector<PostPress> corner_presses(Milliseconds press, Milliseconds pause);
 
 void add_tests_SplatoonPost(UnitTestDatabase& database);
 
