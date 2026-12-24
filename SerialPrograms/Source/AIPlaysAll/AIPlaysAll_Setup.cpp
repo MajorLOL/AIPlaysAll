@@ -3571,8 +3571,6 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     return PICO_SPEC;
 }
 
-const char* const URL_DRIVER_CP210X = "https://www.silabs.com/documents/public/software/CP210x_Windows_Drivers.zip";
-const char* const URL_DRIVER_CH340 = "https://www.arduined.eu/ch340-windows-10-driver-download/";
 const char* const URL_ESPTOOL = "https://docs.espressif.com/projects/esptool/en/latest/esp32/installation.html";
 
 //  What the firmware part of a page is doing.
@@ -3594,7 +3592,7 @@ public:
         , m_console(canvas.console_code())
         , m_spec(spec_for(board, m_console))
         , m_kind(firmware_kind(board))
-        , m_probe(canvas.app_folder(), canvas.scan_override())
+        , m_probe(canvas.app_folder(), canvas.scan_override(), board.startsWith("esp32"))
         , m_versions("version")
         , m_ports("port")
     {
@@ -3755,9 +3753,11 @@ public:
         }else if (id == "devmgr"){
             canvas.open_device_manager();
         }else if (id == "driver_cp210x"){
-            canvas.open_url(URL_DRIVER_CP210X);
+            canvas.open_url(driver_url("CP210x"));
         }else if (id == "driver_ch340"){
-            canvas.open_url(URL_DRIVER_CH340);
+            canvas.open_url(driver_url("CH340"));
+        }else if (id == "driver_ch343"){
+            canvas.open_url(driver_url("CH343"));
         }else if (id == "get_tool"){
             canvas.open_url(URL_ESPTOOL);
         }else if (id == "rescan"){
@@ -4417,9 +4417,11 @@ private:
     double card_height(Action action) const{
         switch (action){
         case Action::DEVICE:
-            //  (Room for two rows of buttons; more when the words are long.)
+            //  (Room for two rows of buttons; more when the words are long, or
+            //  when two boards have no driver.)
             return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66 +
-                (double)std::max(0, device_button_rows(m_canvas) - 2) * 76;
+                (double)std::max(0, device_button_rows(m_canvas, m_hw.no_driver) - 2) * 76 +
+                (m_hw.no_driver.size() > 1 ? 66 : 0);
         case Action::BOOTSEL:
             return 380;
         case Action::FIRMWARE:
@@ -4469,12 +4471,16 @@ private:
         card_title(painter, card, T("Serial ports on this computer"), a);
         double y = card.top() + 96;
         const size_t count = m_hw.ports.size();
-        if (count == 0){
+        const bool no_driver = !m_hw.no_driver.empty();
+        if (no_driver){
+            draw_status(painter, x, y + 17, 2, T("A board is plugged in, but Windows has no driver for it."), a);
+        }else if (count == 0){
             draw_status(painter, x, y + 17, 0, T("Looking for your board... Nothing found yet."), a);
-            y += 70;
         }else{
             draw_status(painter, x, y + 17, 1, count == 1 ? T("Found 1 serial port.") : T("Found %1 serial ports.").arg((int)count), a);
-            y += 70;
+        }
+        y += 70;
+        if (count > 0){
             const size_t shown = std::min<size_t>(4, count);
             for (size_t c = 0; c < shown; c++){
                 const PortInfo& port = m_hw.ports[c];
@@ -4509,9 +4515,16 @@ private:
                 y += 66;
             }
         }
-        const QString hint = count == 0
+        QString hint = count == 0
             ? T("No port yet? Try another USB port or another cable (some cables only charge), and install the driver of your board.")
             : T("No port in the list? Install the driver of your board: CP210x or CH340. If you do not know which, install both.");
+        if (no_driver){
+            QStringList boards;
+            for (const MissingDriver& board : m_hw.no_driver){
+                boards << T("Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.").arg(board.chip, board.driver);
+            }
+            hint = boards.join(" ");
+        }
         const QFont hint_font = ui_font(23, 500);
         const QStringList lines = wrap_text(hint_font, hint, card.width() - 72);
         for (int c = 0; c < lines.size(); c++){
@@ -4521,7 +4534,7 @@ private:
         //  The buttons in rows: one that does not fit goes to the next row
         //  (the words are longer in other languages).
         double bx = x;
-        for (const auto& button : device_buttons(canvas)){
+        for (const auto& button : device_buttons(canvas, m_hw.no_driver)){
             const double w = button_width(T(button.second), ButtonKind::SECONDARY);
             if (bx > x && bx + w > card.right() - 34){
                 bx = x;
@@ -4530,22 +4543,34 @@ private:
             bx += draw_button(canvas, painter, button.first, T(button.second), bx, y, ButtonKind::SECONDARY, a) + 16;
         }
     }
-    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas){
+    //  A board that has no driver: the button of that driver only. Else the
+    //  drivers of the two chips that most boards have.
+    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas, const std::vector<MissingDriver>& no_driver){
         std::vector<std::pair<QString, const char*>> buttons;
         if (canvas.test_mode() || windows_host()){
             buttons.emplace_back("devmgr", "Open Device Manager");
         }
-        buttons.emplace_back("driver_cp210x", "CP210x driver");
-        buttons.emplace_back("driver_ch340", "CH340 driver");
+        auto wanted = [&](const char* driver){
+            return std::any_of(no_driver.begin(), no_driver.end(), [&](const MissingDriver& board){ return board.driver == driver; });
+        };
+        if (no_driver.empty() || wanted("CP210x")){
+            buttons.emplace_back("driver_cp210x", "CP210x driver");
+        }
+        if (no_driver.empty() || wanted("CH340")){
+            buttons.emplace_back("driver_ch340", "CH340 driver");
+        }
+        if (wanted("CH343")){
+            buttons.emplace_back("driver_ch343", "CH343 driver");
+        }
         return buttons;
     }
     //  How many rows those buttons take in the card (780 wide, 34 inside on
     //  each side).
-    static int device_button_rows(const Canvas& canvas){
+    static int device_button_rows(const Canvas& canvas, const std::vector<MissingDriver>& no_driver){
         const double room = 780 - 2 * 34;
         int rows = 1;
         double used = 0;
-        for (const auto& button : device_buttons(canvas)){
+        for (const auto& button : device_buttons(canvas, no_driver)){
             const double w = button_width(T(button.second), ButtonKind::SECONDARY);
             if (used > 0 && used + w > room){
                 rows++;
@@ -5928,7 +5953,7 @@ public:
             return m_notice;
         }
         if (m_bars){
-            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch.");
+            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch. On a Switch 2, a dock of another brand may first need an update from its maker.");
         }
         return QString();
     }
@@ -19525,6 +19550,56 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(canvas.last_url().contains("ch340"), "the CH340 driver link");
     canvas.click("devmgr");
     checker.check(canvas.device_manager_opened(), "the Device Manager button");
+    {
+        //  Which devices are a board without its driver, from lists as Windows
+        //  gives them.
+        auto drivers = [](const std::vector<UsbDevice>& devices){
+            QStringList list;
+            for (const MissingDriver& board : missing_drivers(devices)){
+                list << board.chip + ":" + board.driver;
+            }
+            return list.join(" ");
+        };
+        checker.check(drivers({}).isEmpty(), "no devices: no board without a driver");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\0001", 28, ""}}) == "CP210x:CP210x", "a CP210x without a driver (code 28)");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\0001", 0, "silabser"}}).isEmpty(), "a CP210x that works");
+        checker.check(drivers({{"usb\\vid_1a86&pid_7523\\5&2c&0&3", 0, ""}}) == "CH340:CH340", "a CH340 without a problem code, but with no driver");
+        checker.check(drivers({{"USB\\VID_1A86&PID_55D4\\5B", 28, ""}}) == "CH9102:CH343" && drivers({{"USB\\VID_1A86&PID_55D3\\5B", 28, ""}}) == "CH343:CH343",
+            "the CH9102 and the CH343 have another driver than the CH340");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\1", 1, ""}, {"USB\\VID_10C4&PID_EA60\\2", 22, "silabser"}, {"USB\\VID_10C4&PID_EA60\\3", 10, "silabser"}}).isEmpty(),
+            "still being set up, switched off, does not start: not a missing driver");
+        checker.check(drivers({{"USB\\VID_303A&PID_1001&MI_02\\6", 28, ""}, {"USB\\VID_1A86&PID_5512\\6", 28, ""}, {"USB\\VID_0BDA&PID_8153\\6", 28, ""}, {"USB\\ROOT_HUB30\\4", 28, ""}}).isEmpty(),
+            "the debug part of an ESP32-S3, a CH341A programmer, a network adapter and a hub are no such board");
+        checker.check(drivers({
+            {"USB\\VID_0BDA&PID_8153\\1", 0, "rtux64w10"}, {"USB\\VID_1A86&PID_7523\\1", 28, ""},
+            {"USB\\VID_1A86&PID_7523\\2", 28, ""}, {"USB\\VID_10C4&PID_EA70&MI_00\\3", 28, ""}
+        }) == "CH340:CH340 CP210x:CP210x", "two kinds of boards: each driver once");
+        for (const char* driver : {"CP210x", "CH340", "CH343"}){
+            checker.check(driver_url(driver).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+        }
+    }
+    {
+        //  The step says so, with the button of that driver only.
+        auto plug_in = [&](const std::vector<UsbDevice>& devices){
+            {
+                std::lock_guard<std::mutex> guard(computer.lock);
+                computer.state.no_driver = missing_drivers(devices);
+            }
+            canvas.wait(1.2);
+        };
+        plug_in({{"USB\\VID_1A86&PID_7523\\5", 28, ""}});
+        save(canvas, folder, "setup-13b-s3-no-driver");
+        checker.check(canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x") && !canvas.has_hit("driver_ch343") && canvas.has_hit("devmgr"),
+            "a CH340 without a driver: only its driver is offered");
+        plug_in({{"USB\\VID_10C4&PID_EA60\\0001", 28, ""}});
+        checker.check(canvas.has_hit("driver_cp210x") && !canvas.has_hit("driver_ch340"), "a CP210x without a driver: only its driver is offered");
+        plug_in({{"USB\\VID_1A86&PID_55D4\\5", 28, ""}});
+        checker.check(canvas.has_hit("driver_ch343") && !canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x"), "a CH9102 without a driver: the CH343 driver");
+        canvas.click("driver_ch343");
+        checker.check(canvas.last_url().contains("CH343SER"), "the CH343 driver link");
+        plug_in({});
+        checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_ch343"), "nothing found: both drivers again");
+    }
     {
         std::lock_guard<std::mutex> guard(computer.lock);
         PortInfo port;
