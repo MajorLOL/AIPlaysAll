@@ -739,7 +739,8 @@ bool egg_incubated(const cv::Mat& img, const EggLabel& egg){
     cv::Mat hsv, turquoise;
     cv::cvtColor(img(zero), hsv, cv::COLOR_BGR2HSV);
     cv::inRange(hsv, cv::Scalar(80, 120, 190), cv::Scalar(96, 255, 255), turquoise);
-    return cv::countNonZero(turquoise) >= 0.0001 * w * w;
+    const int n = cv::countNonZero(turquoise);              //  (a page that is turquoise all over says nothing: the egg is opened, and its page says it)
+    return 0.0001 * w * w <= n && n <= 0.0006 * w * w;
 }
 
 std::optional<int> incubators_title(const Nav::Lines& lines){
@@ -1015,21 +1016,28 @@ QString incubate_eggs(Map::Host& host, EggState& state){
             why = QString("every egg that was tapped (%1) is in an incubator already").arg(EGG_TRIES);
             result = "nothing";
             for (int attempt = 0; attempt < EGG_TRIES; attempt++){
-                Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
                 std::vector<std::tuple<double, int, int>> eggs;     //  (km, y, x)
-                for (const EggLabel& egg : egg_labels(lines, h)){
-                    const std::tuple<double, int, int> place(egg.km, egg.x / 40, egg.y / 40);
-                    if (egg.walked != "0" || tried.count(place)){
-                        continue;
+                bool incubated = false;
+                const auto look = [&](double scale){
+                    for (const EggLabel& egg : egg_labels(host.ocr_lines(shot, 100, std::nullopt, scale), h)){
+                        const std::tuple<double, int, int> place(egg.km, egg.x / 40, egg.y / 40);
+                        if (egg.walked != "0" || tried.count(place)){
+                            continue;
+                        }
+                        //  (24 Dec 2026, 11:45 and 12:15: the egg that had gone into the infinite incubator at 11:16 still stood at 0 km, was tapped first
+                        //  and cost 22 s; a phone that lies still pays that every half hour, for each egg in an incubator)
+                        if (egg_incubated(shot, egg)){
+                            host.log(QString("eggs: the egg of %1 km at (%2, %3) is in an incubator already - leaving it alone").arg(egg.km).arg(egg.x).arg(egg.y));
+                            tried.insert(place);
+                            incubated = true;
+                            continue;
+                        }
+                        eggs.emplace_back(egg.km, egg.y, egg.x);
                     }
-                    //  (24 Dec 2026, 11:45 and 12:15: the egg that had gone into the infinite incubator at 11:16 still stood at 0 km, was tapped first and
-                    //  cost 22 s; a phone that lies still pays that every half hour, for each egg in an incubator)
-                    if (egg_incubated(shot, egg)){
-                        host.log(QString("eggs: the egg of %1 km at (%2, %3) is in an incubator already - leaving it alone").arg(egg.km).arg(egg.x).arg(egg.y));
-                        tried.insert(place);
-                        continue;
-                    }
-                    eggs.emplace_back(egg.km, egg.y, egg.x);
+                };
+                look(0.6);
+                if (eggs.empty() && incubated){
+                    look(1.0);                      //  (24 Dec 2026, 17:09: '0/7' of the free egg next to two in an incubator was read at this size only)
                 }
                 std::sort(eggs.begin(), eggs.end());
                 if (eggs.empty()){
@@ -1042,7 +1050,7 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                 host.log(QString("eggs: the egg of %1 km at (%2, %3)").arg(km).arg(x).arg(y));
                 host.tap(x, (int)(y - EGG_TAP_UP * w));
                 shot = Flow::settled(host, 2.0);
-                lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
+                Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
                 if (!egg_unhatched(lines)){
                     host.log(QString("eggs: that egg is in an incubator already (%1)").arg(Nav::reads(lines, 60)));
                     host.back();

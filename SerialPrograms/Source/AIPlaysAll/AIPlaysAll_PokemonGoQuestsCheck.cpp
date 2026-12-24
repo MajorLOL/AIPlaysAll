@@ -661,6 +661,9 @@ public:
     bool sells = false;                                     //  INCUBATE opens the shop
     bool grey = false;                                      //  the km of an egg in an incubator are as dark as the others
     bool half = false;                                      //  an egg in an incubator has half the distance: '0/2,5KM'
+    bool faint = false;                                     //  the km of an egg without an incubator are read at the full size of the picture only
+
+    cv::Scalar ground = WHITE;                              //  the colour of the page with the eggs
 
     explicit Hatchery(const std::vector<Tile>& row) : tiles(row){ map = true; }
 
@@ -672,7 +675,18 @@ public:
         m_screen = Screen::ROW;
     }
 
-    cv::Mat picture() override{ return paint(WHITE); }
+    cv::Mat picture() override{ return paint(m_screen == Screen::EGGS ? ground : WHITE); }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        Nav::Lines out = Painted::ocr_lines(img, y0, y1, scale);
+        if (faint && scale < 1 && m_screen == Screen::EGGS){
+            for (Nav::Line& line : out){                    //  (the eggs of one row are read as one line)
+                for (const Egg& egg : eggs){
+                    std::erase_if(line.words, [&](const Nav::Word& word){ return !egg.incubated && word.text == distance(egg); });
+                }
+            }
+        }
+        return out;
+    }
     void touch(int x, int y) override{
         if (map){
             map = false;
@@ -946,6 +960,20 @@ int run_egg_checks(QStringList& report){
         const QString got = incubate_eggs(game, state);
         check(got == "incubated" && game.eggs[2].incubated && game.tiles[1].busy && game.wrong.isEmpty() && game.taps.filter("EGG ") == QStringList{"EGG 2"},
             QString("the next look takes the egg of 7 km: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+    }
+    //  ---- the free egg next to them is read at the full size only (the picture of 17:09), and a page that is turquoise all over
+    {
+        Hatchery game({INFINITE_FREE, once, FOR_SALE});
+        game.eggs = {{5, "0", true}, {5, "0", true}, {10, "3", false}, {7, "0", false}, {12, "0", false}};
+        game.half = true;
+        game.faint = true;
+        visit(game, "incubated", 0, EGG_EVERY, "the km of the free egg are read at the full size only");
+        check(game.taps.filter("EGG ") == QStringList{"EGG 3"}, "only the free egg is tapped: " + game.taps.join(", "));
+    }
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        game.ground = TURQUOISE;
+        visit(game, "incubated", 0, EGG_EVERY, "a page that is turquoise all over");
     }
     //  The words of that screen as they were read, at two qualities of the picture: signs of the round X and of the incubator stand between those of the km.
     {
