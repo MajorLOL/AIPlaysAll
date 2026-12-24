@@ -29,8 +29,8 @@
  *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
  *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop (of any that a look saw, also one behind the
  *  trainer, since 24 December), the orange "R" of Team GO Rocket over a stop, and what stands too far away or too low on the screen are not
- *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, the PokéStops are left alone for ten
- *  minutes when two in a row take no spin, and a PokéStop with Team GO Rocket is not opened while the Pokémon storage is full.
+ *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone for ten
+ *  minutes when two in a row take no spin.
  *
  */
 
@@ -153,6 +153,7 @@ struct State{
     std::optional<bool> throw_hit;      //  throw_info['hit']
     Handoff handoff;
     LastTap last_tap;
+    std::optional<Cool> stop_tap;       //  the PokéStop that was tapped last (`until` = when that was), also after its spin: last_tap is forgotten then
     double near_until = 0.0;            //  near_state['until']
     Rotation rotation;
     Perf perf;

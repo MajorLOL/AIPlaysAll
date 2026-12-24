@@ -24,12 +24,15 @@
 #include <map>
 #include <stdexcept>
 #include <opencv2/imgproc.hpp>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
+#include "AIPlaysAll_PokemonGoSight.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -661,13 +664,14 @@ struct Place{
     const char* name;
     std::vector<Shown> shown;
     std::optional<Point> tap;                   //  where the tap goes (about); none: no tap, the camera is turned
-    bool full = false;                          //  the Poké Ball at the bottom is gold: the Pokémon storage is full (the camera is not turned then)
+    const char* noted = nullptr;                //  what the sight diary says of the look: why the "Pokémon" was left alone
+    bool full = false;                          //  the Poké Ball at the bottom is gold: the Pokémon storage is full
 };
 
 //  A map without anything on it, and a detector that says what it is told to.  The number of a picture is its colour.
 class Field : public Pretend::Game, public Brain::Detector{
 public:
-    Field(const std::vector<Shown>& all, bool full) : m_shown(all), m_full(full){}
+    Field(const std::vector<Shown>& all, bool full, Sight::Diary* diary) : m_shown(all), m_full(full), m_diary(diary){}
 
     std::optional<Point> tapped;
     bool turned = false;
@@ -687,6 +691,7 @@ public:
     }
     void drag(int, int, int, int) override{ turned = true; }
     void go_back() override{}
+    Sight::Diary* sight() override{ return m_diary; }
     bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || key == "sight_vote" || fallback; }
 
     std::vector<Brain::Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int) override{
@@ -708,6 +713,7 @@ public:
 private:
     std::vector<Shown> m_shown;
     bool m_full;
+    Sight::Diary* m_diary;
     int m_pictures = 0;
 };
 
@@ -729,7 +735,7 @@ int check_places(QStringList& report){
         {"the foot of a PokéStop behind the trainer", {
             seen('w', ALWAYS, "pokestop", 0.94, 973, 1220, 208, 375),
             seen('z', ALWAYS, "pokemon", 0.60, 1002, 1395, 126, 71),
-        }, std::nullopt},
+        }, std::nullopt, "stop_foot"},
         //  the same run, 11:35: the disc is seen from the side, and only the thorough scan sees the stop
         {"the foot of a PokéStop that only an enlarged look saw", {
             seen('w', ALWAYS, "pokemon", 0.27, 1180, 1491, 130, 95),
@@ -747,10 +753,10 @@ int check_places(QStringList& report){
         //  where taps hardly ever open anything: 23 December 2026, and the run of 24 December at 11:18 (that one opened when the camera had turned)
         {"a Pokémon that is too far away", {
             seen('w', ALWAYS, "pokemon", 0.82, 479, 863, 120, 110),
-        }, std::nullopt},
+        }, std::nullopt, "too_far"},
         {"a weak Pokémon that is too far away", {
             seen('w', ALWAYS, "pokemon", 0.30, 479, 863, 120, 110),
-        }, std::nullopt},
+        }, std::nullopt, "too_far"},
         {"a Pokémon too low in front of the trainer", {
             seen('w', ALWAYS, "pokemon", 0.70, 1011, 1797, 229, 190),
         }, std::nullopt},
@@ -803,22 +809,36 @@ int check_places(QStringList& report){
             seen('w', Shown::FIRST, "pokemon", 0.34, 756, 1653, 118, 42),
             seen('w', Shown::NEXT, "pokemon", 0.36, 859, 1675, 197, 110),
         }, std::nullopt},
-        //  24 December, 17:15 to 17:41: eight taps on this Rocket stop with a full storage: the game refuses the fight
-        {"a PokéStop with Team GO Rocket", {
-            seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
-        }, Point{1583, 1452}},
+        //  the run of 24 December, 11:21: the look at the whole screen and the enlarged one have the same stop, and only in the taller box of the
+        //  enlarged one the Sizzlipede in front of it stands at its foot
+        {"a Pokémon in front of a PokéStop that an enlarged look makes taller than it is", {
+            seen('w', ALWAYS, "unable_pokestop", 0.82, 1132, 1278, 306, 407),
+            seen('z', ALWAYS, "unable_pokestop", 0.67, 1117, 1296, 293, 427),
+            seen('t', ALWAYS, "pokemon", 0.62, 1043, 1636, 217, 75),
+            seen('t', ALWAYS, "pokemon", 0.52, 985, 1611, 183, 127),
+        }, Point{1069, 1639}},
+        //  the same run, 11:55: an enlarged look took the trainer for a PokéStop, but it was not sure at all
+        {"a Pokémon in front of the trainer, who looks a little like a PokéStop", {
+            seen('w', ALWAYS, "pokemon", 0.90, 960, 1700, 200, 160),
+            seen('z', ALWAYS, "unable_pokestop", 0.215, 930, 1500, 180, 340),
+        }, Point{984, 1708}},
+        {"the foot of a PokéStop that only an enlarged look saw, and is surer of", {
+            seen('w', ALWAYS, "pokemon", 0.30, 1180, 1491, 130, 95),
+            seen('t', ALWAYS, "unable_pokestop", 0.64, 1178, 1362, 119, 203),
+        }, std::nullopt, "stop_foot"},
+        //  Team GO Rocket: the stop is opened with a full storage too, for its spin (what comes after it: AIPlaysAll_PokemonGoStepCheck.cpp)
         {"a PokéStop with Team GO Rocket, and the storage is full", {
             seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
-            seen('w', ALWAYS, "pokestop", 0.41, 1580, 1460, 240, 420),
-        }, std::nullopt, true},
-        {"another PokéStop, when the storage is full", {
-            seen('w', ALWAYS, "rocket_pokestop", 0.78, 1583, 1452, 240, 420),
-            seen('w', ALWAYS, "pokestop", 0.96, 807, 1145, 200, 370),
-        }, Point{807, 1145}, true},
+        }, Point{1583, 1452}, nullptr, true},
     };
     int failed = 0;
     for (const Place& place : places){
-        Field game(place.shown, place.full);
+        QTemporaryDir folder;
+        std::optional<Sight::Diary> diary;
+        if (place.noted != nullptr){
+            diary.emplace(folder.path(), [](const QString&){});
+        }
+        Field game(place.shown, place.full, diary.has_value() ? &*diary : nullptr);
         Brain::Eyes eyes(game);
         State state;
         state.bag_start = 0;                            //  (the bag and the gifts of this run are done)
@@ -833,8 +853,18 @@ int check_places(QStringList& report){
             wrong = game.tapped.has_value() ? QString("tapped at (%1, %2)").arg(game.tapped->x).arg(game.tapped->y) : QString("not tapped");
         }else if (place.tap.has_value() && (std::abs(game.tapped->x - place.tap->x) > 3 || std::abs(game.tapped->y - place.tap->y) > 3)){
             wrong = QString("tapped at (%1, %2), not at (%3, %4)").arg(game.tapped->x).arg(game.tapped->y).arg(place.tap->x).arg(place.tap->y);
-        }else if (!place.tap.has_value() && !place.full && !game.turned){
+        }else if (!place.tap.has_value() && !game.turned){
             wrong = "the camera was not turned";
+        }else if (diary.has_value()){
+            diary.reset();                              //  (the last look is written now)
+            QString written;
+            for (const QString& name : QDir(folder.path() + "/sight").entryList(QStringList{"*.jsonl"})){
+                QFile file(folder.path() + "/sight/" + name);
+                written += file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+            }
+            if (!written.contains(QString("[\"%1\",").arg(place.noted))){
+                wrong = QString("the sight diary does not say '%1': ").arg(place.noted) + written;
+            }
         }
         if (!wrong.isEmpty()){
             report << QString("FAILED: %1: %2 (%3)").arg(QString::fromUtf8(place.name), wrong, game.told.join(" / "));

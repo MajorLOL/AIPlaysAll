@@ -206,7 +206,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **When:** *Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.
 
-Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket stop is left alone for 30 minutes. While the Pokémon storage is full it is left alone too: the game refuses the fight then.
+Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket stop is left alone for 30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, and left alone for 30 minutes when the game says so instead of opening it.
 
 **In the log:** `Team GO Rocket at the stop - battling`, `rocket: USE THIS PARTY`, `rocket: the fight has started`, `rocket: fight ended after`, `rocket: back on the map`, `Team Rocket - not battling`
 

@@ -259,7 +259,7 @@ void Diary::look(double wall, const cv::Mat& img, const std::vector<Brain::RawHi
 void Diary::event(const QString& what, int x, int y, double score){
     if (m_pending.active){
         m_pending.events.append(QJsonArray{what, x, y, round2(score)});
-        m_pending.keep = true;
+        m_pending.keep = m_pending.keep || (what != "too_far" && what != "stop_foot");
     }
     if (what == "tap"){
         m_tap = Tap{m_pending.id, x, y, score, m_pending.active && is_night(m_pending.light), m_next_tap_voted};
