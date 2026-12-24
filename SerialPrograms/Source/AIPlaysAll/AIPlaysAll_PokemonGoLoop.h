@@ -252,8 +252,8 @@ private:
     int m_told = 0;
 };
 
-//  Is the map of the game on the screen (the Poké Ball menu button at the bottom: red on top, white below)?  The picture is the
-//  canvas, 1768 x 2208.  (An app can give this to Host::on_map().)
+//  Is the map of the game on the screen (the Poké Ball menu button at the bottom: red on top, white below, a grey disc in the
+//  middle)?  The picture is the canvas, 1768 x 2208.  (An app can give this to Host::on_map().)
 bool map_visible(const cv::Mat& canvas);
 
 //  The white words in a part of the picture (fractions of it): banners and the big words of a result screen, read on their own.
@@ -262,6 +262,8 @@ QString white_words(Host& host, const cv::Mat& pic, double x0, double y0, double
 QString result_words(Host& host, const cv::Mat& pic);
 //  Does the screen show a running fight (name boxes, or a question with its countdown)?  (gamebot._fight_on_screen)
 bool fight_on_screen(Host& host);
+//  The same for a picture that is there already.
+bool fight_on_picture(Host& host, const cv::Mat& shot);
 //  battle_fight.state(battle_vision.features(small)) of a small picture (704 wide): "fight", "prompt", "result" or "other".
 QString fight_state(Host& host, const cv::Mat& small);
 //  gamebot._fight_box(): the name and the CP in one of the two name boxes at the top of a picture on the canvas (mine on the left, the foe's on the right).

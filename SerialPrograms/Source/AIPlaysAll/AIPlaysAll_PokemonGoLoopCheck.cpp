@@ -21,6 +21,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoLoop.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
 
 namespace PokemonAutomation{
@@ -512,6 +513,164 @@ std::optional<Battle::TeamEntry> team_entry(const QJsonObject& e){
     return entry;
 }
 
+
+//  ---- the map or the fight (24 December 2026): drawn, with the colours and places that were measured on the pictures of that run
+
+//  The map: the Poké Ball button at the bottom, its middle moved by (dx, dy) and drawn `size` times as big.
+cv::Mat drawn_map(double dx = 0, double dy = 0, double size = 1.0){
+    cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(150, 220, 160));
+    const cv::Point at((int)std::lround(883 + dx), (int)std::lround(1991 + dy));
+    const auto big = [&](double r){ return (int)std::lround(r * size); };
+    cv::circle(img, at, big(85), cv::Scalar(253, 253, 253), cv::FILLED);
+    cv::ellipse(img, at, cv::Size(big(85), big(85)), 0, 180, 360, cv::Scalar(68, 55, 253), cv::FILLED);
+    cv::circle(img, at, big(35), cv::Scalar(253, 253, 253), cv::FILLED);
+    cv::circle(img, at, big(25), cv::Scalar(166, 167, 147), cv::FILLED);
+    return img;
+}
+
+//  A fight with a single charged attack: its round button in the middle, filled from below, with its name under it.  `behind`: the colour of
+//  something big behind the button (a Pokémon that jumps there).
+cv::Mat drawn_fight(const std::optional<cv::Scalar>& behind = {}){
+    cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90));
+    if (behind.has_value()){
+        cv::ellipse(img, cv::Point(883, 1900), cv::Size(420, 260), 0, 0, 360, *behind, cv::FILLED);
+    }
+    cv::circle(img, cv::Point(883, 1826), 140, cv::Scalar(110, 90, 240), cv::FILLED);
+    cv::ellipse(img, cv::Point(883, 1826), cv::Size(140, 140), 0, 40, 140, cv::Scalar(4, 1, 208), cv::FILLED);
+    for (int x = 700; x < 1070; x += 26){                   //  (the letters of the name: strokes with the arena between them)
+        img(cv::Rect(x, 2018, 9, 32)) = cv::Scalar(196, 196, 200);
+    }
+    return img;
+}
+
+//  As the live video gives it: 704 x 880, squeezed, and made big again.
+cv::Mat from_video(const cv::Mat& img){
+    cv::Mat small, out;
+    cv::resize(img, small, cv::Size(704, 880), 0, 0, cv::INTER_AREA);
+    cv::GaussianBlur(small, small, cv::Size(5, 5), 0);
+    cv::resize(small, out, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_LINEAR);
+    return out;
+}
+
+int check_map_or_fight(QStringList& report){
+    int wrong = 0;
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: " + what;
+        }
+    };
+    const auto dimmed = [](const cv::Mat& img, double light){
+        cv::Mat out;
+        img.convertTo(out, -1, light);
+        return out;
+    };
+    const cv::Mat map = drawn_map();
+    check(map_visible(map), "the drawn map is not seen as the map");
+    check(map_visible(from_video(map)), "the drawn map is not seen on the live video");
+    for (const double light : {0.5, 0.25, 0.16}){
+        check(map_visible(dimmed(map, light)), QString("the drawn map is not seen when the game is dimmed to %1").arg(light));
+        check(map_visible(dimmed(from_video(map), light)), QString("the drawn map is not seen on the live video when the game is dimmed to %1").arg(light));
+    }
+    for (const auto& [dx, dy] : {std::pair<int, int>(-45, 0), std::pair<int, int>(45, 0), std::pair<int, int>(-12, -15), std::pair<int, int>(12, 12)}){
+        check(map_visible(drawn_map(dx, dy)), QString("the drawn map is not seen with its button moved by (%1, %2)").arg(dx).arg(dy));
+    }
+    for (const double size : {0.9, 1.1}){
+        check(map_visible(drawn_map(0, 0, size)), QString("the drawn map is not seen with its button %1 times as big").arg(size));
+    }
+    cv::Mat covered = map.clone();
+    cv::circle(covered, cv::Point(940, 1950), 22, cv::Scalar(60, 170, 255), cv::FILLED);
+    check(map_visible(covered), "the drawn map is not seen with something small over a side of its button");
+
+    const std::vector<std::pair<QString, std::optional<cv::Scalar>>> fights = {
+        {"the arena", {}}, {"a white Pokémon", cv::Scalar(250, 250, 250)}, {"a red Pokémon", cv::Scalar(30, 30, 200)}, {"a grey Pokémon", cv::Scalar(160, 160, 160)}
+    };
+    for (const auto& [name, behind] : fights){
+        const cv::Mat fight = drawn_fight(behind);
+        //  (the trap of that day: these two were all that the map was known by)
+        const cv::Vec3b red = fight.at<cv::Vec3b>(1930, 883);
+        const cv::Vec3b white = fight.at<cv::Vec3b>(2030, 883);
+        check(red[2] > 2.5 * std::max(red[0], red[1]) && std::abs(white[2] - white[0]) < 20 && white[2] > 0.8 * red[2],
+              "the drawn fight has no red and white in the middle of the menu button any more");
+        check(!map_visible(fight), "a filled charged attack button in front of " + name + " is taken for the map");
+        check(!map_visible(dimmed(fight, 0.5)), "a filled charged attack button in front of " + name + " is taken for the map when it is dark");
+    }
+    return wrong;
+}
+
+//  A fight that never ends by itself: the loop is stopped after `seconds`.
+class Endless : public Pretend::Game{
+public:
+    Endless(const cv::Mat& shown, double seconds) : m_shown(shown), m_end(t + seconds){}
+    bool taken = false;                         //  the check for the map says that this is the map
+    std::function<Vision::Seen(double)> seen;   //  what the picture shows after so many seconds (nothing: what is on it)
+
+    cv::Mat picture() override{ return m_shown; }
+    Nav::Lines lines() override{ return {}; }
+    void touch(int, int) override{}
+    void drag(int, int, int, int) override{}
+    void go_back() override{}
+    bool on_map(const cv::Mat&) override{ return taken; }
+    bool threads() override{ return false; }
+    bool stop() override{ return t > m_end; }
+    Vision::Seen features(const cv::Mat& small) override{ return seen ? seen(t - 1000) : Pretend::Game::features(small); }
+
+private:
+    const cv::Mat m_shown;
+    const double m_end;
+};
+
+int check_not_let_go(const QString& fixtures, const std::vector<Battle::Mon>& team, QStringList& report){
+    int wrong = 0;
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: " + what;
+        }
+    };
+    const cv::Mat raw = cv::imread((fixtures + "/fight/fight_ready.jpg").toStdString());
+    if (raw.empty()){
+        report << "FAILED: the picture of a fight is not there: fight/fight_ready.jpg";
+        return 1;
+    }
+    cv::Mat fighting;
+    cv::resize(raw, fighting, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_CUBIC);
+    {
+        Endless game(fighting, 30);
+        game.taken = true;
+        const Result end = fight_battle(game, team);
+        check(end.why == "stopped", "a fight with its name boxes on the screen was let go of: " + end.why);
+    }
+    {
+        Endless game(drawn_map(), 30);
+        game.taken = true;
+        const Result end = fight_battle(game, team);
+        check(end.why == "back on the map", "the loop did not end on the map: " + end.why);
+    }
+    //  A fight that is taken up again just before a shield question: the game shows both HP bars without the name boxes while the attack hits our
+    //  shield.  That is not a fight whose name boxes cannot be read.  Without a question before it, it is.
+    for (const bool question : {true, false}){
+        Endless game(cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90)), 9);
+        game.seen = [question](double after){
+            Vision::Seen out;
+            if (question && after < 2){
+                out.ring = true;
+                out.count = "8";
+                out.hex = true;
+            }else if (after < 7){
+                out.hp.me = 0.45;               //  (as they were read on the picture of that moment)
+                out.hp.foe = 0.75;
+            }
+            return out;
+        };
+        (void)fight_battle(game, team);
+        const bool said = game.kept.contains("g_battle_bars.png");
+        check(said == !question, question ? "the pictures after a shield question are taken for a fight whose name boxes are not recognised"
+                                          : "two HP bars without name boxes are not taken for a fight");
+    }
+    return wrong;
+}
+
 }
 
 
@@ -581,6 +740,8 @@ int run_loop_checks(const QString& golden, const QString& fixtures, const QStrin
         entries.push_back(*team_entry(v.toObject()));
     }
     const std::vector<Battle::Mon> team = Battle::build_team(entries);
+    wrong += check_map_or_fight(report);
+    wrong += check_not_let_go(fixtures, team, report);
 
     int events = 0;
     for (const QJsonValue& value : cases){

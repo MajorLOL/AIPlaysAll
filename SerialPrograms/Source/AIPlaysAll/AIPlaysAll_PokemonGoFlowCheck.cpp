@@ -26,6 +26,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -442,6 +443,117 @@ QJsonObject run_object(const Run& run){
     return out;
 }
 
+
+//  ---- a fight that the fight loop lets go of too early (24 December 2026)
+
+//  The party screen of a league, and the fight after it.  Every call of fight() plays the next line of `script`: the result ("" when the loop ended
+//  without one) and what is on the screen then.
+class LetGo : public Pretend::Game{
+public:
+    enum Screen{ PARTY, FIGHT, MAP };
+    struct Part{
+        QString result;
+        Screen after;
+    };
+    LetGo(const cv::Mat& fight, Screen first, std::vector<Part> script) : m_fight(fight), m_script(std::move(script)){
+        m_league = "Great League";
+        show(first);
+    }
+    int fights = 0;
+    int backs = 0;                              //  BACK in the middle of the fight
+    int taps = 0;                               //  taps of the menus in the middle of the fight
+    bool stopped = false;                       //  the person pressed Stop during the fight
+
+    cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
+    Nav::Lines lines() override{
+        Nav::Lines out;
+        if (m_screen == PARTY){
+            for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
+                                          std::pair<const char*, int>("CHOOSE YOUR PARTY", 1100), std::pair<const char*, int>("USE THIS PARTY", 1930)}){
+                Nav::Line line;
+                line.text = text;
+                line.x = 700;
+                line.y = y;
+                int x = 700;
+                for (const QString& word : line.text.split(' ')){
+                    line.words.push_back(Nav::Word{word, x, y});
+                    x += 120;
+                }
+                out.push_back(line);
+            }
+        }
+        return out;
+    }
+    void touch(int, int) override{ taps += m_screen == FIGHT ? 1 : 0; }
+    void drag(int, int, int, int) override{}
+    void go_back() override{
+        backs += m_screen == FIGHT ? 1 : 0;
+        show(MAP);
+    }
+    bool stop() override{ return stopped && fights > 0; }
+    Loop::Result fight(const std::vector<Battle::Mon>&, const std::vector<Point>&) override{
+        const Part& part = m_script.at(std::min((size_t)fights, m_script.size() - 1));
+        fights++;
+        t += 20;
+        show(part.after);
+        Loop::Result out;
+        out.result = part.result;
+        out.why = !part.result.isEmpty() ? QString() : stopped ? QString("stopped") : QString("back on the map");
+        return out;
+    }
+
+private:
+    void show(Screen screen){
+        m_screen = screen;
+        map = screen == MAP;
+    }
+    const cv::Mat m_fight;
+    const std::vector<Part> m_script;
+    Screen m_screen = MAP;
+};
+
+int check_let_go(const QString& fixtures, QStringList& report){
+    const cv::Mat raw = cv::imread((fixtures + "/fight/fight_ready.jpg").toStdString());
+    if (raw.empty()){
+        report << "FAILED: the picture of a fight is not there: fight/fight_ready.jpg";
+        return 1;
+    }
+    cv::Mat fight;
+    cv::resize(raw, fight, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_CUBIC);
+
+    struct Case{
+        const char* name;
+        LetGo::Screen first;
+        std::vector<LetGo::Part> script;
+        int count;
+        bool stopped;
+        int fights;                             //  what has to come out
+        int fought;
+        int backs;
+    };
+    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, MAP = LetGo::MAP;
+    const std::vector<Case> cases = {
+        {"let go of three times", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", MAP}}, 1, false, 4, 1, 0},
+        {"on the screen when the battles begin", FIGHT, {{"", FIGHT}, {"loss", MAP}}, 1, false, 2, 1, 0},
+        {"still on after the second one without a result", PARTY, {{"", PARTY}, {"", FIGHT}, {"loss", MAP}}, 5, false, 3, 1, 0},
+        {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
+        {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
+    };
+    int wrong = 0;
+    for (const Case& one : cases){
+        LetGo game(fight, one.first, one.script);
+        game.stopped = one.stopped;
+        const Run run = battle_run(game, {}, one.count);
+        if (game.fights != one.fights || run.fought != one.fought || game.backs != one.backs || game.taps != 0 || game.told.contains("RESTARTED")){
+            wrong++;
+            report << QString("FAILED: a fight %1: the loop was started %2 times (not %3), %4 fought (not %5), BACK in the fight %6 times (not %7), "
+                              "%8 taps of the menus in it - %9").arg(one.name).arg(game.fights).arg(one.fights).arg(run.fought).arg(one.fought)
+                              .arg(game.backs).arg(one.backs).arg(game.taps).arg(game.told.join(" / "));
+        }
+    }
+    return wrong;
+}
+
 }
 
 
@@ -482,6 +594,8 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
             }
         }
     }
+
+    wrong += check_let_go(fixtures, report);
 
     const double start = root.value("start").toDouble();
     int events = 0;

@@ -106,6 +106,7 @@ struct Info{
     bool leave = false;                 //  the screen is left as it is (BACK could throw a reward away)
     bool catch_reward = false;          //  ... because a Pokémon of a reward is to be caught
     bool done_today = false;            //  the battles of today are done
+    bool fight = false;                 //  a fight is on the screen (seen with `stay` only): nothing was pressed in it
     std::vector<std::pair<QString, int>> leagues;
     std::vector<std::pair<QString, int>> seen;      //  the party on the screen: name and CP (Nav::party_names())
 };

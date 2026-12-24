@@ -31,6 +31,7 @@ const int REF_H = Loop::REF_H;
 
 const int BATTLE_NAV_STEPS = 20;            //  screens looked at on the way to the party screen
 const double BATTLE_NAV_SECONDS = 240;      //  ... and the most time that may take
+const int FIGHT_AGAIN = 6;                  //  a fight that the fight loop let go of is taken up again at most this often in one run
 const int COLLECT_TAPS = 6;                 //  gold COLLECT tiles of a Battle screen with a grey BATTLE button tapped at most
 const int CLAIM_TAPS = 4;                   //  the claim button of the Battle screen is tapped this often at most
 const int CLAIM_STEPS = 14;                 //  screens looked at after it (the rank-up and its rewards) ...
@@ -530,8 +531,8 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
 
     //  What is done when the walk is over, whatever way it ended.
     auto finally_do = [&](){
-        if (info.ok && stay){
-            //  (the caller starts the fight from the party screen)
+        if ((info.ok && stay) || info.fight){
+            //  (the caller starts the fight from the party screen, or fights the one that is on the screen)
         }else if (info.leave){
             host.log("battle: the screen is left as it is (no BACK: that could throw a reward away)");
         }else if (!to_map(host, in_setup)){
@@ -561,6 +562,13 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 shot = Lock::unlock_game(host, shot);
             }
             const bool map_now = host.on_map(shot);
+            //  A fight that is still going on: no menu is to be found here.  Before 24 December 2026 it was "a screen that is not known",
+            //  read for twenty seconds and answered with BACK, five times over, while nobody fought.
+            if (stay && !map_now && Loop::fight_on_picture(host, shot)){
+                info.why = "a fight is on the screen";
+                info.fight = true;
+                break;
+            }
             const Nav::Lines lines = map_now ? Nav::Lines() : host.ocr_lines(shot, 100, std::nullopt, 0.6);     //  (the map needs no reading)
             const QString kind = battle_kind(host, shot, lines);
             if (kind != "party"){                           //  (the party screen gets its own picture below)
@@ -958,24 +966,56 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     QString chosen_before;                          //  the league that was chosen on the list in this run
     bool interrupted = false;
     bool unfinished = false;                        //  the last fight ended without a result
+    int battle = 1;                                 //  the number of the battle (for the log)
+    int again = 0;                                  //  how often a fight was taken up again
+
+    auto done_text = [&](const Loop::Result& fought) -> QString{
+        if (fought.result == "win" || fought.result == "loss"){
+            return " " + host.day_count(fought.result == "win" ? "won" : "lost");
+        }
+        return QString();
+    };
+    //  A fight is on the screen while no fight loop runs (the last one let go of it too early): it is fought on, the menus do not
+    //  lead anywhere from here.  True when it has a result now.
+    auto fight_on = [&]() -> bool{
+        again++;
+        host.log("battle: a fight is on the screen - fighting it");
+        const Loop::Result fought = host.fight(team, {});
+        unfinished = fought.result.isEmpty();
+        if (unfinished){
+            return false;
+        }
+        res.fought++;
+        res.wins += fought.result == "win" ? 1 : 0;
+        failures = 0;
+        host.log(QString("battle: battle %1 done: %2 (%3 won of %4)").arg(battle).arg(fought.result).arg(res.wins).arg(res.fought)
+                 + done_text(fought));
+        host.beat();
+        return true;
+    };
 
     //  The walk back to the map at the end, whatever way the battles ended.
     auto finally_do = [&](){
         if (!interrupted && !(res.leave.has_value() && *res.leave)){
             host.beat();
-            if (!host.on_map(host.screenshot())){
+            cv::Mat shot = host.screenshot();
+            //  Not out of a fight that is still going on: BACK can give it up, and what comes after the battles would tap in it (on
+            //  24 December 2026 the friend list for the gifts was looked for in the second fight).  It is fought to its end first.
+            while (again < FIGHT_AGAIN && Loop::fight_on_picture(host, shot)){
+                if (host.stop()){
+                    host.log("battle: stopped in the middle of a fight - the fight is left as it is");
+                    return;
+                }
+                (void)fight_on();
+                shot = host.screenshot();
+            }
+            if (!host.on_map(shot)){
                 if (!to_map(host, true)){
                     host.log("battle: could not get back to the map - restarting the game");
                     host.restart_game();
                 }
             }
         }
-    };
-    auto done_text = [&](const Loop::Result& fought) -> QString{
-        if (fought.result == "win" || fought.result == "loss"){
-            return " " + host.day_count(fought.result == "win" ? "won" : "lost");
-        }
-        return QString();
     };
 
     //  Is this the party screen of the league to fight in?
@@ -1020,28 +1060,30 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 break;
             }
             host.recheck_shot_mode();               //  (the quiet screens before a battle: a good moment to compare)
-            if (unfinished && Loop::fight_on_screen(host)){     //  the last fight ended without a result and a fight is still
-                host.log("battle: a fight is on the screen - fighting it");             //  going on (the loop let go of it too
-                unfinished = false;                                                      //  early): fight it, the menus do not
-                const Loop::Result fought = host.fight(team, {});                       //  lead anywhere from here
-                if (!fought.result.isEmpty()){
-                    res.fought++;
-                    res.wins += fought.result == "win" ? 1 : 0;
-                    failures = 0;
-                    host.log(QString("battle: battle %1 done: %2 (%3 won of %4)").arg(n).arg(fought.result).arg(res.wins).arg(res.fought)
-                             + done_text(fought));
-                    host.beat();
-                    continue;
-                }
-                if (host.stop()){
-                    break;
-                }
+            battle = n;
+            bool done = false;
+            bool stopped = false;
+            while (unfinished && !stopped && again < FIGHT_AGAIN && Loop::fight_on_screen(host)){   //  (as long as it is there: the
+                done = fight_on();                                                                  //  loop can let go of it twice)
+                stopped = !done && host.stop();
+            }
+            if (stopped){
+                break;
+            }
+            if (done){
+                continue;
             }
             if (host.no_more()){                    //  the time of the run is up: the last fight is done, no new one
                 host.log(QString("battle: the run time is up - no new battle after %1").arg(res.fought));
                 break;
             }
             const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; });
+            if (info.fight && again < FIGHT_AGAIN){
+                if (!fight_on()){
+                    n--;                            //  (still no result: this battle is not counted, and the screen is looked at again)
+                }
+                continue;
+            }
             if (!info.ok){
                 host.log("battle: the party screen was not reached: " + info.why);
                 res.leave = info.leave;
