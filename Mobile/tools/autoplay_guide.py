@@ -128,7 +128,7 @@ POINTS = [
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
                 "party: no party for "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
-                     "g_party_search", "g_party_name"],
+                     "g_party_search", "g_party_name", "g_party_name_ok", "g_party_name_after"],
         "funcs": ["make_battle_parties", "parties_due"],
         "stop": "Nothing is lost: the party is made again on the next run. A picture in the log shows the screen "
                 "that was not as expected; you can also make the party by hand on the PARTY tab and name it "

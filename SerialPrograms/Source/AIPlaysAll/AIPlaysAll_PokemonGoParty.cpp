@@ -33,6 +33,13 @@ const double TAP_Y = 0.075;                                 //  the middle of th
 const int DARK = 130;                                       //  letters and a Pokémon that takes part have pixels darker than this ...
 const double DARK_SHARE = 0.003;                            //  ... and a faded one has none
 
+//  How far the field and the OK of 'Set battle party name' are on the way from its title to its CANCEL.  The dialog grows with the width of the screen: on
+//  an unfolded phone (1768 x 2208, 24 December) they are at 0.406 and 0.565 of the height, on a narrow one at Nav::PARTY_NAME_FIELD and PARTY_NAME_OK;
+//  this part is the same on both.
+const double NAME_FIELD = 0.291;
+const double NAME_OK = 0.687;
+const double GREEN_REACH = 0.1;                             //  a green button farther above or under its place (part of the height) is another one
+
 bool usable(const cv::Mat& img){
     return !img.empty() && img.type() == CV_8UC3;
 }
@@ -319,6 +326,46 @@ std::optional<Nav::Spot> pencil_spot(const cv::Mat& shot, int card_y){
     }
     const Ink& pencil = signs[signs.size() - 2];
     return Nav::Spot{x0 + (pencil.a + pencil.b) / 2, card_y};
+}
+
+Nav::Spot green_at(const cv::Mat& shot, double top, const Nav::Spot& place){
+    std::optional<Nav::Spot> out;
+    const auto off = [&](const Nav::Spot& spot){ return std::hypot(spot.first - place.first, spot.second - place.second); };
+    for (const Vision::Button& button : Vision::wide_buttons(shot, top)){
+        const Vision::Spot at = Vision::button_spot(button);
+        const Nav::Spot spot{(int)(at.x * shot.cols), (int)(at.y * shot.rows)};
+        if (button.color == "green" && std::abs(spot.second - place.second) <= GREEN_REACH * shot.rows && (!out.has_value() || off(spot) < off(*out))){
+            out = spot;
+        }
+    }
+    return out.value_or(place);
+}
+
+NameDialog name_dialog(const cv::Mat& shot, const Nav::Lines& lines){
+    const int h = shot.rows;
+    const int w = shot.cols;
+    std::optional<int> title;
+    NameDialog out;
+    for (const Nav::Line& line : lines){
+        if (!title.has_value()){
+            if (Nav::similarity(line.text.toUpper().remove(' '), "SETBATTLEPARTYNAME") >= 0.85){      //  (the tabs behind it, BATTLE PARTY: 0.76)
+                title = line.y;
+            }
+            continue;
+        }
+        for (const Nav::Word& word : line.words){
+            if (!out.cancel.has_value() && Nav::similarity(word.text.toUpper(), "CANCEL") >= 0.8 && word.y - *title > 0.1 * h){
+                out.cancel = Nav::Spot{word.x, word.y};
+            }
+        }
+    }
+    const auto place = [&](const double from_words, const double usual[2]){
+        const double y = out.cancel.has_value() ? *title + from_words * (out.cancel->second - *title) : usual[1] * h;
+        return Nav::Spot{(int)(usual[0] * w), (int)y};
+    };
+    out.field = place(NAME_FIELD, Nav::PARTY_NAME_FIELD);
+    out.ok = green_at(shot, 0.3, place(NAME_OK, Nav::PARTY_NAME_OK));
+    return out;
 }
 
 

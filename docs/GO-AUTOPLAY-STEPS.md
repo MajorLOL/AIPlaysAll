@@ -102,7 +102,7 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`, `party: no party for`
 
-**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
+**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`, `g_party_name_ok.png`, `g_party_name_after.png`
 
 **Then:** The battles (only when chosen), then the GO Pass, the bag and the gifts.
 

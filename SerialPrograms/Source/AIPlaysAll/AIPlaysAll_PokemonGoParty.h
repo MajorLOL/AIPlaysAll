@@ -3,7 +3,7 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Two things that the reading of the text leaves out (a run on 23 December 2026, build 0.3.19.5):
+ *  What the reading of the text leaves out (the first two: a run on 23 December 2026, build 0.3.19.5):
  *
  *  - The Holiday Cup takes six types.  The game offered the last party all the same, with a Weezing in it that may not take part: that one is faded
  *    and USE THIS PARTY is pale.  The bot tapped it and waited two times 240 seconds.  use_off() sees the pale button, slots_out() says which
@@ -11,6 +11,9 @@
  *
  *  - The PARTY tab of a wide screen (an unfolded phone): the round + of a section and the pencil of a card keep their distance to the right edge, so
  *    they are not where they are on a narrow one.  plus_spot() and pencil_spot() look for them on the picture.
+ *
+ *  - 'Set battle party name' (24 December 2026): on an unfolded phone the dimmed page left of and under the dialog is just green and bright enough to
+ *    be a green button.  It was the lowest one, so the bot tapped it three times and OK never.  name_dialog() knows where OK belongs.
  *
  *  Nothing of this comes from the Python code.  run_party_checks() holds it to pictures that are drawn and plays both on a pretend game
  *  (--mobile-test).
@@ -63,6 +66,18 @@ std::optional<Nav::Spot> plus_spot(const cv::Mat& shot, int section_y);
 //  The pencil of the card whose name is read at `card_y`: the one before the last sign on that line (the last one is the trash can, which must never
 //  be tapped); nothing when the two are not seen.
 std::optional<Nav::Spot> pencil_spot(const cv::Mat& shot, int card_y);
+
+//  Where to tap the green button that belongs at `place`: of those that Vision::wide_buttons() sees from `top` on the nearest one, not much higher or
+//  lower than that; `place` itself when there is none.
+Nav::Spot green_at(const cv::Mat& shot, double top, const Nav::Spot& place);
+
+//  'Set battle party name': where to tap its field, its OK and its CANCEL (nothing when that word is not read: the keyboard is over it).
+struct NameDialog{
+    Nav::Spot field;
+    Nav::Spot ok;
+    std::optional<Nav::Spot> cancel;
+};
+NameDialog name_dialog(const cv::Mat& shot, const Nav::Lines& lines);
 
 
 //  ---- the check
