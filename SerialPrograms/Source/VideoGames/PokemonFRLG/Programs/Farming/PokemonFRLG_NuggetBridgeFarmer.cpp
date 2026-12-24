@@ -135,9 +135,7 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
         );
     };
 
-    //  One Nugget: from the nurse to the Rocket and, by losing to him, back
-    //  to the nurse.
-    auto farm_nugget = [&](){
+    auto leave_center = [&](){
         env.console.log("Exiting Pokemon Center...");
         WallClock wait_start = current_time();
         while (true){
@@ -185,6 +183,27 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
         // There is a small delay from seeing the overworld to being able to a actually move.
         pbf_wait(context, 1000ms);
         context.wait_for_all_requests();
+    };
+
+    //  AIPlaysAll: a party that happened to win the last battle still stands
+    //  on the bridge, and nothing above tells that from a loss. A save there
+    //  would keep the Rocket beaten, and he would never give a Nugget again.
+    //  Walking down only leads through a door for someone in the Pokemon
+    //  Center, so go out and back in first. That is also where the reset
+    //  after a failure puts the player: on the doormat, from where a round
+    //  starts the same way as from the nurse. (Which way they look does not
+    //  matter: the way out holds down for two seconds, which turns them.)
+    auto save_in_center = [&](){
+        leave_center();
+        enter_pokecenter(env.console, context);
+        env.console.log("Saving game...");
+        save_game_to_overworld(env.console, context);
+    };
+
+    //  One Nugget: from the Pokemon Center to the Rocket and, by losing to
+    //  him, back to the nurse.
+    auto farm_nugget = [&](){
+        leave_center();
 
         env.console.log("Navigating to Team Rocket member...");
 
@@ -224,7 +243,7 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
 
         env.console.log("Starting battle...");
         bool rocket_spoke = false;
-        wait_start = current_time();
+        WallClock wait_start = current_time();
         while (true){
             BattleMenuWatcher battle_menu(COLOR_RED);
             WhiteDialogWatcher rocket_dialog(COLOR_RED);
@@ -344,18 +363,15 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
     };
 
     //  AIPlaysAll: one walk that missed the Rocket ended the program. Every
-    //  save is made where a round starts, in front of the nurse, so after a
-    //  failure a reset puts the player back there, whatever went wrong. (It
-    //  does not matter which way they look: the way out holds down for two
-    //  seconds, which turns them first.)
+    //  save is made where a round can start, so after a failure a reset puts
+    //  the player back there, whatever went wrong.
     //
     //  The failures count from the last save on, not from the last Nugget:
     //  a Nugget that the next reset takes away again gets nowhere. A party
     //  that beats the Rocket has a Nugget each time and never comes back to
     //  the nurse; that would go on forever. Each failure halves the number
     //  of Nuggets to the next save, so that a walk that misses now and then
-    //  still gets there. Not down to 1: that party would save on the bridge,
-    //  where the Rocket is beaten for good.
+    //  still gets there.
     const uint32_t MAX_FAILURES = 5;
     bool saved = false;
     uint32_t nuggets_since_last_save = 0;
@@ -368,13 +384,9 @@ void NuggetBridgeFarmer::program(SingleSwitchProgramEnvironment& env, ProControl
 
         const uint32_t save_every = PERIODIC_SAVE;
         try{
-            const uint32_t next_save = std::max(
-                save_every >> failures_since_last_save, std::min<uint32_t>(save_every, 2)
-            );
+            const uint32_t next_save = std::max<uint32_t>(save_every >> failures_since_last_save, 1);
             if (save_every != 0 && (!saved || nuggets_since_last_save >= next_save)){
-                env.console.log("Saving game...");
-
-                save_game_to_overworld(env.console, context);
+                save_in_center();
                 saved = true;
                 nuggets_since_last_save = 0;
                 failures_since_last_save = 0;
