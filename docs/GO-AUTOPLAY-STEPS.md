@@ -186,11 +186,11 @@ Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator g
 
 **When:** Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* or *Send gifts* is on.
 
-Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. What was opened and sent today is remembered, so a new start does not visit the same friends again. A round of the daily run that did not come off (the friend list did not open or was lost, no friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.
+Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. The list is at its end when a swipe does not move it any more; names that cannot be read are passed by. When the list closes on the way, it is opened again, once in a round. What was opened and sent today is remembered, so a new start does not visit the same friends again. A round of the daily run that did not come off (the friend list did not open or was lost, no friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.
 
-**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`, `gifts: this round did not come off`
+**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`, `gifts: the list showed a gift from`, `gifts: a part of the friend list gave no new name`, `gifts: the friend list is gone after`, `gifts: this round did not come off`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`, `g_gift_none.png`, `g_gifts_no_name.png`, `g_gifts_lost.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 

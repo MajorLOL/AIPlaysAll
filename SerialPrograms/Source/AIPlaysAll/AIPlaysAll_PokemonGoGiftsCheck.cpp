@@ -634,7 +634,8 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_gifts("a gift that is slow to open", GiftList::Gift::SLOW, 0, "came off, opened: ANNA BERT, swipes: 1, at the map", {});
     check_gifts("the list closes once", GiftList::Gift::THERE, 1, "came off, opened: ANNA BERT, swipes: 1, at the map", {"g_gifts_lost.png"});
     check_gifts("the list closes twice", GiftList::Gift::THERE, 2, "did not come off, opened: ANNA BERT, swipes: 0, at the map", {"g_gifts_lost.png", "g_gifts_lost.png"});
-    //  The run of 24 December 2026 at 18:18: a visit, and one screen after it without a new name.  There were 40 friends more.
+    //  The run of 24 December 2026 at 18:18: a visit, and one screen after it without a new name.  The round before it had read more
+    //  than 30 friends below that one.
     const QStringList no_name{"g_gifts_no_name.png"};
     check_gifts("a name that cannot be read, right after a visit", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA, swipes: 3, at the map", no_name, {"", "DORA"});
     check_gifts("three names in a row that cannot be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 6, at the map", no_name, {"DORA", "", "", "", "EMMA"});
