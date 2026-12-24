@@ -695,7 +695,12 @@ void MobileVideo::start(){
 }
 
 void MobileVideo::stop(){
-    m_stop = true;
+    {
+        //  Under the lock: run_h264() waits for this without a time limit, and
+        //  misses a notice that comes between its look at m_stop and its wait.
+        std::lock_guard<std::mutex> lock(m_lock);
+        m_stop = true;
+    }
     m_changed.notify_all();
     if (m_thread.joinable()){
         m_thread.join();

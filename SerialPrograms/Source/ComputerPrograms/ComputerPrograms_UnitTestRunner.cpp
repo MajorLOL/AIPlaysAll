@@ -64,6 +64,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameBufferCache_Tests.h"
 #include "CommonFramework/VideoPipeline/UI/VideoOverlayDrawer_Tests.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
+#include "CommonFramework/Recording/StreamHistoryTracker_Tests.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt_Tests.h"
 #include "CommonFramework/VideoPipeline/SnapshotManager_Tests.h"
@@ -141,6 +142,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_YUVFrameConversion(ret);
     add_tests_VideoFrameQt(ret);
     add_tests_SnapshotManager(ret);
+    add_tests_StreamHistoryTracker(ret);
     add_tests_ControllerSession(ret);
     add_tests_JoystickTools(ret);
     ML::add_tests_ModelCache(ret);
