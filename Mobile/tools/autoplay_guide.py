@@ -225,10 +225,12 @@ POINTS = [
         "when": "*Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.",
         "does": "Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a "
                 "slot is empty) and fights: fast attacks, charged attacks with their little game, shields. "
-                "Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket "
-                "stop is left alone for 30 minutes.",
+                "Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take "
+                "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
+                "30 minutes.",
         "log": ["Team GO Rocket at the stop - battling", "rocket: USE THIS PARTY", "rocket: the fight has started",
-                "rocket: fight ended after ", "rocket: back on the map", "Team Rocket - not battling"],
+                "rocket: fight ended after ", "rocket: back on the map", "rocket: the party was not taken",
+                "Team Rocket - not battling"],
         "pictures": ["g_rocket", "g_rocket_sN"],
         "funcs": ["rocket_battle", "rocket_fight"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
