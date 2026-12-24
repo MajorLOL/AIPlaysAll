@@ -32,6 +32,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
 | 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
 | ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
+| ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game to the Wild Area ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
 | 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
@@ -109,7 +110,7 @@ AIPlaysAll stands on the work of others. Thank you:
 | | |
 |---|---|
 | [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
-| [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStory of Legends: Z-A |
+| [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A and of Sword and Shield |
 | [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
 | [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke) | The screen models and the battle data for Pokémon GO |
 | [mGBA](https://mgba.io/) and [Vanilla](https://github.com/vanilla-wiiu/vanilla) | The built-in Game Boy, Game Boy Color and Game Boy Advance emulator, and the link to the Wii U |
