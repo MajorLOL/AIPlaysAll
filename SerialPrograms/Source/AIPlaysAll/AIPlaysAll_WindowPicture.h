@@ -12,8 +12,9 @@
  *    - what is left goes on a canvas of 1920x1080 or 1280x720, as large as it
  *      fits, as a capture card would give it.
  *
- *  And how the window that was chosen is found again by its title. Nothing
- *  here touches a window or Qt Multimedia, so all of it is in the tests.
+ *  And how the window that was chosen is found again by its title, and when a
+ *  window that stands still is asked to draw itself. Nothing here touches a
+ *  window or Qt Multimedia, so all of it is in the tests.
  *
  */
 
@@ -107,6 +108,42 @@ private:
     WallClock m_next_look = WallClock::min();
     //  Since when it looks different from "m_bars".
     std::optional<WallClock> m_other_since;
+};
+
+
+//  When to ask a window to draw itself once more. Windows 11 from version 24H2
+//  on gives one picture of a window that stands still, and Qt throws away the
+//  first picture that has another size than the one before it, or than the
+//  window with its unseen borders (QTBUG-135601). There would be no picture of
+//  such a window, or the one from before it changed its size, until something
+//  moves in it.
+class StillWindow{
+public:
+    static constexpr std::chrono::milliseconds ASK_EVERY{500};
+    //  That many times. After that it is only asked now and then, and only when
+    //  there is no picture at all.
+    static constexpr int ASK_TIMES = 6;
+    static constexpr std::chrono::milliseconds ASK_LATER{5000};
+
+    //  A new picture is wanted, whatever there was: the window was just found,
+    //  or it was minimized.
+    void want_picture();
+    //  A picture came.
+    void picture_came(int width, int height);
+
+    //  Look at the window: it has this size now (0: not known). true: ask it.
+    bool look(int width, int height, WallClock now);
+
+private:
+    bool m_wanted = false;
+    //  Of the last picture.
+    int m_width = 0;
+    int m_height = 0;
+    //  What it is asked for now. "m_next" is empty: nothing.
+    std::optional<WallClock> m_next;
+    int m_asked = 0;
+    int m_asked_width = 0;
+    int m_asked_height = 0;
 };
 
 

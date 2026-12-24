@@ -565,7 +565,16 @@ jobs:
           cp "$SRC/Mobile/NOTICE.md" package/AIPlaysAll/Licenses/PokemonGO-NOTICE.md
           cp "$SRC/LICENSE" package/AIPlaysAll/Licenses/PokemonAutomation-MIT-License.txt
           cp "$SRC/SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt" "$SRC"/SerialPrograms/Source/AIPlaysAll/Resources/setup/*-OFL.txt package/AIPlaysAll/Licenses/
-          hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO "AIPlaysAll-macOS-$ARCH.dmg"
+          #  "hdiutil: create failed - Resource busy" when macOS's own scanner
+          #  (XProtect) still looks at the new files: again a little later.
+          for try in 1 2 3 4 5 6; do
+            hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO "AIPlaysAll-macOS-$ARCH.dmg" && break
+            if [ "$try" = 6 ]; then
+              exit 1
+            fi
+            echo "The .dmg was not made (try $try of 6): again in $((5 * try)) seconds."
+            sleep $((5 * try))
+          done
           shasum -a 256 "AIPlaysAll-macOS-$ARCH.dmg" | tee "AIPlaysAll-macOS-$ARCH.dmg.sha256"
           #  The same folder as a zip, for the update from inside the program:
           #  ditto keeps the links and the signature of the .app.

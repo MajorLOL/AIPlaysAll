@@ -252,6 +252,39 @@ PictureBox BlackBars::look(const RawPicture& picture, const PictureBox& window, 
 
 
 
+void StillWindow::want_picture(){
+    m_wanted = true;
+    m_next.reset();
+}
+void StillWindow::picture_came(int width, int height){
+    m_wanted = false;
+    m_width = width;
+    m_height = height;
+}
+bool StillWindow::look(int width, int height, WallClock now){
+    const bool known = width > 0 && height > 0;
+    if (!m_wanted && (!known || (width == m_width && height == m_height))){
+        m_next.reset();
+        return false;
+    }
+    if (!m_next || width != m_asked_width || height != m_asked_height){
+        //  A window that moves gives its picture by itself: wait for that first.
+        m_asked_width = width;
+        m_asked_height = height;
+        m_asked = 0;
+        m_next = now + ASK_EVERY;
+        return false;
+    }
+    if (now < *m_next || (!m_wanted && m_asked >= ASK_TIMES)){
+        return false;
+    }
+    m_asked++;
+    m_next = now + (m_asked < ASK_TIMES ? ASK_EVERY : ASK_LATER);
+    return true;
+}
+
+
+
 ImageRGB32 put_on_canvas(
     const RawPicture& picture, const PictureBox& part,
     size_t canvas_width, size_t canvas_height
@@ -601,6 +634,88 @@ public:
 };
 
 
+class Test_StillWindow : public UnitTest{
+public:
+    Test_StillWindow()
+        : UnitTest("AIPlaysAll::WindowPicture - a window that stands still is asked to draw itself")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        using std::chrono::milliseconds;
+        const WallClock start = current_time();
+        StillWindow window;
+        //  Looks each 0.1 s, as the video input does; how often it was asked.
+        const auto asked = [&](int from_ms, int to_ms, int width, int height){
+            int times = 0;
+            for (int ms = from_ms; ms < to_ms; ms += 100){
+                times += window.look(width, height, start + milliseconds(ms)) ? 1 : 0;
+            }
+            return times;
+        };
+        const auto wrong = [](const char* what, int times, int expected){
+            return std::format("{}: asked {} times, not {}", what, times, expected);
+        };
+
+        //  Nothing is wanted yet.
+        if (const int times = asked(0, 1000, 0, 0); times != 0){
+            return wrong("a window that is not looked at", times, 0);
+        }
+        //  Found, but no picture: after 0.5 s, each 0.5 s, and then each 5 s.
+        window.want_picture();
+        if (const int times = asked(1000, 1500, 1282, 752); times != 0){
+            return wrong("the first half second", times, 0);
+        }
+        if (const int times = asked(1500, 2000, 1282, 752); times != 1){
+            return wrong("the half second after it", times, 1);
+        }
+        if (const int times = asked(2000, 4500, 1282, 752); times != 5){
+            return wrong("until 3.5 s", times, 5);
+        }
+        if (const int times = asked(4500, 19500, 1282, 752); times != 3){
+            return wrong("15 s without any picture", times, 3);
+        }
+        //  The picture is there: never again while the window keeps its size.
+        window.picture_came(1282, 752);
+        if (const int times = asked(19500, 30000, 1282, 752); times != 0){
+            return wrong("a picture of the right size", times, 0);
+        }
+        //  Another size, and the picture is still the old one.
+        if (const int times = asked(30000, 31000, 1282, 832); times != 1){
+            return wrong("1 s of another size", times, 1);
+        }
+        window.picture_came(1282, 832);
+        if (const int times = asked(31000, 35000, 1282, 832); times != 0){
+            return wrong("a picture of the new size", times, 0);
+        }
+        //  Somebody makes it larger with the mouse: not on the way.
+        for (int c = 0; c < 30; c++){
+            if (window.look(1282 + c, 832, start + milliseconds(35000 + 100 * c))){
+                return "asked while its size was changing";
+            }
+        }
+        window.picture_came(1311, 832);
+        //  Windows and the window never agree about its size: it stops.
+        if (const int times = asked(38000, 60000, 1300, 800); times != StillWindow::ASK_TIMES){
+            return wrong("a size that never fits", times, StillWindow::ASK_TIMES);
+        }
+        //  It was minimized: a new picture, also of the same size.
+        window.picture_came(1300, 800);
+        window.want_picture();
+        if (const int times = asked(60000, 61000, 1300, 800); times != 1){
+            return wrong("after it was minimized", times, 1);
+        }
+        //  Its size is not known: only while there is no picture.
+        if (const int times = asked(61000, 62000, 0, 0); times != 1){
+            return wrong("no size and no picture", times, 1);
+        }
+        window.picture_came(1300, 800);
+        if (const int times = asked(62000, 65000, 0, 0); times != 0){
+            return wrong("no size, but a picture", times, 0);
+        }
+        return true;
+    }
+};
+
+
 }
 
 
@@ -639,6 +754,7 @@ void add_tests_WindowPicture(UnitTestDatabase& database){
     });
     database.add<Test_CanvasOutside>();
     database.add<Test_BlackBars>();
+    database.add<Test_StillWindow>();
 }
 
 

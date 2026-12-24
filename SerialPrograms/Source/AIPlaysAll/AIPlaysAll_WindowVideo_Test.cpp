@@ -16,8 +16,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <optional>
 #include <set>
 #include <QApplication>
+#include <QCapturableWindow>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -31,6 +33,7 @@
 #include <QThread>
 #include <QTimer>
 #include <QWidget>
+#include <QWindowCapture>
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Logging/GlobalLogger.h"
@@ -38,6 +41,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/VideoSourceOption.h"
+#include "AIPlaysAll_WindowPlace.h"
 #include "AIPlaysAll_WindowVideo.h"
 
 namespace PokemonAutomation{
@@ -85,6 +89,17 @@ uint32_t time_as_color(){
 }
 
 
+//  Windows and Linux do not draw the part of a window that is outside of the
+//  screen: white, on Windows. So the window, its black bars and the page next to
+//  it (see_display()) have to fit on it, and the screen of GitHub's Windows has
+//  only 1024x768.
+QRect screen_to_use(){
+    return QGuiApplication::primaryScreen()->availableGeometry();
+}
+QSize normal_game(){
+    const QSize screen = screen_to_use().size();
+    return screen.width() < 1920 || screen.height() < 860 ? QSize(640, 360) : QSize(1280, 720);
+}
 //  Larger than 2560x1440: not every picture of such a window is taken.
 constexpr QSize LARGE_GAME(2816, 1584);
 
@@ -133,12 +148,9 @@ private:
         }
     }
     void set_size(){
-        m_game = QRect(QPoint(0, m_bars ? 40 : 0), m_large ? LARGE_GAME : QSize(1280, 720));
+        m_game = QRect(QPoint(0, m_bars ? 40 : 0), m_large ? LARGE_GAME : normal_game());
         setFixedSize(m_game.width(), m_game.height() + (m_bars ? 80 : 0));
-        if (m_large){
-            //  All of it on the screen: Linux gives no picture of the rest.
-            move(0, 0);
-        }
+        move(screen_to_use().topLeft());
     }
     virtual void paintEvent(QPaintEvent*) override{
         QPainter painter(this);
@@ -218,6 +230,42 @@ QString check_picture(const VideoSnapshot& snapshot, int step){
         }
     }
     return QString();
+}
+
+
+//  What is where in a picture, in some lines of letters: the log of a build shows
+//  no pictures.
+QStringList picture_in_letters(const ImageRGB32& picture, int step){
+    constexpr int COLUMNS = 64;
+    constexpr int ROWS = 18;
+    struct Letter{
+        QRgb color;
+        char letter;
+    };
+    const Letter letters[] = {
+        {TOP_LEFT, 'R'}, {TOP_RIGHT, 'G'}, {BOTTOM_LEFT, 'B'}, {BOTTOM_RIGHT, 'Y'},
+        {step_as_color(step), 's'}, {0xffffffff, 'w'}, {0xff000000, '.'},
+    };
+    QStringList lines;
+    for (int r = 0; r < ROWS; r++){
+        QString line;
+        for (int c = 0; c < COLUMNS; c++){
+            const uint32_t pixel = picture.pixel(
+                (2 * c + 1) * picture.width() / (2 * COLUMNS),
+                (2 * r + 1) * picture.height() / (2 * ROWS)
+            );
+            char letter = '?';
+            for (const Letter& known : letters){
+                if (about(pixel, known.color)){
+                    letter = known.letter;
+                    break;
+                }
+            }
+            line += QChar(letter);
+        }
+        lines << line;
+    }
+    return lines;
 }
 
 
@@ -315,14 +363,42 @@ private:
             ? QString("ok: %1, after %2 ms").arg(what).arg(timer.elapsed())
             : QString("FAILED: %1: %2").arg(what, error)
         );
+        if (!ok){
+            say_window();
+            if (snapshot){
+                for (const QString& line : picture_in_letters(*snapshot.frame, m_step)){
+                    say("  " + line);
+                }
+            }
+        }
         return ok;
+    }
+    //  Where it went wrong: does Qt know the window, and is it on the screen?
+    void say_window(){
+        int known = 0;
+        for (const QCapturableWindow& window : QWindowCapture::capturableWindows()){
+            known += window.description() == m_title ? 1 : 0;
+        }
+        QString line = QString("  the process of the window %1; Qt knows %2 with its title")
+            .arg(m_window.state() == QProcess::Running ? "runs" : "does not run").arg(known);
+        const std::optional<WindowPlace> place = window_place(find_other_window(m_title.toStdWString()));
+        if (place){
+            line += place->minimized
+                ? QString("; it is minimized")
+                : QString("; %1x%2 at (%3, %4)").arg(place->width).arg(place->height).arg(place->x).arg(place->y);
+        }
+        say(line);
     }
 
     //  The picture on the page of a program: it has to draw itself again for
     //  each new picture. (Beside the window that is looked at, not over it.)
     bool see_display(VideoSource_Window& source){
+        const QSize game = normal_game();
         QWidget page;
-        page.setGeometry(1300, 60, 640, 360);
+        page.setGeometry(QRect(
+            screen_to_use().topLeft() + QPoint(game.width() + 20, 60),
+            QSize(game.width() / 2 - 20, game.height() / 2)
+        ));
         DrawCounter counter;
         source.add_rendered_frame_listener(counter);
         QWidget* display = source.make_display_QtWidget(&page);
@@ -350,6 +426,9 @@ private:
         if (source.state() == VideoSource_Window::State::NOT_SUPPORTED){
             return 2;
         }
+        const QRect screen = screen_to_use();
+        say(QString("the screen has %1x%2 for windows: a game of %3x%4 in the window")
+            .arg(screen.width()).arg(screen.height()).arg(normal_game().width()).arg(normal_game().height()));
         wait(1500, []{ return false; });
         if (source.state() != VideoSource_Window::State::WAITING || source.snapshot_latest_blocking()){
             say("FAILED: there is something to see before the window is open");
@@ -404,7 +483,6 @@ private:
 
         //  The last picture before a large window stands still may be one of
         //  those that are not taken at once.
-        const QSize screen = QGuiApplication::primaryScreen()->size();
         for (int c = 0; c < 3 && screen.width() > LARGE_GAME.width() && screen.height() > LARGE_GAME.height() + 60; c++){
             command("large moving");
             wait(1200, []{ return false; });
