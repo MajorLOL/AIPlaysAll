@@ -1003,8 +1003,8 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                     if (egg.walked != "0" || tried.count(place)){
                         continue;
                     }
-                    //  (24 Dec 2026, 11:45: the egg that had gone into the infinite incubator at 11:16 still stood at 0 km, was tapped first and cost 22 s;
-                    //  a phone that lies still would have paid that every half hour, for each egg in an incubator)
+                    //  (24 Dec 2026, 11:45 and 12:15: the egg that had gone into the infinite incubator at 11:16 still stood at 0 km, was tapped first and
+                    //  cost 22 s; a phone that lies still pays that every half hour, for each egg in an incubator)
                     if (egg_incubated(shot, egg)){
                         host.log(QString("eggs: the egg of %1 km at (%2, %3) is in an incubator already - leaving it alone").arg(egg.km).arg(egg.x).arg(egg.y));
                         tried.insert(place);
