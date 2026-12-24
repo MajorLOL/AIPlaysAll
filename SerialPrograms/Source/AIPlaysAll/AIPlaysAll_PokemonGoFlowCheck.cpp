@@ -450,7 +450,9 @@ QJsonObject run_object(const Run& run){
 //  without one) and what is on the screen then.
 class LetGo : public Pretend::Game{
 public:
-    enum Screen{ PARTY, FIGHT, ATTACK, MAP };    //  ATTACK: the fight during a charged attack, without its name boxes (BACK does nothing there)
+    //  ATTACK: the fight during a charged attack, without its name boxes.  BACK there, and on the party screen, brings the question
+    //  'Exit the Trainer Battle?' (ASK_FIGHT, ASK_PARTY).
+    enum Screen{ PARTY, FIGHT, ATTACK, MAP, ASK_FIGHT, ASK_PARTY };
     struct Part{
         QString result;
         Screen after;
@@ -462,36 +464,62 @@ public:
     int fights = 0;
     int backs = 0;                              //  BACK in the middle of the fight
     int taps = 0;                               //  taps of the menus in the middle of the fight
+    int given_up = 0;                           //  YES to 'Exit the Trainer Battle?' in a fight
+    QStringList teams;                          //  the parties that the fights were fought with
     bool stopped = false;                       //  the person pressed Stop during the fight
 
     cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
     Nav::Lines lines() override{
         Nav::Lines out;
-        if (m_screen == PARTY){
-            for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
-                                          std::pair<const char*, int>("CHOOSE YOUR PARTY", 1100), std::pair<const char*, int>("USE THIS PARTY", 1930)}){
+        if (m_screen == ASK_FIGHT || m_screen == ASK_PARTY){
+            for (const auto& [text, y] : {std::pair<const char*, int>("EXIT THE TRAINER BATTLE?", 950), std::pair<const char*, int>("YES", 1231),
+                                          std::pair<const char*, int>("NO", NO_AT)}){
                 Nav::Line line;
                 line.text = text;
-                line.x = 700;
+                line.x = 884;
                 line.y = y;
-                int x = 700;
+                line.words.push_back(Nav::Word{line.text, 884, y});
+                out.push_back(line);
+            }
+        }
+        if (m_screen == PARTY){
+            for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
+                                          std::pair<const char*, int>("CHOOSE YOUR PARTY", 1100), std::pair<const char*, int>("1498 1499 1497", 1488),
+                                          std::pair<const char*, int>("TOXTRICITY WEEZING NOCTOWL", 1815), std::pair<const char*, int>("USE THIS PARTY", 1930)}){
+                Nav::Line line;
+                line.text = text;
+                line.x = 553;
+                line.y = y;
+                int x = 553;
                 for (const QString& word : line.text.split(' ')){
                     line.words.push_back(Nav::Word{word, x, y});
-                    x += 120;
+                    x += y > 1400 && y < 1900 ? 330 : 120;                  //  (the CPs and the names of the party: a tile further)
                 }
                 out.push_back(line);
             }
         }
         return out;
     }
-    void touch(int, int) override{ taps += m_screen == FIGHT ? 1 : 0; }
+    void touch(int, int y) override{
+        taps += m_screen == FIGHT ? 1 : 0;
+        if (m_screen == ASK_FIGHT || m_screen == ASK_PARTY){
+            const bool yes = y < NO_AT - 60;
+            given_up += yes && m_screen == ASK_FIGHT ? 1 : 0;
+            show(yes ? MAP : m_screen == ASK_FIGHT ? FIGHT : PARTY);
+        }
+    }
     void drag(int, int, int, int) override{}
     void go_back() override{
         backs += m_screen == FIGHT ? 1 : 0;
-        show(m_screen == ATTACK ? FIGHT : MAP);
+        show(m_screen == ATTACK ? ASK_FIGHT : m_screen == PARTY ? ASK_PARTY : MAP);
     }
     bool stop() override{ return stopped && fights > 0; }
-    Loop::Result fight(const std::vector<Battle::Mon>&, const std::vector<Point>&) override{
+    Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>&) override{
+        QStringList mons;
+        for (const Battle::Mon& mon : team){
+            mons << mon.species;
+        }
+        teams << mons.join("/");
         const Part& part = m_script.at(std::min((size_t)fights, m_script.size() - 1));
         fights++;
         t += 20;
@@ -503,6 +531,7 @@ public:
     }
 
 private:
+    static constexpr int NO_AT = 1400;
     void show(Screen screen){
         m_screen = screen;
         map = screen == MAP;
@@ -538,19 +567,26 @@ int check_let_go(const QString& fixtures, QStringList& report){
         {"still on after the second one without a result", PARTY, {{"", PARTY}, {"", FIGHT}, {"loss", MAP}}, 5, false, 3, 1, 0},
         {"let go of during an attack", PARTY, {{"", ATTACK}, {"win", MAP}}, 1, false, 2, 1, 0},
         {"let go of during an attack, with more battles to come", PARTY, {{"", ATTACK}, {"", ATTACK}, {"loss", MAP}}, 2, false, 3, 1, 0},
+        {"without a result that ends on its party screen", PARTY, {{"", PARTY}}, 1, false, 1, 0, 0},     //  (YES to the question is right there)
         {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
         {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
     };
     int wrong = 0;
+    const QString party = "toxtricity/weezing/noctowl";
     for (const Case& one : cases){
         LetGo game(fight, one.first, one.script);
         game.stopped = one.stopped;
         const Run run = battle_run(game, {}, one.count);
-        if (game.fights != one.fights || run.fought != one.fought || game.backs != one.backs || game.taps != 0 || game.told.contains("RESTARTED")){
+        if (game.fights != one.fights || run.fought != one.fought || game.backs != one.backs || game.taps != 0 || game.given_up != 0
+            || game.told.contains("RESTARTED")){
             wrong++;
             report << QString("FAILED: a fight %1: the loop was started %2 times (not %3), %4 fought (not %5), BACK in the fight %6 times (not %7), "
-                              "%8 taps of the menus in it - %9").arg(one.name).arg(game.fights).arg(one.fights).arg(run.fought).arg(one.fought)
-                              .arg(game.backs).arg(one.backs).arg(game.taps).arg(game.told.join(" / "));
+                              "%8 taps of the menus in it, given up %10 times - %9").arg(one.name).arg(game.fights).arg(one.fights).arg(run.fought).arg(one.fought)
+                              .arg(game.backs).arg(one.backs).arg(game.taps).arg(game.told.join(" / ")).arg(game.given_up);
+        }
+        if (one.first == PARTY && game.teams.count(party) != game.fights){          //  (the wrong team in mind chooses the wrong Pokémon and shields)
+            wrong++;
+            report << QString("FAILED: a fight %1 was not fought on with the party of its party screen: %2").arg(one.name, game.teams.join(", "));
         }
     }
     return wrong;

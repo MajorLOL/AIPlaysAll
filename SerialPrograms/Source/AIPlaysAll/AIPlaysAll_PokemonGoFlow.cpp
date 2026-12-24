@@ -337,6 +337,7 @@ bool hatch_egg(Host& host){
 }
 
 bool to_map(Host& host, bool leaving_setup, bool* fight){
+    bool setup = leaving_setup;                         //  'Exit the Trainer Battle?' is about a league screen, not about a fight
     int yes_taps = 0;
     int others = 0;                                     //  looks at a screen that is not known
     int parties = 0;                                    //  looks at the party screen
@@ -359,11 +360,12 @@ bool to_map(Host& host, bool leaving_setup, bool* fight){
         const Nav::Lines lines = host.ocr_lines(shot, 100, std::nullopt, 0.6);
         const QString kind = battle_kind(host, shot, lines);
         host.beat();
+        setup = setup || (fight != nullptr && (kind == "party" || kind == "league"));
         if (kind == "exit"){
             cancel_exit(host, lines);
         }else if (kind == "exit_battle"){
             const Nav::ExitSpots spots = Nav::exit_battle_spots(lines, (double)shot.rows / 2208);
-            if (leaving_setup && yes_taps < 3){
+            if (setup && yes_taps < 3){
                 yes_taps++;
                 host.log("battle: leaving the league screens - answering YES to 'Exit the Trainer Battle?' "
                          "(no battle was started), at " + spot_text(spots.yes));
@@ -391,7 +393,7 @@ bool to_map(Host& host, bool leaving_setup, bool* fight){
     return host.on_map(host.screenshot());
 }
 
-Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change){
+Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change, bool after_fight){
     const QString league = host.league();
     Info info;
     const QStringList names = host.team_names();
@@ -402,7 +404,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
     std::optional<std::vector<Spot>> menu_spots;
     int others = 0;
     cv::Mat other_shot;                         //  the last screen that was not known
-    bool tapped = false;
+    bool tapped = after_fight;                  //  (an attack of a fight that is still on looks like a screen that is not known: no BACK at once)
     bool in_setup = false;                      //  the league list or party screen was seen
     struct Claim{                               //  the claim button and what follows it
         int taps = 0;
@@ -539,8 +541,10 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
             //  (the caller starts the fight from the party screen, or fights the one that is on the screen)
         }else if (info.leave){
             host.log("battle: the screen is left as it is (no BACK: that could throw a reward away)");
-        }else if (!to_map(host, in_setup)){
-            if (restart){
+        }else if (!to_map(host, in_setup, stay ? &info.fight : nullptr)){
+            if (info.fight){
+                //  (it was still behind 'Exit the Trainer Battle?': no restart, that would give it up)
+            }else if (restart){
                 host.log("battle: could not get back to the map - restarting the game");
                 host.restart_game();
             }else{
@@ -972,6 +976,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     bool unfinished = false;                        //  the last fight ended without a result
     int battle = 1;                                 //  the number of the battle (for the log)
     int again = 0;                                  //  how often a fight was taken up again
+    std::vector<Battle::Mon> fighting = team;       //  the party of the last fight, as it was read on the party screen
 
     auto done_text = [&](const Loop::Result& fought) -> QString{
         if (fought.result == "win" || fought.result == "loss"){
@@ -984,7 +989,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     auto fight_on = [&]() -> bool{
         again++;
         host.log("battle: a fight is on the screen - fighting it");
-        const Loop::Result fought = host.fight(team, {});
+        const Loop::Result fought = host.fight(fighting, {});
         unfinished = fought.result.isEmpty();
         if (unfinished){
             return false;
@@ -1005,7 +1010,8 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             cv::Mat shot = host.screenshot();
             //  Not out of a fight that is still going on: YES to 'Exit the Trainer Battle?' or a restart would give it up, and what comes
             //  after the battles would tap in it (on 24 December 2026 the friend list for the gifts was looked for in the second fight).
-            //  It is fought to its end first, also when it only shows itself on the way to the map (an attack takes its name boxes away).
+            //  It is fought to its end first, also when it only shows itself on the way to the map (an attack takes its name boxes away:
+            //  the question is answered with NO as long as the last fight has no result).
             bool fight = Loop::fight_on_picture(host, shot);
             for (;;){
                 if (fight && again < FIGHT_AGAIN){
@@ -1019,7 +1025,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                     continue;
                 }
                 fight = false;
-                if (host.on_map(shot) || to_map(host, true, again < FIGHT_AGAIN ? &fight : nullptr)){
+                if (host.on_map(shot) || to_map(host, !unfinished, again < FIGHT_AGAIN ? &fight : nullptr)){
                     return;
                 }
                 if (!fight){
@@ -1090,7 +1096,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 host.log(QString("battle: the run time is up - no new battle after %1").arg(res.fought));
                 break;
             }
-            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; });
+            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; }, unfinished);
             if (info.fight && again < FIGHT_AGAIN){
                 if (!fight_on()){
                     n--;                            //  (still no result: this battle is not counted, and the screen is looked at again)
@@ -1117,7 +1123,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             if (!title_ok){
                 break;
             }
-            std::vector<Battle::Mon> fighting = team;
+            fighting = team;
             if (!info.seen.empty()){
                 QStringList said;
                 for (const std::pair<QString, int>& one : info.seen){
