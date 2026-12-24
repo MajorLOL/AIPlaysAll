@@ -50,8 +50,8 @@ const int HATCH_SEEN = 2;                   //  the hatching is gone through thi
 const int OTHERS_BACK = 3;                  //  a screen that is not known and that came after a tap: BACK when it is still there at this look
 const int WAKES = 2;                        //  a game that dimmed itself (nothing was touched for minutes) is woken this often at most in one walk
 const int LEAGUES_PARTY = 2;                //  the leagues are asked for and a party screen is there at this many looks: a set is going on in that league
-const int PARTY_SWAPS = 6;                  //  Pokémon that may not take part in the league are changed this often at most
-const double PARTY_SWAP_SECONDS = 25;       //  ... and the time that one takes
+const int PARTY_SWAPS = 6;                  //  Pokémon that may not take part in the league, or are too weak for it, are changed this often at most
+const double PARTY_SWAP_SECONDS = 60;       //  ... and the time that one takes (a few searches in the list)
 const Point MENU_BTN = {884, 1985};         //  Poké Ball button on the map -> main menu
 const double TH_CLASS = 0.5;                //  minimal certainty of the screen classifier
 
@@ -386,7 +386,7 @@ bool to_map(Host& host, bool leaving_setup){
     return host.on_map(host.screenshot());
 }
 
-Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change){
+Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std::function<bool(const Info&)>& may_change, Swaps* tried_before){
     const QString league = host.league();
     Info info;
     const QStringList names = host.team_names();
@@ -413,8 +413,9 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
     int popups = 0;                             //  pop-ups that were tapped away
     int hatches = 0;                            //  eggs that hatched on the way
     int wakes = 0;                              //  how often the dimmed game was woken
-    int swaps = 0;                              //  Pokémon of the party that were changed for one that may take part
-    std::set<int> tried;                        //  ... the CP of those that were in it
+    int swaps = 0;                              //  Pokémon of the party that were changed for another one
+    Swaps tried_here;
+    Swaps& tried = tried_before != nullptr ? *tried_before : tried_here;
     int league_party = 0;                       //  looks at a party screen when the leagues were asked for
     int max_steps = BATTLE_NAV_STEPS;
     double max_seconds = BATTLE_NAV_SECONDS;
@@ -641,12 +642,24 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                     }
                 }
                 host.save_picture("g_battle_party.png", shot);
-                if (may_change && Party::use_off(shot) && may_change(info)){    //  (a cup that does not take every type: a tap on the pale button does nothing)
-                    QStringList read;
-                    for (const std::pair<QString, int>& one : info.seen){
-                        read << one.first;
+                const bool off = may_change && Party::use_off(shot);
+                if (may_change && !off && swaps < PARTY_SWAPS){     //  (one far under the limit loses the battle for the other two: looked at once)
+                    const std::optional<int> weak = Party::weak_slot(cps, shot.cols, Party::cap_of(lines), tried.weak);
+                    if (weak.has_value() && may_change(info)){
+                        const QString why = Party::swap_out(host, shot, lines, cps, info.seen, tried, weak);
+                        if (!why.isEmpty()){
+                            host.log("battle: it stays in the party: " + why);
+                        }
+                        swaps++;
+                        max_steps++;
+                        max_seconds += PARTY_SWAP_SECONDS;
+                        tapped = true;
+                        info.ok = false;
+                        continue;
                     }
-                    const QString why = swaps < PARTY_SWAPS ? Party::swap_out(host, shot, cps, read, tried)
+                }
+                if (off && may_change(info)){           //  (a cup that does not take every type: a tap on the pale button does nothing)
+                    const QString why = swaps < PARTY_SWAPS ? Party::swap_out(host, shot, lines, cps, info.seen, tried)
                                                             : QString("%1 others did not help").arg(swaps);
                     if (why.isEmpty()){
                         swaps++;
@@ -958,6 +971,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     QString chosen_before;                          //  the league that was chosen on the list in this run
     bool interrupted = false;
     bool unfinished = false;                        //  the last fight ended without a result
+    Swaps swaps;                                    //  what was tried on the party
 
     //  The walk back to the map at the end, whatever way the battles ended.
     auto finally_do = [&](){
@@ -1041,7 +1055,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 host.log(QString("battle: the run time is up - no new battle after %1").arg(res.fought));
                 break;
             }
-            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; });
+            const Info info = open_menu(host, true, true, false, [&](const Info& now){ return fits(now).ok; }, &swaps);
             if (!info.ok){
                 host.log("battle: the party screen was not reached: " + info.why);
                 res.leave = info.leave;

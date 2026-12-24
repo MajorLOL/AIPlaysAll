@@ -175,6 +175,9 @@ struct PartyWant{
 //  The members of the team of a league that can fight now: that of "ready" (Collection::ready_teams()) where the file has three for it, else that of
 //  "teams"; empty without three.  "teams" is made of what your Pokémon can become (Litleo of CP 507 for the Great League, 23 December 2026).
 QJsonArray team_to_play(const QJsonObject& teams, const QString& title);
+//  The Pokémon of "ready" (the team and its reserves) for the league that a party screen names, the one that is worth most first: the name to search
+//  for and the CP.  Empty when the file has none for that league: a cup is never taken for the league of its CP, it does not take every type.
+std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Nav::Lines& party_screen);
 //  party_wanted(): the leagues of a teams file with a whole team (the first team of a section counts).  One that is not there yet (a member has to
 //  evolve, or has less than PARTY_READY of the CP it is made for) gets no party, because the battles would be fought with it: `not_ready` says which
 //  ("GREAT LEAGUE: Litleo CP 507 of 1493, ...").

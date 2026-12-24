@@ -629,6 +629,7 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
     hooks.beat = beat;
     hooks.no_more = time_up;
     hooks.team_names = [this]{ return m_team_names; };
+    hooks.fighters = [this](const Nav::Lines& screen){ return Teams::fighters(load_teams(), screen); };
     hooks.day_count = [this](const QString& key){
         (key == "won" ? m_won : m_lost)++;
         if (m_on_count){

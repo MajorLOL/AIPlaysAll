@@ -33,6 +33,13 @@ const double TAP_Y = 0.075;                                 //  the middle of th
 const int DARK = 130;                                       //  letters and a Pokémon that takes part have pixels darker than this ...
 const double DARK_SHARE = 0.003;                            //  ... and a faded one has none
 
+//  The search for another Pokémon in the list.
+const double NEAR_TOP = 0.93;                               //  first the ones from this share of the highest CP of the league ...
+const double HALF = 0.50;                                   //  ... then down to WEAK, to this share, and what is left
+const int NAMES_MISSING = 3;                                //  this many Pokémon of the teams file that are not in the list any more: no more of them
+const int SAME_AGAIN = 3;                                   //  a search that only shows the kinds of the party is done again without those, this often at most
+const int ERASE = 40;                                       //  letters taken out of the search field when it is not known what is in it
+
 bool usable(const cv::Mat& img){
     return !img.empty() && img.type() == CV_8UC3;
 }
@@ -81,17 +88,20 @@ struct Row{
     std::array<std::optional<Nav::PartyCp>, 3> cps;
     double y = CP_Y;
 };
+int column_of(const Nav::PartyCp& cp, int w){
+    int best = 0;
+    for (int i = 1; i < 3; i++){
+        if (std::abs((double)cp.x / w - TILE_X[i]) < std::abs((double)cp.x / w - TILE_X[best])){
+            best = i;
+        }
+    }
+    return best;
+}
 Row row_of(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps){
     Row out;
     int top = shot.rows;
     for (const Nav::PartyCp& cp : cps){
-        size_t best = 0;
-        for (size_t i = 1; i < 3; i++){
-            if (std::abs((double)cp.x / shot.cols - TILE_X[i]) < std::abs((double)cp.x / shot.cols - TILE_X[best])){
-                best = i;
-            }
-        }
-        out.cps[best] = cp;
+        out.cps[(size_t)column_of(cp, shot.cols)] = cp;
         top = std::min(top, cp.y);
     }
     if (!cps.empty()){
@@ -102,6 +112,30 @@ Row row_of(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps){
 
 bool same_name(const QString& a, const QString& b){
     return !a.isEmpty() && !b.isEmpty() && Nav::similarity(a.toUpper(), b.toUpper()) >= 0.8;
+}
+
+//  The word Search in the list of the Pokémon: nothing is typed there yet.
+const Nav::Word* search_word(const Nav::Lines& lines){
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            if (Nav::like(Nav::plain(word.text), "SEARCH", 0.8)){
+                return &word;
+            }
+        }
+    }
+    return nullptr;
+}
+
+//  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).
+const Nav::Word* cancel_word(const Nav::Lines& lines, int h){
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& word : line.words){
+            if (word.y > 0.85 * h && Nav::like(Nav::plain(word.text), "CANCEL", 0.8)){
+                return &word;
+            }
+        }
+    }
+    return nullptr;
 }
 
 }   //  namespace
@@ -151,17 +185,61 @@ std::vector<int> slots_out(const cv::Mat& shot, const std::vector<Nav::PartyCp>&
     return out;
 }
 
-std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h){
-    static const QRegularExpression number("^(?:CP)?(\\d{2,4})$", QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression not_letter("[^\\p{L}]");
-    double search = Nav::PICKER_SEARCH[1] * h;
+int cap_of(const Nav::Lines& lines){
+    static const QRegularExpression max_cp("MAX\\s*CP\\D*(\\d[\\d.,\\s]*)");
+    static const QRegularExpression not_digit("\\D");
     for (const Nav::Line& line : lines){
-        for (const Nav::Word& word : line.words){
-            if (Nav::like(Nav::plain(word.text), "SEARCH", 0.8)){
-                search = word.y;
-            }
+        const QRegularExpressionMatch m = max_cp.match(line.text.toUpper());
+        if (m.hasMatch()){
+            const int cap = m.captured(1).remove(not_digit).toInt();
+            return cap >= 100 && cap < 10000 ? cap : 0;
         }
     }
+    return 0;
+}
+
+std::optional<int> weak_slot(const std::vector<Nav::PartyCp>& cps, int w, int cap, const std::set<int>& looked){
+    const Nav::PartyCp* weakest = nullptr;
+    for (const Nav::PartyCp& cp : cps){
+        if (cp.cp < WEAK * cap && !looked.contains(cp.cp) && (weakest == nullptr || cp.cp < weakest->cp)){
+            weakest = &cp;
+        }
+    }
+    if (weakest == nullptr){
+        return std::nullopt;
+    }
+    return column_of(*weakest, w);
+}
+
+QString cp_search(int from, int to, const std::set<int>& skip){
+    QStringList parts;
+    int start = from;
+    const auto close = [&](int end){
+        if (start < end){
+            parts << QString("cp%1-%2").arg(start).arg(end);
+        }else if (start == end){
+            parts << QString("cp%1").arg(start);
+        }
+    };
+    for (int cp : skip){                        //  (a set is in order)
+        if (cp >= start && cp <= to){
+            close(cp - 1);
+            start = cp + 1;
+        }
+    }
+    close(to);
+    return parts.join(',');
+}
+
+std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search_y){
+    static const QRegularExpression number("^(?:CP)?(\\d{2,4})$", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression not_letter("[^\\p{L}]");
+    double search = search_y > 0 ? search_y : Nav::PICKER_SEARCH[1] * h;
+    if (const Nav::Word* word = search_word(lines)){
+        search = word->y;
+    }
+    //  (0.248 of the height on a narrow phone, 0.431 on an unfolded one, and the name as much further under the CP)
+    const double scale = std::max(search / (Nav::PICKER_SEARCH[1] * h), 1.0);
     std::vector<Tile> out;
     std::vector<int> rows;                      //  the height of the number of each tile
     for (const Nav::Line& line : lines){
@@ -176,7 +254,7 @@ std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h){
             for (const Nav::Line& below : lines){               //  the name: the longest word under the number, in its column
                 for (const Nav::Word& name : below.words){
                     const QString letters = QString(name.text).remove(not_letter);
-                    if (name.y > word.y + 0.05 * h && name.y < word.y + 0.14 * h && std::abs(name.x - word.x) < 0.10 * w
+                    if (name.y > word.y + 0.05 * scale * h && name.y < word.y + 0.14 * scale * h && std::abs(name.x - word.x) < 0.10 * w
                         && letters.size() >= 3 && letters.size() > tile.name.size()){
                         tile.name = letters;
                     }
@@ -203,50 +281,174 @@ std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h){
     return sorted;
 }
 
-QString swap_out(Flow::Host& host, const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps, const QStringList& names, std::set<int>& tried){
-    const std::vector<int> out = slots_out(shot, cps);
-    if (out.empty()){
-        return "none of its Pokémon is faded";
+QString swap_out(
+    Flow::Host& host, const cv::Mat& shot, const Nav::Lines& screen, const std::vector<Nav::PartyCp>& cps,
+    const std::vector<std::pair<QString, int>>& seen, Flow::Swaps& swaps, std::optional<int> weak
+){
+    int slot = 0;
+    if (weak.has_value()){
+        slot = *weak;
+    }else{
+        const std::vector<int> out = slots_out(shot, cps);
+        if (out.empty()){
+            return "none of its Pokémon is faded";
+        }
+        slot = out[0];
     }
     const Row row = row_of(shot, cps);
-    const int slot = out[0];
+    const int cap = cap_of(screen);
     const std::optional<Nav::PartyCp> old = row.cps[(size_t)slot];
-    host.log(QString("battle: USE THIS PARTY is pale: Pokémon %1 of the party (%2) may not take part in this league - choosing another one")
-        .arg(slot + 1).arg(old.has_value() ? QString("CP %1").arg(old->cp) : QString("no CP read")));
+    const QString who = QString("Pokémon %1 of the party (%2)").arg(slot + 1).arg(old.has_value() ? QString("CP %1").arg(old->cp) : QString("no CP read"));
+    host.log(weak.has_value() ? QString("battle: %1 is far under the %2 that this league takes - looking for a better one").arg(who).arg(cap)
+                              : QString("battle: USE THIS PARTY is pale: %1 may not take part in this league - choosing another one").arg(who));
+    if (old.has_value()){
+        swaps.cps.insert(old->cp);
+        if (weak.has_value()){
+            swaps.weak.insert(old->cp);
+        }
+    }
     host.tap((int)(TILE_X[slot] * shot.cols), (int)((row.y + TAP_Y) * shot.rows));
-    const cv::Mat list = Flow::settled(host, 1.8);
-    const Nav::Lines lines = host.ocr_lines(list, 0, std::nullopt);
+    cv::Mat list = Flow::settled(host, 1.8);
+    Nav::Lines lines = host.ocr_lines(list, 0, std::nullopt);
     host.beat();
-    if (Nav::party_screen(lines, list.rows) != "picker"){
-        host.save_picture("g_battle_swap.png", list);
+    host.save_picture("g_battle_swap.png", list);
+    if (cancel_word(lines, list.rows) == nullptr){
         return "the list of the Pokémon did not open (see debug/g_battle_swap.png)";
     }
-    for (const Nav::PartyCp& cp : cps){
-        tried.insert(cp.cp);
-    }
-    for (const Tile& tile : picker_tiles(lines, list.cols, list.rows)){
-        if (tried.contains(tile.cp) || std::any_of(names.begin(), names.end(), [&](const QString& name){ return same_name(name, tile.name); })){
+
+    //  The other two: the game takes no two of a kind.  (A name that was not read: the same CP is taken for the same Pokémon.)
+    std::vector<std::pair<QString, int>> others;
+    std::set<int> skip = swaps.cps;
+    for (int i = 0; i < 3; i++){
+        const std::optional<Nav::PartyCp>& cp = row.cps[(size_t)i];
+        if (i == slot || !cp.has_value()){
             continue;
         }
-        tried.insert(tile.cp);
-        host.log(QString("battle: taking %1 CP %2 at (%3, %4)").arg(tile.name.isEmpty() ? QString("the Pokémon with") : tile.name).arg(tile.cp)
-            .arg(tile.at.first).arg(tile.at.second));
-        host.tap(tile.at.first, tile.at.second);
+        const auto named = std::find_if(seen.begin(), seen.end(), [&](const std::pair<QString, int>& one){ return one.second == cp->cp; });
+        others.emplace_back(named == seen.end() ? QString() : named->first, cp->cp);
+        skip.insert(cp->cp);
+    }
+    const auto there = [&](const QString& name, int cp){
+        return std::any_of(others.begin(), others.end(), [&](const std::pair<QString, int>& one){
+            return one.first.isEmpty() || name.isEmpty() ? one.second == cp : same_name(one.first, name);
+        });
+    };
+
+    //  The search field.  It says Search when nothing is in it; the text of an earlier search can still be there.
+    bool searches = true;
+    int typed = ERASE;
+    if (const Nav::Word* word = search_word(lines)){
+        swaps.field = Nav::Spot{word->x, word->y};
+        typed = 0;
+    }
+    const auto look = [&](const QString& text) -> std::vector<Tile>{
+        host.tap(swaps.field->first, swaps.field->second);
         host.sleep(1.2);
-        const cv::Mat chosen = host.screenshot();
-        Nav::Spot done{(int)(Nav::PICKER_DONE[0] * chosen.cols), (int)(Nav::PICKER_DONE[1] * chosen.rows)};
-        for (const Vision::Button& button : Vision::wide_buttons(chosen, 0.8)){
-            if (button.color == "green"){
-                const Vision::Spot at = Vision::button_spot(button);
-                done = {(int)(at.x * chosen.cols), (int)(at.y * chosen.rows)};
-                break;
+        searches = host.type_in(text, typed);
+        typed = (int)text.size() + 2;
+        if (!searches){
+            host.back();                        //  (the keyboard, which the tap on the field opened)
+        }
+        list = Flow::settled(host, 1.8);
+        lines = host.ocr_lines(list, 0, std::nullopt);
+        host.beat();
+        const std::vector<Tile> tiles = picker_tiles(lines, list.cols, list.rows, swaps.field->second);
+        QStringList shown;
+        for (const Tile& tile : tiles){
+            shown << QString("%1 CP %2").arg(tile.name).arg(tile.cp).trimmed();
+        }
+        host.log(QString("battle: the list with '%1': %2").arg(text, shown.isEmpty() ? QString("nothing read") : shown.join(", ")));
+        return tiles;
+    };
+    //  The highest CP of these, `from` or more, that may be taken.
+    const auto best_of = [&](const std::vector<Tile>& tiles, double from) -> std::optional<Tile>{
+        std::optional<Tile> best;
+        for (const Tile& tile : tiles){
+            if (tile.cp >= from && (cap == 0 || tile.cp <= cap) && !swaps.cps.contains(tile.cp) && !there(tile.name, tile.cp)
+                && (!best.has_value() || tile.cp > best->cp)){
+                best = tile;
             }
         }
-        host.tap(done.first, done.second);
-        return QString();
+        return best;
+    };
+
+    std::optional<Tile> chosen;
+    if (swaps.field.has_value()){
+        //  The best ones of the teams file, by name and CP (that file can be weeks old: some are gone).
+        for (const std::pair<QString, int>& one : host.fighters(screen)){
+            const QString text = QString("%1&cp%2").arg(one.first).arg(one.second);
+            if (chosen.has_value() || !searches || swaps.missing >= NAMES_MISSING){
+                break;
+            }
+            if (one.second < WEAK * cap || swaps.searched.contains(text) || there(one.first, one.second)){
+                continue;
+            }
+            swaps.searched << text;
+            for (const Tile& tile : look(text)){
+                if (tile.cp == one.second){
+                    chosen = Tile{tile.cp, one.first, tile.at};
+                    break;
+                }
+            }
+            swaps.missing += searches && !chosen.has_value() ? 1 : 0;
+        }
+        //  Else by CP, from the limit of the league down (no limit: from the best of the party down).
+        int top = cap;
+        for (const Nav::PartyCp& cp : cps){
+            top = cap > 0 ? cap : std::max(top, cp.cp);
+        }
+        int to = cap > 0 ? cap : 9999;
+        const std::vector<double> shares = weak.has_value() ? std::vector<double>{NEAR_TOP, WEAK} : std::vector<double>{NEAR_TOP, WEAK, HALF, 0.0};
+        for (double share : shares){
+            const int from = std::max((int)std::ceil(share * top), 10);
+            for (int again = 0; again < SAME_AGAIN && !chosen.has_value() && searches; again++){
+                const QString text = cp_search(from, to, skip);
+                const std::vector<Tile> tiles = text.isEmpty() ? std::vector<Tile>() : look(text);
+                if (!searches || tiles.empty()){
+                    break;
+                }
+                if (std::none_of(tiles.begin(), tiles.end(), [&](const Tile& tile){ return tile.cp >= from && tile.cp <= to; })){
+                    searches = false;           //  (the list does not do what was asked)
+                    break;
+                }
+                chosen = best_of(tiles, from);
+                for (const Tile& tile : tiles){
+                    skip.insert(tile.cp);
+                }
+            }
+            to = from - 1;
+        }
+    }
+    if (!chosen.has_value()){                   //  (no search: the best one that is in view)
+        chosen = best_of(picker_tiles(lines, list.cols, list.rows, swaps.field.has_value() ? swaps.field->second : 0), weak.has_value() ? WEAK * cap : 0);
     }
     host.save_picture("g_battle_swap.png", list);
-    return "the list has no other Pokémon to take (see debug/g_battle_swap.png)";
+    if (!chosen.has_value()){
+        if (weak.has_value()){                  //  (the party can fight as it is: back to it, and no search again for its other weak ones)
+            for (const Nav::PartyCp& cp : cps){
+                swaps.weak.insert(cp.cp);
+            }
+            const Nav::Word* cancel = cancel_word(lines, list.rows);
+            host.tap(cancel != nullptr ? cancel->x : (int)(0.28 * list.cols), cancel != nullptr ? cancel->y : (int)(Nav::PICKER_DONE[1] * list.rows));
+        }
+        return QString("the list has no %1 Pokémon to take (see debug/g_battle_swap.png)").arg(weak.has_value() ? "better" : "other");
+    }
+    swaps.cps.insert(chosen->cp);
+    host.log(QString("battle: taking %1 CP %2 at (%3, %4)").arg(chosen->name.isEmpty() ? QString("the Pokémon with") : chosen->name).arg(chosen->cp)
+        .arg(chosen->at.first).arg(chosen->at.second));
+    host.tap(chosen->at.first, chosen->at.second);
+    host.sleep(1.2);
+    const cv::Mat picked = host.screenshot();
+    Nav::Spot done{(int)(Nav::PICKER_DONE[0] * picked.cols), (int)(Nav::PICKER_DONE[1] * picked.rows)};
+    for (const Vision::Button& button : Vision::wide_buttons(picked, 0.8)){
+        if (button.color == "green"){
+            const Vision::Spot at = Vision::button_spot(button);
+            done = {(int)(at.x * picked.cols), (int)(at.y * picked.rows)};
+            break;
+        }
+    }
+    host.tap(done.first, done.second);
+    return QString();
 }
 
 

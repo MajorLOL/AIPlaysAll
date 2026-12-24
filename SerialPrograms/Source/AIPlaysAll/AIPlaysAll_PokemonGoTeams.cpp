@@ -1951,6 +1951,45 @@ QJsonArray team_to_play(const QJsonObject& teams, const QString& title){
     return QJsonArray();
 }
 
+std::vector<std::pair<QString, int>> fighters(const QJsonObject& teams, const Nav::Lines& party_screen){
+    static const QRegularExpression form(" [(].*", UCP);
+    QStringList text;
+    for (const Nav::Line& line : party_screen){
+        text << line.text;
+    }
+    const QStringList read = Nav::league_words(text.join(' '));
+    const QJsonObject ready = teams.value("ready").toObject();
+    QString title;
+    qsizetype most = 0;
+    for (auto it = ready.begin(); it != ready.end(); ++it){             //  (the longest name that is there: "Great League" is in that of the cup too)
+        const QStringList words = Nav::league_words(it.key());
+        const bool all = std::all_of(words.begin(), words.end(), [&](const QString& word){
+            return std::any_of(read.begin(), read.end(), [&](const QString& r){ return like(r, word); });
+        });
+        if (all && words.size() > most && (words.contains("CUP") || !read.contains("CUP"))){
+            title = it.key();
+            most = words.size();
+        }
+    }
+    std::vector<std::pair<double, std::pair<QString, int>>> found;
+    for (const char* part : {"team", "reserves"}){
+        for (const QJsonValue& v : ready.value(title).toObject().value(part).toArray()){
+            const QJsonObject eval = v.toObject().value("eval").toObject();
+            const QString name = eval.value("form_name").toString().replace(form, "");
+            const int cp = v.toObject().value("mon").toObject().value("cp").toInt();
+            if (!name.isEmpty() && cp > 0){
+                found.push_back({eval.value("value").toDouble(), {name, cp}});
+            }
+        }
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+    std::vector<std::pair<QString, int>> out;
+    for (const auto& one : found){
+        out.push_back(one.second);
+    }
+    return out;
+}
+
 std::vector<PartyWant> party_wanted(const QJsonObject& teams, const Collection::Table& table, QStringList* not_ready){
     static const QRegularExpression form(" [(].*", UCP);
     std::vector<PartyWant> out;
