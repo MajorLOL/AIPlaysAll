@@ -23,6 +23,7 @@
 #include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoVision.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -261,12 +262,15 @@ public:
     std::vector<Pokemon> owns{{"Lapras", 1489}, {"Noctowl", 1497}, {"Lanturn", 1494}, {"Dialga", 4100}, {"Zacian", 4000}, {"Lugia", 3900}};
     QString dialog;                             //  "", "name" or "list"
     bool keyboard_first = true;                 //  the name is asked for with the keyboard open, as on the phone on 23 December
-    bool enter_closes = true;                   //  ENTER closes the dialog (else only the keyboard's OK does)
+    bool enter_closes = true;                   //  ENTER closes the dialog (else only an OK does)
+    bool enter_hides = false;                   //  ... or it closes the keyboard alone, as on the phone on 24 December
+    int ok_fails = 0;                           //  so many taps on the OK of the name do nothing
     bool asks_name = true;                      //  the + asks for a name (else it makes an empty card named New Party)
     int done_fails = 0;                         //  so many taps on DONE do nothing
     double roll = 1.7;                          //  how much further than the finger a swipe rolls
     int trash = 0;
     int wrong_plus = 0;                         //  a + of a section that no party was to be made in
+    int opened = 0;                             //  how often the way from the map to this page was gone
     double at = 0;                              //  how far the page is scrolled
 
     static constexpr double HEAD = 0.30;        //  the height of a section without its cards, and of a card
@@ -329,14 +333,19 @@ public:
             }
         }
         if (dialog == "name"){
-            fill(img, 0.22, 0.60, 0.03, 0.97, cv::Scalar(255, 255, 255));
-            text(img, "Set battle party name", 0.5, 0.29, 1.8, INK);
-            text(img, m_field, 0.4, m_keys ? 0.406 : 0.447, 1.8, INK);
+            dimmed_page().copyTo(img);
+            fill(img, 0.222, 0.777, 0.03, 0.97, cv::Scalar(248, 255, 250));
+            text(img, "Set battle party name", 0.5, 0.289, 1.8, INK);
+            cv::rectangle(img, box(0.362, 0.451, 0.126, 0.872), cv::Scalar(200, 210, 60), 4);
+            text(img, m_field, 0.25, 0.408, 1.8, INK);
             if (m_keys){
-                fill(img, 0.59, 1.0, 0, 1, cv::Scalar(30, 30, 30));
+                fill(img, 0.51, 1.0, 0, 1, cv::Scalar(30, 30, 30));
+                fill(img, 0.53, 0.58, 0, 1, cv::Scalar(255, 255, 255));
                 text(img, "OK", 0.922, 0.555, 1.2, INK);
             }else{
-                pill(img, 0.51, 0.57, 0.15, 0.85, GREEN);
+                pill(img, 0.510, 0.621, 0.115, 0.885, cv::Scalar(155, 212, 113));
+                text(img, "OK", 0.5, 0.566, 2.0, cv::Scalar(235, 255, 235));
+                text(img, "CANCEL", 0.5, 0.691, 2.0, cv::Scalar(150, 200, 70));
             }
         }
         return img;
@@ -347,13 +356,13 @@ public:
         }
         Nav::Lines out{line_of({{"BATTLE", 0.297}, {"PARTY", 0.704}}, 0.068)};
         if (dialog == "name"){
-            out.push_back(line_of({{"SET BATTLE PARTY NAME", 0.5}}, 0.29));
+            out.push_back(line_of({{"SET BATTLE PARTY NAME", 0.5}}, 0.289));
             if (m_keys){
                 out.push_back(line_of({{m_field.isEmpty() ? QString("-") : m_field.toUpper(), 0.1}, {"OK", 0.922}}, 0.555));
                 out.push_back(line_of({{"Q", 0.1}, {"W", 0.2}, {"E", 0.3}, {"R", 0.4}, {"T", 0.5}, {"Y", 0.6}}, 0.728));
                 out.push_back(line_of({{"A", 0.1}, {"S", 0.2}, {"D", 0.3}, {"F", 0.4}, {"G", 0.5}}, 0.788));
             }else{
-                out.push_back(line_of({{"CANCEL", 0.5}}, 0.61));
+                out.push_back(line_of({{"CANCEL", 0.5}}, 0.691));      //  (the white OK was not read)
             }
             return out;
         }
@@ -381,12 +390,22 @@ public:
     void touch(int x, int y) override{
         if (map){
             map = false;                        //  (the main menu and the Battle screen are not played here)
+            opened++;
             return;
         }
         const double fy = (double)y / H;
         if (dialog == "name"){
-            if (m_keys ? in(x, y, 0.53, 0.58, 0.88, 0.97) : in(x, y, 0.51, 0.57, 0.15, 0.85)){
-                name_done();
+            if (m_keys ? in(x, y, 0.53, 0.58, 0.88, 0.97) : in(x, y, 0.510, 0.621, 0.115, 0.885)){
+                if (ok_fails-- <= 0){
+                    name_done();
+                }
+            }else if (!m_keys && in(x, y, 0.675, 0.707, 0.41, 0.59)){
+                dialog.clear();
+                if (m_new){                     //  (CANCEL: there is no new party)
+                    sections[m_section].cards.pop_back();
+                }
+            }else{
+                m_typing = m_keys || in(x, y, 0.362, 0.451, 0.126, 0.872);
             }
             return;
         }
@@ -421,6 +440,7 @@ public:
                     m_card = (int)sections[s.section].cards.size() - 1;
                     if (asks_name){
                         open_name();
+                        m_new = true;
                     }
                     return;
                 }
@@ -439,6 +459,7 @@ public:
                     m_card = s.card;
                     m_picked.clear();
                     m_field.clear();
+                    m_typing = true;
                     dialog = "list";
                     return;
                 }
@@ -463,13 +484,16 @@ public:
         const QString line = args.mid(1).join(' ');
         static const QRegularExpression typed("^input text '(.*)'$");
         const QRegularExpressionMatch m = typed.match(line);
-        if (m.hasMatch()){
+        if (m.hasMatch() && m_typing){
             m_field += m.captured(1);
-        }else if (line.startsWith("input keyevent 123")){
+        }else if (line.startsWith("input keyevent 123") && m_typing){
             m_field.chop(line.count(" 67"));
         }else if (line == "input keyevent 66" && dialog == "name"){
             if (enter_closes){
                 name_done();
+            }else if (enter_hides){
+                m_keys = false;
+                m_typing = false;
             }
         }
         return QString();
@@ -479,7 +503,24 @@ private:
     void open_name(){
         dialog = "name";
         m_keys = keyboard_first;
+        m_typing = keyboard_first;
+        m_new = false;
         m_field = "New Party";
+    }
+    //  The page behind that dialog: the colours of 24 December, from the left to the right.  Its left side, under the dialog, is just green and bright
+    //  enough to be a green button for Vision::wide_buttons(), and it is lower than OK.
+    static const cv::Mat& dimmed_page(){
+        static const cv::Mat page = []{
+            cv::Mat row(1, W, CV_8UC3, cv::Scalar(106, 122, 50));
+            for (int x = px(0.023); x < px(0.977); x++){
+                const double part = (x - px(0.023)) / (0.954 * W);
+                row.at<cv::Vec3b>(0, x) = cv::Vec3b((uchar)(144 - 4 * part), (uchar)(160 - 35 * part), (uchar)(87 - 16 * part));
+            }
+            cv::Mat out = cv::repeat(row, H, 1);
+            out(cv::Range(py(0.825), H), cv::Range::all()) -= cv::Scalar(6, 6, 6);
+            return out;
+        }();
+        return page;
     }
     void name_done(){
         sections[m_section].cards[(size_t)m_card].name = m_field;
@@ -497,6 +538,8 @@ private:
     }
     QString m_field;
     bool m_keys = false;
+    bool m_typing = false;                      //  the field has the focus
+    bool m_new = false;                         //  the name is that of a new party
     size_t m_section = 0;
     int m_card = 0;
     std::vector<Pokemon> m_picked;
@@ -653,6 +696,34 @@ int run_party_checks(QStringList& report){
         check(!plus_spot(cv::Mat(), 100).has_value() && !pencil_spot(cv::Mat(), 100).has_value(), "an empty picture has a + or a pencil");
     }
 
+    //  ---- 'Set battle party name'
+    {
+        Tab tab;
+        tab.dialog = "name";                    //  (without the keyboard)
+        const cv::Mat img = tab.picture();
+        const std::vector<Vision::Button> buttons = Vision::wide_buttons(img, 0.3);
+        check(buttons.size() == 2 && buttons[0].color == "green" && buttons[0].y0 > 0.777 && buttons[0].x1 < 0.4 && buttons[1].color == "green",
+              "the page behind the dialog has no green button lower than OK, as it had on 24 December");
+        const NameDialog dialog = name_dialog(img, tab.lines());
+        check(in(dialog.ok.first, dialog.ok.second, 0.510, 0.621, 0.115, 0.885), QString("OK is looked for at (%1, %2)").arg(dialog.ok.first).arg(dialog.ok.second));
+        check(in(dialog.field.first, dialog.field.second, 0.38, 0.43, 0.126, 0.872), QString("the field is looked for at (%1, %2)").arg(dialog.field.first).arg(dialog.field.second));
+        check(dialog.cancel.has_value() && in(dialog.cancel->first, dialog.cancel->second, 0.675, 0.707, 0.41, 0.59), "CANCEL is not found");
+        //  The button itself is not seen: the words around it say where it is.
+        const cv::Mat white(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
+        const NameDialog words = name_dialog(white, tab.lines());
+        check(in(words.ok.first, words.ok.second, 0.55, 0.58, 0.4, 0.6), QString("without the green, OK is looked for at (%1, %2)").arg(words.ok.first).arg(words.ok.second));
+        //  A phone of 1080 x 2340 (the words of 6 December), and with the keyboard over CANCEL.
+        const cv::Mat narrow(2340, 1080, CV_8UC3, cv::Scalar(255, 255, 255));
+        const auto at = [](const QString& what, int x, int y){ return Nav::Line{what, x, y, {Nav::Word{what, x, y}}}; };
+        const Nav::Line title = at("SET BATTLE PARTY NAME", 540, 888);
+        for (const Nav::Lines& lines : {Nav::Lines{title, at("CANCEL", 540, 1428)}, Nav::Lines{title}}){
+            const NameDialog told = name_dialog(narrow, lines);
+            check(std::abs(told.ok.second - 1259) <= 2 && std::abs(told.field.second - 1046) <= 2 && told.ok.first == 540 && told.cancel.has_value() == (lines.size() == 2),
+                  QString("on a narrow phone OK is looked for at (%1, %2) and the field at (%3, %4)").arg(told.ok.first).arg(told.ok.second)
+                      .arg(told.field.first).arg(told.field.second));
+        }
+    }
+
     //  ---- a party for each league
     const QJsonObject teams{
         {"leagues", QJsonArray{QJsonObject{{"title", "Master League"}}, QJsonObject{{"title", "Holiday Cup: Great League Edition"}}}},
@@ -681,17 +752,21 @@ int run_party_checks(QStringList& report){
         bool asks_name;
         bool keyboard_first;
         bool enter_closes;
+        bool enter_hides;
         double roll;
     };
     for (const Way& way : {
-        Way{"as on 23 December", true, true, true, 1.7}, Way{"with the OK of the keyboard", true, true, false, 1.7}, Way{"with the green OK", true, false, false, 1.7},
-        Way{"with an empty card first", false, false, true, 1.7}, Way{"with short swipes", true, true, true, 1.0}, Way{"with swipes that roll on", true, true, true, 2.6},
+        Way{"as on 23 December", true, true, true, false, 1.7}, Way{"with the OK of the keyboard", true, true, false, false, 1.7},
+        Way{"as on 24 December", true, true, false, true, 1.7}, Way{"with the green OK", true, false, false, false, 1.7},
+        Way{"with an empty card first", false, false, true, false, 1.7}, Way{"with short swipes", true, true, true, false, 1.0},
+        Way{"with swipes that roll on", true, true, true, false, 2.6},
     }){
         Tab tab;
         tab.map = true;
         tab.asks_name = way.asks_name;
         tab.keyboard_first = way.keyboard_first;
         tab.enter_closes = way.enter_closes;
+        tab.enter_hides = way.enter_hides;
         tab.roll = way.roll;
         const int made = Teams::make_battle_parties(tab, teams);
         const bool good = made == 2 && holds(tab, 0, great) && holds(tab, 2, master) && tab.trash == 0 && tab.wrong_plus == 0 && tab.map
@@ -715,6 +790,17 @@ int run_party_checks(QStringList& report){
         tab.owns.pop_back();
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0, "after a party that could not be filled the next one is not made: " + tab.told.join(" / "));
+    }
+    {   //  OK of the first name does nothing: CANCEL, and the second party is made from the same page.
+        Tab tab;
+        tab.map = true;
+        tab.enter_closes = false;
+        tab.enter_hides = true;
+        tab.ok_fails = 2;
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 1 && holds(tab, 0, great) && tab.sections[2].cards.size() == 1 && tab.wrong_plus == 0 && tab.opened == 1 && tab.map
+              && tab.kept.contains("g_party_name_ok.png") && !tab.told.filter("OK does not close").isEmpty(),
+              QString("after a name that is not taken the next party is not made from the same page (%1 made, %2 x opened): %3").arg(made).arg(tab.opened).arg(tab.told.join(" / ")));
     }
     {   //  DONE of the first party does nothing: no swipes over the list, and the second party is made all the same.
         Tab tab;

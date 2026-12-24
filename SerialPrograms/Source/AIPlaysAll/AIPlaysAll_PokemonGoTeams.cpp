@@ -1615,15 +1615,6 @@ QString py_ints(const std::vector<int>& v){
 std::pair<int, int> xy_of(const cv::Mat& img, const double frac[2]){
     return xy(img, frac[0], frac[1]);
 }
-std::pair<int, int> green_or(const cv::Mat& shot, double top, const double fallback[2]){
-    for (const Vision::Button& b : Vision::wide_buttons(shot, top)){
-        if (b.color == "green"){
-            const Vision::Spot s = Vision::button_spot(b);
-            return xy(shot, s.x, s.y);
-        }
-    }
-    return xy_of(shot, fallback);
-}
 
 std::optional<std::pair<cv::Mat, Nav::Lines>> party_tab(Host& host, const Beat& beat){
     host.tap(Bag::MENU_BTN.x, Bag::MENU_BTN.y);
@@ -1842,7 +1833,7 @@ bool party_fill(Host& host, const std::vector<std::pair<QString, int>>& members,
         host.sleep(1.2);
     }
     const cv::Mat shot = host.screenshot();
-    const std::pair<int, int> done = green_or(shot, 0.8, Nav::PICKER_DONE);
+    const std::pair<int, int> done = Party::green_at(shot, 0.8, xy_of(shot, Nav::PICKER_DONE));
     host.log(QString("party: DONE at %1").arg(py_spot(done)));
     tap_at(host, done);
     return true;
@@ -1857,21 +1848,27 @@ bool keyboard_open(const Nav::Lines& lines, int h){
     return keys >= 8;
 }
 
-//  Types our name in 'Set battle party name' and closes it.  `shot` and `lines`: that dialog, and then the screen after it.
-void party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines){
+//  Types our name in 'Set battle party name' and closes it.  `shot` and `lines`: that dialog, and then the screen after it; `how`: what closed it.
+//  false: OK did not close it.  CANCEL did then, so the next party starts on the PARTY tab.
+bool party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines, QString& how){
     const int h = shot.rows;
     if (!keyboard_open(lines, h)){                      //  (with the keyboard open the field has the focus already)
-        tap_at(host, xy_of(shot, Nav::PARTY_NAME_FIELD));
+        tap_at(host, Party::name_dialog(shot, lines).field);
         host.sleep(1.2);
     }
     party_clear_and_type(host, Nav::PARTY_NAME);
     host.shell({"shell", "input", "keyevent", "66"});
     shot = Flow::settled(host, 1.5);
     lines = host.ocr_lines(shot, 0, std::nullopt);
-    for (int i = 0; i < 3; i++){
+    how = "ENTER";
+    QStringList tapped;
+    cv::Mat before;
+    for (int i = 0, green = 0; i < 3 && green < 2; i++){
         if (Nav::party_screen(lines, h) == "name"){     //  (ENTER only closed the keyboard: OK)
-            std::pair<int, int> ok = green_or(shot, 0.3, Nav::PARTY_NAME_OK);
-            if (keyboard_open(lines, h)){               //  (the keyboard is over the green button: the OK next to what is typed)
+            std::pair<int, int> ok = Party::name_dialog(shot, lines).ok;
+            const bool keys = keyboard_open(lines, h);
+            green += keys ? 0 : 1;
+            if (keys){                                  //  (the keyboard is over the green button: the OK next to what is typed)
                 for (const Word& word : words_of(lines)){
                     if (word.w == "OK" && word.x > 0.8 * shot.cols && word.y > 0.4 * h && word.y < 0.7 * h){
                         ok = {word.x, word.y};
@@ -1879,15 +1876,32 @@ void party_type_name(Host& host, cv::Mat& shot, Nav::Lines& lines){
                     }
                 }
             }
+            const cv::Vec3b under = shot.at<cv::Vec3b>(std::clamp(ok.second, 0, h - 1), std::clamp(ok.first, 0, shot.cols - 1));
+            tapped << QString("%1 with the keyboard %2, on the colour %3 %4 %5").arg(py_spot(ok), keys ? "open" : "closed").arg((int)under[2]).arg((int)under[1]).arg((int)under[0]);
+            how = "OK at " + tapped.last();
+            before = shot;
             tap_at(host, ok);
             host.sleep(1.5);
         }
         shot = Flow::settled(host, 1.0);
         lines = host.ocr_lines(shot, 0, std::nullopt);
         if (Nav::party_screen(lines, h) != "name"){
-            break;
+            return true;
         }
     }
+    host.save_picture("g_party_name_ok.png", before);
+    host.save_picture("g_party_name_after.png", shot);
+    host.log(QString("party: OK does not close 'Set battle party name' (tapped %1; now %2) - CANCEL; see debug/g_party_name_ok.png and g_party_name_after.png")
+        .arg(tapped.join(", then "), reads_of(lines, 80)));
+    const std::optional<Nav::Spot> cancel = Party::name_dialog(shot, lines).cancel;
+    if (cancel.has_value()){
+        tap_at(host, *cancel);
+    }else{
+        host.back();
+    }
+    shot = Flow::settled(host, 1.0);
+    lines = host.ocr_lines(shot, 0, std::nullopt);
+    return false;
 }
 
 //  Gives a card our name.  `shot` and `lines`: the screen after it.
@@ -1904,7 +1918,10 @@ bool party_rename(Host& host, int card_y, cv::Mat& shot, Nav::Lines& lines){
         host.log(QString("party: the pencil did not open 'Set battle party name' (%1) - see debug/g_party_name.png").arg(reads_of(lines, 80)));
         return false;
     }
-    party_type_name(host, shot, lines);
+    QString how;
+    if (!party_type_name(host, shot, lines, how)){
+        return false;
+    }
     QStringList close_by;
     bool own = false;
     for (const Nav::Line& line : lines){
@@ -2113,7 +2130,14 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                     Nav::Lines nl = host.ocr_lines(nxt, 0, std::nullopt);
                     if (Nav::party_screen(nl, h) == "name"){    //  (23 December: the + asks for the name first)
                         host.log(QString("party: %1: the + asks for the name of the new party - %2").arg(p.section, Nav::PARTY_NAME));
-                        party_type_name(host, nxt, nl);
+                        QString how;
+                        if (!party_type_name(host, nxt, nl, how)){
+                            shot = nxt;
+                            lines = nl;
+                            lost = !on_party_tab(nl, h);
+                            break;
+                        }
+                        host.log(QString("party: %1: the new party has its name (%2)").arg(p.section, how));
                         ours = true;
                     }
                     if (on_party_tab(nl, h)){               //  (the + made an empty card: its first slot)

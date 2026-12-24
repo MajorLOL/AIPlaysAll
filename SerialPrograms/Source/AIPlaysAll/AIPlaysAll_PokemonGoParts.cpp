@@ -177,7 +177,8 @@ Result party_result(int made, int wanted, bool stopped, const QStringList& lines
     for (qsizetype c = lines.size(); c-- > 0;){
         const QString& line = lines[c];
         bool step = !line.startsWith("party: ") || line.startsWith("party: slot ");
-        for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party ("}){
+        for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party (",
+                                 ": the + asks for the name", ": the new party has its name"}){
             step = step || line.contains(QLatin1String(text));
         }
         if (!step){
@@ -333,6 +334,9 @@ int run_self_check(QString& log){
         const QString held = "party: Great League: the party AIPlaysAll holds the team of Great League already";
         const Result r = party_result(1, 2, false, {"party: AZUMARILL CP 1498 is not in the list (CP 12) - see debug/g_party_search.png", held});
         check(r.outcome == Outcome::FAILED && r.why.find("AZUMARILL") == 0, "the parties: one of two is a failure, with why");
+        const Result named = party_result(1, 2, false, {"party: OK does not close it - CANCEL", "party: GREAT LEAGUE: a new party (the + of the section) for Lapras CP 1489",
+            "party: GREAT LEAGUE: the + asks for the name of the new party - AIPlaysAll", "party: GREAT LEAGUE: the new party has its name (OK at (936, 1270))", held});
+        check(named.why == "OK does not close it - CANCEL", "the parties: a step of the second league is told as the reason");
         check(party_result(2, 2, false, {held}).outcome == Outcome::WORKED && party_result(1, 2, true, {held}).outcome == Outcome::NOTHING
             && party_result(0, 1, false, {held}).why == "not every league got its party", "the parties: all of them, and cut short");
         check(teams_result(true, false, {"scan: APPRAISE is not in the menu (x)", u("scan: 12 Pokémon read in 3 min (12 in the collection of ares)")}).outcome == Outcome::WORKED
