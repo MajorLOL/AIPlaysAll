@@ -11,8 +11,12 @@
  *  wrote to the file of the memory, and at the end of every call what it returned (or raised) and what it remembers.  The first event that differs
  *  ends that story.
  *
+ *  What only the C++ bot does is checked after them: the clean-up of the bag between two rounds, the place where the next round starts, and the rounds
+ *  that come again in the daily run because they did not come off (on a pretend game, AIPlaysAll_PokemonGoPretend.h).
+ *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <QFile>
@@ -20,6 +24,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoGifts.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoStory.h"
 
 namespace PokemonAutomation{
@@ -86,6 +91,16 @@ public:
         if (!Story::same(event.at(3), got)){
             fail("what was written differs: the Python code wrote " + describe(event.at(3)) + ", the port: " + describe(got));
         }
+    }
+
+    //  Does the story have a line in the log with these words?
+    bool logged(const QString& words) const{
+        for (const QJsonValue& event : m_events){
+            if (event.toArray().at(0).toString() == "log" && event.toArray().at(2).toString().contains(words)){
+                return true;
+            }
+        }
+        return false;
     }
 };
 
@@ -206,7 +221,14 @@ QJsonValue run_call(Replay& host, State& state, const QJsonObject& call){
         return null;
     }
     if (fn == "gifts_round"){
-        gifts_round(host);
+        //  (What it returns is new here: the lines of the Python code say how the round went.)
+        const Round round = gifts_round(host);
+        if (round.failed != (host.logged("friend list not found") || host.logged("lost the friend list"))){
+            host.fail(round.failed ? "the round came off, but it says that it did not" : "the round did not come off, and it does not say so");
+        }
+        if (round.bag_full != host.logged("the bag is full")){
+            host.fail(round.bag_full ? "the bag was not full, but the round says so" : "the bag was full, and the round does not say so");
+        }
         return null;
     }
     host.fail("the story has a call that the check does not know: " + fn);
@@ -245,17 +267,71 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
-//  rounds(): R for every round, C for every clean-up.  `full`: what each round says of the bag; `gone`: how many items each clean-up throws away.
-QString played_rounds(const std::vector<bool>& full, const std::vector<int>& gone){
+//  rounds(): R for every round, C for every clean-up, and '-' at the end when it says that it did not come off.  `went`: how each round goes; `gone`: how
+//  many items each clean-up throws away.
+QString played_rounds(const std::vector<Round>& went, const std::vector<int>& gone){
     QString played;
     size_t round = 0;
     size_t cleaned = 0;
-    rounds(
-        [&]{ played += 'R'; return round < full.size() && full[round++]; },
+    const bool done = rounds(
+        [&]{ played += 'R'; return round < went.size() ? went[round++] : Round(); },
         [&]{ played += 'C'; return cleaned < gone.size() ? gone[cleaned++] : 0; }
     );
-    return played;
+    return done ? played : played + '-';
 }
+
+//  A map with nothing on it, for the step that decides when a round of the gifts comes.  `went`: how each round goes (D: it did its work, F: it did not
+//  come off, L: that took 12 minutes, E: an error in it), the last one for all that follow.
+class Timetable : public Pretend::Game, public Brain::Detector{
+public:
+    Timetable(const QString& went, bool daily) : m_went(went), m_daily(daily){}
+
+    //  Plays the map for so many minutes, one step a minute: the minutes at which a round started.
+    QString play(int minutes){
+        const double start = 100000;
+        t = start;
+        Brain::Eyes eyes(*this);
+        Map::State state;
+        state.bag_start = t;                            //  (the bag was looked at)
+        state.gift_last = m_daily ? 0.0 : t - 3601;
+        QStringList moments;
+        for (int minute = 0; minute < minutes; minute++){
+            t = std::max(t, start + 60.0 * minute);
+            const double now = t;
+            const qsizetype before = m_rounds;
+            try{
+                Map::do_map(*this, state, eyes, screenshot());
+            }catch (const std::runtime_error&){         //  (the loop of the bot goes on with the next step)
+            }
+            if (m_rounds > before){
+                moments << QString::number((int)((now - start) / 60));
+            }
+        }
+        return moments.join(" ");
+    }
+
+    cv::Mat picture() override{ return map_picture(); }
+    Nav::Lines lines() override{ return Nav::Lines(); }
+    void touch(int, int) override{}
+    void drag(int, int, int, int) override{}
+    void go_back() override{}
+    bool wanted(const QString& key) override{ return key == "daily_cycle" ? m_daily : Pretend::Game::wanted(key); }
+    std::vector<Brain::Detection> map(const cv::Mat&, const cv::Rect&, double, int) override{ return {}; }
+    bool gifts_round() override{
+        const QChar how = m_went.at(std::min(m_rounds, m_went.size() - 1));
+        m_rounds++;
+        t += how == 'L' ? 720 : 20;
+        if (how == 'E'){
+            throw std::runtime_error("the screenshot of the phone failed");
+        }
+        return how == 'D';
+    }
+
+private:
+    const QString m_went;
+    const bool m_daily;
+    qsizetype m_rounds = 0;
+};
 
 }
 
@@ -292,10 +368,33 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
             failed++;
         }
     };
-    check_rounds("room in the bag", played_rounds({false}, {}), "R");
-    check_rounds("the bag got full", played_rounds({true, false}, {52}), "RCR");
-    check_rounds("the bag got full in every round", played_rounds({true, true, true, true}, {52, 60, 50}), "RCRCR");
-    check_rounds("a full bag and nothing that may go", played_rounds({true}, {0}), "RC");
+    const Round room{false, false};
+    const Round full{true, false};
+    const Round failed_round{false, true};
+    check_rounds("room in the bag", played_rounds({room}, {}), "R");
+    check_rounds("the bag got full", played_rounds({full, room}, {52}), "RCR");
+    check_rounds("the bag got full in every round", played_rounds({full, full, full, full}, {52, 60, 50}), "RCRCR");
+    check_rounds("a full bag and nothing that may go", played_rounds({full}, {0}), "RC");
+    check_rounds("no friend list", played_rounds({failed_round}, {}), "R-");
+    check_rounds("no friend list after the clean-up", played_rounds({full, failed_round}, {52}), "RCR-");
+    check_rounds("the bag got full and then the list was lost", played_rounds({Round{true, true}, room}, {52}), "RCR");
+    check_rounds("the same, and nothing that may go", played_rounds({Round{true, true}}, {0}), "RC-");
+    //  The run of 24 December 2026: the friend list was not found at 11:14, and the gifts did not come again in the 45 minutes after that.
+    const auto check_again = [&](const char* what, const QString& went, bool daily, int minutes, const char* wanted){
+        const QString played = Timetable(went, daily).play(minutes);
+        if (played != wanted){
+            report << QString("FAILED: gifts, %1: rounds at the minutes '%2' and not '%3'").arg(what, played, wanted);
+            failed++;
+        }
+    };
+    check_again("a daily run whose round did its work", "D", true, 240, "0");
+    check_again("a daily run whose first round did not come off", "FD", true, 240, "0 11");
+    check_again("a daily run whose first round ended in an error", "ED", true, 240, "0 11");
+    check_again("a daily run in which no round comes off", "F", true, 240, "0 11 22");
+    check_again("a daily run in which the list is lost after 12 minutes", "L", true, 240, "0 23 46");
+    check_again("no daily run: once an hour, whatever happens", "D", false, 130, "0 61 122");
+    check_again("no daily run, and the rounds do not come off", "F", false, 130, "0 61 122");
+    check_again("no daily run, and the rounds end in an error", "E", false, 130, "0 61 122");
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);

@@ -20,7 +20,8 @@
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
  *    wanted once and go back to the map; a list that is longer than one round goes on in the next one (new here: until 23 December 2026 every round
  *    started at the top, and in a list of 214 friends none of the rounds of two weeks got past the letter P);
- *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.
+ *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.  It says
+ *    whether the last round came off: one that did not is played again later in the daily run (AIPlaysAll_PokemonGoMap.cpp).
  *
  *  Like the rest it knows nothing of the phone: it is given a Host, which adds to that of the map what the gifts need (a touch that lasts, the file of
  *  the memory of the day, the day and the package of the game).  run_gifts_checks() holds all of it, in every build, to
@@ -115,6 +116,12 @@ struct State{
 };
 QJsonObject state_json(const State& state);
 
+//  How a round went.
+struct Round{
+    bool bag_full = false;                              //  the bag got full in it: gifts are left, and the next round starts there
+    bool failed = false;                                //  the friend list did not open, or was lost on the way
+};
+
 
 //  ---- the phone, the person and the files
 
@@ -186,13 +193,13 @@ void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
 //  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last
 //  time too and nothing was `opened`: a bag that stays full does not keep the friends further down waiting.
 int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
-//  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  Returns whether the bag got full
-//  (gifts are left then, and the next round starts there).
-bool gifts_round(Host& host);
-//  A round, and when the bag got full in it (`round` returns true): the clean-up, and another round for the gifts that are left.  Not when nothing could go
-//  (`clean_bag` returns how many items went).  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the daily run has one round for each
-//  app: in 10 rounds of the logs the rest of the gifts waited for another day.)
-void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag);
+//  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  (When there is nothing to do for
+//  today the list is not opened: that is no round that failed.)
+Round gifts_round(Host& host);
+//  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
+//  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
+//  daily run has one round for each app: in 10 rounds of the logs the rest of the gifts waited for another day.)
+bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag);
 
 //  Plays the stories of tests/fixtures/gifts_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.
 //  Returns how many stories went another way.

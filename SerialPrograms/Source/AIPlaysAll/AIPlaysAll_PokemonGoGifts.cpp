@@ -692,12 +692,13 @@ int next_start(int start, int scrolled, bool ended, const std::optional<int>& fu
     return ended ? 0 : scrolled;
 }
 
-bool gifts_round(Host& host){
+Round gifts_round(Host& host){
+    Round out;
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
     const bool want_send = host.wanted("gifts_send") && !state.send_blocked;
     if (!(want_open || want_send)){
-        return false;
+        return out;
     }
     host.log("gifts: checking friend list");
     host.tap(AVATAR.x, AVATAR.y);
@@ -728,7 +729,8 @@ bool gifts_round(Host& host){
             host.back();
             host.sleep(2);
         }
-        return false;
+        out.failed = true;
+        return out;
     }
     int scrolled = 0;                                   //  how far down the list it is
     if (state.scrolled > 1){
@@ -750,6 +752,7 @@ bool gifts_round(Host& host){
             if (!back_to_list(host)){
                 host.log("gifts: lost the friend list - aborting");
                 ended = true;                           //  (the next round starts at the top)
+                out.failed = true;
                 break;
             }
             img = host.screenshot();
@@ -812,11 +815,16 @@ bool gifts_round(Host& host){
             break;
         }
     }
-    return state.bag_full_round;
+    out.bag_full = state.bag_full_round;
+    return out;
 }
 
-void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag){
-    for (int cleaned = 0; round() && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){}
+bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag){
+    Round last = round();
+    for (int cleaned = 0; last.bag_full && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){
+        last = round();
+    }
+    return !last.failed;
 }
 
 

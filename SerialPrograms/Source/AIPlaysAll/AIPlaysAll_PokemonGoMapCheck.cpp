@@ -496,7 +496,10 @@ public:
         }
         return event.at(3).toString();
     }
-    void gifts_round() override{ out("gifts_round", "the gifts"); }
+    bool gifts_round() override{
+        out("gifts_round", "the gifts");
+        return true;
+    }
     void check_menu_full() override{ out("check_menu_full", "the check of the full bag in the menu"); }
     void check_all_full() override{ out("check_all_full", "the check of everything that can be full"); }
     int clean_bag() override{

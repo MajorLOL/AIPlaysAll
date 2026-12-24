@@ -211,9 +211,11 @@ POINTS = [
                 "bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest "
                 "of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in "
                 "a long list the next round goes on where it stopped, and after the last friend at the top again. "
-                "What was opened and sent today is remembered, so a new start does not visit the same friends again.",
+                "What was opened and sent today is remembered, so a new start does not visit the same friends again. "
+                "A round of the daily run that did not come off (the friend list did not open or was lost, or there "
+                "was an error) comes again 10 minutes later, at most 3 rounds.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
-                "gifts: friend list not found"],
+                "gifts: friend list not found", "gifts: this round did not come off"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
                      "g_send_stuck", "g_send_failed", "g_friendship_level"],
         "funcs": ["gifts_round", "visit_friend"],
