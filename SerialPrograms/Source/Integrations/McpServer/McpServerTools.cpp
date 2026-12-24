@@ -34,6 +34,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32_OpenCV.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "Integrations/ProgramTracker.h"
+#include "AIPlaysAll/AIPlaysAll_Scrub.h"
 #include "McpServerTools.h"
 
 namespace PokemonAutomation{
@@ -495,7 +496,10 @@ void register_mcp_tools(
             for (const LogLine& line : global_last_log_history().get_recent((size_t)count)){
                 log_text += line.text + "\n";
             }
-            return McpToolResult::text(std::move(log_text));
+            //  AIPlaysAll: without the user's keys and account name.
+            return McpToolResult::text(
+                AIPlaysAll::scrub_private_text(QString::fromStdString(log_text)).toStdString()
+            );
         }
     );
 

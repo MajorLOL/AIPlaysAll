@@ -11,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "Assistant_Place.h"
 #include "Assistant_Service.h"
 
 namespace PokemonAutomation{
@@ -82,6 +83,7 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
         }
     });
     m_watcher->set_minutes(m_settings.watch_minutes);
+    tell_place();
     g_instance = this;
 }
 
@@ -110,6 +112,14 @@ void Service::forget_end(const void* owner){
 
 void Service::save_settings(){
     m_settings.save(m_hooks.settings_folder + SETTINGS_FILE);
+    tell_place();
+}
+
+void Service::tell_place() const{
+    const LocalModel local = local_model();
+    ai_place() =
+        !local.active() ? AiPlace::ANTHROPIC :
+        on_own_network(local.base_url) ? AiPlace::OWN_NETWORK : AiPlace::ELSEWHERE;
 }
 
 void Service::apply_watch_settings(){
@@ -175,6 +185,8 @@ LocalModel Service::local_model() const{
     local.base_url = normalize_local_url(m_settings.local_url);
     local.model = m_settings.local_model.trimmed();
     local.key = m_secrets->get(Secret::LOCAL_MODEL_KEY).trimmed();
+    local.input_usd = m_settings.local_input_usd;
+    local.output_usd = m_settings.local_output_usd;
     if (!local.active()){
         return LocalModel();
     }
@@ -323,8 +335,13 @@ void Service::test_local_model(std::function<void(const QString& report, bool ok
             if (!reply.ok){
                 state->ok = false;
                 state->lines.append(tr_ui("Tools: no. %1").arg(reply.error_message));
+                //  A limit on the cost that is reached: that is not the model.
+                if (reply.error_type == "budget"){
+                    state->lines.removeLast();
+                    state->lines.append(reply.error_message);
+                }
                 //  A server that refuses: the picture would tell nothing more.
-                if (reply.error_type == "network"){
+                if (reply.error_type == "network" || reply.error_type == "budget"){
                     done(state->lines.join("\n"), false);
                     return;
                 }

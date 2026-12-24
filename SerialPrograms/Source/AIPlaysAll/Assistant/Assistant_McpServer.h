@@ -158,6 +158,11 @@ public:
     //  How many connections there may be at a time.
     static constexpr size_t MAX_CONNECTIONS = 16;
 
+    //  How long a connection may send nothing before it is closed. One whose
+    //  request is still being answered is never closed for that. (For the
+    //  tests; from the next connection on.)
+    void set_idle_limit(int milliseconds){ m_idle_ms = milliseconds; }
+
 private:
     struct Connection;
     void accept();
@@ -168,6 +173,7 @@ private:
     [[maybe_unused]] McpBackend& m_backend;
     McpProtocol m_protocol;
     const std::string m_token;
+    int m_idle_ms;
     std::unique_ptr<QTcpServer> m_server;
     std::list<std::shared_ptr<Connection>> m_connections;
 };

@@ -879,7 +879,8 @@ QImage draw_commentary(const QString& text, bool from_claude, int most_width, do
         return QImage();
     }
     const QColor accent(0x7a, 0xb8, 0xff);
-    const QString phase = from_claude ? "COMMENTARY \u00B7 CLAUDE" : "COMMENTARY";
+    //  (Not "Claude": it can be another model, see Assistant_Claude.h.)
+    const QString phase = from_claude ? "COMMENTARY \u00B7 AI" : "COMMENTARY";
     const QFont phase_font = font_of(12 * m.k, QFont::Bold);
     const QFont line_font = font_of(17 * m.k, QFont::DemiBold);
     const QFontMetrics line_metrics(line_font);

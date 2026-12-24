@@ -133,6 +133,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "Assistant/Assistant_Settings.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -19482,6 +19483,51 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the value after token, password and authorization is taken out");
         checker.check(scrubbed.contains("max_tokens: 4096") && scrubbed.contains("a token count of 5") && scrubbed.contains("the game's name"),
             "the rest of a line is left as it was");
+
+        const QString services = scrub_private_text(
+            "sk-or-v1-0123456789abcdef0123456789abcdef and sk-proj-Ab_Cd-0123456789 and sk-0123456789abcdefghijABCDEFGHIJ\n"
+            "AIzaSyA0123456789_abcdefghijklmnopqrstu and gsk_0123456789abcdefghijABCD\n"
+            "the task-force, risk-free, disk-0123 and task-or-network-error\n"
+        );
+        checker.check(!services.contains("0123456789") && services.count("<api key>") == 5,
+            "the keys of other AI services are taken out");
+        checker.check(services.contains("the task-force, risk-free, disk-0123 and task-or-network-error"),
+            "a word that only looks a little like a key stays");
+
+        //  A key of any form that the program keeps, as the log could have it.
+        const QString own_key = "Winter/Garden+42=";
+        const QString line = "GET /v1/models?key=" + QString::fromLatin1(QUrl::toPercentEncoding(own_key)) + " as " + own_key + ".";
+        checker.check(scrub_private_text(line).contains("Garden"), "a key that the program does not know has no form to go by");
+        {
+            const QString file = QDir(scratch.path()).filePath("Scrub-Keys.json");
+            Assistant::SecretStore store(file);
+            QString error;
+            store.set(Assistant::Secret::LOCAL_MODEL_KEY, own_key, error);
+            store.set(Assistant::Secret::OBS_PASSWORD, "stream", error);
+            QFile::remove(file);
+        }
+        {
+            //  A key that a file still has from an earlier run, which nothing
+            //  opened yet.
+            const QString folder = QDir(scratch.path()).filePath("scrub-kept");
+            QDir().mkpath(folder);
+            const QString file = QDir(folder).filePath("AIPlaysAll-Other-Token.json");
+            const QString kept = "Rainbow-Bridge-1234";
+            {
+                Assistant::SecretStore store(file);
+                QString error;
+                store.set(Assistant::Secret::TWITCH_TOKEN, kept, error);
+            }
+            forget_scrubbed_secrets();
+            const bool unknown = scrub_private_text("Sent " + kept + ".").contains(kept);
+            Assistant::hide_kept_keys(folder);
+            checker.check(unknown && scrub_private_text("Sent " + kept + ".") == "Sent <hidden>.",
+                "the keys in the files of the program are known before anything uses them");
+        }
+        checker.check(!scrub_private_text(line).contains("Garden") && scrub_private_text(line).contains("<hidden>"),
+            "a key that the program keeps is taken out, whatever its form, also after it is gone from the file");
+        checker.check(scrub_private_text("the stream goes on") == "the stream goes on",
+            "a short password that is a word does not empty the log");
     }
 
     //  A secret (a Discord token, a webhook address) is sealed in the settings file where the computer can.
