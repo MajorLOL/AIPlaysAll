@@ -44,7 +44,7 @@
 #include <QTcpSocket>
 #include <QThread>
 #include <QTimer>
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"

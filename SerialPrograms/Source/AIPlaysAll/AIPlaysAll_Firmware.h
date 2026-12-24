@@ -210,6 +210,32 @@ std::vector<PortInfo> find_ports();
 //  Raspberry Pi Pico.
 bool is_board_port(const PortInfo& port);
 
+//  A board whose Windows driver is missing gives no COM port, which looks the
+//  same as a cable that only charges. Windows does list the board then, as a
+//  USB device without a driver.
+struct UsbDevice{
+    //  USB\VID_10C4&PID_EA60\0001
+    QString id;
+    //  The "Code" that Device Manager shows; 0: no problem.
+    int problem = 0;
+    //  The driver it uses ("silabser"); empty: none.
+    QString service;
+};
+struct MissingDriver{
+    //  As port_chip() says it: "CP210x", "CH340", "CH343", "CH9102".
+    QString chip;
+    //  The driver to install: "CP210x", "CH340" or "CH343".
+    QString driver;
+};
+//  The boards among the devices that have no driver, each driver once.
+std::vector<MissingDriver> missing_drivers(const std::vector<UsbDevice>& devices);
+//  Where such a driver is downloaded.
+QString driver_url(const QString& driver);
+//  The USB devices that are plugged in now and have a chip of a board that
+//  needs a driver. Windows only, elsewhere none. It asks the system: not for
+//  the thread of the interface.
+std::vector<UsbDevice> find_usb_boards();
+
 //  The board that the setup page shows (the first port with a known chip, or a
 //  Raspberry Pi Pico), as a controller names its port ("COM4"); a program whose
 //  controller was never chosen takes it. Empty: no board is plugged in.
@@ -349,6 +375,7 @@ private:
 struct HardwareState{
     std::vector<PicoDrive> drives;
     std::vector<PortInfo> ports;
+    std::vector<MissingDriver> no_driver;
     FlashTool tool;
     bool tool_checked = false;
 };
@@ -359,8 +386,9 @@ class HardwareProbe{
 public:
     using Scan = std::function<HardwareState()>;
     //  Without a scan of your own: the real one, with the program's folder
-    //  for the flash tool.
-    explicit HardwareProbe(const QString& app_folder, Scan scan = Scan());
+    //  for the flash tool. "drivers": boards without a driver are looked for
+    //  too (only the setup shows them).
+    explicit HardwareProbe(const QString& app_folder, Scan scan = Scan(), bool drivers = false);
     ~HardwareProbe();
 
     //  Time passes. With synchronous the look is taken here and now (the tests).

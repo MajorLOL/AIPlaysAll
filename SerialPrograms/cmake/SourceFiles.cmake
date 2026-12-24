@@ -26,8 +26,8 @@ endif()
 # Note: Command-line executable sources are defined in Source/CommandLine/CommandLineExecutable.cmake
 
 file(GLOB CORE_LIBRARY_SOURCES
-    ../3rdParty-Core/miniz-3.1.1/miniz.c
-    ../3rdParty-Core/miniz-3.1.1/miniz.h
+    ../3rdParty-Core/miniz-3.1.2/miniz.c
+    ../3rdParty-Core/miniz-3.1.2/miniz.h
     ../Common/Compiler.h
     ../Common/ControllerStates/NintendoSwitch2_OemController_State.cpp
     ../Common/ControllerStates/NintendoSwitch2_OemController_State.h
@@ -2335,6 +2335,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Rng/PokemonBDSP_StateReidentifier.h
     Source/PokemonBDSP/Rng/PokemonBDSP_StateSolver.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_StateSolver.h
+    Source/VideoGames/PokemonChampions/Inference/PokemonChampions_BattleFormatReader.cpp
+    Source/VideoGames/PokemonChampions/Inference/PokemonChampions_BattleFormatReader.h
     Source/VideoGames/PokemonChampions/Inference/PokemonChampions_TeamPreviewReader.cpp
     Source/VideoGames/PokemonChampions/Inference/PokemonChampions_TeamPreviewReader.h
     Source/VideoGames/PokemonChampions/PokemonChampions_Panels.cpp

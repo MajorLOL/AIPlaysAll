@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: una placa cuyo controlador falta en Windows (configuración y autoprueba), en este idioma.",
+ "A board is plugged in, but Windows has no driver for it.": "Hay una placa conectada, pero Windows no tiene controlador para ella.",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "Su chip USB es un %1. Instala el controlador %2, desconecta la placa y vuelve a conectarla.",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "No se ve ningún puerto COM: no hay ninguna placa para una consola conectada, su cable USB solo carga o falta su controlador.",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "¿Sigue sin haber puerto COM? Instala el controlador de su chip USB (CP210x o CH340): la configuración tiene un botón para cada uno.",
+ "CH343 driver": "Controlador CH343"
+}
