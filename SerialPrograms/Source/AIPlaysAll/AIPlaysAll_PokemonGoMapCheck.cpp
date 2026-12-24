@@ -650,7 +650,8 @@ QString play(const QJsonObject& test_case, double start){
 
 //  What one kind of look ('w' the whole screen, 'z' the enlarged middle, 't' a part of the thorough scan) sees, in pixels of the whole screen.
 struct Shown{
-    enum When{ ALWAYS, FIRST, LATER };          //  in every picture, only in the first, only in the ones after it
+    enum When{ ALWAYS, FIRST, LATER, NEXT };    //  in every picture, only in the first, only in the ones after it, only from the third on (the
+                                                //  look after a vote that ended at its first new picture)
     char look;
     When when;
     Brain::Detection what;
@@ -682,11 +683,12 @@ public:
     bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || key == "sight_vote" || fallback; }
 
     std::vector<Brain::Detection> map(const cv::Mat& img, const cv::Rect& box, double threshold, int) override{
-        const bool first = img.at<cv::Vec3b>(0, 0)[0] == 0;
+        const int number = img.at<cv::Vec3b>(0, 0)[0];
         const char look = box.width == REF_W ? 'w' : box.width == Brain::TILE ? 't' : 'z';
         std::vector<Brain::Detection> out;
         for (const Shown& s : m_shown){
-            if (s.look != look || s.when == (first ? Shown::LATER : Shown::FIRST) || s.what.score < threshold || !box.contains(cv::Point(s.what.cx, s.what.cy))){
+            const bool there = s.when == Shown::ALWAYS || (s.when == Shown::FIRST ? number == 0 : s.when == Shown::LATER ? number > 0 : number > 1);
+            if (s.look != look || !there || s.what.score < threshold || !box.contains(cv::Point(s.what.cx, s.what.cy))){
                 continue;
             }
             out.push_back(s.what);
@@ -783,6 +785,16 @@ int check_places(QStringList& report){
             seen('w', ALWAYS, "pokemon", 0.85, 1044, 1578, 144, 78),
             seen('w', ALWAYS, "unable_pokestop", 0.72, 975, 1222, 193, 377),
         }, Point{1061, 1581}},
+        //  the run of 24 December, 11:20: a Sizzlipede was a weak hit when a stop stood half in front of it, and the vote said no; 21 seconds later
+        //  all of it was in view, and it was not tapped (it was at 11:23, and opened)
+        {"a Pokémon that is sure enough, where a vote on a weak hit just said no", {
+            seen('w', Shown::FIRST, "pokemon", 0.34, 756, 1653, 118, 42),
+            seen('w', Shown::NEXT, "pokemon", 0.92, 859, 1675, 197, 110),
+        }, Point{836, 1680}},
+        {"a weak hit where a vote on a weak hit just said no", {
+            seen('w', Shown::FIRST, "pokemon", 0.34, 756, 1653, 118, 42),
+            seen('w', Shown::NEXT, "pokemon", 0.36, 859, 1675, 197, 110),
+        }, std::nullopt},
     };
     int failed = 0;
     for (const Place& place : places){
@@ -791,7 +803,9 @@ int check_places(QStringList& report){
         State state;
         state.bag_start = 0;                            //  (the bag and the gifts of this run are done)
         state.gift_last = 1;
-        for (int step = 0; step < 3 && !game.tapped.has_value() && !game.turned; step++){
+        //  (one that comes only at the next look: the camera turns before it)
+        const bool next = std::any_of(place.shown.begin(), place.shown.end(), [](const Shown& s){ return s.when == Shown::NEXT; });
+        for (int step = 0; step < 3 && !game.tapped.has_value() && (next || !game.turned); step++){
             game.sleep(do_map(game, state, eyes, game.screenshot()));
         }
         QString wrong;

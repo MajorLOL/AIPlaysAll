@@ -131,6 +131,10 @@ struct Cool{
     int x = 0;
     int y = 0;
     double until = 0.0;
+    //  Only weak hits are left alone there: a vote over pictures said no to one.  That says nothing about a stop there, or about a Pokémon that
+    //  is sure enough and gets a second look of its own (24 December 2026: one of 0.92 was all in view 21 seconds after a vote on the half of it
+    //  that a stop did not hide, and was not tapped).
+    bool only_weak = false;
 };
 
 //  A screenshot that was already taken (and looked at) while waiting for the catch result: the next step reuses it (gamebot.handoff).
@@ -204,7 +208,7 @@ double settle_left(Host& host, const Fired& fired);
 //  again.  True when that was done.
 bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired);
 //  Is the place (x, y) left alone for the moment?  (Takes the places whose time is over out of the list.)
-bool cooled(Host& host, State& state, int x, int y);
+bool cooled(Host& host, State& state, int x, int y, bool weak = false);
 //  Forget the Pokémon that was being caught (and say it fled when no ball won it).
 void reset_encounter(Host& host, State& state);
 //  gamebot.bag_before_battles() (MajorLOL, 6 December): the bag is looked at, and cleaned up when it is full, before the battles, so their rewards fit.

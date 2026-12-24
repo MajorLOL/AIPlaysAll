@@ -286,7 +286,7 @@ bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired){
     return true;
 }
 
-bool cooled(Host& host, State& state, int x, int y){
+bool cooled(Host& host, State& state, int x, int y, bool weak){
     const double now = host.wall();
     std::vector<Cool> keep;
     for (const Cool& c : state.cooldown){
@@ -296,7 +296,7 @@ bool cooled(Host& host, State& state, int x, int y){
     }
     state.cooldown.swap(keep);
     for (const Cool& c : state.cooldown){
-        if (std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
+        if ((weak || !c.only_weak) && std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
             return true;
         }
     }
@@ -448,7 +448,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         for (const Brain::RawHit& h : eyes.raw){
             const Detection& o = h.found;
             if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o)
-                && o.cy < 1820 && o.cx < 1400 && !(filters && o.cy < FAR_Y) && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
+                && o.cy < 1820 && o.cx < 1400 && !(filters && o.cy < FAR_Y) && !on_stop(o) && !cooled(host, state, o.cx, o.cy, true)
                 && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
                 && !(filters && rocket_letter(img, o))){
                 weak.push_back(o);
@@ -515,7 +515,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures%6 - left alone")
                 .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1)
                 .arg(why.isEmpty() ? QString() : ", but " + why));
-            state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN});
+            state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN, why.isEmpty()});
             if (diary != nullptr){
                 diary->event("vote_no", cand.cx, cand.cy, cand.score);
             }
