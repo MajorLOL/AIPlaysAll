@@ -44,7 +44,7 @@ namespace AIPlaysAll{
 //  ("https://github.com/<owner>/<name>/tree/<branch>").
 struct ReleaseLocation{
     QString api_url;        //  The list of releases, for the request.
-    QString latest_url;     //  Only the latest release that is not a pre-release: the newest beta.
+    QString latest_url;     //  GitHub's latest release that is not a pre-release: the stable build, or else the newest beta.
     QString page_url;       //  The page of the releases, for the user.
     QString tag_page_url;   //  The start of the page of one release: the tag follows.
     QString download_url;   //  The start of a file of a release: "<tag>/<file>" follows.
@@ -90,15 +90,20 @@ QString this_program_folder();
 //  channel, several a day. A build that was tried by hand on a console is
 //  then marked as a release, no longer a pre-release, by the workflow
 //  "AIPlaysAll - Beta" (aiplaysall-beta.yml): the beta channel, about one a
-//  week. Nothing is rebuilt for it. The program follows the betas unless the
-//  user asks for every build (About; AIPlaysAll_UpdateDialog.h keeps the
+//  week. A beta that stood a week without a serious report is marked stable
+//  by the same workflow (a section "Stable" in its text, "(stable)" in its
+//  title, and GitHub's "latest" release): the stable channel, about one a
+//  month. Nothing is rebuilt for either. A new copy of the program follows
+//  the stable builds and a copy that was updated before the betas, unless
+//  the user chooses otherwise (About; AIPlaysAll_UpdateDialog.h keeps the
 //  choice).
 enum class UpdateChannel{
+    STABLE,     //  GitHub's "latest" release: the newest stable build, or the newest beta while there is none.
     BETA,       //  The releases that are not pre-releases.
     DEV,        //  Every release.
 };
-const char* channel_name(UpdateChannel channel);        //  "beta" or "dev": the settings and the log.
-UpdateChannel channel_of_name(const QString& name);     //  BETA for anything but "dev".
+const char* channel_name(UpdateChannel channel);        //  "stable", "beta" or "dev": the settings and the log.
+UpdateChannel channel_of_name(const QString& name);     //  BETA for anything but "stable" and "dev".
 
 struct LatestBuild{
     int build = 0;          //  A version_number(); 0: no build is published.
@@ -108,6 +113,9 @@ struct LatestBuild{
     //  release does not say, and the program does not install it itself.
     QString package_sha256;
     qint64 package_size = 0;    //  In bytes; 0: not known.
+    //  Marked stable by the workflow "AIPlaysAll - Beta": a section "Stable"
+    //  in its text, or "(stable)" at the end of its title.
+    bool stable = false;
 };
 
 //  What a release says is new in it.
@@ -123,6 +131,9 @@ struct ReleaseNotes{
 //  is no such section.
 QStringList whats_new_items(const QString& body);
 
+//  Whether one release of the answer is marked stable: see LatestBuild.
+bool is_stable_release(const QJsonObject& release);
+
 //  The SHA-256 of the package in one release of the answer: see LatestBuild.
 QString package_sha256_of(const QJsonObject& release);
 
@@ -132,7 +143,8 @@ QString package_sha256_of(const QJsonObject& release);
 //  and now and then not at all. A release without a list of files counts.
 bool release_has_package(const QJsonObject& release);
 
-//  The newest build of the channel in the answer of the list of releases.
+//  The newest build of the channel in the answer: the list of releases, or
+//  one release (GitHub's "latest", what the stable channel asks for).
 //  Drafts do not count; pre-releases do in the dev channel only (every build
 //  is published as a pre-release, a beta is one that was made a release).
 //  On Windows and Linux a release without this system's package does not
@@ -145,8 +157,9 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, U
 //  The list as it was when that is not a release.
 QByteArray with_release(const QByteArray& list, const QByteArray& release);
 
-//  What is new in the builds of the answer after "after" and up to "up_to"
-//  (version_number()s; 0: no bound), the newest first, at most
+//  What is new in the builds of the answer (the list of releases, or one
+//  release) after "after" and up to "up_to" (version_number()s; 0: no
+//  bound), the newest first, at most
 //  MAX_RELEASE_NOTES. Drafts do not count; pre-releases do, since a beta has
 //  everything of the builds before it. Empty when the answer cannot be read.
 std::vector<ReleaseNotes> release_news(const QByteArray& json, int after, int up_to);
@@ -225,7 +238,8 @@ public:
 
     //  Sends the request. "done" is called once, from the event loop, never
     //  from inside start(). Does nothing when a check is running. Without a
-    //  beta in the list, a check of the betas asks for the latest one too.
+    //  beta in the list, a check of the betas asks for the latest one too;
+    //  a check of the stable builds asks for the latest one only.
     void start(std::function<void(const UpdateResult& result)> done);
 
 private:

@@ -1,0 +1,76 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.15",
+    "title": "Battle with Hop, the Dynamax Band",
+    "metadata": {
+      "notes": "Starts inside Professor Magnolia's house. Exits to the yard, triggers Hop's battle on the court, clears the Wishing Star and Dynamax Band cutscene through the next morning, and saves.",
+      "source": "GamePilot 01.15-magnolia-hop-dynamax"
+    },
+    "events": [
+      {
+        "id": "heal_before_hop",
+        "action": "use_potion",
+        "why": "Ensure Sobble enters Hop's battle at full HP."
+      },
+      {
+        "id": "exit_magnolia_house",
+        "action": "walk",
+        "why": "Walk out of Professor Magnolia's kitchen into the entryway and south through the front door.",
+        "args": {
+          "legs": [[180, 900], [90, 1200], [180, 3000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_magnolia",
+        "action": "mash_until_overworld",
+        "why": "Clear the exit fade into Professor Magnolia's yard.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_hop_callout",
+        "action": "walk",
+        "why": "Walk south out the white gate to trigger Hop's callout.",
+        "args": {
+          "legs": [[180, 4500]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "clear_hop_callout",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's 'Hurry it up!' callout outside the white gate.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_hop_on_court",
+        "action": "walk",
+        "why": "Walk west-northwest from the dirt road straight up to Hop on the northeast side of the battle court.",
+        "args": {
+          "legs": [[285, 680]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "talk_to_hop",
+        "action": "talk_until_battle",
+        "why": "Talk to Hop on the battle court and clear his dialog until his battle starts, so the battle and the Dynamax Band scene time as the next event."
+      },
+      {
+        "id": "hop_battle_and_dynamax_scene",
+        "action": "mash_until_overworld",
+        "why": "Beat Hop on the court, watch the Wishing Stars fall, and receive the Dynamax Band.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

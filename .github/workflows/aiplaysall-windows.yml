@@ -1512,7 +1512,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: '430b560e0571b0db75620e571a12b66c126335fd'  # main on 22 December 2026 (#81: labels of missing images removed); move it on purpose
+          ref: '878d9eb73fbd399789dc62eab52f249c15427337'  # main on 22 December 2026 (#82: the Champions doubles picture; #83 needs PA's #2153); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
@@ -1579,6 +1579,27 @@ jobs:
               Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
             }
           }
+
+      #  And of the AutoStory of Sword and Shield: frames of GamePilot, by dayfine too.
+      - name: Checkout dayfine's Sword and Shield test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/GamePilot'
+          ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # main on 24 December 2026
+          path: 'dayfine-GamePilot'
+          sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/y_comm
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's Sword and Shield test pictures
+        shell: pwsh
+        run: |
+          $to = "CommandLineTests/PokemonSwSh/AutoStoryScreens"
+          if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+          New-Item -ItemType Directory $to | Out-Null
+          Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/*" $to
+          Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
 
       - name: Pokemon Automation's tests
         id: pokemon_tests
@@ -1815,7 +1836,7 @@ jobs:
             fi
             echo "## About this build"
             echo
-            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and the program offers only the betas unless About is set to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256. Where it was built is signed too (a GitHub attestation): with the GitHub CLI, gh attestation verify AIPlaysAll-Windows.zip --repo $REPO$SIGNED"
+            echo "AIPlaysAll, a personal fork of Pokemon Automation's SerialPrograms. Unzip, then run AIPlaysAll.exe; a later build can be installed from the program itself (About, or the question at its start). Pokemon Automation's files (the pictures and OCR models its programs read the games with, and the firmware of the boards) are not in the zip: the program downloads them from Pokemon Automation's GitHub at its first start (about 120 MB, once, while the intro and the setup run), and the model for Japanese and Chinese the first time a program needs it. This build passed its interface test: it started on the build machine, without settings, and took pictures of its own interface. Every change on main becomes such a build (a dev build); one that was tried by hand on a console is then marked as a release, a beta, and a beta that stood a week without a serious report as the stable build, the latest release; a new copy of the program follows the stable builds, and About can set it to the betas or to every build. For non-commercial use. Built from ${{ github.sha }}. The program is not signed with a certificate, so Windows may warn when you start it: compare the SHA-256 of the zip you downloaded with this one before you do. In a Command Prompt in your Downloads folder: certutil -hashfile AIPlaysAll-Windows.zip SHA256 (PowerShell: Get-FileHash AIPlaysAll-Windows.zip). SHA-256 of AIPlaysAll-Windows.zip: $SHA256. Where it was built is signed too (a GitHub attestation): with the GitHub CLI, gh attestation verify AIPlaysAll-Windows.zip --repo $REPO$SIGNED"
           } > release-notes.md
           cat release-notes.md
           # Only the program itself and its SBOM go on the release. The pictures

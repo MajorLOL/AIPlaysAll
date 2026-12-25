@@ -3,8 +3,9 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  ONLY FOR A MODDED SWITCH: custom firmware with sys-botbase
- *  (https://github.com/olliz0r/sys-botbase, a separate project, GPL-3.0).
+ *  ONLY FOR A MODDED SWITCH: custom firmware with sys-botbase 3
+ *  (https://github.com/PokemonAutomation/sys-botbase-cpp, a separate project,
+ *  GPL-3.0).
  *  Most people have a Switch that is not modded: for them this program is not
  *  needed. Pokemon Automation's own Seed Finder finds the RNG of Sword/Shield
  *  without a mod, from Orbeetle's animations on the capture card.
@@ -16,7 +17,8 @@
  *  far there is to go and stops when the target is reached or passed. Only
  *  memory is read: nothing is written and no button is pressed. It does not
  *  predict the encounters themselves: that is what owoow does (LegoFigure11,
- *  GPL-3.0, https://github.com/LegoFigure11/owoow), which can run next to it.
+ *  GPL-3.0, https://github.com/LegoFigure11/owoow). Not at the same moment:
+ *  sys-botbase 3 talks to one program at a time.
  *
  *  Where the numbers come from (facts, no code is taken over): the place of
  *  the RNG state in the heap (0x4C2AAC18, 16 bytes) and the title IDs are the

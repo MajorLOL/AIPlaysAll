@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: die Wahl Stabile Builds bei den Updates, in dieser Sprache.",
+ "Stable builds: a beta that stood a week without a serious report, about one a month": "Stabile Builds: eine Beta, die eine Woche ohne ernste Meldung stand, etwa einer pro Monat",
+ "No stable build or beta is published yet.": "Es ist noch kein stabiler Build und keine Beta veröffentlicht.",
+ "Up to date: build %1 is the newest stable build.": "Aktuell: Build %1 ist der neueste stabile Build.",
+ "Up to date: build %1 is the newest beta; there is no stable build yet.": "Aktuell: Build %1 ist die neueste Beta; einen stabilen Build gibt es noch nicht.",
+ "This build (%1) is newer than the newest stable build (%2).": "Dieser Build (%1) ist neuer als der neueste stabile Build (%2)."
+}

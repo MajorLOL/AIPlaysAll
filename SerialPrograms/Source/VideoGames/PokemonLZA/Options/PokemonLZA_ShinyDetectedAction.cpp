@@ -8,6 +8,7 @@
 //#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Notification.h"
 #include "PokemonLZA_ShinyDetectedAction.h"
@@ -62,7 +63,7 @@ ShinySoundDetectedActionOption::ShinySoundDetectedActionOption(
         "You will still need to manually run around to see if any shinies spawned out-of-range. "
         "<br>"
         "2. Secondly, it may play multiple times for the same shiny, so it may overcount. "
-        "If a shiny spawns next to you, it may play the sound on every reset afterwards. <\font>"
+        "If a shiny spawns next to you, it may play the sound on every reset afterwards.</font>"
     )
 {
     if (!DESCRIPTION.text().empty()){
@@ -73,6 +74,20 @@ ShinySoundDetectedActionOption::ShinySoundDetectedActionOption(
     PA_ADD_OPTION(SCREENSHOT_DELAY);
 
     PA_ADD_STATIC(NOTES);
+}
+
+void ShinySoundDetectedActionOption::check_audio_input(
+    Logger& logger, AudioFeed& audio, CancellableScope& scope
+){
+    if (ACTION == ShinySoundDetectedAction::NO_NOTIFICATIONS){
+        warn_if_no_audio_input(logger, audio, scope, "shiny sounds are not counted.");
+        return;
+    }
+    assert_audio_input(
+        logger, audio, scope,
+        "To run without sound, set the action under \"" + this->label() + "\" to "
+        "\"Keep running. Track shiny sounds without sending notifications.\""
+    );
 }
 
 bool ShinySoundDetectedActionOption::on_shiny_sighted(

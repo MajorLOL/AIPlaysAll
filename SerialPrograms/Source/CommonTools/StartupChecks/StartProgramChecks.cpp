@@ -15,6 +15,7 @@
 #include "Controllers/ControllerTypes.h"
 #include "Controllers/Controller.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
+#include "AudioInputCheck.h"
 #include "StartProgramChecks.h"
 
 namespace PokemonAutomation{
@@ -24,6 +25,17 @@ namespace StartProgramChecks{
 void check_feedback(VideoStream& stream, FeedbackType feedback){
     if (feedback == FeedbackType::NONE){
         return;
+    }
+    //  AIPlaysAll: a program that says it uses sound, with no audio input at
+    //  all. Only said, not a stop: not every such program listens (Auto Story
+    //  and Claim Mystery Gift of Scarlet/Violet do not), and those that need
+    //  the sound stop by themselves.
+    if (feedback == FeedbackType::VIDEO_AUDIO && audio_input_is_none(stream.audio())){
+        stream.log_warning(
+            "\"Audio Input\" on the program's page is \"(none)\": this program may need the sound of the game. "
+            "Choose the sound of the capture card there.",
+            COLOR_RED
+        );
     }
     VideoSnapshot screen = stream.video().snapshot();
     //  AIPlaysAll: a program that is started at once (a double-click in the

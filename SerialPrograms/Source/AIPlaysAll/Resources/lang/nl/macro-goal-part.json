@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: Macro, the box that is saved with the goal picture: the part of the screen that is compared.",
+ "Save the goal with a box: only that part of the screen is compared (drag it on the video)": "Het doel met een vak bewaren: alleen dat deel van het scherm wordt vergeleken (teken het met de muis op het beeld)",
+ "For a small thing that changes, such as an icon, while the rest of the screen moves: draw the box close around it. The box is red on the video. The numbers are parts of the screen: 0.5 is half of it. The box is saved together with the goal picture, and playing uses the saved one: draw it before you save the goal, and save the goal again when you want another box.": "Voor iets kleins dat verandert, zoals een pictogram, terwijl de rest van het scherm beweegt: teken het vak er dicht omheen. Het vak is rood op het beeld. De getallen zijn delen van het scherm: 0.5 is de helft. Het vak wordt samen met het doelbeeld bewaard, en bij het afspelen telt het bewaarde vak: teken het dus voordat je het doel bewaart, en bewaar het doel opnieuw als je een ander vak wilt.",
+ "<b>X Coordinate:</b>": "<b>X-coördinaat:</b>",
+ "<b>Y Coordinate:</b>": "<b>Y-coördinaat:</b>"
+}
