@@ -124,6 +124,7 @@ public:
 
 private:
     QuriousStep press(QuriousDo what, double now, double again_after, int times);
+    void new_roll();
     QuriousStep materials(double now);
     QuriousStep results(const QuriousView& view, double now);
     QuriousStep reject(double now);
@@ -152,8 +153,9 @@ private:
 
     //  A new roll was paid for, and its results are not there yet.
     bool m_paid = false;
-    //  This roll is not good.
+    //  This roll is not good, and what the page said.
     bool m_rejected = false;
+    std::string m_rejected_text;
 
     //  The results: the page to read, and what it said so far.
     int m_page = 1;

@@ -103,8 +103,11 @@ struct QuriousView{
     int page = 1;
     int pages = 1;
     std::vector<QuriousRow> rows;
-    //  A row was missed between two others, or above the first.
+    //  A row was missed: between two others, above the first or below the last.
     bool gap = false;
+    //  The heights of rows with a level whose name was not read, or is not a
+    //  skill that the program knows.
+    std::vector<double> unread;
 
     //  A question: the colour behind its two answers. The one that is chosen
     //  is lit.
@@ -128,7 +131,7 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
 //  tenths of a second.
 std::vector<QuriousLine> read_qurious_lines(const ImageViewRGB32& picture);
 
-//  The two together.
+//  The two together, with another look at the names that were not read.
 QuriousView read_qurious(const ImageViewRGB32& picture);
 
 

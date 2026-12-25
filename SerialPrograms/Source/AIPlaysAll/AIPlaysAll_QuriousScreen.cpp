@@ -38,6 +38,9 @@ constexpr double PAGE_BOTTOM = 0.26;
 constexpr double NAME_LEFT = 0.422;         //  where the names start
 constexpr double NAME_LEFT_MIN = 0.395;
 constexpr double NAME_LEFT_MAX = 0.450;
+constexpr double NAME_MARGIN = 0.003;
+constexpr double NAME_WIDTH = 0.118;
+constexpr double NAME_HEIGHT = 0.036;
 constexpr double ROW_HEIGHT = 0.0681;
 constexpr double ROWS_BOTTOM = 0.75;
 //  Without the word "Skills" above them. On the later pages the list starts
@@ -441,7 +444,11 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
         }
         return view;
     }
-    if (!qurious_says(title, "augmentation results")){
+    //  A question over the page that was not read well.
+    const bool question = std::any_of(lines.begin(), lines.end(), [](const QuriousLine& line){
+        return line.middle_y() > QUESTION_TOP && plain(line.text) == U"yes";
+    });
+    if (question || !qurious_says(title, "augmentation results")){
         return view;
     }
     view.screen = QuriousScreen::RESULTS;
@@ -474,6 +481,10 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
         if (y < from || y > ROWS_BOTTOM || line.x0 < NAME_LEFT_MIN || line.x0 > NAME_LEFT_MAX){
             continue;
         }
+        //  An icon that was read as a letter.
+        if (plain(line.text).size() < 3){
+            continue;
+        }
         //  The box of a name can have its icon in it, to the left.
         const double left = std::abs(line.x0 - NAME_LEFT) < 0.02 ? NAME_LEFT : line.x0;
         QuriousRow row;
@@ -483,6 +494,9 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
         }
         row.read = line.text;
         row.skill = find_qurious_skill(line.text);
+        if (row.skill.empty()){
+            view.unread.push_back(y);
+        }
         view.rows.push_back(std::move(row));
         places.push_back(y);
     }
@@ -493,13 +507,24 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
     if (head > 0 && !places.empty()){
         view.gap |= places.front() - head > FIRST_ROW_BELOW;
     }
-    //  A level where the next name would be: that name was not read.
-    if (places.size() < ROWS_ON_A_PAGE){
-        const double next = !places.empty() ? places.back() + ROW_HEIGHT
-            : head > 0 ? head + FIRST_ROW
-            : view.page > 1 ? FIRST_NAME_LATER
-            : view.pages > 1 ? FIRST_NAME_FIRST : FIRST_NAME_ONLY;
-        view.gap |= value_at(NAME_LEFT, next).kind != QuriousValue::Kind::BLANK;
+
+    //  A level without a name next to it: that name was not read. The rows are
+    //  where the names that were read say, or else where they always are.
+    double first = head > 0 ? head + FIRST_ROW
+        : view.page > 1 ? FIRST_NAME_LATER
+        : view.pages > 1 ? FIRST_NAME_FIRST : FIRST_NAME_ONLY;
+    if (!places.empty()){
+        first = places.front() - std::max(0., std::round((places.front() - first) / ROW_HEIGHT)) * ROW_HEIGHT;
+    }
+    for (size_t c = 0; c < ROWS_ON_A_PAGE; c++){
+        const double y = first + (double)c * ROW_HEIGHT;
+        const bool read = std::any_of(places.begin(), places.end(), [=](double place){
+            return std::abs(place - y) < ROW_HEIGHT / 2;
+        });
+        if (!read && value_at(NAME_LEFT, y).kind != QuriousValue::Kind::BLANK){
+            view.gap = true;
+            view.unread.push_back(y);
+        }
     }
     return view;
 }
@@ -527,7 +552,32 @@ std::vector<QuriousLine> read_qurious_lines(const ImageViewRGB32& picture){
 }
 
 QuriousView read_qurious(const ImageViewRGB32& picture){
-    return look_at_qurious(picture, read_qurious_lines(picture));
+    std::vector<QuriousLine> lines = read_qurious_lines(picture);
+    QuriousView view = look_at_qurious(picture, lines);
+
+    //  The search for text can miss a name. Its place is known, so read there.
+    bool more = false;
+    for (double y : view.unread){
+        const std::string name = OCR::ensure_paddle_ocr_instance(Language::English).recognize(extract_box_reference(
+            picture, ImageFloatBox(NAME_LEFT - NAME_MARGIN, y - NAME_HEIGHT / 2, NAME_WIDTH, NAME_HEIGHT)
+        ));
+        if (find_qurious_skill(name).empty()){
+            continue;
+        }
+        lines.erase(
+            std::remove_if(lines.begin(), lines.end(), [=](const QuriousLine& line){
+                return line.x0 >= NAME_LEFT_MIN && line.x0 <= NAME_LEFT_MAX && std::abs(line.middle_y() - y) < NAME_HEIGHT / 2;
+            }),
+            lines.end()
+        );
+        //  From top to bottom.
+        lines.insert(
+            std::find_if(lines.begin(), lines.end(), [=](const QuriousLine& line){ return line.middle_y() > y; }),
+            {name, NAME_LEFT, y - NAME_HEIGHT / 2, NAME_LEFT + NAME_WIDTH, y + NAME_HEIGHT / 2}
+        );
+        more = true;
+    }
+    return more ? look_at_qurious(picture, lines) : view;
 }
 
 
