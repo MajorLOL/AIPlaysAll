@@ -94,6 +94,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **3.4 Memory reader in the AutoStory.** Do: run the FRLG AutoStory on mGBA from a save after Brock. Expect: at the start of each segment a log line `Game memory (mGBA): ...` with the team, the badges and the money as the game has them, and no red line about the badges. Started on a segment before the save's last badge (or after it), the log says the save does not fit the segment.
 
 - [ ] **3.5 A Game Boy game in the built-in mGBA.** Do: open the tile *Pokémon Red, Blue, and Yellow* or *Pokémon Gold, Silver, and Crystal*, pick *Built-in mGBA* under Video Input with your own `.gb` or `.gbc` file, and *TCP: mGBA Link* as the controller. Expect: the game's picture over the whole height, the buttons on the page move the game, a save made in the game is there again after AIPlaysAll was closed, and *AI Plays* walks around with a small goal.
+- [ ] **3.6 Ruby, Sapphire and Emerald on mGBA.** Do: in the game's Game Settings set *Device* to *GBA Emulator (mGBA, experimental)*, run the Emerald AutoStory from a new game in the built-in mGBA, then *Shiny Hunt - Wild*. Expect: the AutoStory starts without looking for the HOME menu and gets to the truck; the hunt stops at once and says that the built-in mGBA gives no sound. With *Device* left on the Switch, the error *Unable to find Home menu* tells you to set it.
 
 ## 4. Nintendo 3DS (Luma3DS with InputRedirection and NTR-HR)
 
