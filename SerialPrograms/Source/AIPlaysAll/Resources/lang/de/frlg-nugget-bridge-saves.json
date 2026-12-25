@@ -1,0 +1,3 @@
+{
+ "<b>Periodically Save:</b><br>Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never save: a failed round then stops the program.": "<b>Regelmäßig speichern:</b><br>Das Spiel am Anfang und alle so viele Nuggets speichern (früher nach einer fehlgeschlagenen Runde). Schlägt eine Runde fehl, wird das Spiel zurückgesetzt und macht vom letzten Spielstand weiter, ohne die Nuggets danach. Auf null setzen, um nie zu speichern: Eine fehlgeschlagene Runde stoppt dann das Programm."
+}
