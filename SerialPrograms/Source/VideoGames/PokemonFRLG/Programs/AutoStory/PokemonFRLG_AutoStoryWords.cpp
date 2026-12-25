@@ -67,6 +67,9 @@ const std::vector<StoryWord>& spanish_words(){
     {"left to", "no le quedan fuerzas"},
     {"has no", "no le quedan fuerzas"},
     {"already", "ya esta luchando"},
+    {"switched", "se puede cambiar a"},
+    {"switching", "impide el cambio"},
+    {"prevents", "impide el"},
     {"do what", "que quieres hacer"},
     //  Balls (ball_rank)
     {"camouflage", "camuflaje"},
@@ -557,6 +560,10 @@ bool story_says_lost(const std::string& text){
     return false;
 }
 
+bool story_says_cannot_leave(const std::string& text){
+    return story_says(text, "switched") || story_says(text, "switching") || story_says(text, "prevents");
+}
+
 std::vector<std::string> story_words_missing(){
     std::lock_guard<std::mutex> lg(missing_lock);
     return std::vector<std::string>(missing_words.begin(), missing_words.end());
@@ -689,6 +696,23 @@ std::string story_words_test_failures(){
         check(!story_says_lost(text), std::string("English: not lost: ") + text);
     }
 
+    //  The party menu in a battle: the one that is out cannot leave, and the
+    //  other reasons why a pick does not come in.
+    check(story_says_cannot_leave("venusaur can't be switched out!"), "English: can't be switched out");
+    check(story_says_cannot_leave("wobbuffet's shadow tag prevents switching!"), "English: prevents switching");
+    check(story_says_cannot_leave("trapinch's arena trap prevents swltching!"), "English: prevents swltching");
+    for (const char* text : {
+        "",
+        "electrode has no energy left to battle!",
+        "electrode is already in battle!",
+        "electrode has already been selected.",
+        "an egg can't battle!",
+        "do what with electrode?",
+        "choose a pokemon.",
+    }){
+        check(!story_says_cannot_leave(text), std::string("English: can leave: ") + text);
+    }
+
     //  Spanish: the table (the game's own lines, folded).
     story_set_language(Language::Spanish);
     check(story_language() == Language::Spanish, "Spanish: set");
@@ -704,6 +728,10 @@ std::string story_words_test_failures(){
     check(!story_says(story_fold("Es la mejor. Atrapa siempre al POK\xc3\xa9MON."), "camouflage"), "Spanish: no camouflage in the Master Ball");
     check(story_says_lost(story_fold("\xc2\xa1" "A MAJOR no le que.dan POK\xc3\xa9MON!")), "Spanish: lost");
     check(!story_says_lost(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!")), "Spanish: not lost");
+    check(story_says_cannot_leave(story_fold("\xc2\xa1" "No se puede cambiar a \nVENUSAUR!")), "Spanish: can't be switched out");
+    check(story_says_cannot_leave(story_fold("\xc2\xa1" "SOMBRATRAMPA de WOBBUFFET\nimpide el cambio!")), "Spanish: prevents switching");
+    check(!story_says_cannot_leave(story_fold("\xc2\xa1" "A ELECTRODE no le quedan\nfuerzas para luchar!")), "Spanish: no energy left");
+    check(!story_says_cannot_leave(story_fold("\xc2\xa1" "ELECTRODE ya est\xc3\xa1\nluchando!")), "Spanish: already in battle");
     //  A word without Spanish: the English one, and the list says so.
     check(story_says("no such words xyzzy", "xyzzy"), "Spanish: an English word without Spanish");
     bool listed = false;
