@@ -31,7 +31,7 @@ The order to go about it, each step useful by itself:
 
 1. **Measure** (build 4): the Input Timing Test tells how much the delay between a press and its effect varies on this controller board, console and capture card, and whether a press can be aimed at a frame. Without that, nothing by the clock can be planned.
 2. **Take the waits out of the AutoStory** where the game gives a sign: "Faster battles" (build 4), "Shorter looks in the grass" (build 5, see below), running.
-3. **X items instead of levels** (section 2): from 57 hours to under 20.
+3. **X items instead of levels** (section 2): from 57 hours to under 20. Checked since: the X items save a few levels only; the option "Short story" (section 2, point 2) saves 13 to 20 hours by not training the team, calculated and not yet run on a console.
 4. **A speedrun mode** for one stretch first, for instance from the bedroom to the first rival battle: timed presses, the video as the check. Compare with the same stretch in a record run's video.
 5. **The whole route** stretch by stretch, then the random numbers (the starter's stats from the title screen, as Pokémon Automation's Starter RNG does), then many attempts.
 

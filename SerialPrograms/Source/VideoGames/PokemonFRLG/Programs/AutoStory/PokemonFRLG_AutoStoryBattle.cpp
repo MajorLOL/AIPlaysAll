@@ -3006,7 +3006,11 @@ StoryBattleResult run_story_battle(
                         fixed_tried = true;
                         int pos = -1;
                         for (size_t i = 1; i < settings.weaken_party.size() && i < 6 && pos < 0; i++){
-                            if (fixed_damage_line(settings.weaken_party[i].line) && memory.team_down.count((int)i) == 0){
+                            //  (Not one that is only carried along: it would
+                            //  not live through a hit.)
+                            if (settings.weaken_party[i].fights && fixed_damage_line(settings.weaken_party[i].line) &&
+                                memory.team_down.count((int)i) == 0
+                            ){
                                 pos = (int)i;
                             }
                         }
@@ -3239,7 +3243,10 @@ StoryBattleResult run_story_battle(
                 }
             }
             //  Low on HP in a trainer battle: a healing item instead of a move.
+            //  (In a team battle only for one of the team that fights: whoever
+            //  else is out, because nobody of them is left, is not worth it.)
             if (kind == StoryBattleKind::TRAINER && settings.heal_in_battle && !memory.no_heal_items &&
+                (!team || (!other_active && settings.team[(size_t)order[0]].fights)) &&
                 memory.player_hp >= 0 && memory.player_hp < 1.0 / 3 && heals_used < 10 && heal_failures < 2
             ){
                 console.log(

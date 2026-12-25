@@ -114,6 +114,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
@@ -5924,6 +5925,96 @@ int check_place(Logger& logger){
 }
 
 
+//  The FRLG AutoStory's option "Short story": what each training of the three
+//  stories asks for with it and without it, the tries in the League, and the
+//  healing items of the League again.
+int check_short_story(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory short story: " + what, COLOR_RED);
+        }
+    };
+
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        const bool charmander = script == &AutoStoryData::story_CHARMANDER();
+        check(story_short_has(*script) == charmander, "a short story for Charmander only");
+        int trainings = 0;
+        int skipped = 0;
+        int members = 0;
+        std::string changed;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type != StepType::GRIND && step.type != StepType::RAISE){
+                    continue;
+                }
+                const StoryTraining plain = story_training(step, false, false);
+                check(
+                    !plain.skip && plain.level == step.p0 && plain.candies == ((step.p4 & 0x100) != 0),
+                    std::string("without the option a training is as it was: ") + step.label
+                );
+                const StoryTraining with = story_training(step, true, false);
+                if (step.type == StepType::RAISE){
+                    check(!with.skip && with.level == plain.level, "the option is not for the Pokemon of the boxes");
+                    continue;
+                }
+                trainings++;
+                members += step.p2 > 1 ? 1 : 0;
+                skipped += with.skip ? 1 : 0;
+                //  The lead is trained at each place.
+                check(!with.skip || step.p2 > 1, std::string("the lead is not trained: ") + step.label);
+                if (!with.skip && (with.level != plain.level || with.candies != plain.candies)){
+                    changed += std::string(step.label) + " " + std::to_string(plain.level) + ">" +
+                        std::to_string(with.level) + (with.candies ? " with" : " without") + " candies;";
+                }
+                //  With both options the level of the short story counts.
+                const StoryTraining both = story_training(step, true, true);
+                const StoryTraining x_items = story_training(step, false, true);
+                check(
+                    both.skip == with.skip &&
+                    (both.skip || both.level == (with.level != plain.level ? with.level : x_items.level)),
+                    std::string("both options together: ") + step.label
+                );
+            }
+        }
+        check(trainings > 10 && members > 10, "the trainings of a story");
+        check(skipped == (charmander ? members - 1 : 0), "the trainings that are left out: " + std::to_string(skipped));
+        check(
+            changed == (charmander
+                ? "GrindRoute21 52>59 without candies;GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;"
+                : ""),
+            "the trainings that change: " + changed
+        );
+    }
+
+    //  A room of the first League: three fights from one save, not with half
+    //  of the fighters down when the battle began.
+    check(story_short_room_again(1, 2, 0) && story_short_room_again(2, 2, 0), "a lost room is tried again twice");
+    check(!story_short_room_again(3, 2, 0), "after the third loss the team trains");
+    check(!story_short_room_again(1, 2, 1), "not with one of the two down");
+    check(story_short_room_again(1, 0, 0), "a team that was not counted");
+    check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
+
+    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
+    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
+
+    logger.log(
+        "AutoStory test: the short story: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's video tracker (AutoStoryScroll) and the flash of a
 //  poisoned Pokemon: every five steps the map is drawn as a mosaic for 10
 //  frames, and the player walks on through it (FldEffPoison_Start()). The
@@ -9638,6 +9729,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_poison_flash(logger);
         failed += check_look_after_stop(logger);
         failed += check_place(logger);
+        failed += check_short_story(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);
