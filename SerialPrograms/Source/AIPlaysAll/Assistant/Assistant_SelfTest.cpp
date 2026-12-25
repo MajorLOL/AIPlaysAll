@@ -478,6 +478,19 @@ void TestBackend::claude_calls(const QString& tool, const QJsonObject& input, co
     m_data->answers.push_back(make_stream(blocks, "tool_use"));
 }
 
+void TestBackend::claude_calls_at_once(const std::vector<std::pair<QString, QJsonObject>>& calls){
+    QJsonArray blocks;
+    for (const auto& call : calls){
+        blocks.append(QJsonObject{
+            {"type", "tool_use"},
+            {"id", "toolu_test_" + QString::number(m_data->next_call++)},
+            {"name", call.first},
+            {"input", call.second},
+        });
+    }
+    m_data->answers.push_back(make_stream(blocks, "tool_use"));
+}
+
 void TestBackend::claude_says(const QString& text){
     m_data->answers.push_back(make_stream(QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}, "end_turn"));
 }

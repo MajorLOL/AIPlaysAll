@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: die Meldung, wenn das Board antwortet, aber die Konsole seine Tasten nicht annimmt, in dieser Sprache.",
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "Die Konsole nimmt die Tasten des Boards nicht an. Prüfe, ob die Konsole an ist und ob das Board mit ihr gekoppelt ist, und drücke noch einmal Start.",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "Die Konsole nimmt die Tasten des Boards nicht an. Prüfe, ob die Konsole an ist. Zieh das USB-Kabel zwischen Board und Konsole ab, warte 10 Sekunden, steck es wieder ein und drücke Start. Auf einer Switch muss die kabelgebundene Pro-Controller-Kommunikation eingeschaltet sein.",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "Board: Es antwortet, aber die Konsole nimmt seine Tasten nicht an. Prüfe, ob die Konsole an ist, und das Kabel zwischen den beiden."
+}

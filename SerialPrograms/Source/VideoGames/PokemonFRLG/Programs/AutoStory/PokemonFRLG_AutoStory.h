@@ -118,6 +118,7 @@ private:
     BooleanCheckBoxOption CATCH_SHINIES;
     SimpleIntegerOption<uint16_t> EXTRA_LEVELS;
     BooleanCheckBoxOption X_ITEMS;
+    BooleanCheckBoxOption SHORT_STORY;
     BooleanCheckBoxOption KEEP_SWEET_SCENT;
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;
@@ -125,8 +126,9 @@ private:
     //  AIPlaysAll: the programs page presses Start again after a failure in
     //  the game (AIPlaysAll_AutoRestart.h).
     BooleanCheckBoxOption RESTART_AFTER_ERROR;
-    //  Claude as the rescuer when the AutoStory is stuck (play_story_rescue()
-    //  in PokemonFRLG_ClaudePlays.h). Experimental, off by default.
+    //  The AI as the rescuer at a step that fails again and again
+    //  (PokemonFRLG_AutoStoryRescue.h, play_story_rescue() in
+    //  PokemonFRLG_ClaudePlays.h). Experimental, off by default.
     BooleanCheckBoxOption CLAUDE_RESCUE;
     FloatingPointOption RESCUE_MAX_COST;
     SimpleIntegerOption<uint16_t> RESCUE_MINUTES;

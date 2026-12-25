@@ -25,6 +25,7 @@
 #ifndef PokemonAutomation_AIPlaysAll_CaptureCards_H
 #define PokemonAutomation_AIPlaysAll_CaptureCards_H
 
+#include <string>
 #include <vector>
 #include <QByteArray>
 #include <QList>
@@ -35,6 +36,9 @@
 class QCameraDevice;
 
 namespace PokemonAutomation{
+
+class VideoFeed;
+
 namespace AIPlaysAll{
 
 
@@ -148,6 +152,35 @@ int setup_card_index(
     const QStringList& names, const QString& wanted,
     const QList<QByteArray>& ids, const QByteArray& wanted_id
 );
+//  Which of them is the card that was chosen for this installation, and no other
+//  one. -1: it is not there, or it is not certain which one it is. As a program
+//  finds the card that it saved (card_now(), below), or by its name when the id
+//  that was kept says nothing: named_card_index(), -1 when there are two with
+//  that name, there ever were ("two_seen", camera_kind()), or another
+//  installation chose the one that is there ("others", ids).
+//  setup_card_index() gives another card then, and that can be the one of
+//  another console (24 December 2026: the HD60 X of FireRed was gone, and its
+//  page showed the colour bars of the USB3 Video of the second Switch, with
+//  the question whether the console was on).
+int chosen_card_now(const QStringList& names, const QList<QByteArray>& ids);
+int named_card_index(
+    const QStringList& names, const QString& wanted,
+    const QList<QByteArray>& ids, const QByteArray& wanted_id,
+    const QList<QByteArray>& others, const QList<QByteArray>& two_seen
+);
+//  What the page shows while that card is not there: the first capture card (or
+//  one that is not known by its name) that no other installation chose. -1: none.
+int stand_in_index(const QStringList& names, const QList<QByteArray>& ids, const QList<QByteArray>& others);
+//  The ids of the cards that the other installations chose.
+QList<QByteArray> cards_of_others();
+//  Which one the page shows after a card came or went: the chosen card
+//  ("chosen", see above) when it is there, also when it has just come back;
+//  else the one it showed ("used", "used_id") when that is still there. -1:
+//  neither is.
+int card_index_after_change(
+    int chosen, const QStringList& names, const QList<QByteArray>& ids,
+    const QString& used, const QByteArray& used_id
+);
 
 //  The card that the setup offers first when none was chosen yet for this
 //  installation: the first capture card that no other installation has open
@@ -158,14 +191,33 @@ int free_card_index(const QStringList& names, const QList<bool>& in_use);
 //  installation). The id is empty for a choice from before 10 December 2026.
 QString setup_card_name();
 QByteArray setup_card_id();
+//  The user picks a card on the page: it is the one of this installation.
+void keep_setup_card(const QString& name, const QByteArray& id);
 
 //  That card now: its id (QCameraDevice::id(), what CameraInfo holds) and
-//  name, from the list the video pipeline keeps. Empty: no video input.
+//  name, from the list the video pipeline keeps. Empty: no video input, or
+//  the card of this installation is not connected (missing_setup_card()): a
+//  program does not take the card of another console in its place.
 struct SetupCard{
     std::string id;
     std::string name;
 };
 SetupCard setup_capture_card();
+//  The card of this installation when it is not connected. Its name is empty:
+//  it is, or none was chosen. Its id is empty: that id can be another card.
+SetupCard missing_setup_card();
+//  Does a program that saved this camera take the card chosen on the setup page?
+//  When it is that card (also in another USB port) or one that was chosen there
+//  before, or when the saved one is not there (any more). False when none was
+//  chosen on that page.
+bool is_setup_card(const std::string& saved_id);
+//  And its sound: is this the sound of a card that was chosen there before?
+bool is_earlier_card_audio(const std::string& audio_id);
+//  A program starts and has no picture ("video"): what to say when that is
+//  because the card of this installation is not connected. Empty: it is not.
+//  It ends with what to do: missing_card_advice().
+std::string missing_card_text(const VideoFeed& video);
+QString missing_card_advice();
 
 //  A camera that a program saved and that is not there any more: Windows
 //  gives the same card another id in another USB port (or after a driver

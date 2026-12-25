@@ -507,6 +507,7 @@ void DeviceHandle::on_recv(const void* data, size_t bytes){
         const MessageHeader* header = (const MessageHeader*)message.c_str();
 
         m_message_loggers.log_recv(m_logger, LOG_EVERYTHING(), header);
+        m_last_message.store(current_time(), std::memory_order_relaxed);    //  AIPlaysAll
 
         //  Now we can process the message.
         switch (header->opcode){

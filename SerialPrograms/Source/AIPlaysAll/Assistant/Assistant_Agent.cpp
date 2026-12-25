@@ -356,6 +356,7 @@ void Agent::run_next_tool(){
     const std::shared_ptr<bool> alive = m_alive;
     ToolCallContext context;
     context.stopped = m_stopped;
+    context.calls_left = m_calls.size() - m_next_call - 1;
     context.progress = [this, alive, generation, call](const QString& text){
         if (*alive && generation == m_generation && m_events.tool_progress){
             m_events.tool_progress(call.id, text);

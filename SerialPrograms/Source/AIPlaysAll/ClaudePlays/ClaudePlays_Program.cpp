@@ -156,6 +156,9 @@ bool button_of(const std::string& name, Button& button){
         {"RSTICK",  BUTTON_RCLICK},
         //  Of a right Joy-Con.
         {"STICK",   BUTTON_RCLICK},
+        //  Of a Game Boy, in the mGBA built into the program.
+        {"START",   BUTTON_PLUS},
+        {"SELECT",  BUTTON_MINUS},
         {"HOME",    BUTTON_HOME},
     };
     for (const Entry& entry : ENTRIES){
@@ -268,7 +271,8 @@ public:
     {}
 
     virtual const PadLayout& layout() const override{
-        return pro_controller_layout();
+        //  (A Game Boy's, where the built-in mGBA takes this controller.)
+        return pad_layout(game_profile(m_game).pad);
     }
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
         Button buttons = BUTTON_NONE;
@@ -1347,7 +1351,8 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     options.readers = profile.pad == PadKind::PRO_CONTROLLER && game_has_readers(selected);
     //  What differs on this console: how presses are played, how late the
     //  picture comes, and what part of the capture is the game.
-    const ConsoleTraits& traits = console_traits(profile.console);
+    const std::string traits_of = traits_code(profile);
+    const ConsoleTraits& traits = console_traits(traits_of);
     options.timing = traits.timing;
     options.picture_aspects = traits.picture_aspects;
     //  A well-known game that the user picked.
@@ -1697,6 +1702,7 @@ bool button_of_pad(PadKind pad, const std::string& name, Button& button){
     switch (pad){
     case PadKind::PRO_CONTROLLER:
     case PadKind::RIGHT_JOYCON:
+    case PadKind::GAME_BOY:
         return button_of(name, button);
     case PadKind::PS3_CONTROLLER:
     case PadKind::PS1_CONTROLLER:

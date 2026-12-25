@@ -152,6 +152,7 @@ AudioSelectorWidget::AudioSelectorWidget(QWidget& parent, AudioSession& session)
     connect(
         m_reset_button, &QPushButton::clicked,
         this, [this](bool){
+            m_session.restart_watchdog_backoff();
             m_session.reset();
             refresh_all();
         }

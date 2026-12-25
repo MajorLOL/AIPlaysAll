@@ -48,6 +48,8 @@ public:
     //  tool call (with some text in front of it, if given), or an answer.
     void claude_calls(const QString& tool, const QJsonObject& input, const QString& text_before = QString());
     void claude_says(const QString& text);
+    //  ... or several tool calls in one answer.
+    void claude_calls_at_once(const std::vector<std::pair<QString, QJsonObject>>& calls);
 
     //  The repository's base branch and a source file on it.
     static const char* const BASE_BRANCH;

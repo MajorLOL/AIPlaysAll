@@ -63,6 +63,12 @@ void BoxOption::on_config_value_changed(void* object){
         report_value_changed(this);
     }else if(object == &BOX_COORDINATES){
         std::string box_coord_string = BOX_COORDINATES;
+        //  AIPlaysAll: the text of the numbers above. Do not read its rounded
+        //  values back: a listener that sets the exact ones again (the Device
+        //  of the game settings) would then go on without end.
+        if (box_coord_string == make_full_str()){
+            return;
+        }
         std::vector<std::string> all_coords = StringTools::split(box_coord_string, ", ");
 
         double x_coord = 0.0;

@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: de foutkaart als een GBA-spel in een emulator draait (het Home-menu is niet gevonden), in deze taal.",
+ "The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.": "Home-menu van de Switch niet gevonden. Kijk naar het beeld en het lampje Board. In een emulator: zet Apparaat in de Game Settings op GBA Emulator.",
+ "The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.": "De ingebouwde mGBA heeft geen geluid, en dit programma luistert naar het shiny-geluid. Speel op een console, of in mGBA zelf met het geluid ervan als Audio Input."
+}

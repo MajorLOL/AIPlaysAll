@@ -132,8 +132,13 @@ std::vector<PlayTool> session_tools(){
         "note",
         "Writes a line down for yourself. The program starts the conversation over now and then to save "
         "tokens, and only your notes and the last few actions come along: note where the player is, what is "
-        "done and what comes next whenever that changes.",
-        R"({"type":"object","properties":{"text":{"type":"string"}},"required":["text"]})"
+        "done and what comes next whenever that changes. A note holds " +
+        std::to_string(Notes::NOTE_CHARACTERS) + " characters, all of them together " +
+        std::to_string(Notes::ALL_CHARACTERS) + ". Give what changes an \"about\": the new note then takes "
+        "the place of the old one about the same.",
+        std::string(R"({"type":"object","properties":{"text":{"type":"string"},)") +
+        R"("about":{"type":"string","description":"One or two words, such as place, team or next. )" +
+        R"(With an empty text the note about it goes."}},"required":["text"]})"
     });
     tools.push_back(PlayTool{
         "done",
@@ -142,6 +147,84 @@ std::vector<PlayTool> session_tools(){
         R"("summary":{"type":"string"}},"required":["reached","summary"]})"
     });
     return tools;
+}
+
+std::string Notes::Note::line() const{
+    return "- " + (about.empty() ? std::string() : about + ": ") + text + "\n";
+}
+std::string Notes::lines() const{
+    std::string all;
+    for (const Note& note : m_notes){
+        all += note.line();
+    }
+    return all;
+}
+PlayResult Notes::write(const std::string& given_text, const std::string& given_about){
+    PlayResult result;
+    std::string about = one_line(given_about, 40);
+    for (char& ch : about){
+        ch = (char)std::tolower((unsigned char)ch);
+    }
+    const std::string text = one_line(given_text, NOTE_CHARACTERS);
+    //  Without the limit, to tell whether it cut anything off.
+    const size_t whole = one_line(given_text, given_text.size()).size();
+
+    //  The one about the same goes, whatever comes in its place.
+    bool replaced = false;
+    if (!about.empty()){
+        for (size_t index = 0; index < m_notes.size(); index++){
+            if (m_notes[index].about == about){
+                m_notes.erase(m_notes.begin() + (ptrdiff_t)index);
+                replaced = true;
+                break;
+            }
+        }
+    }
+    if (text.empty()){
+        if (replaced){
+            result.text = "The note about \"" + about + "\" is gone.";
+        }else{
+            result.is_error = true;
+            result.text = about.empty()
+                ? std::string("\"text\" was empty: nothing was written down.")
+                : "\"text\" was empty, and there is no note about \"" + about + "\": nothing was done.";
+        }
+        return result;
+    }
+    m_notes.push_back(Note{about, text});
+    result.text = "Written down.";
+    if (replaced){
+        result.text += " It took the place of the note about \"" + about + "\".";
+    }
+    if (whole > NOTE_CHARACTERS){
+        const std::string kept = text.substr(0, text.size() - 3);
+        const size_t from = kept.size() > 40 ? kept.size() - 40 : 0;
+        const size_t space = kept.find(' ', from);
+        result.text +=
+            " But a note holds " + std::to_string(NOTE_CHARACTERS) + " characters and this one had " +
+            std::to_string(whole) + ": what came after \"..." + kept.substr(space == std::string::npos ? from : space + 1) +
+            "\" is not in it. Write that as another note if it matters.";
+    }
+
+    //  Room for it: the oldest that is about nothing in particular goes
+    //  first, then the oldest. Never the new one.
+    std::string gone;
+    while (m_notes.size() > 1 && lines().size() > ALL_CHARACTERS){
+        size_t oldest = 0;
+        for (size_t index = 0; index + 1 < m_notes.size(); index++){
+            if (m_notes[index].about.empty()){
+                oldest = index;
+                break;
+            }
+        }
+        gone += (gone.empty() ? "\"" : ", \"") + one_line(trimmed(m_notes[oldest].line().substr(2)), 100) + "\"";
+        m_notes.erase(m_notes.begin() + (ptrdiff_t)oldest);
+    }
+    if (!gone.empty()){
+        result.text += " There was no more room, so this went: " + gone + ".";
+    }
+    result.text += " (" + std::to_string(lines().size()) + " of " + std::to_string(ALL_CHARACTERS) + " characters in use.)";
+    return result;
 }
 
 std::vector<PlayTool> external_tools(const Game& game){
@@ -174,8 +257,6 @@ namespace{
 
 //  The last actions that go along into a conversation that starts over.
 const size_t JOURNAL_LINES = 6;
-//  How much of Claude's notes is kept (the newest).
-const size_t NOTES_CHARACTERS = 2500;
 //  Claude ending its turn without a tool call this often in a row ends the
 //  session.
 const int MAX_NUDGES = 3;
@@ -249,11 +330,11 @@ PlayResult run_call(Host& host, Game& game, const PlayCall& call, double max_wai
     return result;
 }
 
-//  What a session keeps while it runs: Claude's notes (one a line) and the
-//  last actions with what came of them. A conversation that starts over
+//  What a session keeps while it runs: Claude's notes and the last actions
+//  with what came of them. A conversation that starts over
 //  begins with them.
 struct Kept{
-    std::string notes;
+    Notes notes;
     std::deque<std::string> journal;
     uint64_t actions = 0;
 };
@@ -275,7 +356,7 @@ std::string first_message(const Kept& kept, const std::string& goal, const std::
             std::to_string(kept.actions) + " actions.\n";
         text += kept.notes.empty()
             ? "You wrote no notes down.\n"
-            : "Your notes:\n" + kept.notes;
+            : "Your notes:\n" + kept.notes.lines();
         if (!kept.journal.empty()){
             text += "The last actions before that, with what came of them:\n";
             for (const std::string& line : kept.journal){
@@ -329,6 +410,15 @@ Ending play(
         return std::chrono::duration<double>(Clock::now() - start).count();
     };
     double thinking = 0;
+    //  The AI was told that this conversation is about to start over.
+    bool told_to_note = false;
+    //  The last action is done: only "done" is left.
+    bool last_turn = false;
+    //  The request that it came from: calls of that same answer still arrive.
+    uint64_t last_request = 0;
+    const auto actions_used_up = [&]{
+        return "Stopped after " + std::to_string(kept.actions) + " actions, the most this session may take.";
+    };
     while (summary.empty()){
         //  The request went out just before (start, say or finish).
         const Clock::time_point asked = Clock::now();
@@ -341,12 +431,39 @@ Ending play(
             host.show(AI_SAYS + event.said, COLOR_WHITE);
         }
         turns++;
-        if (limits.max_cost > 0 && usage.cost_usd >= limits.max_cost){
-            summary = "Stopped at a cost of about " + money(usage.cost_usd) + ", the most this session may cost.";
+        //  A "done" that is here is paid for: it counts, also where a limit
+        //  ends the session. (It was thrown away: a rescue that had reached
+        //  its goal ended as "Stopped at a cost of ...".)
+        const bool says_done = event.kind == PlayEvent::Kind::CALL && event.call.name == "done";
+        const bool cost_used_up = limits.max_cost > 0 && usage.cost_usd >= limits.max_cost;
+        const std::string cost_words =
+            "Stopped at a cost of about " + money(usage.cost_usd) + ", the most this session may cost.";
+        if (turns > 2 * limits.max_actions + 20 && !says_done){
+            summary = "Stopped: the AI took far more turns than the actions this session may take.";
             break;
         }
-        if (turns > 2 * limits.max_actions + 20){
-            summary = "Stopped: the AI took far more turns than the actions this session may take.";
+        if ((cost_used_up || last_turn) && !says_done){
+            //  Nothing is run any more. But "done" may come after this call in
+            //  the same answer, and after the last action the AI has one more
+            //  turn, once the rest of its answer is through.
+            const bool more = event.kind == PlayEvent::Kind::CALL &&
+                (event.calls_left > 0 || (last_turn && usage.requests == last_request && !cost_used_up));
+            if (more){
+                host.log("AI Plays: " + call_words(event.call) + " (not done: this session may do no more)", COLOR_ORANGE);
+                PlayResult result;
+                result.is_error = true;
+                result.text =
+                    "Not done: this session may do no more. Only \"done\" is left: call it, and say whether the goal "
+                    "is reached.";
+                claude.finish(event.call, std::move(result));
+                continue;
+            }
+            summary = cost_used_up ? cost_words : actions_used_up();
+            if (!event.message.empty()){
+                //  (That last request failed: the actions stand all the same.
+                //  Its words are for the log, the summary may go to the chat.)
+                host.log("AI Plays: " + one_line(event.message, 300), COLOR_ORANGE);
+            }
             break;
         }
 
@@ -384,6 +501,14 @@ Ending play(
             std::string go_on = host.before_done(reached, kept.actions);
             if (!go_on.empty()){
                 host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
+                if (last_turn || cost_used_up){
+                    //  Nothing is left to go on with. A goal that the host
+                    //  does not take for reached is not reached.
+                    summary = (last_turn ? actions_used_up() : cost_words) + " The AI said that the goal is " +
+                        (reached ? "reached, but the program does not see that: " : "not reached: ") +
+                        one_line(reached ? go_on : input.value("summary").toString().toStdString(), 400);
+                    break;
+                }
                 PlayResult result;
                 result.is_error = true;
                 result.text = std::move(go_on);
@@ -396,20 +521,18 @@ Ending play(
             break;
         }
         if (call.name == "note"){
-            const std::string note = one_line(input_of(call).value("text").toString().toStdString(), 400);
-            PlayResult result;
-            if (note.empty()){
-                result.is_error = true;
-                result.text = "\"text\" was empty: nothing was written down.";
-            }else{
-                kept.notes += "- " + note + "\n";
-                //  The newest notes are the ones to keep.
-                while (kept.notes.size() > NOTES_CHARACTERS){
-                    const size_t line_end = kept.notes.find('\n');
-                    kept.notes.erase(0, line_end == std::string::npos ? kept.notes.size() : line_end + 1);
-                }
-                host.log("The AI's note: " + note, COLOR_PURPLE);
-                result.text = "Written down.";
+            const QJsonObject input = input_of(call);
+            const std::string about = one_line(input.value("about").toString().toStdString(), 40);
+            const std::string note = one_line(input.value("text").toString().toStdString(), Notes::NOTE_CHARACTERS);
+            PlayResult result = kept.notes.write(
+                input.value("text").toString().toStdString(), input.value("about").toString().toStdString()
+            );
+            if (!result.is_error){
+                host.log("The AI's note: " + (about.empty() ? std::string() : about + ": ") + note, COLOR_PURPLE);
+            }
+            if (result.text.size() > 80){
+                //  Cut off, or another one went for it.
+                host.log("AI Plays:   " + one_line(result.text, 500));
             }
             claude.finish(call, std::move(result));
             continue;
@@ -419,7 +542,7 @@ Ending play(
         host.show(call_words(call), COLOR_CYAN);
         const Clock::time_point started = Clock::now();
         bool ran = false;
-        const PlayResult result = run_call(host, game, call, -1, ran);
+        PlayResult result = run_call(host, game, call, -1, ran);
         const double acting = since(started);
         if (ran){
             ending.timing.acted(acting);
@@ -455,8 +578,15 @@ Ending play(
         }
 
         if (kept.actions >= limits.max_actions){
-            summary = "Stopped after " + std::to_string(kept.actions) + " actions, the most this session may take.";
-            break;
+            //  It may have been the one that reached the goal: one more turn,
+            //  to say so.
+            last_turn = true;
+            last_request = usage.requests;
+            result.text +=
+                "\nThe program: that was the last action of this session. Nothing more is done but \"done\": call "
+                "it now, and say whether the goal is reached.";
+            claude.finish(call, std::move(result));
+            continue;
         }
         if (ran && kept.actions % 10 == 0){
             host.log(
@@ -474,10 +604,19 @@ Ending play(
                 COLOR_BLUE
             );
             picture_bytes = 0;
+            told_to_note = false;
             claude.start(first_message(kept, goal, game.screen()));
             continue;
         }
-        claude.finish(call, result);
+        if (!told_to_note && (
+            usage.conversation_tokens >= limits.restart_at_tokens / 5 * 4 ||
+            picture_bytes >= limits.restart_at_picture_bytes / 5 * 4
+        )){
+            told_to_note = true;
+            result.text +=
+                "\nThe program: this conversation starts over soon. Write down now (note) what has to come along.";
+        }
+        claude.finish(call, std::move(result));
     }
 
     ending.usage = counted();

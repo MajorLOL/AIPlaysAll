@@ -5,6 +5,7 @@
  */
 
 #include <string.h>
+#include <algorithm>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/PABotBase2/PABotBase2CC_MessageDumper.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -146,6 +147,16 @@ CommandQueueManager::CancelResult CommandQueueManager::send_replace_on_next() no
 }
 
 
+//  AIPlaysAll: every command of the queue (PABB2_MESSAGE_CMD_*) begins with
+//  its time.
+static uint16_t command_milliseconds(const MessageHeader& command){
+    uint16_t milliseconds = 0;
+    if (command.message_bytes >= sizeof(MessageHeader) + sizeof(milliseconds)){
+        memcpy(&milliseconds, (const char*)&command + sizeof(MessageHeader), sizeof(milliseconds));
+    }
+    return milliseconds;
+}
+
 uint8_t CommandQueueManager::send_command(Cancellable* cancellable, MessageHeader& command){
     {
         bool need_to_wait = false;
@@ -166,12 +177,18 @@ uint8_t CommandQueueManager::send_command(Cancellable* cancellable, MessageHeade
             command.id = m_command_seqnum;
 
             //  Wait until the slot is available.
-            bool success = m_pending_commands.emplace(
+            const auto [slot, success] = m_pending_commands.emplace(
                 command.id,
                 std::make_shared<CommandHandle>()
-            ).second;
+            );
             if (!success){
                 continue;
+            }
+
+            //  AIPlaysAll: for progress().
+            slot->second->milliseconds = command_milliseconds(command);
+            if (m_pending_commands.size() == 1){
+                m_busy_since = current_time();
             }
 
             m_lock.unlock();
@@ -203,6 +220,9 @@ void CommandQueueManager::report_command_finished(const MessageHeader& finished_
     {
         std::lock_guard<Mutex> lg(m_lock);
 //        cout << "Done: " << (unsigned)finished_message.id << endl;
+        //  AIPlaysAll: for progress(). Also one that was cancelled meanwhile.
+        m_finished_commands++;
+        m_busy_since = current_time();
         auto iter = m_pending_commands.find(finished_message.id);
         if (iter == m_pending_commands.end()){
             m_logger.log("[MLC]: Received command finish for unknown ID: " + std::to_string(finished_message.id));
@@ -218,6 +238,27 @@ void CommandQueueManager::report_command_finished(const MessageHeader& finished_
         try_push_pending_specials();
     }
     m_cv.notify_all();
+}
+
+
+//  AIPlaysAll: see the header.
+CommandQueueManager::Progress CommandQueueManager::progress() const{
+    Progress ret;
+    std::lock_guard<Mutex> lg(m_lock);
+    ret.finished = m_finished_commands;
+    if (m_pending_commands.empty()){
+        return ret;
+    }
+    //  The longest one that waits: which of them is the first is not kept.
+    uint16_t longest = 0;
+    for (const auto& item : m_pending_commands){
+        longest = std::max(longest, item.second->milliseconds);
+    }
+    const WallDuration late = current_time() - m_busy_since - std::chrono::milliseconds(longest);
+    if (late > WallDuration::zero()){
+        ret.overdue = late;
+    }
+    return ret;
 }
 
 
