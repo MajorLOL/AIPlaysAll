@@ -833,6 +833,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `Framework/ConsoleProgramSession.cpp`, `Framework/MultiConsoleProgramSession.cpp`
 - A `SerialPrograms/Source/Controllers/ControllerSession_Tests.cpp`, `ControllerSession_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
 
+## The console does not take the buttons of a board that answers (25 December 2026)
+
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_CommandQueueManager.cpp`, `PABotBase2_CommandQueueManager.h`, `PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`, `PABotBase2_Connection.cpp`, `PABotBase2_Connection.h` (`progress()`, `last_message()`, `button_progress()`)
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `ControllerSession.cpp`, `ControllerSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Two installations, two boards: each its own COM port (7 December 2026)
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
@@ -962,6 +969,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The capture card of an installation is not connected (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.cpp`, `VideoSourceOption.h`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
 
 ## Wake the Switch 2 (22 December 2026)
 

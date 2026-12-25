@@ -192,6 +192,7 @@ Json fossil_choice(const Json& dome, const Json& helix, const Json& blocked, con
 //  Rare Candies in the bag, as many as the level needs. raise: the Pokemon
 //  the program took out of a box (RAISE: it chooses the level). x_level: the
 //  level with the option "X items instead of training" (0: the same).
+//  short_*: what the option "Short story" changes (SHORT_TRAINING).
 Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, int level, const std::string& label, const GrindOpt& o){
     Json g = obj({{"map", map_id}, {"tiles", tiles}, {"pc", pc}, {"level", level}, {"every", o.every}});
     if (o.x_level && o.x_level < level){
@@ -206,6 +207,15 @@ Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, 
     }
     if (o.candies){
         g["candies"] = true;
+    }
+    if (o.short_skip){
+        g["short_skip"] = true;
+    }
+    if (o.short_level && o.short_level != level){
+        g["short_level"] = o.short_level;
+    }
+    if (o.short_no_candies){
+        g["short_no_candies"] = true;
     }
     return obj({{"grind", g}, {"label", label}});
 }
@@ -552,6 +562,36 @@ const std::vector<std::pair<std::string, int>>& TEAM_TRAINING(const std::string&
     auto it = table.find(key);
     return it == table.end() ? NONE : it->second;
 }
+//  The option "Short story": what it changes of a training. "member" is ""
+//  for the lead. Most of the story's hours are training, and some two thirds
+//  of those are the team's. The lead and LAPRAS alone win the
+//  League too when the lead is a little higher (team-sim --gauntlet with the
+//  rooms in a row, the moves the story gives them, 15 FULL RESTOREs and the
+//  lead at strength 3): Charizard 78 with Lapras 54 in one go 77 times in
+//  100, and 88 times in 100 with up to three tries at a room, each from the
+//  save in front of it. So the members are not trained before the League,
+//  and LAPRAS once, for the League. The Rare Candies are kept for the lead,
+//  whose levels cost the most.
+//  Before the League the lead fights alone, and who else is in the party comes
+//  in when it is down. Those are not trained now, and Blaine is the one fight
+//  that shows: Charizard 52 with them wins 51 times in 100 (all of them at 42:
+//  100 times), and at 59 99 times. It costs no time, since the next training is
+//  on the same grass and goes to 66. The other fights stay above 90.
+//  Only Charmander for now: Squirtle and Bulbasaur need better moves first
+//  (with their present ones the two alone win far less often).
+void SHORT_TRAINING(const std::string& key, const std::string& starter, const std::string& member, GrindOpt& o){
+    if (starter != "CHARMANDER"){
+        return;
+    }
+    if (member.empty()){
+        o.short_level = key == "LEAGUE" ? 78 : key == "BLAINE" ? 59 : 0;
+    }else if (member == "LAPRAS" && key == "LEAGUE"){
+        o.short_level = 54;
+        o.short_no_candies = true;
+    }else{
+        o.short_skip = true;
+    }
+}
 }
 
 //  Species caught for sure by the program in the story: the starter's line,
@@ -596,13 +636,15 @@ Json grind_all(const std::string& key, const std::string& map_id, const Json& ti
             int slot;
             std::string line;
             team_member(ml.first, v, slot, line);
-            steps.push_back(only({v}, L(grind(map_id, tiles, pc, ml.second, label + "_" + title(ml.first),
-                                             {.every = every, .slot = slot, .line = line, .candies = candies}))));
+            GrindOpt o{.every = every, .slot = slot, .line = line, .candies = candies};
+            SHORT_TRAINING(key, v, ml.first, o);
+            steps.push_back(only({v}, L(grind(map_id, tiles, pc, ml.second, label + "_" + title(ml.first), o))));
         }
     }
     for (const std::string& v : starters){
-        steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label,
-                                         {.every = every, .candies = candies, .x_level = LEVELS_X(key, v)}))));
+        GrindOpt o{.every = every, .candies = candies, .x_level = LEVELS_X(key, v)};
+        SHORT_TRAINING(key, v, "", o);
+        steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label, o))));
     }
     return steps;
 }

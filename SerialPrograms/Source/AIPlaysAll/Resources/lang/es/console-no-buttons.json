@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: el mensaje cuando la placa responde pero la consola no acepta sus botones, en este idioma.",
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "La consola no acepta los botones de la placa. Comprueba que la consola está encendida y que la placa está emparejada con ella, y vuelve a pulsar Start.",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "La consola no acepta los botones de la placa. Comprueba que la consola está encendida. Desconecta el cable USB entre la placa y la consola, espera 10 segundos, vuelve a conectarlo y pulsa Start. En una Switch, la comunicación por cable del Pro Controller tiene que estar activada.",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "Placa: responde, pero la consola no acepta sus botones. Comprueba que la consola está encendida y el cable entre las dos."
+}
