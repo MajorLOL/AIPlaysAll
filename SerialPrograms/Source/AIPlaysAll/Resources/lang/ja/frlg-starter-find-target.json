@@ -4,5 +4,5 @@
  "<b>TID:</b><br>Your Trainer ID, from the trainer card (SID Helper shows it too).": "<b>表ID（TID）：</b><br>トレーナーカードにある自分のトレーナーIDです（SID Helperにも表示されます）。",
  "<b>Possible SIDs:</b><br>Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. One SID when you know it for sure.": "<b>裏ID（SID）の候補：</b><br>SID Helperの一覧をここに貼り付けるか（「12345 Advances: 6789」を1行に1つ）、裏IDをカンマで区切って入力してください。確実にわかっている場合は、裏IDを1つだけ入力します。",
  "<b>Fewest advances:</b><br>The target found has at least this many advances.": "<b>最小の消費数：</b><br>この消費数以上のターゲットを探します。",
- "<b>Most advances:</b><br>The target found has at most this many advances: about 7,200 a minute of waiting.": "<b>消費数の上限：</b><br>見つかる目標の消費数は、この数以下になります。待ち時間1分につき約7,200です。"
+ "<b>Most advances:</b><br>The target found has at most this many advances: about 7,200 a minute of waiting.": "<b>最大の消費数：</b><br>この消費数以下のターゲットを探します。待ち時間1分につき約7,200です。"
 }

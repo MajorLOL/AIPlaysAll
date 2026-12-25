@@ -1,4 +1,4 @@
 {
  "The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.": "未找到 Switch 的 HOME 菜单。请检查画面和“开发板”指示灯。如果使用模拟器：请在 Game Settings 中把“设备”设为 GBA Emulator。",
- "The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.": "内置的 mGBA 没有声音，而此程序需要监听异色音效。请在主机上游玩，或在 mGBA 本体中游玩，并把它的声音选为音频输入。"
+ "The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.": "内置的 mGBA 没有声音，而此程序需要监听异色音效。请在主机上游玩，或在 mGBA 本体中游玩，并把它的声音选为“Audio Input”。"
 }
