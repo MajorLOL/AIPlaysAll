@@ -209,7 +209,7 @@ void rng_reset_and_return_home(
 }
 
 
-uint16_t reset_and_perform_blind_sequence(
+void reset_and_perform_blind_sequence(
     ConsoleHandle& console, 
     ProControllerContext& context, 
     const Language& language,
@@ -275,12 +275,13 @@ uint16_t reset_and_perform_blind_sequence(
             continue;
         default:
             if (cast_again){
+                const uint16_t extra_casts = fishing_text_watcher.extra_casts();
                 console.log(
-                    "Extra casts of the rod: " + std::to_string(fishing_text_watcher.extra_casts())
-                    + " (" + std::to_string(FISHING_ADVANCES_PER_CAST) + " RNG advances each)"
+                    "Extra casts of the rod: " + std::to_string(extra_casts)
+                    + (extra_casts % 2 == 0 ? "" : ". An odd number leaves this attempt one advance off.")
                 );
             }
-            return fishing_text_watcher.extra_casts();
+            return;
         }
     }
 }

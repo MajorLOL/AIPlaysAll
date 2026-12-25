@@ -71,9 +71,12 @@ bool contains_any(const std::string& text, const std::vector<std::string>& words
     return false;
 }
 
+// The least time that another cast needs
+const uint64_t MIN_EXTRA_CAST = FISHING_EARLIER_PER_CAST + FISHING_CLOSE_TEXT_DURATION + MIN_CAST_DURATION;
+
 // The slot, or all of the time left if another cast wouldn't fit after it
 uint64_t slot_or_rest(uint64_t time_left, uint64_t slot){
-    return time_left < slot + FISHING_CLOSE_TEXT_DURATION + MIN_CAST_DURATION ? time_left : slot;
+    return time_left < slot + MIN_EXTRA_CAST ? time_left : slot;
 }
 
 }
@@ -101,14 +104,16 @@ uint64_t fishing_cast_duration(uint64_t time_left){
 }
 
 FishingSlot next_fishing_slot(uint64_t time_left, FishingText text){
-    const bool cast_fits = time_left >= FISHING_CLOSE_TEXT_DURATION + MIN_CAST_DURATION;
-    if (text == FishingText::BITE || text == FishingText::UNREADABLE || !cast_fits){
-        return {false, time_left};
+    if (text == FishingText::BITE || text == FishingText::UNREADABLE || time_left < MIN_EXTRA_CAST){
+        return {false, time_left, 0};
     }
     if (text == FishingText::NO_BITE){
-        return {true, FISHING_CLOSE_TEXT_DURATION + fishing_cast_duration(time_left - FISHING_CLOSE_TEXT_DURATION)};
+        const uint64_t left = time_left - FISHING_EARLIER_PER_CAST - FISHING_CLOSE_TEXT_DURATION;
+        const uint64_t cast = fishing_cast_duration(left);
+        return {true, FISHING_CLOSE_TEXT_DURATION + cast, left - cast};
     }
-    return {false, slot_or_rest(time_left, WAIT_DURATION)};
+    const uint64_t wait = slot_or_rest(time_left, WAIT_DURATION);
+    return {false, wait, time_left - wait};
 }
 
 

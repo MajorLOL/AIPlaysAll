@@ -412,8 +412,8 @@ void use_rock_smash(ProControllerContext& context, uint64_t ingame_delay){
 }
 
 // text_watcher: reads what became of a cast, to cast again when nothing bites. Null to cast only once.
-// press_time: when the final button press comes, at the earliest. It only tells when to look at the text:
-// the timing of the button presses comes from the queue alone.
+// press_time: when the final button press comes without extra casts, at the earliest. It only tells when to
+// look at the text: the timing of the button presses comes from the queue alone.
 void use_registered_fishing_rod(
     ProControllerContext& context, uint64_t ingame_delay,
     FishingTextWatcher* text_watcher, WallClock press_time
@@ -423,16 +423,17 @@ void use_registered_fishing_rod(
 
     // from the end of the queue to the final button press
     uint64_t time_left = ingame_delay - rng_wait - FISHING_FIXED_DURATION + 200;
+    WallClock queue_end = press_time - std::chrono::milliseconds(time_left);
     uint64_t cast_duration = time_left;
     if (text_watcher != nullptr){
         cast_duration = fishing_cast_duration(time_left);
-        text_watcher->watch_cast(press_time - std::chrono::milliseconds(time_left));
+        text_watcher->watch_cast(queue_end);
     }
     pbf_press_button(context, BUTTON_MINUS, 200ms, std::chrono::milliseconds(cast_duration - 200));
+    queue_end += std::chrono::milliseconds(cast_duration);
     time_left -= cast_duration;
 
     while (time_left > 0){
-        const WallClock queue_end = press_time - std::chrono::milliseconds(time_left);
         context.wait_until(queue_end - FISHING_QUEUE_AHEAD);
         if (current_time() > queue_end){
             context->logger().log("The next button presses are queued too late. This attempt may miss the target.", COLOR_RED);
@@ -445,7 +446,8 @@ void use_registered_fishing_rod(
         }else{
             pbf_wait(context, std::chrono::milliseconds(slot.duration));
         }
-        time_left -= slot.duration;
+        queue_end += std::chrono::milliseconds(slot.duration);
+        time_left = slot.time_left;
     }
     if (text_watcher != nullptr){
         text_watcher->stop();

@@ -5,7 +5,8 @@
  *  Casting the rod again while an RNG program waits for its target (experimental). Half of
  *  all casts end in "Not even a nibble...", and an attempt without a battle costs a restart
  *  of the game. The wait is cut into slots that are queued ahead, so that the button press
- *  that hits the target comes at the same time with any number of casts.
+ *  that hits the target is never late. It comes a little earlier for each extra cast, which
+ *  makes up for the RNG advances of that cast.
  *
  */
 
@@ -25,8 +26,10 @@ namespace NintendoSwitch{
 namespace PokemonFRLG{
 
 
-// Random() calls of the game in a cast: the rounds, the dots and the bite (Task_Fishing() of pret/pokefirered).
-constexpr int FISHING_ADVANCES_PER_CAST = 3;
+// The game calls Random() three times in a cast: the rounds, the dots and the bite (Task_Fishing() of pret/pokefirered).
+// That is what 1.5 frames of waiting do, so the button press that hits the target comes this much (ms) earlier for
+// each extra cast. After an odd number of them the half frame leaves it one advance off.
+constexpr uint64_t FISHING_EARLIER_PER_CAST = 25;
 
 // The part (ms) of a slot with another cast that closes the text of the cast before
 constexpr uint64_t FISHING_CLOSE_TEXT_DURATION = 500;
@@ -45,12 +48,13 @@ FishingText parse_fishing_text(Language language, const std::string& text);
 
 // All times are in ms. time_left runs until the button press that hits the target.
 
-// How long a cast lasts before the next slot starts: all of time_left if another cast doesn't fit after it.
+// How long the first cast lasts before the next slot starts: all of time_left if another cast doesn't fit after it.
 uint64_t fishing_cast_duration(uint64_t time_left);
 
 struct FishingSlot{
     bool cast;          // close the text and cast again. Otherwise only wait.
-    uint64_t duration;  // never more than time_left. The slots add up to it exactly.
+    uint64_t duration;  // never more than time_left
+    uint64_t time_left; // after the slot. An extra cast also takes FISHING_EARLIER_PER_CAST off it.
 };
 // text: what is known of the last cast when the slot has to be queued
 FishingSlot next_fishing_slot(uint64_t time_left, FishingText text);

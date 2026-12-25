@@ -19,20 +19,24 @@ namespace PokemonFRLG{
 namespace{
 
 // One attempt: each cast is known after "waits" slots of only waiting, and the cast after "misses" others bites.
+// The slots have to add up to the total, less 25 ms for each extra cast.
 std::string check_slots(uint64_t total, uint32_t misses, uint32_t waits){
     const std::string name = std::to_string(total) + " ms, " + std::to_string(misses) + " misses, "
         + std::to_string(waits) + " waits: ";
+    uint64_t passed = 0;
     uint64_t left = total;
     uint64_t slot = fishing_cast_duration(left);
+    uint64_t left_after = left - slot;
     uint32_t casts = 1;
     uint32_t waited = 0;
     while (true){
         if (slot == 0 || slot > left){
             return name + "a slot of " + std::to_string(slot) + " ms with " + std::to_string(left) + " ms left";
         }
-        left -= slot;
+        passed += slot;
+        left = left_after;
         if (left == 0){
-            return "";
+            return passed + 25 * (casts - 1) == total ? "" : name + "the target comes after " + std::to_string(passed) + " ms";
         }
         FishingText text = waited < waits ? FishingText::UNKNOWN
             : casts <= misses ? FishingText::NO_BITE
@@ -51,6 +55,7 @@ std::string check_slots(uint64_t total, uint32_t misses, uint32_t waits){
         waited = next.cast ? 0 : waited + 1;
         casts += next.cast;
         slot = next.duration;
+        left_after = next.time_left;
     }
 }
 

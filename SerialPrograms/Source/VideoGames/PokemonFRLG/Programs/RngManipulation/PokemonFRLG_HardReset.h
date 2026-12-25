@@ -17,8 +17,7 @@ namespace PokemonFRLG{
 
 static const Milliseconds INITIAL_LAUNCH_DELAY = 950ms;
 
-// Returns how many times the rod was cast again (0 for a target without fishing).
-uint16_t reset_and_perform_blind_sequence(
+void reset_and_perform_blind_sequence(
     ConsoleHandle& console, 
     ProControllerContext& context, 
     const Language& language,
