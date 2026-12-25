@@ -25,8 +25,14 @@
  *  Python code: the same pictures and readings in, and the same taps, log lines, sleeps and saved pictures out, in the same order and at the same moments
  *  of a fake clock.  The fight itself is a seam in these stories (the story says that it was played and where the phone is after it).
  *
- *  Where it differs from the Python code (the stories leave these out, except the first one):
+ *  Where it differs from the Python code (the stories leave these out, except the first one; the second one is held to a pretend game that is drawn in
+ *  AIPlaysAll_PokemonGoRocketCheck.cpp):
  *  - BATTLE with the round X over its label (a wide screen) is seen by its green button; the Python code did not know that screen and gave up;
+ *  - USE THIS PARTY and DONE are seen by their green buttons too, because the text reader does not see white letters on them (a real phone, 24 December
+ *    2026: seven walks stopped there).  With such a button in view the party is tried as it is, and only then a slot that seems to have no Pokémon is
+ *    filled: a number that was not read looks like an empty slot, and choosing puts the first Pokémon of the list in the place of a good one.  The list is
+ *    known by SEARCH and CANCEL as well, the team page by CHOOSE YOUR PARTY.  When the party is not taken in 12 looks, or is asked for again after the
+ *    fight, the walk goes out by CANCEL and the round button with the door (BACK does nothing on the team page) and says 'failed';
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
  *  - a picture that has no height or width is a mistake of the phone (Python stops with a division by zero, here the host's screenshot is trusted).
  *
@@ -59,6 +65,14 @@ inline constexpr double BATTLE_X = 0.33;                //  ROCKET_BATTLE_X: BAT
 inline constexpr double BATTLE_FROM = 0.75;             //  BATTLE is the word in the lower quarter of the screen
 inline constexpr double PARTY_SLOT_NEAR = 0.08;         //  a number of the party is over a slot when it is this close to it (fraction of the width)
 inline constexpr double PARTY_BELOW = 0.05;             //  the list is opened this far (fraction of the height) under the numbers
+//  ... and those that are only in C++ (measured on an unfolded phone)
+inline constexpr double USE_X = 0.50;                   //  the green button USE THIS PARTY stands over the middle of the screen
+inline constexpr double DONE_X = 0.73;                  //  the green button DONE of the list stands over this place, CANCEL is left of it
+inline constexpr double DOOR_X = 0.104;                 //  the round button with the door on the team page: back to the map
+inline constexpr double DOOR_Y = 0.0955;
+inline constexpr int USE_TRIES = 2;                     //  so often the party is tried as it is before a slot is filled
+inline constexpr int PARTY_LOOKS = 12;                  //  more looks at the team page and its list than this: the party is not taken
+inline constexpr int LEAVE_LOOKS = 5;                   //  so many looks on the way out of there
 inline constexpr int CANVAS_W = 1768;
 inline constexpr int CANVAS_H = 2208;
 inline constexpr int SMALL_W = 704;                     //  the picture that the fight reader looks at is this wide

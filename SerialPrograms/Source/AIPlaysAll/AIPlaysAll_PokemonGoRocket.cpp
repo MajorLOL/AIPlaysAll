@@ -62,6 +62,17 @@ std::optional<Spot> find_battle(const std::vector<Spot>& words, int h){
     return std::nullopt;
 }
 
+//  The green button in the lower quarter of the screen that stands over `x` (a fraction of the width), nothing when there is none.  By its place and not
+//  the first green one that is found: another part of the page can be green too.
+std::optional<Vision::Button> green_button(const cv::Mat& shot, double x){
+    for (const Vision::Button& button : Vision::wide_buttons(shot, BATTLE_FROM)){
+        if (button.color == "green" && button.x0 < x && x < button.x1){
+            return button;
+        }
+    }
+    return std::nullopt;
+}
+
 //  The button of the screen before the fight, seen in the picture instead of read.  On a wide screen (a phone that is unfolded) the round X stands over
 //  the middle of its label: 'B', the X and 'E', which no text reader makes BATTLE of.  The name plate above it says Team GO Rocket, and that is read.
 //  (Not in the Python code: there, and here until 22 December 2026, such a screen was not known and every fight on that phone was given up.)
@@ -69,12 +80,22 @@ std::optional<double> see_battle(const cv::Mat& shot, const std::vector<Spot>& w
     if (!find_word(words, "ROCKET").has_value()){
         return std::nullopt;
     }
-    for (const Vision::Button& button : Vision::wide_buttons(shot, BATTLE_FROM)){
-        if (button.color == "green" && button.x0 < BATTLE_X && BATTLE_X < button.x1){
-            return (button.y0 + button.y1) / 2;
-        }
+    const std::optional<Vision::Button> button = green_button(shot, BATTLE_X);
+    return button.has_value() ? std::optional<double>((button->y0 + button->y1) / 2) : std::nullopt;
+}
+
+//  The text of all the lines, in capitals.
+QString text_of(const Nav::Lines& lines){
+    QStringList texts;
+    for (const Nav::Line& line : lines){
+        texts << line.text;
     }
-    return std::nullopt;
+    return texts.join(' ').toUpper();
+}
+
+//  The page with the party for the fight.  (CHOOSE YOUR PARTY stands over every party, RECOMMENDED only on the one that the game made.)
+bool is_team_page(const QString& text){
+    return text.contains("USE THIS PARTY") || text.contains("RECOMMENDED") || text.contains("CHOOSE YOUR PARTY");
 }
 
 //  _canvas(img, x, y): a place on the picture as a place on the canvas.
@@ -87,10 +108,35 @@ void tap_fraction(Host& host, double fx, double fy){
     host.tap((int)(fx * CANVAS_W), (int)(fy * CANVAS_H));
 }
 
+void tap_button(Host& host, const Vision::Button& button){
+    const Vision::Spot at = Vision::button_spot(button);
+    tap_fraction(host, at.x, at.y);
+}
+
 //  re.fullmatch(r"(CP)?\d{3,4}", word): \d of Python is every digit of every script.
 bool is_cp_number(const QString& word){
     static const QRegularExpression pattern(QRegularExpression::anchoredPattern("(CP)?\\d{3,4}"), QRegularExpression::UseUnicodePropertiesOption);
     return pattern.match(word).hasMatch();
+}
+
+//  Off the team page and its list, when the party is not taken: CANCEL closes the list, the round button with the door at the top left closes the team
+//  page.  BACK does nothing on the team page: on 24 December 2026 the game had to be started again after every walk that stopped there.
+void leave_party(Host& host){
+    for (int i = 0; i < LEAVE_LOOKS; i++){
+        const cv::Mat shot = host.screenshot();
+        if (host.on_map(shot)){
+            return;
+        }
+        const Nav::Lines lines = host.ocr_lines(shot, 100, 2150, 0.6);
+        if (is_team_page(text_of(lines))){
+            tap_fraction(host, DOOR_X, DOOR_Y);
+        }else if (const std::optional<Spot> cancel = find_word(words_of(lines), "CANCEL")){
+            tap_canvas(host, shot, cancel->x, cancel->y);
+        }else{
+            return;                                         //  (another screen: the step goes back from it)
+        }
+        host.sleep(LOOK_EVERY);
+    }
 }
 
 }
@@ -100,6 +146,10 @@ QString rocket_battle(Host& host){
     bool picked = false;
     bool fought = false;
     int unknown = 0;
+    int used = 0;                                           //  taps on the green USE THIS PARTY
+    int party_looks = 0;                                    //  looks at the team page and its list, when their buttons are seen
+    bool for_slot = false;                                  //  the list was opened for a slot that seemed to have no Pokémon
+    bool tried = false;                                     //  the party was tried as it is: a slot that still seems empty is empty
     for (int step = 0; step < STEPS; step++){
         if (host.stop()){
             return "failed";
@@ -120,11 +170,7 @@ QString rocket_battle(Host& host){
             continue;
         }
         const Nav::Lines lines = host.ocr_lines(shot, 100, 2150, 0.6);
-        QStringList texts;
-        for (const Nav::Line& line : lines){
-            texts << line.text;
-        }
-        const QString text = texts.join(' ').toUpper();
+        const QString text = text_of(lines);
         const std::vector<Spot> ws = words_of(lines);
         const std::pair<QString, double> klass = host.screen_class(shot);
         if (klass.first == "encounterScreen" && klass.second >= Catch::TH_CLASS && fought){
@@ -132,6 +178,22 @@ QString rocket_battle(Host& host){
             return "catch";
         }
         host.save_picture(QString("g_rocket_s%1.png").arg(step % 20), shot);
+        //  The team page and its list.  Their buttons are looked for in the picture too: the reader does not see white letters on green (USE THIS PARTY and
+        //  DONE of a real phone, 24 December 2026), and SEARCH and CANCEL are enough to know the list.
+        const bool team = is_team_page(text);
+        const bool picker = !team && Nav::party_screen(lines, h) == "picker";
+        const bool list = picker || (!team && text.contains("CANCEL") && text.contains("DONE"));
+        const std::optional<Vision::Button> green = team ? green_button(shot, USE_X) : list ? green_button(shot, DONE_X) : std::nullopt;
+        if (team && fought){                                //  (after a lost fight: a second one would go the same way)
+            host.log("rocket: a party is asked for again after the fight - no second fight, leaving");
+            leave_party(host);
+            return "failed";
+        }
+        if ((green.has_value() || picker) && ++party_looks > PARTY_LOOKS){
+            host.log(QString("rocket: the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));
+            leave_party(host);
+            return "failed";
+        }
         if (text.contains("ROCKET RADAR")){
             const std::optional<Spot> yes = find_word(ws, "YES");
             host.log("rocket: 'Use your Rocket Radar?' - YES");
@@ -140,7 +202,7 @@ QString rocket_battle(Host& host){
             }else{
                 tap_fraction(host, 0.50, 0.42);
             }
-        }else if (text.contains("USE THIS PARTY") || text.contains("RECOMMENDED")){
+        }else if (team){
             const std::optional<Spot> use = find_word(ws, "USE");
             std::vector<Spot> cps;                          //  the numbers of the Pokémon in the slots (CP2699 ...), above USE THIS PARTY
             for (const Spot& spot : ws){
@@ -163,7 +225,11 @@ QString rocket_battle(Host& host){
                     empty.push_back(i);
                 }
             }
-            if (!cps.empty() && !empty.empty() && filled.size() < 3 && !picked){
+            //  A number that is not read looks like an empty slot.  With a green button the party is tried as it is first: choosing would put the first
+            //  Pokémon of the list in the place of a good one.
+            for_slot = !cps.empty() && !empty.empty() && filled.size() < 3 && !picked && (!green.has_value() || used >= USE_TRIES);
+            if (for_slot){
+                tried = tried || used >= USE_TRIES;
                 int lowest = cps.front().y;
                 for (const Spot& cp : cps){
                     lowest = std::max(lowest, cp.y);
@@ -171,18 +237,27 @@ QString rocket_battle(Host& host){
                 const int y = lowest + (int)(PARTY_BELOW * h);
                 host.log(QString("rocket: the party has %1 Pokémon - choosing a third one for slot %2").arg((int)filled.size()).arg(empty.front() + 1));
                 tap_canvas(host, shot, PARTY_X.at(empty.front()) * w, y);
+            }else if (green.has_value()){
+                used++;
+                host.log(QString("rocket: USE THIS PARTY, the green button (%1 Pokémon read)").arg((int)filled.size()));
+                tap_button(host, *green);
             }else if (use.has_value()){
                 host.log(QString("rocket: USE THIS PARTY (%1 Pokémon)").arg(filled.empty() ? QString("?") : QString::number((int)filled.size())));
                 tap_canvas(host, shot, use->x, use->y);
             }else{
                 tap_fraction(host, 0.50, 0.70);
             }
-        }else if (text.contains("CANCEL") && text.contains("DONE")){
+        }else if (list){
             const std::optional<Spot> done = find_word(ws, "DONE");
-            if (!picked){
+            //  (A green DONE: the party is full, unless it was tried as it is.  Neither read nor green: the button is not there yet, a look later it is.)
+            if (!picked && (green.has_value() ? for_slot && tried : text.contains("DONE"))){
                 host.log("rocket: the list of Pokémon - the first one");
                 tap_fraction(host, LIST_FIRST_X, LIST_FIRST_Y);
                 picked = true;
+            }else if (green.has_value()){
+                host.log(QString("rocket: DONE, the green button%1").arg(picked ? "" : " (the party stays as it is)"));
+                tap_button(host, *green);
+                tried = true;
             }else if (done.has_value()){
                 host.log("rocket: DONE");
                 tap_canvas(host, shot, done->x, done->y);
