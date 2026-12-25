@@ -19,6 +19,7 @@ namespace PokemonAutomation{
     class Logger;
     class ImageViewRGB32;
     struct ProgramInfo;
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonSV{
 
@@ -66,7 +67,7 @@ private:
         const ProgramInfo& info, VideoStream& stream, const ImageViewRGB32& screen,
         TeraCardReader& reader, TeraRaidData& data
     ) const;
-    bool check_herba(const std::set<std::string>& pokemon_slugs) const;
+    bool check_herba(const TeraRaidData& data) const;
 
 public:
     enum class EventCheckMode{
@@ -81,6 +82,14 @@ public:
 
     BooleanCheckBoxOption SKIP_NON_HERBA;
 };
+
+
+//  AIPlaysAll: true if a raid of this many stars can drop all types of Herba
+//  Mystica. "pokemon_slugs" are the species that the raid's silhouette fits.
+//  False if the species was not read.
+bool raid_can_have_all_herbas(uint8_t stars, const std::set<std::string>& pokemon_slugs);
+
+void add_tests_TeraRollFilter(UnitTestDatabase& database);
 
 
 

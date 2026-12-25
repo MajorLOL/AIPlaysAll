@@ -171,6 +171,8 @@ void route_wild_zone_3_tower(SingleSwitchProgramEnvironment& env, ProControllerC
 } // namespace
 
 void ShinyHunt_ShuttleRun::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    SHINY_DETECTED.check_audio_input(env.console, env.console, context);
+
     ShinyHunt_ShuttleRun_Descriptor::Stats& stats =
         env.current_stats<ShinyHunt_ShuttleRun_Descriptor::Stats>();
     ShinySoundHandler shiny_sound_handler(SHINY_DETECTED);

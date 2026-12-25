@@ -287,6 +287,27 @@ void StatsReset::run_catch(SingleSwitchProgramEnvironment& env, ProControllerCon
     pbf_wait(context, POST_THROW_WAIT);
 }
 
+//  AIPlaysAll: go back to the backup save, or stop. The normal save can be from
+//  after the gift, where every next attempt would be for nothing.
+static void reset_to_backup_save(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    std::atomic<uint64_t>& errors
+){
+    for (int attempt = 0; attempt < 5; attempt++){
+        go_home(env.console, context);
+        if (reset_game_from_home(env, env.console, context, true)){
+            return;
+        }
+        errors++;
+        env.update_stats();
+    }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "Unable to load the backup save after 5 tries. Make sure that the game has one: press Up + B + X on the title screen.",
+        env.console
+    );
+}
+
 void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
 
@@ -583,8 +604,7 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 stats.errors++;
                 env.log_warning("Error during battle.");
                 // fail safely and start over
-                go_home(env.console, context);
-                reset_game_from_home(env, env.console, context, true);
+                reset_to_backup_save(env, context, stats.errors);
                 continue;
             }
             context.wait_for(100ms);
@@ -624,21 +644,18 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             case 1:
                 env.log_info("Early overworld, catch failed", COLOR_PURPLE);
                 stats.catch_fail++;
-                go_home(env.console, context);
-                reset_game_from_home(env, env.console, context, true);
+                reset_to_backup_save(env, context, stats.errors);
                 continue;
             case 2:
                 env.log_info("Still in battle, catch failed", COLOR_PURPLE);
                 stats.catch_fail++;
-                go_home(env.console, context);
-                reset_game_from_home(env, env.console, context, true);
+                reset_to_backup_save(env, context, stats.errors);
                 continue;
             default:
                 stats.errors++;
                 env.log_warning(STRING_POKEMON + " dialog timed out.");
                 // fail safely and start over
-                go_home(env.console, context);
-                reset_game_from_home(env, env.console, context, true);
+                reset_to_backup_save(env, context, stats.errors);
                 continue;
             }
         }
@@ -665,8 +682,7 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         }
 
         pbf_mash_button(context, BUTTON_B, 3s);
-        go_home(env.console, context);
-        reset_game_from_home(env, env.console, context, true);
+        reset_to_backup_save(env, context, stats.errors);
     }
 
     stats.matches++;
