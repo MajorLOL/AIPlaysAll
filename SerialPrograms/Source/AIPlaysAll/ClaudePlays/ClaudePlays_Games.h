@@ -99,6 +99,11 @@ enum class GameId{
     //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
     //  and PC"), with Drive on its own (AIPlaysAll_Forza.h).
     FORZA_HORIZON,
+    //  The two Mega Man collections of the Switch that have programs of
+    //  their own: Battle Network 5 (AIPlaysAll_BattleNetwork5.h) and the
+    //  three Star Force games (AIPlaysAll_StarForce.h).
+    MEGA_MAN_BATTLE_NETWORK_5,
+    MEGA_MAN_STAR_FORCE,
 };
 
 //  The controller the game's programs use.

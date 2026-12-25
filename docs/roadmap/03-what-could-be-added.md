@@ -44,7 +44,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 
 | What | Status and next step | Size |
 |---|---|---|
-| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt, Wonder Trade give-away), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue. | Medium |
+| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Mega Man Battle Network 5 (25 December 2026: Number Trader, Chip Trader, Battle Farm) and Mega Man Star Force (Cipher Mail, Command Cards, Battle Farm), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt, Wonder Trade give-away), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue. | Medium |
 
 ### Streaming and watching
 

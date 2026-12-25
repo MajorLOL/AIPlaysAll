@@ -54,7 +54,8 @@ A Qt program like this one, for an Arduino or Teensy on a serial converter; Wind
 | Camera Checker | The check of the TV size at a program's start, and the Input Timing Test (experimental, FRLG only) |
 | Command Recorder, Custom Command | Record Keyboard Controller, Turbo Macro |
 | Donut Maker, Respawn Reset (Legends: Z-A) | Pokémon Automation's Z-A programs |
-| Mega Man Star Force and Splatoon programs | Nothing |
+| Mega Man Star Force programs | *Cipher Mail*, *Command Cards* and *Battle Farm (SF3)* in the game's own tile (experimental, written anew) |
+| Splatoon Raiders program (Auto Temprah Den) | Nothing (*Draw a post* and *Tableturf Battle* are for Splatoon 3, another game) |
 
 What it does that is worth knowing:
 

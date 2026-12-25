@@ -54,6 +54,8 @@
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
+#include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
@@ -1656,6 +1658,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
         return qRgb(0x6e, 0x74, 0x30);
+    case GameId::MEGA_MAN_BATTLE_NETWORK_5:
+        return qRgb(0x2a, 0x5f, 0xb4);
+    case GameId::MEGA_MAN_STAR_FORCE:
+        return qRgb(0x1f, 0x3f, 0x8a);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1758,6 +1764,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  right words, the Monster Marathons and training with Auto-Battle.
     if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
         add_dragon_quest_monsters_programs(ret);
+    }
+    //  Mega Man Battle Network 5: battles and the two traders.
+    if (m_game == GameId::MEGA_MAN_BATTLE_NETWORK_5){
+        add_battle_network_5_programs(ret);
+    }
+    //  Mega Man Star Force: ciphers, cards and battles.
+    if (m_game == GameId::MEGA_MAN_STAR_FORCE){
+        add_star_force_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){

@@ -1651,6 +1651,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Android.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
+    Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp
+    Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
@@ -1724,6 +1726,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
+    Source/AIPlaysAll/AIPlaysAll_MegaMan.cpp
+    Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
@@ -1757,6 +1761,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
+    Source/AIPlaysAll/AIPlaysAll_StarForce.cpp
+    Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
