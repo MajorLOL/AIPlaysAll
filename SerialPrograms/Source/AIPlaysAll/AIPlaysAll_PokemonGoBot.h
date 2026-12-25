@@ -475,8 +475,10 @@ private:
 };
 
 
-//  The phone did not answer for `phone_gone_after` seconds: every step in that time failed with "cannot reach the phone" (testlog
+//  The phone did not answer for `phone_gone_after` seconds: no request came through in that time, whatever part of the bot asked (testlog
 //  12 Dec 2026: the phone fell away at 01:20 and the run went on failing, without a word to the person, until it was closed at 02:11).
+//  (AgentHost::give_up_after(). Until 25 December 2026 only two texts of an agent on a Raspberry Pi counted, not what adb says of a cable
+//  that is out, and nothing counted during a daily run.)
 class PhoneGone : public std::runtime_error{
 public:
     using std::runtime_error::runtime_error;

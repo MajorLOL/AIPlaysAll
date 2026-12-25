@@ -115,10 +115,34 @@ struct MobileBotStart{
     int battle_count = 0;       //  battles per run (1 to 50); 0: as it is
 };
 
+//  Does the phone still answer? A MobileAgent that has one (watch()) writes down how each of its requests went, and its copies do
+//  too. A cable that is out, a phone that is off and an adb that hangs all look the same here: no request comes through.
+class MobileContact{
+public:
+    //  A request that asks the phone itself came through (now: seconds of a clock that only goes up).
+    void answered(double now);
+    //  A request did not come through, and why. A failure long after the one before it (nothing was asked in between) starts anew.
+    void failed(double now, const QString& why);
+
+    //  For how many seconds, up to the last request, none came through; nothing when the last one did.
+    std::optional<double> gone_for() const;
+    //  Why the last request did not come through.
+    QString why() const;
+
+private:
+    mutable std::mutex m_lock;
+    std::optional<double> m_since;
+    double m_last = 0;
+    QString m_why;
+};
+
 class MobileAgent{
 public:
     //  "host" and "port" of the agent ("usb": the one of this computer), and its token.
     MobileAgent(const QString& host, int port, const QString& token, int timeout_msec = 15000);
+
+    //  From now on every request (also those of a copy made after this) is written down in `contact`.
+    void watch(const std::shared_ptr<MobileContact>& contact){ m_contact = contact; }
 
     //  Is the agent there (no token needed)?
     bool ping(QString* error = nullptr) const;
@@ -182,12 +206,14 @@ private:
     };
     bool app(const char* action, const QString& package, Reply& reply, QString* error) const;
     bool request(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString* error) const;
+    bool ask(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString& error) const;
     bool post(const QString& path, const QByteArray& body, QString* error) const;
 
     QString m_host;
     int m_port;
     QString m_token;
     int m_timeout;
+    std::shared_ptr<MobileContact> m_contact;
 };
 
 //  The live picture of the phone, in place of one screenshot at a time (a

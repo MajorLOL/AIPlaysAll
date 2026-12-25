@@ -435,6 +435,7 @@ AgentHost::AgentHost(const QString& address, int port, const QString& token, con
     , m_reader(options.tesseract)
     , m_aim(options.aim)
 {
+    m_agent.watch(m_contact);                           //  (before the fingers: they have a copy of it)
     MobileInfo info;
     QString error;
     if (m_agent.info(info, &error)){
@@ -588,10 +589,18 @@ cv::Mat AgentHost::screenshot(){
             if (attempt > 1){
                 log(QString("screenshot worked at try %1").arg(attempt));
             }
+            if (m_gone_told.exchange(false)){
+                log("the phone answers again: the run goes on");
+            }
             break;
         }
         const int tries = error.contains("in time") ? 2 : 3;
         if (attempt >= tries || stop()){
+            const double give_up = m_give_up_after;
+            if (give_up > 0 && m_contact->gone_for().has_value() && !m_gone_told.exchange(true)){
+                log(QString("the phone does not answer (%1): is its USB cable in, and is it on? The run waits for it, and ends when it stays away for %2 min")
+                    .arg(m_contact->why()).arg(give_up / 60, 0, 'f', 0));
+            }
             throw std::runtime_error("the screenshot of the phone failed: " + error.toStdString()
                 + (attempt > 1 ? " (" + std::to_string(attempt) + " tries)" : std::string()));
         }
@@ -838,7 +847,25 @@ void AgentHost::save_picture(const QString& name, const cv::Mat& img){
 }
 
 bool AgentHost::stop(){
-    return m_stop && m_stop();
+    return (m_stop && m_stop()) || phone_gone();
+}
+
+bool AgentHost::phone_gone() const{
+    const double give_up = m_give_up_after;
+    if (give_up < 0){
+        return false;
+    }
+    const std::optional<double> gone = m_contact->gone_for();
+    return gone.has_value() && *gone >= give_up;
+}
+
+std::optional<QString> AgentHost::gone(){
+    if ((m_stop && m_stop()) || !phone_gone()){
+        return std::nullopt;
+    }
+    const QString why = m_contact->why();
+    return QString(why.contains("cannot reach the agent") ? "the agent has not answered for %1 min (%2)" : "the phone on USB has not answered for %1 min (%2)")
+        .arg(m_contact->gone_for().value_or(0) / 60, 0, 'f', 0).arg(why);
 }
 
 void AgentHost::beat(){
@@ -1150,6 +1177,21 @@ int run_phone_checks(QStringList& report){
         (void)restarted_too_often(spread, 0);
         (void)restarted_too_often(spread, 1000);
         check(!restarted_too_often(spread, 1801) && spread.size() == 2, "one of more than 30 minutes ago does not count");
+    }
+    //  How long the phone does not answer: from the first request that failed to the last one.
+    {
+        MobileContact contact;
+        check(!contact.gone_for().has_value(), "a phone that was not asked yet is not gone");
+        contact.failed(100, "adb: error: no devices/emulators found");
+        check(contact.gone_for() == 0.0 && contact.why().contains("no devices"), "one failure is no time yet, and says why");
+        contact.failed(160, "adb: error: device offline");
+        contact.failed(250, "adb: error: device offline");
+        check(contact.gone_for() == 150.0, "the time runs from the first failure to the last");
+        contact.answered(251);
+        check(!contact.gone_for().has_value() && contact.why().isEmpty(), "one answer and the phone is there");
+        contact.failed(300, "a");
+        contact.failed(300 + 8 * 3600, "b");
+        check(contact.gone_for() == 0.0, "a night in which nothing was asked does not count");
     }
     //  The picture of the agent as a picture of OpenCV: BGR.
     {
