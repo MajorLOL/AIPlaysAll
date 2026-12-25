@@ -674,7 +674,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const int y = stops[0].cy;
         host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2))
             + (stops[0].label != "rocket_pokestop" ? QString()
-               : filters && full ? QString(" (Team GO Rocket is there: no battle while the storage is full)")
+               : filters && (full || host.wall() < state.rocket_rest_until) ? QString(" (Team GO Rocket is there: no battle while the storage is full)")
                : QString(" (Team GO Rocket is there: battling it)")));
         state.last_tap.kind = QString("stop");
         state.last_tap.xy = Point{x, y};
