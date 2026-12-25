@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: Shiny-Jagd auf eine seltene Art mit Schutz (Feuerrot und Blattgrün).",
+ "%1 (on the water)": "%1 (auf dem Wasser)",
+ "%1, with a Lv. %2 lead": "%1, mit einem ersten Pokémon auf Lv. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>Bevor du startest:</b> Textgeschwindigkeit Schnell und den Ton des Spiels an (ein Shiny ist zu hören). Wähle unten ein Pokémon und einen Ort und setze ein gesundes Pokémon mit dem dort genannten Level an die erste Stelle im Team: Schutz hält jedes wilde Pokémon fern, das schwächer ist. Gib ihm einen Rauchball, damit es vor den starken, die übrig bleiben, immer fliehen kann. Stell dich an diesem Ort ins Gras (oder irgendwo in eine Höhle) und schau nach links oder rechts.<br><br>Das Programm dreht sich auf der Stelle. Das kostet keine Schritte vom Schutz oder von der Safari-Zone, ein Schutz reicht also für die ganze Jagd. Stell auch die Spielsprache unter \"Begegnungen pro Art\" ein: dann sieht das Programm auch, ob der Schutz wirkt.<br><br>Experimentell: noch nicht auf einer Switch ausprobiert.",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>Erstes Pokémon:</b><br>Ein Pokémon mit der Fähigkeit Erleuchtung (wie Sterndu) an der ersten Stelle lässt wilde Pokémon doppelt so oft kommen, auch wenn es besiegt ist. Dann richtet sich der Schutz nach dem Level des zweiten. Das hilft am meisten in Höhlen.",
+ "<b>Place:</b><br>The best one first.": "<b>Ort:</b><br>Der beste steht oben.",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>Gesuchtes Pokémon:</b><br>Nur die, bei denen Schutz beim Finden hilft.",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>Schutz:</b><br>Jede Art von Schutz ist recht. Das Programm findet ihn im Beutel eines englischen oder spanischen Spiels.",
+ "A shiny takes about %1 hours on average.": "Ein Shiny dauert im Schnitt etwa %1 Stunden.",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "Etwa %1 pro Stunde. Ohne Schutz ist %2 der beste Ort, mit etwa %3 pro Stunde.",
+ "Also still here: %1.": "Auch noch hier: %1.",
+ "Lead: Lv. %1.": "Erstes Pokémon: Lv. %1.",
+ "Lv. %1 to %2 is nearly as good.": "Lv. %1 bis %2 ist fast genauso gut.",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "Mit Schutz ist %1 der Pokémon, die du hier triffst, %2. Ohne sind es %3.",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "Aus den Tabellen des Spiels selbst berechnet, mit 17 Sekunden pro Kampf. Noch nicht auf einer Konsole gemessen.",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "Jage eine seltene Art: mit aktivem Schutz und dem richtigen Level an erster Stelle bleiben die häufigen weg."
+}

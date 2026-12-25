@@ -1827,13 +1827,16 @@ bool story_escape_rope(StoryRuntime& rt){
     );
 }
 
-void story_use_repel(StoryRuntime& rt){
+bool story_use_repel(StoryRuntime& rt, StartMenuContext menu_context){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     console.log("MAX REPEL: no weaker wild Pokemon for 250 steps.", COLOR_BLUE);
-    open_bag_from_overworld(console, context);
+    open_bag_from_overworld(console, context, menu_context);
     //  "Prevents weak wild POKeMON from appearing for 250 steps."
-    if (!select_bag_item(rt, BagPocket::ITEMS, {"prevents weak", "weak wild", "from appearing"}, {}, "MAX REPEL", false, false, true)){
+    const bool found = select_bag_item(
+        rt, BagPocket::ITEMS, {"prevents weak", "weak wild", "from appearing"}, {}, "MAX REPEL", false, false, true
+    );
+    if (!found){
         console.log("No REPEL in the bag: walking with the wild Pokemon.", COLOR_ORANGE);
     }else{
         //  USE: "... used the MAX REPEL." (or "...the effects of a REPEL
@@ -1845,6 +1848,7 @@ void story_use_repel(StoryRuntime& rt){
     pbf_mash_button(context, BUTTON_B, 3000ms);
     context.wait_for_all_requests();
     story_back_to_overworld(rt, "bag");
+    return found;
 }
 
 

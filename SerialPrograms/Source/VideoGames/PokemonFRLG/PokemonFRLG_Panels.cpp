@@ -29,6 +29,7 @@
 #include "Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h"
 
 #include "Programs/RngManipulation/PokemonFRLG_RngHelper.h"
@@ -104,6 +105,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntOverworld>());
     //  AIPlaysAll: without walking, by Sweet Scent or turning in place (also in the Safari Zone).
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntSweetScent>());
+    //  AIPlaysAll: one rare species, with a Repel that keeps the common ones away.
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntRepel>());
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
 
     ret.emplace_back("---- RNG Manipulation  ----");

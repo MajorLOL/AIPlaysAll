@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_AutoStoryScript.h"
 #include "PokemonFRLG_AutoStoryTools.h"
 
@@ -70,8 +71,8 @@ void story_heal_after_legendary(StoryRuntime& rt);
 bool story_escape_rope(StoryRuntime& rt);
 
 //  A MAX REPEL (or any REPEL) from the bag. Without one: a warning, the walk
-//  goes on with the wild Pokemon.
-void story_use_repel(StoryRuntime& rt);
+//  goes on with the wild Pokemon. Returns whether the bag had one.
+bool story_use_repel(StoryRuntime& rt, StartMenuContext menu_context = StartMenuContext::STANDARD);
 
 //  The level of a party slot (1-6), from its summary (-1 if not read), and
 //  its species (slug, "" if not read).
