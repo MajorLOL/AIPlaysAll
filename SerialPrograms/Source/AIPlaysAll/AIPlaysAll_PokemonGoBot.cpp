@@ -559,6 +559,7 @@ QString PhoneBot::battle_app(){
 
 void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
+    m_eggs.full = false;                                //  (the other app has a storage of its own: said again when that one is full)
     storage_done();
     m_map.spin = true;
     m_map.catching = true;
