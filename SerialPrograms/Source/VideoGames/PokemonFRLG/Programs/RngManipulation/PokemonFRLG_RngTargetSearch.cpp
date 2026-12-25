@@ -473,6 +473,47 @@ std::vector<SidCandidate> parse_sid_candidates(const std::string& text, std::str
 }
 
 
+TargetMatch match_target(
+    AdvRngFilters& filters, size_t levels_read,
+    const std::vector<uint16_t>& seeds,
+    uint16_t target_seed, uint64_t target_advances,
+    int16_t gender_threshold
+){
+    //  At least 1,024 advances to each side, and with few seeds more: 22,528 states around the target.
+    const uint64_t radius = std::max<uint64_t>(11264 / std::max<size_t>(seeds.size(), 1), 1024);
+
+    AdvRngSearcher searcher(target_seed, target_advances, AdvRngMethod::Method1);
+    if (searcher.search(filters, {target_seed}, target_advances, target_advances, gender_threshold).empty()){
+        return TargetMatch::MISSED;
+    }
+    if (levels_read >= TARGET_PROOF_LEVELS){
+        return TargetMatch::PROVEN;
+    }
+    const std::vector<AdvRngState> matches = searcher.search(
+        filters, seeds,
+        target_advances - std::min(target_advances, radius), target_advances + radius,
+        gender_threshold
+    );
+    const bool only_target = std::all_of(matches.begin(), matches.end(), [&](const AdvRngState& state){
+        return state.seed == target_seed && state.advance == target_advances;
+    });
+    return only_target ? TargetMatch::PROVEN : TargetMatch::UNPROVEN;
+}
+
+bool TargetHitProof::accept(TargetMatch match){
+    switch (match){
+    case TargetMatch::MISSED:
+        return false;
+    case TargetMatch::UNPROVEN:
+        m_unproven++;
+        return m_unproven >= 2;
+    case TargetMatch::PROVEN:
+        return true;
+    }
+    return false;
+}
+
+
 std::vector<SidCandidate> drop_wrong_candidates(
     const std::vector<SidCandidate>& candidates,
     const RngTarget& target

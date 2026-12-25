@@ -742,10 +742,26 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
     uint16_t failed_searches = 0;
 
+    //  "Find the target myself" rules out SIDs for good, so a starter that looks like the
+    //  target first levels up until no other state around the target looks like it too.
+    TargetMatch target_match = TargetMatch::MISSED;
+    TargetHitProof target_proof;
+    auto needs_proof = [&](AdvRngFilters& filters, const AdvObservedPokemon& pokemon){
+        if (!FIND_TARGET){
+            return false;
+        }
+        target_match = match_target(filters, pokemon.level.size(), SEED_VALUES, TARGET_SEED, TARGET_ADVANCES, GENDER_THRESHOLD);
+        if (target_match == TargetMatch::UNPROVEN){
+            env.log("This may be the target, but other states around it match too. Leveling up to be sure...");
+        }
+        return target_match == TargetMatch::UNPROVEN;
+    };
+
     while (true){
         if (calibration_history.results.size() > 0){
             env.log("Checking for nonshiny target hit...");
-            if (have_hit_target(TARGET_SEED, TARGET_ADVANCES, calibration_history.results.back())){
+            const bool hit = have_hit_target(TARGET_SEED, TARGET_ADVANCES, calibration_history.results.back());
+            if (hit && (!FIND_TARGET || target_proof.accept(target_match))){
                 env.log("Target Hit!");
                 stats.nonshiny++;
                 if (!FIND_TARGET){
@@ -782,10 +798,14 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 //  The history belongs to the old seed. The calibrations found stay.
                 calibration_history = RngCalibrationHistory();
                 uncertain_history = RngUncertainHistory();
+                target_proof = TargetHitProof();
                 failed_searches = 0;
                 continue;
             }
-            env.log("Missed target.");
+            env.log(hit && target_match == TargetMatch::UNPROVEN
+                ? "Maybe the target, but this is not certain. No SID is ruled out."
+                : "Missed target."
+            );
         }
 
         if (failed_searches >= 5){
@@ -840,6 +860,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             launch_delay, false, PROFILE
         );
         stats.resets++; 
+        target_match = TargetMatch::MISSED;
 
         RNG_FILTERS.reset();
         RNG_CALIBRATION.set_calibrations(calibrations);
@@ -874,7 +895,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         std::vector<AdvRngState> search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
         RNG_CALIBRATION.set_hits(search_hits);        
-        bool finished = update_history(
+        bool finished = !needs_proof(filters, pokemon) && update_history(
             env.console, uncertain_history, calibration_history, 
             MAX_HISTORY_LENGTH, calibrations, search_hits, 1
         );
@@ -908,7 +929,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
             RNG_CALIBRATION.set_hits(search_hits);        
             env.log("Number of search hits: " + std::to_string(search_hits.size()));
-            finished = update_history(
+            finished = !needs_proof(filters, pokemon) && update_history(
                 env.console, uncertain_history, calibration_history, 
                 MAX_HISTORY_LENGTH, calibrations, search_hits, 5
             );            
@@ -980,6 +1001,9 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
                 RNG_CALIBRATION.set_hits(search_hits);
                 env.log("Number of search hits: " + std::to_string(search_hits.size()));
+                if (needs_proof(filters, pokemon)){
+                    continue;
+                }
                 update_history(
                     env.console, uncertain_history, calibration_history, 
                     MAX_HISTORY_LENGTH, calibrations, search_hits, 5, 2, true

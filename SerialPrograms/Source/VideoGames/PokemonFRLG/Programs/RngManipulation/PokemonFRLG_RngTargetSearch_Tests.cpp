@@ -424,6 +424,106 @@ public:
         if (order != "BADC"){
             return "Expected order BADC, got " + order;
         }
+
+        //  A late seed with few advances takes 65 + 17 s, an early one with more 35 + 42 s.
+        //  At 1 advance a frame it would be the other way around.
+        std::vector<RngTarget> late_or_early{target(0xA, 2000, 1), target(0xB, 5000, 1)};
+        late_or_early[0].seed.seed_time_ms = 65000;
+        late_or_early[1].seed.seed_time_ms = 35000;
+        rank_rng_targets(late_or_early);
+        if (late_or_early[0].state != 0xB){
+            return "Expected the early seed with more advances first";
+        }
+        return true;
+    }
+};
+
+
+//  "Find the target myself" leaves out the seeds that prepare_timings() refuses, with the
+//  user's seed calibration.
+class Test_RngTargetEarlySeeds : public UnitTest{
+public:
+    Test_RngTargetEarlySeeds()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Early seeds")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<InitialSeedEntry> seeds = leafgreen_mono_help_seeds();
+        for (int64_t calibration : {0, -500, 40, 2500, 100000}){
+            RngTargetFilters filters;
+            filters.shiny_required = false;
+            filters.min_ivs = {20, 20, 20, 20, 20, 20};
+            filters.min_seed_time_ms = find_target_min_seed_time_ms(calibration);
+            const std::vector<RngTarget> targets = search_rng_targets(seeds, TID, {{SID, 1}}, filters);
+            if (targets.empty()){
+                return "Calibration " + std::to_string(calibration) + ": no targets";
+            }
+            int64_t shortest = INT64_MAX;
+            for (const RngTarget& target : targets){
+                shortest = std::min(shortest, starter_rng_seed_wait_ms(target.seed) + calibration);
+            }
+            if (shortest < STARTER_RNG_MIN_SEED_WAIT_MS){
+                return "Calibration " + std::to_string(calibration) + ": a wait of " + std::to_string(shortest) + " ms";
+            }
+        }
+        if (find_target_min_seed_time_ms(0) != 32345 || find_target_min_seed_time_ms(100000) != 0){
+            return "Wrong earliest seed time";
+        }
+        return true;
+    }
+};
+
+
+//  When a hit without a shiny counts, before any SID is ruled out.
+class Test_RngTargetProof : public UnitTest{
+public:
+    Test_RngTargetProof()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Proof of a hit")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<uint16_t> seeds{0x1234, 0x2EF6, 0x5678};
+        const uint64_t advances = 3000;
+        const AdvPokemonResult target = AdvRngSearcher(seeds[1], advances, AdvRngMethod::Method1).generate_pokemon();
+        //  The target's nature, with IVs known to "width" values.
+        auto match = [&](int width, size_t levels, AdvNature nature){
+            auto range = [&](uint8_t iv){
+                return IvRange{int8_t(std::max(iv - width, 0)), int8_t(std::min(iv + width, 31))};
+            };
+            AdvRngFilters filters{
+                "", 5, AdvGender::Any, nature, AdvAbility::Any,
+                {
+                    range(target.ivs.hp), range(target.ivs.attack), range(target.ivs.defense),
+                    range(target.ivs.spatk), range(target.ivs.spdef), range(target.ivs.speed)
+                },
+                AdvShinyType::Any, AdvRngMethod::Method1
+            };
+            return match_target(filters, levels, seeds, seeds[1], advances, 126);
+        };
+        if (match(31, 1, target.nature) != TargetMatch::UNPROVEN || match(31, 3, target.nature) != TargetMatch::UNPROVEN){
+            return "Other states match too: expected UNPROVEN";
+        }
+        if (match(0, 1, target.nature) != TargetMatch::PROVEN){
+            return "Only the target matches: expected PROVEN";
+        }
+        if (match(31, TARGET_PROOF_LEVELS, target.nature) != TargetMatch::PROVEN){
+            return "Enough levels: expected PROVEN";
+        }
+        const AdvNature other = target.nature == AdvNature::Hardy ? AdvNature::Bold : AdvNature::Hardy;
+        if (match(31, TARGET_PROOF_LEVELS, other) != TargetMatch::MISSED){
+            return "Another nature: expected MISSED";
+        }
+
+        TargetHitProof proof;
+        if (proof.accept(TargetMatch::MISSED) || proof.accept(TargetMatch::UNPROVEN) || proof.accept(TargetMatch::MISSED)){
+            return "One hit without proof counted";
+        }
+        if (!proof.accept(TargetMatch::UNPROVEN)){
+            return "A second hit without proof did not count";
+        }
+        if (!TargetHitProof().accept(TargetMatch::PROVEN)){
+            return "A hit with proof did not count";
+        }
         return true;
     }
 };
@@ -489,6 +589,8 @@ void add_tests_RngTargetSearch(UnitTestDatabase& database){
     database.add<Test_RngTargetIvSearch>();
     database.add<Test_RngTargetCandidates>();
     database.add<Test_RngTargetRanking>();
+    database.add<Test_RngTargetEarlySeeds>();
+    database.add<Test_RngTargetProof>();
     database.add<Test_RngTargetSidList>();
 }
 

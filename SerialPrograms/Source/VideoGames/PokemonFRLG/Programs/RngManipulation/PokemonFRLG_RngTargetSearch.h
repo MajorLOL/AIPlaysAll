@@ -149,6 +149,39 @@ void rank_rng_targets(std::vector<RngTarget>& targets);
 //  SID from 0 to 65535, or no SID at all, returns nothing and says why in "error".
 std::vector<SidCandidate> parse_sid_candidates(const std::string& text, std::string& error);
 
+//  What the stats of the Pokemon received say about the target. A chance match would rule out
+//  the real SID for good: at level 5, about 1 in 1,500 other starters looks like the target.
+enum class TargetMatch{
+    //  Not the target.
+    MISSED,
+    //  It looks like the target, but not only the target looks like that. Another level tells more.
+    UNPROVEN,
+    //  No other state around the target matches, or the stats were read at enough levels.
+    PROVEN,
+};
+//  Level readings (5 to 8 for a starter) that are proof by themselves: at most 1 in 200,000
+//  other starters matches all four.
+inline constexpr size_t TARGET_PROOF_LEVELS = 4;
+
+//  "filters" are the IV ranges from the stats read at "levels_read" levels, and "seeds" the
+//  target's seed and those around it.
+TargetMatch match_target(
+    Pokemon::AdvRngFilters& filters, size_t levels_read,
+    const std::vector<uint16_t>& seeds,
+    uint16_t target_seed, uint64_t target_advances,
+    int16_t gender_threshold
+);
+
+//  Whether a hit without a shiny counts, before drop_wrong_candidates(). One per target.
+class TargetHitProof{
+public:
+    //  After an attempt that the calibration takes for the target. A second one counts
+    //  without proof, so that a console where leveling up fails does not go on forever.
+    bool accept(TargetMatch match);
+private:
+    size_t m_unproven = 0;
+};
+
 //  After "target" was hit and was not shiny: the SID is none of those it was shiny for.
 std::vector<SidCandidate> drop_wrong_candidates(
     const std::vector<SidCandidate>& candidates,
