@@ -102,7 +102,7 @@ uint64_t fishing_cast_duration(uint64_t time_left){
 
 FishingSlot next_fishing_slot(uint64_t time_left, FishingText text){
     const bool cast_fits = time_left >= FISHING_CLOSE_TEXT_DURATION + MIN_CAST_DURATION;
-    if (text == FishingText::BITE || !cast_fits){
+    if (text == FishingText::BITE || text == FishingText::UNREADABLE || !cast_fits){
         return {false, time_left};
     }
     if (text == FishingText::NO_BITE){
@@ -185,7 +185,7 @@ bool FishingTextWatcher::process_frame(const ImageViewRGB32& frame, WallClock ti
     // Reading takes seconds on a slow pc: the text may be of a cast that was closed since.
     WriteSpinLock lg(m_lock);
     if (m_read_from == read_from){
-        m_text = result;
+        m_text = result == FishingText::UNKNOWN && m_reads_left == 0 ? FishingText::UNREADABLE : result;
     }
     return false;
 }

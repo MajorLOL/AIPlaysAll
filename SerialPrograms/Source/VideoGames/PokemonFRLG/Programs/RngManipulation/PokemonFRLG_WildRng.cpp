@@ -584,8 +584,9 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         }
 
         // each extra cast of the rod advances the RNG on top of the time that passes
+        const uint64_t extra_advances = uint64_t(FISHING_ADVANCES_PER_CAST) * extra_casts;
         RngCalibrations hit_calibrations = calibrations;
-        hit_calibrations.ingame_offset += FISHING_ADVANCES_PER_CAST * extra_casts;
+        hit_calibrations.ingame_offset += double(extra_advances);
 
         std::vector<AdvRngState> search_hits = refine_calibration_with_rare_candy(
             env, context, LANGUAGE, pokemon, filters, base_stats,
@@ -593,7 +594,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Any, safari_zone,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                return get_wild_search_results(env.console, searcher, f, SEED_VALUES, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
+                return get_wild_search_results(env.console, searcher, f, SEED_VALUES, ADVANCES + extra_advances, advances_radius, gender_threshold, SUPER_ROD);
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [](const AdvRngFilters&){}, // WildRng intentionally does not refresh the filter display mid-loop

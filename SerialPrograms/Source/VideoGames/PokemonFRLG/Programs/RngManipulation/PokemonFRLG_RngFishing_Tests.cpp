@@ -82,6 +82,13 @@ public:
         if (last.cast || last.duration != 3999){
             return "Another cast with 3999 ms left";
         }
+        // a text that can't be read: the button press that hits the target is queued right away
+        for (FishingText text : {FishingText::UNREADABLE, FishingText::BITE}){
+            FishingSlot rest = next_fishing_slot(600000, text);
+            if (rest.cast || rest.duration != 600000){
+                return "The wait for the target is cut into slots";
+            }
+        }
         return true;
     }
 };

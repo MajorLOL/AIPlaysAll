@@ -34,6 +34,7 @@ constexpr uint64_t FISHING_CLOSE_TEXT_DURATION = 500;
 
 enum class FishingText{
     UNKNOWN,    // still the dots, or a text that can't be told
+    UNREADABLE, // not told in any of the reads of a cast. No more reads: only the wait for the target is left.
     NO_BITE,    // "Not even a nibble..."
     BITE,       // "A POKeMON's on the hook!". The next button press starts the battle.
 };
