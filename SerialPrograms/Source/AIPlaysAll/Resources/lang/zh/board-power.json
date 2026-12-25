@@ -1,0 +1,9 @@
+{
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "开发板重启了，因为 USB 接口供电不足（日志中显示 ESP_RST_BROWNOUT）。",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "请将开发板插入另一个 USB 接口，最好是电脑背面的接口，不要插在集线器上；或者换用另一根能传输数据的短 USB 线。",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "开发板在 %1 因 USB 接口供电不足而重启（日志中显示 ESP_RST_BROWNOUT），此后没有开发板再连接上。",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "开发板在 %1 因 USB 接口供电不足而重启（日志中显示 ESP_RST_BROWNOUT）。之后它重新连接上了，但在程序运行途中可能再次断开。",
+ "Your board gets too little power": "你的开发板供电不足",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "开发板重启了，因为 USB 接口供电不足。请将它插入另一个 USB 接口，最好是电脑背面的接口，不要插在集线器上；或者换用另一根短 USB 线。然后重新检查。",
+ "Check again": "重新检查"
+}

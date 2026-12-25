@@ -1,0 +1,9 @@
+{
+ "Stopped with an error": "エラーで停止しました",
+ "The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.": "プログラムがSwitchのHOMEメニューを見つけられませんでした。映像にSwitchが映っていて、「ボード」のランプが緑になっていることを確認してから、もう一度「開始」を押してください。",
+ "The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.": "ゲームがプログラムの想定した状態になっていませんでした。メニューやバトルの画面が開いていたのかもしれません。ゲームで歩き回れる状態に戻してから、もう一度「開始」を押してください。",
+ "The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.": "何かが道をふさいでいて、主人公がルートの想定した場所に着きませんでした。「開始」を押すと、ストーリーは最後のセーブから続きます。",
+ "The board stopped answering. Unplug it, plug it in again and press Start.": "マイコンボードが応答しなくなりました。抜いてからもう一度接続し、「開始」を押してください。",
+ "The picture of the capture card stopped. Check its cable, and that no other program has the card.": "キャプチャーボードの映像が止まりました。ケーブルと、ほかのプログラムがキャプチャーボードを使っていないことを確認してください。",
+ "The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.": "プログラムが想定外のものを検出したため、ゲームに問題が起きないように停止しました。「Claude用にコピー」を押すと、助けを求めるときに使えるログと画像をコピーできます。"
+}

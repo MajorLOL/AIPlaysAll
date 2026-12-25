@@ -1,0 +1,7 @@
+{
+ "Beta builds: tried by hand first, about one a week": "测试版：先经过手动测试，大约每周一个",
+ "Every build: each change, several a day": "所有版本：每次更改都会发布，每天好几个",
+ "No beta is published yet.": "尚未发布任何测试版。",
+ "Up to date: build %1 is the newest beta.": "已是最新：版本 %1 是最新的测试版。",
+ "This build (%1) is newer than the newest beta (%2).": "此版本（%1）比最新的测试版（%2）更新。"
+}

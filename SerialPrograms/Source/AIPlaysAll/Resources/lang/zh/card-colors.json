@@ -1,0 +1,15 @@
+{
+ "Check colors": "检查颜色",
+ "Check the colors of the card": "检查采集卡的颜色",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "在 Switch 上，从 HOME 菜单打开你的用户页面，然后选择“编辑个人资料（Edit Profile）”和头像。任选一个角色，并停在选择背景颜色的页面。",
+ "Got the first colors": "已获取第一组颜色",
+ "Now scroll the colors on the Switch all the way down.": "现在将 Switch 上的颜色列表一直滚动到最底部。",
+ "Now scroll the colors on the Switch all the way up.": "现在将 Switch 上的颜色列表一直滚动到最顶部。",
+ "The colors are right": "颜色正确",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "采集卡如实显示颜色（%1）。会识别颜色的程序看到的与你看到的一致。",
+ "The card changes the colors": "采集卡改变了颜色",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "它显示的颜色与 %1 类似：更亮、对比度更高或更偏绿。大多数程序都能应对。如果某个程序识别有遗漏，请在采集卡的设置中关闭 HDR 以及额外的对比度或色彩增强。",
+ "Colors of an unknown card": "未知采集卡的颜色",
+ "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "颜色与最接近的已知采集卡相差 %1 级。具体数值在日志中：把它们交给 Claude，即可添加这张采集卡。",
+ "Only one end of the list was read.": "只读取到了列表的一端。"
+}

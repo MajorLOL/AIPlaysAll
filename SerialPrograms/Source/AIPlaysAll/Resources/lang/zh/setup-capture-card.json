@@ -1,0 +1,5 @@
+{
+ "Which capture card shows your console?": "哪张采集卡显示的是你的主机？",
+ "Plug the capture card into this computer: it shows here by itself. You can also go on and choose it later.": "将采集卡插到这台电脑上：它会自动出现在这里。你也可以继续下一步，以后再选择。",
+ "Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.": "选择采集卡并查看画面：显示的必须是此实例对应的主机。每个实例都会记住自己的采集卡。"
+}

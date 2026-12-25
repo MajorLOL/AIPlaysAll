@@ -1,0 +1,3 @@
+{
+ "<b>Before you start:</b> open a post in Splatoon 3 (at the mailbox in the plaza), clear it, and pick the smallest pen. The program moves the cursor to the top left corner itself, then draws the picture row by row: the d-pad moves one pixel a press, and A is held down over each run of ink. Only the rows with ink are drawn. How long it takes depends on the picture: the log gives the time before it draws.<br><br>Experimental: not tried on a Switch yet. If pixels are missed, make the press and the pause longer: try 50 and 45 ms first.": "<b>开始之前：</b>在斯普拉遁 3 中打开投稿画面（广场上的邮筒处），将其清空，并选择最细的笔。程序会自己把光标移到左上角，然后逐行绘制图片：十字键每按一次移动一个像素，遇到连续的墨点时会一直按住 A。只绘制有墨点的行。所需时间取决于图片：开始绘制前，日志中会给出预计时间。<br><br>实验性：尚未在 Switch 上试过。如果漏掉了像素，请延长按键和间隔的时间：可以先试 50 和 45 ms。"
+}

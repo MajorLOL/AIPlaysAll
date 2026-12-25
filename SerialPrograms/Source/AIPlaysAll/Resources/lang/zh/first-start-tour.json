@@ -1,0 +1,16 @@
+{
+ "Pick a program": "选择程序",
+ "Click a program to see what it does. A double-click starts it, the same as Start.": "点击某个程序即可查看它的功能。双击会启动它，与点击“开始”相同。",
+ "Its options": "程序的选项",
+ "What the program should do. What you change here is kept for the next time.": "设置程序应该做什么。你在这里所做的更改会保留到下次。",
+ "Pick the capture card that shows your console. 1080p at 60 fps works best.": "选择显示你主机画面的采集卡。1080p、60 fps 的效果最好。",
+ "Layout": "布局",
+ "A larger picture, or more room for the log: pick the layout that suits your screen.": "想要更大的画面，还是给日志更多空间：请选择适合你屏幕的布局。",
+ "Starts the program. While it runs, the same button stops it.": "启动程序。程序运行时，同一个按钮用于停止程序。",
+ "When something goes wrong": "出现问题时",
+ "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report.": "“复制给 Claude”会生成一份报告，包含版本、程序、程序的选项和日志。你可以把它粘贴给 Claude，或附在错误报告里。",
+ "Stream": "直播",
+ "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "OBS、Twitch 和 Discord。点击图标可将其开启或关闭，右键点击可打开其面板。“开始直播”用于开播。",
+ "Run a second installation next to this one, for example the phone and a Switch at the same time.": "在此实例之外再运行第二个实例，例如同时使用手机和 Switch。",
+ "Updates, what is new, and the self-test that checks the capture card, the board and more.": "更新、新增内容，以及检查采集卡、开发板等的自检。"
+}

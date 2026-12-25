@@ -1,0 +1,6 @@
+{
+ "Test update message": "アップデート通知をテスト",
+ "Not sent: no webhook has the tag Updates or Notifs. Add Updates to the tags of a channel's webhook below.": "送信していません。タグUpdatesまたはNotifsの付いたWebhookがありません。下にあるチャンネルのWebhookのタグに、Updatesを追加してください。",
+ "The test of the update message went to %1 webhook(s): look in your channels. The tab Debug says what Discord answered.": "アップデート通知のテストを%1件のWebhookに送りました。チャンネルを確認してください。Discordの応答は「デバッグ」タブに表示されます。",
+ "No webhook has the tag Updates or Notifs: a newer build of AIPlaysAll is not said in Discord. Add Updates to the tags of a channel's webhook.": "タグUpdatesまたはNotifsの付いたWebhookがないため、AIPlaysAllの新しいビルドはDiscordで通知されません。チャンネルのWebhookのタグに、Updatesを追加してください。"
+}

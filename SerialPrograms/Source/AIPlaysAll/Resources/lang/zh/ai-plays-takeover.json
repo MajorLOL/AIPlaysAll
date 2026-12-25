@@ -1,0 +1,5 @@
+{
+ "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits until you give the controller back with the button below. Through the API that wait costs nothing. Give it back by itself after this many seconds without a key; 0: only with the button.": "<b>用键盘接管：</b><br>Claude 游玩时，按下用来操控手柄的键盘按键（视频上的键盘操控），就会立即从 Claude 手中接管手柄：Claude 正在执行的操作会停止，并一直等到你用下方的按钮交还手柄。通过 API 使用时，等待期间不产生费用。如果在此秒数内没有按任何键，则自动交还；0：只能用按钮交还。",
+ "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.": "<b>手柄：</b><br>用键盘接管之后：让 Claude 继续。",
+ "Give control back to Claude": "将控制权交还给 Claude"
+}

@@ -1,0 +1,10 @@
+{
+ "Everything is already set up": "セットアップはすべて完了しています",
+ "No controller that works yet": "使えるコントローラーがまだありません",
+ "Looking for your controller...": "コントローラーを探しています...",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "%1のマイコンボードは応答しており、%2のコントローラーとして使えます。マイコンボードの手順はスキップできます。",
+ "The steps of the board follow.": "続いてマイコンボードの手順に進みます。",
+ "Is a board plugged in that works already? Then its steps are not needed.": "すでに使えるマイコンボードが接続されていますか？その場合、マイコンボードの手順は必要ありません。",
+ "Set it up anyway": "それでもセットアップする",
+ "Skip the check": "確認をスキップ"
+}

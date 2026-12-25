@@ -1,0 +1,6 @@
+{
+ "<b>Commentary (experimental):</b><br>A short reaction on the stream when a badge is won, a battle is lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is beaten. Written by Claude (Claude Haiku, with your API key in the panel \"Claude\") within the budget below; without a key or over the budget, a line of the program's own. Shown on the stream without OBS and in the chat (when the program may answer there).": "<b>解说（实验性）：</b><br>在获得徽章、对战落败、出现异色、聊天投票有了胜出结果、绕道结束、救援开始或击败冠军时，在直播上显示一句简短的反应。由 Claude（Claude Haiku，使用“Claude”面板中你的 API 密钥）在下方预算内撰写；没有密钥或超出预算时，使用程序自带的台词。显示在不使用 OBS 的直播上，以及聊天中（允许程序在那里回复时）。",
+ "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without OBS (the game is quieter while it speaks). Windows only.": "<b>朗读解说：</b><br>由 Windows 自带的语音念出每一句解说，并混入不使用 OBS 的直播的声音中（朗读时会降低游戏音量）。仅限 Windows。",
+ "<b>Most Claude's commentary may cost a day (US dollars):</b><br>Estimated from Anthropic's public prices; a line costs about a tenth of a cent. 0: only the program's own lines, no tokens.": "<b>Claude 解说的每日费用上限（美元）：</b><br>根据 Anthropic 的公开价格估算；一句解说约花费十分之一美分。0：只使用程序自带的台词，不消耗 token。",
+ "<b>Most lines of commentary an hour:</b><br>Events past this wait for the next hour without a line.": "<b>每小时最多解说条数：</b><br>超出此数量后发生的事件不会有解说，直到下一个小时。"
+}

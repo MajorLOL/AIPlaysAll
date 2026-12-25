@@ -1,0 +1,5 @@
+{
+ "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits until you give the controller back with the button below. Through the API that wait costs nothing. Give it back by itself after this many seconds without a key; 0: only with the button.": "<b>キーボードで操作を引き継ぐ：</b><br>Claudeのプレイ中に、コントローラーを操作するキー（映像上でのキーボード操作）を押すと、すぐにClaudeから操作を引き継ぎます。Claudeが実行中の操作は停止し、下のボタンで操作を返すまでClaudeは待機します。API経由の場合、この待機に料金はかかりません。ここで設定した秒数の間キーを押さないと、自動で操作を返します。0：ボタンでのみ返します。",
+ "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.": "<b>コントローラー：</b><br>キーボードで操作を引き継いだあと、Claudeに続きを任せます。",
+ "Give control back to Claude": "操作をClaudeに戻す"
+}

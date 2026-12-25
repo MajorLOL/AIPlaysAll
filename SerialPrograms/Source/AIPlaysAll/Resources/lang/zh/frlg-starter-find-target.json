@@ -1,0 +1,8 @@
+{
+ "<font size=4><b>Find the Target Myself (experimental)</b></font> — When you do not know your SID": "<font size=4><b>自动寻找目标（实验性）</b></font> — 当你不知道自己的里 ID（SID）时",
+ "<b>Find the target myself (experimental):</b><br>Instead of the Target Seed and Advances above, the program finds a shiny starter for your TID and the SIDs that SID Helper gave, the way Ten Lines does: the one with the shortest wait per shiny. When it hits that target and the starter is not shiny, the SIDs it was shiny for are wrong: it drops them and finds the next target. It stops when the starter is shiny, or when no SID is left. The target, the SIDs left and each new target are in the log. Not tested on a console yet.": "<b>自动寻找目标（实验性）：</b><br>不使用上方的目标种子和推进数，而是由程序像 Ten Lines 那样，根据你的表 ID（TID）和 SID Helper 给出的里 ID（SID），寻找一只异色初始宝可梦：即每只异色所需等待时间最短的目标。如果命中了该目标而初始宝可梦不是异色，则说明会使它成为异色的那些 SID 是错误的：程序会将其排除，并寻找下一个目标。当初始宝可梦为异色，或没有剩余的 SID 时停止。目标、剩余的 SID 以及每个新目标都会写入日志。尚未在主机上测试。",
+ "<b>TID:</b><br>Your Trainer ID, from the trainer card (SID Helper shows it too).": "<b>表 ID（TID）：</b><br>你的训练家 ID，可在训练家卡上查看（SID Helper 也会显示）。",
+ "<b>Possible SIDs:</b><br>Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. One SID when you know it for sure.": "<b>可能的里 ID（SID）：</b><br>在此处粘贴 SID Helper 的列表（“12345 Advances: 6789”，每行一个），或输入用半角逗号（,）分隔的 SID。如果确定知道，只填一个 SID 即可。",
+ "<b>Fewest advances:</b><br>The target found has at least this many advances.": "<b>最少推进数：</b><br>找到的目标至少有这么多推进数。",
+ "<b>Most advances:</b><br>The target found has at most this many advances: about 3,600 a minute of waiting.": "<b>最多推进数：</b><br>找到的目标最多有这么多推进数：每等待一分钟约为 3,600。"
+}

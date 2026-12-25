@@ -1,0 +1,10 @@
+{
+ "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it (Box Reader, Seed Finder, RNG Monitor).": "カスタムファームウェアのSwitchで動くsys-botbase 3が、Wi-Fiでボタン入力を受け取ります。ボードは不要で、ゲームのメモリも読み取れます（ボックスの読み取り、Seed Finder、乱数モニター）。",
+ "Install ldn_mitm and sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch. Without ldn_mitm the connection drops when a game uses local communication.": "Pokémon Automationのセットアップガイドに従ってldn_mitmとsys-botbase 3を入れ、Switchを再起動します。ldn_mitmがないと、ゲームのローカル通信時に接続が切れます。",
+ "In a program, pick TCP: sys-botbase in the first dropdown and type the same address. Turn off other controllers, so that AIPlaysAll is player 1. The picture still comes through the capture card.": "プログラムの1つ目のドロップダウンで「TCP: sys-botbase」を選び、同じアドレスを入力します。AIPlaysAllがプレイヤー1になるよう、ほかのコントローラーは切ってください。映像はキャプチャーボードから届きます。",
+ "For buttons the wired ESP32-S3 stays the quickest. sys-botbase 3 keeps the timing of a row of presses, but every reaction goes over Wi-Fi. Use it without a board, or for reading memory.": "ボタン入力は有線のESP32-S3が最速です。sys-botbase 3は連続入力のタイミングを保ちますが、反応は毎回Wi-Fiを経由します。ボードがない場合や、メモリの読み取りに使ってください。",
+ "Did the Switch or Atmosphere get an update? Then put the newest sys-botbase 3 and ldn_mitm on the SD card too.": "SwitchまたはAtmosphèreをアップデートした場合は、SDカードのsys-botbase 3とldn_mitmも最新版にしてください。",
+ "%1 connects but gives no answer: another program is probably using sys-botbase.": "%1に接続できましたが、応答がありません。おそらく別のプログラムがsys-botbaseを使っています。",
+ "sys-botbase 3 talks to one program at a time. Close the program that uses TCP: sys-botbase (look in the other installations too), and tools such as owoow or SysBot. Then test again.": "sys-botbase 3が同時に通信できるプログラムは1つだけです。「TCP: sys-botbase」を使っているプログラム（ほかのインスタンスも確認してください）と、owoowやSysBotなどのツールを閉じてから、もう一度テストしてください。",
+ "Nothing else open? Restart the Switch: sys-botbase can hold on to a connection that broke off.": "ほかに何も開いていない場合は、Switchを再起動してください。途切れた接続がsys-botbaseに残っていることがあります。"
+}
