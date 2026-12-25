@@ -459,7 +459,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "Keep the browser window in front while Claude plays: the browser may read the pad only then.",
+                "Keep the browser window in front while the AI plays: the browser may read the pad only then.",
             },
             {
                 "The browser does not react: click once in the Remote Play window, and keep it in front.",
@@ -753,7 +753,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "Claude sees both screens in one picture: the top one above, the lower one below it.",
+                "The AI sees both screens in one picture: the top one above, the lower one below it.",
                 "ZL, ZR and the C-stick are on a New 3DS only.",
                 "Only one program can take the stream of NTR-HR: close other 3DS viewers first.",
             },
@@ -863,8 +863,8 @@ const char* const PLAY_TEXTS[] = {
     "none",
     "The game's picture",
     "Fills the capture",
-    "4:3 games: Claude sees the game without the black bars at the sides",
-    "Upright: Claude sees only the strip of the screen in the middle",
+    "4:3 games: the AI sees the game without the black bars at the sides",
+    "Upright: the AI sees only the strip of the screen in the middle",
     "Japanese PlayStation games",
     "CIRCLE is usually yes and CROSS no or back, the other way round from elsewhere",
     "AI Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of AI Plays change it for one game.",
@@ -932,10 +932,10 @@ const char* const HEADINGS[] = {
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
     "Nintendo Switch and Switch 2: the wired ESP32-S3 is the steadiest (it varies by less than 1 ms, says Pokemon Automation). A wireless board over Bluetooth needs no cable to the console, but varies by 2 to 10 ms and can drop out. Which of the two reacts sooner was not measured yet.",
     "On every console",
-    "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
+    "AI Plays: an AI plays any game; it looks at the video and presses the buttons.",
     "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
     "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-    "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
+    "Reaction time in the log: every action of AI Plays says how long the AI took and how long the console took, so you see where the time goes.",
 };
 
 QString t(const char* english){
@@ -1095,10 +1095,10 @@ QString overview_html(){
     }, false);
     html += heading("On every console", theme);
     html += list({
-        "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
+        "AI Plays: an AI plays any game; it looks at the video and presses the buttons.",
         "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
         "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-        "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
+        "Reaction time in the log: every action of AI Plays says how long the AI took and how long the console took, so you see where the time goes.",
     }, false);
     html += "<p>";
     for (Status status : {Status::SUPPORTED, Status::EXPERIMENTAL, Status::COMING}){
@@ -1143,8 +1143,8 @@ QString timing_html(const std::string& code, const ThemeColors& theme){
     const char* picture = "Fills the capture";
     for (double aspect : traits.picture_aspects){
         picture = aspect < 1.0
-            ? "Upright: Claude sees only the strip of the screen in the middle"
-            : "4:3 games: Claude sees the game without the black bars at the sides";
+            ? "Upright: the AI sees only the strip of the screen in the middle"
+            : "4:3 games: the AI sees the game without the black bars at the sides";
     }
     html += key_value_row("The game's picture", t(picture));
     bool japanese = false;

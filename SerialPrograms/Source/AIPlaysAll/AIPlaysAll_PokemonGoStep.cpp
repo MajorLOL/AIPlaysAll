@@ -471,7 +471,7 @@ double step(Host& host, Map::State& map, State& state){
             return 1.0;
         }
     }
-    if (name == "mapScreen" && host.eggs_due()){
+    if (name == "mapScreen" && host.eggs_due(img)){
         QString res;
         try{
             res = host.incubate_eggs();

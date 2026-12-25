@@ -3348,7 +3348,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
         {"Prepare the Pico with OGX-Mini", "Copy the Pi Pico file of OGX-Mini onto the Pico, as for the original Xbox. Then put it in its Xbox 360 mode once: plug any USB controller into it and hold START and UP for 3 seconds.", Action::NONE},
         {"Connect the Pico", "Plug the USB or OTG port of the ESP32-S3 into the Pico's port for a controller, and the Pico into the computer: Windows sees an Xbox 360 controller.", Action::NONE},
-        {"Start Remote Play", "Turn on remote features on the Xbox. In Edge or Chrome, open xbox.com/remoteplay, sign in and start Remote Play of your console. Keep that window in front while Claude plays: the browser may read the pad only then, and the program needs no focus.", Action::NONE},
+        {"Start Remote Play", "Turn on remote features on the Xbox. In Edge or Chrome, open xbox.com/remoteplay, sign in and start Remote Play of your console. Keep that window in front while the AI plays: the browser may read the pad only then, and the program needs no focus.", Action::NONE},
         {WINDOW_TITLE, WINDOW_XBOX_SUB, Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", "Pick NS1: Wired Controller as the type. Click the video and press the arrow keys: they should move through the menu of the console. This has not been tried with Remote Play yet.", Action::NONE},
@@ -8420,7 +8420,7 @@ private:
         QStringList out;
         if (m_runs.empty()){
             out << "No program ran since AIPlaysAll started: this report has only the start-up. "
-                "For a problem in a program, start it and press Copy for Claude once it went wrong.";
+                "For a problem in a program, start it and press Copy for AI once it went wrong.";
             return out;
         }
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -8872,7 +8872,7 @@ private:
         const QString text = report();
         if (text.size() <= CHAT_TEXT_LIMIT){
             canvas.copy_text(text);
-            toast(T("Copied. Paste it into Claude."));
+            toast(T("Copied. Paste it into your AI chat."));
             return;
         }
         const QString path = write_report(canvas, text, ".md");
@@ -8884,7 +8884,7 @@ private:
         }
         canvas.copy_file(path);
         canvas.open_folder(QFileInfo(path).absolutePath());
-        toast(T("Too long for a chat message: copied as a file. Paste it into Claude."));
+        toast(T("Too long for a chat message: copied as a file. Paste it into your AI chat."));
     }
     void toast(const QString& text){
         m_toast = text;
@@ -9488,10 +9488,10 @@ private:
                 continue;
             }
             if (item.header){
-                //  The headers quiet, so that the programs are what is seen; Claude's in its orange.
+                //  The headers quiet, so that the programs are what is seen; that of AI Plays in its orange.
                 //  Pokémon Automation writes them "---- Story ----": the
                 //  dashes go, a thin line after the word takes their place.
-                const bool ai = item.text.contains("Claude");
+                const bool ai = section_title(item.text) == "AI";
                 const QColor ink = ai ? with_alpha(AI_ORANGE, 0.85 * a) : white(0.55 * a);
                 const QFont font = ui_font(17, 700);
                 const QString title = section_title(item.text).toUpper();
@@ -9939,7 +9939,7 @@ private:
                 title = T("Colors of an unknown card");
                 text = (switch2
                     ? T("They are %1 levels off the closest known card. On the Switch 2, under Display, turn both HDR Output settings off, try another RGB Range and check again.")
-                    : T("They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.")
+                    : T("They are %1 levels off the closest known card. The log has the numbers: give them to the AI Assistant to add this card.")
                 ).arg(QString::number(result.error, 'f', 1));
                 accent = WARN_AMBER;
             }
@@ -10530,7 +10530,7 @@ private:
         //  enough; Copy log, Save .txt and Save .zip are gone).
         const double by = m_log_rect.bottom() - 70;
         double bx = x - 4;
-        const QString copy_claude_text = T("Copy for Claude");
+        const QString copy_claude_text = T("Copy for AI");
         double fs = 22;
         for (;; fs -= 1){
             const double k = fs / 22.0;
@@ -10683,8 +10683,8 @@ private:
         }
 
         const QString note = m_selection
-            ? T("%1 s selected: Copy for Claude copies this range.").arg((int)std::lround(std::fabs(m_sel_a - m_sel_b)))
-            : T("Drag over the timeline to select a range for Copy for Claude.");
+            ? T("%1 s selected: Copy for AI copies this range.").arg((int)std::lround(std::fabs(m_sel_a - m_sel_b)))
+            : T("Drag over the timeline to select a range for Copy for AI.");
         const double foot = m_lanes_rect.bottom() - (lane_y0 + lane_h * LANE_COUNT);
         draw_text_cy(painter, QFontMetricsF(ui_font(19, 600)).elidedText(note, Qt::ElideRight, m_cx1 - lx),
             m_cx1, m_lanes_rect.bottom() - std::min(26.0, foot / 2.0), ui_font(19, 600),
@@ -10988,7 +10988,7 @@ public:
         if (e.contains("video") || e.contains("capture") || e.contains("no picture")){
             return T("The picture of the capture card stopped. Check its cable, and that no other program has the card.");
         }
-        return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.");
+        return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for AI gives the log and the pictures for help.");
     }
 private:
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
@@ -11037,7 +11037,7 @@ private:
             y += 30;
         }
         const double by = card.bottom() - 74;
-        const QString copy = T("Copy for Claude");
+        const QString copy = T("Copy for AI");
         const double copy_w = button_width(copy, ButtonKind::PRIMARY);
         draw_button(canvas, painter, "errcard:copy", copy, x - 4, by, ButtonKind::PRIMARY, a);
         //  A bug report on GitHub, filled in, with the test log (no typing).
@@ -17221,7 +17221,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"start", "Start",
             "Starts the program. While it runs, the same button stops it."},
         {"copy-claude", "When something goes wrong",
-            "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report."},
+            "Copy for AI makes a report with the build, the program, its options and the log. Paste it into an AI chat, or add it to a bug report."},
     };
     if (m_tour_page == "programs"){
         return PROGRAMS;
@@ -17247,8 +17247,8 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
             "What you need for each console, how it connects, how quick it is and what to do when it does not work."},
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
-        {"app:claude", "Claude",
-            "Ask Claude about a program or the log, or let AI Plays play a game. It needs an API key of your own."},
+        {"app:claude", "AI Assistant",
+            "Ask the AI about a program or the log, or let AI Plays play a game. It needs an API key of your own, or a model on your own computer."},
         {"app:stream|app:twitch|app:discord", "Stream",
             "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",
@@ -17566,7 +17566,7 @@ void Canvas::paint_app_menu(QPainter& painter){
     };
     static const Entry ENTRIES[] = {
         {"app:settings", "Settings"},
-        {"app:claude", "Claude"},
+        {"app:claude", "AI Assistant"},
         {"app:buttons", "Buttons"},
         {"app:coop", "Co-op"},
         {"app:consoles", "Consoles"},
@@ -18211,7 +18211,7 @@ public:
         , m_canvas(canvas)
     {
         setCursor(Qt::SizeHorCursor);
-        setToolTip(tr_ui("Drag to make Claude's panel wider or narrower"));
+        setToolTip(tr_ui("Drag to make the AI Assistant wider or narrower"));
         hide();
     }
 
@@ -18508,7 +18508,7 @@ std::vector<HomeGame> test_games(bool many = false){
         {"Pokemon FireRed and LeafGreen", 1, true, true},
         {"Pokemon Pokopia", 6, false, true},
         {"Zelda: Tears of the Kingdom", 5, true, true},
-        {"Other Games (Claude plays whatever is on the screen)", 2, true, true},
+        {"Other Games (an AI plays whatever is on the screen)", 2, true, true},
         //  More than twelve: the cartridges go in five columns.
         {"Pokemon Ruby and Sapphire", 9, true, true},
         {"Machine Learning", 3, false, true},
@@ -20103,11 +20103,11 @@ int run_setup_test(QApplication& application, const QString& folder){
         own.wait(0.2);
         own.click("start");
         own.wait(1.8);
-        checker.check(own.click("app:claude"), "'Claude' can be pressed");
+        checker.check(own.click("app:claude"), "'AI Assistant' can be pressed");
         own.wait(0.3);
         checker.check(own.finished() && own.result().open_panel == "claude" && !own.result().open_settings
             && own.result().game == panels.games[0].name && own.result().program.isEmpty(),
-            "it ends the setup with the game, and the main window opens Claude's panel");
+            "it ends the setup with the game, and the main window opens the AI Assistant");
     }
 
     //  ---- The installations: the overview, and the way back to it
@@ -21586,7 +21586,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(programs_canvas.has_hit("all") && programs_canvas.has_hit("later"), "All games and Choose later are there");
         checker.check(programs_canvas.page_state().contains(";log=8;"), "the output log has the lines of the program");
         checker.check(programs_canvas.has_hit("lvl:0") && programs_canvas.has_hit("lvl:3") && programs_canvas.has_hit("copy-claude"),
-            "the log panel has its filters and Copy for Claude");
+            "the log panel has its filters and Copy for AI");
         checker.check(!programs_canvas.has_hit("copy-log") && !programs_canvas.has_hit("save-log") && !programs_canvas.has_hit("save-zip"),
             "and no Copy log, Save .txt or Save .zip any more");
         checker.check(programs_canvas.has_hit("app:log"), "and its name opens the whole log");
@@ -21659,7 +21659,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  Copy for Claude: the whole story in one text.
         programs_canvas.click("copy-claude");
         const QString report = programs_canvas.copied();
-        checker.check(report.contains("# AIPlaysAll debug report") && report.contains("Build: AIPlaysAll test build"), "Copy for Claude starts with what it is, and the build");
+        checker.check(report.contains("# AIPlaysAll debug report") && report.contains("Build: AIPlaysAll test build"), "Copy for AI starts with what it is, and the build");
         checker.check(report.contains("Program: Turbo A") && report.contains("Game: Nintendo Switch"), "it says which program was picked");
         checker.check(report.contains("Video: USB3 Video") && report.contains("Audio: USB3 Audio") && report.contains("Board: COM4"), "it says what the checks saw");
         checker.check(report.contains("ERROR Video: black frame, signal lost?") && report.contains("WARN Board: no answer after 1.2 s"), "it has the lines of the log, with their levels");
@@ -21729,7 +21729,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.wait(0.4);
         save(programs_canvas, folder, "setup-47-programs-range");
         programs_canvas.click("copy-claude");
-        checker.check(programs_canvas.copied().contains("Output log, the selected "), "Copy for Claude copies that range");
+        checker.check(programs_canvas.copied().contains("Output log, the selected "), "Copy for AI copies that range");
         programs_canvas.drag_over("drag:lanes", 0.5, 0.5);
         checker.check(programs_canvas.page_state().contains(";range=0;"), "a click on the timeline lets go of the range");
 
@@ -21744,7 +21744,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             save(programs_canvas, folder, "setup-47b-programs-resets");
             programs_canvas.click("copy-claude");
             checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, running now)"),
-                "Copy for Claude has the resets and the retries set");
+                "Copy for AI has the resets and the retries set");
         }
         programs_canvas.click("copy-claude");
         checker.check(programs_canvas.copied().contains("Resets back to the last save: 3, retries set: 8 (AutoStory, its last run)"),
@@ -21821,7 +21821,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.wait(1.2);
         programs_canvas.click("copy-claude");
         const QString long_file = programs_canvas.copied_file();
-        checker.check(long_file.endsWith(".md") && QFile::exists(long_file) && QFileInfo(long_file).size() > 20000, "Copy for Claude makes a .md file when the report is too long for a chat message");
+        checker.check(long_file.endsWith(".md") && QFile::exists(long_file) && QFileInfo(long_file).size() > 20000, "Copy for AI makes a .md file when the report is too long for a chat message");
         checker.check(programs_canvas.copied().isEmpty() && programs_canvas.last_folder().endsWith("Debug"), "it copies the file, not the text, and shows where it is");
 
         //  The cards.
@@ -22466,7 +22466,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             HardwareState state;
             return state;
         });
-        window_screen.set_claude(new QLabel("Claude's panel"));
+        window_screen.set_claude(new QLabel("The panel of the AI Assistant"));
         window_screen.start(nullptr);
         window_screen.show();
         window_screen.wait(2.5);
@@ -22799,14 +22799,14 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(window_screen.page_name() == "host", "and leaves the program that is open as it was");
 
         //  Claude over the right.
-        checker.check(!window_screen.claude_shown(), "Claude is not shown at first");
+        checker.check(!window_screen.claude_shown(), "the AI Assistant is not shown at first");
         window_screen.click("app:claude");
         window_screen.wait(0.3);
-        checker.check(window_screen.claude_shown() && record.claude == 1, "the button shows Claude");
+        checker.check(window_screen.claude_shown() && record.claude == 1, "the button shows the AI Assistant");
         bool claude_over_right = false;
         int claude_left = window_screen.width();
         for (QLabel* label : window_screen.findChildren<QLabel*>()){
-            if (label->text() == "Claude's panel"){
+            if (label->text() == "The panel of the AI Assistant"){
                 claude_over_right = label->isVisible() && label->x() > window_screen.width() / 2 && label->height() == window_screen.height();
                 claude_left = label->x();
             }
@@ -22819,13 +22819,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             //  along the top are not under it.
             QPointF about;
             checker.check(window_screen.hit_center("app:about", about) && about.x() < claude_left,
-                "the buttons along the top are left of Claude's panel");
+                "the buttons along the top are left of the AI Assistant");
             //  The grip at its edge makes it wider, and the width is kept.
             const int before = window_screen.width() - claude_left;
             window_screen.drag_claude_edge(claude_left - 120, true);
             int after = 0;
             for (QLabel* label : window_screen.findChildren<QLabel*>()){
-                if (label->text() == "Claude's panel"){
+                if (label->text() == "The panel of the AI Assistant"){
                     after = label->width();
                 }
             }
@@ -22983,7 +22983,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.6);
         checker.check(window_screen.page_name() == "programs" && window_screen.has_hit("errcard:close") && window_screen.has_hit("errcard:copy"),
-            "a program that stopped with an error leaves a card with Copy for Claude and Close");
+            "a program that stopped with an error leaves a card with Copy for AI and Close");
         save(window_screen, folder, "setup-64c-programs-error-card");
         //  Report on GitHub: the issue form, filled in, and the test log zip
         //  on the clipboard as a file (no token in the program).

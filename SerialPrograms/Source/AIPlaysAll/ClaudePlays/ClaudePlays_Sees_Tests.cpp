@@ -174,7 +174,8 @@ public:
                             end++;
                         }
                         const std::string word = text->substr(at, end - at);
-                        if (capitals && !word.empty() && !layout.has_button(word)){
+                        //  ("While the AI thinks": the one word in capitals that is not a button.)
+                        if (capitals && !word.empty() && word != "AI" && !layout.has_button(word)){
                             failures += "The notes of " + game->slug + " name " + word + ", not a button of the pad. ";
                         }
                         at = end;
