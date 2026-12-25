@@ -46,6 +46,7 @@
 #include "AIPlaysAll_DirectStream.h"
 #include "AIPlaysAll_Embed.h"
 #include "AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_StreamPanel.h"
 
 namespace PokemonAutomation{
@@ -992,7 +993,7 @@ QWidget* debug_page(
     //  (The logs live as long as the program.)
     Twitch::DebugLog* const log_ptr = &log;
     QObject::connect(copy, &QPushButton::clicked, page, [log_ptr](bool){
-        QApplication::clipboard()->setText(QString::fromStdString(log_ptr->text()));
+        QApplication::clipboard()->setText(scrub_private_text(QString::fromStdString(log_ptr->text())));
     });
     QObject::connect(clear, &QPushButton::clicked, page, [log_ptr](bool){
         log_ptr->clear();

@@ -112,10 +112,8 @@ public:
     //  A new conversation. Stops a turn without telling.
     void clear();
 
-    //  Another model from the next request on. The thinking of the answers
-    //  so far is taken out of the conversation: another model cannot take
-    //  it back.
-    void set_model(const QString& model);
+    //  Another model from the next request on.
+    void set_model(const QString& model){ m_settings.model = model; }
 
     bool empty() const{ return m_messages.isEmpty(); }
     const Usage& usage() const{ return m_usage; }
@@ -134,6 +132,7 @@ private:
 
     void begin_turn();
     void request();
+    void leave_out_thinking();
     void on_reply(const ClaudeReply& reply);
     void run_next_tool();
     void finish_tool(const PendingCall& call, ToolResult result);
@@ -155,6 +154,11 @@ private:
     //  The part of the conversation that the API keeps for a while, so that a
     //  request sends only what is new.
     std::shared_ptr<MessageThread> m_thread = std::make_shared<MessageThread>();
+    //  Who answered in the conversation so far (ClaudeClient::answers()). When
+    //  the next request goes to another model, also one of another server, the
+    //  thinking of the answers so far is taken out of the conversation: only
+    //  who thought it can take it back.
+    QString m_answers;
 
     bool m_busy = false;
     int m_rounds = 0;

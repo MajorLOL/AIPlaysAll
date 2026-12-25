@@ -6,25 +6,31 @@
  *  One zip for a tester to send after a program stopped: the debug report
  *  ("Copy for Claude"), the error pictures of that run (ErrorDumps/,
  *  Screenshots/AutoStory/failures/, ErrorReportsLocal/, a crash report in
- *  Debug/Crash-<time>/), the end of the
- *  program's log file and the last save or checkpoint the log names. Before
- *  this a tester had to look for the pictures in three folders and copy the
- *  report on its own.
+ *  Debug/Crash-<time>/), the video of the last seconds before the error, the
+ *  end of the program's log file and the last save or checkpoint the log
+ *  names. Before this a tester had to look for the pictures in three folders
+ *  and copy the report on its own.
  *
  *  Made by the programs page when a program stops with an error (its button
  *  "Save .zip" is gone since 7 December 2026); by the screen of a program
  *  that runs in the classic panel when that stops with an error. The zip
  *  goes to the folder Debug and Explorer shows it there.
  *
+ *  The videos come last: pictures, reports and the log go in first, and a
+ *  video only when the zip stays small enough to send (the limits are in
+ *  AIPlaysAll_TestLog.cpp). report.md says what went in and what did not.
+ *
  */
 
 #ifndef PokemonAutomation_AIPlaysAll_TestLog_H
 #define PokemonAutomation_AIPlaysAll_TestLog_H
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
 namespace PokemonAutomation{
+    class Logger;
 namespace AIPlaysAll{
 
 
@@ -60,6 +66,7 @@ struct TestLogRequest{
 struct TestLogResult{
     QString path;           //  of the zip; empty: it could not be made
     int pictures = 0;       //  how many error pictures are in it
+    int videos = 0;         //  how many error videos are in it
     QString last_save;      //  the line of the last save or checkpoint; empty: none
     QString problem;        //  why it could not be made
 };
@@ -72,9 +79,19 @@ TestLogResult make_test_log(const TestLogRequest& request);
 //  "saved". Empty: none.
 QString last_save_line(const QStringList& lines);
 
+//  Is this a video (.mp4) that was written to its end? Its index ("moov") is
+//  written last, when the video is closed; without it no player opens it. So
+//  a video that is still being written, or whose program was ended halfway,
+//  has none.
+bool is_finished_mp4(const QByteArray& data);
+
 //  For the tests: the names of the files in a zip, and the text of one of
 //  them. False when the zip cannot be read.
 bool read_zip(const QString& path, QStringList& names, const QString& text_name, QString& text);
+
+//  The test of the videos in the zip (--ui-screenshots): in a folder of its
+//  own under `out`.
+int check_test_log(const QString& out, Logger& logger);
 
 
 

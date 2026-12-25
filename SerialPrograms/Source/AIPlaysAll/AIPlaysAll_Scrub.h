@@ -10,9 +10,11 @@
  *    - a Discord webhook address, a Discord bot token;
  *    - the topic of a phone (ntfy), and what comes after "/webhook/" in another
  *      address that gets the messages: who knows it can use it;
- *    - the key of the Claude API, a GitHub token;
+ *    - the key of an AI service (Claude, OpenAI, OpenRouter, Google...), a
+ *      GitHub token;
  *    - the value after "token", "password", "secret", "api key" or
- *      "authorization" (and a "Bearer" token).
+ *      "authorization" (and a "Bearer" token);
+ *    - every key that the program itself keeps for the user, whatever its form.
  *
  *  It goes by the form of the text, not by where it came from: a line of a
  *  log that happens to hold one is cleaned like any other.
@@ -30,6 +32,14 @@ namespace AIPlaysAll{
 
 //  The text with what is private taken out, line by line; the rest as it was.
 QString scrub_private_text(const QString& text);
+
+//  A key that the program keeps for the user (Assistant_Settings.h,
+//  SecretStore): taken out of every text from now on, also after the user
+//  forgot it (it may be in the log). One of less than 8 characters is not: it
+//  could be a word. From any thread.
+void scrub_secret(const QString& secret);
+//  For the tests: as in a program that has just started.
+void forget_scrubbed_secrets();
 
 
 

@@ -37,6 +37,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "Assistant/Assistant_Place.h"
 
 namespace PokemonAutomation{
 class UnitTestDatabase;
@@ -142,7 +143,8 @@ Rejection rule_rejection(const std::string& idea);
 extern const char* const HELP_TEXT;
 //  The second line of !help, when chaos coins are on.
 extern const char* const HELP_COINS_TEXT;
-extern const char* const PRIVACY_TEXT;
+//  What !privacy says in the chat: also where the ideas of the chat go.
+std::string privacy_text(Assistant::AiPlace place);
 //  What !rules says in the chat: what the filter refuses.
 extern const char* const RULES_TEXT;
 //  For the chat, in a few words.

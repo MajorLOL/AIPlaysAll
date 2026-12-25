@@ -916,6 +916,8 @@ void EliteFourFarmer::program(SingleSwitchProgramEnvironment& env, ProController
     EliteFourFarmer_Descriptor::Stats& stats = env.current_stats<EliteFourFarmer_Descriptor::Stats>();
     DeferredStopButtonOption::ResetOnExit reset_on_exit(STOP_AFTER_CURRENT);
 
+    home_black_border_check(env.console, context);
+
     const AttackerPlan& plan = get_plan(ATTACKER);
     const Starter starter = STARTER;
 
