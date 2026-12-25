@@ -891,6 +891,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 
+## A tile for Dragon Quest Monsters 4 (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/dragon-quest-monsters.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`, `AIPlaysAll_ResetPictures.h`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
