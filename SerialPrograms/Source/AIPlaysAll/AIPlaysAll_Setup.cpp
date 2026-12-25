@@ -17247,7 +17247,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "AI Assistant",
-            "Ask the AI about a program or the log, or let AI Plays play a game. It needs an API key of your own, or a model on your own computer."},
+            "Ask the AI about a program or the log, or let AI Plays play a game. It works with Claude, with nearly every other AI through OpenRouter, or with a model on your own computer."},
         {"app:stream|app:twitch|app:discord", "Stream",
             "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",

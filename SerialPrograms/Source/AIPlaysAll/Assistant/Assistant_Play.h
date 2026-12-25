@@ -163,7 +163,12 @@ public:
 
     //  Why Claude cannot play right now (no key yet), for the user. Empty
     //  if it can. Throws as "scope" does once the program is stopped.
-    static std::string why_unavailable(CancellableScope& scope);
+    //  "pictures": it is going to get pictures of the game.
+    static std::string why_unavailable(CancellableScope& scope, bool pictures = true);
+
+    //  Who answers when that model of Claude is asked for: that model, or the
+    //  other AI that the user chose. For the log. Throws like the one above.
+    static std::string who_answers(CancellableScope& scope, const std::string& model);
 
     explicit PlaySession(Setup setup);
     ~PlaySession();

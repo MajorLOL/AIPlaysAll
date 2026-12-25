@@ -969,7 +969,7 @@ public:
             }else{
                 PlaySession claude(make_setup(game, model));
                 env.log(
-                    std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+                    "AI Plays: " + PlaySession::who_answers(scope, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
                     " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                     ". Goal: " + one_line(goal, 300),
                     COLOR_BLUE

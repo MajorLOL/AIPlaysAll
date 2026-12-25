@@ -261,6 +261,7 @@ bool PlaySession::Shared::open(){
     }
 
     agent = std::make_unique<Agent>(current->claude(), tools);
+    agent->settings().use = AiUse::PLAY;
     Agent::Events events;
     events.text = [weak](const QString& text){
         if (const std::shared_ptr<Shared> self = weak.lock()){
@@ -417,37 +418,66 @@ void PlaySession::Shared::on_finished(const TurnEnd& end){
 
 
 
-std::string PlaySession::why_unavailable(CancellableScope& scope){
+namespace{
+
+//  What "question" says in the thread of the interface. False: there is no
+//  interface.
+bool ask_interface(CancellableScope& scope, std::function<std::string()> question, std::string& text){
     struct Answer{
         Mutex lock;
         bool there = false;
         std::string text;
     };
     const std::shared_ptr<Answer> answer = std::make_shared<Answer>();
-    const bool posted = post([answer]{
-        std::string text;
-        const Service* service = Service::instance();
-        if (service == nullptr){
-            text = "The AI is not available in this window.";
-        }else if (!service->has_api_key()){
-            text = "No AI is connected yet. Click \"AI Assistant\" along the top of the window and connect one there first.";
-        }
+    const bool posted = post([answer, question = std::move(question)]{
+        std::string said = question();
         LockGuard<Mutex> lg(answer->lock);
-        answer->text = std::move(text);
+        answer->text = std::move(said);
         answer->there = true;
     });
     if (!posted){
-        return "The AI is not available: the program has no interface.";
+        return false;
     }
     while (true){
         {
             LockGuard<Mutex> lg(answer->lock);
             if (answer->there){
-                return answer->text;
+                text = answer->text;
+                return true;
             }
         }
         scope.wait_for(LOOK_EVERY);
     }
+}
+
+}
+
+std::string PlaySession::why_unavailable(CancellableScope& scope, bool pictures){
+    std::string text;
+    const bool asked = ask_interface(scope, [pictures]() -> std::string{
+        const Service* service = Service::instance();
+        if (service == nullptr){
+            return "The AI is not available in this window.";
+        }
+        const OtherModel other = service->other_model(AiUse::PLAY);
+        if (!service->has_ai(AiUse::PLAY)){
+            return other.active()
+                ? not_ready_text(other).toStdString()
+                : "No AI is connected yet. Click \"AI Assistant\" along the top of the window and connect one there first.";
+        }
+        return pictures && !other.pictures ? no_pictures_text(other).toStdString() : std::string();
+    }, text);
+    return asked ? text : "The AI is not available: the program has no interface.";
+}
+
+std::string PlaySession::who_answers(CancellableScope& scope, const std::string& model){
+    std::string text;
+    ask_interface(scope, []() -> std::string{
+        const Service* service = Service::instance();
+        const OtherModel other = service == nullptr ? OtherModel() : service->other_model(AiUse::PLAY);
+        return other.active() ? other.shown_name().toStdString() : std::string();
+    }, text);
+    return text.empty() ? model : text;
 }
 
 PlaySession::PlaySession(Setup setup)

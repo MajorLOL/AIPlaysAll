@@ -145,27 +145,7 @@ void Agent::clear(){
 }
 
 void Agent::leave_out_thinking(){
-    //  (All of it: the API takes a conversation without any, not one with some
-    //  left out.)
-    QJsonArray messages;
-    for (const QJsonValue& value : m_messages){
-        QJsonObject entry = value.toObject();
-        if (entry.value("role").toString() == "assistant"){
-            QJsonArray content;
-            for (const QJsonValue& block : entry.value("content").toArray()){
-                const QString type = block.toObject().value("type").toString();
-                if (type != "thinking" && type != "redacted_thinking"){
-                    content.append(block);
-                }
-            }
-            if (content.isEmpty()){
-                content.append(text_block("(No text.)"));
-            }
-            entry["content"] = content;
-        }
-        messages.append(entry);
-    }
-    m_messages = messages;
+    m_messages = without_thinking(m_messages);
     m_thread->forget();
 }
 
@@ -184,7 +164,7 @@ void Agent::request(){
     }
 
     //  (Also halfway a turn: the user can choose another AI while tools run.)
-    const QString answers = m_client.answers(m_settings.model);
+    const QString answers = m_client.answers(m_settings.model, m_settings.use);
     if (!m_answers.isEmpty() && answers != m_answers){
         leave_out_thinking();
     }
@@ -199,6 +179,7 @@ void Agent::request(){
     request.messages = m_messages;
     request.effort = m_settings.effort;
     request.thread = m_thread;
+    request.use = m_settings.use;
 
     if (m_events.answer_begin){
         m_events.answer_begin();

@@ -307,7 +307,8 @@ Ending play(
             warned_no_price = true;
             host.log(
                 "AI Plays: the price of the model is not known, so the cost limit cannot stop the session. The "
-                "limit on actions still does. (The price goes under \"Where the AI runs\", in the settings of the chat.)",
+                "limit on actions still does. (Under \"AI services\", in the settings of the AI Assistant: fill in its price, "
+                "or choose a model from the list of OpenRouter.)",
                 COLOR_ORANGE
             );
         }
