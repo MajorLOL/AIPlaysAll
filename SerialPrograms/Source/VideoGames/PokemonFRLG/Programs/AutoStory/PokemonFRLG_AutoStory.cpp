@@ -67,6 +67,7 @@
 #include "PokemonFRLG_AutoStoryNewGame.h"
 #include "PokemonFRLG_AutoStoryPlace.h"
 #include "PokemonFRLG_AutoStoryWords.h"
+#include "PokemonFRLG_AutoStoryShort.h"
 #include "PokemonFRLG_AutoStoryTimes.h"
 #include "PokemonFRLG_AutoStory.h"
 
@@ -459,6 +460,20 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , SHORT_STORY(
+        "<b>Short story (experimental):</b><br>Train far less. Only the starter is trained, and Lapras once, for "
+        "the Elite Four. Voltorb and Vaporeon come along as always, but they are not trained and do not fight. "
+        "For the Elite Four the starter goes to level 78 instead of 74 and Lapras to 54 instead of 58. A room of "
+        "the Elite Four gets up to three tries from the save in front of it before the team trains more. Later, "
+        "when the Elite Four are played again for money, more healing items are bought, and they are also used in "
+        "the battles.<br>"
+        "Only for Charmander for now: with another starter this changes nothing. It should save 13 to 20 hours. That "
+        "is calculated, not measured, and not tested on a console yet. No step of the story moves, so you can turn "
+        "it on with a save you already have. Leave it on once the Elite Four are beaten with it: without it the "
+        "untrained ones would fight in the next visits.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , KEEP_SWEET_SCENT(
         "<b>Keep Sweet Scent:</b><br>When a Pokemon can learn SWEET SCENT (Bulbasaur at level 25, Ivysaur and "
         "Venusaur at 29), it learns it in place of its weakest move, and it is never forgotten after that, as an "
@@ -638,6 +653,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(CATCH_SHINIES);
     PA_ADD_OPTION(EXTRA_LEVELS);
     PA_ADD_OPTION(X_ITEMS);
+    PA_ADD_OPTION(SHORT_STORY);
     PA_ADD_OPTION(KEEP_SWEET_SCENT);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
@@ -744,6 +760,61 @@ std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
         };
     }
     return {};
+}
+
+//  The team of the option "Short story" (PokemonFRLG_AutoStoryShort.h): the
+//  same Pokemon in the same places, but VOLTORB's and EEVEE's lines are only
+//  carried along, and the starter counts triple: it is 24 levels above LAPRAS,
+//  which comes in where the starter is weak (AERODACTYL, RHYDON).
+std::vector<StoryTeamMember> short_team_of(std::vector<StoryTeamMember> team){
+    if (!team.empty()){
+        team[0].strength = 3.0;
+    }
+    for (StoryTeamMember& member : team){
+        if (member.line.count("voltorb") != 0 || member.line.count("eevee") != 0){
+            member.fights = false;
+        }
+    }
+    return team;
+}
+
+//  "Short story", before a team battle (the player is free): are VOLTORB's and
+//  EEVEE's lines trained after all, in a save from before the option was turned
+//  on? Then the team is the one of the whole story. Looked at once in a run.
+void check_short_team(SingleSwitchProgramEnvironment& env, StoryRuntime& rt){
+    if (!rt.short_team || rt.short_team_checked){
+        return;
+    }
+    bool all_read = true;
+    bool trained = true;
+    for (size_t i = 1; i < rt.team.size() && i < rt.whole_team.size(); i++){
+        if (rt.team[i].fights || !rt.whole_team[i].fights){
+            continue;
+        }
+        std::string species;
+        const int level = story_read_slot(rt, (int)i + 1, &species);
+        if (level < 0 || rt.team[i].line.count(species) == 0){
+            all_read = false;
+            trained = false;
+            continue;
+        }
+        trained &= level >= STORY_SHORT_TRAINED;
+    }
+    rt.short_team_checked = all_read;
+    if (trained){
+        rt.short_team = false;
+        rt.team = rt.whole_team;
+        if (rt.collection != nullptr){
+            rt.collection->at_least("electrode", 1);
+        }
+    }
+    env.log(
+        trained
+            ? "\"Short story\": the whole team is trained already (a save from before the option was turned on). It "
+              "fights as always."
+            : "\"Short story\": the starter and LAPRAS fight, the others are only carried along.",
+        COLOR_BLUE
+    );
 }
 
 //  The species the next catch step of the segment (from step "from" on)
@@ -1297,9 +1368,15 @@ void AutoStory::run_segment(
                 COLOR_BLUE
             );
             story_fix_party_order(rt, false);
+            check_short_team(env, rt);
             rt.battle.team = rt.team;
         }else if (team_play == 0 && !rt.battle.team.empty()){
             rt.battle.team.clear();
+        }
+        //  After the first League nobody is trained any more: who fights, for
+        //  the legendary Pokemon too.
+        if (segment.chapter > 10){
+            check_short_team(env, rt);
         }
     }
 
@@ -1687,7 +1764,8 @@ void AutoStory::run_segment(
             //  (In the battle a turn spent on one is another hit taken, and
             //  whoever faints is back with a REVIVE for less: with them
             //  used in battle the first round was won 64 times in 100, not
-            //  96, league-again-sim.)
+            //  96, league-again-sim.) The two fighters of the "Short story"
+            //  need them in the battles, and start with more of them.
             struct NoItems{
                 StoryRuntime& rt;
                 bool before;
@@ -1697,7 +1775,7 @@ void AutoStory::run_segment(
                     }
                 }
                 ~NoItems(){ rt.battle.heal_in_battle = before; }
-            } no_items(rt, trainer && league_again_segment(segment.id));
+            } no_items(rt, trainer && league_again_segment(segment.id) && !rt.short_team);
             StoryBattleResult result = story_battle(rt, trainer ? StoryBattleKind::TRAINER : StoryBattleKind::WILD_RUN, label);
             if (result == StoryBattleResult::WON && trainer && rt.battle.scene_after){
                 //  The Champion is beaten: a highlight on Twitch, the last
@@ -2593,6 +2671,9 @@ void AutoStory::run_segment(
             break;
         case StepType::SKIP_IF_DEX:{
             std::set<std::string> owned = story_species_list(step.text);
+            if (rt.short_team){
+                owned.erase("electrode");       //  VOLTORB is not trained to 30.
+            }
             owned.insert(rt.caught.begin(), rt.caught.end());
             int count = (int)owned.size();
             int need = step.p1;
@@ -2669,7 +2750,7 @@ void AutoStory::run_segment(
         case StepType::PUSH:
             story_push_boulder(rt, step.dir);
             break;
-        case StepType::BUY:
+        case StepType::BUY:{
             //  p2: what it is for the program's count of the bag; p3 1: only
             //  what is missing up to p1.
             if (step.p4 > 0 && rt.trip_wins < step.p4){
@@ -2685,11 +2766,19 @@ void AutoStory::run_segment(
                 );
                 break;
             }
-            story_buy(rt, step.p0, step.p1, label, step.p2 > 0 ? step.p2 : 0, step.p3 == 1);
+            int quantity = step.p1;
+            if (step.p3 == 1 && league_again_segment(segment.id)){
+                //  The healing items of the League again: how many depends
+                //  on the team.
+                check_short_team(env, rt);
+                quantity = story_league_kit(quantity, step.p2, rt.short_team);
+            }
+            story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, step.p3 == 1);
             if (step.p4 > 0){
                 rt.short_of_balls = false;
             }
             break;
+        }
         case StepType::ESCAPE_ROPE:
             //  The next p0 steps walk out instead (when the bag has none).
             if (story_escape_rope(rt)){
@@ -2782,9 +2871,14 @@ void AutoStory::run_segment(
         case StepType::TEAM:
             if (step.p0 == 1){
                 story_fix_party_order(rt, false);
+                check_short_team(env, rt);
             }
             rt.battle.team = step.p0 == 1 ? rt.team : std::vector<StoryTeamMember>();
-            env.log(step.p0 == 1 ? "The whole team fights from now on." : "The lead fights alone from now on.", COLOR_BLUE);
+            env.log(
+                step.p0 != 1 ? "The lead fights alone from now on." :
+                rt.short_team ? "The starter and LAPRAS fight from now on." : "The whole team fights from now on.",
+                COLOR_BLUE
+            );
             break;
         }
 
@@ -3249,6 +3343,16 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             COLOR_BLUE
         );
     }
+    rt.short_story = SHORT_STORY && story_short_has(script);
+    rt.short_team = rt.short_story;
+    if (SHORT_STORY){
+        env.log(
+            rt.short_story
+                ? "\"Short story\" is on (experimental): only the starter is trained, and LAPRAS once, for the League."
+                : "\"Short story\" is on, but there is none for this starter yet: the story is played as always.",
+            rt.short_story ? COLOR_BLUE : COLOR_ORANGE
+        );
+    }
     rt.battle.wild_run = WILD_BATTLES == WildBattles::FLEE;
     switch (starter){
     case Starter::BULBASAUR:
@@ -3264,7 +3368,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.battle.lead_type2 = AutoStoryDex::Type::FIRE;
         break;
     }
-    rt.team = team_for(starter);
+    rt.whole_team = team_for(starter);
+    rt.team = rt.short_team ? short_team_of(rt.whole_team) : rt.whole_team;
     rt.lead_type1 = rt.battle.lead_type1;
     rt.lead_type2 = rt.battle.lead_type2;
     rt.encounter_check = Milliseconds((int64_t)(uint16_t)GRASS_STEP_CHECK_MS);
@@ -3652,6 +3757,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         slug += (char)std::tolower((unsigned char)*p);
                     }
                     species.insert(slug);
+                }
+                if (rt.short_team && step.type == StepType::SKIP_IF_DEX){
+                    species.erase("electrode");     //  VOLTORB is not trained to 30.
                 }
                 for (const std::string& slug : species){
                     COLLECTION.at_least(slug, 1);
@@ -4671,7 +4779,14 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             rt.loss_in_save = false;
             const std::string id = segment.id;
             const bool league = id.rfind("C10_03", 0) == 0 || id.rfind("C10_04", 0) == 0;
-            if (rt.whited_out && league && league_training != (size_t)-1 && league_losses < 6){
+            //  "Short story": a room of the League once more from the save in
+            //  front of it, before anybody trains.
+            const bool room_again = rt.short_story && rt.whited_out && league && !loss_in_save &&
+                story_short_room_again(
+                    (resume_segment == failed_segment && resume_step == failed_step ? legendary_misses : 0) + 1,
+                    rt.memory.team_fighters, rt.memory.team_down_at_start
+                );
+            if (rt.whited_out && league && !room_again && league_training != (size_t)-1 && league_losses < 6){
                 //  The save before this room has the PP the rooms before it
                 //  used up (only HP comes back between them): a retry from
                 //  there starts the same way, and loses the same way. The
@@ -5016,6 +5131,13 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     }
                 }
                 env.log("Try " + std::to_string(legendary_misses + 1) + " at " + segment_name(segment) + ".", COLOR_BLUE);
+            }else if (room_again){
+                legendary_misses++;
+                env.log(
+                    "Lost in " + segment_name(segment) + ". \"Short story\": try " + std::to_string(legendary_misses + 1) +
+                    " of " + std::to_string(STORY_SHORT_ROOM_TRIES) + " from the save in front of it, before more training.",
+                    COLOR_BLUE
+                );
             }else if (rt.legendary_missed){
                 //  Without the Master Ball a legendary Pokemon takes a few
                 //  tries (the save is right in front of it).

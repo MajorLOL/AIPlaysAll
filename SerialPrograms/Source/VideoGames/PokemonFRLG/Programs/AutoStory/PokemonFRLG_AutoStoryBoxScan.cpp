@@ -1701,9 +1701,13 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
             }
             return ditto ? ditto_pick.level : parent_pick.level;
         };
-        //  (The team's own parent of EEVEE is of a high level: a level or two.)
-        rt.dc_fee = daycare_fee("ditto", level_of(true), steps) +
-            (team_slot > 0 ? 300 : daycare_fee(family.front(), level_of(false), steps));
+        //  (The team's own parent of EEVEE is of a high level: a level or two.
+        //  With the "Short story" it still has the level it joined with, 25.)
+        rt.dc_fee = daycare_fee("ditto", level_of(true), steps) + (
+            team_slot > 0
+                ? (rt.short_team ? daycare_fee(family.front(), 25, steps) : 300)
+                : daycare_fee(family.front(), level_of(false), steps)
+        );
         const long long money = rt.daycare_poor ? 0 : rt.money_seen;
         switch (daycare_money(money, rt.dc_fee, rt.daycare_trip_open)){
         case DaycareMoney::ENOUGH:

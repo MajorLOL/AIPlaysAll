@@ -236,6 +236,16 @@ struct StoryRuntime{
     //  (p4 >> 16). "starter": BULBASAUR, SQUIRTLE or CHARMANDER.
     bool x_items = false;
     std::string starter;
+    //  The option "Short story" (experimental, PokemonFRLG_AutoStoryShort.h):
+    //  what the GRIND steps ask for, and the tries in the first League.
+    bool short_story = false;
+    //  The team that goes with it: the lead and LAPRAS fight, the others are
+    //  only carried along. False again once the others turn out to be
+    //  trained (a save from before the option was turned on): then "team"
+    //  is "whole_team".
+    bool short_team = false;
+    bool short_team_checked = false;
+    std::vector<StoryTeamMember> whole_team;
     //  Its counts at the last save (a reset goes back to them).
     std::map<std::string, StoryCollectionCount> collection_at_save;
     //  Said once in a run: the table is far behind the game's own count.
