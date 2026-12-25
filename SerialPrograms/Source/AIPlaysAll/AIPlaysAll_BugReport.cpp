@@ -196,7 +196,7 @@ QString bug_report_url(const BugReportInput& input){
     QStringList debug;
     debug << (input.zip_name.isEmpty()
         ? QString("The test log zip is in the folder Debug of AIPlaysAll: drag it in here.")
-        : "The test log `" + input.zip_name + "` (debug report, error pictures, end of the log) is on the clipboard: "
+        : "The test log `" + input.zip_name + "` (debug report, error pictures and video, end of the log) is on the clipboard: "
           "press Ctrl+V here, or drag it in from the folder that opened.");
     debug << "";
     for (const QString& key : {QString("Build: "), QString("System: "), QString("Language: "), QString("Installation: ")}){

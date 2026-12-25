@@ -4,8 +4,10 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  Wakes a sleeping Switch 2 the way its own controller does: it listens once
- *  to what your controller sends when HOME is pressed, keeps that, and sends
- *  the same again from the same Bluetooth address when the program asks.
+ *  to what your controller sends when a button is pressed, keeps that, and
+ *  sends what HOME sends from the same Bluetooth address when the program
+ *  asks. It never sends by itself: that would wake the console each time it
+ *  goes to sleep.
  *
  *  One line of text a command, over the USB cable (115200 baud on a board
  *  with a serial chip):
@@ -13,8 +15,8 @@
  *      hello       ->  switch-wake 1 esp32s3 learned AA:BB:CC:DD:EE:FF
  *                      switch-wake 1 esp32s3 empty
  *      learn       ->  listening
- *                      seen AA:BB:CC:DD:EE:FF      (a controller that does
- *                                                   not ask to wake)
+ *                      seen AA:BB:CC:DD:EE:FF      (a controller that names
+ *                                                   no console)
  *                      learned AA:BB:CC:DD:EE:FF   (then the board restarts)
  *                      nothing                     (after 60 seconds)
  *      wake        ->  sending
@@ -49,6 +51,8 @@
 #endif
 
 #define LEARN_SECONDS   60
+/*  About as long as a controller sends after a press of HOME. The console can
+    miss that, so the program asks three times.  */
 #define SEND_MS         2000
 /*  The same advertisement this often, from close by.  */
 #define LEARN_TIMES     3
@@ -120,7 +124,7 @@ static void open_cable(void){
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
 #endif
 }
-static void restart(void){
+_Noreturn static void restart(void){
     vTaskDelay(pdMS_TO_TICKS(200));
     esp_restart();
 }
@@ -313,7 +317,8 @@ static void do_learn(void){
         if (xQueueReceive(s_heard, &heard, pdMS_TO_TICKS(100)) != pdTRUE || heard.rssi < LEARN_RSSI){
             continue;
         }
-        if (read_wake_advert(heard.advert.data, heard.advert.length) != WAKE_ADVERT_WAKE){
+        /*  Every button will do, not only HOME: the rest is the same.  */
+        if (!make_wake_advert(heard.advert.data, heard.advert.length)){
             if (memcmp(seen, heard.advert.address, 6) != 0){
                 memcpy(seen, heard.advert.address, 6);
                 write_address("seen ", seen);
@@ -366,8 +371,9 @@ static void do_wake(void){
     status = status != 0 ? status : command(HCI_LE_ADV_DATA, data, sizeof(data));
     status = status != 0 ? status : command(HCI_LE_ADV_ENABLE, &on, 1);
     if (status != 0){
+        /*  It can be on all the same, when only the answer got lost.  */
         write_error("sending", status);
-        return;
+        restart();
     }
     write_text("sending\n");
     vTaskDelay(pdMS_TO_TICKS(SEND_MS));
@@ -375,8 +381,9 @@ static void do_wake(void){
         controller.  */
     status = reset_bluetooth();
     if (status != 0){
+        /*  Never leave it on.  */
         write_error("stopping", status);
-        return;
+        restart();
     }
     write_text("sent\n");
 }

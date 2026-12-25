@@ -40,7 +40,8 @@ silence. A reader that is not in the list yet is one `if` in `run_tester_picture
    capture frame (16:9, the game where the console puts it). Good sources, in this order:
    - the picture in the program's `ErrorDumps` folder that the log names ("Saving failed inference
      image to: ...ErrorDumps/<date>-<what>.png");
-   - the `Video.mp4` in the zip of the error or debug report (the last seconds, 20 frames a second);
+   - the `Video.mp4` under `ErrorReports/` in the test log zip, or in the folder `ErrorReportsLocal` (the
+     last 30 seconds, 2 pictures a second unless *Stream History* in the settings is set higher);
    - the tester's own capture of the console (OBS, a capture card's app) at full size.
    A screenshot of the program's window shows the game at about 400 pixels wide: too small and the
    wrong shape. Ask the tester for one of the above instead.

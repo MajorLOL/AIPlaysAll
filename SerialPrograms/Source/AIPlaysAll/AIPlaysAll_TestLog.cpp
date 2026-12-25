@@ -5,8 +5,11 @@
  *
  */
 
+#include <stdint.h>
 #include <string.h>
 #include <algorithm>
+#include <string>
+#include <utility>
 #include <vector>
 #include <QByteArray>
 #include <QCoreApplication>
@@ -18,6 +21,8 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include "miniz-3.1.2/miniz.h"
+#include "Common/Cpp/Color.h"
+#include "Common/Cpp/Logging/AbstractLogger.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_RunHealth.h"
@@ -39,6 +44,16 @@ namespace{
 constexpr int MAX_FILES = 60;
 constexpr qint64 MAX_FILE_BYTES = 12LL * 1024 * 1024;
 constexpr qint64 MAX_TOTAL_BYTES = 22LL * 1024 * 1024;
+//  The videos of the error reports get the room that is left. One is up to
+//  about 7 MB as Stream History is set at first (30 seconds of 720p, 2
+//  pictures a second, and Windows is asked for one bit a pixel); more
+//  pictures a second or larger ones take that much more. The newest shows the
+//  error the program stopped on: it may fill the zip up to MAX_TOTAL_BYTES.
+//  An older one is only taken while the zip stays under what most chats take.
+constexpr qint64 MAX_CHAT_BYTES = 10LL * 1024 * 1024;
+//  Kept free next to the videos for what is written after them: the head of
+//  report.md (the report itself is counted) and the zip's own list of files.
+constexpr qint64 HEAD_BYTES = 256LL * 1024;
 //  The end of the log file: what led up to the stop, also when the log of
 //  the screen has lost its first lines (it keeps 3000).
 constexpr qint64 LOG_TAIL_BYTES = 2LL * 1024 * 1024;
@@ -71,10 +86,10 @@ QString zip_safe(const QString& name){
 }
 
 //  The files of "folder" (and below it when "deep") with one of the
-//  endings, changed at "since" or later.
+//  endings, changed at "since" or later, of at most "max_bytes".
 void collect(
     const QString& folder, const QString& prefix, const QStringList& suffixes, bool deep,
-    qint64 since, std::vector<Found>& out
+    qint64 since, std::vector<Found>& out, qint64 max_bytes = MAX_FILE_BYTES
 ){
     if (!QFileInfo(folder).isDir()){
         return;
@@ -88,7 +103,7 @@ void collect(
             continue;
         }
         const qint64 msec = info.lastModified().toMSecsSinceEpoch();
-        if (msec < since || info.size() > MAX_FILE_BYTES){
+        if (msec < since || info.size() > max_bytes){
             continue;
         }
         Found found;
@@ -103,6 +118,10 @@ void collect(
 
 QString with_slash(const QString& folder){
     return folder.endsWith('/') || folder.endsWith('\\') ? folder : folder + "/";
+}
+
+QString megabytes(qint64 bytes){
+    return QString::number((double)bytes / (1024 * 1024), 'f', 1) + " MB";
 }
 
 QString own_log_file(){
@@ -149,8 +168,12 @@ public:
     bool ok() const{
         return m_ok;
     }
-    //  Pictures are stored as they are (they are compressed already); text
-    //  is compressed.
+    //  How large it is so far.
+    qint64 size(){
+        return m_ok ? (qint64)mz_zip_get_archive_size(&m_zip) : 0;
+    }
+    //  Pictures and videos are stored as they are (they are compressed
+    //  already); text is compressed.
     bool add(const QString& name, const QByteArray& data, bool compress){
         if (!m_ok){
             return false;
@@ -203,6 +226,42 @@ QString last_save_line(const QStringList& lines){
 }
 
 
+bool is_finished_mp4(const QByteArray& data){
+    //  An .mp4 is a row of boxes: the size (4 bytes, the highest first), the
+    //  name (4 letters), what is in it.
+    const auto number = [&](qsizetype at, int bytes){
+        uint64_t value = 0;
+        for (int c = 0; c < bytes; c++){
+            value = (value << 8) | (unsigned char)data[at + c];
+        }
+        return value;
+    };
+    qsizetype at = 0;
+    while (data.size() - at >= 8){
+        uint64_t size = number(at, 4);
+        uint64_t head = 8;
+        if (size == 1){
+            //  Over 4 GB, or written as if: the size is in the next 8 bytes.
+            if (data.size() - at < 16){
+                return false;
+            }
+            size = number(at + 8, 8);
+            head = 16;
+        }
+        //  Not all there; or 0: the size of the pictures is filled in when
+        //  the video is closed.
+        if (size < head || size > (uint64_t)(data.size() - at)){
+            return false;
+        }
+        if (memcmp(data.constData() + at + 4, "moov", 4) == 0){
+            return true;
+        }
+        at += (qsizetype)size;
+    }
+    return false;
+}
+
+
 TestLogResult make_test_log(const TestLogRequest& request){
     TestLogResult result;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -245,10 +304,16 @@ TestLogResult make_test_log(const TestLogRequest& request){
     for (const QString& folder : request.extra_folders){
         collect(folder, QFileInfo(folder).fileName() + "/", crash + reports, true, 0, found);
     }
+    //  The video of the last seconds before an error, next to its report. Of
+    //  any size: one that has no room is named in report.md.
+    std::vector<Found> videos;
+    collect(base + "ErrorReportsLocal", "ErrorReports/", {"mp4"}, true, from, videos, INT64_MAX);
     //  The newest first, as many as fit.
-    std::sort(found.begin(), found.end(), [](const Found& a, const Found& b){
+    const auto newest_first = [](const Found& a, const Found& b){
         return a.msec > b.msec;
-    });
+    };
+    std::sort(found.begin(), found.end(), newest_first);
+    std::sort(videos.begin(), videos.end(), newest_first);
     std::vector<Found> kept;
     qint64 total = 0;
     int left_out = 0;
@@ -319,6 +384,32 @@ TestLogResult make_test_log(const TestLogRequest& request){
         return result;
     }
 
+    //  The videos, in the room that is left now that the rest is in.
+    QStringList video_contents;
+    QStringList videos_too_large;
+    QStringList videos_unfinished;
+    for (const Found& video : videos){
+        const QString line = video.zip_name + " (" + megabytes(video.size) + ")";
+        const qint64 limit = result.videos == 0 ? MAX_TOTAL_BYTES : MAX_CHAT_BYTES;
+        const qint64 room = limit - zip.size() - HEAD_BYTES - request.report.size();
+        if (video.size > room){
+            videos_too_large << line;
+            continue;
+        }
+        QFile input(video.path);
+        const QByteArray data = input.open(QIODevice::ReadOnly) ? input.readAll() : QByteArray();
+        if (!is_finished_mp4(data)){
+            videos_unfinished << line;
+            continue;
+        }
+        if (!zip.add(video.zip_name, data, false)){
+            result.problem = "The zip could not be made.";
+            return result;
+        }
+        result.videos++;
+        video_contents << "- " + line + ": the last seconds before the error";
+    }
+
     QStringList head;
     head << "# AIPlaysAll test log";
     head << "";
@@ -337,12 +428,29 @@ TestLogResult make_test_log(const TestLogRequest& request){
     if (!health_csv.isEmpty()){
         head << "- run-health.csv: memory, processor, threads, handles, disk and frames a second, one row a minute";
     }
-    head << QString::number(result.pictures) + " error pictures and " + QString::number(others) + " other files (error reports, a crash report):";
+    head << QString::number(result.pictures) + " error pictures, " + QString::number(result.videos) + " error videos and " +
+        QString::number(others) + " other files (error reports, a crash report):";
+    head << video_contents;
     head << contents;
     if (left_out > 0){
         head << "- (" + QString::number(left_out) + " older files left out: the zip has room for " +
             QString::number(MAX_FILES) + " files and " + QString::number(MAX_TOTAL_BYTES / (1024 * 1024)) + " MB)";
     }
+    //  The videos that are not in it: a few by name, they are still on the
+    //  computer of the tester.
+    const auto left_out_videos = [&](const QStringList& names, const QString& why){
+        if (!names.isEmpty()){
+            head << "- (" + QString::number(names.size()) + (names.size() == 1 ? " error video" : " error videos") +
+                " left out, " + why + ": " + names.mid(0, 3).join(", ") + (names.size() > 3 ? ", ..." : "") +
+                "; still in the folder ErrorReportsLocal)";
+        }
+    };
+    left_out_videos(
+        videos_too_large,
+        "no room (pictures and logs go first; then the newest video while the zip stays under " +
+        QString::number(MAX_TOTAL_BYTES / (1024 * 1024)) + " MB, older ones under " + QString::number(MAX_CHAT_BYTES / (1024 * 1024)) + " MB)"
+    );
+    left_out_videos(videos_unfinished, "not written to the end (it was still being saved, or the program ended first)");
     head << "";
     head << "---";
     head << "";
@@ -429,6 +537,181 @@ bool read_zip(const QString& path, QStringList& names, const QString& text_name,
     }
     mz_zip_reader_end(&zip);
     return true;
+}
+
+
+//  ---------------------------------------------------------------------
+//  The test
+//  ---------------------------------------------------------------------
+
+namespace{
+
+//  A made-up video as the program writes one: what kind of file it is, room
+//  for "bytes" of pictures and, when it was closed, the index.
+QByteArray test_mp4(int bytes, bool finished){
+    const auto box = [](const char* name, const QByteArray& body, bool closed) -> QByteArray{
+        const uint32_t size = closed ? (uint32_t)body.size() + 8 : 0;
+        QByteArray out;
+        for (int shift = 24; shift >= 0; shift -= 8){
+            out += (char)(unsigned char)(size >> shift);
+        }
+        return out + name + body;
+    };
+    QByteArray out = box("ftyp", "isom", true) + box("mdat", QByteArray(bytes, 'v'), finished);
+    if (finished){
+        out += box("moov", "index", true);
+    }
+    return out;
+}
+
+bool write_aged(const QString& path, const QByteArray& bytes, qint64 time_msec){
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size() || !file.flush()){
+        return false;
+    }
+    return file.setFileTime(QDateTime::fromMSecsSinceEpoch(time_msec), QFileDevice::FileModificationTime);
+}
+
+}
+
+int check_test_log(const QString& out, Logger& logger){
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool ok, const char* what){
+        checks++;
+        if (!ok){
+            wrong++;
+            logger.log(std::string("Test log test: FAILED: ") + what, COLOR_RED);
+        }
+    };
+
+    //  ---- finished or not
+    const QByteArray whole = test_mp4(1000, true);
+    check(is_finished_mp4(whole), "a video that was closed is finished");
+    check(!is_finished_mp4(test_mp4(1000, false)), "a video that is still being written is not");
+    check(!is_finished_mp4(whole.left(whole.size() - 1)) && !is_finished_mp4(whole.left(500)) && !is_finished_mp4(whole.left(10)),
+          "nor one that was cut off");
+    check(!is_finished_mp4(QByteArray()) && !is_finished_mp4("not a video at all"), "nor a file with something else in it");
+    {
+        //  The size of the pictures in 8 bytes, as for a video of over 4 GB.
+        QByteArray large = QByteArray::fromHex("00000001") + "mdat" + QByteArray::fromHex("0000000000000014") + "abcd";
+        check(!is_finished_mp4(large), "large sizes: no index yet");
+        large += QByteArray::fromHex("00000008") + "moov";
+        check(is_finished_mp4(large), "large sizes: finished");
+    }
+
+    //  ---- what goes in
+    const QString T = with_slash(QDir(out).absoluteFilePath("test-log"));
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    constexpr int MB = 1024 * 1024;
+    //  A run of an hour ago with these files in ErrorReportsLocal/: the zip,
+    //  the names in it and the text of its report.
+    struct Made{
+        TestLogResult result;
+        QStringList names;
+        QString text;
+        qint64 bytes = 0;
+    };
+    const auto make = [&](const std::vector<std::pair<QString, QByteArray>>& files){
+        QDir(T).removeRecursively();
+        bool written = true;
+        qint64 age = 60 * 1000;     //  the first is the newest
+        for (const auto& file : files){
+            written = write_aged(T + "ErrorReportsLocal/" + file.first, file.second, now - age) && written;
+            age += 60 * 1000;
+        }
+        //  Of a run before this one.
+        written = write_aged(T + "ErrorReportsLocal/before/Video.mp4", whole, now - 5 * 60 * 60 * 1000) && written;
+        check(written, "the files of the test are written with their times");
+        TestLogRequest request;
+        request.report = "# AIPlaysAll debug report";
+        request.error = "Unable to find the gym.";
+        request.since_msec = now - 60 * 60 * 1000;
+        request.base_folder = T;
+        request.log_file = "-";
+        request.out_folder = T + "Debug";
+        Made made;
+        made.result = make_test_log(request);
+        check(read_zip(made.result.path, made.names, "report.md", made.text), "the zip is made and can be read");
+        made.bytes = QFileInfo(made.result.path).size();
+        return made;
+    };
+
+    {
+        const QByteArray newest = test_mp4(2 * MB, true);
+        const Made made = make({
+            {"3/Video.mp4", newest},
+            {"3/Screenshot.png", "png"},
+            {"3/Report.json", "{}"},
+            {"2/Video.mp4", test_mp4(3 * MB, true)},
+            {"1/Video.mp4", test_mp4(1 * MB, false)},
+        });
+        check(made.names.contains("ErrorReports/3/Video.mp4") && made.names.contains("ErrorReports/2/Video.mp4") && made.result.videos == 2,
+              "the videos of the errors of the run are in the zip");
+        check(made.names.contains("ErrorReports/3/Screenshot.png") && made.names.contains("ErrorReports/3/Report.json"),
+              "next to the picture and the report");
+        check(!made.names.contains("ErrorReports/before/Video.mp4"), "not the video of a run before it");
+        check(!made.names.contains("ErrorReports/1/Video.mp4"), "nor one that is not finished");
+        check(made.text.contains("1 error pictures, 2 error videos and 1 other files") &&
+              made.text.contains("- ErrorReports/3/Video.mp4 (2.0 MB): the last seconds before the error"),
+              "report.md says which videos are in it");
+        check(made.text.contains("(1 error video left out, not written to the end") && made.text.contains(": ErrorReports/1/Video.mp4 (1.0 MB);") &&
+              !made.text.contains("no room"),
+              "and which one is not, and why");
+        //  The same bytes come out: it plays.
+        mz_zip_archive zip;
+        memset(&zip, 0, sizeof(zip));
+        QFile input(made.result.path);
+        const QByteArray bytes = input.open(QIODevice::ReadOnly) ? input.readAll() : QByteArray();
+        size_t size = 0;
+        void* data = nullptr;
+        if (mz_zip_reader_init_mem(&zip, bytes.constData(), (size_t)bytes.size(), 0)){
+            data = mz_zip_reader_extract_file_to_heap(&zip, "ErrorReports/3/Video.mp4", &size, 0);
+            mz_zip_reader_end(&zip);
+        }
+        check(data != nullptr && QByteArray((const char*)data, (qsizetype)size) == newest, "the video comes out of the zip as it went in");
+        mz_free(data);
+    }
+    {
+        const Made made = make({
+            {"3/Video.mp4", test_mp4(7 * MB, true)},
+            {"2/Video.mp4", test_mp4(4 * MB, true)},
+            {"1/Video.mp4", test_mp4(1 * MB, true)},
+        });
+        check(made.result.videos == 2 && made.names.contains("ErrorReports/3/Video.mp4") && made.names.contains("ErrorReports/1/Video.mp4") &&
+              made.bytes < MAX_CHAT_BYTES,
+              "older videos only as long as the zip can go in a chat");
+        check(made.text.contains("(1 error video left out, no room") && made.text.contains(": ErrorReports/2/Video.mp4 (4.0 MB);"),
+              "report.md says what had no room");
+    }
+    {
+        const Made made = make({
+            {"4/Video.mp4", test_mp4(25 * MB, true)},
+            {"3/Video.mp4", test_mp4(15 * MB, true)},
+            {"2/Video.mp4", test_mp4(1 * MB, true)},
+        });
+        check(made.result.videos == 1 && made.names.contains("ErrorReports/3/Video.mp4") && made.bytes <= MAX_TOTAL_BYTES,
+              "the newest video that fits may be a large one, but the zip stays within its limit");
+        check(made.text.contains("(2 error videos left out, no room") && made.text.contains("ErrorReports/4/Video.mp4 (25.0 MB)"),
+              "a video larger than the zip may be is named");
+    }
+    {
+        const Made made = make({
+            {"2/Video.mp4", test_mp4(5 * MB, true)},
+            {"2/Screenshot.png", QByteArray(9 * MB, 'p')},
+            {"1/Screenshot.png", QByteArray(9 * MB, 'p')},
+        });
+        check(made.result.pictures == 2 && made.result.videos == 0 && !made.names.contains("ErrorReports/2/Video.mp4"),
+              "the pictures go first, also when the video is newer");
+    }
+
+    QDir(T).removeRecursively();
+    logger.log(
+        "Test log test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
 }
 
 

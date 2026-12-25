@@ -3,7 +3,8 @@ name: Switch Wake firmware
 # Builds the firmware of SwitchWake/ (wakes a sleeping Switch 2) for both
 # boards when it changes, with Espressif's own image. The files are for
 # SwitchWake/bin, which goes into the program: take them from the run after a
-# change of the firmware.
+# change of the firmware. The last step fails when the file there is not the
+# one that this source gives.
 
 on:
   push:
@@ -48,3 +49,6 @@ jobs:
         with:
           name: switch-wake-${{ matrix.chip }}
           path: SwitchWake/build/switch-wake-${{ matrix.chip }}.bin
+      - name: The file in SwitchWake/bin is made from this source
+        working-directory: SwitchWake
+        run: cmp "build/switch-wake-${{ matrix.chip }}.bin" "bin/switch-wake-${{ matrix.chip }}.bin"
