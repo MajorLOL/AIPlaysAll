@@ -3084,6 +3084,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 }
             }
             int step = words_fine ? std::atoi(words[2].c_str()) : 0;
+            //  The place as it is in the file, before it is carried over.
+            const size_t segment_in_file = segment;
+            const int step_in_file = step;
             //  (Build 62) The step numbers are the story data's. A save file of
             //  build 61 or before (three words) has the numbers of that data: the
             //  segments that build 62 changed are carried over to the new ones. One
@@ -3105,6 +3108,34 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     AutoStoryData::DATA_ID + "): if this build changed that segment, the step may have moved.",
                     COLOR_ORANGE
                 );
+            }
+            //  Charmander's training that moved from the Mansion to Route 21.
+            if (segment != (size_t)-1 && step >= 1 && words[0] == starter_name(starter)){
+                std::string moved_id = words[1];
+                int moved_step = step;
+                if (story_save_from_mansion(words.size() == 4 ? words[3] : "", words[0], moved_id, moved_step)){
+                    for (size_t i = 0; i < script.segment_count; i++){
+                        if (moved_id == script.segments[i].id){
+                            segment = i;
+                            step = moved_step;
+                        }
+                    }
+                    env.log(
+                        "The program's last save is from a build that trained in the Pokemon Mansion: " + words[1] +
+                        " step " + words[2] + " is " + moved_id + " step " + std::to_string(moved_step) +
+                        " in the story data of this build.",
+                        COLOR_ORANGE
+                    );
+                }
+            }
+            //  A start in the settings that is the place in the file is that
+            //  save's: it is carried over with it, and nothing is asked.
+            if (segment_in_file != (size_t)-1 && words[0] == starter_name(starter) &&
+                (segment != segment_in_file || step != step_in_file) &&
+                START_SEGMENT.current_value() == segment_in_file && (int)(uint16_t)START_STEP == step_in_file
+            ){
+                START_SEGMENT.set_value(segment);
+                START_STEP.set((uint16_t)step);
             }
             if (segment == (size_t)-1 || step < 1 || words[0] != starter_name(starter)){
                 env.log("The program's last save (" + save_file + ") is not for this story: \"" + text + "\". Starting at the segment and step chosen.", COLOR_ORANGE);

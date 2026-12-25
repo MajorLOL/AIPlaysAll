@@ -7945,6 +7945,31 @@ int check_leave_out(Logger& logger){
             story_legacy_step("C20_01B_MONEY", 90) == 90,
             "a save of build 61 (three words in the save file) is carried over to the step numbers of build 62"
         );
+        //  A save of Charmander's training in the Mansion, carried over to Route 21.
+        auto from_mansion = [](const char* data, const char* starter, const char* id, int step){
+            std::string segment = id;
+            const bool moved = story_save_from_mansion(data, starter, segment, step);
+            return (moved ? "" : "= ") + segment + " " + std::to_string(step);
+        };
+        check(
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 4) == "C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 1) == "= C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 6) == "C8_04_BLAINE 1" &&
+            from_mansion("2eff5c9f46", "Charmander", "C8_05_GRIND_GIOVANNI", 2) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("dfd25a1c54", "Charmander", "C8_05_GRIND_GIOVANNI", 6) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 1) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 6) == "C9_01_TO_VIRIDIAN 2" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 7) == "C9_02_GIOVANNI 1" &&
+            from_mansion("", "Charmander", "C8_03_GRIND_BLAINE", 3) == "C8_03_GRIND_BLAINE 1",
+            "a save of Charmander's training in the Pokemon Mansion goes on with the way to Route 21"
+        );
+        check(
+            from_mansion("f313115905", "Squirtle", "C8_03_GRIND_BLAINE", 4) == "= C8_03_GRIND_BLAINE 4" &&
+            from_mansion("aafc2b0b98", "Charmander", "C8_03_GRIND_BLAINE", 9) == "= C8_03_GRIND_BLAINE 9" &&
+            from_mansion(AutoStoryData::DATA_ID, "Charmander", "C9_01_TO_VIRIDIAN", 1) == "= C9_01_TO_VIRIDIAN 1" &&
+            from_mansion("f313115905", "Charmander", "C8_04_BLAINE", 7) == "= C8_04_BLAINE 7",
+            "a save of another starter, of this story data or elsewhere stays where it is"
+        );
         check(
             lugia_talks == 0 && lugia_battles == 1 && lugia_press_before,
             "LUGIA has no text before its battle (build 59): no talk waits for a text box, the step before the "

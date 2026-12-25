@@ -620,6 +620,26 @@ bool wait_for_process(qint64 pid, int timeout_ms){
 #endif
 }
 
+//  Is the process "pid" this program? Windows soon gives the number of a process
+//  that ended to a new one, and that may be anything: it is not ended.
+bool is_this_program(qint64 pid){
+#ifdef _WIN32
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+    if (process == nullptr){
+        return false;
+    }
+    std::vector<wchar_t> path(32768);
+    DWORD length = (DWORD)path.size();
+    const bool known = QueryFullProcessImageNameW(process, 0, path.data(), &length) != 0;
+    CloseHandle(process);
+    return known && QFileInfo(QString::fromWCharArray(path.data(), (qsizetype)length)).fileName().compare(
+        QString(PROGRAM_FILE_NAME), Qt::CaseInsensitive
+    ) == 0;
+#else
+    return pid > 0;
+#endif
+}
+
 class ApplyLog{
 public:
     explicit ApplyLog(const QString& path)
@@ -731,8 +751,20 @@ int run_apply_update(int argc, char* argv[]){
     //  The main window and the other installations: they were asked to close too.
     const std::vector<InstanceProcess> others = instance_processes(data.toStdString());
 
-    if (!wait_for_process(pid, 120000)){
-        log.line("The program (process " + QString::number(pid) + ") did not close within two minutes: nothing was changed.");
+    //  The program that started this closed its windows and wrote its settings
+    //  first. One that is still there after that hangs, and is ended as the
+    //  others below: a build before 24 December 2026 (the beta v0.3.11.13 is one)
+    //  can wait for ever for the answer to its last message on Discord. Nothing
+    //  was changed then, and nothing was started again. (A main window that
+    //  closes well takes a minute at most.)
+    bool closed = wait_for_process(pid, 75000);
+    if (!closed && is_this_program(pid)){
+        log.line("The program (process " + QString::number(pid) + ") did not close within 75 seconds: it is ended.");
+        InstanceProcess(pid).end();
+        closed = wait_for_process(pid, 10000);
+    }
+    if (!closed){
+        log.line("The program (process " + QString::number(pid) + ") did not close: nothing was changed.");
         write_update_outcome(data, false, build, tr_ui("AIPlaysAll did not close in time, so the update was not installed. Nothing was changed."));
         return 1;
     }
