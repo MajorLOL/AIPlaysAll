@@ -1257,7 +1257,8 @@ void PhoneBot::resume_catch_later(double seconds){
 }
 
 
-void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_after){
+namespace{
+void run_steps(PhoneBot& bot, const std::function<void()>& beat){
     bot.layout_start();
     //  A display size that this run changed is put back when it ends, however it ends (atexit of gamebot.layout_init()).
     class PutBack{
@@ -1272,11 +1273,8 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_aft
     const bool daily = bot.wanted("daily_cycle");
     //  A step that takes long is told, with where its time went (the phone, the text, the models, the touches, the waits).
     const double SLOW_STEP = 5.0;
-    //  Since when every step failed because the phone cannot be reached (empty: the last step reached it).
-    std::optional<std::chrono::steady_clock::time_point> phone_gone_since;
     while (!bot.stop()){
         double wait = 0.0;
-        bool phone_gone = false;
         (void)bot.take_timing();
         const auto step_start = std::chrono::steady_clock::now();
         try{
@@ -1295,6 +1293,7 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_aft
                 //  "Stuck? No progress for 30:00" to Discord 25 min after each run ended (build 0.3.12.4, 16 December).
                 if (bot.daily_state().waiting.has_value()){
                     note_run_progress();
+                    bot.phone().needed(false);          //  (PhoneBot::watchdog() says so when a game is played again)
                 }
             }else{
                 bot.timers();
@@ -1309,23 +1308,6 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_aft
             const QString what = QString::fromUtf8(e.what());
             bot.log("error: " + what);
             wait = STEP_ERROR_WAIT;
-            //  (The phone on this computer's USB says "cannot reach the phone on this computer's USB"; an agent at an address, as in
-            //  the program's own test, "cannot reach the agent".)
-            phone_gone = what.contains("cannot reach the agent") || what.contains("cannot reach the phone on this computer's USB");
-            if (phone_gone){
-                const auto now = std::chrono::steady_clock::now();
-                if (!phone_gone_since.has_value()){
-                    phone_gone_since = now;
-                }
-                const double gone = std::chrono::duration<double>(now - *phone_gone_since).count();
-                if (gone >= phone_gone_after){
-                    throw PhoneGone(QString(what.contains("cannot reach the agent") ? "the agent has not answered for %1 min (%2)" : "the phone on USB has not answered for %1 min (%2)")
-                        .arg(gone / 60, 0, 'f', 0).arg(what).toStdString());
-                }
-            }
-        }
-        if (!phone_gone){
-            phone_gone_since.reset();
         }
         const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - step_start).count();
         if (took >= SLOW_STEP){
@@ -1340,6 +1322,31 @@ void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_aft
         bot.sleep(wait);
     }
     throw Flow::Interrupted();
+}
+}
+
+void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_after){
+    class GiveUp{
+    public:
+        GiveUp(Phone::AgentHost& phone, double seconds) : m_phone(phone){
+            m_phone.needed(true);
+            m_phone.give_up_after(seconds);
+        }
+        GiveUp(const GiveUp&) = delete;
+        GiveUp& operator=(const GiveUp&) = delete;
+        ~GiveUp(){ m_phone.give_up_after(-1); }
+    private:
+        Phone::AgentHost& m_phone;
+    } give_up(bot.phone(), phone_gone_after);
+    try{
+        run_steps(bot, beat);
+    }catch (const Flow::Interrupted&){
+        //  A phone that is gone ends every wait of the bot as Stop does: here it is told apart from the person who stops.
+        if (const std::optional<QString> gone = bot.phone().gone()){
+            throw PhoneGone(gone->toStdString());
+        }
+        throw;
+    }
 }
 
 

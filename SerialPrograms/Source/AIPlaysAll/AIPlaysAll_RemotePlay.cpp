@@ -849,6 +849,7 @@ struct Board{
     std::atomic<uint64_t> sent{0};
     std::atomic<uint64_t> refused{0};
     std::string last_refusal;   //  under lock
+    bool holding = false;       //  under lock: the last state it got was not "everything let go"
 };
 Board g_boards[SEATS];
 //  For the run health (coop_delays()): whether a friend is connected on a seat
@@ -886,15 +887,24 @@ bool send_to_board(int seat, const ProControllerState& state){
         board.last_refusal = seat == 0 ? "no program of this console is open and no board is on the setup page" : "no board is chosen for this player";
         return false;
     }
-    if (seat == 0 && g_busy.load() && !state.is_neutral()){
-        board.refused++;
-        board.last_refusal = "a program runs on the console";
-        return false;
+    if (seat == 0 && g_busy.load()){
+        if (!state.is_neutral()){
+            board.refused++;
+            board.last_refusal = "a program runs on the console";
+            return false;
+        }
+        //  Letting go cancels everything the controller still has to do, the
+        //  presses of the program too: only for what player 2 still held when
+        //  the program started, never for a press that was refused.
+        if (!board.holding){
+            return true;
+        }
     }
     //  Switch presses already: they go to the board as they are, not through
     //  the gamepad mapping of the settings (AIPlaysAll_SwitchInputState.h).
     const SwitchInputState input(state);
     const std::string error = board.target(input);
+    board.holding = error.empty() && !state.is_neutral();
     if (!error.empty()){
         board.refused++;
         board.last_refusal = error;
@@ -1281,6 +1291,7 @@ void set_seat_target(int seat, Target target){
     Board& board = g_boards[seat];
     std::lock_guard<std::mutex> lg(board.lock);
     board.target = std::move(target);
+    board.holding = false;
 }
 
 
@@ -1345,6 +1356,12 @@ void set_busy(bool busy){
     g_busy.store(busy);
     if (busy){
         applier(0).reset();
+        //  A gamepad of this computer and the L and R of "press L and R" do
+        //  not go through the applier: what they still hold is let go now, not
+        //  once the program has its presses waiting.
+        if (has_target(0)){
+            send_to_board(0, ProControllerState());
+        }
     }
 }
 
@@ -3772,10 +3789,31 @@ int run_remote_play_self_check(QString& log_text){
         packet.sequence = 11;
         packet.buttons = BUTTON_X;
         applier().packet(packet, 2000);
+        packet.sequence = 12;
+        packet.buttons = 0;
+        applier().packet(packet, 2050);
+        packet.sequence = 13;
+        packet.buttons = BUTTON_X;
+        applier().packet(packet, 2100);
+        applier().tick(2500);
         set_busy(false);
         {
             std::lock_guard<std::mutex> lg(got_lock);
-            check(got.empty(), "player 2: nothing reaches the board while a program runs");
+            check(got.empty(), "player 2: nothing reaches the board while a program runs, letting go of a button neither");
+            got.clear();
+        }
+        packet.sequence = 14;
+        applier().packet(packet, 3000);
+        set_busy(true);
+        packet.sequence = 15;
+        packet.buttons = 0;
+        applier().packet(packet, 3050);
+        set_busy(false);
+        {
+            std::lock_guard<std::mutex> lg(got_lock);
+            check(got.size() == 2 && got[0].buttons == BUTTON_X && got[1].is_neutral(),
+                "player 2: what is held when a program starts is let go once, at its start");
+            got.clear();
         }
         {
             const bool pressed = press_order_buttons(0);
