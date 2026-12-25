@@ -276,10 +276,6 @@ public:
                 if (cur->hp > 0) end_of_turn(*cur, foe, rng);
                 if (foe.hp > 0) end_of_turn(foe, *cur, rng);
                 cur->flinch = foe.flinch = false;
-                if (foe.hp <= 0){
-                    done = true;
-                    break;
-                }
                 if (cur->hp <= 0){
                     Mon* nxt = best(foe, cur);
                     if (nxt == nullptr){
@@ -290,10 +286,15 @@ public:
                             }
                         }
                     }
+                    //  The last one down is a loss, also with the foe down.
                     if (nxt == nullptr) return false;
                     cur = nxt;
                     cur->reset_volatile();
                     comes_in(*cur, foe);
+                }
+                if (foe.hp <= 0){
+                    done = true;
+                    break;
                 }
             }
             if (!done) return false;

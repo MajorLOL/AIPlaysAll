@@ -973,7 +973,10 @@ bool struggle(const Move& move){
 //  Cmd_typecalc()).
 bool ability_blocks(const Mon& dfn, const Move& move){
     if (struggle(move)) return false;
-    if (dfn.ability == "FLASH_FIRE") return move.type == "FIRE" && dfn.status != "frz";
+    if (dfn.ability == "FLASH_FIRE"){
+        //  Also WILL-O-WISP; SUNNY DAY is not aimed at it.
+        return move.type == "FIRE" && move.effect != "EFFECT_SUNNY_DAY" && dfn.status != "frz";
+    }
     if (move.power == 0) return false;
     return (dfn.ability == "LEVITATE" && move.type == "GROUND")
         || (dfn.ability == "WATER_ABSORB" && move.type == "WATER")
@@ -1048,7 +1051,7 @@ bool apply_status(Mon& dfn, const std::string& status, PyRandom& rng, Mon* by = 
     if (!dfn.status.empty() || dfn.hp <= 0) return false;
     if (status == "par" && dfn.ability == "LIMBER") return false;
     if (status == "slp" && dfn.ability == "VITAL_SPIRIT") return false;
-    if (status == "par" && dfn.has_type("ELECTRIC")) return false;
+    //  (An ELECTRIC Pokemon can be paralyzed in these games.)
     if ((status == "psn" || status == "tox") && (dfn.has_type("POISON") || dfn.has_type("STEEL"))) return false;
     if (status == "brn" && dfn.has_type("FIRE")) return false;
     if (status == "frz" && dfn.has_type("ICE")) return false;
@@ -1118,8 +1121,8 @@ int move_power(const Mon& att, const Move& move, PyRandom& rng){
 }
 
 bool hits(const Mon& att, const Mon& dfn, const Move& move, PyRandom& rng){
+    if (dfn.invulnerable) return false;     //  Also SWIFT and AERIAL ACE (AccuracyCalcHelper()).
     if (move.accuracy == 0) return true;
-    if (dfn.invulnerable) return false;
     int stage = std::max(0, std::min(12, att.stage[S_ACC] + 6 - dfn.stage[S_EVA]));
     int acc = floordiv((long long)move.accuracy * ACC_RATIO[stage][0], ACC_RATIO[stage][1]);
     return rng.randrange(100) + 1 <= acc;
@@ -1199,15 +1202,17 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
         att.invulnerable = false;
     }
     if (dfn.protect && e != "EFFECT_PROTECT") return;
-    dfn.blocked_last = ability_blocks(dfn, move);
+    //  A miss comes before the ability (JumpIfMoveFailed()).
+    const bool blocks = ability_blocks(dfn, move);
+    dfn.blocked_last = blocks && hits(att, dfn, move, rng);
     if (dfn.blocked_last){
         dfn.blocked++;
         if (dfn.ability == "FLASH_FIRE") dfn.flash_fire = true;
         if (dfn.ability == "WATER_ABSORB" || dfn.ability == "VOLT_ABSORB"){
             dfn.hp = std::min(dfn.max_hp, dfn.hp + std::max(1, dfn.max_hp / 4));
         }
-        return;
     }
+    if (blocks) return;
     int power = move.power;
     bool is_damaging = power > 1 || fixed(e) || in(e, VARIABLE);
     if (is_damaging){
@@ -1247,6 +1252,7 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
             hits_n = 3;
         }
         int total = 0;
+        int landed = 0;
         for (int k = 0; k < hits_n; k++){
             int stage = std::min(4, att.crit_stage + (in(e, {"EFFECT_HIGH_CRITICAL", "EFFECT_BLAZE_KICK", "EFFECT_SKY_ATTACK"}) ? 1 : 0));
             bool crit = rng.randrange(CRIT_CHANCE[stage]) == 0
@@ -1258,6 +1264,7 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
             //  gHpDealt: no more than the HP that were left.
             total += std::min(dmg, dfn.hp);
             dfn.hp -= dmg;
+            landed++;
             if (dfn.hp <= 0) break;
         }
         if (e == "EFFECT_ABSORB") att.hp = std::min(att.max_hp, att.hp + std::max(1, floordiv(total, 2)));
@@ -1280,22 +1287,27 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
         }
         auto sec = HIT_SECONDARY().find(e);
         int chance = move.chance ? move.chance : (e == "EFFECT_SPEED_DOWN_HIT" ? 100 : 0);
-        if (sec != HIT_SECONDARY().end() && dfn.hp > 0 && !shield_dust && rng.randrange(100) < chance){
+        if (sec != HIT_SECONDARY().end() && dfn.hp > 0 && rng.randrange(100) < chance){
             std::string kind = sec->second.kind;
-            if (kind == "status"){
+            if (kind == "stage"){
+                //  SetMoveEffect(): SHIELD DUST does not stop these.
+                change_stage(dfn, sec->second.stage, sec->second.n);
+            }else if (shield_dust){
+                //  No status, confusion or flinch.
+            }else if (kind == "status"){
                 apply_status(dfn, sec->second.status, rng, &att);
             }else if (kind == "confuse"){
                 if (!dfn.confused) dfn.confused = rng.randint(2, 5);
             }else if (kind == "flinch"){
                 if (first && dfn.ability != "INNER_FOCUS") dfn.flinch = true;
-            }else{
-                change_stage(dfn, sec->second.stage, sec->second.n);
             }
         }
-        //  Touched (ABILITYEFFECT_ON_DAMAGE): one time in three, also when
-        //  the move made it faint.
-        if (move.contact && att.hp > 0 && (dfn.ability == "STATIC" || dfn.ability == "POISON_POINT") && rng.randrange(3) == 0){
-            apply_status(att, dfn.ability == "STATIC" ? "par" : "psn", rng, &dfn);
+        //  Touched (ABILITYEFFECT_ON_DAMAGE): one time in three for each hit,
+        //  also when the move made it faint.
+        if (move.contact && att.hp > 0 && (dfn.ability == "STATIC" || dfn.ability == "POISON_POINT")){
+            for (int k = 0; k < landed && att.status.empty(); k++){
+                if (rng.randrange(3) == 0) apply_status(att, dfn.ability == "STATIC" ? "par" : "psn", rng, &dfn);
+            }
         }
         if (e == "EFFECT_SUPERPOWER"){
             change_stage(att, S_ATK, -1);
@@ -1383,21 +1395,24 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
     //  Anything else: no effect in this simulation.
 }
 
+//  In the order of DoBattlerEndTurnEffects().
 void end_of_turn(Mon& mon, Mon& foe, PyRandom& rng){
     if (mon.hp <= 0) return;
     if (mon.ability == "SHED_SKIN" && !mon.status.empty() && rng.randrange(3) == 0){
         mon.clear_status();
+    }
+    if (mon.seeded && foe.hp > 0){
+        int d = std::max(1, floordiv(mon.max_hp, 8));
+        d = std::min(d, mon.hp);
+        mon.hp -= d;
+        foe.hp = std::min(foe.max_hp, foe.hp + d);
+        if (mon.hp <= 0) return;
     }
     if (mon.status == "psn" || mon.status == "brn"){
         mon.hp -= std::max(1, floordiv(mon.max_hp, 8));
     }else if (mon.status == "tox"){
         mon.hp -= std::max(1, floordiv((long long)mon.max_hp * mon.toxic, 16));
         mon.toxic += 1;
-    }
-    if (mon.seeded && mon.hp > 0 && foe.hp > 0){
-        int d = std::max(1, floordiv(mon.max_hp, 8));
-        mon.hp -= d;
-        foe.hp = std::min(foe.max_hp, foe.hp + d);
     }
     if (mon.trapped && mon.hp > 0){
         mon.trapped -= 1;

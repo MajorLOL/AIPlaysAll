@@ -199,6 +199,39 @@ void Check::abilities(){
         if (slasher.status == "par") paralyzed++;
     }
     equal("STATIC, one time in three", paralyzed > 900 && paralyzed < 1100, true);
+    //  An ELECTRIC Pokemon is not safe from paralysis here.
+    raichu.hp = raichu.max_hp;
+    use_move(data, charizard, raichu, "MOVE_THUNDER_WAVE", rng, true);
+    equal("THUNDER WAVE on RAICHU", raichu.status, "par");
+    //  SHIELD DUST: no status and no flinch, but the stat stages do go down.
+    Mon venomoth = mon("SPECIES_VENOMOTH", 50, {"MOVE_PSYBEAM"}, "SHIELD_DUST");
+    int hurt = 0;
+    for (int i = 0; i < 200; i++){
+        venomoth.hp = venomoth.max_hp;
+        use_move(data, persian, venomoth, "MOVE_BITE", rng, true);
+        venomoth.hp = venomoth.max_hp;
+        use_move(data, charizard, venomoth, "MOVE_BODY_SLAM", rng, true);
+        if (venomoth.flinch || !venomoth.status.empty()) hurt++;
+    }
+    equal("SHIELD DUST", hurt, 0);
+    for (int i = 0; i < 20 && venomoth.stage[S_SPE] == 0; i++){
+        venomoth.hp = venomoth.max_hp;
+        use_move(data, blastoise, venomoth, "MOVE_ICY_WIND", rng, true);
+    }
+    equal("... and ICY WIND's SPEED", venomoth.stage[S_SPE], -1);
+    //  A miss comes before WATER ABSORB: HYDRO PUMP, 80%.
+    int healed = 0;
+    for (int i = 0; i < 1000; i++){
+        lapras.hp = 1;
+        use_move(data, blastoise, lapras, "MOVE_HYDRO_PUMP", rng, true);
+        if (lapras.hp > 1) healed++;
+    }
+    equal("WATER ABSORB, not when the move misses", healed > 750 && healed < 850, true);
+    //  Nothing hits a Pokemon high up, also not a move that never misses.
+    Mon pidgeot = mon("SPECIES_PIDGEOT", 50, {"MOVE_FLY"});
+    use_move(data, pidgeot, persian, "MOVE_FLY", rng, true);
+    use_move(data, persian, pidgeot, "MOVE_SWIFT", rng, false);
+    equal("SWIFT at a Pokemon in the air", pidgeot.hp, pidgeot.max_hp);
 }
 
 void Check::stages(){

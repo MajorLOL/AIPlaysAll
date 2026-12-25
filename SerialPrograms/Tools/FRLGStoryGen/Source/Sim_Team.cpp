@@ -211,6 +211,9 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
                  int max_turns = 300){
     std::vector<std::string> items = items_in;
     std::vector<std::string> none;
+    //  Nothing of the room before (stat stages, confusion): pick() looks at
+    //  the whole team.
+    for (Mon& m : team) m.reset_volatile();
     bool smart = policy == "smart";
     Mon* cur = nullptr;
     if (smart){
@@ -224,7 +227,6 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
         }
     }
     if (cur == nullptr) return false;
-    cur->reset_volatile();
     comes_in(*cur, foes[0]);
     for (size_t i = 0; i < foes.size(); i++){
         Mon& foe = foes[i];
@@ -236,7 +238,7 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
             }
         }
         if (cur != before){
-            cur->reset_volatile();
+            before->reset_volatile();
             comes_in(*cur, foe);
         }else{
             cur->new_foe();     //  Its stat stages stay until it is switched.
@@ -313,7 +315,6 @@ bool team_battle(const Data& data, std::vector<Mon>& team, std::vector<Mon>& foe
                 //  along (recoil, STRUGGLE).
                 if (nxt == nullptr) return false;
                 cur = nxt;
-                cur->reset_volatile();
                 comes_in(*cur, foe);
             }
             if (foe.hp <= 0){

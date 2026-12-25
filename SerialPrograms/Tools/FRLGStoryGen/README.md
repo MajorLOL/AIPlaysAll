@@ -207,8 +207,11 @@ From the source of the game (revision `ce6406d`):
   BATTLE ARMOR, SHIELD DUST, INNER FOCUS, LIMBER, VITAL SPIRIT, SYNCHRONIZE,
   STATIC, POISON POINT and SHED SKIN. A trainer's Pokemon has the first
   ability of its species (its personality value is always even), the player's
-  one of the two at random. The player's side does not know the foe's: like
-  the program, it finds out that a move does nothing by using it.
+  one of the two at random. For its moves the player's side does not know the
+  foe's: like the program, it finds out that a move does nothing by using it.
+  (Who comes in is chosen by the damage, the abilities included.) A trainer's
+  Pokemon knows the player's; in the game it guesses between two until it has
+  seen one.
 - PP. Only without any left there is STRUGGLE: 50 power, no type, a quarter
   of the damage back.
 - Stat stages, confusion and LEECH SEED of the player's Pokemon stay when the
@@ -250,15 +253,16 @@ the player's turns were STRUGGLE.
 
 The battles had no abilities and no badges, took the first move, without
 limit, for STRUGGLE when the PP were gone, gave the player's Pokemon its stat
-stages back at each new foe, and healed the team between the League's rooms
-for free. The levels in `LEVELS` and `TEAM_TRAINING` were chosen with those
+stages back at each new foe, healed the team between the League's rooms for
+free, and did not let an ELECTRIC Pokemon be paralyzed (that rule is of the
+later games). The levels in `LEVELS` and `TEAM_TRAINING` were chosen with those
 battles. The planned teams with the corrected ones, `--gauntlet --runs 300`:
 
 | Starter | Before | Corrected |
 |---|---|---|
 | Charmander, 74 and 58 | 89% | 100% |
-| Bulbasaur, 70 and 58 | 18% | 84% |
-| Squirtle, 70 and 58 | 45% | 93% |
+| Bulbasaur, 70 and 58 | 18% | 82% |
+| Squirtle, 70 and 58 | 45% | 92% |
 
 The lead alone (`battle-sim --runs 200 --want 0.7`) is weaker in some fights
 than it was, most of all Charmander at the level of its plan against Blaine
