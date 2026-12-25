@@ -16,7 +16,7 @@
  "Under Video Input, pick \"A window on this computer\", then chiaki-ng. Its window may be behind other windows, but not minimized.": "「Video Input」で「このPCのウィンドウ」、次にchiaki-ngを選びます。ほかのウィンドウに隠れていても構いませんが、最小化はしないでください。",
  "Under Video Input, pick \"A window on this computer\", then the browser. Press F11 in the browser, so that only the game is in the picture.": "「Video Input」で「このPCのウィンドウ」、次にブラウザーを選びます。ブラウザーでF11を押し、ゲームだけが映るようにします。",
  "Steam Deck: from the HDMI of its dock into the capture card. A game on this same computer: pick \"A window on this computer\" under Video Input, then the game, in a window or borderless.": "Steam Deck：ドックのHDMIからキャプチャーボードにつなぎます。この同じPC上のゲーム：「Video Input」で「このPCのウィンドウ」を選び、次にゲームを選んでください（ゲームはウィンドウモードかボーダーレス）。",
- "Do this after the setup, in the main window. Press Next step for now.": "これは、セットアップのあとにメインウィンドウで行います。今は「次のステップ」を押してください。",
+ "Do this after the setup, in the main window. Press Next step for now.": "後でメインウィンドウで設定します。今は「次のステップ」へ。",
  "The console streams to the computer with Remote Play (chiaki-ng). The ESP32-S3 is a USB gamepad of the computer, which chiaki-ng passes on. AIPlaysAll takes its picture straight from the window of the stream.": "ゲーム機の映像をRemote Play（chiaki-ng）でPCにストリーミングします。ESP32-S3はPCのUSBゲームパッドになり、その入力をchiaki-ngがゲーム機に伝えます。AIPlaysAllは、ストリームのウィンドウから映像を直接取り込みます。",
  "Its window": "そのウィンドウ",
  "There is no picture: the window of chiaki-ng must be open, not minimized, and picked under Video Input.": "映像がありません。chiaki-ngのウィンドウが開いていて、最小化されておらず、「Video Input」で選ばれている必要があります。",
