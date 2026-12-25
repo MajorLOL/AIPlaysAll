@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: een telefoon die geen tikken van een computer aanneemt (setup en zelftest), in deze taal.",
+ "the phone refuses touches from this computer": "de telefoon weigert tikken van deze computer",
+ "Connected to %1 over USB, but it refuses touches from this computer.": "Verbonden met %1 via USB, maar hij weigert tikken van deze computer.",
+ "On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.": "Op een Xiaomi, Redmi of POCO: zet in de Ontwikkelaarsopties ook 'USB-foutopsporing (Beveiligingsinstellingen)' aan.",
+ "On an OPPO, realme or OnePlus: turn off 'Permission monitoring' in the Developer options.": "Op een OPPO, realme of OnePlus: zet in de Ontwikkelaarsopties 'Permission monitoring' (het bewaken van rechten) uit.",
+ "Start the phone again, then press Test the connection again.": "Start de telefoon opnieuw op en druk daarna weer op Verbinding testen.",
+ "Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.": "Is USB-foutopsporing grijs op een Samsung? Zet eerst Auto Blocker uit in Instellingen > Beveiliging en privacy.",
+ "The phone %1 is there, but it refuses touches from this computer.": "De telefoon %1 is er, maar hij weigert tikken van deze computer.",
+ "In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again.": "Zet in de Ontwikkelaarsopties van de telefoon 'USB-foutopsporing (Beveiligingsinstellingen)' aan (Xiaomi, Redmi, POCO) of 'Permission monitoring' uit (OPPO, realme, OnePlus), en start de telefoon daarna opnieuw op."
+}

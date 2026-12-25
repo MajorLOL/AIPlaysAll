@@ -115,8 +115,11 @@ struct StoryRescueResult{
     bool untouched = false;
     bool reached = false;
     bool timed_out = false;
-    //  What it cost (estimated from the public prices).
+    //  What it cost (estimated from the public prices), and what it counts for
+    //  in a budget (Assistant_Play.h).
     double cost_usd = 0;
+    bool cost_known = true;
+    double for_budget = 0;
     //  For the log, in a sentence.
     std::string note;
 };

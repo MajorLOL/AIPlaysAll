@@ -89,9 +89,13 @@ const char* const STEP_OGX = "Copy the Pi Pico file of OGX-Mini onto the Pico (h
 const char* const TROUBLE_PORT = "The board is not listed as a port: try another USB cable (some only charge), another USB port, and install the CP210x or CH340 driver from the setup.";
 const char* const TROUBLE_WRONG_PORT = "Nothing happens with the ESP32-S3: the two ports are not interchangeable. COM or UART goes to the computer, USB or OTG to the console or the Pico.";
 //  For the two Switches: what beginners got stuck on most in the help channel of
-//  NX Macro Controller, a program like this one (2023 to 2026).
+//  NX Macro Controller, a program like this one (2023 to 2026), and what the pages
+//  of Pokemon Automation (pairing, wired controllers) and of Nintendo (changed
+//  buttons, Bluetooth headphones) say. Not tried on a console here.
+const char* const TROUBLE_PAIR = "Wireless, and no controller shows up: open Controllers, then Change Grip/Order on the console, and wait. The board forgets its pairing when it loses power, so it needs this again each time it was unplugged. Still nothing: hold Shift and click Reset Ctrl in the program.";
 const char* const TROUBLE_PLAYER_1 = "The buttons work on the HOME menu but not in the game: another controller is probably player 1. Take the Joy-Cons off the console, turn off the other controllers, and press a button again.";
-const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again.";
+const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again, or into another port of the dock. Still nothing: turn the console fully off and on again. A Switch sometimes refuses every wired controller until then.";
+const char* const TROUBLE_REMAP = "Every program presses the wrong buttons: the console may keep changed buttons for this controller (a wrench at the bottom left of its screen shows that). Reset them under Change Button Mapping in System Settings: on the Switch in Controllers and Sensors, on the Switch 2 in Accessibility.";
 const char* const TROUBLE_DOCK = "A dock of another brand still charges but gives no picture: system version 21.0.0 of the Switch 2 (November 2025) did that to some of them. Install the update of the dock's maker, or use Nintendo's own dock.";
 const char* const TROUBLE_RESET = "The controller does not come up after flashing: press EN or RESET on the board, then Reset Ctrl in the program.";
 const char* const TROUBLE_BLACK = "The video stays black: check the HDMI cable and the input of the capture card, and close other programs that use the capture card (OBS, Discord, the Camera app).";
@@ -99,6 +103,8 @@ const char* const TROUBLE_TYPE = "The console does not react: check the type. Co
 const char* const TROUBLE_OGX_MODE = "The Pico is in the wrong mode: plug any USB controller into it and hold the button combination of the mode again for 3 seconds.";
 
 const char* const LIMIT_UNTESTED = "Not tried on this console yet: please tell us how it goes, so the steps can be made right.";
+const char* const LIMIT_NEAR = "Keep a wireless board within 1 m (3 ft) of the console, and away from USB 3 cables, the capture card and a Wi-Fi router: those can disturb Bluetooth. If the controller keeps dropping out, use the wired ESP32-S3.";
+const char* const LIMIT_HEADPHONES = "With Bluetooth headphones connected, the console takes only two wireless controllers, and a pair of Joy-Cons counts as two. A wireless board that comes on top of those cannot connect: disconnect the headphones, or use the wired ESP32-S3.";
 const char* const LIMIT_POSITION = "The board sends the buttons of a Switch pad. The console reads them by position: B is the lowest face button (CROSS on a PlayStation, A on an Xbox), A the right one.";
 
 const char* const GAMES_CLAUDE_PLAYS = "AI Plays plays any game on the screen: it looks at the video and presses the buttons of this console.";
@@ -136,17 +142,19 @@ const std::vector<Guide>& guides(){
                 "Macro, in the list Other Games: record what you press and play it back.",
             },
             {
-                "Keep a wireless board within 1 m (3 ft) of the Switch.",
+                LIMIT_NEAR,
                 "Only one wireless controller can pair at a time through the Grip menu.",
+                LIMIT_HEADPHONES,
             },
             {
-                "The controller does not pair: the Switch must be on the Change Grip/Order screen while the board looks for it.",
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
+                TROUBLE_REMAP,
             },
         },
         {
@@ -177,10 +185,13 @@ const std::vector<Guide>& guides(){
                 GAMES_CLAUDE_PLAYS,
             },
             {
-                "The types that start with NS2 play a Switch 2 controller, with the buttons GL, GR and C. A game that does not need those works with the NS1 types too.",
+                "NS2: Wired Controller plays a Switch 2 controller, with the buttons GL, GR and C but without motion controls. A game that does not need those buttons works with the NS1 types too. For motion controls, pick NS1: Wired Pro Controller.",
                 "A capture card that only takes 1080p gets no picture from 4K: lower the TV output.",
+                LIMIT_NEAR,
+                LIMIT_HEADPHONES,
             },
             {
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
@@ -188,6 +199,7 @@ const std::vector<Guide>& guides(){
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
                 TROUBLE_DOCK,
+                TROUBLE_REMAP,
             },
         },
         {
@@ -565,22 +577,22 @@ const std::vector<Guide>& guides(){
         },
         {
             "psdirect", "PS4 and PS5, direct", Status::EXPERIMENTAL, Speed::FAST,
-            "ESP32-S3 and a Brook Wingman XE", "Capture card (HDMI)",
-            "The ESP32-S3 plays a Switch pad into a bought Brook Wingman XE, which plays a PlayStation 4 controller and answers the console's check of a pad. No network and no stream: quicker than Remote Play.",
+            "ESP32-S3 and a Brook Wingman XE or P5", "Capture card (HDMI)",
+            "The ESP32-S3 plays a Switch pad into a bought Brook Wingman XE or P5, which plays a PlayStation controller and answers the console's check of a pad. No network and no stream: quicker than Remote Play.",
             {
                 NEED_COMPUTER,
                 NEED_ESP32S3,
-                "A Brook Wingman XE (bought, about 40 dollars or euros): it answers the console's check",
-                "A PlayStation 4 or 5 (a PlayStation 5 takes it in PS4 games only)",
+                "A Brook Wingman XE (bought, about 40 dollars or euros; on a PS5 only PS4 games) or a Wingman P5 (about 70 to 80; PS5 games too, says Brook): it answers the console's check",
+                "A PlayStation 4 or 5",
                 NEED_CAPTURE,
             },
             {
-                {"Computer", "USB (COM)", "ESP32-S3", "USB (OTG)", "Brook Wingman XE", "USB", "PS4 or PS5"},
+                {"Computer", "USB (COM)", "ESP32-S3", "USB (OTG)", "Brook Wingman", "USB", "PS4 or PS5"},
                 {"PS4 or PS5", "HDMI", "Capture card", "USB", "Computer"},
             },
             {
                 STEP_FLASH,
-                "Update the Brook Wingman XE to its latest firmware with Brook's updater. It plays a PlayStation 4 controller: a PlayStation 5 takes it in PS4 games only.",
+                "Update the Brook Wingman to its latest firmware with Brook's updater. A PlayStation 5 takes the Wingman XE in PS4 games only; the Wingman P5 plays PS5 games too, says Brook.",
                 "Plug the adapter into a USB port of the console, and the USB or OTG port of the ESP32-S3 into the adapter. The console's picture goes into the capture card over HDMI.",
                 STEP_PORTS,
                 STEP_VIDEO,
@@ -594,11 +606,12 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "The adapter has to be bought: no open adapter answers the check of these consoles.",
+                "The adapter has to be bought: these consoles check that a pad is licensed, and open firmware such as GP2040-CE can only pass that check on to a licensed device.",
                 LIMIT_POSITION,
             },
             {
                 "The console does not take the adapter: update it with Brook's updater and plug it straight into the console, without a hub.",
+                "It works at first, then the console stops taking the pad (after about 8 minutes, or sooner): the console's check failed. Update the adapter, plug it in without a hub, then unplug it and plug it in again.",
                 TROUBLE_WRONG_PORT,
                 TROUBLE_TYPE,
             },
@@ -610,7 +623,7 @@ const std::vector<Guide>& guides(){
             {
                 NEED_COMPUTER,
                 NEED_ESP32S3,
-                "A Brook Wingman XB 3 (bought): it answers the console's check",
+                "A Brook Wingman XB 3 (bought; not the XB 2, which no longer works on these consoles, says Brook): it answers the console's check",
                 "An Xbox One or Series",
                 NEED_CAPTURE,
             },
@@ -634,7 +647,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "The adapter has to be bought: no open adapter answers the check of these consoles.",
+                "The adapter has to be bought: these consoles check that a pad is licensed, and open firmware such as GP2040-CE can only pass that check on to a licensed device.",
                 LIMIT_POSITION,
             },
             {
@@ -788,16 +801,16 @@ const Quickest QUICKEST[] = {
         "The ESP32-S3 straight into the PlayStation 3, as NS1: Wired Controller (8 ms between two presses, no variation): the quickest there is for it.",
         "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower."},
     {"xbox",
-        "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.",
+        "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.",
         "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
     {"retro",
         "A wireless board paired with BlueRetro, the only way in the setup today. BlueRetro's author measured about 12 ms with a Switch Pro pad.",
         "Quicker, being looked at: wired, with Joypad OS (GameCube, Dreamcast) or a TAStm32 (Nintendo 64, also NES and SNES)."},
     {"xbox360",
-        "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way, with two USB steps.",
+        "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way in the setup today, with two USB steps.",
         "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
     {"psremote",
-        "Not this tile: PS4 and PS5, direct, with a Brook Wingman XE, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.",
+        "Not this tile: PS4 and PS5, direct, with a Brook Wingman XE or P5, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.",
         "Without a board: a virtual DualShock 4 on this computer (the free program VIIPER), which chiaki-ng takes as a gamepad. The setup shows how, on the page of the boards. Experimental."},
     {"xboxremote",
         "Not this tile: Xbox One and Series, direct, with a Brook Wingman XB 3, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.",
@@ -806,14 +819,14 @@ const Quickest QUICKEST[] = {
         "The ESP32-S3 as HID: Keyboard, wired: the only way that presses. The time goes into the presses of Tab, so put the buttons that are used most within a few presses.",
         "New, being looked at: iCTRL for real touches, over the network; expected to be slower."},
     {"psclassic",
-        "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.",
+        "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.",
         "Quicker, being looked at: a Pico that takes the commands of the computer itself, one USB step less (needs firmware work)."},
     {"wiiu",
         "The Raspberry Pi as the GamePad, close to the Wii U and on a network cable to the computer. The picture sets the pace, not the presses.",
         "New, being looked at: OGX-Mini-2026 as a GameCube adapter, wired, for the games that take one."},
     {"psdirect",
-        "This is the quickest way for a PS4 or PS5: wired all the way, through the Brook Wingman XE, with the picture through the capture card.",
-        "Quicker on paper, being looked at: GP2040-CE-class firmware with a licensed dongle for the check (under 1 ms in its own test)."},
+        "This is the quickest way for a PS4 or PS5: wired all the way, through the Brook Wingman XE or P5, with the picture through the capture card.",
+        "Being looked at: a Raspberry Pi Pico with the free firmware GP2040-CE and a licensed device for the check, instead of the Wingman. Probably not quicker: it takes as many USB steps."},
     {"xboxdirect",
         "This is the quickest way for an Xbox One or Series: wired all the way, through the Brook Wingman XB 3, with the picture through the capture card.",
         "New, being looked at: an Xbox Adaptive Controller pressed through its 3.5 mm jacks, or a Titan Two."},
@@ -915,7 +928,7 @@ const char* const HEADINGS[] = {
     "Being looked at",
     "Nothing found yet.",
     "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.",
-    "PS4 and PS5: direct, through a Brook Wingman XE, is the quickest: wired, with an adapter to buy (about 40 dollars or euros), and on a PS5 only in PS4 games. Remote Play needs nothing to buy, but its stream makes it slow.",
+    "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.",
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
     "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     "On every console",
@@ -1076,7 +1089,7 @@ QString overview_html(){
     }, false);
     html += heading("One console, two ways", theme);
     html += list({
-        "PS4 and PS5: direct, through a Brook Wingman XE, is the quickest: wired, with an adapter to buy (about 40 dollars or euros), and on a PS5 only in PS4 games. Remote Play needs nothing to buy, but its stream makes it slow.",
+        "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.",
         "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
         "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     }, false);

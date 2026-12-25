@@ -30,7 +30,8 @@ namespace{
 //  What a request may be: its head, and its body.
 const int MAX_HEADER_BYTES = 16 * 1024;
 const qint64 MAX_BODY_BYTES = 4 * 1024 * 1024;
-//  A connection that sends nothing for this long is closed.
+//  A connection that sends nothing for this long is closed, unless an answer
+//  is still on its way (a call that plays can take longer than this).
 const int IDLE_MS = 5 * 60 * 1000;
 
 const int PARSE_ERROR = -32700;
@@ -538,6 +539,7 @@ McpServer::McpServer(McpBackend& backend, std::string token)
     : m_backend(backend)
     , m_protocol(backend)
     , m_token(std::move(token))
+    , m_idle_ms(IDLE_MS)
 {}
 
 McpServer::~McpServer(){
@@ -609,10 +611,14 @@ void McpServer::accept(){
         connection->socket = socket;
         connection->idle = new QTimer(socket);
         connection->idle->setSingleShot(true);
-        connection->idle->setInterval(IDLE_MS);
+        connection->idle->setInterval(m_idle_ms);
         m_connections.push_back(connection);
 
         QObject::connect(connection->idle, &QTimer::timeout, socket, [this, connection]{
+            if (connection->busy){
+                connection->idle->start();
+                return;
+            }
             drop(connection);
         });
         QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, connection]{
@@ -654,6 +660,7 @@ void McpServer::process(const std::shared_ptr<Connection>& connection){
         connection->socket->write(mcp_http_response(status, body, keep_alive));
         connection->socket->flush();
         connection->busy = false;
+        connection->idle->start();
         if (!keep_alive){
             //  Closed once what was written is out.
             QTcpSocket* socket = connection->socket;

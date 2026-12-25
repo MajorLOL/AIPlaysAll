@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: de melding dat het programma in een map van OneDrive staat, in deze taal.",
+ "AIPlaysAll is in a folder of OneDrive (%1). It writes settings, logs and pictures there all the time, and OneDrive can lock or move them: settings get lost, and a long run can stop.": "AIPlaysAll staat in een map van OneDrive (%1). Het schrijft daar de hele tijd instellingen, logs en plaatjes, en OneDrive kan die vergrendelen of verplaatsen: instellingen raken kwijt en een lange run kan stoppen.",
+ "Close AIPlaysAll and move its whole folder to a place outside OneDrive, such as C:\\AIPlaysAll. Your settings are in that folder and move with it.": "Sluit AIPlaysAll en zet de hele map ervan op een plek buiten OneDrive, zoals C:\\AIPlaysAll. Je instellingen staan in die map en gaan mee."
+}

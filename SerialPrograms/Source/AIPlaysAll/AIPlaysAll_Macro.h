@@ -19,6 +19,9 @@
  *      pause between two rounds and a speed.
  *    - Play the list: a list of steps typed in by hand (the table of Turbo
  *      Macro, with the names of the Switch).
+ *    - Play the steps with pictures: a table of macros that looks at the
+ *      screen between them: wait for a picture, play one macro when it is
+ *      there and another when it is not, stop (AIPlaysAll_MacroSteps.h).
  *    - Show: the steps of a macro in the log, by the names of the console's
  *      own controller (CROSS on a PlayStation, A on an Xbox).
  *    - Save the goal: the screen as it is now becomes the macro's goal
@@ -72,6 +75,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
+#include "AIPlaysAll_MacroSteps.h"
 
 namespace PokemonAutomation{
 
@@ -231,6 +235,7 @@ private:
 class Macro
     : public NintendoSwitch::SingleSwitchProgramInstance
     , public AbstractController::InputSniffer
+    , private ConfigOption::Listener
 {
 public:
     Macro(ClaudePlays::GameId game, VideoOverlay& overlay);
@@ -249,6 +254,7 @@ public:
         RECORD,
         PLAY,
         PLAY_LIST,
+        PLAY_STEPS,
         SHOW,
         SAVE_GOAL,
         TITAN_TWO,
@@ -260,19 +266,24 @@ public:
 
 private:
     virtual void on_command_input(WallClock timestamp, const ControllerState& state) override;
+    //  The table of steps with pictures shows only when it is what to do.
+    virtual void on_config_value_changed(void* object) override;
 
     void record(NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope);
     void play(NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope);
     void play_list(NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope);
+    void play_with_pictures(NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope);
     void show(NintendoSwitch::SingleSwitchProgramEnvironment& env);
     void save_goal(NintendoSwitch::SingleSwitchProgramEnvironment& env);
     void export_titan_two(NintendoSwitch::SingleSwitchProgramEnvironment& env);
 
     //  Runs "rounds" rounds of "one_round" with the pause between them, and
-    //  stops early when the goal is seen (UNTIL).
+    //  stops early when the goal is seen (UNTIL). "stop": one_round sets it
+    //  when no round may follow the one it played.
     void play_rounds(
         NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope,
-        const std::function<uint64_t(AbstractControllerContext& context)>& one_round
+        const std::function<uint64_t(AbstractControllerContext& context)>& one_round,
+        const bool* stop = nullptr
     );
 
     //  What was recorded, as a macro: the file's contents.
@@ -294,6 +305,7 @@ private:
     SimpleIntegerOption<uint32_t> GOAL_DIFFERENCE;
     GoalPartOption GOAL_PART;
     ControllerCommandTables LIST;
+    MacroStepTable STEPS;
 
     struct Snapshot{
         WallClock time;

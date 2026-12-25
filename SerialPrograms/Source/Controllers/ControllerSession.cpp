@@ -267,6 +267,7 @@ std::string ControllerSession::why_no_controller() const{
     ControllerConnection::Status status = ControllerConnection::Status::NOT_CONNECTED;
     std::string status_text;
     bool opened = false;
+    bool port_refused = false;
     {
         ReadSpinLock lg(m_state_lock);
         descriptor = m_descriptor;
@@ -274,6 +275,7 @@ std::string ControllerSession::why_no_controller() const{
             opened = true;
             status = m_connection->status();
             status_text = m_connection->raw_status_text();
+            port_refused = m_connection->port_refused();
         }
     }
     if (!opened){
@@ -290,6 +292,16 @@ std::string ControllerSession::why_no_controller() const{
             "There is no virtual controller (" + descriptor->display_name() + "):\n\n" +
             without_markup(status_text) + "\n\n"
             "Press Start again when the line of the controller, below the picture, says that it is connected.";
+    }
+    if (port_refused){
+        //  The board was not asked anything: its reset button and its firmware
+        //  have nothing to do with it.
+        return
+            "The port of the board does not open (" + descriptor->display_name() + "):\n\n" +
+            without_markup(status_text) + "\n\n"
+            "Press Start again when that is solved. On a page with the button \"Reset Ctrl.\", press that one first.\n\n"
+            "If nothing else uses the board and it keeps happening, unplug all USB cables of the board "
+            "(also the one to the console), plug them in again and wait a few seconds.";
     }
     return
         "The board does not answer (" + descriptor->display_name() + "):\n\n" +

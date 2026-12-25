@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <thread>
+#include <utility>
 #include "Common/Cpp/Exceptions.h"
 //#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -63,13 +64,48 @@ void check_feedback(VideoStream& stream, FeedbackType feedback){
     }
 }
 
-void check_border(VideoStream& stream){
+void check_border(VideoStream& stream, std::chrono::milliseconds wait_for_picture){
     BlackBorderDetector detector;
     VideoOverlaySet set(stream.overlay());
     detector.make_overlays(set);
     VideoSnapshot screen = stream.video().snapshot();
     if (!detector.detect(screen)){
         return;
+    }
+    //  AIPlaysAll: a picture that is black all over is not a TV size below 100%.
+    //  A game that fades to black, or a card that was only just opened, shows
+    //  something soon: wait for it. The wait ends at a picture without a black
+    //  border, because in a fade the edges stay dark for longer.
+    //  When it stays black the program stops, as it always did, also one that
+    //  can do without video (FeedbackType::OPTIONAL_): with a video that gives
+    //  frames it does look at them, and nothing it waits for ever shows.
+    if (is_black_all_over(screen)){
+        stream.log("The picture is black all over. Waiting a moment for something to show...", COLOR_ORANGE);
+        const auto deadline = std::chrono::steady_clock::now() + wait_for_picture;
+        while (std::chrono::steady_clock::now() < deadline){
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            VideoSnapshot next = stream.video().snapshot();
+            if (!next){
+                continue;
+            }
+            if (!detector.detect(next)){
+                stream.log("There is a picture now.", COLOR_BLUE);
+                return;
+            }
+            screen = std::move(next);
+        }
+        if (is_black_all_over(screen)){
+            throw UserSetupError(
+                stream.logger(),
+                "The picture is black all over: the program cannot see the game.\n\n"
+                "1. Is the console on and awake? A Switch only gives a picture from its dock, "
+                "and the dock only with Nintendo's own power adapter.\n"
+                "2. Check the HDMI cable, from the HDMI OUT of the dock or console to the input of the capture card.\n"
+                "3. Close other programs that use the capture card (OBS, Discord, the Camera app).\n"
+                "4. On a PlayStation 4 or 5, turn off HDCP in the settings of the console.\n\n"
+                "Start the program again once the video shows the game."
+            );
+        }
     }
     throw UserSetupError(
         stream.logger(),

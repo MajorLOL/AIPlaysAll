@@ -77,6 +77,13 @@ cv::Mat make_picture(const QJsonArray& spec){
             if (y0 < y1 && x0 < x1){
                 img(cv::Range(y0, y1), cv::Range(x0, x1)) = cv::Scalar(c.at(0).toDouble(), c.at(1).toDouble(), c.at(2).toDouble());
             }
+            //  The map in the stories is one red spot on a white picture, where gamebot.py looked for the Poké Ball button.  Loop::map_visible()
+            //  looks at more of the ball since 24 December 2026: the same red beside its disc.
+            if (y0 <= 1930 && 1930 < y1 && x0 <= 883 && 883 < x1 && x1 - x0 < 60){
+                for (const int x : {883 - 48, 883 + 48}){
+                    img(cv::Rect(x - 4, 1965 - 4, 9, 9)) = cv::Scalar(c.at(0).toDouble(), c.at(1).toDouble(), c.at(2).toDouble());
+                }
+            }
         }
     }
     return img;

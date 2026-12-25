@@ -132,9 +132,11 @@ void start_game_from_home(
     Milliseconds post_wait_time
 ){
     bool video_available = (bool)console.video().snapshot();
+    //  AIPlaysAll: fast_reset_game() below mashes A, so it cannot choose a user.
     if (video_available ||
         ConsoleSettings::instance().START_GAME_REQUIRES_INTERNET ||
-        tolerate_update_menu
+        tolerate_update_menu ||
+        ConsoleSettings::instance().USER_PROFILE_POSITION != 0
     ){
 //        cout << "close game" << endl;
         close_game_from_home(console, context);
@@ -151,6 +153,8 @@ void start_game_from_home(
         return;
     }
 
+    //  AIPlaysAll: nobody chose a user here; this only logs what a Switch 2 does.
+    user_slot_to_use(console, 0);
     fast_reset_game(context, 0ms, 0ms, 0ms);
     context.wait_for_all_requests();
 

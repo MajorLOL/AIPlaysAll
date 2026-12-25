@@ -67,7 +67,10 @@ struct Usage{
 };
 
 //  The price of one request in US dollars, at the public prices of
-//  November 2026. False for a model whose price is not known here.
+//  December 2026. A version of Claude that is not known here is counted at the
+//  price of its line ("claude-sonnet-..."), or else at the highest price there
+//  is: a limit in dollars then still ends what it has to end. False for a
+//  model of someone else.
 bool estimate_cost(
     const QString& model,
     qint64 input, qint64 cache_write, qint64 cache_read, qint64 output,
@@ -265,7 +268,11 @@ struct ClaudeEvents{
 //  since December 2025), each at "<address>/v1/messages". Whatever the
 //  program asks for then goes to that model, under that model's name; the
 //  model of a request (a Claude model) is not used. Nothing goes to
-//  Anthropic, and nothing is counted as a cost.
+//  Anthropic.
+//
+//  The address can also be one on the internet: a service that sells such a
+//  model. What that costs is counted at the price that the user filled in,
+//  and it is held to the limits of the settings like Claude is.
 struct LocalModel{
     //  As normalize_local_url() gives it. Empty: Claude, not a local model.
     QString base_url;
@@ -273,13 +280,31 @@ struct LocalModel{
     QString model;
     //  Only if the server asks for one. Empty: a stand-in is sent.
     QString key;
+    //  What the user filled in as its price: US dollars for a million tokens.
+    //  0: free. Negative: nothing was filled in.
+    double input_usd = -1;
+    double output_usd = -1;
 
     bool active() const{ return !base_url.isEmpty() && !model.isEmpty(); }
+
+    enum class Price{
+        FREE,       //  Filled in as free, or on the user's own network.
+        KNOWN,      //  As filled in.
+        UNKNOWN,    //  Somewhere else, and nothing (or half of it) filled in.
+    };
+    Price price() const;
 };
+
+//  Whether an address is this computer or one of the user's own network: by
+//  its form (localhost, a private address, a name without a dot or one that
+//  ends in ".local"), without asking the network.
+bool on_own_network(const QString& base_url);
 
 //  An address as the user may enter it ("localhost:11434",
 //  "http://127.0.0.1:1234/v1/") as the base the paths go after
-//  ("http://localhost:11434"). Empty if it is not an address.
+//  ("http://localhost:11434"). Without "http://" or "https://" in front it is
+//  http on the user's own network and https elsewhere. Empty if it is not an
+//  address.
 QString normalize_local_url(const QString& entered);
 
 //  What to tell the user about an error of a local model's server.
@@ -333,6 +358,10 @@ public:
     }
     //  As its source gives it now.
     LocalModel local_model() const;
+    //  Who answers a request for that model of Claude now: that model, or the
+    //  local one (with its address). What one of them thought cannot go to
+    //  another: a conversation that moves goes on without it (Agent).
+    QString answers(const QString& model) const;
 
     //  Times between tries: 0 for the tests.
     void set_retry_scale(double scale){ m_retry_scale = scale; }

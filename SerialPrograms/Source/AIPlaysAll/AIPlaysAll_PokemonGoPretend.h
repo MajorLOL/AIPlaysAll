@@ -136,7 +136,7 @@ public:
     bool setting(const QString&, bool fallback) override{ return fallback; }
     bool wanted(const QString&) override{ return true; }
     QString count(const QString&) override{ return QString(); }
-    void gifts_round() override{}
+    bool gifts_round() override{ return true; }
     void check_menu_full() override{}
     void check_all_full() override{}
     int clean_bag() override{ return 0; }

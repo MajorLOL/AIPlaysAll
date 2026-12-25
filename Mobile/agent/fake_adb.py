@@ -5,7 +5,8 @@ connection to it). Every call is written to the file in FAKE_ADB_LOG, one line e
 FAKE_SCRCPY_DIR     a folder: scrcpy's server is played too. `adb forward tcp:P ...` writes P there, and
                     `adb shell ... app_process ... com.genymobile.scrcpy.Server ...` listens on P as the server
                     would: its dummy byte, then the H.264 of FAKE_SCRCPY_H264 with scrcpy's framing (see
-                    fake_h264.py), silence for the sound, or for control what it is sent, kept in touch.bin."""
+                    fake_h264.py), silence for the sound, or for control what it is sent, kept in touch.bin.
+FAKE_INPUT_FAIL_FILE  while this file is there, `input` is refused as by an Android that takes no touches from a computer."""
 
 import os
 import re
@@ -23,6 +24,17 @@ def png(width, height, colour):
             + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(row * height))
             + chunk(b"IEND", b""))
+
+
+REFUSED = ("Exception occurred while executing 'swipe':\n"
+           "java.lang.SecurityException: Injecting input events requires the caller (or the source of the instrumentation, if any) "
+           "to have the INJECT_EVENTS permission.\n"
+           "\tat com.android.server.input.InputManagerService.injectInputEventToTarget(InputManagerService.java:900)\n")
+
+
+def refuses(command):
+    path = os.environ.get("FAKE_INPUT_FAIL_FILE")
+    return bool(path) and os.path.exists(path) and command.lstrip("{ ").startswith("input ")
 
 
 SESSION_LINE = re.compile(r"^\{ (.*) ; \} </dev/null 2>&1; echo (\S+) \$\?$")
@@ -50,6 +62,9 @@ def session(log, off_file):
         if os.environ.get("FAKE_SHELL_FAIL") and command.startswith(os.environ["FAKE_SHELL_FAIL"]):
             sys.stdout.write("Error: the command failed\n")
             code = 1
+        if refuses(command):
+            sys.stdout.write(REFUSED)
+            code = 255
         sys.stdout.write("%s %d\n" % (mark, code))
         sys.stdout.flush()
     return 0
@@ -137,6 +152,9 @@ def main(argv):
     if os.environ.get("FAKE_ADB_FAIL") or (off_file and os.path.exists(off_file)):
         sys.stderr.write("error: device offline\n")
         return 1
+    if args[:1] == ["shell"] and refuses(" ".join(args[1:])):
+        sys.stderr.write(REFUSED)
+        return 255
     scrcpy = os.environ.get("FAKE_SCRCPY_DIR")
     if scrcpy and args[:1] == ["forward"] and len(args) >= 3 and args[1].startswith("tcp:"):
         with open(os.path.join(scrcpy, "forward"), "w", encoding="utf-8") as handle:
