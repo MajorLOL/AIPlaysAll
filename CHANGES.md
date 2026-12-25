@@ -149,6 +149,7 @@ A review of the whole code on 12 November 2026 (cppcheck, clang-tidy and reading
 | 6 | `Common/Cpp/Logging/LastLogTracker.cpp` | `get_recent(lines)` returned the oldest lines, not the latest. | The last `lines` entries. |
 | 7 | `Common/Cpp/ExpressionEvaluator.cpp` | The loop over the parsed expression shortened the vector it was going through. | The `pop_back()` is gone. |
 | 8 | `VideoPipeline/UI/VideoSourceSelectorWidget.cpp` | A bounds check with `>` where `>=` was meant. | `>=`. |
+| 8a | `Common/Qt/Options/EditableTableWidget.cpp` | A table fits its columns when a row is added or removed, and a hidden cell counted as no width. A cell that showed up later, after another choice in its row, stayed as narrow as the title of its column, and the name in it could not be read. | A hidden cell keeps its width in the table. |
 | 9 | `AudioPipeline/IO/AudioFileLoader.cpp` | A WAV file with 0 channels divided by zero. | Refused, like one with more than 8 channels. |
 | 10 | `PokemonFRLG_Navigation.cpp`, `spam_first_move()` | The counter of failures was tested but never raised: a battle in which nothing was detected went on forever. | It is raised when nothing is detected. |
 | 11 | `PokemonFRLG_PickupFarmer.cpp` | The counter of failed encounters was made anew in every round, so "failed 5 times" could never happen. The option "Prevent Pokémon from evolving" was used but not on the page (24 December 2026). | It lives outside the loop. The option is on the page. |

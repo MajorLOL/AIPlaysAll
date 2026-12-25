@@ -1714,6 +1714,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
