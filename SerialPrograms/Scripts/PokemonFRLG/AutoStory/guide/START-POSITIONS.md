@@ -643,10 +643,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Lavender Town Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: Snorlax |
+| **10** | Route 12 | (14, 69) | down | After a save | WALK: RareCandyRoute12 |
 
 **Step 1:** Lavender Town Pokemon Center 1F (7, 4), facing up
 
 ![C6_01_SNORLAX_TO_FUCHSIA step 1](images/LavenderTown_PokemonCenter_1F_7_4_up.png)
+
+**Step 10:** Route 12 (14, 69), facing down
+
+![C6_01_SNORLAX_TO_FUCHSIA step 10](images/Route12_14_69_down.png)
 
 ## C6_02_SAFARI_ZONE
 

@@ -36,6 +36,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
+#include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_InputTimingTest.h"
 
 namespace PokemonAutomation{
@@ -193,6 +194,8 @@ void InputTimingTest::program(SingleSwitchProgramEnvironment& env, ProController
     InputTimingTest_Descriptor::Stats& stats = env.current_stats<InputTimingTest_Descriptor::Stats>();
 
     env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG Input Timing Test, experimental)", COLOR_BLUE);
+
+    home_black_border_check(env.console, context);
 
     const uint16_t presses = PRESSES;
     const Milliseconds hold((int64_t)(uint16_t)HOLD_MS);
