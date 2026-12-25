@@ -205,8 +205,10 @@ void use_sweet_scent_checked(ConsoleHandle& console, ProControllerContext& conte
 ShinyHuntSweetScent::ShinyHuntSweetScent()
     : HOW_TO(
         "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Stand in the grass "
-        "(or in a cave) where the Pokémon you want appears, with a lead that can always run (a Smoke Ball, or "
-        "faster than the wild ones). For Sweet Scent, a Pokémon in the party must know it: the program finds it "
+        "(or in a cave) where the Pokémon you want appears, with a lead that can always run: one with a Smoke Ball "
+        "or the ability Run Away. Being faster than the wild ones works too, but not against Diglett, Dugtrio and "
+        "Wobbuffet: they can stop you from running, and then the program has to fight with the first move of the "
+        "lead. For Sweet Scent, a Pokémon in the party must know it: the program finds it "
         "in the party by itself and stops with a message if no one knows it. For turning in place, stand in the grass facing another way than the first turn. Turning "
         "takes no steps, so it works in the Safari Zone too.<br><br>"
         "Experimental: not tried on a Switch yet."
