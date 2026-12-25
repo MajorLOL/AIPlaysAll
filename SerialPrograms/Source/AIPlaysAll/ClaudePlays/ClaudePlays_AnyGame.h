@@ -68,6 +68,8 @@ struct PadLayout{
     //  It has a button for the console's menu (HOME; on a PlayStation the
     //  PS button). The original Xbox has none.
     bool has_home = true;
+    //  For the AI: how the program sees the game.
+    std::string seen_by = "sees the console's screen through a capture card";
 
     bool has_button(const std::string& button) const;
 };
@@ -105,6 +107,9 @@ const PadLayout& iphone_keyboard_layout();
 //  The PlayStation Classic's pad: CROSS, CIRCLE, SQUARE, TRIANGLE, L1, R1,
 //  L2, R2, START, SELECT and the d-pad. No sticks, no HOME.
 const PadLayout& psclassic_controller_layout();
+//  The Game Boy that the built-in mGBA plays: A, B, START, SELECT and the
+//  d-pad. No console and no capture card, no sticks and no HOME.
+const PadLayout& game_boy_layout();
 //  The layout of a kind of pad.
 const PadLayout& pad_layout(PadKind pad);
 
@@ -281,6 +286,17 @@ ScreenThumb screen_thumb(const ImageViewRGB32& picture);
 double thumb_difference(const ScreenThumb& first, const ScreenThumb& second);
 //  A black screen: a fade, or a scene loading.
 bool thumb_is_black(const ScreenThumb& thumb);
+
+//  What the program says of the screen at the end of a result: "Screen: 22%
+//  of the picture differs from before the action; still now." A change of
+//  less than a hundredth is said to be small and where it is (the cursor of a
+//  menu that moved, a number), not left out: the AI goes by this line to tell
+//  whether a press did anything. "before": before the action. "after" and
+//  "later": two pictures after it, a moment apart. "acted": something was
+//  pressed.
+std::string screen_line(
+    const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted
+);
 
 
 

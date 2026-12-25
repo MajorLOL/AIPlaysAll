@@ -128,6 +128,9 @@ enum class PadKind{
     //  The pad of the PlayStation Classic (OGX-Mini in its PlayStation
     //  Classic mode): the first PlayStation's, without sticks.
     PSCLASSIC_CONTROLLER,
+    //  The eight buttons of a Game Boy: the mGBA built into the program takes
+    //  them from the Pro Controller (START is its PLUS, SELECT its MINUS).
+    GAME_BOY,
 };
 
 struct GameProfile{

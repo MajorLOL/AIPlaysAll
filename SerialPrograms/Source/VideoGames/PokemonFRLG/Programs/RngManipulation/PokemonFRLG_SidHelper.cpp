@@ -56,7 +56,12 @@ std::unique_ptr<StatsTracker> SidHelper_Descriptor::make_stats() const{
 }
 
 SidHelper::SidHelper()
-    : LANGUAGE(
+    : GAME_OPTIONS(
+        "<b>Setup:</b><br>In the game options: Text Speed: Fast and Button Mode: Help, saved before you start the new game."
+        "<br>A new game takes over the options of the save that is already there, and they cannot be changed in the introduction. Without a save the text runs at Mid and the SIDs are wrong: then save once with these options first."
+        "<br>The SIDs only need the text speed; the RNG programs need Button Mode: Help afterwards."
+    )
+    , LANGUAGE(
         "<b>Game Language:</b><br>"
         "Language affects the number of advances (based on the number of text characters) that pass after the last button press.",
         {
@@ -91,6 +96,7 @@ SidHelper::SidHelper()
         &NOTIFICATION_ERROR_FATAL,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(SIDS_DISPLAY);
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(TARGET_ADVANCES);

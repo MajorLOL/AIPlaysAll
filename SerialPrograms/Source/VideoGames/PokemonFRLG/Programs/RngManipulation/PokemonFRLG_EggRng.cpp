@@ -268,6 +268,7 @@ EggRng::EggRng()
         &NOTIFICATION_PROGRAM_FINISH,
         })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);

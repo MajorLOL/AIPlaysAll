@@ -7,6 +7,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "PeriodicRunner_Tests.h"
 #include "PeriodicRunner.h"
+#include "Watchdog.h"
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -192,11 +193,44 @@ public:
 
 
 
+//  AIPlaysAll: The resets of the video and the audio while nothing comes in.
+class Test_Watchdog_ShouldReset : public UnitTest{
+public:
+    Test_Watchdog_ShouldReset()
+        : UnitTest("Common::Watchdog - resets back off while nothing comes in")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        //  The timeouts of the first 4 minutes, with a period of 5 seconds.
+        std::string resets;
+        for (uint32_t misses = 1; misses <= 48; misses++){
+            if (watchdog_should_reset(misses)){
+                resets += std::to_string(misses) + " ";
+            }
+        }
+        if (resets != "1 2 4 8 12 24 36 48 "){
+            return UnitTestResult("The resets came at the timeouts: " + resets);
+        }
+        //  Hours later there is still one every 12 timeouts.
+        size_t late = 0;
+        for (uint32_t misses = 10001; misses <= 10120; misses++){
+            late += watchdog_should_reset(misses) ? 1 : 0;
+        }
+        if (late != 10){
+            return UnitTestResult("Resets in 120 late timeouts: " + std::to_string(late));
+        }
+        return true;
+    }
+};
+
+
+
 void add_tests_PeriodicRunner(UnitTestDatabase& database){
     database.add<Test_PeriodicRunner_SkipMissedSlots>();
     database.add<Test_PeriodicRunner_FiresOnSchedule>();
     database.add<Test_PeriodicRunner_FirstRunScheduled>();
     database.add<Test_PeriodicRunner_TriggerRunNow>();
+    database.add<Test_Watchdog_ShouldReset>();
 }
 
 

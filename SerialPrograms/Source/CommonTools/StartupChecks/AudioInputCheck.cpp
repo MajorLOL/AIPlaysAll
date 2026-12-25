@@ -65,6 +65,12 @@ void assert_audio_input(
             return;
         }
         logger.log("No sound comes in yet. Waiting for it...", COLOR_ORANGE);
+        //  The longer an audio input gives nothing, the less often it is reset.
+        //  Start over, so that it is tried again while this waits.
+        AudioSession* session = dynamic_cast<AudioSession*>(&audio);
+        if (session != nullptr){
+            session->restart_watchdog_backoff();
+        }
         if (wait_for_audio(audio, scope, timeout)){
             logger.log("The sound comes in now.", COLOR_BLUE);
             return;

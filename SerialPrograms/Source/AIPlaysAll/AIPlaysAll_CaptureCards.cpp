@@ -18,6 +18,7 @@
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "CommonFramework/VideoPipeline/Backends/MediaServicesQt6.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
@@ -541,6 +542,58 @@ int setup_card_index(
     }
     return setup_card_index(names, wanted);
 }
+int named_card_index(
+    const QStringList& names, const QString& wanted,
+    const QList<QByteArray>& ids, const QByteArray& wanted_id,
+    const QList<QByteArray>& others, const QList<QByteArray>& two_seen
+){
+    const int count = (int)std::min(names.size(), ids.size());
+    const int by_id = wanted_id.isEmpty() ? -1 : (int)ids.indexOf(wanted_id);
+    if (by_id >= 0 && by_id < count && (wanted.isEmpty() || names[by_id] == wanted)){
+        return by_id;
+    }
+    int found = -1;
+    for (int c = 0; c < count; c++){
+        if (wanted.isEmpty() || names[c] != wanted){
+            continue;
+        }
+        const QByteArray kind = camera_kind(ids[c]);
+        if (kind.isEmpty()){
+            return c;       //  The ids do not say which card it is: the first with its name.
+        }
+        if (found >= 0 || two_seen.contains(kind) || others.contains(ids[c])){
+            return -1;
+        }
+        found = c;
+    }
+    return found;
+}
+int stand_in_index(const QStringList& names, const QList<QByteArray>& ids, const QList<QByteArray>& others){
+    int unknown = -1;
+    for (int c = 0; c < (int)std::min(names.size(), ids.size()); c++){
+        if (others.contains(ids[c])){
+            continue;
+        }
+        if (is_capture_card(names[c])){
+            return c;
+        }
+        if (unknown < 0 && recognize_capture_card(names[c]) == nullptr){
+            unknown = c;
+        }
+    }
+    return unknown;
+}
+int card_index_after_change(
+    int chosen, const QStringList& names, const QList<QByteArray>& ids,
+    const QString& used, const QByteArray& used_id
+){
+    if (chosen >= 0){
+        return chosen;
+    }
+    //  By its id first: two cards of the same kind have the same name.
+    const int by_id = used_id.isEmpty() ? -1 : (int)ids.indexOf(used_id);
+    return by_id >= 0 || used.isEmpty() ? by_id : (int)names.indexOf(used);
+}
 QString setup_card_name(){
     //  Where the setup page keeps it (AIPlaysAll_Setup.cpp, LiveInput).
     return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
@@ -549,6 +602,27 @@ QString setup_card_name(){
 QByteArray setup_card_id(){
     return QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
         .value(instance_setting_key("capture_device_id")).toByteArray();
+}
+namespace{
+//  In the Setup store, per installation: the ids of the cards that were chosen
+//  before the one that is now.
+const char* const EARLIER_KEY = "capture_device_ids_before";
+QStringList earlier_cards(const QSettings& settings){
+    return settings.value(instance_setting_key(EARLIER_KEY)).toStringList();
+}
+}
+void keep_setup_card(const QString& name, const QByteArray& id){
+    //  The id too: two cards of the same kind have the same name.
+    QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+    const QString before = settings.value(instance_setting_key("capture_device_id")).toString();
+    QStringList earlier = earlier_cards(settings);
+    if (!before.isEmpty() && before.toUtf8() != id && !earlier.contains(before)){
+        earlier << before;
+        settings.setValue(instance_setting_key(EARLIER_KEY), earlier);
+    }
+    settings.setValue(instance_setting_key("capture_device"), name);
+    settings.setValue(instance_setting_key("capture_device_id"), id);
+    capture_card_chosen(id.toStdString());
 }
 namespace{
 std::atomic<int> setup_choices_off_count{0};
@@ -563,22 +637,111 @@ bool setup_choices_off(){
     return setup_choices_off_count.load() > 0;
 }
 
-SetupCard setup_capture_card(){
-    if (setup_choices_off()){
-        return SetupCard();
-    }
+namespace{
+//  The video inputs now, from the list the video pipeline keeps.
+void video_inputs(QStringList& names, QList<QByteArray>& ids){
     const QList<QCameraDevice> cameras = GlobalMediaServices::instance().get_all_cameras_blocking();
-    QStringList names;
-    QList<QByteArray> ids;
     for (const QCameraDevice& camera : cameras){
         names << camera.description();
         ids << camera.id();
     }
-    const int index = setup_card_index(names, setup_card_name(), ids, setup_card_id());
-    if (index < 0){
-        return {};
+}
+//  The id that a camera, saved by a program, has now: another one in another USB
+//  port. Empty: it is not there, or it is not certain which one it is.
+std::string id_now(const std::string& saved_id){
+    const MovedCard card = moved_capture_card(saved_id);
+    if (!card.id.empty() || card.doubt){
+        return card.id;
     }
-    return {cameras[index].id().toStdString(), names[index].toStdString()};
+    QStringList names;
+    QList<QByteArray> ids;
+    video_inputs(names, ids);
+    return ids.contains(QByteArray::fromStdString(saved_id)) ? saved_id : std::string();
+}
+}
+SetupCard setup_capture_card(){
+    if (setup_choices_off()){
+        return SetupCard();
+    }
+    QStringList names;
+    QList<QByteArray> ids;
+    video_inputs(names, ids);
+    int index = chosen_card_now(names, ids);
+    if (index < 0 && setup_card_name().isEmpty()){
+        //  None was chosen: the first capture card.
+        index = setup_card_index(names, QString());
+    }
+    return index < 0 ? SetupCard() : SetupCard{ids[index].toStdString(), names[index].toStdString()};
+}
+SetupCard missing_setup_card(){
+    const QString name = setup_card_name();
+    if (setup_choices_off() || name.isEmpty()){
+        return SetupCard();
+    }
+    QStringList names;
+    QList<QByteArray> ids;
+    video_inputs(names, ids);
+    if (chosen_card_now(names, ids) >= 0){
+        return SetupCard();
+    }
+    const QByteArray id = setup_card_id();
+    return {camera_kind(id).isEmpty() ? std::string() : id.toStdString(), name.toStdString()};
+}
+bool is_setup_card(const std::string& saved_id){
+    if (setup_choices_off() || setup_card_name().isEmpty()){
+        return false;
+    }
+    const QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+    if (setup_card_id() == QByteArray::fromStdString(saved_id) ||
+        earlier_cards(settings).contains(QString::fromStdString(saved_id))
+    ){
+        return true;
+    }
+    const std::string id = id_now(saved_id);
+    return id.empty() || id == setup_capture_card().id;
+}
+bool is_earlier_card_audio(const std::string& audio_id){
+    const QStringList earlier = earlier_cards(
+        QSettings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat)
+    );
+    if (setup_choices_off() || earlier.isEmpty()){
+        return false;
+    }
+    QStringList names;
+    QList<QByteArray> ids;
+    video_inputs(names, ids);
+    for (int c = 0; c < (int)ids.size(); c++){
+        if (earlier.contains(QString::fromUtf8(ids[c])) &&
+            card_audio_id({ids[c].toStdString(), names[c].toStdString()}) == audio_id
+        ){
+            return true;
+        }
+    }
+    return false;
+}
+std::string missing_card_text(const VideoFeed& video){
+    const VideoSession* session = dynamic_cast<const VideoSession*>(&video);
+    if (session == nullptr){
+        return std::string();
+    }
+    //  Only when it has the card of the setup page: the picture can also come
+    //  from another card, a window or an emulator that was chosen for it.
+    VideoSourceOption option;
+    session->save(option);
+    if (option.descriptor()->type != VideoSourceType::None || option.m_none_chosen){
+        return std::string();
+    }
+    const std::string name = missing_setup_card().name;
+    if (name.empty()){
+        return std::string();
+    }
+    return (
+        tr_ui("%1, the capture card of this installation, is not connected.").arg(QString::fromStdString(name)) +
+        "\n\n" + missing_card_advice()
+    ).toStdString();
+}
+QString missing_card_advice(){
+    return tr_ui("Plug it into this computer and press Start again. Is it plugged in, or do you want to use another one? Then click on the name of the card below the picture and pick it.");
 }
 
 
@@ -682,6 +845,48 @@ void set_moved(QSettings& settings, const QByteArray& saved, const QByteArray& f
         settings.setValue(key, pairs);
     }
 }
+
+//  Under cards_lock.
+QList<QByteArray> kinds_seen_twice(const QSettings& settings){
+    QList<QByteArray> kinds;
+    for (const QString& kind : settings.value(TWO_SEEN_KEY).toStringList() + two_seen_here){
+        kinds << kind.toLatin1();
+    }
+    return kinds;
+}
+//  card_now() for a card of this installation, with what is kept of it.
+CardNow find_card(const QList<QByteArray>& ids, const QByteArray& saved, const QByteArray& shown){
+    std::lock_guard<std::mutex> lg(cards_lock);
+    QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+    QByteArray moved_to;
+    const QStringList pairs = settings.value(instance_setting_key(MOVED_KEY)).toStringList();
+    for (int c = 0; c + 1 < (int)pairs.size(); c += 2){
+        if (pairs[c].toUtf8() == saved){
+            moved_to = pairs[c + 1].toUtf8();
+        }
+    }
+    const CardNow card = card_now(
+        ids, saved, shown, moved_to,
+        ids.contains(saved) ? QList<QByteArray>() : cards_of_others(),
+        kinds_seen_twice(settings)
+    );
+    if (card.index >= 0){
+        set_moved(settings, saved, ids[card.index] == saved ? QByteArray() : ids[card.index]);
+    }
+    return card;
+}
+}
+QList<QByteArray> cards_of_others(){
+    const QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+    QList<QByteArray> found;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const InstanceInfo& instance : InstanceRegistry(shared_base_path()).list(now, false)){
+        const std::string id = instance.id.toStdString();
+        if (id != current_instance()){
+            found << settings.value(instance_setting_key_for("capture_device_id", id)).toByteArray();
+        }
+    }
+    return found;
 }
 void remember_cards(const QList<QByteArray>& ids){
     const QList<QByteArray> kinds = kinds_with_two(ids);
@@ -719,36 +924,20 @@ MovedCard moved_capture_card(const std::string& saved_id, const std::string& sho
         ids << camera.id();
     }
 
-    std::lock_guard<std::mutex> lg(cards_lock);
-    QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
-    QList<QByteArray> two_seen;
-    for (const QString& kind : settings.value(TWO_SEEN_KEY).toStringList() + two_seen_here){
-        two_seen << kind.toLatin1();
-    }
-    QByteArray moved_to;
-    const QStringList pairs = settings.value(instance_setting_key(MOVED_KEY)).toStringList();
-    for (int c = 0; c + 1 < (int)pairs.size(); c += 2){
-        if (pairs[c].toUtf8() == saved){
-            moved_to = pairs[c + 1].toUtf8();
-        }
-    }
-    QList<QByteArray> others;
-    if (!ids.contains(saved)){
-        const qint64 now = QDateTime::currentMSecsSinceEpoch();
-        for (const InstanceInfo& instance : InstanceRegistry(shared_base_path()).list(now, false)){
-            const std::string id = instance.id.toStdString();
-            if (id != current_instance()){
-                others << settings.value(instance_setting_key_for("capture_device_id", id)).toByteArray();
-            }
-        }
-    }
-
-    const CardNow card = card_now(ids, saved, QByteArray::fromStdString(shown_id), moved_to, others, two_seen);
+    const CardNow card = find_card(ids, saved, QByteArray::fromStdString(shown_id));
     if (card.index < 0){
         return {std::string(), std::string(), card.doubt};
     }
-    set_moved(settings, saved, ids[card.index] == saved ? QByteArray() : ids[card.index]);
     return {ids[card.index].toStdString(), cameras[card.index].description().toStdString(), false};
+}
+int chosen_card_now(const QStringList& names, const QList<QByteArray>& ids){
+    const QByteArray id = setup_card_id();
+    if (!camera_kind(id).isEmpty()){
+        return find_card(ids, id, QByteArray()).index;
+    }
+    std::lock_guard<std::mutex> lg(cards_lock);
+    const QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
+    return named_card_index(names, setup_card_name(), ids, id, cards_of_others(), kinds_seen_twice(settings));
 }
 void capture_card_chosen(const std::string& id){
     std::lock_guard<std::mutex> lg(cards_lock);
@@ -1014,6 +1203,55 @@ int capture_card_tests(QStringList& report){
         check(two == QList<QByteArray>{camera_kind(old_place)}, "two cards of one kind are connected");
         check(kinds_with_two({webcam, old_place, old_place, "/dev/video0", "/dev/video1", ""}).isEmpty(), "no two cards of one kind");
         check(moved_card_index({webcam, third_place}, old_place, {}, two) == -1, "there were two once: no guess");
+    }
+    {
+        //  The card of this installation is unplugged, and that of the second console stays.
+        const QString hd = "Game Capture HD60 X";
+        const QString dongle = "USB3 Video";
+        const QByteArray hd_id = "\\\\?\\usb#vid_0fd9&pid_008a&mi_00#7&1a&0&0000#{e5323777}\\global";
+        const QByteArray hd_moved = "\\\\?\\usb#vid_0fd9&pid_008a&mi_00#8&2b&0&0000#{e5323777}\\global";
+        const QByteArray dongle_id = "\\\\?\\usb#vid_345f&pid_2130&mi_00#7&4c&0&0000#{e5323777}\\global";
+        const QByteArray dongle_two = "\\\\?\\usb#vid_345f&pid_2130&mi_00#9&5d&0&0000#{e5323777}\\global";
+        const QByteArray other_maker = "\\\\?\\usb#vid_534d&pid_2109&mi_00#6&7f&0&0000#{e5323777}\\global";
+        const QList<QByteArray> others{dongle_id};
+        //  As the programs find it (card_now()); no other one in its place.
+        const auto now = [&](const QList<QByteArray>& ids, const QByteArray& wanted){
+            return card_now(ids, wanted, QByteArray(), QByteArray(), others, {}).index;
+        };
+        check(now({hd_id, dongle_id}, hd_id) == 0, "the chosen card is there");
+        check(now({dongle_id}, hd_id) == -1, "the chosen card is not connected: not the one of the other console");
+        check(now({}, hd_id) == -1, "the chosen card is not connected, and no other");
+        check(now({dongle_id, hd_moved}, hd_id) == 1, "the chosen card is in another USB port");
+        check(now({dongle_id}, dongle_two) == -1, "the one with its name is the card of another installation");
+        //  By its name: a choice from before the ids were kept, and Linux,
+        //  where the id is a number.
+        const auto by_name = [&](
+            const QStringList& names, const QString& wanted, const QList<QByteArray>& ids,
+            const QByteArray& wanted_id, const QList<QByteArray>& two_seen
+        ){
+            return named_card_index(names, wanted, ids, wanted_id, others, two_seen);
+        };
+        check(by_name({dongle, hd}, hd, {dongle_id, hd_moved}, "", {}) == 1, "a choice from before the ids were kept");
+        check(by_name({dongle}, hd, {dongle_id}, "", {}) == -1, "and that card is not connected");
+        check(by_name({hd, dongle}, "", {hd_id, dongle_id}, "", {}) == -1, "none was chosen");
+        check(by_name({dongle}, dongle, {dongle_id}, "", {}) == -1, "the only one with that name was chosen by another installation");
+        check(by_name({dongle}, dongle, {dongle_two}, "", {camera_kind(dongle_two)}) == -1, "there were two of them once: it can be the other one");
+        check(by_name({dongle, dongle}, dongle, {other_maker, dongle_two}, "", {}) == -1, "there are two with that name, and neither is certain");
+        check(by_name({dongle, hd}, hd, {"/dev/video0", "/dev/video2"}, "/dev/video2", {}) == 1, "Linux: the number and the name");
+        check(by_name({dongle, hd}, hd, {"/dev/video0", "/dev/video2"}, "/dev/video0", {}) == 1, "the numbers changed places: by its name");
+        check(by_name({dongle}, hd, {"/dev/video0"}, "/dev/video0", {}) == -1, "another card has its number now");
+        //  What the page shows meanwhile: no card of another installation.
+        const QByteArray webcam = "\\\\?\\usb#vid_046d&pid_0825&mi_00#7&9f&0&0000#{e5323777}\\global";
+        check(stand_in_index({dongle}, {dongle_id}, others) == -1, "only the card of the other console is there: no picture");
+        check(stand_in_index({"Integrated Webcam", dongle, hd}, {webcam, dongle_id, hd_moved}, others) == 2, "a capture card that no other installation chose");
+        check(stand_in_index({"Integrated Webcam", dongle, "Some Card"}, {webcam, dongle_id, hd_moved}, others) == 2, "or one that is not known by its name");
+        check(stand_in_index({"Integrated Webcam", "OBS Virtual Camera"}, {webcam, "obs"}, {}) == -1, "but no webcam and no picture of a program");
+
+        //  What the page shows after a card came or went.
+        check(card_index_after_change(-1, {dongle}, {dongle_id}, hd, hd_id) == -1, "the chosen card, which was shown, went away");
+        check(card_index_after_change(-1, {hd, dongle}, {hd_moved, dongle_id}, dongle, dongle_id) == 1, "not the chosen one that comes: the card that is shown stays");
+        check(card_index_after_change(0, {hd, dongle}, {hd_id, dongle_id}, dongle, dongle_id) == 0, "the chosen card comes back: it is shown again by itself");
+        check(card_index_after_change(-1, {dongle, dongle}, {dongle_id, dongle_two}, dongle, dongle_two) == 1, "of two with one name the one that was shown");
     }
 
     //  The sound of the card.

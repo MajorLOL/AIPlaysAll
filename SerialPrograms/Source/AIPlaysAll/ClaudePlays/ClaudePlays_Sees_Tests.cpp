@@ -18,6 +18,7 @@
  *
  */
 
+#include <algorithm>
 #include <cctype>
 #include <string>
 #include <vector>
@@ -30,6 +31,7 @@
 #include "ClaudePlays_Consoles.h"
 #include "ClaudePlays_KnownGames.h"
 #include "ClaudePlays_Measure.h"
+#include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Sees_Tests.h"
 #include "ClaudePlays_Takeover.h"
@@ -148,6 +150,31 @@ public:
                 failures += takeover + " ";
             }
         }
+        //  The games of the built-in mGBA: a Game Boy's buttons, each of
+        //  which the program can press, and no word of a capture card.
+        for (GameId id : all_games()){
+            const GameProfile& profile = game_profile(id);
+            if (!profile.built_in_mgba){
+                continue;
+            }
+            const PadLayout& pad = pad_layout(profile.pad);
+            NintendoSwitch::Button button = NintendoSwitch::BUTTON_NONE;
+            if (!pad.has_button("START") || !pad.has_button("SELECT") || pad.has_button("PLUS") || pad.has_button("X") ||
+                pad.has_home || !button_of_pad(profile.pad, "START", button) || button != NintendoSwitch::BUTTON_PLUS ||
+                !button_of_pad(profile.pad, "SELECT", button) || button != NintendoSwitch::BUTTON_MINUS
+            ){
+                failures += "The buttons of " + profile.identifier + " are not a Game Boy's. ";
+            }
+            GameFacts facts;
+            facts.name = profile.name;
+            facts.notes = profile.notes;
+            const std::string told = any_game_instructions(pad, AnyGameOptions(), facts, profile.save_routine);
+            if (told.find("capture card") != std::string::npos || told.find("PLUS") != std::string::npos ||
+                told.find("Switch") != std::string::npos || told.find("emulator") == std::string::npos
+            ){
+                failures += "The AI is told of a console for " + profile.identifier + ". ";
+            }
+        }
         //  The buttons a known game's notes name (the words in capitals)
         //  are those of its list's pad.
         for (GameId list : all_games()){
@@ -192,7 +219,8 @@ public:
         const char* const BARS = "the black around it is left out";
         for (GameId id : all_games()){
             const GameProfile& profile = game_profile(id);
-            const ConsoleTraits& traits = console_traits(profile.console);
+            const std::string traits_of = traits_code(profile);
+            const ConsoleTraits& traits = console_traits(traits_of);
             AnyGameOptions options;
             options.timing = traits.timing;
             options.picture_aspects = traits.picture_aspects;
@@ -226,6 +254,72 @@ public:
     }
 };
 
+
+//  What the end of a result says of the screen: a cursor that moved is not
+//  "the same".
+class Test_ScreenLine : public UnitTest{
+public:
+    Test_ScreenLine()
+        : UnitTest("ClaudePlays::ScreenLine - what changed on the screen, in words")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        ScreenThumb before;
+        before.cells.assign((size_t)ScreenThumb::WIDTH * ScreenThumb::HEIGHT * 3, 200);
+        auto with = [&](int left, int top, int width, int height){
+            ScreenThumb thumb = before;
+            for (int row = top; row < top + height; row++){
+                for (int column = left; column < left + width; column++){
+                    for (size_t channel = 0; channel < 3; channel++){
+                        thumb.cells[((size_t)row * ScreenThumb::WIDTH + (size_t)column) * 3 + channel] = 90;
+                    }
+                }
+            }
+            return thumb;
+        };
+        ScreenThumb corners = with(1, 1, 2, 2);
+        const ScreenThumb corner = with(60, 33, 2, 2);
+        for (size_t c = 0; c < corners.cells.size(); c++){
+            corners.cells[c] = std::min(corners.cells[c], corner.cells[c]);
+        }
+        const std::string SAME = "Screen: the same as before the action; still now.";
+        auto small = [](const std::string& where){
+            return "Screen: only a small spot changed, " + where + " (a cursor or a number, say); still now.";
+        };
+        struct Case{
+            const char* name;
+            ScreenThumb after;
+            ScreenThumb later;
+            bool acted;
+            std::string expected;
+        };
+        const std::vector<Case> cases{
+            {"nothing", before, before, true, SAME},
+            {"one cell, in one of the two pictures", before, with(9, 9, 1, 1), true, SAME},
+            {"a cursor at the top right", with(50, 4, 2, 3), with(50, 4, 2, 3), true, small("near the top right")},
+            {"a cursor at the left", with(3, 17, 2, 2), with(3, 17, 2, 2), true, small("near the left edge")},
+            {"a number at the bottom", with(30, 33, 4, 2), with(30, 33, 4, 2), true, small("near the bottom edge")},
+            {"a cursor in the middle", with(31, 17, 2, 2), with(31, 17, 2, 2), true, small("near the middle")},
+            {"two corners", corners, corners, true, small("in more than one place")},
+            {
+                "a quarter", with(0, 0, 32, 18), with(0, 0, 32, 18), true,
+                "Screen: 25% of the picture differs from before the action; still now."
+            },
+            {"a look", with(50, 4, 2, 3), with(50, 4, 2, 3), false, "Screen: still now."},
+            {"no video", before, ScreenThumb(), true, "Screen: no video comes in."},
+        };
+        std::string failures;
+        for (const Case& item : cases){
+            const std::string got = screen_line(before, item.after, item.later, item.acted);
+            if (got != item.expected){
+                failures += std::string(item.name) + ": \"" + got + "\", expected \"" + item.expected + "\". ";
+            }
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
 
 //  A picture of Legends Z-A: does game_sees() have this phrase?
 class Test_Sees : public ImageUnitTest{
@@ -286,6 +380,7 @@ private:
 void add_tests_Sees(UnitTestDatabase& database){
     database.add<Test_LegendsZaWords>();
     database.add<Test_ConsoleDifferences>();
+    database.add<Test_ScreenLine>();
 
     //  The main menu (PokemonLZA_MainMenuDetector.cpp).
     database.add<Test_Sees>("PokemonLZA/MainMenuDetector/french_main_menu_True.png", MAIN_MENU, true);

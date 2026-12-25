@@ -81,9 +81,25 @@ struct ChatDeviationResult{
     //  For the chat and the overlay, in a sentence.
     std::string note;
     //  What ran, in order (the last 40 calls: "walk up 3; press A"), for
-    //  the way back.
+    //  the way back (story_trail_words()).
     std::string trail;
 };
+//  The last calls of a detour in one line, the oldest left out ("(...)") where
+//  they are more than 40, or than the goal of the way back has room for: the
+//  newest ones say where the player is now.
+std::string story_trail_words(const std::vector<std::string>& calls);
+struct StoryRuntime;
+
+//  The AI takes over in the middle of the AutoStory, in front of one step of it.
+struct StoryTakeOver{
+    //  The AutoStory's state. What it knows for the battles (the team, the
+    //  moves, who fainted) goes along and comes back.
+    StoryRuntime* story = nullptr;
+    //  The AI says that the step is done, after "actions" actions: empty, or why
+    //  that is not taken, in words for the AI. "rt": the AI's own state.
+    std::function<std::string(StoryRuntime& rt, uint64_t actions)> check;
+};
+
 //  "rescue": the goal of a rescue mission (Twitch::rescue_goal() without
 //  the limit, which this adds); empty: the chat's detour.
 ChatDeviationResult play_chat_deviation(
@@ -95,17 +111,19 @@ ChatDeviationResult play_chat_deviation(
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr,
     //  For the chat's detour: where the player is and the way since the
     //  last Pokemon Center (story_where_for_claude()), or empty.
-    const std::string& where = ""
+    const std::string& where = "",
+    //  A rescue mission: the step the AI takes over at. Null: not known.
+    const StoryTakeOver* take_over = nullptr
 );
 
 
-//  Claude as the AutoStory's rescuer (an option of the AutoStory,
-//  experimental, off by default): the AutoStory is stuck at a part of the
-//  story, its own recoveries and a retry from the save did not get past it.
-//  From that save, Claude gets a small budget (a cost, a time, a number of
-//  actions) to get the game past the part, with this program's tools,
-//  without saving. Reached: the AutoStory saves there and goes on with the
-//  next part. Throws as "context" does once the program is stopped.
+//  The AI as the AutoStory's rescuer (an option of the AutoStory,
+//  experimental, off by default): one step of the story fails again and again,
+//  its own recoveries and a retry from the save did not get past it. In front
+//  of that step the AI gets a small budget (a cost, a time, a number of
+//  actions) to do it, with this program's tools, without saving. Reached: the
+//  AutoStory goes on after the step. Throws as "context" does once the program
+//  is stopped.
 struct StoryRescueResult{
     //  Something was played: the game is not where the save left it.
     bool played = false;
@@ -123,10 +141,10 @@ struct StoryRescueResult{
     //  For the log, in a sentence.
     std::string note;
 };
-//  What Claude is told: "where" the part, "path" the steps of the part (the
-//  AutoStory's own notes), "failure" what went wrong the last time.
+//  What the AI is told: "where" the part, "task" its step (story_rescue_task()),
+//  "failure" what went wrong the last time.
 std::string story_rescue_goal(
-    const std::string& where, const std::string& path, const std::string& failure, int64_t limit_ms
+    const std::string& where, const std::string& task, const std::string& failure, int64_t limit_ms
 );
 StoryRescueResult play_story_rescue(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
@@ -135,7 +153,9 @@ StoryRescueResult play_story_rescue(
     //  (ClaudePlays_KeyboardTakeover.h). Null: the user cannot.
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr,
     //  What the video's log calls it.
-    const std::string& title = "AI rescue"
+    const std::string& title = "AI rescue",
+    //  The step the AI takes over at. Null: not in front of a step.
+    const StoryTakeOver* take_over = nullptr
 );
 
 //  After a chat's detour that the AutoStory paused in the middle of a step:

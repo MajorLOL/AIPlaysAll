@@ -16,6 +16,7 @@
 #ifndef PokemonAutomation_AudioPipeline_AudioSession_H
 #define PokemonAutomation_AudioPipeline_AudioSession_H
 
+#include <atomic>
 #include "Common/Cpp/ListenerSet.h"
 #include "Common/Cpp/Concurrency/Watchdog.h"
 #include "Spectrum/FFTStreamer.h"
@@ -85,6 +86,13 @@ public:
 
 public:
     virtual void reset() override;
+
+    //  AIPlaysAll: Someone pressed a reset button, so a device may be plugged in
+    //  again, or a program waits for the sound: count the timeouts without sound
+    //  from the start.
+    void restart_watchdog_backoff(){
+        m_watchdog_misses.store(0, std::memory_order_relaxed);
+    }
     virtual std::vector<AudioSpectrum> spectrums_since(uint64_t starting_seqnum) override;
     virtual std::vector<AudioSpectrum> spectrums_latest(size_t num_last_spectrums) override;
     virtual void add_overlay(uint64_t starting_seqnum, size_t end_seqnum, Color color) override;
@@ -108,6 +116,11 @@ private:
     std::unique_ptr<AudioPassthroughPair> m_devices;
 
     mutable Mutex m_lock;
+
+    //  AIPlaysAll: Watchdog timeouts in a row without sound. Resets back off
+    //  while it grows (see watchdog_should_reset()). Cleared by the next sound,
+    //  by another input and by the reset buttons.
+    std::atomic<uint32_t> m_watchdog_misses{0};
 
     ListenerSet<StateListener> m_listeners;
 

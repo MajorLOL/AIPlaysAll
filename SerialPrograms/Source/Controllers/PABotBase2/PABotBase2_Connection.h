@@ -29,6 +29,8 @@ public:
         bool clear_settings
     ) noexcept override;
 
+    virtual ButtonProgress button_progress() const override;
+
     void auto_select_controller_from_boot();
 
 

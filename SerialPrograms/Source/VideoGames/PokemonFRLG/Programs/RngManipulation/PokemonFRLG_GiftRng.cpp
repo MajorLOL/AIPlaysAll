@@ -187,7 +187,7 @@ GiftRng::GiftRng()
     )
     , USE_TEACHY_TV(
         "<b>Use Teachy TV:</b>"
-        "<br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br>"
+        "<br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br>"
         "<i>Warning: can result in larger misses.</i>",
         LockMode::LOCK_WHILE_RUNNING,
         false // default
@@ -235,6 +235,7 @@ GiftRng::GiftRng()
         &NOTIFICATION_PROGRAM_FINISH,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);

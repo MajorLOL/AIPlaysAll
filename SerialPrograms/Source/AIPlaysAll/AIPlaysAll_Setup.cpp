@@ -98,6 +98,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "AIPlaysAll_BoardReady.h"
+#include "AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_CardClaim.h"
@@ -5812,6 +5813,15 @@ struct PhoneAsk{
 //  picture is not made while nobody can see it.
 std::atomic<bool> g_window_on_screen{true};
 
+//  The test of the interface: the capture card that "is not connected"
+//  (LiveInput::missing_card()), as its made-up cards never come or go.
+QString g_test_missing_card;
+//  And how far (ms) it is ahead of the clock, for a restart that waits.
+qint64 g_test_ahead_ms = 0;
+qint64 restart_clock(){
+    return QDateTime::currentMSecsSinceEpoch() + g_test_ahead_ms;
+}
+
 //  The colour bars that many capture cards show when no HDMI signal comes in
 //  (the USB3 Video dongles: white, yellow, cyan, green, magenta, red, blue,
 //  black; the 7 bars of SMPTE without the black). Frames come, so the page
@@ -5898,15 +5908,14 @@ public:
         refresh_devices();
         if (m_synthetic){
             m_video_names = QStringList{"USB3 Video", "HD60 X"};
-            m_audio_name = "USB3 Audio";
-            m_audio_ok = true;
-            m_video_index = 0;
             m_device_ids.clear();
             m_device_ids << QByteArray() << QByteArray();
-            if (m_choosing){
-                m_video_index = start_index();
+            m_video_index = start_index();
+            if (m_video_index >= 0){
+                m_audio_name = "USB3 Audio";
+                m_audio_ok = true;
+                synthetic_advice(m_video_index);
             }
-            synthetic_advice(m_video_index);
             return;
         }
         //  A program of another installation that needs the card asks this
@@ -5957,19 +5966,49 @@ public:
         if (m_synthetic || m_phone_mode || m_video_index < 0 || m_video_index >= m_video_names.size()){
             return;
         }
-        //  The id too: two cards of the same kind have the same name.
-        QSettings settings(QString::fromStdString(settings_store("Setup")), QSettings::IniFormat);
-        settings.setValue(instance_setting_key("capture_device"), m_video_names[m_video_index]);
-        settings.setValue(instance_setting_key("capture_device_id"), m_video_index < m_device_ids.size() ? m_device_ids[m_video_index] : QByteArray());
+        keep_setup_card(
+            m_video_names[m_video_index],
+            m_video_index < m_device_ids.size() ? m_device_ids[m_video_index] : QByteArray()
+        );
+    }
+    //  A person starts a program on the picture of this card, and none was
+    //  chosen for this installation: this is the one from now on. When it is
+    //  not connected some day, its name is known, and no other takes its place.
+    void keep_if_none(){
+        if (m_synthetic || m_borrowed || !live() || m_bars || !m_notice.isEmpty() || !m_has_advice || m_advice.not_a_card){
+            return;
+        }
+        if (setup_card_name().isEmpty() && setup_card_id().isEmpty()){
+            keep_choice();
+            global_logger_tagged().log(
+                "Capture card: " + m_video_names[m_video_index].toStdString() + " is the card of this installation from now on: a program was started on its picture.",
+                COLOR_BLUE
+            );
+        }
+    }
+    //  The card of this installation when it is not connected: the page then
+    //  shows another one, or none (start_index()). Empty: it is there, or none
+    //  was chosen.
+    const QString& missing_card() const{
+        return m_synthetic ? g_test_missing_card : m_missing;
+    }
+    //  And that says something of this picture: a program that has a picture of
+    //  its own chose its card itself.
+    bool card_missing() const{
+        return !missing_card().isEmpty() && !(m_borrowed && live());
     }
     //  The card is open in another installation: what this page says over
     //  its picture (shown from there). Empty: the card is open here.
     const QString& notice() const{
         return m_notice;
     }
-    //  What is said over the picture of the card: the notice above, or, when
-    //  the card shows its colour bars, that no picture comes from the console.
+    //  What is said over the picture of the card: that it is not the card of
+    //  this installation, or the notice above, or, when the card shows its
+    //  colour bars, that no picture comes from the console.
     QString card_notice() const{
+        if (card_missing()){
+            return missing_text();
+        }
         if (!m_notice.isEmpty()){
             return m_notice;
         }
@@ -5977,6 +6016,20 @@ public:
             return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch. On a Switch 2, a dock of another brand may first need an update from its maker.");
         }
         return QString();
+    }
+    QString missing_text() const{
+        if (m_borrowed || m_choosing || m_video_names.isEmpty()){
+            return T("%1, the capture card of this installation, is not connected. Plug it into this computer.").arg(missing_card());
+        }
+        if (m_video_index < 0 || m_video_index >= m_video_names.size()){
+            return T("%1, the capture card of this installation, is not connected. Plug it into this computer, or click on its name below and pick another one.").arg(missing_card());
+        }
+        const QString& shown = m_video_names[m_video_index];
+        if (shown == missing_card()){
+            return T("This can be another %1 than the one of this installation: that one is not connected, or it is in another USB port. Is this the right picture? Then click on the name below and pick it.").arg(shown);
+        }
+        return T("%1, the capture card of this installation, is not connected. This is the picture of %2. Plug %1 in, and its picture comes back by itself. To use %2 from now on, click on its name below and pick it.")
+            .arg(missing_card(), shown);
     }
     //  The card shows its colour bars (see looks_like_color_bars()).
     bool bars() const{
@@ -6011,17 +6064,22 @@ public:
         m_has_advice = false;
         if (index < 0 || index >= m_video_names.size()){
             m_video_index = -1;
+            look_for_missing_card();
             return;
         }
         m_video_index = index;
         if (m_synthetic){
             m_audio_name = index == 0 ? "USB3 Audio" : "HD60 X Audio";
             synthetic_advice(index);
+            if (remember || m_choosing){
+                g_test_missing_card.clear();
+            }
             return;
         }
         if (remember){
             keep_choice();
         }
+        look_for_missing_card();
         start_video(index);
         start_audio(index);
     }
@@ -6227,22 +6285,15 @@ public:
             const QList<QByteArray> before_ids = m_device_ids;
             refresh_devices();
             if (before != m_video_names || before_ids != m_device_ids){
-                //  A card came or went: look again, by its id first (two
-                //  cards of the same kind have the same name).
+                //  A card came or went: the card of this installation when it
+                //  is there (it may have just come back), else the one that is
+                //  shown. The page of the setup that asks for the card keeps
+                //  the one that is picked there.
                 const QString used = m_video_index >= 0 && m_video_index < before.size() ? before[m_video_index] : QString();
                 const QByteArray used_id = m_video_index >= 0 && m_video_index < before_ids.size() ? before_ids[m_video_index] : QByteArray();
-                int index = -1;
-                for (int c = 0; c < m_device_ids.size() && !used_id.isEmpty(); c++){
-                    if (m_device_ids[c] == used_id){
-                        index = c;
-                    }
-                }
-                for (int c = 0; c < m_video_names.size() && index < 0; c++){
-                    if (m_video_names[c] == used){
-                        index = c;
-                    }
-                }
-                select_video(index >= 0 ? index : m_choosing ? start_index() : (m_video_names.isEmpty() ? -1 : 0), false);
+                const int chosen = m_choosing ? -1 : chosen_card_now(m_video_names, m_device_ids);
+                const int index = card_index_after_change(chosen, m_video_names, m_device_ids, used, used_id);
+                select_video(index >= 0 ? index : start_index(), false);
             }
         }
     }
@@ -6269,15 +6320,25 @@ private:
         select_video(start_index(), false);
     }
     //  The card to start on: the one that was chosen for this installation.
+    //  While that one is not connected, one that no other installation chose:
+    //  the page does not show the game of another console. -1: none.
     int start_index() const{
-        if (m_choosing && (m_synthetic || (setup_card_name().isEmpty() && setup_card_id().isEmpty()))){
+        const bool none_chosen = m_synthetic ? g_test_missing_card.isEmpty() : setup_card_name().isEmpty() && setup_card_id().isEmpty();
+        if (none_chosen && m_choosing){
             QList<bool> in_use;
             for (int c = 0; c < m_video_names.size(); c++){
                 in_use << holder_of(c).held;
             }
             return free_card_index(m_video_names, in_use);
         }
-        return setup_card_index(m_video_names, setup_card_name(), m_device_ids, setup_card_id());
+        if (none_chosen){
+            return setup_card_index(m_video_names, QString());
+        }
+        if (m_synthetic){
+            return -1;
+        }
+        const int chosen = chosen_card_now(m_video_names, m_device_ids);
+        return chosen >= 0 ? chosen : stand_in_index(m_video_names, m_device_ids, cards_of_others());
     }
 
     //  The program's picture, about fifteen times a second; eight while
@@ -6498,11 +6559,15 @@ private:
         if (m_synthetic){
             return;
         }
+        const QList<QByteArray> before = m_device_ids;
         m_video_names.clear();
         m_device_ids.clear();
         for (const QCameraDevice& device : QMediaDevices::videoInputs()){
             m_video_names << device.description();
             m_device_ids << device.id();
+        }
+        if (m_device_ids != before){
+            remember_cards(m_device_ids);
         }
         m_audio_inputs.clear();
         for (const QAudioDevice& device : QMediaDevices::audioInputs()){
@@ -6598,6 +6663,31 @@ private:
         CardClaim::Holder unknown;
         unknown.held = true;
         start_shared(unknown);
+    }
+
+    //  Is the card of this installation there? If not, it is said over the
+    //  picture (card_notice()), and once in the log. Not of a card that is
+    //  picked on the page of the setup that asks for it.
+    void look_for_missing_card(){
+        if (m_synthetic){
+            return;
+        }
+        const QString name = setup_card_name();
+        const bool gone = !name.isEmpty() && !(m_choosing && m_video_index >= 0) && chosen_card_now(m_video_names, m_device_ids) < 0;
+        if (gone != m_missing.isEmpty()){
+            return;     //  (as it was)
+        }
+        const std::string shown = m_video_index >= 0 ? m_video_names[m_video_index].toStdString() : std::string();
+        m_missing = gone ? name : QString();
+        global_logger_tagged().log(gone
+            ? "Capture card: " + name.toStdString() + ", the card of this installation, is not connected: " + (
+                m_video_names.isEmpty() ? "there is no other one."
+                : shown.empty() ? "no other one is shown (" + m_video_names.join(", ").toStdString() + ")."
+                : shown + (shown == name.toStdString() ? " is there, but it can be another one." : " is shown in its place.")
+            )
+            : "Capture card: the card of this installation is connected again, or another one was picked: " + shown + ".",
+            gone ? COLOR_RED : COLOR_BLUE
+        );
     }
 
     //  Colour bars from the card: said over the picture, and once in the log.
@@ -6843,6 +6933,7 @@ private:
 
     QStringList m_video_names;
     QList<QByteArray> m_device_ids;
+    QString m_missing;      //  See missing_card().
     QStringList m_audio_inputs;
     int m_video_index = -1;
     std::unique_ptr<QCameraWorker> m_camera;
@@ -6967,6 +7058,17 @@ void lane_icon(QPainter& painter, Lane lane, const QPointF& c, const QColor& col
     }
 }
 
+//  What to do when a program stopped because the console does not take the
+//  buttons of its board (AIPlaysAll_ButtonWatch.h). Empty: another error.
+QString no_buttons_advice(const QString& error){
+    if (!error.contains(NO_BUTTONS_TEXT)){
+        return QString();
+    }
+    return error.contains("paired")
+        ? T("The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.")
+        : T("The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.");
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -7064,7 +7166,7 @@ public:
             ){
                 m_error_card = T("AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.").arg(picked);
                 m_resume_card = true;
-                m_restart_at_msec = QDateTime::currentMSecsSinceEpoch() + RESUME_WAIT_MS;
+                m_restart_at_msec = restart_clock() + RESUME_WAIT_MS;
                 m_restart_program = picked;
             }
         }
@@ -7216,7 +7318,7 @@ public:
             sample.at = m_clock - m_since_sample;
             sample.fps = m_input.live() ? m_input.fps() : 0;
             sample.level = m_input.audio_ok() ? m_input.level() : 0;
-            sample.board = m_board_ok;
+            sample.board = m_board_ok && !console_takes_no_buttons();
             m_samples.push_back(sample);
             while (!m_samples.empty() && m_clock - m_samples.front().at > 130.0){
                 m_samples.pop_front();
@@ -7847,7 +7949,8 @@ private:
         }
         return text;
     }
-    void start(Canvas& canvas){
+    //  "by_hand": not again by itself (step_auto_restart()).
+    void start(Canvas& canvas, bool by_hand = true){
         const HomeProgram* program = selected_program();
         if (program == nullptr){
             return;
@@ -7862,6 +7965,10 @@ private:
                 return;
             }
             //  The main window's screen: the program runs here, on this page.
+            if (by_hand){
+                m_input.keep_if_none();
+            }
+            m_by_itself = !by_hand;
             run_here(canvas);
             return;
         }
@@ -7923,7 +8030,7 @@ private:
         if (program == nullptr || running_here()){
             return;
         }
-        if (m_restart_at_msec != 0 && QDateTime::currentMSecsSinceEpoch() < m_restart_at_msec){
+        if (m_restart_at_msec != 0 && restart_clock() < m_restart_at_msec){
             //  Started by hand before the restart: that one is not done.
             cancel_auto_restart();
         }
@@ -8047,6 +8154,7 @@ private:
             return;
         }
         canvas.app().start_program();
+        m_by_itself = false;
         m_run = RunState::STARTING;
         m_run_started_msec = QDateTime::currentMSecsSinceEpoch();
         run_started_here(m_game_name, m_run_program, GlobalSettings::instance().RESUME_AFTER_RESTART);
@@ -8210,6 +8318,13 @@ private:
                 cancel_restart();
             }
         }
+        if (m_restart_at_msec == 0 && m_by_itself && m_input.card_missing() && error.contains(missing_card_advice())){
+            //  It was started again by itself, and the card of this installation
+            //  is not connected: once more when it is (step_auto_restart()).
+            m_restart_on_card = true;
+            m_restart_at_msec = restart_clock() + CARD_BACK_WAIT_MS;
+            m_restart_program = m_run_program;
+        }
         if (!error.isEmpty()){
             //  A card over the picture that stays until it is closed or the
             //  next start (a toast went by unread), with what to do.
@@ -8227,7 +8342,7 @@ private:
     //  The restart that waits is not done (the card was closed, another
     //  program was picked or started).
     void cancel_auto_restart(){
-        if (m_restart_at_msec != 0){
+        if (m_restart_at_msec != 0 && !m_restart_on_card){
             if (m_resume_card){
                 resume_cancelled();
             }else{
@@ -8235,6 +8350,7 @@ private:
             }
         }
         m_resume_card = false;
+        m_restart_on_card = false;
         m_restart_at_msec = 0;
         m_restart_program.clear();
         m_restart_why.clear();
@@ -8249,10 +8365,24 @@ private:
             cancel_auto_restart();
             return;
         }
-        if (QDateTime::currentMSecsSinceEpoch() < m_restart_at_msec){
+        const qint64 now = restart_clock();
+        if (m_restart_on_card && m_input.card_missing()){
+            m_restart_at_msec = now + CARD_BACK_WAIT_MS;
+            return;
+        }
+        if (now < m_restart_at_msec){
             return;
         }
         m_restart_at_msec = 0;
+        if (m_restart_on_card){
+            m_restart_on_card = false;
+            global_logger_tagged().log(
+                "Starting " + m_restart_program.toStdString() + " again by itself: the capture card of this installation is connected again.",
+                COLOR_BLUE
+            );
+            start(canvas, false);
+            return;
+        }
         if (m_resume_card){
             //  After a crash or a restart of the computer (AIPlaysAll_Resume.h).
             m_resume_card = false;
@@ -8262,7 +8392,7 @@ private:
                 "Starting " + m_restart_program.toStdString() + " again by itself: it ran when AIPlaysAll was ended.",
                 COLOR_BLUE
             );
-            start(canvas);
+            start(canvas, false);
             return;
         }
         restart_started();
@@ -8271,7 +8401,7 @@ private:
             COLOR_BLUE
         );
         //  The same as the button Start.
-        start(canvas);
+        start(canvas, false);
     }
     //  The window was told of an error: while the program still runs here
     //  end_run() makes the test log (it is still busy closing); otherwise now,
@@ -8742,7 +8872,10 @@ private:
                 out << "Capture card: " + advice->en;
             }
         }else{
-            out << "Video: no capture card found";
+            out << (m_input.video_names().isEmpty() ? "Video: no capture card found" : "Video: none of the capture cards is shown");
+        }
+        if (!m_input.missing_card().isEmpty()){
+            out << "Not connected: " + m_input.missing_card() + ", the capture card of this installation";
         }
         if (m_input.audio_ok()){
             out << "Audio: " + m_input.audio_name() + ", " + QString::number((int)std::lround(m_input.level_db())) + " dB";
@@ -9778,6 +9911,7 @@ private:
             QString title = T("No picture");
             QString sub = m_input.phone()
                 ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
+                : m_input.card_missing() ? m_input.card_notice()
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.") : (m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error());
             draw_text_cy(painter, title, box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
             int line = 0;
@@ -9854,7 +9988,8 @@ private:
         }
 
         //  The name of the card (a list when there are more), and the sound.
-        const QString source = m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()] : T("No capture card");
+        const QString source = m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()]
+            : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
         const QFont font = ui_font(25, 600);
         //  The button "i" after the name: what AIPlaysAll knows of the card,
         //  or which cards need a driver when Windows shows none.
@@ -9868,12 +10003,14 @@ private:
         lane_icon(painter, Lane::VIDEO, QPointF(source_rect.left() + 24, source_rect.center().y()), white(0.9 * a));
         const QString shown = QFontMetricsF(font).elidedText(source, Qt::ElideRight, name_w);
         draw_text_cy(painter, shown, source_rect.left() + 46, source_rect.center().y() + 1, font, white(a));
-        if (m_input.video_names().size() > 1){
+        //  (One card, that is not the one of this installation: it can be picked.)
+        const bool list = m_input.video_names().size() > (m_input.missing_card().isEmpty() ? 1 : 0);
+        if (list){
             draw_chevron(painter, QRectF(source_rect.left() + 46 + text_width(font, shown) + 8, source_rect.center().y() - 11, 26, 22), white(0.9 * a), 2.4);
             canvas.add_hit("source", source_rect, true, true);
         }
         if (info){
-            const double after = m_input.video_names().size() > 1 ? source_rect.right() : source_rect.left() + 46 + text_width(font, shown);
+            const double after = list ? source_rect.right() : source_rect.left() + 46 + text_width(font, shown);
             const QRectF button(after + 10, source_rect.center().y() - 17, 34, 34);
             paint_info_button(canvas, painter, button, a);
         }
@@ -10312,12 +10449,13 @@ private:
             const double reserved = m_checks_rect.right() - right;
             row_rect.setWidth(std::max(200.0, m_checks_rect.width() - reserved * m_toggles));
         }
-        const Light video = m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
+        const Light video = m_input.card_missing() ? Light::BAD
+            : m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
         //  A phone without sound (Android 10 or older, or not yet) is no
         //  fault, so no warning.
         const Light audio = m_input.audio_ok() ? Light::OK
             : (m_input.video_names().isEmpty() || m_input.phone() ? Light::WAIT : Light::BAD);
-        const Light board = m_board_ok ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
+        const Light board = m_board_ok && !console_takes_no_buttons() ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
         const Light keys = m_keys_seen > 0 ? Light::OK : Light::WAIT;
         const struct{
             const char* name;
@@ -10928,10 +11066,13 @@ private:
             return T("Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.");
         }
         if (id == "check:0"){
-            return T("Video: the picture of the capture card. Green: pictures come in.");
+            return m_input.card_missing() ? m_input.card_notice() : T("Video: the picture of the capture card. Green: pictures come in.");
         }
         if (id == "check:1"){
             return T("Audio: the sound of the capture card. Green: sound comes in.");
+        }
+        if (id == "check:2" && console_takes_no_buttons()){
+            return T("Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.");
         }
         if (id == "check:2"){
             return T("Board: the microcontroller that presses the buttons. Green: it answers.");
@@ -10955,8 +11096,20 @@ public:
     //  errors that come most (from the testers' logs); otherwise in general.
     //  Public for the setup test.
     static QString error_advice(const QString& error){
+        if (error.contains(missing_card_advice())){
+            return missing_card_advice();
+        }
         const QString e = error.toLower();
+        const QString no_buttons = no_buttons_advice(error);
+        if (!no_buttons.isEmpty()){
+            return no_buttons;
+        }
         if (e.contains("home menu")){
+            //  Of a game that also runs in an emulator: the card shows only the
+            //  first two lines of the error, not what it says of that.
+            if (e.contains("gba emulator")){
+                return T("The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.");
+            }
             return T("The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.");
         }
         if (e.contains("overworld")){
@@ -10967,6 +11120,9 @@ public:
         }
         if (e.contains("cannot reach the phone")){
             return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
+        }
+        if (e.contains("built-in mgba gives no sound")){
+            return T("The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.");
         }
         //  Before the words "board" and "capture" below: these errors have
         //  them too, but nothing is wrong with the board or the picture.
@@ -11003,7 +11159,11 @@ private:
         draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
-        QStringList error_lines = wrap_text(error_font, m_error_card, w);
+        //  (What to do is not cut off: it comes below, error_advice().)
+        const QString error = no_buttons_advice(m_error_card).isEmpty()
+            ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
+            : m_error_card.section('\n', 0, 0);
+        QStringList error_lines = wrap_text(error_font, error, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
             error_lines.back() = QFontMetricsF(error_font).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
@@ -11016,8 +11176,10 @@ private:
         const QFont text = ui_font(22, 500);
         if (m_restart_at_msec != 0){
             //  It starts again by itself (AIPlaysAll_AutoRestart.h).
-            const qint64 left = std::max<qint64>(0, (m_restart_at_msec - QDateTime::currentMSecsSinceEpoch() + 999) / 1000);
-            const QString restart = m_resume_card
+            const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
+            const QString restart = m_restart_on_card && m_input.card_missing()
+                ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
+                : m_resume_card || m_restart_on_card
                 ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
                 : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
             for (const QString& line : wrap_text(text, restart, w)){
@@ -11028,6 +11190,7 @@ private:
         }
         const QString advice = m_resume_card
             ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
+            : m_restart_on_card ? QString()     //  (What it waits for is said above.)
             : error_advice(m_error_card);
         for (const QString& line : wrap_text(text, advice, w)){
             if (y > card.bottom() - 90){
@@ -11117,8 +11280,14 @@ private:
     //  When the last run here started (ms since the epoch): the test log
     //  takes the pictures from then on. 0: none yet.
     qint64 m_run_started_msec = 0;
+    //  The run here was started again by itself, not by a person.
+    bool m_by_itself = false;
     //  A restart by itself that waits (AIPlaysAll_AutoRestart.h): when (ms
     //  since 1970, 0: none), of which program, and "restart 1 of 3 in an hour".
+    //  "on_card": it waits for the capture card, and starts ten seconds after
+    //  that is back.
+    static constexpr qint64 CARD_BACK_WAIT_MS = 10000;
+    bool m_restart_on_card = false;
     qint64 m_restart_at_msec = 0;
     QString m_restart_program;
     QString m_restart_why;
@@ -13396,7 +13565,8 @@ private:
             painter.drawImage(QRectF(box.center().x() - w / 2.0, box.center().y() - h / 2.0, w, h), image);
             painter.setOpacity(base);
         }else{
-            const QString text = !m_input || m_input->video_names().isEmpty() ? T("Connect a capture card.")
+            const QString text = m_input && m_input->card_missing() ? m_input->card_notice()
+                : !m_input || m_input->video_names().isEmpty() ? T("Connect a capture card.")
                 : m_input->error().isEmpty() ? T("Waiting for the card.") : m_input->error();
             draw_text_cy(painter, T("No picture"), box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
             double y = box.center().y() + 24;
@@ -20202,6 +20372,24 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(card.page_name() == "games", "Continue goes on to the games");
         }
         {
+            //  The card of this installation is not connected.
+            g_test_missing_card = "Game Capture HD60 X";
+            const SetupRequest r = card_request("switch");
+            Canvas gone(r, true);
+            gone.resize(1280, 720);
+            QEventLoop gone_loop;
+            gone.start(&gone_loop);
+            gone.show();
+            to_card(gone);
+            checker.check(gone.page_state() == "cards=2;card=-1" && gone.has_hit("card:0") && gone.has_hit("card:1"),
+                "while the card of this installation is not connected, no other one is picked for it (" + gone.page_state() + ")");
+            save(gone, folder, "setup-73b-capture-card-missing");
+            gone.click("continue");
+            gone.wait(2.8);
+            checker.check(gone.page_name() == "games" && !g_test_missing_card.isEmpty(), "Continue goes on, and it stays the card of this installation");
+            g_test_missing_card.clear();
+        }
+        {
             const SetupRequest r = card_request("switch");
             Canvas steps(r, true);
             steps.resize(1280, 720);
@@ -21834,6 +22022,39 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.wait(0.2);
         checker.check(!programs_canvas.has_hit("src:0"), "and closes once one is picked");
 
+        //  The card of this installation is not connected: the light Video says
+        //  which one, and whose picture this is, until one is picked.
+        const auto video_tip = [&programs_canvas]{
+            QRectF light;
+            programs_canvas.move_mouse(2, 2);
+            programs_canvas.wait(0.2);
+            if (programs_canvas.hit_rect("check:0", light)){
+                programs_canvas.move_mouse(light.center().x(), light.center().y());
+            }
+            return programs_canvas.toolTip();
+        };
+        const QString normal_tip = video_tip();
+        checker.check(!normal_tip.isEmpty() && !normal_tip.contains("HD60 X"), "the light Video says what it is (" + normal_tip + ")");
+        g_test_missing_card = "Game Capture HD60 X";
+        programs_canvas.click("source");
+        programs_canvas.wait(0.3);
+        programs_canvas.click("src:0");
+        checker.check(g_test_missing_card.isEmpty(), "a card that is picked is the one of this installation: none is missing");
+        g_test_missing_card = "Game Capture HD60 X";
+        programs_canvas.wait(0.3);
+        const QString missing_tip = video_tip();
+        checker.check(missing_tip.contains("Game Capture HD60 X") && missing_tip.contains("USB3 Video"),
+            "the card of this installation is not connected: said with whose picture this is (" + missing_tip + ")");
+        save(programs_canvas, folder, "setup-48c-programs-card-missing");
+        g_test_missing_card = "USB3 Video";
+        const QString doubt_tip = video_tip();
+        checker.check(doubt_tip.contains("USB3 Video") && !doubt_tip.contains("HD60 X"), "one with the same name: it asks which one it is (" + doubt_tip + ")");
+        programs_canvas.click("source");
+        programs_canvas.wait(0.3);
+        programs_canvas.click("src:1");
+        programs_canvas.wait(0.2);
+        checker.check(video_tip() == normal_tip, "once one is picked the light is itself again");
+
         //  What AIPlaysAll knows of the card: the HD60 X (made up) gives 1080p
         //  at 120, the advice names the setting for at most 60 fps.
         checker.check(programs_canvas.has_hit("card-advice"), "the card has its button i");
@@ -21851,6 +22072,42 @@ int run_setup_test(QApplication& application, const QString& folder){
         programs_canvas.wait(0.2);
         checker.check(programs_canvas.finished(), "Enter starts the program");
         checker.check(programs_canvas.result().game == "Nintendo Switch" && programs_canvas.result().program == "Push Joy Sticks", "the game and the program are the answer");
+    }
+
+    //  ---- the programs, opened while the card of this installation is not connected
+    {
+        g_test_missing_card = "Game Capture HD60 X";
+        SetupRequest with_programs;
+        with_programs.ask_game = true;
+        with_programs.games = test_games();
+        with_programs.programs = test_programs();
+        Canvas gone(with_programs, true);
+        gone.resize(1920, 1080);
+        gone.set_scan([]{
+            return HardwareState();
+        });
+        QEventLoop gone_loop;
+        gone.start(&gone_loop);
+        gone.show();
+        gone.wait(2.5);
+        gone.double_click("game:0");
+        gone.wait(1.8);
+        checker.check(gone.page_name() == "programs" && gone.has_hit("source") && !gone.has_hit("card-advice"),
+            "the page shows no other card in its place, and has the list to pick one");
+        save(gone, folder, "setup-48d-programs-no-card");
+        QRectF light;
+        if (gone.hit_rect("check:0", light)){
+            gone.move_mouse(light.center().x(), light.center().y());
+        }
+        checker.check(gone.toolTip().contains("Game Capture HD60 X") && !gone.toolTip().contains("USB3 Video"),
+            "it says which card is not connected (" + gone.toolTip() + ")");
+        gone.click("source");
+        gone.wait(0.3);
+        checker.check(gone.has_hit("src:0") && gone.has_hit("src:1"), "the list has the cards that are there");
+        gone.click("src:0");
+        gone.wait(0.3);
+        checker.check(g_test_missing_card.isEmpty() && gone.has_hit("card-advice"), "the one that is picked is shown, and is the card of this installation from then on");
+        g_test_missing_card.clear();
     }
 
     //  ---- the programs: back, later, a long list with sections
@@ -22973,6 +23230,27 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.6);
         checker.check(record.closed == 4 && window_screen.page_name() == "programs" && !window_screen.hosting(), "Stop closes it, and the programs stay");
 
+        //  The board answers, but the console does not take its buttons.
+        {
+            const QString wired = QString::fromStdString(no_buttons_error("COM4", false));
+            const QString wireless = QString::fromStdString(no_buttons_error("COM4", true));
+            checker.check(!no_buttons_advice(wired).isEmpty() && !no_buttons_advice(wireless).isEmpty() &&
+                no_buttons_advice(wired) != no_buttons_advice(wireless) && no_buttons_advice("The board (COM4) does not answer.").isEmpty(),
+                "a console that takes no buttons has an advice of its own, with and without a cable");
+            window_screen.click("start");
+            window_screen.wait(1.0);
+            window_screen.set_state(true, "Running Push Joy Sticks 0:15");
+            window_screen.wait(0.3);
+            window_screen.set_error(wired);
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            checker.check(window_screen.has_hit("errcard:close"), "and it is on the card");
+            save(window_screen, folder, "setup-64f-programs-error-no-buttons");
+            window_screen.set_error(QString());
+            window_screen.click("errcard:close");
+            window_screen.wait(0.3);
+        }
+
         //  It stops with an error: a card over the picture says what to do,
         //  until it is closed (12 December 2026; a toast went by unread).
         window_screen.click("start");
@@ -23027,6 +23305,55 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
             checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
             preview_language(before);
+        }
+
+        //  A story program that starts again by itself (AIPlaysAll_AutoRestart.h),
+        //  while the capture card of this installation was unplugged.
+        {
+            const int started = record.started;
+            const auto runs_and_fails = [&](const QString& error){
+                window_screen.wait(1.0);
+                window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+                window_screen.wait(0.3);
+                window_screen.set_error(error);
+                window_screen.set_state(false, "Ready");
+                window_screen.wait(0.6);
+                window_screen.set_error(QString());
+            };
+            window_screen.click("start");
+            allow_restart(true);
+            (void)note_program_end("Push Joy Sticks", RunEnd::GAME_FAILURE);
+            runs_and_fails("No picture for 60 seconds.");
+            checker.check(record.started == started + 1 && window_screen.has_hit("errcard:close"), "it stopped, and waits a minute");
+            g_test_missing_card = "Game Capture HD60 X";
+            g_test_ahead_ms += RESTART_WAIT_MS + 1000;
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 2, "then it is started again by itself");
+            runs_and_fails(tr_ui("%1, the capture card of this installation, is not connected.").arg(g_test_missing_card) + "\n\n" + missing_card_advice());
+            save(window_screen, folder, "setup-64d-programs-waits-for-card");
+            g_test_ahead_ms += 60 * 60 * 1000;
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 2 && window_screen.has_hit("errcard:close"), "without its card it waits, as long as it takes");
+            g_test_missing_card.clear();
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 2, "not at once when the card is back");
+            g_test_ahead_ms += 11 * 1000;
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 3, "but ten seconds later it goes on");
+            //  Started by a person: that one is told, and it does not wait.
+            g_test_missing_card = "Game Capture HD60 X";
+            runs_and_fails("No picture for 60 seconds.");
+            window_screen.click("errcard:close");
+            window_screen.click("start");
+            runs_and_fails(tr_ui("%1, the capture card of this installation, is not connected.").arg(g_test_missing_card) + "\n\n" + missing_card_advice());
+            save(window_screen, folder, "setup-64e-programs-error-no-card");
+            g_test_missing_card.clear();
+            g_test_ahead_ms += 60 * 60 * 1000;
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 4 && window_screen.has_hit("errcard:close"), "a start by hand without that card is not done again by itself");
+            window_screen.click("errcard:close");
+            window_screen.wait(0.3);
+            g_test_ahead_ms = 0;
         }
 
         //  The settings opened just as a program that ran on the page stopped:

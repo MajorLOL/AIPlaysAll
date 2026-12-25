@@ -31,9 +31,10 @@ namespace PokemonAutomation{
 VideoSourceSelectorWidget::~VideoSourceSelectorWidget(){
     m_session.remove_state_listener(*this);
 }
-VideoSourceSelectorWidget::VideoSourceSelectorWidget(Logger& logger, VideoSession& session)
+VideoSourceSelectorWidget::VideoSourceSelectorWidget(Logger& logger, VideoSession& session, std::function<void()> on_reset)
     : m_logger(logger)
     , m_session(session)
+    , m_on_reset(std::move(on_reset))
 {
     QHBoxLayout* layout0 = new QHBoxLayout(this);
     layout0->setContentsMargins(0, 0, 0, 0);
@@ -122,6 +123,9 @@ VideoSourceSelectorWidget::VideoSourceSelectorWidget(Logger& logger, VideoSessio
         this, [this](bool){
             update_source_list();
             m_session.reset();
+            if (m_on_reset){
+                m_on_reset();
+            }
         }
     );
 
