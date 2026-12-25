@@ -445,7 +445,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
     int others = 0;
     cv::Mat other_shot;                         //  the last screen that was not known
     bool tapped = last == LastFight::NO_RESULT; //  (an attack of a fight that is still on looks like a screen that is not known: no BACK at once)
-    bool in_setup = false;                      //  the league list or party screen was seen
+    bool in_setup = false;                      //  a screen of the menus was seen in this walk, which starts no fight: none is going on
     int yes_taps = 0;                           //  YES to 'Exit the Trainer Battle?' of a league screen
     struct Claim{                               //  the claim button and what follows it
         int taps = 0;
@@ -655,7 +655,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
             host.log(QString("battle: step %1: screen is %2 (%3)").arg(step).arg(kind, Nav::reads(lines, 90)));
             host.beat();
             const double k = (double)shot.rows / 2208;
-            if (kind == "party" || kind == "league"){
+            if (kind == "party" || kind == "league" || kind == "home" || kind == "menu" || kind == "welcome"){
                 in_setup = true;
             }
             if (leagues_only && kind == "league"){
@@ -931,7 +931,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 tapped = true;
             }else if (kind == "league"){
                 taps_league++;
-                std::vector<Nav::LeagueLine> spots = Nav::league_lines(lines, league);
+                std::vector<Nav::LeagueLine> spots = Nav::league_lines(Nav::open_part(lines), league);
                 if (spots.empty()){
                     if (const std::optional<Nav::OpenLeague> other = Nav::league_instead(Nav::open_leagues(lines, shot.cols), league)){
                         host.log(QString("battle: the league '%1' is not open now - taking '%2' (max CP %3) instead").arg(league, other->name).arg(other->cp));
@@ -955,12 +955,14 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 host.tap(spots[0].x, spots[0].y);
             }else if (kind == "exit"){
                 cancel_exit(host, lines);
-            }else if (kind == "exit_battle" && last == LastFight::RESULT && yes_taps < 3){
+            }else if (kind == "exit_battle" && (last == LastFight::RESULT || in_setup) && yes_taps < 3){
                 //  No fight is on: BACK on a league screen that was not recognised asked this (24 December 2026, 16:36: 'YOUR LEAGUE' was read of
-                //  the list; NO was answered for a minute, the game was restarted and the other battles were not fought).
+                //  the list; NO was answered for a minute, the game was restarted and the other battles were not fought).  The same when this walk
+                //  came through the menus: after a fight that the loop had let go of (25 December, 00:34) and before the first one.
                 yes_taps++;
                 const Nav::ExitSpots spots = Nav::exit_battle_spots(lines, (double)shot.rows / 2208);
-                host.log("battle: the last fight is over - answering YES to 'Exit the Trainer Battle?', at " + spot_text(spots.yes));
+                host.log(QString("battle: %1 - answering YES to 'Exit the Trainer Battle?', at ")
+                         .arg(last == LastFight::RESULT ? "the last fight is over" : "the walk came through the menus, no fight is on") + spot_text(spots.yes));
                 host.tap(spots.yes.first, spots.yes.second);
                 tapped = true;
             }else if (kind == "exit_battle"){

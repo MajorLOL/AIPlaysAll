@@ -346,14 +346,35 @@ std::vector<LeagueLine> league_lines(const Lines& lines, const QString& league, 
     return out;
 }
 
+Lines open_part(const Lines& lines){
+    static const QRegularExpression coming("SEE WHAT|COMING NEXT");
+    std::optional<int> end;
+    for (const Line& line : lines){
+        if (collapsed(line.text).contains(coming) && line.y < end.value_or(line.y + 1)){
+            end = line.y;
+        }
+    }
+    Lines out;
+    for (const Line& line : lines){
+        if (!end.has_value() || line.y < *end){
+            out.push_back(line);
+        }
+    }
+    return out;
+}
+
 std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
-    static const QRegularExpression skip("CHOOSE YOUR LEAGUE|SEE WHAT|COMING NEXT");
+    //  (Only a part of the title of the list is read at times: YOUR LEAGUE is no part of the name of the first league, and a tap there does nothing.
+    //  LIMITED SELECTION is the last line of a cup, not the first one of the league under it.)
+    static const QRegularExpression skip("YOUR ?LEAGUE|LIMITED SELECTION");
+    static const QRegularExpression word("[A-Z]{3}");
     static const QRegularExpression max_cp("MAX\\s*C\\s*P");
     static const QRegularExpression number("(\\d)[.,\\s]?(\\d{3})");
     std::vector<OpenLeague> out;
     QStringList title;
     Spot place;                             //  the first line of the title
-    Lines sorted = lines;
+    bool sure = false;                      //  ... is a word, no sign that was read of the background
+    Lines sorted = open_part(lines);
     std::stable_sort(sorted.begin(), sorted.end(), [](const Line& a, const Line& b){
         return a.y < b.y;
     });
@@ -400,8 +421,9 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
             }
             title.clear();
         }else if (!u.isEmpty() && !u.contains(skip)){
-            if (title.isEmpty()){
+            if (title.isEmpty() || !sure){
                 place = Spot(x, line.y);
+                sure = u.contains(word);
             }
             title << u;
         }
@@ -448,6 +470,14 @@ std::optional<OpenLeague> league_instead(const std::vector<OpenLeague>& open, co
 //  ---------------------------------------------------------------------
 //  Which screen
 //  ---------------------------------------------------------------------
+
+bool league_list(const Lines& lines, double k){
+    if (phrase(lines, "CHOOSE YOUR LEAGUE")){
+        return true;
+    }
+    const size_t open = open_leagues(lines, truncated(1768 * k)).size();
+    return open >= 2 || (open == 1 && (phrase(lines, "YOUR LEAGUE") || glued(lines, "YOURLEAGUE")));
+}
 
 QString screen_kind(const Lines& lines, bool on_map, const QString& league, double k){
     if (on_map){
@@ -497,7 +527,7 @@ QString screen_kind(const Lines& lines, bool on_map, const QString& league, doub
     if (text.contains("EXIT") && (text.contains("CANCEL") || text.contains("POK"))){
         return "exit";
     }
-    if (phrase(lines, "CHOOSE YOUR LEAGUE") || (!league.isEmpty() && !league_lines(lines, league).empty())){
+    if (league_list(lines, k) || (!league.isEmpty() && !league_lines(lines, league).empty())){
         return "league";
     }
     return "other";

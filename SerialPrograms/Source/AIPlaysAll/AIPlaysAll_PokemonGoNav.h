@@ -84,7 +84,9 @@ struct LeagueLine{
 };
 //  The lines that show the league name, best first.
 std::vector<LeagueLine> league_lines(const Lines& lines, const QString& league, double threshold = 0.8);
-//  The leagues on the league list, top to bottom: (title, max CP).
+//  The part of the league list that is open now: what is above 'SEE WHAT'S COMING NEXT ON ...' (a tap on the pale leagues under it does nothing).
+Lines open_part(const Lines& lines);
+//  The leagues on the league list that are open now, top to bottom: (title, max CP).
 std::vector<std::pair<QString, int>> read_leagues(const Lines& lines, int width = 1768);
 //  The same with the place of each title (its first line), to tap it.
 struct OpenLeague{
@@ -99,6 +101,12 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width = 1768);
 //  (The game opens other leagues every week: from 16 to 22 December 2026 no Great League was on the list, only that one, and 8 rounds of battles ended
 //  there without a fight.)
 std::optional<OpenLeague> league_instead(const std::vector<OpenLeague>& open, const QString& league);
+
+//  Is this the league list, also when CHOOSE of its title was not read (white letters on a background that moves)?  On 24 and 25 December 2026 "YOUR
+//  LEAGUE" was read four rounds of battles long; BACK brought 'Exit the Trainer Battle?', the game was restarted and the other battles were not fought.
+//  Two of its words with an open league and its CP limit under them, or two of such leagues.  (The party screen shows one league and its limit; the
+//  PARTY tab shows several, in the middle of the screen: see open_leagues(), which only takes the right side.)
+bool league_list(const Lines& lines, double k = 1.0);
 
 //  What is on the screen: "map", "party", "welcome", "home", "menu", "exit", "exit_battle", "league"
 //  or "other" (see battle_nav.py).
