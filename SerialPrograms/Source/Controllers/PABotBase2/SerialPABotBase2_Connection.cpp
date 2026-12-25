@@ -15,6 +15,7 @@
 #include "Common/Cpp/PanicDump.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/ColoredText.h"
+#include "Common/Cpp/Strings/StringTools.h"
 #include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2_PacketProtocol.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Logging/Logger.h"
@@ -138,9 +139,16 @@ bool SerialPABotBase2_Connection::open_serial_port(){
 
     //  Port is invalid.
     if (info.isNull()){
-        std::string text = "Serial port " + m_device_name + " is invalid or not loaded.";
+        //  AIPlaysAll: in plain words, with what to do. (The list of ports may
+        //  also not have been read yet, just after the start.)
+        std::string text = m_device_name + " is not one of the serial ports of this computer now.";
         m_logger.log(text, COLOR_RED);
-        set_status_line0(text, COLOR_RED);
+        m_port_refused.store(true, std::memory_order_release);
+        set_status_line0(
+            text + "<br>Check the USB cable of the board and plug it in again. "
+            "It can get another port then: choose that one.",
+            COLOR_RED
+        );
         return false;
     }
 
@@ -166,6 +174,7 @@ bool SerialPABotBase2_Connection::open_serial_port(){
         std::string why;
         if (!AIPlaysAll::claim_board_port(m_device_name, why)){
             m_logger.log(why, COLOR_RED);
+            m_port_refused.store(true, std::memory_order_release);
             set_status_line0(why, COLOR_RED);
             return false;
         }
@@ -177,11 +186,19 @@ bool SerialPABotBase2_Connection::open_serial_port(){
         return false;
     }
 
-    m_unreliable_connection = std::make_unique<SerialConnection>(
-        GlobalThreadPools::unlimited_realtime(),
-        m_device_name,
-        115200
-    );
+    try{
+        m_unreliable_connection = std::make_unique<SerialConnection>(
+            GlobalThreadPools::unlimited_realtime(),
+            m_device_name,
+            115200
+        );
+    }catch (ConnectionException& e){
+        //  AIPlaysAll: it says what to do, on lines of their own; the status
+        //  line is HTML. (The exception is in the log already.)
+        m_port_refused.store(true, std::memory_order_release);
+        set_status_line0(StringTools::replace(e.message(), "\n", "<br>"), COLOR_RED);
+        return false;
+    }
 
     return true;
 }

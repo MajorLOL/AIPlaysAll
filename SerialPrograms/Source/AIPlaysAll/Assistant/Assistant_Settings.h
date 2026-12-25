@@ -58,6 +58,14 @@ enum class Secret{
 };
 constexpr int SECRET_COUNT = 11;
 
+//  Reads every file with keys in the folder of the settings
+//  ("AIPlaysAll-...-Keys.json", "-Key.json", "-Token.json"), so that no text that
+//  leaves the program has one in it (AIPlaysAll_Scrub.h), also before the part
+//  of the program that uses the key runs. (Keys locked with a passphrase: once
+//  they are unlocked.)
+void hide_kept_keys(const QString& settings_folder);
+
+
 class SecretStore{
 public:
     //  Reads the file. No file: no keys.
@@ -159,6 +167,10 @@ struct Settings{
     bool use_local_model = false;
     QString local_url = "http://localhost:11434";
     QString local_model;
+    //  What it costs there: US dollars for a million tokens read and written.
+    //  0: free. Negative: not filled in (LocalModel::price()).
+    double local_input_usd = -1;
+    double local_output_usd = -1;
 
     //  Where the program's source is, and the branch a change is made for.
     QString repository_owner;

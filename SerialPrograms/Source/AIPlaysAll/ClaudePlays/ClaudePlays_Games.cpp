@@ -385,8 +385,8 @@ std::map<GameId, GameProfile> make_profiles(){
         GameId::PS_DIRECT, "PSDirect:ClaudePlays", "PlayStation 4 and 5", "PS4 and PS5 games, direct",
         "The console is a PlayStation 4 or 5. CROSS usually confirms and CIRCLE goes back (on a Japanese console "
         "the other way round). OPTIONS opens a game's menu, the PS button (HOME here) the console's own. The pad "
-        "is played through a bought adapter (a Brook Wingman XE, which takes a Switch pad and plays a "
-        "PlayStation 4 controller): a PlayStation 5 takes it in PS4 games only, there is no touchpad, no motion "
+        "is played through a bought adapter (a Brook Wingman, which takes a Switch pad and plays a PlayStation "
+        "controller): a PlayStation 5 takes the Wingman XE in PS4 games only, there is no touchpad, no motion "
         "sensing and no rumble, and L2 and R2 are only pressed fully.",
         PadKind::PS4_CONTROLLER, "psdirect"
     );
@@ -416,9 +416,9 @@ std::map<GameId, GameProfile> make_profiles(){
             "the menus the d-pad moves, CROSS usually picks and CIRCLE goes back (on a Japanese PS4 the other way "
             "round). The race goes on while Claude thinks: prefer holding a button for a while over many short "
             "presses. To drive the same race again and again (for credits), record one lap with the program Macro "
-            "and play it back. The pad is played through a bought adapter (a Brook Wingman XE, which takes a "
-            "Switch pad and plays a PlayStation 4 controller): a PlayStation 5 takes it in PS4 games only, and L2 "
-            "and R2 are only pressed fully.",
+            "and play it back. The pad is played through a bought adapter (a Brook Wingman, which takes a Switch "
+            "pad and plays a PlayStation controller): a PlayStation 5 takes the Wingman XE in PS4 games only, and "
+            "L2 and R2 are only pressed fully.",
             PadKind::PS4_CONTROLLER, false
         };
         gt7.console = "psdirect";

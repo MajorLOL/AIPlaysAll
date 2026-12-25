@@ -58,7 +58,7 @@ public:
         );
         if (m_handle == INVALID_HANDLE_VALUE){
             DWORD error = GetLastError();
-            throw ConnectionException(nullptr, "Unable to open serial connection (" + name + "). Error = " + std::to_string(error));
+            throw ConnectionException(nullptr, serial_open_error_windows(name, error));
         }
 
         set_baud_rate(baud_rate);

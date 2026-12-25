@@ -70,7 +70,9 @@ public:
     //  A look at the map: what the looks found.  `wall`: the time (s).
     void look(double wall, const cv::Mat& img, const std::vector<Brain::RawHit>& raw, bool tiles);
     //  What the bot did with the last look: "tap" (a Pokémon was tapped at x, y), "gone" (the second look saw nothing there), "vote_yes" /
-    //  "vote_no" (a weak hit that was / was not seen in every picture of the vote).  A tap waits for its outcome().
+    //  "vote_no" (a weak hit that was / was not seen in every picture of the vote), "too_far" / "stop_foot" (the surest "Pokémon" of the look that was
+    //  left alone only for its place: too high up on the screen, or at the foot of a PokéStop; one of six looks has one, so no picture is kept for
+    //  it).  A tap waits for its outcome().
     void event(const QString& what, int x, int y, double score);
     //  How the last tap on a Pokémon ended: `opened` = the catch screen came; `screen`: the screen that came instead.
     void outcome(double wall, bool opened, const QString& screen);

@@ -468,7 +468,7 @@ public:
         }
         return event.at(3).toString();
     }
-    void gifts_round() override{ fail("the code opened the gifts"); }
+    bool gifts_round() override{ fail("the code opened the gifts"); }
     void check_menu_full() override{ fail("the code checked the full bag in the menu"); }
     void check_all_full() override{ fail("the code checked what can be full"); }
     int clean_bag() override{ fail("the code cleaned the bag"); }

@@ -1,0 +1,18 @@
+{
+ "An address on the internet works too, when that service speaks the same API. What you send then goes to that service, and it can cost money: fill in its price below.": "Een adres op internet werkt ook, als die dienst dezelfde API spreekt. Wat je stuurt gaat dan naar die dienst, en het kan geld kosten: vul hieronder de prijs in.",
+ "Its price in US dollars for a million tokens. Empty: free on your own network. Filled in: the cost limits below count it.": "De prijs in Amerikaanse dollars per miljoen tokens. Leeg: gratis op je eigen netwerk. Ingevuld: de kostenlimieten hieronder tellen het mee.",
+ "Read, such as 0.10": "Gelezen, zoals 0.10",
+ "Written, such as 0.50": "Geschreven, zoals 0.50",
+ "Price of a million tokens read": "Prijs van een miljoen gelezen tokens",
+ "Price of a million tokens written": "Prijs van een miljoen geschreven tokens",
+ "The service's own page with prices has them, as input and output. For this address and this model: after a change of those, fill it in again.": "Ze staan op de prijzenpagina van de dienst zelf, als input en output. Voor dit adres en dit model: vul ze opnieuw in als je een van die twee wijzigt.",
+ "Asks the server for its models, then gives the model a tool to call and a picture to look at. A big model may take a minute.": "Vraagt de server om zijn modellen en geeft het model daarna een tool om aan te roepen en een plaatje om te bekijken. Een groot model kan een minuut duren.",
+ "With a local model the model choices of the chat and of the AI Plays programs and the effort are not used, and the cost limits only for a model with a price. The API key of Claude stays saved: switch back above at any time.": "Met een lokaal model worden de modelkeuzes van de chat en van de AI Plays-programma's en de inspanning niet gebruikt, en de kostenlimieten alleen bij een model met een prijs. De API-sleutel van Claude blijft bewaard: schakel hierboven op elk moment terug.",
+ "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your own network.": "Draait op je eigen model, %1. Wat je schrijft, en wat het met zijn tools opzoekt, gaat naar %2, op je eigen netwerk.",
+ "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2.": "Draait op het model %1. Wat je schrijft, en wat het met zijn tools opzoekt, gaat naar %2.",
+ "What this conversation used so far, and what that costs at the price in the settings (an estimate). Each message sends the conversation along again, now about %1 tokens: a new chat starts small.": "Wat dit gesprek tot nu toe heeft gebruikt, en wat dat kost tegen de prijs in de instellingen (een schatting). Elk bericht stuurt het gesprek opnieuw mee, nu ongeveer %1 tokens: een nieuwe chat begint klein.",
+ "Fill in both prices (0: free). Until then the cost limits do not count this model.": "Vul beide prijzen in (0: gratis). Tot dan tellen de kostenlimieten dit model niet mee.",
+ "This address is not on your own network, so it can cost money. Fill in both prices (0: free). Until then the cost limits do not count this model.": "Dit adres staat niet in je eigen netwerk, dus het kan geld kosten. Vul beide prijzen in (0: gratis). Tot dan tellen de kostenlimieten dit model niet mee.",
+ "This address starts with http://, not https://: others can read what you send on its way, the key too.": "Dit adres begint met http://, niet met https://: anderen kunnen onderweg meelezen wat je stuurt, ook de sleutel.",
+ "That is not a price: enter a number like 0.10.": "Dat is geen prijs: vul een getal in zoals 0.10."
+}

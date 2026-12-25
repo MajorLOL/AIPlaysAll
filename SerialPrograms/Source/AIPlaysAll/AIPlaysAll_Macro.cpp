@@ -13,6 +13,7 @@
 #include <exception>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <random>
 #include <system_error>
 #include <thread>
@@ -27,6 +28,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -443,6 +445,8 @@ Macro::Macro(GameId game, VideoOverlay& overlay)
         "the program runs: it goes to the console as always. Stop ends the recording. "
         "<b>Play</b> sends it to the console again, as often as you like. "
         "<b>Play the list</b> plays steps you type in below. "
+        "<b>Play the steps with pictures</b> plays several macros and looks at the screen between them: its table "
+        "appears below when you pick it. "
         "<b>Show</b> writes the steps of a macro to the log. "
         "<b>Save the screen as the goal</b> keeps the picture of the console as it is now: playing can then "
         "stop as soon as the screen looks like it, in the middle of a round too. "
@@ -460,6 +464,7 @@ Macro::Macro(GameId game, VideoOverlay& overlay)
             {Mode::RECORD,      "record",       "Record"},
             {Mode::PLAY,        "play",         "Play"},
             {Mode::PLAY_LIST,   "play-list",    "Play the list"},
+            {Mode::PLAY_STEPS,  "play-steps",   "Play the steps with pictures"},
             {Mode::SHOW,        "show",         "Show the steps in the log"},
             {Mode::SAVE_GOAL,   "save-goal",    "Save the screen as the goal"},
             {Mode::TITAN_TWO,   "titan-two",    "Write a script for a Titan Two"},
@@ -538,9 +543,21 @@ Macro::Macro(GameId game, VideoOverlay& overlay)
     PA_ADD_OPTION(UNTIL);
     PA_ADD_OPTION(GOAL_DIFFERENCE);
     PA_ADD_OPTION(GOAL_PART);
+    PA_ADD_OPTION(STEPS);
     PA_ADD_OPTION(LIST);
+
+    Macro::on_config_value_changed(this);
+    MODE.add_listener(*this);
 }
-Macro::~Macro() = default;
+Macro::~Macro(){
+    MODE.remove_listener(*this);
+}
+
+void Macro::on_config_value_changed(void*){
+    STEPS.set_visibility(
+        MODE == Mode::PLAY_STEPS ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
+}
 
 
 void Macro::program(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
@@ -553,6 +570,9 @@ void Macro::program(SingleSwitchProgramEnvironment& env, CancellableScope& scope
         return;
     case Mode::PLAY_LIST:
         play_list(env, scope);
+        return;
+    case Mode::PLAY_STEPS:
+        play_with_pictures(env, scope);
         return;
     case Mode::SHOW:
         show(env);
@@ -696,6 +716,18 @@ uint64_t play_steps(
         played++;
     }
     return played;
+}
+
+//  The steps of a macro with the controller in use.
+uint64_t play_steps(AbstractControllerContext& context, const JsonArray& steps, uint32_t speed){
+    switch (context.controller().controller_class()){
+    case ControllerClass::HID_Keyboard:
+        return play_steps<KeyboardMacroState>(context, steps, speed);
+    case ControllerClass::NintendoSwitch_ProController:
+        return play_steps<ProControllerState>(context, steps, speed);
+    default:
+        return play_steps<JoyconState>(context, steps, speed);
+    }
 }
 
 //  Lets go of everything: what is held when a round ends or is cut short.
@@ -1014,6 +1046,13 @@ void save_macro_goal(
         fail(picture, Filesystem::exists(picture) ? "" : ". There is no goal now: save it again.");
     }
     logger.log("Goal picture saved: " + picture.string() + ", to compare " + part_text(part) + ".", COLOR_BLUE);
+    if (had_picture){
+        logger.log(
+            "It took the place of the goal picture that had this name. Give each picture a name of its own to "
+            "keep both.",
+            COLOR_ORANGE
+        );
+    }
 }
 
 
@@ -1099,7 +1138,8 @@ private:
 
 void Macro::play_rounds(
     SingleSwitchProgramEnvironment& env, CancellableScope& scope,
-    const std::function<uint64_t(AbstractControllerContext& context)>& one_round
+    const std::function<uint64_t(AbstractControllerContext& context)>& one_round,
+    const bool* stop
 ){
     Macro_Descriptor::Stats& stats = env.current_stats<Macro_Descriptor::Stats>();
 
@@ -1122,10 +1162,11 @@ void Macro::play_rounds(
     };
 
     for (uint32_t round = 0; LOOPS == 0 || round < LOOPS; round++){
-        const bool last = LOOPS != 0 && round + 1 >= LOOPS;
+        bool last = LOOPS != 0 && round + 1 >= LOOPS;
         uint64_t played = 0;
         auto body = [&](AbstractControllerContext& context){
             played = one_round(context);
+            last = last || (stop != nullptr && *stop);
             //  Let go of everything at the end of the round, then the pause.
             release_all(context, std::chrono::milliseconds(last || PAUSE_MS == 0 ? 1 : (uint32_t)PAUSE_MS));
         };
@@ -1150,8 +1191,9 @@ void Macro::play_rounds(
                 stats.loops++;
                 env.update_stats();
                 env.log(
-                    "The screen looks like the goal (" + std::to_string((int)(watcher->last() * 100 + 0.5)) +
-                    "% differs) in round " + std::to_string(round + 1) + ": stopped.",
+                    "The screen looks like the goal (picture \"" + std::string(NAME) + "\", " +
+                    std::to_string((int)(watcher->last() * 100 + 0.5)) + "% differs) in round " +
+                    std::to_string(round + 1) + ": stopped.",
                     COLOR_BLUE
                 );
                 return;
@@ -1167,7 +1209,7 @@ void Macro::play_rounds(
             break;
         }
     }
-    if (watcher){
+    if (watcher && !(stop != nullptr && *stop)){
         log_no_goal("The rounds are over");
     }
 }
@@ -1189,13 +1231,13 @@ JsonValue load_macro(SingleSwitchProgramEnvironment& env, const std::string& nam
     if (recorded != type){
         throw UserSetupError(
             env.logger(),
-            "This macro was recorded with another kind of controller (" +
+            "The macro \"" + name + "\" was recorded with another kind of controller (" +
             CONTROLLER_CLASS_STRINGS().get_string(recorded) + "). Pick that one, or record it again."
         );
     }
     const JsonArray& steps = file.get_array_throw("history");
     if (steps.empty()){
-        throw UserSetupError(env.logger(), "This macro has no steps.");
+        throw UserSetupError(env.logger(), "The macro \"" + name + "\" has no steps.");
     }
     return json;
 }
@@ -1206,7 +1248,6 @@ JsonValue load_macro(SingleSwitchProgramEnvironment& env, const std::string& nam
 void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
     const JsonValue json = load_macro(env, NAME);
     const JsonArray& steps = json.to_object_throw().get_array_throw("history");
-    const ControllerClass type = env.console.controller().controller_class();
 
     const uint32_t speed = SPEED;
     env.log(
@@ -1215,14 +1256,7 @@ void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
         COLOR_BLUE
     );
     play_rounds(env, scope, [&](AbstractControllerContext& context){
-        switch (type){
-        case ControllerClass::HID_Keyboard:
-            return play_steps<KeyboardMacroState>(context, steps, speed);
-        case ControllerClass::NintendoSwitch_ProController:
-            return play_steps<ProControllerState>(context, steps, speed);
-        default:
-            return play_steps<JoyconState>(context, steps, speed);
-        }
+        return play_steps(context, steps, speed);
     });
 }
 
@@ -1234,18 +1268,7 @@ uint64_t play_macro_once(
     const JsonValue json = load_macro(env, name);
     const JsonArray& steps = json.to_object_throw().get_array_throw("history");
     AbstractControllerContext context(scope, env.console.controller());
-    uint64_t played = 0;
-    switch (env.console.controller().controller_class()){
-    case ControllerClass::HID_Keyboard:
-        played = play_steps<KeyboardMacroState>(context, steps, speed_percent);
-        break;
-    case ControllerClass::NintendoSwitch_ProController:
-        played = play_steps<ProControllerState>(context, steps, speed_percent);
-        break;
-    default:
-        played = play_steps<JoyconState>(context, steps, speed_percent);
-        break;
-    }
+    const uint64_t played = play_steps(context, steps, speed_percent);
     release_all(context, std::chrono::milliseconds(1));
     context.wait_for_all_requests();
     return played;
@@ -1263,6 +1286,242 @@ void Macro::play_list(SingleSwitchProgramEnvironment& env, CancellableScope& sco
         LIST.run(context, context.controller());
         return (uint64_t)0;
     });
+}
+
+
+namespace{
+
+//  The macros and pictures of the steps, read before the first press.
+struct LoadedSteps{
+    std::map<std::string, JsonValue> macros;
+    std::map<std::string, MacroGoal> pictures;
+};
+
+//  Looks for the picture of a step, only at frames from after the start of the
+//  look: a capture card that stopped sending leaves its last frame behind, and
+//  the inference shows that one again and again.
+class StepWatcher : public VisualInferenceCallback{
+public:
+    StepWatcher(MacroGoal& picture, double most_difference, WallClock start)
+        : VisualInferenceCallback("Macro step")
+        , m_picture(picture)
+        , m_most_difference(most_difference)
+        , m_start(start)
+        , m_newest(WallClock::min())
+        , m_least(1.0)
+    {}
+    virtual void make_overlays(VideoOverlaySet& items) const override{
+        if (!is_whole_screen(m_picture.part)){
+            items.add(COLOR_RED, m_picture.part, "Compared with the picture");
+        }
+    }
+    virtual bool process_frame(const ImageViewRGB32& frame, WallClock timestamp) override{
+        if (timestamp < m_start){
+            return false;
+        }
+        const double difference = macro_goal_difference(m_picture, frame);
+        if (difference > 1){
+            return false;
+        }
+        m_newest = std::max(m_newest, timestamp);
+        m_least = std::min(m_least, difference);
+        return difference <= m_most_difference;
+    }
+
+    //  Between two looks, not while one runs.
+    bool has_frame() const{ return m_newest != WallClock::min(); }
+    WallClock newest() const{ return m_newest; }
+    //  The closest it came.
+    double least() const{ return m_least; }
+
+private:
+    //  Only one look runs at a time.
+    MacroGoal& m_picture;
+    const double m_most_difference;
+    const WallClock m_start;
+    WallClock m_newest;
+    double m_least;
+};
+
+//  Plays and looks for one round of the steps with pictures.
+class ConsoleStepsHost : public MacroStepsHost{
+public:
+    ConsoleStepsHost(
+        SingleSwitchProgramEnvironment& env, AbstractControllerContext& context,
+        LoadedSteps& loaded, uint32_t speed, double most_difference,
+        std::chrono::milliseconds picture_delay, WallClock& last_press
+    )
+        : m_env(env)
+        , m_context(context)
+        , m_loaded(loaded)
+        , m_speed(speed)
+        , m_most_difference(most_difference)
+        , m_picture_delay(picture_delay)
+        , m_last_press(last_press)
+    {}
+
+    virtual void play(const std::string& macro) override{
+        const JsonArray& steps = m_loaded.macros.at(macro).to_object_throw().get_array_throw("history");
+        const uint64_t played = play_steps(m_context, steps, m_speed);
+        release_all(m_context, std::chrono::milliseconds(1));
+        //  The board has the steps ahead of time: what follows is after them.
+        m_context.wait_for_all_requests();
+        m_last_press = current_time();
+        //  Here and not at the end of the round: a round can be cut short.
+        m_env.current_stats<Macro_Descriptor::Stats>().steps += played;
+        m_env.update_stats();
+    }
+
+    virtual void pause(uint32_t seconds) override{
+        m_context.wait_for(std::chrono::seconds(seconds));
+    }
+
+    virtual Look look(const std::string& picture, uint32_t seconds, bool until_stop) override{
+        //  Once is a few frames, so that one bad frame does not decide it.
+        const std::chrono::milliseconds ONCE(300);
+        //  A capture card that is opened again (the video watchdog, or the
+        //  user) gives nothing for a few seconds.
+        const std::chrono::seconds NO_PICTURE(30);
+        //  The picture is late: before this, it is still from before the last
+        //  press.
+        m_context.wait_until(m_last_press + m_picture_delay);
+
+        const WallClock start = current_time();
+        const WallClock end = until_stop
+            ? WallClock::max()
+            : start + std::max<std::chrono::milliseconds>(ONCE, std::chrono::seconds(seconds));
+        StepWatcher watcher(m_loaded.pictures.at(picture), m_most_difference, start);
+
+        //  In parts, to notice a picture that is gone. By the clock: a time that
+        //  the user gave is not stretched for a slow computer
+        //  (AIPlaysAll_WaitTimes.h).
+        int found = -1;
+        WallClock part = start + ONCE;
+        while (true){
+            found = wait_until(m_env.console, m_context, part, {watcher});
+            if (found >= 0){
+                break;
+            }
+            const WallClock now = current_time();
+            const WallClock newest = watcher.has_frame() ? watcher.newest() : start;
+            const bool alive = watcher.has_frame() && now - newest < std::chrono::seconds(2);
+            if (alive && now >= end){
+                break;
+            }
+            if (now - newest >= NO_PICTURE){
+                throw UserSetupError(
+                    m_env.logger(), "There is no picture of the console: check the capture card."
+                );
+            }
+            //  Not much shorter than a second: each part asks for a new frame,
+            //  which takes a slow computer a moment.
+            part = alive
+                ? std::min<WallClock>(now + std::chrono::seconds(60), end)
+                : now + std::chrono::seconds(1);
+        }
+
+        Look ret;
+        ret.seen = found >= 0;
+        ret.difference = watcher.least();
+        return ret;
+    }
+
+    virtual void log(const std::string& line) override{
+        m_env.log(line);
+    }
+
+private:
+    SingleSwitchProgramEnvironment& m_env;
+    AbstractControllerContext& m_context;
+    LoadedSteps& m_loaded;
+    const uint32_t m_speed;
+    const double m_most_difference;
+    const std::chrono::milliseconds m_picture_delay;
+    WallClock& m_last_press;
+};
+
+}
+
+
+void Macro::play_with_pictures(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
+    const std::vector<MacroStep> steps = STEPS.steps();
+    const std::string problem = macro_steps_problem(
+        steps,
+        [](const std::string& name){
+            return !macro_file_name(name).empty() && Filesystem::exists(Filesystem::Path(macro_path(name)));
+        },
+        [](const std::string& name){
+            return !macro_file_name(name).empty() && Filesystem::exists(Filesystem::Path(macro_goal_path(name)));
+        }
+    );
+    if (!problem.empty()){
+        throw UserSetupError(env.logger(), problem);
+    }
+
+    if ((Until)UNTIL == Until::GOAL && !Filesystem::exists(Filesystem::Path(macro_goal_path(NAME)))){
+        //  Not a picture of the table: say which option asks for it.
+        throw UserSetupError(
+            env.logger(),
+            "\"Stop playing\" looks for the goal picture \"" + std::string(NAME) + "\" (the name at \"Name of the "
+            "macro\"), and there is none yet. Pick \"Save the screen as the goal\" and press Start while the screen "
+            "shows it, or set \"Stop playing\" to \"After the rounds\"."
+        );
+    }
+
+    LoadedSteps loaded;
+    const VideoSnapshot now = env.console.video().snapshot();
+    for (const MacroStep& step : steps){
+        for (const std::string& name : step.macros()){
+            if (loaded.macros.find(name) == loaded.macros.end()){
+                loaded.macros.emplace(name, load_macro(env, name));
+            }
+        }
+        if (step.looks() && loaded.pictures.find(step.picture) == loaded.pictures.end()){
+            loaded.pictures.emplace(
+                step.picture,
+                load_macro_goal(env.logger(), step.picture, now ? ImageViewRGB32(*now.frame) : ImageViewRGB32())
+            );
+        }
+    }
+    if (!loaded.pictures.empty() && !now){
+        throw UserSetupError(env.logger(), "There is no picture of the console: check the capture card.");
+    }
+
+    const uint32_t speed = SPEED;
+    env.log(
+        "Playing the steps with pictures (rows: " + std::to_string(steps.size()) + ", macros: " +
+        std::to_string(loaded.macros.size()) + ", pictures: " + std::to_string(loaded.pictures.size()) +
+        "), speed " + std::to_string(speed) + "%.",
+        COLOR_BLUE
+    );
+    //  How long after a press this console's picture shows what it did, as AI
+    //  Plays waits after a press.
+    const ClaudePlays::InputTiming& timing = ClaudePlays::console_traits(game_profile(m_game).console).timing;
+    const std::chrono::milliseconds picture_delay(timing.settle_ms + timing.video_delay_ms);
+    WallClock last_press = WallClock::min();
+    bool stop = false;
+    play_rounds(env, scope, [&](AbstractControllerContext& context){
+        ConsoleStepsHost host(
+            env, context, loaded, speed, GOAL_DIFFERENCE / 100.0, picture_delay, last_press
+        );
+        std::string why;
+        switch (run_macro_steps(steps, host, why)){
+        case MacroStepsEnd::ROUND_OVER:
+            break;
+        case MacroStepsEnd::STOP_SEEN:
+            env.log(why + " Stopped.", COLOR_BLUE);
+            stop = true;
+            break;
+        case MacroStepsEnd::NOT_SEEN:
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                why + " The option \"The screen looks like the goal\" allows " + std::to_string(GOAL_DIFFERENCE) +
+                "%: raise it if this was the right screen, or give the step more seconds."
+            );
+        }
+        //  The host counted the steps.
+        return (uint64_t)0;
+    }, &stop);
 }
 
 
@@ -2233,6 +2492,7 @@ void add_tests_Macro(UnitTestDatabase& database){
     database.add<Test_MacroGoalPart>();
     database.add<Test_MacroGoalFiles>();
     database.add<Test_TitanTwo>();
+    add_tests_MacroSteps(database);
 }
 
 

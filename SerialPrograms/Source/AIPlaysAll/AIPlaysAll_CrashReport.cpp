@@ -27,7 +27,9 @@
 #include <QPushButton>
 #include <QUrl>
 #include "Common/Cpp/Exceptions.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Logging/Logger.h"
+#include "Assistant/Assistant_Settings.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_CrashReport.h"
@@ -995,6 +997,9 @@ void offer_last_crash(QWidget* window, const QString& debug_folder){
     }
     const QString newest = crashes.front();
     const QString name = QFileInfo(newest).fileName();
+    //  (The log of the crash is of a run before this one: nothing used the keys
+    //  yet in this one.)
+    Assistant::hide_kept_keys(QString::fromStdString(SETTINGS_PATH()));
     const QString text = crash_report(newest);
     //  The report also as a file in the folder: to attach, and for the zip
     //  of a test log.

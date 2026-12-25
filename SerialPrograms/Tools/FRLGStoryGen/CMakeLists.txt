@@ -58,6 +58,7 @@ add_executable(frlg_storygen
     Source/Sim.cpp
     Source/Sim.h
     Source/Sim_Battle.cpp
+    Source/Sim_Check.cpp
     Source/Sim_League.cpp
     Source/Sim_LogVideo.cpp
     Source/Sim_MoveAudit.cpp

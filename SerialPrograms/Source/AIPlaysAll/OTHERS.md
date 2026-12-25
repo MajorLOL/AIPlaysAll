@@ -82,6 +82,8 @@ Read for facts and ideas in December 2026; no code was taken. `SwitchWake/` is A
 |---|---|---|---|
 | [switch-bcon](https://github.com/Moi-poke/Switch-bcon) (PolyForm Noncommercial, so ideas only) | A Pico 2 W as a Switch 2 controller | A sleeping Switch 2 wakes from the advertisement of a controller it knows, sent from that controller's address | *Wake the Switch 2*, with a second ESP32 |
 | [switch2-wake-up](https://github.com/tv/switch2-wake-up) (no license, so facts only) | Wakes a Switch 2 with a Bluetooth board | Which bytes of the advertisement ask the console to wake | As above |
+| [switch2_controller_research](https://github.com/ndeadly/switch2_controller_research) (no license, so facts only) | Notes and recordings of real Switch 2 controllers | One byte is the whole difference between what a controller sends to find its console and what it sends to wake it; how long a real one sends | The board learns from any button, and sends for 2 seconds, three times |
+| [switch2-remote](https://github.com/seungwook0417/switch2-remote) (MIT) and [PicoSwitch2](https://github.com/notsosaelin/PicoSwitch2) (Apache 2.0) | Controllers for a Switch 2 that also wake it, both tried on a console by their makers | 1.2 to 2 seconds of sending wakes it; the real controller must not be connected at the same moment; the controller that plays usually connects within 10 seconds, and switch2-remote keeps trying for a minute | In [SwitchWake/README.md](../../../SwitchWake/README.md) |
 
 ## Pokémon Automation's own FRLG fixes
 
