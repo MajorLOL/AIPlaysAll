@@ -82,6 +82,7 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 - [ ] **2.18 Champions Opponent Team Reader.** Do: in Pokémon Champions, open a ranked battle and run *Opponent Team Reader* on the screen where you pick your Pokémon. Expect: the log names the opponent's six Pokémon and they match the screen; the link opens RotomLabs with that team; no button is pressed.
 - [ ] **2.21 Picture of every reset.** Do: run a shiny hunt that resets, such as *Gift Reset* in FireRed, for at least 10 resets, then open the newest folder in `Screenshots/ResetPictures` and its `index.html`. Expect: one picture for each reset, taken at the moment the shiny star or colours can be seen; the newest comes first. Send one picture of each program you tried.
 - [ ] **2.25 Legends: Z-A, the backup save** (on a save that also has a backup save). Do: run *Stats Reset* or *Donut Maker* until it loads the backup save, and watch the title screen. Expect: the log says *The game offers the backup save.*, and the game goes on from the backup save. Send the log and the picture *BackupSave* when it does not.
+- [ ] **2.26 The right user on a Switch 2** (a Switch 2 with two or more users). Do: in *Nintendo Switch*, *Nintendo Switch Settings*, set *User Profile Position* to a user that is not the first one, and run a program that resets the game (Legends: Z-A *Overworld Reset*, for one). Expect: after each reset the game starts with that user, and the log says *Starting the game with user*.
 
 ## 3. FireRed and LeafGreen on mGBA (no Switch needed)
 

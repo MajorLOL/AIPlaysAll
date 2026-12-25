@@ -214,7 +214,7 @@ StaticRng::StaticRng()
     , PROFILE(
         "<b>User Profile Position:</b><br>"
         "The position, from left to right, of the Switch profile with the FRLG save you'd like to use.<br>"
-        "If this is set to 0, Switch 1 defaults to the last-used profile, while Switch 2 defaults to the first profile (position 1)",
+        "If this is set to 0, the User Profile Position of the Nintendo Switch Settings is used. If that is 0 too, Switch 1 defaults to the last-used profile, while Switch 2 defaults to the first profile (position 1)",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 8 // default, min, max
     )

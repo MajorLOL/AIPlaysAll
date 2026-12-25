@@ -31,6 +31,7 @@ void resume_game_back_out(
 //  Start the game with the specified "game_slot" and "user_slot".
 //  If "game_slot" is zero, it uses whatever the cursor is on.
 //  If "user_slot" is zero, it uses whatever the cursor is on.
+//  (AIPlaysAll: or the console's "User Profile Position", see user_slot_to_use().)
 void start_game_from_home_with_inference(
     ConsoleHandle& console, ProControllerContext& context,
     bool tolerate_update_menu,

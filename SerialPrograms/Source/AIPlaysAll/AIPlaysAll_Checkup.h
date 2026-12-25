@@ -109,6 +109,10 @@ struct CheckupInputs{
     QString settings_folder;    //  With a slash at the end.
     QString user_folder;
     QString resource_folder;
+    QString program_folder;     //  Where AIPlaysAll.exe is.
+    //  The folders of OneDrive on this computer (Windows says them in the
+    //  environment; empty anywhere else).
+    QStringList onedrive_folders;
     QString claude_key;
     bool claude_key_unreadable = false;
     QString claude_workspace;

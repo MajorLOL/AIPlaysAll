@@ -34,6 +34,7 @@
 #include <QSaveFile>
 #include <QSerialPortInfo>
 #include <QSysInfo>
+#include <QTemporaryDir>
 #include <QTextBrowser>
 #include <QThread>
 #include <QTimer>
@@ -192,6 +193,37 @@ bool writable(const QString& folder){
 }
 
 
+//  "folder" is "parent", or lies in it: whole names of folders are compared
+//  ("C:/Users/x/OneDrive - Work" does not lie in "C:/Users/x/OneDrive"),
+//  without case, as Windows does.
+bool lies_in(const QString& folder, const QString& parent){
+    //  Not QDir::fromNativeSeparators(): that leaves "\\" alone outside Windows,
+    //  where the tests run too.
+    auto cleaned = [](QString path){
+        path = QDir::cleanPath(path.trimmed().replace('\\', '/'));
+        if (!path.isEmpty() && !path.endsWith('/')){
+            path += '/';
+        }
+        return path;
+    };
+    const QString outer = cleaned(parent);
+    return !outer.isEmpty() && cleaned(folder).startsWith(outer, Qt::CaseInsensitive);
+}
+
+//  Where the folders of OneDrive are, as Windows tells every program: the one
+//  in use, the personal one and the one of work or school.
+QStringList onedrive_folders(){
+    QStringList folders;
+    for (const char* variable : {"OneDrive", "OneDriveConsumer", "OneDriveCommercial"}){
+        const QString folder = qEnvironmentVariable(variable);
+        if (!folder.isEmpty() && !folders.contains(folder)){
+            folders += folder;
+        }
+    }
+    return folders;
+}
+
+
 //  --  The checks  -----------------------------------------------------------
 
 CheckResult check_folders(const CheckupInputs& inputs){
@@ -205,8 +237,19 @@ CheckResult check_folders(const CheckupInputs& inputs){
     if (!bad.isEmpty()){
         return result("folders", "Folders", CheckState::FAILED,
             say("These folders cannot be written: %1.", {bad.join(", ")}),
-            say("Move the AIPlaysAll folder out of Program Files (to Documents, for one), or give your account the right to write in it.")
+            say("Move the AIPlaysAll folder out of Program Files, to a folder outside OneDrive such as C:\\AIPlaysAll, or give your account the right to write in it.")
         );
+    }
+    //  It works there, until OneDrive takes a file at the wrong moment.
+    for (const QString& folder : {inputs.program_folder, inputs.settings_folder}){
+        for (const QString& onedrive : inputs.onedrive_folders){
+            if (lies_in(folder, onedrive)){
+                return result("folders", "Folders", CheckState::WARNING,
+                    say("AIPlaysAll is in a folder of OneDrive (%1). It writes settings, logs and pictures there all the time, and OneDrive can lock or move them: settings get lost, and a long run can stop.", {folder}),
+                    say("Close AIPlaysAll and move its whole folder to a place outside OneDrive, such as C:\\AIPlaysAll. Your settings are in that folder and move with it.")
+                );
+            }
+        }
     }
     return result("folders", "Folders", CheckState::OK,
         say("The settings folder and the user folder can be written (%1).", {inputs.settings_folder})
@@ -1066,6 +1109,8 @@ CheckupInputs current_checkup_inputs(){
     inputs.settings_folder = QString::fromStdString(SETTINGS_PATH());
     inputs.user_folder = QString::fromStdString(USER_FILE_PATH());
     inputs.resource_folder = QString::fromStdString(RESOURCE_PATH());
+    inputs.program_folder = QCoreApplication::applicationDirPath();
+    inputs.onedrive_folders = onedrive_folders();
 
     //  The key of Claude's panel: the panel's own when it is there (a key
     //  that is kept in memory only is not in the file).
@@ -1605,6 +1650,39 @@ int checkup_tests(QStringList& report){
     check(CheckupReport::from_json(report_hw.json()).hardware == report_hw.hardware &&
         report_hw.json().value("hardware_overview").toObject().value("computer").toString() == "poor", "the hardware in the JSON there and back");
     check(report_a.text().contains("Hardware: not measured yet"), "no measurement is said");
+
+    //  A folder that OneDrive keeps in the cloud.
+    check(lies_in("C:/Users/x/OneDrive/Documents/AIPlaysAll/", "C:\\Users\\x\\OneDrive"), "a folder in OneDrive");
+    check(lies_in("c:\\users\\X\\onedrive\\AIPlaysAll", "C:/Users/x/OneDrive/"), "a folder in OneDrive, whatever the case and the slashes");
+    check(lies_in("C:/Users/x/OneDrive", "C:/Users/x/OneDrive"), "the folder of OneDrive itself");
+    check(!lies_in("C:/Users/x/OneDrive - Work/AIPlaysAll", "C:/Users/x/OneDrive"), "\"OneDrive - Work\" is not in \"OneDrive\"");
+    check(lies_in("C:/Users/x/OneDrive - Work/AIPlaysAll", "C:\\Users\\x\\OneDrive - Work"), "a folder in the OneDrive of work");
+    check(!lies_in("C:/Users/x/OneDrive/../AIPlaysAll", "C:/Users/x/OneDrive"), "a path that leaves OneDrive again");
+    check(!lies_in("C:/AIPlaysAll", "C:/Users/x/OneDrive") && !lies_in("C:/AIPlaysAll", "") && !lies_in("", "C:/Users/x/OneDrive"),
+        "a folder outside it, no OneDrive, no folder");
+    {
+        QTemporaryDir folder;
+        CheckupInputs inputs;
+        inputs.settings_folder = folder.path() + "/UserSettings/";
+        inputs.user_folder = folder.path() + "/";
+        inputs.program_folder = folder.path();
+        check(check_folders(inputs).state == CheckState::OK, "folders that can be written, no OneDrive: OK");
+        inputs.onedrive_folders = QStringList{folder.path() + " - Work"};
+        check(check_folders(inputs).state == CheckState::OK, "folders outside OneDrive: OK");
+        inputs.onedrive_folders += folder.path();
+        const CheckResult cloud = check_folders(inputs);
+        check(cloud.state == CheckState::WARNING && cloud.detail.contains("OneDrive") && cloud.fix.contains("C:\\AIPlaysAll"),
+            "the program in OneDrive: a warning, with where to move it");
+        inputs.program_folder = "C:/AIPlaysAll";
+        check(check_folders(inputs).state == CheckState::WARNING, "only the settings in OneDrive: a warning too");
+        //  A folder that cannot be written comes first. (A file is in its place.)
+        QFile file(folder.filePath("file"));
+        check(file.open(QIODevice::WriteOnly), "a file to test with");
+        file.close();
+        inputs.settings_folder = folder.path() + "/file/UserSettings/";
+        const CheckResult closed = check_folders(inputs);
+        check(closed.state == CheckState::FAILED && !closed.fix.contains("Documents"), "a folder that cannot be written: FAILED, and not to Documents");
+    }
 
     CheckupReport report_b = report_a;
     report_b.checks[1].state = CheckState::FAILED;
