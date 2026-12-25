@@ -119,8 +119,8 @@ public:
         : m_game(game)
         , SETUP_TEXT(
             "<b><font color=\"red\">Only for a modded Switch.</font></b> This program needs a Switch with custom "
-            "firmware that runs <a href=\"https://github.com/olliz0r/sys-botbase\">sys-botbase</a> (a separate "
-            "project, GPL-3.0). Most Switches are not modded: then you do not need this, and every other program "
+            "firmware that runs <a href=\"https://github.com/PokemonAutomation/sys-botbase-cpp\">sys-botbase 3</a> "
+            "(a separate project, GPL-3.0). Most Switches are not modded: then you do not need this, and every other program "
             "works as before from the picture of the capture card.<br>"
             "<b>What it does:</b> like LiveHeX, it reads the boxes from the game's memory and lists every " +
             Pokemon::STRING_POKEMON + ": species, nickname, level, nature, IVs, shiny, and the Tera type (Scarlet/Violet) "

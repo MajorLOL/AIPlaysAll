@@ -506,8 +506,6 @@
  "This needs a Switch that runs custom firmware (Atmosphere). AIPlaysAll does not do the modding: follow Atmosphere's own documentation.": "Hiervoor is een Switch met custom firmware (Atmosphere) nodig. AIPlaysAll doet het modden niet: volg de eigen documentatie van Atmosphere.",
  "Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.": "Installeer sys-botbase 3 zoals de Setup Guide van Pokemon Automation zegt, en herstart de Switch.",
  "System Settings, Internet on the Switch shows its address. Type it here with :6000 at the end and test the connection.": "Systeeminstellingen, Internet op de Switch toont het adres. Typ het hier met :6000 erachter en test de verbinding.",
- "In a program, pick TCP: sys-botbase in the first dropdown and type the same address. The picture still comes through the capture card.": "Kies in een programma TCP: sys-botbase in de eerste keuzelijst en typ hetzelfde adres. Het beeld komt nog steeds via de capturekaart.",
- "For buttons the wired ESP32-S3 stays the quickest: sys-botbase goes over Wi-Fi, with more variation. Use it without a board, or for reading memory.": "Voor knoppen blijft de bedrade ESP32-S3 het snelst: sys-botbase gaat via wifi, met meer variatie. Gebruik het zonder bord, of om geheugen te lezen.",
  "Custom firmware can get the Switch and its account banned from Nintendo's online services. Keep a modded Switch offline, and use it at your own risk.": "Custom firmware kan de Switch en het account een ban opleveren voor de online diensten van Nintendo. Houd een gemodde Switch offline, en gebruik het op eigen risico.",
  "The Setup Guide (sys-botbase)": "De Setup Guide (sys-botbase)",
  "Atmosphere's documentation": "Documentatie van Atmosphere",
