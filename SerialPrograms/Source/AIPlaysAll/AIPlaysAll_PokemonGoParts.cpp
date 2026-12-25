@@ -137,6 +137,9 @@ std::optional<Result> gifts_result(const QStringList& lines){
     if (last_with(lines, {"lost the friend list"}).has_value()){
         return Result{Outcome::FAILED, "the friend list was lost on the way"};
     }
+    if (last_with(lines, {"not one friend was read"}).has_value()){
+        return Result{Outcome::FAILED, "no friend could be read on the friend list"};
+    }
     //  (The names of the friends stay out of it: these reasons go to Discord too.)
     if (last_with(lines, {"the gift screen is still open"}).has_value()){
         return Result{Outcome::FAILED, "OPEN was tapped, but the gift screen stayed open"};
@@ -325,6 +328,8 @@ int run_self_check(QString& log){
             "gifts: nobody left is no failure");
         const std::optional<Result> list = gifts_result({"gifts: checking friend list", "could not send a gift to SomeFriend (already sent today?)", "gifts: done (today: 0 opened, 0 sent)"});
         check(list->outcome == Outcome::FAILED && list->why.find("SomeFriend") == std::string::npos, "gifts: none could be sent, without the friend's name");
+        const std::optional<Result> none = gifts_result({"gifts: checking friend list", "gifts: not one friend was read on the list (see debug/g_gifts_start.png)", "gifts: done (today: 0 opened, 0 sent)"});
+        check(none->outcome == Outcome::FAILED && none->why == "no friend could be read on the friend list", "gifts: no friend read is a failure, with why");
     }
     {
         check(menu_result("nothing", {"eggs: no free incubator that costs no PokéCoins"}).outcome == Outcome::NOTHING, "eggs: no free incubator is no failure");

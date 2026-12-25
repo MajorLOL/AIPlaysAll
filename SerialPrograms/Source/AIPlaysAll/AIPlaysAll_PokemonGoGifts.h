@@ -20,7 +20,8 @@
  *  - gifts_round(): from the map through the avatar and the FRIENDS tab to the friend list, scroll it page by page, visit every friend that is
  *    wanted once and go back to the map; a list that is longer than one round goes on in the next one (new here: until 23 December 2026 every round
  *    started at the top, and in a list of 214 friends none of the rounds of two weeks got past the letter P);
- *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.
+ *  - rounds() (new here): when the bag got full in a round, the bag is cleaned up and the gifts that are left are opened in another round.  It says
+ *    whether the last round came off: one that did not is played again later in the daily run (AIPlaysAll_PokemonGoMap.cpp).
  *
  *  Like the rest it knows nothing of the phone: it is given a Host, which adds to that of the map what the gifts need (a touch that lasts, the file of
  *  the memory of the day, the day and the package of the game).  run_gifts_checks() holds all of it, in every build, to
@@ -73,11 +74,13 @@ inline constexpr Point CENTER{884, 1104};               //  S.CENTER: the middle
 inline constexpr Point GIFT_SPOTS[3] = {{340, 900}, {370, 640}, {340, 1150}};     //  the first gift of 'Which Gift do you want to send?': postcard, bow, place name
 inline constexpr int GIFT_PRESS_MS = 200;               //  the touch on a gift lasts this long
 inline constexpr int GIFT_LOOKS = 2;                    //  after a touch on a gift: this many looks for SEND before the next touch ...
-inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first
+inline constexpr double GIFT_LOOK_AGAIN = 2.5;          //  s: ... the second one this long after the first (also for a gift that is slow to open)
 inline constexpr int PROFILE_LOOKS = 10;                //  the profile is scrolled this many times to find the label
 inline constexpr int ROUND_LOOKS = 60;                  //  the friend list is looked at this many times at the most (the next round goes on there)
 inline constexpr double SCROLL_ON = 0.8;                //  s: between two scrolls on the way to that place
 inline constexpr int SCROLLS_MAX = 300;                 //  (no list is longer than this many scrolls)
+inline constexpr int NO_NAME_LOOKS = 8;                 //  a list that moves, but this many looks in a row give no new name: enough
+inline constexpr double SAME_LIST = 0.006;              //  the list did not move when less than this part of its texts is other (measured: see same_list())
 inline constexpr int CLEANED_ROUNDS = 2;                //  this many times at the most: the bag got full, so it is cleaned up and another round follows
 inline constexpr int FRIENDSHIP_ROW_ABOVE = 150;        //  the row FRIENDSHIP LEVEL of the profile reaches this far above its label ...
 inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far below it (the hearts)
@@ -115,6 +118,12 @@ struct State{
 };
 QJsonObject state_json(const State& state);
 
+//  How a round went.
+struct Round{
+    bool bag_full = false;                              //  the bag got full in it: gifts are left, and the next round starts there
+    bool failed = false;                                //  the friend list did not open, was lost on the way, or no friend was read on it
+};
+
 
 //  ---- the phone, the person and the files
 
@@ -151,6 +160,10 @@ bool has_sticker_button(Loop::Host& host, const cv::Mat& img);
 std::optional<Button> send_button(Loop::Host& host, const cv::Mat& img);
 //  Is it the friend list (the strip at the top says FRIENDS and SOCIAL, ME or PARTY)?
 bool is_friend_list(Loop::Host& host, const cv::Mat& img);
+//  Do two pictures of the friend list show the same part of it?  The names and texts are compared, without the avatars (the glow around a friend who is
+//  online) and the buttons at the bottom.  On a picture of the list of 24 December 2026 less than 0.2% differs for the same list (as JPEG, in the size of
+//  the video, one pixel off), 5% for a list that moved 5 pixels, and 1.1% when only one of the friends is another one.
+bool same_list(const cv::Mat& a, const cv::Mat& b);
 //  Is there a line that holds all of the words?
 bool any_text(const Nav::Lines& lines, const QStringList& needles);
 
@@ -166,7 +179,7 @@ void save_gift_state(Host& host, const State& state);
 
 //  ---- the visits
 
-//  BACK up to three times until the friend list is on the screen again.
+//  BACK up to three times until the friend list is on the screen again.  The map ends it: that was one BACK too many.
 bool back_to_list(Host& host);
 //  The screen of the friendship level ('Best Friend', the hearts, BONUS: TRADE ...) that opens when the row FRIENDSHIP LEVEL of the profile is
 //  touched (build 0.3.0.57: a scroll that started on it counted as a tap).  It says TRADE too, but at the left, above 'Stardust discount', and without
@@ -180,19 +193,24 @@ bool is_profile_top(const Nav::Lines& lines, const QString& name);
 int profile_swipe_y(const Nav::Lines& lines, int y);
 //  profile_name_ok(): the profile that opened is that of the friend that was tapped (or nothing was read at its top left).
 bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name);
-//  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.
-void visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
+//  Tap a friend, open the gift that waits (when wanted), send a gift (when wanted), write the memory and go back to the list.  Returns false when the
+//  list showed a gift, and the profile of the friend opened without one.
+bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state);
 //  Where the next round starts, in scrolls from the top of the list.  This one was to start at `start` and stopped at `scrolled`, which was the end of the
 //  list or not (`ended`).  The bag got full at `full_at`: the next round starts there, for the gifts that are left.  Not when it was full there the last
 //  time too and nothing was `opened`: a bag that stays full does not keep the friends further down waiting.
 int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
-//  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  Returns whether the bag got full
-//  (gifts are left then, and the next round starts there).
-bool gifts_round(Host& host);
-//  A round, and when the bag got full in it (`round` returns true): the clean-up, and another round for the gifts that are left.  Not when nothing could go
-//  (`clean_bag` returns how many items went).  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the daily run has one round for each
-//  app: in 10 rounds of the logs the rest of the gifts waited for another day.)
-void rounds(const std::function<bool()>& round, const std::function<int()>& clean_bag);
+//  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  (When there is nothing to do for
+//  today the list is not opened: that is no round that failed.)  A list that is lost on the way is opened again, once in a round.
+//  The list is at its end when two swipes in a row do not move it any more.  (Until 24 December 2026 two looks without a new name were the end, and the
+//  look right after a visit was one of them: one screen after it whose names could not be read was enough, or one swipe that did nothing.  In the run of
+//  that day the second round of the gifts ended after two visits, probably at names that could not be read: there is no picture of it.  Three other rounds
+//  of the logs ended halfway down the list for certain.)  A list that is lost for good is gone on with in the next round, where it was lost.
+Round gifts_round(Host& host);
+//  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
+//  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
+//  daily run has one round for each app: in 10 rounds of the logs the rest of the gifts waited for another day.)
+bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag);
 
 //  Plays the stories of tests/fixtures/gifts_golden.json.qz (what the Python code did) on the port and says in `report` what went another way.
 //  Returns how many stories went another way.

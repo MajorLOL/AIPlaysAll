@@ -211,11 +211,19 @@ POINTS = [
                 "bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest "
                 "of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in "
                 "a long list the next round goes on where it stopped, and after the last friend at the top again. "
-                "What was opened and sent today is remembered, so a new start does not visit the same friends again.",
+                "The list is at its end when two swipes in a row do not move it any more; names that cannot be read "
+                "are passed by. When the list closes on the way, it is opened again, once in a round; the next "
+                "round goes on where it was lost. "
+                "What was opened and sent today is remembered, so a new start does not visit the same friends again. "
+                "A round of the daily run that did not come off (the friend list did not open or was lost, no "
+                "friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
-                "gifts: friend list not found"],
+                "gifts: friend list not found", "gifts: not one friend was read on the list", "gifts: the list showed a gift from ",
+                "gifts: a part of the friend list gave no new name", "gifts: the friend list is gone after ",
+                "gifts: this round did not come off"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
-                     "g_send_stuck", "g_send_failed", "g_friendship_level"],
+                     "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
+                     "g_gifts_not_found"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
                 "today.",

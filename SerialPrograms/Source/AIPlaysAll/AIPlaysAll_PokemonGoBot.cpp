@@ -292,10 +292,10 @@ QString PhoneBot::count(const QString& key){
     return counts();
 }
 
-void PhoneBot::gifts_round(){
-    Gifts::rounds([&]{
+bool PhoneBot::gifts_round(){
+    return Gifts::rounds([&]{
         return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this); },
-            [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+            [](const Gifts::Round&, const QStringList& lines){ return Parts::gifts_result(lines); });
     }, [&]{
         if (!setting("bag_clean", true)){               //  (the option 'Clean up a full bag' is off)
             return 0;
@@ -566,6 +566,7 @@ void PhoneBot::reset_for_game(){
     m_map.bag_is_full = false;
     m_map.menu_check_last = 0.0;
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
+    m_map.gift_fails = 0;
     m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
