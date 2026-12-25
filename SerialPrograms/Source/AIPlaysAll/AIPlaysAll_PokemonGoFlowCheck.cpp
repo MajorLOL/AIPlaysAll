@@ -495,20 +495,55 @@ int check_leagues(QStringList& report){
         {"read as it is", {line_at("CHOOSE YOUR LEAGUE", 707, 720)}},
         {"read as ACHOOSE", {line_at("ACHOOSE YOUR LEAGUE", 707, 720)}},
         {"without CHOOSE", {line_at("YOUR LEAGUE", 890, 720)}},
-        {"without CHOOSE, with signs of the background", {line_at("» = YOUR LEAGUE", 800, 720), line_at("- #", 1100, 790)}},
+        {"without CHOOSE, with signs of the background", {line_at("» = YOUR LEAGUE", 800, 720), line_at("- #", 1100, 790), line_at("VA", 1240, 1230)}},
         {"not read", {}},
         {"not read, but signs of the background", {line_at("= VA", 1000, 720)}},
+        //  (what is read when a part of the title is blurred on the real picture of 25 December: it is no word of the name of the first league)
+        {"read as LEAGUE", {line_at("LEAGUE", 1061, 720)}},
+        {"read as ACHOOSE LEAGUE", {line_at("ACHOOSE", 707, 720), line_at("LEAGUE", 1061, 720)}},
+        {"read as CHOOSE YOUR", {line_at("CHOOSE YOUR", 707, 720)}},
+        {"read as OUR LEAGUE", {line_at("‘OUR LEAGUE", 902, 720)}},
+        {"read as YOUR LEAGU", {line_at("ACHOOSE YOUR LEAGU®", 707, 720)}},
+        {"read as LAGUE", {line_at("LAGUE", 1070, 720), line_at("- ~ Z", 1100, 790)}},
     };
     for (const auto& [name, title] : titles){
         for (const bool pale : {false, true}){
             const Nav::Lines lines = league_screen(title, pale);
             const QString of = QString("with its title %1%2 ").arg(name, pale ? ", the next leagues read as well," : "");
             check(Nav::screen_kind(lines, false, "Great League") == "league", of + "it is not known: " + Nav::screen_kind(lines, false, "Great League"));
-            const QString got = told(lines);
-            check(QString(got).remove("- # ").remove("= VA ").remove("= Va ") == both, of + "the open leagues are " + got);
+            check(told(lines) == both, of + "the open leagues are " + told(lines));
             check(Nav::league_lines(Nav::open_part(lines), "Great League").empty(), of + "a league that comes next is taken for an open one");
         }
     }
+    //  A smaller canvas of the same shape: the same leagues.
+    Nav::Lines scaled = league_screen({line_at("LEAGUE", 1061, 720)});
+    for (Nav::Line& line : scaled){
+        line.x = line.x * 1080 / 1768;
+        line.y = line.y * 1080 / 1768;
+        for (Nav::Word& word : line.words){
+            word.x = word.x * 1080 / 1768;
+            word.y = word.y * 1080 / 1768;
+        }
+    }
+    const std::vector<std::pair<QString, int>> narrow = Nav::read_leagues(scaled, 1080);
+    check(narrow == Nav::read_leagues(league_screen({}), 1768) && narrow.size() == 2, QString("on a smaller screen %1 leagues are read").arg(narrow.size()));
+    check(Nav::screen_kind(scaled, false, "Great League", 1080.0 / 1768) == "league", "it is not known on a smaller screen");
+    //  A name of which a line is not read, under a part of the title: what is read of it, or no league at all, never a league with the word of the title.
+    const auto without = [](std::initializer_list<int> rows){
+        Nav::Lines out;
+        for (const Nav::Line& line : league_screen({line_at("LEAGUE", 1061, 720)})){
+            if (std::find(rows.begin(), rows.end(), line.y) == rows.end()){
+                out.push_back(line);
+            }
+        }
+        return out;
+    };
+    const QString cup_only = "Holiday Cup: Great League Edition 1500 at y 1322";
+    check(told(without({1015})) == "Master League: Mega 10000 at y 937, " + cup_only, "without the last line of a name the leagues are " + told(without({1015})));
+    check(told(without({937})) == "Edition 10000 at y 1015, " + cup_only, "without the first line of a name the leagues are " + told(without({937})));
+    check(told(without({937, 1015})) == cup_only, "without the name of the first league the leagues are " + told(without({937, 1015})));
+    //  A limit that is not read: the league under it keeps its own name and place.
+    check(told(without({1104})) == cup_only, "without the limit of the first league the leagues are " + told(without({1104})));
     //  One open league: with a part of the title, not without it (the party screen shows one league with its limit too).
     const Nav::Lines one{line_at("ULTRA LEAGUE", 1056, 971), line_at("MAX CP PER POKÉMON: 2.500", 1025, 1058)};
     Nav::Lines titled = one;

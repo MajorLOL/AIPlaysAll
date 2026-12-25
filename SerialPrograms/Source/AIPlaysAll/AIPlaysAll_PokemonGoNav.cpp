@@ -367,13 +367,19 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
     //  (Only a part of the title of the list is read at times: YOUR LEAGUE is no part of the name of the first league, and a tap there does nothing.
     //  LIMITED SELECTION is the last line of a cup, not the first one of the league under it.)
     static const QRegularExpression skip("YOUR ?LEAGUE|LIMITED SELECTION");
-    static const QRegularExpression word("[A-Z]{3}");
+    static const QRegularExpression word("[A-Z]{3}|\\d{4}");         //  (what has none is a sign that was read of the background)
     static const QRegularExpression max_cp("MAX\\s*C\\s*P");
     static const QRegularExpression number("(\\d)[.,\\s]?(\\d{3})");
     std::vector<OpenLeague> out;
-    QStringList title;
-    Spot place;                             //  the first line of the title
-    bool sure = false;                      //  ... is a word, no sign that was read of the background
+    struct Above{
+        QString text;
+        Spot place;
+    };
+    std::vector<Above> above;               //  the lines since the last MAX CP
+    //  How far apart the lines of one league are at most.  On the lists of 23 and 25 December 2026 (1768 wide) the lines of a name are 78 to 81 px apart
+    //  and MAX CP is 88 to 89 px under them.  The title of the list is 217 px above the first name: what is left of it (LEAGUE, YOUR, OUR LEAGUE) became the
+    //  first word of that name, and the weekly round would have made a tag with it in the game.
+    const double apart = width * 0.075;
     Lines sorted = open_part(lines);
     std::stable_sort(sorted.begin(), sorted.end(), [](const Line& a, const Line& b){
         return a.y < b.y;
@@ -413,19 +419,26 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
                     cap = (m.captured(1) + m.captured(2)).toInt();
                 }
             }
+            QStringList title;
+            Spot place;                     //  the first line of the title
+            int y = line.y;
+            double reach = 2 * apart;       //  (the last line of a name is not always read)
+            while (!above.empty() && y - above.back().place.second <= reach){
+                title.prepend(above.back().text);
+                place = above.back().place;
+                y = place.second;
+                reach = apart;
+                above.pop_back();
+            }
+            above.clear();
             if (!title.isEmpty() && cap != 0){
                 QString name = py_title(title.join(' '));
                 name.replace("Go ", "GO ");
                 name.replace("Laic", "LAIC");
                 out.push_back(OpenLeague{name, cap, place.first, place.second});
             }
-            title.clear();
-        }else if (!u.isEmpty() && !u.contains(skip)){
-            if (title.isEmpty() || !sure){
-                place = Spot(x, line.y);
-                sure = u.contains(word);
-            }
-            title << u;
+        }else if (u.contains(word) && !u.contains(skip)){
+            above.push_back(Above{u, Spot(x, line.y)});
         }
     }
     return out;
