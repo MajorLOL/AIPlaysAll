@@ -9,6 +9,7 @@
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 //#include "CommonTools/Async/InferenceSession.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -53,7 +54,7 @@ public:
         : balls_thrown(m_stats["Balls Thrown"])
         , attacks_fired(m_stats["Attacks Launched"])
         , day_changes(m_stats["Day/Night Changes"])
-        , deaths(m_stats["Day/Night Changes"])
+        , deaths(m_stats["Deaths"])
         , shinies(m_stats["Shinies"])
         , errors(m_stats["Errors"])
     {
@@ -62,7 +63,7 @@ public:
         m_display_order.emplace_back("Day/Night Changes");
         m_display_order.emplace_back("Deaths", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Shinies", HIDDEN_IF_ZERO);
-        m_display_order.emplace_back("Deaths", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
 
     std::atomic<uint64_t>& balls_thrown;
@@ -225,6 +226,12 @@ void InPlaceCatcher::run(
 
 void InPlaceCatcher::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     InPlaceCatcher_Descriptor::Stats& stats = env.current_stats<InPlaceCatcher_Descriptor::Stats>();
+
+    //  AIPlaysAll: this one catches everything, so it also works without sound.
+    warn_if_no_audio_input(
+        env.console, env.console, context,
+        "a shiny is not noticed, and is caught like any other " + Pokemon::STRING_POKEMON + "."
+    );
 
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);

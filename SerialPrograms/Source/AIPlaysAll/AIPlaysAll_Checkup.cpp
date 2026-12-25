@@ -58,6 +58,7 @@
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_ConsoleGuide.h"
+#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_HardwareOverview.h"
 #include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_Usage.h"
@@ -466,7 +467,7 @@ CheckResult check_capture(CheckupInputs inputs){
     );
 }
 
-CheckResult check_board(const CheckupInputs& inputs){
+CheckResult check_board(const CheckupInputs& inputs, const std::vector<MissingDriver>& no_driver = std::vector<MissingDriver>()){
     //  An ESP32 that restarted from too little power (a tip of Pokemon
     //  Automation's Discord: another USB port or cable).
     if (!inputs.brownout_time.isEmpty()){
@@ -481,10 +482,26 @@ CheckResult check_board(const CheckupInputs& inputs){
             detail, say(BROWNOUT_FIX)
         );
     }
+    //  A board without its driver has no COM port, but Windows does list it.
+    if (!no_driver.empty()){
+        Said detail = say("A board is plugged in, but Windows has no driver for it.");
+        if (!inputs.ports.isEmpty()){
+            detail = joined(detail, say("COM ports: %1.", {inputs.ports.join("; ")}));
+        }
+        Said fix;
+        for (const MissingDriver& board : no_driver){
+            fix = joined(fix, say("Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.", {board.chip, board.driver}));
+            fix = joined(fix, plain(driver_url(board.driver)));
+        }
+        return result("board", "Controller board", CheckState::WARNING, detail, fix);
+    }
     if (inputs.ports.isEmpty()){
         return result("board", "Controller board", CheckState::WARNING,
-            say("No COM port is seen: no board for a console is plugged in."),
-            say("Plug the board in with a USB cable that carries data (some only charge). Device Manager should then show a COM port. The phone and Remote Play do not need a board.")
+            say("No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing."),
+            joined(
+                say("Plug the board in with a USB cable that carries data (some only charge). Device Manager should then show a COM port. The phone and Remote Play do not need a board."),
+                say("Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.")
+            )
         );
     }
     bool board = false;
@@ -1073,14 +1090,13 @@ CheckupInputs current_checkup_inputs(){
         QString hint;
         if (port.hasVendorIdentifier()){
             const quint16 vendor = port.vendorIdentifier();
-            line += QString(" (USB VID %1 PID %2").arg(vendor, 4, 16, QChar('0')).arg(
-                port.hasProductIdentifier() ? port.productIdentifier() : 0, 4, 16, QChar('0')
-            ).toUpper();
+            const int product = port.hasProductIdentifier() ? port.productIdentifier() : 0;
+            line += QString(" (USB VID %1 PID %2").arg(vendor, 4, 16, QChar('0')).arg(product, 4, 16, QChar('0')).toUpper();
             switch (vendor){
             case 0x303a: hint = "esp32"; line += ", Espressif"; break;
             case 0x2e8a: hint = "pico"; line += ", Raspberry Pi"; break;
-            case 0x10c4: hint = "usb-serial"; line += ", CP210x"; break;
-            case 0x1a86: hint = "usb-serial"; line += ", CH340"; break;
+            case 0x10c4:
+            case 0x1a86: hint = "usb-serial"; line += ", " + port_chip(vendor, product); break;
             case 0x0403: hint = "ftdi"; line += ", FTDI"; break;
             case 0x067b: hint = "usb-serial"; line += ", Prolific"; break;
             default: break;
@@ -1119,7 +1135,7 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
         [&]{ return check_resources(inputs); },
         [&]{ return check_own_tests(); },
         [&]{ return check_capture(inputs); },
-        [&]{ return check_board(inputs); },
+        [&]{ return check_board(inputs, missing_drivers(find_usb_boards())); },
         [&]{ return check_timing(inputs); },
         [&]{ return check_wait_times(inputs); },
         [&]{ return check_claude(inputs); },
@@ -1601,6 +1617,23 @@ int checkup_tests(QStringList& report){
         inputs.ports.clear();
         inputs.port_hints.clear();
         check(check_board(inputs).state == CheckState::WARNING, "also when the board is not on a port now");
+    }
+
+    //  A board without its driver: named with its chip and the driver to
+    //  install; without one the three reasons for no COM port.
+    {
+        CheckupInputs inputs;
+        const CheckResult none = check_board(inputs, missing_drivers({{"USB\\VID_0BDA&PID_8153\\1", 28, ""}}));
+        check(none.state == CheckState::WARNING && none.detail.contains("only charges") && none.detail.contains("driver is missing") &&
+            none.fix.contains("CP210x or CH340"), "no COM port: no board, a cable that only charges or no driver");
+        const std::vector<MissingDriver> missing = missing_drivers({{"USB\\VID_10C4&PID_EA60\\0001", 28, ""}});
+        CheckResult found = check_board(inputs, missing);
+        check(found.state == CheckState::WARNING && found.detail == "A board is plugged in, but Windows has no driver for it." &&
+            found.fix.contains("Install the CP210x driver") && found.fix.endsWith(driver_url("CP210x")), "a board without a driver: its chip and its driver");
+        inputs.ports = QStringList{"COM1"};
+        inputs.port_hints = QStringList{""};
+        found = check_board(inputs, missing);
+        check(found.detail.startsWith("A board is plugged in, but") && found.detail.contains("COM1"), "also next to the COM port of something else");
     }
     return failures;
 }

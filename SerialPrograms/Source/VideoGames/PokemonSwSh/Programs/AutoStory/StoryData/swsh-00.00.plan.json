@@ -1,0 +1,25 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "00.00",
+    "title": "New game: language, look, name and Chairman Rose",
+    "metadata": {
+      "notes": "Starts on the Switch HOME menu with no Sword or Shield save for the user, and the game on the first tile. Starts the game, picks the language, look and name of the program's options, confirms, clears Chairman Rose's opening scene and saves in the living room.",
+      "source": "GamePilot 00.00-new-game"
+    },
+    "events": [
+      {
+        "id": "new_game",
+        "action": "new_game",
+        "why": "Start the game from HOME, pick the language and look, type the name on the Switch keyboard, and confirm Yes."
+      },
+      {
+        "id": "clear_rose_intro",
+        "action": "mash_until_overworld",
+        "why": "Clear Chairman Rose's opening cutscene until free overworld control in the Postwick living room."
+      }
+    ]
+  },
+  "execution": {}
+}

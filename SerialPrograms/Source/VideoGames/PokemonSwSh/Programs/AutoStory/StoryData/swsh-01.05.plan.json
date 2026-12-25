@@ -1,0 +1,29 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.05",
+    "title": "Choose Sobble, first battle with Hop",
+    "metadata": {
+      "notes": "Starts at the post-cutscene anchor in Hop's yard after 01.04-to-wedgehurst-station. Steps to Sobble, talks to choose Sobble (verified by talk_no_text), wins the first Hop battle, clears the post-battle cutscene, and saves.",
+      "source": "GamePilot 01.05-starter-and-hop"
+    },
+    "events": [
+      {
+        "id": "walk_to_sobble",
+        "action": "walk",
+        "why": "Step left and up to Sobble from the post-cutscene anchor.",
+        "args": {
+          "legs": [[270, 380], [0, 520]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "pick_and_battle_hop",
+        "action": "talk",
+        "why": "Interact with Sobble, choose it, win the first Hop battle, and clear the post-battle cutscene."
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: la elección Compilaciones estables en las actualizaciones, en este idioma.",
+ "Stable builds: a beta that stood a week without a serious report, about one a month": "Compilaciones estables: una beta que estuvo una semana sin ningún aviso grave, más o menos una al mes",
+ "No stable build or beta is published yet.": "Todavía no hay ninguna compilación estable ni ninguna beta publicada.",
+ "Up to date: build %1 is the newest stable build.": "Al día: la compilación %1 es la compilación estable más reciente.",
+ "Up to date: build %1 is the newest beta; there is no stable build yet.": "Al día: la compilación %1 es la beta más reciente; todavía no hay ninguna compilación estable.",
+ "This build (%1) is newer than the newest stable build (%2).": "Esta compilación (%1) es más reciente que la compilación estable más reciente (%2)."
+}

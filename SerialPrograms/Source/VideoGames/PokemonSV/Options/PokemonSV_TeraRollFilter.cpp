@@ -4,14 +4,14 @@
  *
  */
 
-#include <iterator>
-#include <algorithm>
 #include "Common/Cpp/PrettyPrint.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSV/Inference/Tera/PokemonSV_TeraCardDetector.h"
 #include "VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraRoutines.h"
+#include "VideoGames/PokemonSV/Resources/PokemonSV_PokemonSprites.h"
 #include "PokemonSV_TeraRollFilter.h"
 
 namespace PokemonAutomation{
@@ -148,7 +148,7 @@ TeraRollFilter::FilterResult TeraRollFilter::run_filter(
 
     // TODO: Add species filter
 
-    if (!check_herba(data.species)){
+    if (!check_herba(data)){
         stream.log("Raid cannot have all herbas. Skipping...");
         close_raid(info, stream, context);
         return FilterResult::FAILED;
@@ -189,41 +189,101 @@ void TeraRollFilter::read_card(
     std::string log = "Detected a " + stars + "* " + tera_type + " " + pokemon;
     stream.log(log);
 }
-bool TeraRollFilter::check_herba(const std::set<std::string>& pokemon_slugs) const{
-    if (!SKIP_NON_HERBA){
-        return true;
-    }
+bool TeraRollFilter::check_herba(const TeraRaidData& data) const{
+    return !SKIP_NON_HERBA || raid_can_have_all_herbas(data.stars, data.species);
+}
 
-    static const std::set<std::string> fivestar{
+
+//  AIPlaysAll: the raids that can drop all types of Herba Mystica. The slugs
+//  are those of the silhouettes, so a species with more forms needs every form.
+static const std::set<std::string>& HERBA_RAIDS_5STAR(){
+    static const std::set<std::string> slugs{
         "gengar", "glalie", "amoonguss", "dondozo", "palafin-zero", "finizen", "blissey", "eelektross", "drifblim", "cetitan",
-        "snorlax", "dusknoir", "mandibuzz", "basculegion"
+        "snorlax", "dusknoir", "mandibuzz", "basculegion-male", "basculegion-female"
     };
-    static const std::set<std::string> sixstar{
+    return slugs;
+}
+static const std::set<std::string>& HERBA_RAIDS_6STAR(){
+    static const std::set<std::string> slugs{
         "blissey", "vaporeon", "amoonguss", "farigiraf", "cetitan", "dondozo",
-        "poliwrath", "snorlax", "basculegion"
+        "poliwrath", "snorlax", "basculegion-male", "basculegion-female"
     };
+    return slugs;
+}
 
-    std::set<std::string> fivestar_compatible;
-    std::set_intersection(
-        fivestar_compatible.begin(), fivestar_compatible.end(),
-        pokemon_slugs.begin(), pokemon_slugs.end(),
-        std::inserter(fivestar_compatible, fivestar_compatible.begin())
-    );
-    if (!fivestar_compatible.empty()){
-        return true;
+bool raid_can_have_all_herbas(uint8_t stars, const std::set<std::string>& pokemon_slugs){
+    //  A species of the lists can also be in a raid with fewer stars, or in one
+    //  of the other list's stars where it does not drop all types.
+    if (stars != 5 && stars != 6){
+        return false;
     }
+    const std::set<std::string>& herba_raids = stars == 5 ? HERBA_RAIDS_5STAR() : HERBA_RAIDS_6STAR();
 
-    std::set<std::string> sixstar_compatible;
-    std::set_intersection(
-        sixstar_compatible.begin(), sixstar_compatible.end(),
-        pokemon_slugs.begin(), pokemon_slugs.end(),
-        std::inserter(sixstar_compatible, sixstar_compatible.begin())
-    );
-    if (!sixstar_compatible.empty()){
-        return true;
+    //  When the silhouette fits several species, one of them is enough.
+    for (const std::string& slug : pokemon_slugs){
+        if (herba_raids.contains(slug)){
+            return true;
+        }
     }
-
     return false;
+}
+
+
+
+namespace{
+
+class Test_TeraHerbaRaid : public UnitTest{
+public:
+    Test_TeraHerbaRaid(const std::string& name, uint8_t stars, std::set<std::string> slugs, bool expected)
+        : UnitTest("PokemonSV::TeraRollFilter - herba raid: " + name)
+        , m_stars(stars)
+        , m_slugs(std::move(slugs))
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        return raid_can_have_all_herbas(m_stars, m_slugs) == m_expected;
+    }
+
+private:
+    const uint8_t m_stars;
+    const std::set<std::string> m_slugs;
+    const bool m_expected;
+};
+
+//  A slug that no silhouette has would never match a raid.
+class Test_TeraHerbaSlugs : public UnitTest{
+public:
+    Test_TeraHerbaSlugs()
+        : UnitTest("PokemonSV::TeraRollFilter - herba slugs have a silhouette")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (const std::set<std::string>* slugs : {&HERBA_RAIDS_5STAR(), &HERBA_RAIDS_6STAR()}){
+            for (const std::string& slug : *slugs){
+                if (ALL_POKEMON_SILHOUETTES().get_nothrow(slug) == nullptr){
+                    return "No silhouette is named: " + slug;
+                }
+            }
+        }
+        return true;
+    }
+};
+
+}
+
+void add_tests_TeraRollFilter(UnitTestDatabase& database){
+    database.add<Test_TeraHerbaSlugs>();
+    database.add<Test_TeraHerbaRaid>("5 star gengar", (uint8_t)5, std::set<std::string>{"gengar"}, true);
+    database.add<Test_TeraHerbaRaid>("4 star gengar", (uint8_t)4, std::set<std::string>{"gengar"}, false);
+    database.add<Test_TeraHerbaRaid>("6 star gengar", (uint8_t)6, std::set<std::string>{"gengar"}, false);
+    database.add<Test_TeraHerbaRaid>("5 star vaporeon", (uint8_t)5, std::set<std::string>{"vaporeon"}, false);
+    database.add<Test_TeraHerbaRaid>("6 star vaporeon", (uint8_t)6, std::set<std::string>{"vaporeon"}, true);
+    database.add<Test_TeraHerbaRaid>("7 star blissey", (uint8_t)7, std::set<std::string>{"blissey"}, false);
+    database.add<Test_TeraHerbaRaid>("5 star basculegion", (uint8_t)5, std::set<std::string>{"basculegion-female"}, true);
+    database.add<Test_TeraHerbaRaid>("one of two species", (uint8_t)5, std::set<std::string>{"applin", "dusknoir"}, true);
+    database.add<Test_TeraHerbaRaid>("other species", (uint8_t)5, std::set<std::string>{"applin", "pineco"}, false);
+    database.add<Test_TeraHerbaRaid>("species not read", (uint8_t)5, std::set<std::string>{}, false);
 }
 
 

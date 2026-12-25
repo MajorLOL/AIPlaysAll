@@ -508,6 +508,7 @@ void do_one_wild_zone_trip(
 
 void ShinyHunt_WildZoneEntrance::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
+    SHINY_DETECTED.check_audio_input(env.console, env.console, context);
 
     //  Record when we should zoom out the map for flyable fast travel icon
     //  detection on map during fast traveling.

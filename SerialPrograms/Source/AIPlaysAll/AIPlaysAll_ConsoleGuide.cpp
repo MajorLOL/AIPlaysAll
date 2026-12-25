@@ -88,6 +88,11 @@ const char* const STEP_OGX = "Copy the Pi Pico file of OGX-Mini onto the Pico (h
 
 const char* const TROUBLE_PORT = "The board is not listed as a port: try another USB cable (some only charge), another USB port, and install the CP210x or CH340 driver from the setup.";
 const char* const TROUBLE_WRONG_PORT = "Nothing happens with the ESP32-S3: the two ports are not interchangeable. COM or UART goes to the computer, USB or OTG to the console or the Pico.";
+//  For the two Switches: what beginners got stuck on most in the help channel of
+//  NX Macro Controller, a program like this one (2023 to 2026).
+const char* const TROUBLE_PLAYER_1 = "The buttons work on the HOME menu but not in the game: another controller is probably player 1. Take the Joy-Cons off the console, turn off the other controllers, and press a button again.";
+const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again.";
+const char* const TROUBLE_DOCK = "A dock of another brand still charges but gives no picture: system version 21.0.0 of the Switch 2 (November 2025) did that to some of them. Install the update of the dock's maker, or use Nintendo's own dock.";
 const char* const TROUBLE_RESET = "The controller does not come up after flashing: press EN or RESET on the board, then Reset Ctrl in the program.";
 const char* const TROUBLE_BLACK = "The video stays black: check the HDMI cable and the input of the capture card, and close other programs that use the capture card (OBS, Discord, the Camera app).";
 const char* const TROUBLE_TYPE = "The console does not react: check the type. Consoles other than the Switch need NS1: Wired Controller, not NS1: Wired Pro Controller.";
@@ -137,7 +142,10 @@ const std::vector<Guide>& guides(){
             {
                 "The controller does not pair: the Switch must be on the Change Grip/Order screen while the board looks for it.",
                 TROUBLE_PORT,
+                TROUBLE_WRONG_PORT,
+                TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
+                TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
             },
         },
@@ -174,8 +182,12 @@ const std::vector<Guide>& guides(){
             },
             {
                 TROUBLE_PORT,
+                TROUBLE_WRONG_PORT,
+                TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
+                TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
+                TROUBLE_DOCK,
             },
         },
         {

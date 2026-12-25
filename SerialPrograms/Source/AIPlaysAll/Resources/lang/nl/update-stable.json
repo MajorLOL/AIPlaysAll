@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: de keuze Stabiele builds bij de updates, in deze taal.",
+ "Stable builds: a beta that stood a week without a serious report, about one a month": "Stabiele builds: een beta die een week zonder ernstige melding stond, ongeveer één per maand",
+ "No stable build or beta is published yet.": "Er is nog geen stabiele build of beta gepubliceerd.",
+ "Up to date: build %1 is the newest stable build.": "Up-to-date: build %1 is de nieuwste stabiele build.",
+ "Up to date: build %1 is the newest beta; there is no stable build yet.": "Up-to-date: build %1 is de nieuwste beta; er is nog geen stabiele build.",
+ "This build (%1) is newer than the newest stable build (%2).": "Deze build (%1) is nieuwer dan de nieuwste stabiele build (%2)."
+}

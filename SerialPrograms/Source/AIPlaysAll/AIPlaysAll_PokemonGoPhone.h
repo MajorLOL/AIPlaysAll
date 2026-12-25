@@ -192,8 +192,17 @@ public:
     std::map<QString, Minigame::Learned> load_minigames() override;
     void save_minigames(const std::map<QString, Minigame::Learned>& learned) override;
     void save_picture(const QString& name, const cv::Mat& img) override;
+    //  Does the person want it to stop, or is the phone gone (give_up_after())?
     bool stop() override;
     void beat() override;
+    //  A phone that has not answered for so many seconds ends the run: stop() says yes from then on, so that every wait in every part of
+    //  the bot ends, and gone() says why. Below 0 (as it begins): never.
+    void give_up_after(double seconds){ m_give_up_after = seconds; }
+    //  Is there something to play now?  Between two daily runs there is not: the phone may be away then, and that ends nothing. When it is needed
+    //  again it gets the whole time once more.
+    void needed(bool on);
+    //  "the phone on USB has not answered for 10 min (...)": the phone is given up; nothing while it is not, or when the person stopped the run.
+    std::optional<QString> gone();
 
     //  The walk (Flow::Host).  The touches are those of the loop; a BACK that does not reach the phone throws, as `adb` of gamebot.py does.
     double wall() override;
@@ -290,6 +299,11 @@ private:
     std::function<void(const QString&)> m_log;
     std::function<void(const QString&)> m_on_line;
     std::function<bool()> m_stop;
+    std::shared_ptr<MobileContact> m_contact = std::make_shared<MobileContact>();
+    std::atomic<double> m_give_up_after{-1};
+    std::atomic<bool> m_needed{true};
+    std::atomic<bool> m_gone_told{false};           //  the log says that the phone does not answer
+    bool phone_gone() const;
     MobileAgent m_agent;
     Text::Reader m_reader;
     std::unique_ptr<AgentFingers> m_fingers;

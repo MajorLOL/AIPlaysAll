@@ -1746,12 +1746,15 @@ Choice Stream::rescue_vote(const std::string& what, CancellableScope& scope){
 //  The watch
 //  ---------------------------------------------------------------------
 
-DeviationWatch::DeviationWatch(CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked)
+DeviationWatch::DeviationWatch(
+    CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked,
+    int64_t max_ms
+)
     : m_timed_out(false)
     , m_stopped(false)
 {
-    if (limit_ms <= 0 || limit_ms > MAX_DEVIATION_MS){
-        limit_ms = MAX_DEVIATION_MS;
+    if (limit_ms <= 0 || limit_ms > max_ms){
+        limit_ms = max_ms;
     }
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
     m_thread = std::thread([this, &scope, deadline, stop_asked = std::move(stop_asked)]{

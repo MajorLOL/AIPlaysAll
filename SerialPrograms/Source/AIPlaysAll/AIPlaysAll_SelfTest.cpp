@@ -157,7 +157,7 @@
 #include "AIPlaysAll_Resume.h"
 #include "AIPlaysAll_Rollback.h"
 #include "AIPlaysAll_Mobile.h"
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -248,6 +248,13 @@ const char CHANNELS_JSON[] =
     "{\"tag_name\":\"v0.1.0.45\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-11-19T08:00:00Z\","
     "\"body\":\"## What's new\\n\\n* Forty-five\\n\"},"
     "{\"tag_name\":\"v0.1.0.40\",\"draft\":false,\"prerelease\":false,\"published_at\":\"2026-11-10T08:00:00Z\"}]";
+
+//  GitHub's "latest" release, one release and not a list: what the stable
+//  channel asks for. Here a beta that was marked stable.
+const char LATEST_JSON[] =
+    "{\"tag_name\":\"v0.1.0.40\",\"name\":\"AIPlaysAll - V 0.1.0.40 (stable)\",\"draft\":false,\"prerelease\":false,"
+    "\"published_at\":\"2026-11-10T08:00:00Z\","
+    "\"body\":\"## Stable\\n\\nMarked stable on 2026-11-18.\\n\\n## Beta\\n\\nTried by hand on 2026-11-11.\\n\\n## What's new\\n\\n* Forty\\n\"}";
 
 const char PROJECT_URL[] = "https://github.com/MajorLOL/AIPlaysAll/tree/main";
 
@@ -3639,14 +3646,57 @@ int check_updates(Logger& logger){
             result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(88) && result.news.size() == 3,
             "the dev channel: build 88, and what is new in 88, 50 and 45"
         );
+        //  The stable channel: GitHub's "latest", one release and not a list.
+        //  Marked stable, or the newest beta while no beta was marked so.
         check(
-            channel_of_name("dev") == UpdateChannel::DEV && channel_of_name(" Dev ") == UpdateChannel::DEV &&
-            channel_of_name("beta") == UpdateChannel::BETA && channel_of_name(QString()) == UpdateChannel::BETA &&
-            channel_of_name("x") == UpdateChannel::BETA,
-            "the names of the channels: dev, or else beta"
+            newest_build(LATEST_JSON, latest, error, UpdateChannel::STABLE) && latest.build == V(40) && latest.stable,
+            "one release, marked stable"
         );
         check(
-            QString(channel_name(UpdateChannel::DEV)) == "dev" && QString(channel_name(UpdateChannel::BETA)) == "beta",
+            newest_build(CHANNELS_JSON, latest, error, UpdateChannel::STABLE) && latest.build == V(50) && !latest.stable,
+            "a list in the stable channel: the newest beta, not marked stable"
+        );
+        check(
+            newest_build(CHANNELS_JSON, latest, error, UpdateChannel::BETA) && !latest.stable &&
+            newest_build(RELEASES_JSON, latest, error, UpdateChannel::DEV) && !latest.stable,
+            "no beta or dev build counts as stable"
+        );
+        result = update_result(releases_answer(200, LATEST_JSON), location, V(30), UpdateChannel::STABLE);
+        check(
+            result.state == UpdateState::NEWER_AVAILABLE && result.latest.build == V(40) && result.channel == UpdateChannel::STABLE &&
+            result.package_url.contains("/v0.1.0.40/") && result.news.size() == 1 && result.news[0].items == QStringList{"Forty"},
+            "stable 30 is told that stable 40 is out, with what is new in it"
+        );
+        result = update_result(releases_answer(200, LATEST_JSON), location, V(40), UpdateChannel::STABLE);
+        check(
+            result.state == UpdateState::UP_TO_DATE && update_text(result, "#123456").contains("stable"),
+            "stable 40 is up to date, and is told it is the stable build"
+        );
+        result = update_result(releases_answer(200, CHANNELS_JSON), location, V(50), UpdateChannel::STABLE);
+        check(
+            result.state == UpdateState::UP_TO_DATE && update_text(result, "#123456").contains("no stable build yet"),
+            "beta 50 with no stable build yet: up to date, and told there is none"
+        );
+        result = update_result(releases_answer(200, LATEST_JSON), location, V(45), UpdateChannel::STABLE);
+        check(result.state == UpdateState::NEWER_THAN_PUBLISHED && result.latest.build == V(40), "build 45 is newer than the stable build");
+        result = update_result(releases_answer(404, "{\"message\":\"Not Found\"}"), location, V(5), UpdateChannel::STABLE);
+        check(result.state == UpdateState::NO_BUILDS && result.channel == UpdateChannel::STABLE, "no release at all: nothing to offer, no error");
+        check(
+            is_stable_release(QJsonDocument::fromJson("{\"name\":\"AIPlaysAll - V 0.1.0.40 (stable)\"}").object()) &&
+            is_stable_release(QJsonDocument::fromJson("{\"body\":\"text\\r\\n## Stable\\r\\n\\r\\nMarked.\"}").object()) &&
+            !is_stable_release(QJsonDocument::fromJson("{\"name\":\"AIPlaysAll - V 0.1.0.40 (beta)\",\"body\":\"## Beta\\n\\nStable as a rock.\\n\"}").object()),
+            "a stable build is marked in its title or by a heading Stable in its text"
+        );
+        check(
+            channel_of_name("dev") == UpdateChannel::DEV && channel_of_name(" Dev ") == UpdateChannel::DEV &&
+            channel_of_name("stable") == UpdateChannel::STABLE && channel_of_name("Stable ") == UpdateChannel::STABLE &&
+            channel_of_name("beta") == UpdateChannel::BETA && channel_of_name(QString()) == UpdateChannel::BETA &&
+            channel_of_name("x") == UpdateChannel::BETA,
+            "the names of the channels: stable, dev, or else beta"
+        );
+        check(
+            QString(channel_name(UpdateChannel::STABLE)) == "stable" && QString(channel_name(UpdateChannel::DEV)) == "dev" &&
+            QString(channel_name(UpdateChannel::BETA)) == "beta",
             "and the name of each channel"
         );
     }
@@ -3733,6 +3783,19 @@ int check_updates(Logger& logger){
         });
         let_run(50);
         check(done_calls == 2 && transport.requests.size() == 2, "a check can be made again");
+        //  The stable channel asks for GitHub's "latest" release instead of the list.
+        update.set_channel(UpdateChannel::STABLE);
+        transport.answer = releases_answer(200, LATEST_JSON);
+        update.start([&](const UpdateResult& result){
+            done_calls++;
+            got = result;
+        });
+        let_run(50);
+        check(
+            done_calls == 3 && transport.requests.size() == 3 && transport.requests[2].url == QUrl(location.latest_url) &&
+            got.state == UpdateState::NEWER_THAN_PUBLISHED && got.latest.build == V(40) && got.channel == UpdateChannel::STABLE,
+            "the stable channel asks for the latest release, and compares with it"
+        );
     }
     {
         //  The betas when more than a hundred dev builds came after the
@@ -3848,11 +3911,13 @@ int check_updates(Logger& logger){
             QPushButton* install = about->findChild<QPushButton*>("ppAboutInstallButton");
             check(install != nullptr && !install->isHidden(), "a newer build: the button to install it");
             check(about->findChild<QCheckBox*>("ppAboutUpdateAtStart") != nullptr, "the choice to check at the start");
+            QRadioButton* stable_choice = about->findChild<QRadioButton*>("ppAboutChannelStable");
             QRadioButton* beta_choice = about->findChild<QRadioButton*>("ppAboutChannelBeta");
             QRadioButton* dev_choice = about->findChild<QRadioButton*>("ppAboutChannelDev");
             check(
-                beta_choice != nullptr && dev_choice != nullptr && beta_choice->isChecked() != dev_choice->isChecked(),
-                "the choice of the builds to follow, one of the two picked"
+                stable_choice != nullptr && beta_choice != nullptr && dev_choice != nullptr &&
+                (int)stable_choice->isChecked() + (int)beta_choice->isChecked() + (int)dev_choice->isChecked() == 1,
+                "the choice of the builds to follow, one of the three picked"
             );
 
             //  A window closed while the check runs.

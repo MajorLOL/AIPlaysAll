@@ -167,6 +167,52 @@ struct SetupCard{
 };
 SetupCard setup_capture_card();
 
+//  A camera that a program saved and that is not there any more: Windows
+//  gives the same card another id in another USB port (or after a driver
+//  update), and the program then had no picture (24 December 2026).
+//  camera_kind(): the maker and the product in an id of Windows
+//  ("...usb#vid_0fd9&pid_008a&mi_00"); empty when the id does not say them.
+//  kinds_with_two(): the kinds of which "ids" has two cards or more. Cheap
+//  cards of many brands are of one kind.
+//  moved_card_index(): of "ids" the card that must be the saved one: the only
+//  one of its kind. -1: none, the saved one is there, or it could be another
+//  card: there are two, there ever were ("two_seen", kinds), or another
+//  installation chose one with another id ("others").
+QByteArray camera_kind(const QByteArray& camera_id);
+QList<QByteArray> kinds_with_two(const QList<QByteArray>& ids);
+int moved_card_index(
+    const QList<QByteArray>& ids, const QByteArray& saved_id,
+    const QList<QByteArray>& others, const QList<QByteArray>& two_seen
+);
+//  card_now(): which of "ids" a program opens that saved "saved_id" and shows
+//  "shown_id" now (empty: nothing yet). The saved id stays what the user chose:
+//  a card that goes back to its old port is simply there again. "moved_to": the
+//  id under which that card was found before; empty when it never moved.
+//  An id belongs to the port. So when a card moved and there are two of its
+//  kind, the one in the old port can be the card of another console: "doubt",
+//  and the user has to choose.
+struct CardNow{
+    int index;
+    bool doubt;
+};
+CardNow card_now(
+    const QList<QByteArray>& ids, const QByteArray& saved_id, const QByteArray& shown_id,
+    const QByteArray& moved_to, const QList<QByteArray>& others, const QList<QByteArray>& two_seen
+);
+//  Every list of GlobalMediaServices comes here (the first one when the program
+//  starts): it saves the kinds with two. From any thread.
+void remember_cards(const QList<QByteArray>& ids);
+//  card_now() for the cards of this computer. An empty id: open the saved one,
+//  there is nothing better. "doubt": open none. From any thread.
+struct MovedCard{
+    std::string id;
+    std::string name;
+    bool doubt = false;
+};
+MovedCard moved_capture_card(const std::string& saved_id, const std::string& shown_id = std::string());
+//  The user chose this card by hand: it is the right one where it is now.
+void capture_card_chosen(const std::string& id);
+
 //  While one of these lives, a program takes nothing of the setup page (no
 //  card, no sound, no board: setup_capture_card(), setup_card_audio_id() and
 //  setup_board_port() answer empty). For the programs that the page with the
