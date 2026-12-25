@@ -793,6 +793,14 @@ CheckResult check_phone(const CheckupInputs& inputs){
     if (info.width > 0 && info.height > 0){
         phone += QString(", %1 x %2").arg(info.width).arg(info.height);
     }
+    //  (a key that means nothing: does its Android take touches from this computer?)
+    if (!agent.keycode(0, &error) && phone_refuses_touches(error)){
+        return result("phone", "Android phone", CheckState::FAILED,
+            say("The phone %1 is there, but it refuses touches from this computer.", {phone}),
+            say("In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or turn off "
+                "'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again.")
+        );
+    }
     return result("phone", "Android phone", CheckState::OK, say("Phone %1, on this computer's USB.", {phone}));
 }
 
@@ -1562,6 +1570,9 @@ int checkup_tests(QStringList& report){
         "what went wrong, in plain words, without adb's own talk");
     check(mobile_problem("first line.\nsecond line") == "first line", "an error of several lines: its first");
     check(mobile_advice("adb: device unauthorized.").count('\n') == 3, "what to do: one step a line");
+    const QString refuses = "the phone refuses touches from this computer (java.lang.SecurityException: Injecting input events requires ... INJECT_EVENTS permission.)";
+    check(mobile_problem(refuses) == tr_ui("the phone refuses touches from this computer") && mobile_advice(refuses).contains(
+        tr_ui("Start the phone again, then press Test the connection again.")), "a phone that refuses touches: its Developer options");
 
     CheckupReport report_a;
     report_a.build = "0.2.0.99";
