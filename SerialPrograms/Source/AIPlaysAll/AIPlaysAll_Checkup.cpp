@@ -425,11 +425,21 @@ CheckResult check_capture(CheckupInputs inputs){
     //  listed them (at the start of the program that takes a moment). Each
     //  card with the formats it offers, which say how it will do.
     std::vector<std::vector<CaptureMode>> modes;
+    QString missing;
     if (inputs.cameras.isEmpty()){
         for (const QCameraDevice& camera : GlobalMediaServices::instance().get_all_cameras_blocking()){
             inputs.cameras += camera.description();
             modes.push_back(capture_modes(camera));
         }
+        missing = QString::fromStdString(missing_setup_card().name);
+    }
+    if (!missing.isEmpty()){
+        //  (24 December 2026: "OK", while the HD60 X of FireRed was gone.)
+        const Said gone = say("%1, the capture card of this installation, is not connected.", {missing});
+        return result("capture", "Capture card", CheckState::WARNING,
+            inputs.cameras.isEmpty() ? gone : joined(gone, say("Seen: %1.", {inputs.cameras.join(", ")})),
+            say("Plug it into this computer. To use another one, click on the name of the card under the picture, on the page with the programs, and pick it.")
+        );
     }
     if (inputs.cameras.isEmpty()){
         return result("capture", "Capture card", CheckState::WARNING,

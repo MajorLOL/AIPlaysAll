@@ -65,6 +65,14 @@ public:
     //  the session is made, before the saved settings are loaded.)
     bool m_none_chosen = false;
 
+    //  AIPlaysAll: this is the sound of the setup page's card, and was not picked
+    //  by hand: with another card on that page it is the sound of that one
+    //  (follow_setup_card() in AudioSession.cpp).
+    bool m_setup_card = false;
+    //  Not in a program for more consoles than one, as the picture
+    //  (VideoSourceOption::m_find_moved_card). Not saved.
+    bool m_one_console = true;
+
     const AudioDeviceInfo& output_device() const{ return m_output_device; }
     AudioDisplayType display_type() const{ return m_display_type; }
     double volume() const{ return m_volume; }
