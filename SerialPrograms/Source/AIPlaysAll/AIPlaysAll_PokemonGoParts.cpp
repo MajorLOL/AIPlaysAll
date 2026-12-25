@@ -79,6 +79,9 @@ Result rocket_result(const QString& result, bool fought, const QStringList& line
     if (result == "catch"){
         return {Outcome::WORKED, ""};
     }
+    if (result == "full"){
+        return {Outcome::FAILED, "the Pokemon storage is full: the game refuses the battle"};
+    }
     if (result == "map"){
         return {Outcome::FAILED, fought
             ? "the fight ended without a Shadow Pokemon to catch (lost?)"
@@ -285,6 +288,7 @@ int run_self_check(QString& log){
         check(none.outcome == Outcome::FAILED && none.why == "too many screens that are not known - stopping", "Team GO Rocket: given up, with why");
         check(rocket_result("map", false, {}).outcome == Outcome::FAILED && rocket_result("map", true, {}).outcome == Outcome::FAILED
             && rocket_result("map", true, {}).why != rocket_result("map", false, {}).why, "Team GO Rocket: back on the map, with or without a fight");
+        check(rocket_result("full", false, {}).why == "the Pokemon storage is full: the game refuses the battle", "Team GO Rocket: a full storage, with why");
         check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
     }
     {

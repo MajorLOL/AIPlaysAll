@@ -210,7 +210,7 @@ Result rocket_chapter(Bot::PhoneBot& bot){
         const int steps = chapter_steps(bot, CATCH_SECONDS, true);
         result.how = QString("fought, then %1 steps to catch the Shadow Pokémon").arg(steps);
     }else{
-        result.how = res == "map" ? QString("back on the map") : QString("the battle did not go through (see the lines above)");
+        result.how = res == "map" ? QString("back on the map") : res == "full" ? QString("the Pokémon storage is full: the game refuses the battle") : QString("the battle did not go through (see the lines above)");
     }
     result.ok = res == "map" || res == "catch";
     return result;

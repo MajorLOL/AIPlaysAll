@@ -27,9 +27,10 @@
  *  that writes down what the looks saw and how each tap ended, and the vote over pictures (the switch "sight_vote"): when no Pokémon is
  *  sure enough but a weak hit (from Eyes::th.vote on) is, two more screenshots are looked at, and a weak hit that is seen in all three
  *  pictures is tapped (weather and the pulse around the trainer flash by; a Pokémon stays).  The switch "sight_filters" adds what the
- *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop and the orange "R" of Team GO Rocket over a
- *  stop are not tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone
- *  for ten minutes when two in a row take no spin.
+ *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop (of any that a look saw, also one behind the
+ *  trainer, since 24 December), the orange "R" of Team GO Rocket over a stop, and what stands too far away or too low on the screen are not
+ *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone for ten
+ *  minutes when two in a row take no spin.
  *
  */
 
@@ -130,6 +131,10 @@ struct Cool{
     int x = 0;
     int y = 0;
     double until = 0.0;
+    //  Only weak hits are left alone there: a vote over pictures said no to one.  That says nothing about a stop there, or about a Pokémon that
+    //  is sure enough and gets a second look of its own (24 December 2026: one of 0.92 was all in view 21 seconds after a vote on the half of it
+    //  that a stop did not hide, and was not tapped).
+    bool only_weak = false;
 };
 
 //  A screenshot that was already taken (and looked at) while waiting for the catch result: the next step reuses it (gamebot.handoff).
@@ -148,6 +153,7 @@ struct State{
     std::optional<bool> throw_hit;      //  throw_info['hit']
     Handoff handoff;
     LastTap last_tap;
+    std::optional<Cool> stop_tap;       //  the PokéStop that was tapped last (`until` = when that was), also after its spin: last_tap is forgotten then.  (Also one that was taken for a Pokémon.)
     double near_until = 0.0;            //  near_state['until']
     Rotation rotation;
     Perf perf;
@@ -159,6 +165,7 @@ struct State{
     double gift_last = 0.0;
     int spin_fails = 0;                 //  the stops in a row that took no spin ("sight_filters"), and until when the stops are left alone for it
     double stops_rest_until = 0.0;
+    double rocket_rest_until = 0.0;     //  no battle with Team GO Rocket until then: the game said that the storage is full
     bool rocket_stop = false;           //  the stop that was opened has Team GO Rocket: that one takes no spin until the battle is won
 };
 
@@ -203,7 +210,7 @@ double settle_left(Host& host, const Fired& fired);
 //  again.  True when that was done.
 bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired);
 //  Is the place (x, y) left alone for the moment?  (Takes the places whose time is over out of the list.)
-bool cooled(Host& host, State& state, int x, int y);
+bool cooled(Host& host, State& state, int x, int y, bool weak = false);
 //  Forget the Pokémon that was being caught (and say it fled when no ball won it).
 void reset_encounter(Host& host, State& state);
 //  gamebot.bag_before_battles() (MajorLOL, 6 December): the bag is looked at, and cleaned up when it is full, before the battles, so their rewards fit.

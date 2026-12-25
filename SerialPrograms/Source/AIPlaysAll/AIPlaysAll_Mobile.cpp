@@ -4135,6 +4135,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     }
                     QFile::remove(options.folder + "/gamebot_daily.json");
                     //  The game is played from the start: the flags of the last one are reset.
+                    bot.map_state().rocket_rest_until = 4.0;
                     bot.map_state().spin = false;
                     bot.map_state().catching = false;
                     bot.map_state().storage_full = true;
@@ -4150,6 +4151,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                           && bot.map_state().menu_check_last == 0.0 && bot.map_state().gift_last == 0.0 && bot.map_state().rotation.steps == 0
                           && bot.map_state().cooldown.empty() && !bot.daily_state().done, "a new game starts with spinning and catching on and nothing full");
                     bot.map_state().catching = false;                   //  (back to what this bot was asked for, for the checks below)
+                    check(bot.map_state().rocket_rest_until == 0.0, "a new game may battle Team GO Rocket again");
                     //  The time of the day, in the local time (hours and minutes that are too big or too small go to the next or the last day).
                     const QDateTime noon(QDate(2026, 11, 22), QTime(12, 0), QTimeZone::systemTimeZone());
                     const double now = (double)noon.toSecsSinceEpoch();
