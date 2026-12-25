@@ -843,6 +843,16 @@ public:
         std::lock_guard<std::mutex> lock(m_lock);
         return m_ready ? "scrcpy" : "input";
     }
+    //  Android refused a touch of `input`: scrcpy's server has the same rights and does not say so in its connection, so touches
+    //  through it would only seem to arrive. It is let go of, and `input` is asked until it is tried again.
+    void refused(){
+        {
+            std::lock_guard<std::mutex> lock(m_lock);
+            m_refused = true;
+            m_retry_after = std::chrono::steady_clock::now() + std::chrono::seconds(CONTROL_RETRY_SECONDS);
+        }
+        m_cv.notify_all();
+    }
 
 private:
     struct Job{
@@ -886,9 +896,22 @@ private:
         auto used = std::chrono::steady_clock::now();
         std::unique_lock<std::mutex> lock(m_lock);
         while (!m_stop){
-            m_cv.wait_for(lock, std::chrono::seconds(5), [&]{ return m_stop || m_start || !m_jobs.empty(); });
+            m_cv.wait_for(lock, std::chrono::seconds(5), [&]{ return m_stop || m_start || m_refused || !m_jobs.empty(); });
             if (m_stop){
                 break;
+            }
+            if (m_refused){
+                m_refused = false;
+                m_start = false;
+                m_ready = false;
+                for (const std::shared_ptr<Job>& waiting : m_jobs){
+                    waiting->done.set_value(Result::NOT_READY);
+                }
+                m_jobs.clear();
+                lock.unlock();
+                link.close();
+                lock.lock();
+                continue;
             }
             if (m_start){
                 lock.unlock();
@@ -897,7 +920,7 @@ private:
                                                           "clipboard_autosync=false", "power_on=false"}, error);
                 lock.lock();
                 m_start = false;
-                m_ready = ok;
+                m_ready = ok && !m_refused;
                 used = std::chrono::steady_clock::now();
                 if (!ok){
                     m_retry_after = std::chrono::steady_clock::now() + std::chrono::seconds(CONTROL_RETRY_SECONDS);
@@ -966,6 +989,7 @@ private:
     bool m_stop = false;
     bool m_start = false;
     bool m_ready = false;
+    bool m_refused = false;
     std::chrono::steady_clock::time_point m_retry_after{};
     std::thread m_thread;
 };
@@ -1213,6 +1237,27 @@ private:
         return out;
     }
 
+    //  A phone can be there and still take no touches of a computer: Android then says that INJECT_EVENTS is not allowed (Xiaomi,
+    //  Redmi and POCO without 'USB debugging (Security settings)', OPPO and OnePlus with permission monitoring). A status of its own,
+    //  so that nobody takes it for a phone that is gone.
+    void throw_if_refused(const QString& text){
+        for (const QString& line : text.split('\n')){
+            if (line.contains("INJECT_EVENTS")){
+                m_control.refused();
+                throw HttpError{403, "the phone refuses touches from this computer (" + line.trimmed().left(200) + ")"};
+            }
+        }
+    }
+    void adb_input(const QStringList& args){
+        QString out;
+        QString error;
+        const bool ok = m_adb.shell(args, out, error);
+        throw_if_refused(ok ? out : error);
+        if (!ok){
+            throw HttpError{502, error};
+        }
+    }
+
     void route(QTcpSocket& socket, const Request& request){
         const QByteArray& method = request.method;
         const QString& path = request.path;
@@ -1298,7 +1343,7 @@ private:
         }else if (method == "POST" && path == "/v1/text"){
             text(request.body);
         }else if (method == "POST" && path == "/v1/wake"){
-            adb_shell({"input", "keyevent", "224"});
+            adb_input({"input", "keyevent", "224"});
         }else if (method == "POST" && path == "/v1/touch"){
             send_json(socket, 200, QJsonObject{{"ok", true}, {"out", touch(request.body)}});
             return;
@@ -1614,7 +1659,7 @@ private:
         case Control::Result::NOT_READY:
             break;
         }
-        adb_shell(input);
+        adb_input(input);
     }
 
     void tap(const QJsonObject& body){
@@ -1669,6 +1714,11 @@ private:
             }
             code = it->second;
         }
+        if (code == 0){
+            //  A key that means nothing: the question whether the phone takes touches at all. Only `input` answers that.
+            adb_input({"input", "keyevent", "0"});
+            return;
+        }
         touch_or_input({{0.0, key_message(DOWN, code)}, {0.0, key_message(UP, code)}}, {"input", "keyevent", QString::number(code)});
     }
 
@@ -1700,10 +1750,10 @@ private:
         }
         QByteArray out;
         QString error;
-        if (!m_adb.run({"shell", "{ " + parts.join("; ") + "; } 2>&1"}, out, error)){
-            return error;
-        }
-        return QString::fromUtf8(out);
+        const bool ok = m_adb.run({"shell", "{ " + parts.join("; ") + "; } 2>&1"}, out, error);
+        const QString said = ok ? QString::fromUtf8(out) : error;
+        throw_if_refused(said);
+        return said;
     }
 
     void end_launch(){

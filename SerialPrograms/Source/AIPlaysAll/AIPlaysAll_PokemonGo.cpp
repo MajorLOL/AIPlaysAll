@@ -1115,6 +1115,14 @@ private:
             //  That is the end of the run, not an error.
             return;
         }catch (const PokemonGo::Bot::PhoneGone& e){
+            if (phone_refuses_touches(QString::fromUtf8(e.what()))){
+                throw UserSetupError(
+                    env.logger(),
+                    std::string("The run stopped: ") + e.what() + ". In the Developer options of the phone, turn on 'USB debugging (Security settings)' "
+                    "(Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again. "
+                    "Stopped " + bot.counts().toStdString() + "."
+                );
+            }
             //  (the game is not closed: the phone that would close it is what is gone)
             throw UserSetupError(
                 env.logger(),
