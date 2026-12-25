@@ -2,17 +2,21 @@
  *
  *  From: https://github.com/PokemonAutomation/
  *
- *  The option "Short story" (experimental): only the lead is trained, and
- *  LAPRAS once, for the League. VOLTORB and VAPOREON are caught and carried
- *  along as always (the story needs their places in the party), but they are
- *  not trained and do not fight. The lead goes a little higher for it, and a
- *  room of the League that is lost is tried again from the save in front of
- *  it before anybody trains more.
+ *  The option "Short story" (experimental): the lead is trained, LAPRAS for
+ *  the League, and EEVEE's evolution at most once, where the lead alone does
+ *  not beat a gym. VOLTORB is caught and carried along as always (the story
+ *  needs its place in the party); neither of the two fights in the League. The
+ *  lead goes a little higher for it, Blastoise and Venusaur learn better
+ *  moves, a MAX ELIXIR gives the lead its PP back after Bruno, and a room of the
+ *  League that is lost is tried again from the save in front of it before
+ *  anybody trains more.
  *
  *  The generator writes what changes into the GRIND steps (SHORT_TRAINING in
  *  SerialPrograms/Tools/FRLGStoryGen/Source/Spec_Base.cpp; the numbers are
- *  from its battle simulation). No step is added or taken away: a save
- *  fits both ways, and the option can be turned on in between. (Turned off
+ *  from its battle simulation). The moves and the MAX ELIXIR are steps of
+ *  their own (SKIP_UNLESS_SHORT) after the last save of a segment. No step of
+ *  the story gets another number: a save fits both ways, and the option can be
+ *  turned on in between. (Turned off
  *  after the League it leaves a team that is not trained: VOLTORB at 16 would
  *  fight in the League again.)
  *
@@ -59,19 +63,6 @@ inline StoryTraining story_training(const StoryStep& step, bool short_story, boo
 }
 
 
-//  The starters the generator has a short story for. (The others need better
-//  moves first: with the ones the story gives them, the lead and LAPRAS alone
-//  win the League far less often.)
-inline bool story_short_has(const StoryScript& script){
-    for (size_t k = 0; k < script.step_count; k++){
-        if (script.steps[k].type == StepType::GRIND && (script.steps[k].p4 & 0x200) != 0){
-            return true;
-        }
-    }
-    return false;
-}
-
-
 //  ELECTRODE and VAPOREON of a save that was played without the option: from
 //  this level on (both of them) the team is the one of the whole story, and
 //  fights as always. (team-sim --gauntlet: with the two at 47, the lead at 78
@@ -85,7 +76,7 @@ constexpr int STORY_SHORT_TRAINED = 45;
 //  Without the short story: never again (that save has the PP the rooms
 //  before it used up). With it: up to three fights from one save, since the
 //  lead does nearly all of it and the fights go differently each time
-//  (simulated: 77 Leagues in 100 without a loss, 88 in 100 this way). Not
+//  (simulated: 76 to 81 Leagues in 100 without a loss, 90 to 97 this way). Not
 //  with half of the fighters or more down as the battle began ("worn").
 //  "losses": from this save, this one included.
 constexpr int STORY_SHORT_ROOM_TRIES = 3;

@@ -1706,6 +1706,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DiskCleanup.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
+    Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp
+    Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
@@ -1718,6 +1720,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
@@ -2589,6 +2595,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngLoopRoutines.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngLoopRoutines.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.cpp

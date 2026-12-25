@@ -40,6 +40,7 @@
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
@@ -78,6 +79,7 @@
 #include "Controllers/ControllerSession_Tests.h"
 #include "Controllers/JoystickTools_Tests.h"
 #include "Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h"
+#include "ML/Inference/ML_PaddleOCRPipeline.h"
 #include "ML/Models/ML_ModelCache.h"
 #if __APPLE__
 #include "ML/Models/ML_ONNXModelEditing.h"
@@ -158,6 +160,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     ML::add_tests_ONNXModelParsing(ret);
     ML::add_tests_ONNXModelEditing(ret);
 #endif
+    ML::add_tests_PaddleOCRPipeline(ret);
     OCR::add_tests(ret);
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStory(ret);
@@ -173,6 +176,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
+    AIPlaysAll::add_tests_DragonQuestMonsters(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);

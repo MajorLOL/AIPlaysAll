@@ -8,6 +8,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Containers/FixedLimitVector.tpp"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
@@ -25,7 +26,12 @@ namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonSV{
 
-SandwichRecipeNumberDetector::SandwichRecipeNumberDetector(Logger& logger, Color color): m_logger(logger), m_color(color){
+
+SandwichRecipeNumberDetector::SandwichRecipeNumberDetector(Logger& logger, Color color)
+    : m_logger(logger)
+    , m_color(color)
+    , m_panel_background_box(0.82, 0.145, 0.09, 0.045)
+{
     for (int y = 0; y < 3; y++){
         for (int x = 0; x < 2; x++){
             // m_arrow_boxes[y*2+x] = ImageFloatBox(x * 0.26 + 0.103, y * 0.275 + 0.074, 0.068, 0.085);
@@ -38,19 +44,63 @@ void SandwichRecipeNumberDetector::make_overlays(VideoOverlaySet& items) const{
     for (int i = 0; i < 6; i++){
         // items.add(m_color, m_arrow_boxes[i]);
         items.add(m_color, m_id_boxes[i]);
-    }   
+    }
+    items.add(m_color, m_panel_background_box);
 }
 
 void SandwichRecipeNumberDetector::detect_recipes(const ImageViewRGB32& screen, size_t recipe_IDs[6]) const{
+    // Detect the IDs of all 6 on-screen recipe cards.
+    // The recipe IDs are white digits. If player has enough ingredients for a recipe, its ID has opaque white
+    // digits. Otherwise, the entire recipe card along with the IDs are semi-transparent.
+    // For those semi-transparent IDs, we should read as 0 to indicate the recipe is not available.
+
+    // This threshold is used to find the full shapes of all digits for OCR.
+    // It may also capture some semi-transparent digits.
+    const uint8_t DIGIT_FULL_SHAPE_MIN_BRIGHTNESS = 160;
+
+    // Find fully opaque pixels on any digit, to reject semi-transparent recipes.
+    // How bright a semi-transparent digit looks depends on the capture card, so we compare digits with the
+    // background of the recipe panel on the same screen, which is always opaque and nearly white.
+    // A digit pixel is opaque if each of its RGB channels is at least this ratio of the panel background's.
+    // On the test images, the brightest 1% of an ID box has a ratio of at most 0.87 for semi-transparent digits
+    // and at least 0.99 for opaque ones.
+    const double OPAQUE_DIGIT_PIXEL_MIN_RATIO = 0.93;
+    const FloatPixel panel_background = image_average(extract_box_reference(screen, m_panel_background_box));
+    const uint32_t opaque_digit_pixel_min_color = combine_rgb(
+        (uint8_t)(panel_background.r * OPAQUE_DIGIT_PIXEL_MIN_RATIO),
+        (uint8_t)(panel_background.g * OPAQUE_DIGIT_PIXEL_MIN_RATIO),
+        (uint8_t)(panel_background.b * OPAQUE_DIGIT_PIXEL_MIN_RATIO)
+    );
+
     for (int i = 0; i < 6; i++){
         auto cropped_image = extract_box_reference(screen, m_id_boxes[i]);
 
-        const bool invert_blackwhite = true;
-        ImageRGB32 filterd_image = to_blackwhite_rgb32_range(
+        const bool pixels_in_range_to_black = true;
+        std::vector<std::pair<ImageRGB32, size_t>> filtered = to_blackwhite_rgb32_range(
             cropped_image,
-            invert_blackwhite,
-            combine_rgb(180, 180, 180), combine_rgb(255, 255, 255)
+            {
+                {
+                    pixels_in_range_to_black,
+                    combine_rgb(DIGIT_FULL_SHAPE_MIN_BRIGHTNESS, DIGIT_FULL_SHAPE_MIN_BRIGHTNESS, DIGIT_FULL_SHAPE_MIN_BRIGHTNESS),
+                    combine_rgb(255, 255, 255)
+                },
+                {
+                    pixels_in_range_to_black,
+                    opaque_digit_pixel_min_color,
+                    combine_rgb(255, 255, 255)
+                },
+            }
         );
+
+        //  No opaque white digit: the cell is empty or shows a semi-transparent ID.
+        const double cell_area = (double)cropped_image.width() * (double)cropped_image.height();
+        const double opaque_digit_area_fraction = (double)filtered[1].second / cell_area;
+        if (opaque_digit_area_fraction < 0.01){
+            recipe_IDs[i] = 0;
+            continue;
+        }
+
+        ImageRGB32 filterd_image = std::move(filtered[0].first);
 
         // filterd_image.save("./tmp_fil_" + std::to_string(i) + ".png");
 
@@ -256,12 +306,12 @@ void add_tests_SandwichRecipeDetector(UnitTestDatabase& database){
     );
     database.add<Test_SandwichRecipeDetector>(
         "PokemonSV/SandwichRecipeDetector/Sandwich_-1_16_17_-1_-1_20_2.png",
-        std::vector<std::string>{"-1", "16", "17", "-1", "-1", "20", "2"}
+        std::vector<std::string>{"0", "16", "17", "0", "0", "20", "2"}
     );
-//    database.add<Test_SandwichRecipeDetector>(
-//        "PokemonSV/SandwichRecipeDetector/macOS/_Recipe_No_Ingredient_1_2_3_4_5_6_0.png",
-//        std::vector<std::string>{"1", "2", "3", "4", "5", "6", "0"}
-//    );
+    database.add<Test_SandwichRecipeDetector>(
+        "PokemonSV/SandwichRecipeDetector/macOS/_Recipe_No_Ingredient_1_2_3_4_5_6_0.png",
+        std::vector<std::string>{"0", "0", "0", "0", "0", "0", "0"}
+    );
     database.add<Test_SandwichRecipeDetector>(
         "PokemonSV/SandwichRecipeDetector/macOS/Recipe_1_2_3_4_5_6_0.png",
         std::vector<std::string>{"1", "2", "3", "4", "5", "6", "0"}

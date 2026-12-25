@@ -115,6 +115,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Logo.h"
+#include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Panel.h"
@@ -22475,6 +22476,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString runs_log;
         const int runs_failed = RunStats::run_runs_self_check(runs_log);
         checker.check(runs_failed == 0, "the list of the runs (the panel Runs):\n" + runs_log);
+
+        QString macro_share_log;
+        const int macro_share_failed = run_macro_share_panel_check(folder, macro_share_log);
+        checker.check(macro_share_failed == 0, "macros to a file and back (the panels of Macro):\n" + macro_share_log);
 
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);
