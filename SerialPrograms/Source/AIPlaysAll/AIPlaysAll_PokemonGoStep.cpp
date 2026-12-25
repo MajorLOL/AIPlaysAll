@@ -283,6 +283,9 @@ double step(Host& host, Map::State& map, State& state){
         map.rotation.fired.reset();
         map.rotation.armed.reset();
     }
+    if (state.grunt_left && (name == "mapScreen" || host.on_map(img))){
+        state.grunt_left = false;
+    }
     state.health.ok = is_home(name);
     if (state.same_screen.name.has_value() && *state.same_screen.name == name){
         state.same_screen.count++;
@@ -361,10 +364,19 @@ double step(Host& host, Map::State& map, State& state){
     }
     //  With a full storage the game refuses the fight (24 taps on such a stop on 9 and 24 December 2026, no battle, and 12 times two and a half minutes
     //  of screens that are not known): the stop is spun, and the grunt is left.
-    const bool no_fight = map.storage_full && host.setting("sight_filters", false) && host.setting("rocket_fight", true);
-    if ((name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))) && host.setting("rocket_fight", true) && !no_fight){
+    const bool filters = host.setting("sight_filters", false);
+    const bool fights = host.setting("rocket_fight", true);
+    bool no_fight = fights && filters && (map.storage_full || host.wall() < map.rocket_rest_until);
+    if ((name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))) && fights && !no_fight && !state.grunt_left){
         host.log("Team GO Rocket at the stop - battling");
         host.save_picture("g_rocket.png", img);
+        //  Where the tap was that brought this grunt (after the spin of a PokéStop the last tap is forgotten).
+        std::optional<Point> from;
+        if (tapped_pokemon){
+            from = last.xy;
+        }else if (map.stop_tap.has_value() && host.wall() - map.stop_tap->until <= STOP_TAP_TIME){
+            from = Point{map.stop_tap->x, map.stop_tap->y};
+        }
         QString res;
         try{
             res = host.rocket_battle();
@@ -374,14 +386,31 @@ double step(Host& host, Map::State& map, State& state){
             host.log(QString("rocket: error %1").arg(QString::fromUtf8(e.what())));
             res = "failed";
         }
-        if (res != "failed"){
+        if (res != "failed" && res != "full"){
             return 1;
         }
-        if (last.kind.has_value() && *last.kind == "stop"){     //  (it went wrong: leave that stop alone for a while)
-            const Point xy = *last.xy;
-            map.cooldown.push_back(Map::Cool{xy.x, xy.y, host.wall() + ROCKET_COOLDOWN});
+        if (filters){
+            //  25 December 2026: the tap on the PokéStop was forgotten after its spin, so nothing was left alone, and at three stops the same grunt was
+            //  fought three times.  Now his stop rests, and he is left until the map was seen.
+            no_fight = res == "full";
+            if (no_fight){
+                map.rocket_rest_until = host.wall() + STORAGE_FULL_WAIT;
+                host.log(QString("no battles with Team GO Rocket for %1 min: the Pokémon storage is full").arg((int)(STORAGE_FULL_WAIT / 60)));
+            }
+            if (from.has_value()){
+                map.cooldown.push_back(Map::Cool{from->x, from->y, host.wall() + (no_fight ? STOP_AGAIN : ROCKET_COOLDOWN)});
+            }
+            img = host.unlock_game(host.screenshot());
+            seen = host.screen_class(img);
+            name = seen.second < Catch::TH_CLASS ? QString("onbekend") : seen.first;
+            state.grunt_left = name != "mapScreen" && !host.on_map(img);
+        }else{
+            if (last.kind.has_value() && *last.kind == "stop"){     //  (it went wrong: leave that stop alone for a while)
+                const Point xy = *last.xy;
+                map.cooldown.push_back(Map::Cool{xy.x, xy.y, host.wall() + ROCKET_COOLDOWN});
+            }
+            name = host.screen_class(host.screenshot()).first;
         }
-        name = host.screen_class(host.screenshot()).first;
     }
     if (name == "rocketScreen" || (is_menu_like(name) && is_rocket_text(host, img))){
         if (no_fight){

@@ -228,10 +228,11 @@ POINTS = [
                 "Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take "
                 "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
                 "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
-                "and left alone for 30 minutes when the game says so instead of opening it.",
+                "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
+                "BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.",
         "log": ["Team GO Rocket at the stop - battling", "rocket: USE THIS PARTY", "rocket: the fight has started",
                 "rocket: fight ended after ", "rocket: back on the map", "rocket: the party was not taken",
-                "Team Rocket - not battling"],
+                "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
         "pictures": ["g_rocket", "g_rocket_sN"],
         "funcs": ["rocket_battle", "rocket_fight"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "

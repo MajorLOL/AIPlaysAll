@@ -91,6 +91,7 @@ struct State{
     Health health;
     SameScreen same_screen;
     Opening opening;
+    bool grunt_left = false;            //  (only in C++) a battle with Team GO Rocket did not work out, and the map was not seen since: the same grunt
     std::optional<double> away_since;   //  away['since']: since when it has not been on the map, the catch screen or a stop
 };
 
@@ -129,7 +130,7 @@ public:
     //  'incubated', 'nothing' or 'failed'; never an incubator that costs PokéCoins; throws std::runtime_error).
     virtual bool eggs_due() = 0;
     virtual QString incubate_eggs() = 0;
-    //  The Team GO Rocket battle: 'failed' when it did not work out (throws std::runtime_error).
+    //  The Team GO Rocket battle: 'failed' when it did not work out, 'full' when the game refuses it (throws std::runtime_error).
     virtual QString rocket_battle() = 0;
     //  What is done at the map, the stop and the catch screen: the seconds to wait.  (The host calls Map::do_map(), Map::do_pokestop() and
     //  Catch::do_encounter() with its own State and Eyes.)

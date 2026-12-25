@@ -165,6 +165,7 @@ struct State{
     double gift_last = 0.0;
     int spin_fails = 0;                 //  the stops in a row that took no spin ("sight_filters"), and until when the stops are left alone for it
     double stops_rest_until = 0.0;
+    double rocket_rest_until = 0.0;     //  no battle with Team GO Rocket until then: the game said that the storage is full
     bool rocket_stop = false;           //  the stop that was opened has Team GO Rocket: that one takes no spin until the battle is won
 };
 

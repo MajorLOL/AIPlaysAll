@@ -18,7 +18,9 @@
  *    green button there;
  *  - after the fight the screen of the Shadow Pokémon (the screen classifier says an encounter): 'catch' (the normal bot catches it);
  *  - anything else (speech bubbles, the rewards, the VS screen): a tap in the middle of the screen; more than 25 of them stop the walk ('failed').
- *  It says 'map', 'catch' or 'failed' (70 looks that led nowhere, too many screens that are not known, or the person who stops the bot).
+ *  - 'Your Pokémon storage is full.' (the game refuses the fight): closed with its X, and the walk ends with 'full';
+ *  - the Pokémon storage or the page of a Pokémon: never tapped, BACK until it is gone, and the walk ends;
+ *  It says 'map', 'catch', 'full' or 'failed' (70 looks that led nowhere, too many screens that are not known, or the person who stops the bot).
  *
  *  Like the rest it knows nothing of the phone: it is given a Host (that of the map, and the fight reader and the fight itself on top of it).
  *  run_rocket_checks() holds all of it, in every build, to tests/fixtures/rocket_golden.json.qz that Mobile/tools/make_rocket_golden.py made with the
@@ -33,6 +35,8 @@
  *    filled: a number that was not read looks like an empty slot, and choosing puts the first Pokémon of the list in the place of a good one.  The list is
  *    known by SEARCH and CANCEL as well, the team page by CHOOSE YOUR PARTY.  When the party is not taken in 12 looks, or is asked for again after the
  *    fight, the walk goes out by CANCEL and the round button with the door (BACK does nothing on the team page) and says 'failed';
+ *  - the notice of the full storage, the storage itself and the page of a Pokémon are known (25 December 2026: nine walks tapped MANAGE POKÉMON and then
+ *    24 times on the page of a Pokémon), and a button that nothing was read of is looked at again before the tap in the middle of the screen;
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
  *  - a picture that has no height or width is a mistake of the phone (Python stops with a division by zero, here the host's screenshot is trusted).
  *
@@ -73,6 +77,12 @@ inline constexpr double DOOR_Y = 0.0955;
 inline constexpr int USE_TRIES = 2;                     //  so often the party is tried as it is before a slot is filled
 inline constexpr int PARTY_LOOKS = 12;                  //  more looks at the team page and its list than this: the party is not taken
 inline constexpr int LEAVE_LOOKS = 5;                   //  so many looks on the way out of there
+inline constexpr double BLIND_X = 0.50;                 //  the tap on a screen that is not known (speech bubbles, the rewards, the VS screen)
+inline constexpr double BLIND_Y = 0.55;
+inline constexpr double BLIND_FROM = 0.40;              //  a button under that tap is looked for from here down
+inline constexpr int BUTTON_LOOKS = 2;                  //  so many looks at such a button before it is tapped
+inline constexpr double TABS_ABOVE = 0.19;              //  the tabs of the Pokémon storage (TAGS, POKÉMON, EGGS) stand above this
+inline constexpr int STORAGE_LOOKS = 5;                 //  more looks at the storage than this: BACK does not close it
 inline constexpr int CANVAS_W = 1768;
 inline constexpr int CANVAS_H = 2208;
 inline constexpr int SMALL_W = 704;                     //  the picture that the fight reader looks at is this wide
@@ -89,7 +99,7 @@ public:
 };
 
 
-//  The way through a fight of Team GO Rocket.  Returns 'map', 'catch' or 'failed'.  (Throws what the host throws: a phone that does not answer.)
+//  The way through a fight of Team GO Rocket.  Returns 'map', 'catch', 'full' (the game refuses it: the Pokémon storage is full) or 'failed'.  (Throws what the host throws: a phone that does not answer.)
 QString rocket_battle(Host& host);
 
 

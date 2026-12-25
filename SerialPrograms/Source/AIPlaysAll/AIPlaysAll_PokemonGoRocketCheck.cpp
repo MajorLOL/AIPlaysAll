@@ -11,7 +11,8 @@
  *  what it returned.  The first event that differs ends that story.
  *
  *  What the Python code did not know (USE THIS PARTY and DONE seen by their green buttons, the way out by the door) is played on a pretend game: the team
- *  page and its list, drawn here with the places and the colours of a real phone, and with the words that the text reader gave there.
+ *  page and its list, drawn here with the places and the colours of a real phone, and with the words that the text reader gave there.  So is the battle that
+ *  the game refuses because the Pokémon storage is full (25 December 2026): the notice, and the storage behind its button.
  *
  */
 
@@ -329,6 +330,152 @@ int run_party_checks(QStringList& report){
     return failed;
 }
 
+
+//  ---- the pretend game with a full storage: BATTLE brings the notice, its button MANAGE POKÉMON the storage, and a tap there the page of a Pokémon
+
+const cv::Rect BATTLE = box(0.846, 0.929, 0.262, 0.747);
+const cv::Rect MANAGE = box(0.534, 0.643, 0.285, 0.769);
+const cv::Rect UPGRADES = box(0.700, 0.745, 0.300, 0.700);
+const cv::Rect NOTICE_X = box(0.878, 0.925, 0.458, 0.541);
+const cv::Rect POWER_UP = box(0.878, 0.936, 0.204, 0.475);
+
+class FullGame : public Pretend::Game, public Rocket::Host{
+public:
+    enum class Page{GRUNT, NOTICE, STORAGE, POKEMON, FIGHT, REWARD};
+    Page page = Page::GRUNT;
+    bool readable = true;                               //  the reader sees the words of the storage and of the page of a Pokémon
+    bool sure = true;                                   //  the classifier knows the screens
+    int unread = 0;                                     //  so many looks at the notice give no words
+    bool full = true;                                   //  the storage is full: no fight
+    int battles = 0;                                    //  what was tapped
+    int managed = 0;
+    int upgrades = 0;
+    int closed = 0;
+    int blind = 0;                                      //  ... in the storage and on the page of the Pokémon
+    int rewards = 0;
+    int backs = 0;
+
+    cv::Mat picture() override{
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3, page == Page::STORAGE ? cv::Scalar(246, 255, 247) : cv::Scalar(128, 101, 59));
+        if (page == Page::GRUNT){
+            green_pill(img, BATTLE, "B      E");
+            cv::circle(img, cv::Point(884, 1992), 72, cv::Scalar(140, 130, 30), cv::FILLED);
+        }else if (page == Page::NOTICE){
+            cv::rectangle(img, box(0.175, 0.820, 0.050, 0.945), cv::Scalar(248, 253, 248), cv::FILLED);
+            green_pill(img, MANAGE, "MANAGE");
+            cv::circle(img, cv::Point(884, 1990), 72, cv::Scalar(240, 250, 240), cv::FILLED);
+        }else if (page == Page::POKEMON){
+            cv::rectangle(img, box(0.405, 1.0, 0.020, 0.980), cv::Scalar(255, 255, 255), cv::FILLED);
+            green_pill(img, POWER_UP, "POWER UP");
+        }
+        return img;
+    }
+    Nav::Lines lines() override{                        //  (as the reader gave them on the phone: no words on the green buttons, and a few mistakes)
+        switch (page){
+        case Page::GRUNT:
+            return {line_of(0.609, {{"GRUNT", 0.175}}), line_of(0.675, {{"TEAM", 0.125}, {"GO", 0.200}, {"ROCKET", 0.280}}),
+                line_of(0.727, {{"COILED", 0.131}, {"AND", 0.220}, {"READY", 0.290}, {"TO", 0.360}, {"STRIKE!", 0.430}})};
+        case Page::NOTICE:
+            if (unread-- > 0){
+                return {};
+            }
+            return {line_of(0.282, {{"YOUR", 0.227}, {"POKÉMON", 0.390}, {"STORAGE", 0.570}, {"IS", 0.690}, {"FULL.", 0.770}}),
+                line_of(0.381, {{"YOU", 0.253}, {"CAN", 0.330}, {"TRANSFER", 0.460}, {"POKÉMON", 0.620}, {"TO", 0.720}}),
+                line_of(0.721, {{"GO", 0.336}, {"TO", 0.410}, {"UPGRADES", 0.570}})};
+        case Page::STORAGE:
+            return !readable ? Nav::Lines() : Nav::Lines{line_of(0.099, {{"TAGS", 0.193}, {"POKEMON", 0.499}, {"EGGS", 0.803}}),
+                line_of(0.143, {{"375/375", 0.499}, {"12/12", 0.803}}), line_of(0.262, {{"Q", 0.433}, {"SEARCH", 0.520}}),
+                line_of(0.568, {{"CRYOGONAL", 0.184}, {"VANILLITE", 0.500}, {"SNOVER", 0.815}})};
+        case Page::POKEMON:
+            return !readable ? Nav::Lines() : Nav::Lines{line_of(0.516, {{"VANILLITE", 0.499}}), line_of(0.575, {{"82/82HP", 0.499}}),
+                line_of(0.664, {{"5,48KG", 0.209}, {"0,39M", 0.790}}), line_of(0.693, {{"WEIG", 0.195}, {"ICE", 0.500}}),
+                line_of(0.815, {{"STARDUST", 0.305}, {"VANILLITE", 0.470}, {"CANDY", 0.550}, {"VANILLITE", 0.680}, {"CANDY", 0.760}})};
+        default:
+            return {};
+        }
+    }
+    std::pair<QString, double> screen_class(const cv::Mat&) override{
+        if (page == Page::REWARD){
+            return {"summaryScreen", 0.6};              //  (nobody knows what it makes of the rewards: never a reason to leave them)
+        }
+        if (!sure){
+            return {"summaryScreen", 0.4};
+        }
+        return {page == Page::GRUNT ? "rocketScreen" : page == Page::NOTICE ? "menusScreen" : "summaryScreen", 0.8};
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (page == Page::GRUNT){
+            if (BATTLE.contains(at)){
+                battles++;
+                page = full ? Page::NOTICE : Page::FIGHT;
+            }
+        }else if (page == Page::NOTICE){
+            if (MANAGE.contains(at)){
+                managed++;
+                page = Page::STORAGE;
+            }else if (NOTICE_X.contains(at)){
+                closed++;
+                page = Page::GRUNT;
+            }
+            upgrades += UPGRADES.contains(at) ? 1 : 0;
+        }else if (page == Page::STORAGE || page == Page::POKEMON){
+            blind++;
+            page = Page::POKEMON;
+        }else if (page == Page::REWARD){
+            rewards++;
+            map = rewards >= 3;
+        }
+    }
+    void drag(int, int, int, int) override{ blind++; }
+    void go_back() override{
+        backs++;
+        map = page == Page::GRUNT;
+        page = page == Page::POKEMON ? Page::STORAGE : Page::GRUNT;
+    }
+    QString screen_state(const cv::Mat&) override{ return page == Page::FIGHT ? "fight" : "other"; }
+    void rocket_fight() override{ page = Page::REWARD; }
+};
+
+int run_storage_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto walk = [&](const QString& what, const std::function<void(FullGame&)>& set, const QString& result, const std::function<bool(const FullGame&)>& good){
+        FullGame game;
+        set(game);
+        const double start = game.t;
+        const QString got = rocket_battle(game);
+        played++;
+        if (got != result || !good(game) || game.blind > 0 || game.upgrades > 0){
+            report << QString("FAILED: Team GO Rocket and the storage, %1: the walk ends with '%2' after %3 s, %4 taps on BATTLE, %5 on MANAGE POKÉMON, %6 on GO TO "
+                              "UPGRADES, %7 on the X, %8 in the storage, %9 times BACK: ").arg(what, got).arg(game.t - start).arg(game.battles).arg(game.managed)
+                .arg(game.upgrades).arg(game.closed).arg(game.blind).arg(game.backs) + game.told.mid(0, 12).join(" | ");
+            failed++;
+        }
+    };
+    using Page = FullGame::Page;
+    //  The notice: closed with its X, and the walk ends there.
+    const auto refused = [](const FullGame& g){ return g.battles == 1 && g.closed == 1 && g.managed == 0 && g.backs == 0 && g.page == Page::GRUNT && g.t < 1015; };
+    walk("the game refuses the battle", [](FullGame&){}, "full", refused);
+    walk("the notice is read a look later", [](FullGame& g){ g.unread = 1; }, "full", refused);
+    walk("the notice is read two looks later, and the screens are not known", [](FullGame& g){ g.unread = 2; g.sure = false; }, "full", refused);
+    //  Its button after all: back out of the storage, and no second BATTLE.
+    walk("the notice is never read", [](FullGame& g){ g.unread = STEPS; }, "failed",
+        [](const FullGame& g){ return g.battles == 1 && g.managed == 1 && g.page == Page::GRUNT && !g.map; });
+    //  The storage and the page of a Pokémon, known by their words or by the classifier.
+    for (const Page page : {Page::STORAGE, Page::POKEMON}){
+        const QString name = page == Page::STORAGE ? "the storage" : "the page of a Pokémon";
+        const auto out = [&](const FullGame& g){ return g.battles == 0 && g.page == Page::GRUNT && !g.map && g.backs == (page == Page::STORAGE ? 1 : 2); };
+        walk(name, [&](FullGame& g){ g.page = page; }, "failed", out);
+        walk(name + ", by its words", [&](FullGame& g){ g.page = page; g.sure = false; }, "failed", out);
+        walk(name + ", without its words", [&](FullGame& g){ g.page = page; g.readable = false; }, "failed", out);
+    }
+    //  With room in the storage nothing changes: the rewards after the fight are tapped on, whatever the classifier makes of them.
+    walk("room in the storage", [](FullGame& g){ g.full = false; }, "map", [](const FullGame& g){ return g.battles == 1 && g.rewards == 3 && g.backs == 0; });
+    report << QString("rocket: %1 walks played with a full storage, %2 went wrong").arg(played).arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -359,6 +506,7 @@ int run_rocket_checks(const QString& golden, QStringList& report, bool stop_at_f
         return failed + 1;
     }
     report << QString("rocket: %1 stories played, %2 went another way").arg(cases.size()).arg(failed);
+    failed += run_storage_checks(report);
     return failed + run_party_checks(report);
 }
 

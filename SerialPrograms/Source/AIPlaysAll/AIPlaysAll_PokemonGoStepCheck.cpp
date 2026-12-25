@@ -470,7 +470,8 @@ public:
 };
 
 //  A map with only that stop.  It opens and can be spun every five minutes, and then the grunt comes; or (`notice`) the game says at the tap that the
-//  storage is full.  The map is played by the real do_map().
+//  storage is full.  The map is played by the real do_map().  The battle does not work out: it ends with `answer` after `lasts` seconds, on the screen
+//  `after` it (`backs` times BACK from there the grunt is there again).
 class RocketStop : public Pretend::Game, public Step::Host{
 public:
     RocketStop(bool full, bool notice) : m_full(full), m_notice(notice), m_eyes(m_detector){
@@ -482,6 +483,10 @@ public:
     int taps = 0;
     int spins = 0;
     int battles = 0;
+    QString answer = "failed";
+    double lasts = 140;                             //  (9 December 2026: screens that are not known, for so long)
+    const char* after = "rocketScreen";
+    int backs = 0;
 
     //  Plays this many seconds of the bot.
     void play(double seconds){
@@ -514,6 +519,9 @@ public:
     void go_back() override{
         if (m_screen == "pokestopScreen"){
             show("rocketScreen");
+        }else if (m_backs > 0){                     //  (from the page of a Pokémon to the storage, and from there to the grunt)
+            m_backs--;
+            show(m_backs > 0 ? after : "rocketScreen");
         }else{
             map = true;
         }
@@ -533,8 +541,10 @@ public:
     double do_encounter(const cv::Mat&) override{ return 1; }
     QString rocket_battle() override{
         battles++;
-        t += 140;                                   //  (9 December 2026: screens that are not known, for so long)
-        return "failed";
+        t += lasts;
+        m_backs = backs;
+        show(after);
+        return answer;
     }
     void resume_catch_later(double) override{}
     std::pair<std::optional<double>, std::optional<double>> read_heat() override{ return {}; }
@@ -576,6 +586,7 @@ private:
     bool m_full;
     bool m_notice;
     double m_spun = -1e9;
+    int m_backs = 0;
     QString m_screen;
     OneStop m_detector;
     Brain::Eyes m_eyes;
@@ -594,6 +605,24 @@ int check_full_storage(QStringList& report){
     RocketStop room(false, false);
     room.play(60);
     check(room.battles == 1, "with room in the storage the grunt at the PokéStop is fought", room);
+    room.play(29 * 60);
+    check(room.battles == 1, "after a battle that did not work out its PokéStop is left alone for 30 minutes", room);
+    room.play(6 * 60);
+    check(room.battles == 2, "30 minutes after that battle the PokéStop is tried again", room);
+    //  25 December 2026, 03:01: the battle ended on the page of a Pokémon, two times BACK from the same grunt.
+    RocketStop lost(false, false);
+    lost.after = "summaryScreen";
+    lost.backs = 2;
+    lost.play(29 * 60);
+    check(lost.battles == 1 && !lost.told.contains("RESTARTED"), "the same grunt is not fought again when the battle ended on another page", lost);
+    //  The game refuses the battle, though the ball on the map is not gold: 30 minutes no battle, and the stop is spun as before.
+    RocketStop refused(false, false);
+    refused.answer = "full";
+    refused.lasts = 8;
+    refused.play(29 * 60);
+    check(refused.battles == 1 && refused.spins >= 5, "after a battle that the game refuses there is none for 30 minutes, and the PokéStop is spun", refused);
+    refused.play(8 * 60);
+    check(refused.battles == 2, "30 minutes after a battle that the game refused the grunt is tried again", refused);
     RocketStop full(true, false);
     full.play(32 * 60);
     check(full.battles == 0, "with a full storage the grunt at the PokéStop is not fought", full);
