@@ -66,6 +66,35 @@ Xoroshiro128PlusState find_rng_state(
     return rng.get_state();
 }
 
+AnimationMatch match_animations(
+    const std::vector<bool>& last_bit_sequence,
+    size_t start_positions,
+    size_t confirmations,
+    const std::function<bool()>& next_animation
+){
+    std::vector<bool> animations;
+    size_t confirmed = 0;
+    while (start_positions + animations.size() < last_bit_sequence.size()){
+        animations.emplace_back(next_animation());
+
+        size_t matches = 0;
+        size_t start = 0;
+        for (size_t i = 0; i < start_positions; i++){
+            if (std::equal(animations.begin(), animations.end(), last_bit_sequence.begin() + i)){
+                matches++;
+                start = i;
+            }
+        }
+        if (matches == 0){
+            break;
+        }
+        if (matches == 1 && confirmed++ >= confirmations){
+            return { true, start, animations.size() };
+        }
+    }
+    return { false, 0, animations.size() };
+}
+
 Xoroshiro128PlusState refind_rng_state(
     VideoStream& stream,
     ProControllerContext& context,
@@ -73,9 +102,10 @@ Xoroshiro128PlusState refind_rng_state(
     size_t min_advances,
     size_t max_advances,
     bool save_screenshots,
-    bool log_image_values
+    bool log_image_values,
+    size_t confirmations
 ){
-    return refind_rng_state_and_animations(stream, context, last_known_state, min_advances, max_advances, save_screenshots, log_image_values).first;
+    return refind_rng_state_and_animations(stream, context, last_known_state, min_advances, max_advances, save_screenshots, log_image_values, confirmations).first;
 }
 
 std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
@@ -85,7 +115,8 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
     size_t min_advances,
     size_t max_advances,
     bool save_screenshots,
-    bool log_image_values
+    bool log_image_values,
+    size_t confirmations
 )
 {
     Xoroshiro128Plus rng(last_known_state.s0, last_known_state.s1);
@@ -93,17 +124,17 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
         rng.next();
     }
     OrbeetleAttackAnimationDetector detector(stream, context);
-    size_t possible_indices = SIZE_MAX;
-    std::vector<bool> sequence = {};
-    std::vector<bool> last_bit_sequence = rng.generate_last_bit_sequence(max_advances - min_advances);
-    size_t distance = 0;
+    size_t start_positions = max_advances - min_advances + 1;
+    // 128 animations are enough to tell any two states apart.
+    std::vector<bool> last_bit_sequence = rng.generate_last_bit_sequence(start_positions + 128 + confirmations);
 
     size_t i = 0;
-    while (possible_indices > 1){
+    AnimationMatch match = match_animations(last_bit_sequence, start_positions, confirmations, [&]{
         context.wait_for_all_requests();
 
         std::string text = std::to_string(++i) + "/?";
         OrbeetleAttackAnimationDetector::Detection detection = detector.run(save_screenshots, log_image_values);
+        bool is_special = false;
         switch (detection){
         case OrbeetleAttackAnimationDetector::NO_DETECTION:
             OperationFailedExceptionWithScreenshot::fire(
@@ -113,28 +144,17 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
             );
         case OrbeetleAttackAnimationDetector::SPECIAL:
             text += " : Special";
-            sequence.emplace_back(true);
+            is_special = true;
             break;
         case OrbeetleAttackAnimationDetector::PHYSICAL:
             text += " : Physical";
-            sequence.emplace_back(false);
             break;
         }
         stream.overlay().add_log(text, COLOR_BLUE);
         pbf_wait(context, 1440ms);
-
-        std::vector<bool>::iterator last_bit_start = std::search(last_bit_sequence.begin(), last_bit_sequence.end(), sequence.begin(), sequence.end());
-        possible_indices = 0;
-        distance = 0;
-        while (last_bit_start != last_bit_sequence.end()){
-            possible_indices++;
-            distance = std::distance(last_bit_sequence.begin(), last_bit_start);
-
-            last_bit_start++;
-            last_bit_start = std::search(last_bit_start, last_bit_sequence.end(), sequence.begin(), sequence.end());
-        }
-    }
-    if (possible_indices == 0){
+        return is_special;
+    });
+    if (!match.found){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
             "Detected sequence of attack motions does not exist in expected range.",
@@ -142,8 +162,8 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
         );
     }
 
-    distance += sequence.size();
-    stream.log("RNG: needed " + std::to_string(sequence.size()) + " animations.");
+    size_t distance = match.start + match.animations;
+    stream.log("RNG: needed " + std::to_string(match.animations) + " animations.");
     stream.log("RNG: new state is " + std::to_string(distance + min_advances) + " advances from last known state.");
     for (size_t advance = 0; advance < distance; advance++){
         rng.next();
@@ -151,7 +171,7 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
     stream.log("RNG: state[0] = " + tostr_hex(rng.get_state().s0));
     stream.log("RNG: state[1] = " + tostr_hex(rng.get_state().s1));
 
-    return { rng.get_state(), sequence.size() };
+    return { rng.get_state(), match.animations };
 }
 
 
@@ -190,6 +210,25 @@ Xoroshiro128PlusState predict_state_after_menu_close(Xoroshiro128PlusState curre
     rng.nextInt(61);
 
     return rng.get_state();
+}
+
+std::vector<uint8_t> possible_npc_counts(
+    Xoroshiro128PlusState state_before_menu_close,
+    Xoroshiro128PlusState current_state,
+    uint64_t animations,
+    uint8_t max_npcs
+){
+    std::vector<uint8_t> counts;
+    for (size_t npcs = 0; npcs <= max_npcs; npcs++){
+        Xoroshiro128Plus rng(predict_state_after_menu_close(state_before_menu_close, (uint8_t)npcs));
+        for (uint64_t i = 0; i < animations; i++){
+            rng.next();
+        }
+        if (rng.state.s0 == current_state.s0 && rng.state.s1 == current_state.s1){
+            counts.emplace_back((uint8_t)npcs);
+        }
+    }
+    return counts;
 }
 
 
