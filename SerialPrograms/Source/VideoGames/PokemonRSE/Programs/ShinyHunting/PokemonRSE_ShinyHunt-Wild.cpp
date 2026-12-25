@@ -240,7 +240,7 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
 
         stats.encounters++;
         env.update_stats();
-        //  Once more from the start before the hunt ends: a hunt can be days old.
+        //  Two more tries from the start before the hunt ends: it can be days old.
         for (int tries = 1;; tries++){
             try{
                 flee_or_fight_battle(env.console, context);

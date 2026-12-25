@@ -277,8 +277,14 @@ bool GiftReset::try_open_party(SingleSwitchProgramEnvironment& env, ProControlle
 //  after each reset, for ever.
 void GiftReset::check_free_slot(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     env.log_info("Checking that the party has a free place.");
-    for (int tries = 0; tries < 2; tries++){
-        const bool opened = try_open_party(env, context);
+    GiftReset_Descriptor::Stats& stats = env.current_stats<GiftReset_Descriptor::Stats>();
+    bool opened = false;
+    for (int tries = 0; tries < 2 && !opened; tries++){
+        //  The start menu remembers where its cursor was (on SAVE, after
+        //  saving for this program), and the program counts from the top: a
+        //  reset puts it back there.
+        stats.errors += soft_reset(env.console, context);
+        opened = try_open_party(env, context);
         bool full = false;
         if (opened){
             pbf_wait(context, 500ms);
@@ -314,15 +320,14 @@ void GiftReset::check_free_slot(SingleSwitchProgramEnvironment& env, ProControll
                 "Put one Pokemon in the PC, save in front of the gift and start again."
             );
         }
-
-        //  The start menu remembers where its cursor was, and the program
-        //  counts from the top: a reset puts it back there.
-        env.current_stats<GiftReset_Descriptor::Stats>().errors += soft_reset(env.console, context);
-        if (opened){
-            return;
-        }
     }
-    env.log_warning("Unable to look at the party. Going on: it has to have exactly five Pokemon.");
+    if (!opened){
+        env.log_warning("Unable to look at the party. Going on: it has to have exactly five Pokemon.");
+    }
+
+    //  The cursor of the start menu back to the top.
+    stats.errors += soft_reset(env.console, context);
+    env.update_stats();
 }
 
 bool GiftReset::try_open_summary(SingleSwitchProgramEnvironment& env, ProControllerContext& context){

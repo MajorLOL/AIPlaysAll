@@ -223,7 +223,7 @@ static void leave_battle(VideoStream& stream, ProControllerContext& context, boo
     context.wait_for_all_requests();
     while (true){
         VideoSnapshot screen = stream.video().snapshot();
-        //  Without a picture only the time limit counts.
+        //  Without a picture: as a text, so only B now and then, until the time limit.
         const BattleScreen seen = screen ? read_battle_screen(screen) : BattleScreen::TEXT;
         switch (battle.next(seen, current_time())){
         case LeaveBattle::Action::NONE:

@@ -13,7 +13,8 @@
  *   -  Else a lead that is at least as fast gets away, and a slower one has a
  *      chance that grows with each try. After "Can't escape!" the foe moves.
  *   -  When the lead faints: "Use next POKeMON?". NO is one more try to run,
- *      by speed only; if it fails, the party stays until one is sent out.
+ *      which Shadow Tag and Arena Trap do not refuse; if it fails, the party
+ *      stays until one is sent out.
  *   -  After a win a new move can come with two questions in a row, "Delete a
  *      move to make room?" and "Stop learning?". NO and then YES changes
  *      nothing. Two times NO asks both again, two times YES forgets a move.
