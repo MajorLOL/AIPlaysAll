@@ -814,7 +814,7 @@ static std::string party_size_problem(size_t party_size, size_t needed){
     const std::string have = "Your party has " + std::to_string(party_size) + " Pokemon, and this program needs exactly " +
         std::to_string(needed) + ". ";
     if (party_size > needed){
-        return have + "With more, the new Pokemon goes to the PC or to a place where the program does not look. "
+        return have + "With more, a new Pokemon goes to the PC, and the program looks at the sixth place in the party. "
             "Put " + std::to_string(party_size - needed) + " in the PC, save where the program starts, and start again.";
     }
     return have + "The program looks at the sixth place in the party, so the new Pokemon has to come there. "
@@ -831,6 +831,8 @@ void require_party_size(ConsoleHandle& console, ProControllerContext& context, s
         context.wait_for_all_requests();
         return;
     }
+    // One picture decides, and a wrong count stops a good run: let the menu come up completely first.
+    pbf_wait(context, 800ms);
     context.wait_for_all_requests();
     const size_t party_size = static_cast<size_t>(detect_last_occupied_party_slot(console)) + 1;
     console.log("Pokemon in the party: " + std::to_string(party_size));
