@@ -927,6 +927,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026)
 
 ## An own JPEG encoder (23 December 2026)
 

@@ -667,12 +667,8 @@ QWidget* Panel::make_chat_page(){
             empty->addWidget(button);
         }
         empty->addSpacing(6);
-        QLabel* where_it_goes = make_label(
-            m_empty, "ppAssistantSmall",
-            "Runs on your own API key. What you write, and what Claude looks up with its tools, goes to "
-            "Anthropic."
-        );
-        empty->addWidget(where_it_goes);
+        m_where_it_goes = make_label(m_empty, "ppAssistantSmall", QString());
+        empty->addWidget(m_where_it_goes);
         m_rows->insertWidget(0, m_empty);
     }
 
@@ -988,6 +984,11 @@ QWidget* Panel::make_settings_page(){
         ));
         box->addWidget(make_label(
             m_local_box, "ppCardText",
+            "An address on the internet works too, when that service speaks the same API. What you send then goes "
+            "to that service, and it can cost money: fill in its price below."
+        ));
+        box->addWidget(make_label(
+            m_local_box, "ppCardText",
             "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 "
             "or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support "
             "tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has "
@@ -1028,12 +1029,33 @@ QWidget* Panel::make_settings_page(){
         m_local_key->setParent(m_local_box);
         m_local_key->setEchoMode(QLineEdit::Password);
         box->addWidget(m_local_key);
+        box->addWidget(make_label(
+            m_local_box, "ppCardText",
+            "Its price in US dollars for a million tokens. Empty: free on your own network. Filled in: the cost "
+            "limits below count it."
+        ));
+        QHBoxLayout* price_row = new QHBoxLayout();
+        price_row->setSpacing(8);
+        m_local_input_usd = field("Read, such as 0.10", "Price of a million tokens read");
+        m_local_output_usd = field("Written, such as 0.50", "Price of a million tokens written");
+        for (QLineEdit* edit : {m_local_input_usd, m_local_output_usd}){
+            edit->setParent(m_local_box);
+            edit->setToolTip(
+                "The service's own page with prices has them, as input and output. For this address and this "
+                "model: after a change of those, fill it in again."
+            );
+            price_row->addWidget(edit, 1);
+        }
+        box->addLayout(price_row);
+        m_local_note = make_label(m_local_box, "ppAssistantProblem", QString());
+        m_local_note->setVisible(false);
+        box->addWidget(m_local_note);
         QHBoxLayout* buttons = new QHBoxLayout();
         buttons->setSpacing(8);
         QPushButton* test = make_button(m_local_box, "ppPrimary", "Test the connection");
         test->setToolTip(
             "Asks the server for its models, then gives the model a tool to call and a picture to look at. "
-            "Free; a big model may take a minute."
+            "A big model may take a minute."
         );
         buttons->addWidget(test);
         buttons->addStretch(1);
@@ -1043,8 +1065,9 @@ QWidget* Panel::make_settings_page(){
         box->addWidget(m_local_result);
         box->addWidget(make_label(
             m_local_box, "ppAssistantSmall",
-            "With a local model the model choices of the chat and of the AI Plays programs, the effort and the "
-            "cost limits are not used. The API key of Claude stays saved: switch back above at any time."
+            "With a local model the model choices of the chat and of the AI Plays programs and the effort are not "
+            "used, and the cost limits only for a model with a price. The API key of Claude stays saved: switch "
+            "back above at any time."
         ));
         box->addWidget(make_link(m_local_box, "Ollama: using it as an Anthropic API", OLLAMA_ANTHROPIC_URL));
         box->addWidget(make_link(m_local_box, "LM Studio: its Anthropic-compatible API", LMSTUDIO_ANTHROPIC_URL));
@@ -1067,6 +1090,11 @@ QWidget* Panel::make_settings_page(){
         connect(m_local_model, &QComboBox::activated, this, [this](int){
             save_local_model();
         });
+        for (QLineEdit* edit : {m_local_input_usd, m_local_output_usd}){
+            connect(edit, &QLineEdit::editingFinished, this, [this]{
+                save_local_price();
+            });
+        }
         const auto save_key = [this]{
             const QString key = m_local_key->text().trimmed();
             if (key.isEmpty()){
@@ -1081,6 +1109,7 @@ QWidget* Panel::make_settings_page(){
         connect(test, &QPushButton::clicked, this, [this, save_key](bool){
             save_key();
             save_local_model();
+            save_local_price();
             if (!m_service.uses_local_model()){
                 m_local_result->setText(tr_ui("Enter the address of the server and the name of the model first."));
                 m_local_result->setVisible(true);
@@ -1551,7 +1580,27 @@ void Panel::connect_agent(){
     };
 }
 
+void Panel::refresh_where_it_goes(){
+    const LocalModel local = m_service.local_model();
+    if (!local.active()){
+        m_where_it_goes->setText(tr_ui(
+            "Runs on your own API key. What you write, and what Claude looks up with its tools, goes to "
+            "Anthropic."
+        ));
+    }else if (on_own_network(local.base_url)){
+        m_where_it_goes->setText(tr_ui(
+            "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your "
+            "own network."
+        ).arg(local.model, local.base_url));
+    }else{
+        m_where_it_goes->setText(tr_ui(
+            "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2."
+        ).arg(local.model, local.base_url));
+    }
+}
+
 void Panel::refresh_models(){
+    refresh_where_it_goes();
     if (m_service.uses_local_model()){
         //  Everything goes to the one local model: nothing to choose here.
         const QString name = m_service.local_model().model;
@@ -1819,6 +1868,16 @@ void Panel::refresh_meter(){
         return;
     }
     m_meter->setText(usage_text(agent.usage()));
+    if (m_service.uses_local_model()){
+        m_meter->setToolTip(
+            tr_ui(
+                "What this conversation used so far, and what that costs at the price in the settings (an "
+                "estimate). Each message sends the conversation along again, now about %1 tokens: a new chat "
+                "starts small."
+            ).arg(QString::number(agent.conversation_tokens()))
+        );
+        return;
+    }
     m_meter->setToolTip(
         tr_ui(
             "What this conversation used so far, and what that costs at Anthropic's public prices (an "
@@ -1919,6 +1978,78 @@ void Panel::refresh_local_model(){
             ? tr_ui("No key: most local servers need none.")
             : tr_ui("A key is saved (it ends in ...%1). Enter a new one to replace it.").arg(key.right(4))
     );
+    const auto show_price = [](QLineEdit* edit, double usd){
+        if (!edit->hasFocus()){
+            edit->setText(usd < 0 ? QString() : QString::number(usd, 'g', 10));
+        }
+    };
+    show_price(m_local_input_usd, settings.local_input_usd);
+    show_price(m_local_output_usd, settings.local_output_usd);
+    refresh_local_note();
+}
+
+void Panel::refresh_local_note(){
+    const Settings& settings = m_service.settings();
+    LocalModel local;
+    local.base_url = normalize_local_url(settings.local_url);
+    local.input_usd = settings.local_input_usd;
+    local.output_usd = settings.local_output_usd;
+    QStringList lines;
+    if (!local.base_url.isEmpty()){
+        const bool own = on_own_network(local.base_url);
+        if (local.price() == LocalModel::Price::UNKNOWN){
+            lines.append(own
+                ? tr_ui("Fill in both prices (0: free). Until then the cost limits do not count this model.")
+                : tr_ui(
+                    "This address is not on your own network, so it can cost money. Fill in both prices (0: "
+                    "free). Until then the cost limits do not count this model."
+                )
+            );
+        }
+        if (!own && local.base_url.startsWith("http://")){
+            lines.append(tr_ui(
+                "This address starts with http://, not https://: others can read what you send on its way, the "
+                "key too."
+            ));
+        }
+    }
+    m_local_note->setText(lines.join("\n"));
+    m_local_note->setVisible(!lines.isEmpty());
+}
+
+void Panel::save_local_price(){
+    Settings& settings = m_service.settings();
+    bool all_read = true;
+    const auto read = [&all_read](const QLineEdit* edit, double& usd){
+        //  "0.10", "0,10", "$0.10".
+        const QString text = edit->text().trimmed().remove('$').trimmed().replace(',', '.');
+        if (text.isEmpty()){
+            usd = -1;
+            return;
+        }
+        bool number = false;
+        const double entered = text.toDouble(&number);
+        if (!number || !(entered >= 0 && entered <= 10000)){
+            all_read = false;
+            return;
+        }
+        usd = entered;
+    };
+    double input_usd = settings.local_input_usd;
+    double output_usd = settings.local_output_usd;
+    read(m_local_input_usd, input_usd);
+    read(m_local_output_usd, output_usd);
+    if (!all_read){
+        m_local_note->setText(tr_ui("That is not a price: enter a number like 0.10."));
+        m_local_note->setVisible(true);
+        return;
+    }
+    if (input_usd != settings.local_input_usd || output_usd != settings.local_output_usd){
+        settings.local_input_usd = input_usd;
+        settings.local_output_usd = output_usd;
+        m_service.save_settings();
+    }
+    refresh_local_note();
 }
 
 void Panel::save_local_model(){
@@ -1935,6 +2066,11 @@ void Panel::save_local_model(){
     }
     settings.local_url = address;
     settings.local_model = model;
+    //  The price was of the model before.
+    settings.local_input_usd = -1;
+    settings.local_output_usd = -1;
+    m_local_input_usd->clear();
+    m_local_output_usd->clear();
     m_service.save_settings();
     if (!address.isEmpty() && normalized.isEmpty()){
         m_local_result->setText(tr_ui("That is not an address: enter one like http://localhost:11434."));

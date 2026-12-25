@@ -130,7 +130,7 @@ QString bug_report_title(const BugReportInput& input){
     if (error.isEmpty()){
         error = "stopped with an error";
     }
-    return bug_report_clean(cut("[Bug] " + (program.isEmpty() ? QString() : program + ": ") + error, 120));
+    return cut(bug_report_clean("[Bug] " + (program.isEmpty() ? QString() : program + ": ") + error), 120);
 }
 
 QString bug_report_url(const BugReportInput& input){
@@ -229,17 +229,17 @@ QString bug_report_url(const BugReportInput& input){
             chosen += (chosen.isEmpty() ? QString() : ", ") + program;
         }
         if (!chosen.isEmpty()){
-            add("program", bug_report_clean(cut(chosen, 200)));
+            add("program", cut(bug_report_clean(chosen), 200));
         }
         if (!console.isEmpty()){
             add("console", console);
         }
         if (!hardware.isEmpty()){
-            add("hardware", bug_report_clean(cut(hardware.join(", "), 200)));
+            add("hardware", cut(bug_report_clean(hardware.join(", ")), 200));
         }
-        add("did", bug_report_clean(cut(did.join("\n"), did_size)));
-        add("saw", bug_report_clean(cut(saw.join("\n"), 600)));
-        add("debug_report", bug_report_clean(cut(debug.join("\n"), debug_size)));
+        add("did", cut(bug_report_clean(did.join("\n")), did_size));
+        add("saw", cut(bug_report_clean(saw.join("\n")), 600));
+        add("debug_report", cut(bug_report_clean(debug.join("\n")), debug_size));
         return QString::fromLatin1(BUG_REPORT_FORM) + "?" + query.join("&");
     };
     int did_size = 2500;

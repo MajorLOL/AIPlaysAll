@@ -120,6 +120,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
+#include "Assistant/Assistant_McpServer.h"
 #include "Assistant/Assistant_Panel.h"
 #include "Assistant/Assistant_Play.h"
 #include "Assistant/Assistant_SelfTest.h"
@@ -1408,6 +1409,71 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
                 gate_task.wait_and_ignore_exceptions();
                 let_run(300);
+
+                //  A call that takes longer than a connection may be silent: the
+                //  connection waits for its answer. One that asks nothing goes.
+                {
+                    struct SlowBackend : public Assistant::McpBackend{
+                        std::function<void(Assistant::PlayResult result)> waits;
+                        virtual std::string server_name() const override{ return "slow"; }
+                        virtual std::string server_version() const override{ return "1"; }
+                        virtual std::string instructions() const override{ return ""; }
+                        virtual std::vector<Assistant::PlayTool> tools() const override{
+                            return {Assistant::PlayTool{"walk", "Walks for a long time.", ""}};
+                        }
+                        virtual void call(
+                            const std::string&, const std::string&,
+                            std::function<void(Assistant::PlayResult result)> done
+                        ) override{
+                            waits = std::move(done);
+                        }
+                    };
+                    SlowBackend slow;
+                    Assistant::McpServer server(slow, gate_token);
+                    server.set_idle_limit(1000);
+                    std::string not_listening;
+                    gate(server.listen(0, not_listening), "a second server listens: " + not_listening);
+                    QTcpSocket asks;
+                    QTcpSocket silent;
+                    asks.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                    silent.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                    for (int waited = 0; waited < 3000 && asks.state() != QAbstractSocket::ConnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    const std::string body = R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"walk"}})";
+                    const std::string raw =
+                        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(server.port()) +
+                        "\r\nAuthorization: Bearer " + gate_token + "\r\nContent-Length: " + std::to_string(body.size()) +
+                        "\r\n\r\n" + body;
+                    asks.write(raw.data(), (qint64)raw.size());
+                    for (int waited = 0; waited < 8000 && silent.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    let_run(500);
+                    gate(
+                        slow.waits && asks.state() == QAbstractSocket::ConnectedState,
+                        "a connection stays while its call takes long"
+                    );
+                    gate(silent.state() == QAbstractSocket::UnconnectedState, "a connection that asks nothing is closed");
+                    if (slow.waits){
+                        Assistant::PlayResult walked;
+                        walked.text = "Walked all the way.";
+                        slow.waits(std::move(walked));
+                    }
+                    QByteArray answer;
+                    for (int waited = 0; waited < 3000 && !answer.contains("Walked all the way."); waited += 10){
+                        let_run(10);
+                        answer += asks.readAll();
+                    }
+                    gate(
+                        answer.startsWith("HTTP/1.1 200 ") && answer.contains("Walked all the way."),
+                        "and gets its answer: " + answer.left(60).toStdString()
+                    );
+                    for (int waited = 0; waited < 8000 && asks.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    gate(asks.state() == QAbstractSocket::UnconnectedState, "after its answer it is closed when it stays silent");
+                }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
                     gate_ending.summary.rfind("Claude says the goal is reached. Played through the server.", 0) == 0,

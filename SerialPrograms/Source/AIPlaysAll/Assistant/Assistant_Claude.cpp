@@ -11,6 +11,7 @@
 #include <utility>
 #include <QByteArrayList>
 #include <QCryptographicHash>
+#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonValue>
 #include <QObject>
@@ -99,32 +100,68 @@ bool estimate_cost(
     double& usd
 ){
     //  The prices are in Assistant_Models.h.
+    //  ("claude-haiku-4-5-20251001": without its date.)
+    static const QRegularExpression DATE("-\\d{8}$");
+    const QString version = QString(model).remove(DATE);
+    for (const Models::OlderPrice& older : Models::OLDER){
+        if (version == QLatin1String(older.id)){
+            usd = (
+                (double)input * older.input +
+                (double)cache_write * older.input * 1.25 +
+                (double)cache_read * older.input * older.cache_read_factor +
+                (double)output * older.output
+            ) / 1000000.0;
+            return true;
+        }
+    }
     QString priced = model;
     for (const Models::Earlier& earlier : Models::EARLIER){
         if (model.startsWith(QLatin1String(earlier.id))){
             priced = QLatin1String(earlier.now);
         }
     }
-    for (const Models::Spec& price : Models::ALL){
-        if (!priced.startsWith(QLatin1String(price.id))){
-            continue;
+    const Models::Spec* price = nullptr;
+    for (const Models::Spec& spec : Models::ALL){
+        if (priced.startsWith(QLatin1String(spec.id))){
+            price = &spec;
+            break;
         }
-        double factor = 1.0;
-        //  (Haiku 5.5 costs five times as much for a request that sends more
-        //  than 100,000 tokens.)
-        if (price.long_tokens > 0 && input + cache_write + cache_read > price.long_tokens){
-            factor = price.long_factor;
-        }
-        usd = factor * (
-            (double)input * price.input +
-            (double)cache_write * price.input * 1.25 +
-            (double)cache_read * price.input * price.cache_read_factor +
-            (double)output * price.output
-        ) / 1000000.0;
-        return true;
     }
-    usd = 0;
-    return false;
+    if (price == nullptr && priced.startsWith("claude-")){
+        //  Another version than the ones known here: its line, or else the most
+        //  expensive one.
+        for (const Models::Spec& spec : Models::ALL){
+            if (priced.startsWith(QString("claude-") + spec.line) ||
+                (spec.also_line != nullptr && priced.startsWith(QString("claude-") + spec.also_line))
+            ){
+                price = &spec;
+                break;
+            }
+        }
+        if (price == nullptr){
+            price = std::max_element(
+                std::begin(Models::ALL), std::end(Models::ALL),
+                [](const Models::Spec& a, const Models::Spec& b){ return a.output < b.output; }
+            );
+        }
+    }
+    if (price == nullptr){
+        usd = 0;
+        return false;
+    }
+    double factor = 1.0;
+    //  (Haiku 5.5 costs five times as much for a request that sends more
+    //  than 100,000 tokens.)
+    if (price->long_tokens > 0 && input + cache_write + cache_read > price->long_tokens){
+        factor = price->long_factor;
+    }
+    usd = factor * (
+        (double)input * price->input +
+        (double)cache_write * price->input * 1.25 +
+        (double)cache_read * price->input * price->cache_read_factor +
+        (double)output * price->output
+    ) / 1000000.0;
+    return true;
 }
 
 QString usage_text(const Usage& usage){
@@ -502,13 +539,56 @@ QString api_error_text(
 
 }
 
+bool on_own_network(const QString& base_url){
+    QString host = QUrl(base_url).host().toLower();
+    while (host.endsWith('.')){
+        host.chop(1);
+    }
+    if (host.isEmpty()){
+        return false;
+    }
+    //  (An IPv6 address can have the name of a network card after it: "%eth0".)
+    const QHostAddress address(host.section('%', 0, 0));
+    if (!address.isNull()){
+        //  100.64.0.0/10: how a VPN such as Tailscale numbers the user's own
+        //  computers.
+        //  0.0.0.0 and ::: how Ollama and llama.cpp write "every address of
+        //  this computer".
+        return
+            address == QHostAddress(QHostAddress::AnyIPv4) || address == QHostAddress(QHostAddress::AnyIPv6) ||
+            address.isLoopback() || address.isPrivateUse() || address.isLinkLocal() ||
+            address.isUniqueLocalUnicast() ||
+            address.isInSubnet(QHostAddress("100.64.0.0"), 10);
+    }
+    if (!host.contains('.')){
+        //  "localhost", or a computer's name.
+        return true;
+    }
+    for (const char* tail : {".localhost", ".local", ".lan", ".home", ".internal", ".home.arpa", ".fritz.box", ".ts.net"}){
+        if (host.endsWith(QLatin1String(tail))){
+            return true;
+        }
+    }
+    return false;
+}
+
+LocalModel::Price LocalModel::price() const{
+    if (input_usd > 0 || output_usd > 0){
+        return input_usd >= 0 && output_usd >= 0 ? Price::KNOWN : Price::UNKNOWN;
+    }
+    if (input_usd == 0 && output_usd == 0){
+        return Price::FREE;
+    }
+    return on_own_network(base_url) ? Price::FREE : Price::UNKNOWN;
+}
+
 QString normalize_local_url(const QString& entered){
     QString text = entered.trimmed();
     if (text.isEmpty()){
         return QString();
     }
     if (!text.contains("://")){
-        text = "http://" + text;
+        text = (on_own_network("http://" + text) ? "http://" : "https://") + text;
     }
     QUrl url(text, QUrl::StrictMode);
     if (!url.isValid() || url.host().isEmpty() || (url.scheme() != "http" && url.scheme() != "https")){
@@ -651,6 +731,7 @@ public:
         , m_request(request)
         , m_events(std::move(events))
         , m_done(std::move(done))
+        , m_local_now(client.local_model())
     {}
 
     void start(){
@@ -717,7 +798,6 @@ private:
         if (m_finished || !*m_alive){
             return;
         }
-        m_local_now = m_client.local_model();
         const bool local = m_local_now.active();
         const QString key = local ? m_local_now.key : m_client.current_key();
         if (key.isEmpty() && !local){
@@ -727,8 +807,7 @@ private:
             finish(std::move(reply));
             return;
         }
-        //  (A local model costs nothing.)
-        if (m_client.m_spend_check && !local){
+        if (m_client.m_spend_check && !free_of_charge()){
             const QString refusal = m_client.m_spend_check();
             if (!refusal.isEmpty()){
                 ClaudeReply reply;
@@ -808,9 +887,10 @@ private:
         if (m_stream->started()){
             used.requests = 1;
             if (m_local_now.active()){
-                //  On the user's own computer: free.
-                used.cost_usd = 0;
-                used.cost_known = true;
+                used.cost_known = m_local_now.price() != LocalModel::Price::UNKNOWN;
+                used.cost_usd = m_local_now.price() != LocalModel::Price::KNOWN ? 0 : (
+                    (double)used.prompt() * m_local_now.input_usd + (double)used.output * m_local_now.output_usd
+                ) / 1000000.0;
             }else{
                 const QString model = m_stream->model().isEmpty() ? m_request.model : m_stream->model();
                 used.cost_known = estimate_cost(
@@ -818,7 +898,7 @@ private:
                 );
             }
             m_usage.add(used);
-            if (m_client.m_spend_record && !m_local_now.active()){
+            if (m_client.m_spend_record && !free_of_charge()){
                 m_client.m_spend_record(used);
             }
         }
@@ -865,8 +945,9 @@ private:
 
         //  Something this API does not take: once more without it, and
         //  without it from now on. (Not counted as a try. Not for what it
-        //  says about the workspace: that is for the user to set right.)
-        if (status == 400 && !message.contains("anthropic-workspace-id")){
+        //  says about the workspace: that is for the user to set right. Not for
+        //  a local model: none of it is sent there.)
+        if (status == 400 && !m_local_now.active() && !message.contains("anthropic-workspace-id")){
             bool again = false;
             if (!m_client.m_no_auto_cache && message.contains("cache_control")){
                 m_client.m_no_auto_cache = true;
@@ -945,6 +1026,11 @@ private:
         });
     }
 
+    //  A model on the user's own network, or one that is filled in as free.
+    bool free_of_charge() const{
+        return m_local_now.active() && m_local_now.price() == LocalModel::Price::FREE;
+    }
+
     //  The API has the conversation now, up to the answer that just came.
     void keep_thread(){
         if (m_thread_use == ThreadUse::NONE){
@@ -1008,8 +1094,9 @@ private:
     bool m_finished = false;
     //  The last try named a workspace.
     bool m_workspace_named = false;
-    //  The local model of the last try (not active: Claude).
-    LocalModel m_local_now;
+    //  The local model that answers (not active: Claude). The same for all
+    //  tries: the conversation was made ready for it.
+    const LocalModel m_local_now;
     //  What the last try did with the conversation's thread.
     ThreadUse m_thread_use = ThreadUse::NONE;
     //  The API had lost the conversation: this request sends all of it again.
@@ -1048,6 +1135,11 @@ LocalModel ClaudeClient::local_model() const{
         return LocalModel();
     }
     return local;
+}
+
+QString ClaudeClient::answers(const QString& model) const{
+    const LocalModel local = local_model();
+    return local.active() ? local.base_url + " " + local.model : model;
 }
 
 std::vector<HttpHeader> ClaudeClient::request_headers() const{
