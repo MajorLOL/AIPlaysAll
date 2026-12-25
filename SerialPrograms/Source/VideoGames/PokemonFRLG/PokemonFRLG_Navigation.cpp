@@ -609,15 +609,17 @@ bool our_pokemon_is_gone(ConsoleHandle& console){
 //  through what comes before it.
 //  Our Pokemon fainted: B at "Use next POKeMON?" is NO, which is one more try
 //  to run (also from Arena Trap and Shadow Tag). If it fails, the party menu
-//  opens and cannot be closed.
+//  opens and cannot be closed. The game only asks it when someone is left.
 BattleWait wait_for_battle_menu(ConsoleHandle& console, ProControllerContext& context){
     bool fainted = false;
+    bool someone_left = false;
     BlackScreenOverWatcher battle_over(COLOR_RED);
     const WallClock deadline = current_time() + 60s;
     while (current_time() < deadline){
         BattleMenuWatcher battle_menu(COLOR_RED);
         PartyMenuWatcher party_menu(COLOR_RED);
         AdvanceBattleDialogWatcher battle_text(COLOR_YELLOW);
+        StoryQuestionWatcher use_next(COLOR_YELLOW);
         context.wait_for_all_requests();
         int ret = run_until<ProControllerContext>(
             console, context,
@@ -627,7 +629,7 @@ BattleWait wait_for_battle_menu(ConsoleHandle& console, ProControllerContext& co
                     pbf_press_button(context, BUTTON_B, 160ms, 340ms);
                 }
             },
-            { battle_menu, party_menu, battle_text, battle_over }
+            { battle_menu, party_menu, battle_text, battle_over, use_next }
         );
         if (ret == 3){
             //  The bag and the party menu come and go in black as well.
@@ -636,12 +638,13 @@ BattleWait wait_for_battle_menu(ConsoleHandle& console, ProControllerContext& co
             PartyMenuWatcher party_after_black(COLOR_RED);
             ret = wait_until(console, context, 3000ms, { menu_after_black, party_after_black });
             if (ret < 0){
-                if (!fainted){
+                if (!fainted || someone_left){
                     return BattleWait::OVER;
                 }
                 //  Nobody left: the nurse (or MOM) speaks by herself. A
                 //  program that goes on from there would walk around
-                //  indoors all night.
+                //  indoors all night. (Not looked for after the question:
+                //  "The HO-OH flew away!" is a white box as well.)
                 WhiteDialogWatcher nurse(COLOR_RED);
                 ret = run_until<ProControllerContext>(
                     console, context,
@@ -665,6 +668,11 @@ BattleWait wait_for_battle_menu(ConsoleHandle& console, ProControllerContext& co
             fainted = our_pokemon_is_gone(console) || fainted;
             pbf_press_button(context, BUTTON_B, 160ms, 340ms);
             continue;
+        case 4:
+            console.log("Our Pokemon fainted. NO to the next one: running.");
+            someone_left = true;
+            pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+            continue;
         default:
             return BattleWait::NOTHING;
         }
@@ -679,8 +687,9 @@ void flee_battle(ConsoleHandle& console, ProControllerContext& context){
     //  AIPlaysAll: running fails in three ways.
     //  - A press got lost, and another menu opened.
     //  - "Can't escape!", and the opponent has its turn: only for a Pokemon
-    //    that is slower. Every try makes the next one easier: the tenth
-    //    always works.
+    //    that is slower. Every try makes the next one easier, up to about
+    //    the ninth: the game keeps the sum in one byte, and it starts over.
+    //    13 tries in a row fail once in some 3000 battles at the worst.
     //  - The game refuses: "X prevents escape with ARENA TRAP!" (or SHADOW
     //    TAG, or while wrapped). That takes no turn and trying again never
     //    helps: the battle has to be fought.
@@ -726,6 +735,16 @@ void flee_battle(ConsoleHandle& console, ProControllerContext& context){
             refused = 0;
             fights++;
             console.log("The game does not let us run: fighting with the first move.", COLOR_ORANGE);
+            //  A refusal leaves the cursor on RUN, and fight_with_first_move()
+            //  presses A where it is. The second look puts right what a lost
+            //  press left: from BAG those presses would use an item.
+            for (int i = 0; i < 2; i++){
+                if (!move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
+                    pbf_press_dpad(context, DPAD_LEFT, 160ms, 160ms);
+                    pbf_press_dpad(context, DPAD_UP, 160ms, 160ms);
+                    context.wait_for_all_requests();
+                }
+            }
             switch (fight_with_first_move(console, context)){
             case BattleResult::opponentfainted:
                 //  The user did not ask for a battle: no new move, no evolution.
