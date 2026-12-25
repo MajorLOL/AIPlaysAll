@@ -864,6 +864,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`
 
+## Keeping the computer awake on a Mac and on Linux (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Environment/SystemSleep.h`, `SystemSleep_Apple.tpp`, `SystemSleep_Linux.tpp`
+- A `SerialPrograms/Source/CommonFramework/Environment/SystemSleep_Tests.cpp`, `SystemSleep_Tests.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Waiting for a listener without using the processor (23 December 2026)
 
 - M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
@@ -899,7 +905,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## No graphics device for a window that does not need one (23 December 2026)
 
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown; the mouse is measured on the video, 24 December 2026)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (no hidden `QQuickWidget` in the main window any more)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`, `VideoFrameConversion.cpp` (the colors that matched are kept for the next start)
 

@@ -26,7 +26,11 @@
  *      soon as the screen looks like it, in the middle of a round too: the
  *      video is looked at every 50 ms while the steps play, and what is
  *      still to come is cancelled (the small picture of AI Plays,
- *      ClaudePlays_AnyGame.h, screen_thumb()).
+ *      ClaudePlays_AnyGame.h, screen_thumb()). It compares the whole screen,
+ *      or only the box drawn on the video (GoalPartOption). That box belongs
+ *      to the goal picture and is saved next to it (<name>.goal.json), for
+ *      each goal its own; the picture itself is always of the whole screen,
+ *      and is cut when it is compared.
  *
  *  For the reaction time: the steps go to the board ahead of time, and the
  *  board holds each for its time itself, so there is no wait for the
@@ -42,10 +46,13 @@
 #ifndef PokemonAutomation_AIPlaysAll_Macro_H
 #define PokemonAutomation_AIPlaysAll_Macro_H
 
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
@@ -55,9 +62,15 @@
 #include "Common/Cpp/Options/StringOption.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "ControllerInput/Keyboard/KeyboardHidButtons.h"
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/Options/BoxOption.h"
 #include "CommonFramework/Panels/PanelTools.h"
+#include "CommonFramework/VideoPipeline/VideoOverlay.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "Controllers/ControllerStateTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
 
 namespace PokemonAutomation{
@@ -80,8 +93,6 @@ std::string macro_path(const std::string& name);
 //  A step of a macro by the names of the pad: "CROSS + UP, 120 ms",
 //  "left stick up-right, 300 ms", "nothing, 50 ms".
 std::string describe_step(ClaudePlays::PadKind pad, const JsonObject& step);
-//  The goal picture of a macro: "<settings>/Macros/<name>.png".
-std::string macro_goal_path(const std::string& name);
 
 //  The name of a key of a keyboard: "A", "ENTER", "LEFT_SHIFT". A code
 //  without a name: "0x87".
@@ -117,6 +128,91 @@ void add_tests_Macro(UnitTestDatabase& database);
 
 
 
+//  The goal picture of a macro: "<settings>/Macros/<name>.png".
+std::string macro_goal_path(const std::string& name);
+//  The part of the screen that counts for that picture:
+//  "<settings>/Macros/<name>.goal.json", with "x", "y", "width" and "height"
+//  as parts of the screen (0 to 1). No file: the whole screen. It is never
+//  the file of a macro: macro_file_name() leaves no "." in a name.
+std::string macro_goal_box_path(const std::string& name);
+
+//  A goal: a picture of the whole screen, and the part of it that counts.
+struct MacroGoal{
+    ImageRGB32 picture;
+    ImageFloatBox part{0, 0, 1, 1};
+
+    //  That part of the picture in small, for the cells of the last frame:
+    //  macro_goal_difference() keeps it here, so the two above stay as they
+    //  are once it was called.
+    ClaudePlays::ScreenThumb thumb;
+    size_t columns = 0;
+    size_t rows = 0;
+};
+
+//  Loads the goal of a macro. The log gets the part that counts, when it is
+//  not the whole screen: load a goal once, before the steps start.
+//  UserSetupError when there is no name or no picture, when one of
+//  the two files is no good, or when the part is too small to compare: in the
+//  picture, or in "screen", the video as it is now (no picture: not checked).
+MacroGoal load_macro_goal(
+    Logger& logger, const std::string& name, const ImageViewRGB32& screen = ImageViewRGB32()
+);
+
+//  Saves a picture of the screen as the goal of a macro, with the part of it
+//  that counts (0, 0, 1, 1: the whole screen, without a box file), in place
+//  of the picture and the box that were there. UserSetupError when the part
+//  is too small, or a file cannot be written: then the old goal is still
+//  there (or none, which the message says), and never a picture with the box
+//  of another.
+void save_macro_goal(
+    Logger& logger, const std::string& name, const ImageViewRGB32& screen, const ImageFloatBox& part
+);
+
+//  How much of the part that counts differs from the goal, 0 to 1. Without a
+//  picture of the screen, or with one that is too small for that part:
+//  MACRO_GOAL_NO_PICTURE, more than any difference that can be allowed.
+//  It keeps the small picture in the goal, so each thread (and each inference
+//  callback) needs a goal of its own, loaded for it.
+constexpr double MACRO_GOAL_NO_PICTURE = 2;
+double macro_goal_difference(MacroGoal& goal, const ImageViewRGB32& frame);
+
+
+
+//  The part of the screen that is saved with the next goal picture. Off: the
+//  whole screen. On: the box is shown on the video until the program runs,
+//  and dragging the mouse across the video sets it (as the developers' Box
+//  Draw does). Playing does not use it, but the part saved with the goal.
+class GoalPartOption : public BoxOption, public VideoDisplayHidListener{
+public:
+    ~GoalPartOption();
+    GoalPartOption(std::string label, VideoOverlay& overlay);
+
+    //  The part to save, cut off at the edges of the screen.
+    ImageFloatBox part() const;
+
+    virtual void on_config_value_changed(void* object) override;
+    virtual void on_set_enabled(bool enabled) override;
+    virtual void report_program_state(bool program_is_running) override;
+
+    virtual void on_mouse_press(double x, double y) override;
+    virtual void on_mouse_release(double x, double y) override;
+    virtual void on_mouse_move(double x, double y) override;
+
+private:
+    void show_box();
+
+private:
+    StaticTextOption HINT;
+
+    VideoOverlay& m_overlay;
+    std::atomic<bool> m_running;
+    std::optional<std::pair<double, double>> m_drag_start;
+    std::mutex m_shown_lock;
+    VideoOverlaySet m_shown;
+};
+
+
+
 class Macro_Descriptor : public NintendoSwitch::SingleSwitchProgramDescriptor{
 public:
     explicit Macro_Descriptor(ClaudePlays::GameId game);
@@ -137,7 +233,7 @@ class Macro
     , public AbstractController::InputSniffer
 {
 public:
-    explicit Macro(ClaudePlays::GameId game);
+    Macro(ClaudePlays::GameId game, VideoOverlay& overlay);
     ~Macro();
 
     virtual void program(
@@ -196,6 +292,7 @@ private:
     SimpleIntegerOption<uint32_t> SPEED;
     EnumDropdownOption<Until> UNTIL;
     SimpleIntegerOption<uint32_t> GOAL_DIFFERENCE;
+    GoalPartOption GOAL_PART;
     ControllerCommandTables LIST;
 
     struct Snapshot{

@@ -19,6 +19,10 @@
 #define PA_ENABLE_SLEEP_SUPPRESS
 #define PA_ENABLE_SLEEP_SUPPRESS_NO_SLEEP
 #endif
+#if __linux__
+#define PA_ENABLE_SLEEP_SUPPRESS
+#define PA_ENABLE_SLEEP_SUPPRESS_NO_SLEEP
+#endif
 
 
 namespace PokemonAutomation{
