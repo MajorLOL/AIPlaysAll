@@ -1646,6 +1646,18 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Bot.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Bot.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Command.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Command.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_PictureList.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Places.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.cpp
+    Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Vision.h
     Source/AIPlaysAll/AIPlaysAll_About.cpp
     Source/AIPlaysAll/AIPlaysAll_About.h
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.cpp

@@ -58,6 +58,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [ninthDevilHAUNSTER/ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), MIT, Copyright (c) 2019 ShaoBaoBaoEr (`ArknightsAutoHelper-MIT.txt`), and [aynh/arknights-macro](https://github.com/aynh/arknights-macro), MIT, Copyright (c) 2024 Ahmad Yasser (`arknights-macro-MIT.txt`). A few places on the screen in `AIPlaysAll_ArknightsPlay.cpp` follow theirs (the tick of a recruitment, the arrows of its hours, the first friend's base); the program itself is AIPlaysAll's own. Their pictures are not here.
 
+- **Fate/Grand Automata (FGA)**: how the programs for Fate/Grand Order find their way through the game, and the small pictures of its buttons
+
+  From [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA), commit `dab8df3b`, MIT, Copyright (c) 2017 Jerry Ho 何建霖 (`FGA-MIT.txt`). Written anew in C++ from its Kotlin (the module `scripts`: the places on the screen, the order of the steps, the skill command and the card priority) in `AIPlaysAll/FateGrandOrder`. The pictures of the buttons and of the supports are not here: a program downloads them from that commit the first time, each with a check that it is the right file. They show parts of the game and belong to its owners; FGA's license is for FGA's own work. The list of their names and SHA-256, which also gives the names of the Servants and Craft Essences to choose from, is in `FateGrandOrder_PictureList.cpp`.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
