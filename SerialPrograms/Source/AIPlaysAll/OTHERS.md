@@ -54,7 +54,7 @@ A Qt program like this one, for an Arduino or Teensy on a serial converter; Wind
 | Camera Checker | The check of the TV size at a program's start, and the Input Timing Test (experimental, FRLG only) |
 | Command Recorder, Custom Command | Record Keyboard Controller, Turbo Macro |
 | Donut Maker, Respawn Reset (Legends: Z-A) | Pokémon Automation's Z-A programs |
-| Mega Man Star Force and Splatoon programs | Nothing |
+| Mega Man Star Force and Splatoon programs | Splatoon Raiders: Den farmer (its own; see below). Mega Man Star Force: nothing |
 
 What it does that is worth knowing:
 
@@ -73,6 +73,16 @@ What it does that is worth knowing:
 | Poke-Controller, Poke-Controller-Modified (MIT, Python) | Template matching in grey, on the whole picture or a region, with a score of 0.7 to pass | Its camera fix of March 2025: reading the camera now always gives the newest frame (a short line of frames could hand out older ones). In 2020: with two direction keys at once, the order in which they were sent could make the character stop. | The video pipeline hands out the newest frame only. |
 | bdsp-automation (MIT, Python) | One script: a starter reset for Brilliant Diamond | Every stage has a time limit, and past it the game is closed and started again; a crash of the game is noticed by the HOME menu showing. Advice: take the console offline for long runs, an update prompt derails them. | During a run the AutoStory resets inside the game and does not pass the HOME menu, where such prompts come. Its waits have limits and its failed steps start over from the last save. |
 | AutoTableTurf (GPL, Python) | Splatoon 3's card game: recognises the board, picks the move | Recognition and game flow are tested apart, on stored pictures. Its boxes are in pixels of one resolution and it was tested on one capture card; after a change of the game's screens "all detection box positions must be updated". One of its fixes: a loop without an end got 20 tries. | Boxes here are fractions of the picture. Stored pictures for the AutoStory's own readers: done for the ball mark and the HP bars (`PokemonFRLG_AutoStoryReaders_Tests.cpp`), not yet for the load menu and the naming screen. |
+
+## Farming in Splatoon Raiders
+
+Read for facts and ideas on 25 December 2026; no code was taken. The *Den farmer* (`AIPlaysAll_SplatoonRaiders.*`, `AIPlaysAll_SplatoonRaidersScreen.*`) is AIPlaysAll's own.
+
+| Project | What it is | What it shows | Here |
+|---|---|---|---|
+| [splatoon-raiders-farming-marco](https://github.com/lin010151/splatoon-raiders-farming-marco) (no license) | Fixed presses for a board, for Awlmun Den, Pleyn Den and Temprah Den on Super Spicy, each with its gear and a recording of whole rounds, one of them with a missed chest | Which way to walk and shoot, for how long, and what the gear must be. A round takes fixed waits for the longest case, and after a missed chest the presses are out of step with the screens. | The routes walk the same ways for about as long. The rest goes by the picture: when the Power Eggs are full, where the light of the chest is, and which screen shows. The recordings were used to measure the colours of the screens; they are not in the repository. |
+| [Splatoon-Farmers](https://github.com/ShikyC/Splatoon-Farmers) (GPL-3.0) | An ESP32-S3 that plays one round of 63.6 seconds again and again, with a page in the browser to start and stop it | A round of about a minute is possible with the right gear | Read only for how long a round takes. |
+| [Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only](https://github.com/WenznyYoung/Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only) (no license), based on [splatoon-raiders-macro](https://github.com/Deathm0b/splatoon-raiders-macro) | Fixed presses that only break the crates with weapons and leave the raid, and a second script that scraps the weapons | How to leave a raid from its pause menu, and that farmed weapons fill the Weapon Stash | *Awlmun Den, only the crates*. Scrapping weapons cannot be undone, so the program does not do it. |
 
 ## Waking a sleeping Switch 2
 

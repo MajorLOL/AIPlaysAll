@@ -920,6 +920,10 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## The stream's picture made with own code (23 December 2026)
 
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp`, `AIPlaysAll_StreamPixels.h`, `AIPlaysAll_StreamPixels_x64_AVX2.cpp`, `AIPlaysAll_StreamPixels_x64_AVX2.h`
 - M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
 

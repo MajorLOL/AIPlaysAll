@@ -13,6 +13,7 @@
 #include <string>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -1035,6 +1036,10 @@ void RaidersDenFarmer::program(SingleSwitchProgramEnvironment& env, CancellableS
         own_macro = OWN_MACRO;
         if (own_macro.empty()){
             throw UserSetupError(env.logger(), "Record your route with Macro first, and fill in its name.");
+        }
+        //  Before the first raid, not in the middle of it.
+        if (!Filesystem::exists(Filesystem::Path(macro_path(own_macro)))){
+            throw UserSetupError(env.logger(), "There is no macro with this name: " + macro_path(own_macro));
         }
     }
     if (env.console.controller().controller_class() != ControllerClass::NintendoSwitch_ProController){
