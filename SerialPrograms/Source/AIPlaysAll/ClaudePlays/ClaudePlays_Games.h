@@ -92,6 +92,10 @@ enum class GameId{
     //  The Legend of Zelda: Breath of the Wild, a tile of its own on the
     //  Switch (Snowball bowling, AIPlaysAll_ZeldaBotW.h).
     ZELDA_BOTW,
+    //  Dragon Quest Monsters: The Withered World (Dragon Quest Monsters 4), a
+    //  tile of its own on the Switch (Reload Until Found, Monster Marathons
+    //  and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
+    DRAGON_QUEST_MONSTERS_4,
     //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
     //  and PC"), with Drive on its own (AIPlaysAll_Forza.h).
     FORZA_HORIZON,
