@@ -12,8 +12,9 @@
  *
  *    1. Install: puts that firmware on the board.
  *    2. Learn: the board listens while HOME is pressed on a controller that
- *       belongs to the console, and keeps what it hears.
- *    3. Wake: the board sends the same.
+ *       belongs to the console, and keeps what it hears. Since the second
+ *       firmware (24 December 2026) every button will do.
+ *    3. Wake: the board sends what HOME sends, for 2 seconds, three times.
  *
  *  The program is in the list "Nintendo Switch". It needs no controller and
  *  no picture: a sleeping console has neither.

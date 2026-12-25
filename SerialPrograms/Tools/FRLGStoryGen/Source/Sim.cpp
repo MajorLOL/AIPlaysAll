@@ -372,6 +372,12 @@ Data::Data(const std::string& root)
             size_t ds = 0;
             while (ds < d.size() && space(d[ds])) ds++;
             s.types = {a.substr(5), d.substr(ds + 5)};
+            //  .abilities = {ABILITY_X, ABILITY_NONE}
+            if (brace_field(body, "abilities", inner)){
+                std::vector<std::string> list = split_list(inner, "ABILITY_NONE");
+                if (list.size() > 0) s.abilities.first = list[0].substr(8);
+                if (list.size() > 1) s.abilities.second = list[1].substr(8);
+            }
             m_species[key] = s;
         }
     }
@@ -399,6 +405,7 @@ Data::Data(const std::string& root)
             m.pp = std::atoi(f("pp", "0").c_str());
             m.chance = std::atoi(f("secondaryEffectChance", "0").c_str());
             m.priority = std::atoi(f("priority", "0").c_str());
+            m.contact = f("flags", "").find("FLAG_MAKES_CONTACT") != std::string::npos;
             m_moves[key] = m;
         }
     }
@@ -834,11 +841,11 @@ void Mon::reset_pp(){
         if (!found) pp.emplace_back(m, v);
     }
 }
+//  The next foe, and this Pokemon stays in: its stages, confusion, LEECH SEED
+//  and a turn it still owes (HYPER BEAM, FLY) stay with it. Only what the
+//  foe before did for as long as it was there ends (FaintClearSetData()).
 void Mon::new_foe(){
     flinch = false;
-    recharge = false;
-    charging.clear();
-    invulnerable = false;
     trapped = 0;
     protect = false;
 }
@@ -855,10 +862,28 @@ void Mon::reset_volatile(){
     protect = false;
     reflect = 0;
     light_screen = 0;
+    flash_fire = false;
+    blocked = 0;
+    blocked_last = false;
+    //  TOXIC starts over: the count is not in the party's data.
+    if (status == "tox") toxic = 1;
+}
+void Mon::clear_status(){
+    status.clear();
+    sleep = 0;
+    toxic = 0;
+}
+//  CalculateBaseDamage() (ShouldGetStatBadgeBoost) and GetWhoStrikesFirst():
+//  the BOULDER BADGE (the 1st) raises ATTACK by 10%, the THUNDER BADGE (3rd)
+//  SPEED, the SOUL BADGE (5th) DEFENSE, the VOLCANO BADGE (7th) both SPECIALs.
+int Mon::badge_stat(int s) const{
+    static const int BADGE[6] = {0, 1, 5, 3, 7, 7};     //  hp atk df spe spa spd
+    if (s == HP || badges < BADGE[s]) return stats[(size_t)s];
+    return floordiv((long long)stats[(size_t)s] * 110, 100);
 }
 int Mon::stat(int s) const{
     const int* r = STAGE_RATIO[stage[(size_t)stage_of(s)] + 6];
-    int v = floordiv((long long)stats[s] * r[0], r[1]);
+    int v = floordiv((long long)badge_stat(s) * r[0], r[1]);
     if (s == SPE && status == "par"){
         v = floordiv(v, 4);
     }
@@ -879,7 +904,7 @@ bool Mon::has_pp(const std::string& m) const{
 void Mon::use_pp(const std::string& m){
     for (auto& x : pp){
         if (x.first == m){
-            x.second--;
+            x.second = std::max(0, x.second - 1);
             return;
         }
     }
@@ -928,9 +953,7 @@ void use_player_item(Mon& mon, const std::string& item, std::vector<std::string>
     int amount = ITEM_HEAL.at(item);
     mon.hp = amount > 1000 ? mon.max_hp : std::min(mon.max_hp, mon.hp + amount);
     if (item == "ITEM_FULL_RESTORE"){
-        mon.status.clear();
-        mon.sleep = 0;
-        mon.toxic = 0;
+        mon.clear_status();
         mon.confused = 0;
     }
 }
@@ -943,7 +966,24 @@ namespace{
 bool physical(const std::string& type){
     return in(type, {"NORMAL", "FIGHTING", "FLYING", "POISON", "GROUND", "ROCK", "BUG", "GHOST", "STEEL"});
 }
+bool struggle(const Move& move){
+    return move.name == "MOVE_STRUGGLE";
+}
+//  The ability of "dfn" makes the move do nothing (ABILITYEFFECT_ABSORBING,
+//  Cmd_typecalc()).
+bool ability_blocks(const Mon& dfn, const Move& move){
+    if (struggle(move)) return false;
+    if (dfn.ability == "FLASH_FIRE"){
+        //  Also WILL-O-WISP; SUNNY DAY is not aimed at it.
+        return move.type == "FIRE" && move.effect != "EFFECT_SUNNY_DAY" && dfn.status != "frz";
+    }
+    if (move.power == 0) return false;
+    return (dfn.ability == "LEVITATE" && move.type == "GROUND")
+        || (dfn.ability == "WATER_ABSORB" && move.type == "WATER")
+        || (dfn.ability == "VOLT_ABSORB" && move.type == "ELECTRIC");
+}
 
+//  CalculateBaseDamage() and the scripts after it.
 //  rng == nullptr: the roll of random.Random(0) (est_damage).
 int damage(const Data& data, const Mon& att, const Mon& dfn, const Move& move, PyRandom* rng, bool crit, int power){
     bool phys = physical(move.type);
@@ -955,25 +995,41 @@ int damage(const Data& data, const Mon& att, const Mon& dfn, const Move& move, P
         a_stage = std::max(a_stage, 0);
         d_stage = std::min(d_stage, 0);
     }
+    long long attack = att.badge_stat(a_s);
+    if (dfn.ability == "THICK_FAT" && (move.type == "FIRE" || move.type == "ICE")) attack /= 2;
+    const bool guts = att.ability == "GUTS" && !att.status.empty();
+    if (guts && phys) attack = attack * 150 / 100;
+    //  At a third of its HP or less, the starters' abilities.
+    if (att.hp <= att.max_hp / 3){
+        if ((att.ability == "OVERGROW" && move.type == "GRASS") || (att.ability == "BLAZE" && move.type == "FIRE")
+            || (att.ability == "TORRENT" && move.type == "WATER") || (att.ability == "SWARM" && move.type == "BUG")){
+            power = power * 150 / 100;
+        }
+    }
     const int* an = STAGE_RATIO[a_stage + 6];
     const int* dn = STAGE_RATIO[d_stage + 6];
-    long long attack = floordiv((long long)att.stats[a_s] * an[0], an[1]);
-    long long defense = std::max(1, floordiv((long long)dfn.stats[d_s] * dn[0], dn[1]));
+    attack = floordiv(attack * an[0], an[1]);
+    long long defense = std::max(1, floordiv((long long)dfn.badge_stat(d_s) * dn[0], dn[1]));
     if (move.effect == "EFFECT_EXPLOSION"){
         defense = std::max(1, floordiv(defense, 2));
     }
     long long dmg = floordiv(floordiv(attack * power * (floordiv(2 * att.level, 5) + 2), defense), 50);
-    if (phys && att.status == "brn") dmg = floordiv(dmg, 2);
+    if (phys && att.status == "brn" && !guts) dmg = floordiv(dmg, 2);
     if (!crit && ((phys && dfn.reflect) || (!phys && dfn.light_screen))) dmg = floordiv(dmg, 2);
     if (phys && dmg == 0) dmg = 1;
+    if (att.flash_fire && move.type == "FIRE") dmg = floordiv(dmg * 15, 10);
     dmg += 2;
     if (crit) dmg *= 2;
-    if (move.type == att.types.first || move.type == att.types.second){
-        dmg = floordiv(dmg * 15, 10);
-    }
-    for (const auto& x : data.chart_of(move.type)){
-        if (x.first == dfn.types.first || x.first == dfn.types.second){
-            dmg = (long long)((double)dmg * x.second);
+    //  Cmd_typecalc(): STRUGGLE has no type (no bonus for a NORMAL Pokemon,
+    //  and it hits a GHOST).
+    if (!struggle(move)){
+        if (move.type == att.types.first || move.type == att.types.second){
+            dmg = floordiv(dmg * 15, 10);
+        }
+        for (const auto& x : data.chart_of(move.type)){
+            if (x.first == dfn.types.first || x.first == dfn.types.second){
+                dmg = (long long)((double)dmg * x.second);
+            }
         }
     }
     if (dmg){
@@ -990,15 +1046,21 @@ int damage(const Data& data, const Mon& att, const Mon& dfn, const Move& move, P
     return (int)dmg;
 }
 
-bool apply_status(Mon& dfn, const std::string& status, PyRandom& rng){
+//  by: who did it, for SYNCHRONIZE (it gets the same back, TOXIC as poison).
+bool apply_status(Mon& dfn, const std::string& status, PyRandom& rng, Mon* by = nullptr){
     if (!dfn.status.empty() || dfn.hp <= 0) return false;
-    if (status == "par" && dfn.has_type("ELECTRIC")) return false;
+    if (status == "par" && dfn.ability == "LIMBER") return false;
+    if (status == "slp" && dfn.ability == "VITAL_SPIRIT") return false;
+    //  (An ELECTRIC Pokemon can be paralyzed in these games.)
     if ((status == "psn" || status == "tox") && (dfn.has_type("POISON") || dfn.has_type("STEEL"))) return false;
     if (status == "brn" && dfn.has_type("FIRE")) return false;
     if (status == "frz" && dfn.has_type("ICE")) return false;
     dfn.status = status;
     if (status == "slp") dfn.sleep = rng.randint(2, 5);
     if (status == "tox") dfn.toxic = 1;
+    if (by != nullptr && dfn.ability == "SYNCHRONIZE" && in(status, {"psn", "tox", "brn", "par"})){
+        apply_status(*by, status == "tox" ? "psn" : status, rng);
+    }
     return true;
 }
 
@@ -1059,13 +1121,25 @@ int move_power(const Mon& att, const Move& move, PyRandom& rng){
 }
 
 bool hits(const Mon& att, const Mon& dfn, const Move& move, PyRandom& rng){
+    if (dfn.invulnerable) return false;     //  Also SWIFT and AERIAL ACE (AccuracyCalcHelper()).
     if (move.accuracy == 0) return true;
-    if (dfn.invulnerable) return false;
     int stage = std::max(0, std::min(12, att.stage[S_ACC] + 6 - dfn.stage[S_EVA]));
     int acc = floordiv((long long)move.accuracy * ACC_RATIO[stage][0], ACC_RATIO[stage][1]);
     return rng.randrange(100) + 1 <= acc;
 }
 
+}
+
+std::string random_ability(const Data& data, const std::string& species, PyRandom& rng){
+    const auto& abilities = data.species(species).abilities;
+    if (abilities.second.empty()) return abilities.first;
+    return rng.randrange(2) ? abilities.second : abilities.first;
+}
+void comes_in(Mon& mon, Mon& other){
+    other.trapped = 0;
+    other.blocked = 0;
+    other.blocked_last = false;
+    if (mon.ability == "INTIMIDATE") change_stage(other, S_ATK, -1);
 }
 
 bool change_stage(Mon& mon, int stage, int n){
@@ -1113,7 +1187,8 @@ bool can_move(Mon& mon, PyRandom& rng){
 void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, PyRandom& rng, bool first){
     const Move& move = data.move(move_id);
     const std::string& e = move.effect;
-    if (att.has_pp(move_id)){
+    //  The second turn of FLY or SOLAR BEAM costs no PP.
+    if (att.has_pp(move_id) && att.charging != move_id){
         att.use_pp(move_id);
     }
     if (in(e, {"EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", "EFFECT_SKULL_BASH",
@@ -1127,6 +1202,17 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
         att.invulnerable = false;
     }
     if (dfn.protect && e != "EFFECT_PROTECT") return;
+    //  A miss comes before the ability (JumpIfMoveFailed()).
+    const bool blocks = ability_blocks(dfn, move);
+    dfn.blocked_last = blocks && hits(att, dfn, move, rng);
+    if (dfn.blocked_last){
+        dfn.blocked++;
+        if (dfn.ability == "FLASH_FIRE") dfn.flash_fire = true;
+        if (dfn.ability == "WATER_ABSORB" || dfn.ability == "VOLT_ABSORB"){
+            dfn.hp = std::min(dfn.max_hp, dfn.hp + std::max(1, dfn.max_hp / 4));
+        }
+    }
+    if (blocks) return;
     int power = move.power;
     bool is_damaging = power > 1 || fixed(e) || in(e, VARIABLE);
     if (is_damaging){
@@ -1143,7 +1229,7 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
             if (e == "EFFECT_EXPLOSION") att.hp = 0;
             return;
         }
-        double eff = data.effectiveness(move.type, dfn.types);
+        double eff = struggle(move) ? 1.0 : data.effectiveness(move.type, dfn.types);
         if (fixed(e)){
             if (eff == 0) return;
             int dmg;
@@ -1166,20 +1252,26 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
             hits_n = 3;
         }
         int total = 0;
+        int landed = 0;
         for (int k = 0; k < hits_n; k++){
             int stage = std::min(4, att.crit_stage + (in(e, {"EFFECT_HIGH_CRITICAL", "EFFECT_BLAZE_KICK", "EFFECT_SKY_ATTACK"}) ? 1 : 0));
-            bool crit = rng.randrange(CRIT_CHANCE[stage]) == 0;
+            bool crit = rng.randrange(CRIT_CHANCE[stage]) == 0
+                && dfn.ability != "SHELL_ARMOR" && dfn.ability != "BATTLE_ARMOR";
             int p = move_power(att, move, rng);
             if (e == "EFFECT_TRIPLE_KICK") p = 10 * (k + 1);
             int dmg = damage(data, att, dfn, move, &rng, crit, p);
             if (e == "EFFECT_FALSE_SWIPE") dmg = std::min(dmg, dfn.hp - 1);
+            //  gHpDealt: no more than the HP that were left.
+            total += std::min(dmg, dfn.hp);
             dfn.hp -= dmg;
-            total += dmg;
+            landed++;
             if (dfn.hp <= 0) break;
         }
         if (e == "EFFECT_ABSORB") att.hp = std::min(att.max_hp, att.hp + std::max(1, floordiv(total, 2)));
-        if (e == "EFFECT_RECOIL") att.hp -= std::max(1, floordiv(total, 4));
-        if (e == "EFFECT_DOUBLE_EDGE") att.hp -= std::max(1, floordiv(total, 3));
+        //  ROCK HEAD does not help against STRUGGLE's own recoil.
+        const bool rock_head = att.ability == "ROCK_HEAD";
+        if (e == "EFFECT_RECOIL" && (struggle(move) || !rock_head)) att.hp -= std::max(1, floordiv(total, 4));
+        if (e == "EFFECT_DOUBLE_EDGE" && !rock_head) att.hp -= std::max(1, floordiv(total, 3));
         if (e == "EFFECT_EXPLOSION") att.hp = 0;
         if (e == "EFFECT_RECHARGE") att.recharge = true;
         if (e == "EFFECT_TRAP") dfn.trapped = rng.randint(2, 5);
@@ -1187,23 +1279,34 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
             att.trapped = 0;
             att.seeded = false;
         }
-        if (e == "EFFECT_TRI_ATTACK" && rng.randrange(100) < 20){
+        const bool shield_dust = dfn.ability == "SHIELD_DUST";
+        if (e == "EFFECT_TRI_ATTACK" && !shield_dust && rng.randrange(100) < 20){
             static const std::vector<std::string> c = {"brn", "par", "frz"};
             std::string s = rng.choice(c);
-            apply_status(dfn, s, rng);
+            apply_status(dfn, s, rng, &att);
         }
         auto sec = HIT_SECONDARY().find(e);
         int chance = move.chance ? move.chance : (e == "EFFECT_SPEED_DOWN_HIT" ? 100 : 0);
         if (sec != HIT_SECONDARY().end() && dfn.hp > 0 && rng.randrange(100) < chance){
             std::string kind = sec->second.kind;
-            if (kind == "status"){
-                apply_status(dfn, sec->second.status, rng);
+            if (kind == "stage"){
+                //  SetMoveEffect(): SHIELD DUST does not stop these.
+                change_stage(dfn, sec->second.stage, sec->second.n);
+            }else if (shield_dust){
+                //  No status, confusion or flinch.
+            }else if (kind == "status"){
+                apply_status(dfn, sec->second.status, rng, &att);
             }else if (kind == "confuse"){
                 if (!dfn.confused) dfn.confused = rng.randint(2, 5);
             }else if (kind == "flinch"){
-                if (first) dfn.flinch = true;
-            }else{
-                change_stage(dfn, sec->second.stage, sec->second.n);
+                if (first && dfn.ability != "INNER_FOCUS") dfn.flinch = true;
+            }
+        }
+        //  Touched (ABILITYEFFECT_ON_DAMAGE): one time in three for each hit,
+        //  also when the move made it faint.
+        if (move.contact && att.hp > 0 && (dfn.ability == "STATIC" || dfn.ability == "POISON_POINT")){
+            for (int k = 0; k < landed && att.status.empty(); k++){
+                if (rng.randrange(3) == 0) apply_status(att, dfn.ability == "STATIC" ? "par" : "psn", rng, &dfn);
             }
         }
         if (e == "EFFECT_SUPERPOWER"){
@@ -1231,7 +1334,7 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
         if (!hits(att, dfn, move, rng)) return;
         std::string s = e == "EFFECT_SLEEP" ? "slp" : e == "EFFECT_POISON" ? "psn" : e == "EFFECT_TOXIC" ? "tox"
                       : e == "EFFECT_PARALYZE" ? "par" : "brn";
-        apply_status(dfn, s, rng);
+        apply_status(dfn, s, rng, &att);
         return;
     }
     if (in(e, {"EFFECT_CONFUSE", "EFFECT_SWAGGER", "EFFECT_FLATTER"})){
@@ -1292,18 +1395,24 @@ void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, 
     //  Anything else: no effect in this simulation.
 }
 
-void end_of_turn(Mon& mon, Mon& foe){
+//  In the order of DoBattlerEndTurnEffects().
+void end_of_turn(Mon& mon, Mon& foe, PyRandom& rng){
     if (mon.hp <= 0) return;
+    if (mon.ability == "SHED_SKIN" && !mon.status.empty() && rng.randrange(3) == 0){
+        mon.clear_status();
+    }
+    if (mon.seeded && foe.hp > 0){
+        int d = std::max(1, floordiv(mon.max_hp, 8));
+        d = std::min(d, mon.hp);
+        mon.hp -= d;
+        foe.hp = std::min(foe.max_hp, foe.hp + d);
+        if (mon.hp <= 0) return;
+    }
     if (mon.status == "psn" || mon.status == "brn"){
         mon.hp -= std::max(1, floordiv(mon.max_hp, 8));
     }else if (mon.status == "tox"){
         mon.hp -= std::max(1, floordiv((long long)mon.max_hp * mon.toxic, 16));
         mon.toxic += 1;
-    }
-    if (mon.seeded && mon.hp > 0){
-        int d = std::max(1, floordiv(mon.max_hp, 8));
-        mon.hp -= d;
-        if (foe.hp > 0) foe.hp = std::min(foe.max_hp, foe.hp + d);
     }
     if (mon.trapped && mon.hp > 0){
         mon.trapped -= 1;
@@ -1317,6 +1426,7 @@ void end_of_turn(Mon& mon, Mon& foe){
 double est_damage(const Data& data, const Mon& att, const Mon& dfn, const std::string& move_id){
     const Move& move = data.move(move_id);
     const std::string& e = move.effect;
+    if (ability_blocks(dfn, move)) return 0;
     if (fixed(e)){
         if (data.effectiveness(move.type, dfn.types) == 0) return 0;
         if (e == "EFFECT_LEVEL_DAMAGE" || e == "EFFECT_PSYWAVE") return att.level;
@@ -1339,6 +1449,7 @@ bool useless(const Data& data, const Mon& att, const Mon& dfn, const std::string
     const Move& move = data.move(move_id);
     const std::string& e = move.effect;
     if (att.pp_get(move_id, 1) <= 0) return true;
+    if (ability_blocks(dfn, move)) return true;     //  AI_CheckBadMove
     std::string name = effect_name(e);
     auto se = STAT_EFFECTS().find(name);
     if (se != STAT_EFFECTS().end()){
@@ -1378,7 +1489,12 @@ std::string trainer_choice(const Data& data, const Mon& me, const Mon& foe, PyRa
     for (const auto& m : me.moves){
         if (!useless(data, me, foe, m)) options.push_back(m);
     }
-    if (options.empty()) return me.moves[0];
+    if (options.empty()){
+        for (const auto& m : me.moves){
+            if (me.pp_get(m, 0) > 0) return m;
+        }
+        return "MOVE_STRUGGLE";
+    }
     if (!smart) return rng.choice(options);
     std::vector<std::string> healing;
     for (const auto& m : options){
@@ -1418,17 +1534,26 @@ std::string trainer_choice(const Data& data, const Mon& me, const Mon& foe, PyRa
     return rng.choice(rest.empty() ? options : rest);
 }
 
+//  The program does not know the foe's ability. It finds a move that does
+//  nothing the way StoryBattleMemory::useless does: after it another one is
+//  tried once, and when the first does nothing again it is left out until
+//  the foe changes (or no other move does damage).
 std::string lead_choice(const Data& data, const Mon& me, const Mon& foe){
+    const bool leave_out = foe.blocked >= 2 || foe.blocked_last;
     std::string best;
     double best_score = -1;
-    for (const auto& m : me.moves){
-        if (me.pp_get(m, 0) <= 0) continue;
-        double s = autostory_value(data, m, me.types, &foe.types);
-        if (s > best_score){
-            best = m;
-            best_score = s;
+    for (int pass = leave_out ? 0 : 1; pass < 2 && best_score <= 0; pass++){
+        for (const auto& m : me.moves){
+            if (me.pp_get(m, 0) <= 0) continue;
+            if (pass == 0 && ability_blocks(foe, data.move(m))) continue;
+            double s = autostory_value(data, m, me.types, &foe.types);
+            if (s > best_score){
+                best = m;
+                best_score = s;
+            }
         }
     }
+    //  No PP left at all: the game picks STRUGGLE itself.
     return best.empty() ? "MOVE_STRUGGLE" : best;
 }
 
@@ -1444,6 +1569,7 @@ bool battle(const Data& data, Mon& lead, std::vector<Mon>& party, const std::vec
     for (size_t index = 0; index < party.size(); index++){
         Mon& foe = party[index];
         lead.new_foe();
+        comes_in(foe, lead);
         bool done = false;
         for (int turn = 0; turn < max_turns; turn++){
             std::string foe_move;
@@ -1466,7 +1592,6 @@ bool battle(const Data& data, Mon& lead, std::vector<Mon>& party, const std::vec
             if (my_item.empty()){
                 lead_move = !lead.charging.empty() ? lead.charging : lead_choice(data, lead, foe);
             }
-            if (lead_move == "MOVE_STRUGGLE") lead_move = lead.moves[0];
             if (!my_item.empty()) use_player_item(lead, my_item, setup, heals);
             int lp = lead_move.empty() ? 6 : data.move(lead_move).priority;
             int fp = foe_move.empty() ? 6 : data.move(foe_move).priority;
@@ -1496,8 +1621,8 @@ bool battle(const Data& data, Mon& lead, std::vector<Mon>& party, const std::vec
                 if (can_move(*x.a, rng)) use_move(data, *x.a, *x.d, *x.mv, rng, k == 0);
                 if (x.a->hp <= 0 || x.d->hp <= 0) break;
             }
-            if (lead.hp > 0) end_of_turn(lead, foe);
-            if (foe.hp > 0) end_of_turn(foe, lead);
+            if (lead.hp > 0) end_of_turn(lead, foe, rng);
+            if (foe.hp > 0) end_of_turn(foe, lead, rng);
             lead.flinch = foe.flinch = false;
             if (lead.hp <= 0) return false;
             if (foe.hp <= 0){
@@ -1524,7 +1649,12 @@ Mon trainer_mon(const Data& data, const PartyMon& spec){
         ? spec.moves : data.default_moves(spec.species, spec.level);
     std::array<int, 6> ivs;
     ivs.fill(iv);
-    return Mon(data, spec.species, spec.level, moves, ivs);
+    Mon out(data, spec.species, spec.level, moves, ivs);
+    //  Always the first ability: CreateNPCTrainerParty() makes the
+    //  personality out of 0x78, 0x80 or 0x88 and the names times 256, so its
+    //  lowest bit, which picks the ability, is 0.
+    out.ability = data.species(spec.species).abilities.first;
+    return out;
 }
 
 
@@ -1534,26 +1664,26 @@ const std::map<std::string, std::string> RIVAL = {
     {"CHARMANDER", "SQUIRTLE"}, {"BULBASAUR", "CHARMANDER"}, {"SQUIRTLE", "BULBASAUR"},
 };
 const std::vector<Fight> FIGHTS = {
-    {"BROCK", "Brock", "TRAINER_LEADER_BROCK"},
-    {"RIVAL2", "Rival (Cerulean)", "TRAINER_RIVAL_CERULEAN_{rival}"},
-    {"MISTY", "Misty", "TRAINER_LEADER_MISTY"},
-    {"MISTY", "Rival (S.S. Anne)", "TRAINER_RIVAL_SS_ANNE_{rival}"},
-    {"SURGE", "Lt. Surge", "TRAINER_LEADER_LT_SURGE"},
-    {"ERIKA", "Erika", "TRAINER_LEADER_ERIKA"},
-    {"ERIKA", "Giovanni (Hideout)", "TRAINER_BOSS_GIOVANNI"},
-    {"ERIKA", "Rival (Pokemon Tower)", "TRAINER_RIVAL_POKEMON_TOWER_{rival}"},
-    {"KOGA", "Koga", "TRAINER_LEADER_KOGA"},
-    {"KOGA", "Rival (Silph Co.)", "TRAINER_RIVAL_SILPH_{rival}"},
-    {"KOGA", "Giovanni (Silph Co.)", "TRAINER_BOSS_GIOVANNI_2"},
-    {"SABRINA", "Sabrina", "TRAINER_LEADER_SABRINA"},
-    {"BLAINE", "Blaine", "TRAINER_LEADER_BLAINE"},
-    {"GIOVANNI", "Giovanni (Gym)", "TRAINER_LEADER_GIOVANNI"},
-    {"GIOVANNI", "Rival (Route 22)", "TRAINER_RIVAL_ROUTE22_LATE_{rival}"},
-    {"LEAGUE", "Lorelei", "TRAINER_ELITE_FOUR_LORELEI"},
-    {"LEAGUE", "Bruno", "TRAINER_ELITE_FOUR_BRUNO"},
-    {"LEAGUE", "Agatha", "TRAINER_ELITE_FOUR_AGATHA"},
-    {"LEAGUE", "Lance", "TRAINER_ELITE_FOUR_LANCE"},
-    {"LEAGUE", "Champion", "TRAINER_CHAMPION_FIRST_{rival}"},
+    {"BROCK", "Brock", "TRAINER_LEADER_BROCK", 0},
+    {"RIVAL2", "Rival (Cerulean)", "TRAINER_RIVAL_CERULEAN_{rival}", 1},
+    {"MISTY", "Misty", "TRAINER_LEADER_MISTY", 1},
+    {"MISTY", "Rival (S.S. Anne)", "TRAINER_RIVAL_SS_ANNE_{rival}", 2},
+    {"SURGE", "Lt. Surge", "TRAINER_LEADER_LT_SURGE", 2},
+    {"ERIKA", "Erika", "TRAINER_LEADER_ERIKA", 3},
+    {"ERIKA", "Giovanni (Hideout)", "TRAINER_BOSS_GIOVANNI", 4},
+    {"ERIKA", "Rival (Pokemon Tower)", "TRAINER_RIVAL_POKEMON_TOWER_{rival}", 4},
+    {"KOGA", "Koga", "TRAINER_LEADER_KOGA", 4},
+    {"KOGA", "Rival (Silph Co.)", "TRAINER_RIVAL_SILPH_{rival}", 5},
+    {"KOGA", "Giovanni (Silph Co.)", "TRAINER_BOSS_GIOVANNI_2", 5},
+    {"SABRINA", "Sabrina", "TRAINER_LEADER_SABRINA", 5},
+    {"BLAINE", "Blaine", "TRAINER_LEADER_BLAINE", 6},
+    {"GIOVANNI", "Giovanni (Gym)", "TRAINER_LEADER_GIOVANNI", 7},
+    {"GIOVANNI", "Rival (Route 22)", "TRAINER_RIVAL_ROUTE22_LATE_{rival}", 8},
+    {"LEAGUE", "Lorelei", "TRAINER_ELITE_FOUR_LORELEI", 8},
+    {"LEAGUE", "Bruno", "TRAINER_ELITE_FOUR_BRUNO", 8},
+    {"LEAGUE", "Agatha", "TRAINER_ELITE_FOUR_AGATHA", 8},
+    {"LEAGUE", "Lance", "TRAINER_ELITE_FOUR_LANCE", 8},
+    {"LEAGUE", "Champion", "TRAINER_CHAMPION_FIRST_{rival}", 8},
 };
 const char* const CUT_AT_KEY = "SURGE";
 

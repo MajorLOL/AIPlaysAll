@@ -1460,7 +1460,7 @@ ChatDeviationResult play_chat_deviation(
         }
     }
     //  What it cost, for the budget of the stream (also when it was cut off).
-    stream.add_cost(claude.usage().cost_usd);
+    stream.add_cost(claude.usage().for_budget(option.MAX_COST));
     //  The last 40 calls, for the way back.
     for (size_t k = trail.size() > 40 ? trail.size() - 40 : 0; k < trail.size(); k++){
         result.trail += (result.trail.empty() ? "" : "; ") + trail[k];
@@ -1589,7 +1589,10 @@ StoryRescueResult play_story_rescue(
             env.log(title + ": " + result.note, COLOR_ORANGE);
         }
     }
-    result.cost_usd = claude.usage().cost_usd;
+    const PlayUsage usage = claude.usage();
+    result.cost_usd = usage.cost_usd;
+    result.cost_known = usage.cost_known;
+    result.for_budget = usage.for_budget(max_cost);
     context.wait_for_all_requests();
     return result;
 }

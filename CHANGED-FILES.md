@@ -31,7 +31,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 2 | 8 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 15 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
@@ -402,6 +402,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Logo.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp`
@@ -682,7 +684,16 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
@@ -927,6 +938,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026)
 
 ## An own JPEG encoder (23 December 2026)
 
@@ -942,6 +954,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The capture card of an installation is not connected (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.cpp`, `VideoSourceOption.h`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
 
 ## Wake the Switch 2 (22 December 2026)
 
@@ -964,6 +984,10 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
+
+## A cell of a table that shows up later is as wide as it needs (24 December 2026)
+
+- M `Common/Qt/Options/EditableTableWidget.cpp`
 
 ## A faster conversion of the capture card's frames (23 December 2026)
 
@@ -1000,6 +1024,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
 
+## A Trainer ID that is not sure gives no SIDs (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
@@ -1016,10 +1046,28 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
 
-## The capture card of an installation is not connected (24 December 2026)
+## The user to start a game with (24 December 2026)
 
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.cpp`, `VideoSourceOption.h`
-- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
-- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
-- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
-- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Settings.cpp`, `NintendoSwitch_Settings.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp`, `NintendoSwitch_GameEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_HardReset.cpp`; the text of the option in `PokemonFRLG_EggRng.cpp`, `PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_StaticRng.cpp`, `PokemonFRLG_WildRng.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp`, `PokemonSwSh_GameEntry.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/user-profile-position.json`
+
+## A picture that is black all over, and a folder in OneDrive (24 December 2026)
+
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`, `StartProgramChecks.h`
+- M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## A serial port that does not open says why (24 December 2026)
+
+- M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`port_refused()`), `ControllerSession.cpp`, `ControllerSession_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`
+
+## The advice of the error card for no sound, a black picture and a port in use (25 December 2026)
+
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`

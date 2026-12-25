@@ -123,12 +123,12 @@ POINTS = [
                 "and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the "
                 "section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is "
                 "searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties "
-                "are left alone. This is tried once per run and app. Without three that can fight now there is no party: "
+                "are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: "
                 "the battles are fought with the party of the game.",
         "log": ["party: ", "a new party (the + of the section) for ", "the card is named ", "holds the team of ",
                 "party: no party for "],
         "pictures": ["g_party_menu", "g_party_tab", "g_party_plus", "g_party_picker",
-                     "g_party_search", "g_party_name"],
+                     "g_party_search", "g_party_name", "g_party_name_ok", "g_party_name_after"],
         "funcs": ["make_battle_parties", "parties_due"],
         "stop": "Nothing is lost: the party is made again on the next run. A picture in the log shows the screen "
                 "that was not as expected; you can also make the party by hand on the PARTY tab and name it "
@@ -141,11 +141,16 @@ POINTS = [
         "does": "From the map to the party screen of the league (rewards of a finished set and a new rank are "
                 "collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey "
                 "the battles of today are done. When the league does not take a Pokémon of the party (a cup with only "
-                "some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A "
+                "some types: it is faded and USE THIS PARTY is pale), the bot searches the list for another one: "
+                "first the best ones of its own team for that league, else the highest CP under the limit. In a cup "
+                "(a league with CUP in its name) a Pokémon under 80 % of the limit is changed the same way, when there is a "
+                "better one; when the cup does not take the party after that, one other is tried and then the first one "
+                "goes back. In the Great, Ultra and Master League a weak Pokémon stays: that party can be your own. A "
                 "Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not "
                 "fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the "
                 "bag has room.",
-        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ", "battle: battle ",
+        "log": ["battle: the battles of today are done", "battle: party screen '", "battle: USE THIS PARTY is pale: ",
+                "battle: the list with '", "battle: taking ", "battle: putting back ", "battle: it stays in the party: ", "battle: battle ",
                 "battle: done - ", "battle: the party screen was not reached: ", "battle: 'Your Item Bag is full!'",
                 "battle: could not get back to the map - restarting the game"],
         "pictures": ["g_battle_map", "g_battle_menu", "g_battle_home", "g_battle_home_top", "g_battle_welcome",
@@ -211,11 +216,19 @@ POINTS = [
                 "bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest "
                 "of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in "
                 "a long list the next round goes on where it stopped, and after the last friend at the top again. "
-                "What was opened and sent today is remembered, so a new start does not visit the same friends again.",
+                "The list is at its end when two swipes in a row do not move it any more; names that cannot be read "
+                "are passed by. When the list closes on the way, it is opened again, once in a round; the next "
+                "round goes on where it was lost. "
+                "What was opened and sent today is remembered, so a new start does not visit the same friends again. "
+                "A round of the daily run that did not come off (the friend list did not open or was lost, no "
+                "friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.",
         "log": ["gifts: checking friend list", "gift from ", "gift sent to ", "gifts: done (today: ",
-                "gifts: friend list not found"],
+                "gifts: friend list not found", "gifts: not one friend was read on the list", "gifts: the list showed a gift from ",
+                "gifts: a part of the friend list gave no new name", "gifts: the friend list is gone after ",
+                "gifts: this round did not come off"],
         "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
-                     "g_send_stuck", "g_send_failed", "g_friendship_level"],
+                     "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
+                     "g_gifts_not_found"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "
                 "today.",
@@ -225,10 +238,14 @@ POINTS = [
         "when": "*Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.",
         "does": "Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a "
                 "slot is empty) and fights: fast attacks, charged attacks with their little game, shields. "
-                "Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket "
-                "stop is left alone for 30 minutes.",
+                "Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take "
+                "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
+                "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
+                "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
+                "BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.",
         "log": ["Team GO Rocket at the stop - battling", "rocket: USE THIS PARTY", "rocket: the fight has started",
-                "rocket: fight ended after ", "rocket: back on the map", "Team Rocket - not battling"],
+                "rocket: fight ended after ", "rocket: back on the map", "rocket: the party was not taken",
+                "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
         "pictures": ["g_rocket", "g_rocket_sN"],
         "funcs": ["rocket_battle", "rocket_fight"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
@@ -238,7 +255,9 @@ POINTS = [
         "part": "map", "key": "find-pokemon", "title": "A Pokémon on the map",
         "when": "*Catch wild Pokémon* is on and the map shows a Pokémon.",
         "does": "The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone "
-                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A "
+                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. What "
+                "is far away, close to the horizon, is not tapped either: it does not open from there. Low in front of "
+                "your trainer a tap hardly ever opens anything: the camera is turned first. A "
                 "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
                 "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
         "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",

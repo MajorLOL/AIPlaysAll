@@ -210,7 +210,7 @@ Result rocket_chapter(Bot::PhoneBot& bot){
         const int steps = chapter_steps(bot, CATCH_SECONDS, true);
         result.how = QString("fought, then %1 steps to catch the Shadow Pokémon").arg(steps);
     }else{
-        result.how = res == "map" ? QString("back on the map") : QString("the battle did not go through (see the lines above)");
+        result.how = res == "map" ? QString("back on the map") : res == "full" ? QString("the Pokémon storage is full: the game refuses the battle") : QString("the battle did not go through (see the lines above)");
     }
     result.ok = res == "map" || res == "catch";
     return result;
@@ -343,9 +343,8 @@ Result run(Bot::PhoneBot& bot, const QString& key){
                 : (res.used.has_value() ? QString("searched; %1 of %2 places used").arg(*res.used).arg(res.max.value_or(0)) : QString("searched"))
                     + " - see debug/g_storage_result.png";
         }else if (key == "gifts"){
-            bot.gifts_round();
-            result.ok = true;
-            result.how = "round over (see the gift lines above)";
+            result.ok = bot.gifts_round();
+            result.how = result.ok ? "round over (see the gift lines above)" : "the round did not come off (see the gift lines above)";
         }
     }catch (const Flow::Interrupted&){
         result.ok = false;

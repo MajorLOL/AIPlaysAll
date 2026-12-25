@@ -79,6 +79,31 @@ inline constexpr Earlier EARLIER[] = {
     {"claude-opus-5-5",   OPUS},
 };
 
+//  Older versions that the API still takes at a price of their own. The API's
+//  list of models has them, so the chat can be set to one. (Any other version
+//  counts at the price of its line, see estimate_cost().)
+struct OlderPrice{
+    const char* id;     //  without the date that some have after it
+    double input;
+    double output;
+    double cache_read_factor;
+};
+inline constexpr OlderPrice OLDER[] = {
+    {"claude-haiku-4-5",  1.00,  5.00,  0.10},
+    {"claude-sonnet-5",   2.00,  10.00, 0.10},
+    {"claude-sonnet-4-5", 3.00,  15.00, 0.10},
+    {"claude-sonnet-4-6", 3.00,  15.00, 0.10},
+    {"claude-opus-4-5",   5.00,  25.00, 0.10},
+    {"claude-opus-4-6",   5.00,  25.00, 0.10},
+    {"claude-opus-4-7",   5.00,  25.00, 0.10},
+    {"claude-opus-4-8",   5.00,  25.00, 0.10},
+    {"claude-opus-5",     5.00,  25.00, 0.10},
+    {"claude-fable-5",    10.00, 50.00, 0.10},
+    {"claude-mythos-5",   10.00, 50.00, 0.10},
+    {"claude-fable-5-1",  10.00, 50.00, 0.025},
+    {"claude-mythos-5-1", 10.00, 50.00, 0.025},
+};
+
 
 //  What Claude notes between two tool calls ("The door is locked, so I look for
 //  the key.") is text of the answer, but with these models most of it comes as

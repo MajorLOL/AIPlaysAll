@@ -11,14 +11,19 @@
  *  the stop and the catch screen).  What it DID: the taps and BACK, the waits, the log lines, the pictures that are kept, the calls of those
  *  parts, and at the end of every call what it returned (or raised) and what it remembers.  The first event that differs ends that story.
  *
+ *  What only the C++ bot does at a PokéStop with Team GO Rocket while the storage is full is not in those stories: check_full_storage() plays it
+ *  on a pretend game (AIPlaysAll_PokemonGoPretend.h).
+ *
  */
 
 #include <cmath>
 #include <stdexcept>
+#include <opencv2/imgproc.hpp>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoStep.h"
 #include "AIPlaysAll_PokemonGoStory.h"
 
@@ -442,6 +447,227 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
+
+//  ---- a PokéStop with Team GO Rocket while the storage is full, with the sight filters on
+
+//  What the detector says of that map.
+class OneStop : public Brain::Detector{
+public:
+    const char* label = "rocket_pokestop";
+
+    std::vector<Brain::Detection> map(const cv::Mat&, const cv::Rect& box, double, int) override{
+        std::vector<Brain::Detection> out;
+        if (box.width == Loop::REF_W){                  //  (only the look at the whole screen)
+            Brain::Detection stop;
+            stop.label = label;
+            stop.score = 0.9;
+            stop.cx = 540;
+            stop.cy = 1560;
+            stop.w = 240;
+            stop.h = 420;
+            out.push_back(stop);
+        }
+        return out;
+    }
+};
+
+//  A map with only that stop.  It opens and can be spun every five minutes, and then the grunt comes; or (`notice`) the game says at the tap that the
+//  storage is full.  The map is played by the real do_map().  The battle does not work out: it ends with `answer` after `lasts` seconds, on the screen
+//  `after` it (`backs` times BACK from there the grunt is there again).
+class RocketStop : public Pretend::Game, public Step::Host{
+public:
+    RocketStop(bool full, bool notice) : m_full(full), m_notice(notice), m_eyes(m_detector){
+        map = true;
+        m_map.bag_start = 0;                        //  (the bag and the gifts of this run are done)
+        m_map.gift_last = 1;
+    }
+
+    int taps = 0;
+    int spins = 0;
+    int battles = 0;
+    QString answer = "failed";
+    double lasts = 140;                             //  (9 December 2026: screens that are not known, for so long)
+    const char* after = "rocketScreen";
+    int backs = 0;
+    int breaks = 0;                                 //  so many battles end on the team page, where BACK does nothing: the phone gave no answer there
+
+    //  The detector takes the PokéStop for a Pokémon.
+    void looks_like_pokemon(){
+        m_detector.label = "pokemon";
+    }
+
+    //  Plays this many seconds of the bot.
+    void play(double seconds){
+        State state;
+        for (const double end = t + seconds; t < end;){
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }
+    }
+
+    cv::Mat picture() override{ return cv::Mat(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(120, 120, 120)); }
+    cv::Mat map_picture() override{
+        cv::Mat img = Pretend::Game::map_picture();
+        if (m_full){
+            cv::circle(img, cv::Point(880, 1985), 40, cv::Scalar(40, 190, 250), cv::FILLED);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{ return Nav::Lines(); }
+    QString ocr_line(const cv::Mat& img, int) override{
+        return m_screen == "onbekend" && img.rows == 250 ? "Your Pokemon storage is full." : QString();      //  (the rows that storage_full() reads)
+    }
+    std::pair<QString, double> screen_class(const cv::Mat&) override{ return {map ? "mapScreen" : m_screen, 0.9}; }
+    void touch(int, int) override{
+        if (map){
+            taps++;
+            show(m_notice ? "onbekend" : "pokestopScreen");
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{
+        if (m_held){
+            return;
+        }
+        if (m_screen == "pokestopScreen"){
+            show("rocketScreen");
+        }else if (m_backs > 0){                     //  (from the page of a Pokémon to the storage, and from there to the grunt)
+            m_backs--;
+            show(m_backs > 0 ? after : "rocketScreen");
+        }else{
+            map = true;
+        }
+    }
+    bool setting(const QString& key, bool fallback) override{ return key == "sight_filters" || fallback; }
+
+    //  ---- Step::Host
+    double do_map(const cv::Mat& img) override{ return Map::do_map(*this, m_map, m_eyes, img); }
+    double do_pokestop(const cv::Mat&) override{
+        if (t - m_spun >= 300){
+            m_spun = t;
+            spins++;
+        }
+        go_back();
+        return 1.5;
+    }
+    double do_encounter(const cv::Mat&) override{ return 1; }
+    QString rocket_battle() override{
+        battles++;
+        m_held = breaks > 0;
+        if (breaks > 0){
+            breaks--;
+            show("rocketScreen");
+            throw std::runtime_error("the agent did not answer in time");
+        }
+        t += lasts;
+        m_backs = backs;
+        show(after);
+        map = answer == "map";
+        return answer;
+    }
+    void resume_catch_later(double) override{}
+    std::pair<std::optional<double>, std::optional<double>> read_heat() override{ return {}; }
+    bool screen_ok() override{ return true; }
+    QString layout_state() override{ return "confirmed"; }
+    bool layout_adapt(const QString&) override{ return false; }
+    void wait_unsupported() override{}
+    void layout_watch() override{}
+    void layout_verify(const cv::Mat&) override{}
+    QString power_state() override{ return "mWakefulness=Awake"; }
+    void key_wakeup() override{}
+    void unlock() override{}
+    cv::Mat unlock_game(const cv::Mat& img) override{ return img; }
+    cv::Mat quick_screenshot_grab(const std::function<void()>& on_grab) override{
+        const cv::Mat img = quick_screenshot();
+        on_grab();
+        return img;
+    }
+    bool quests_due(const cv::Mat&) override{ return false; }
+    QString claim_quests() override{ return "nothing"; }
+    bool eggs_due() override{ return false; }
+    QString incubate_eggs() override{ return "nothing"; }
+
+    //  ---- Catch::Host
+    std::vector<Detection> buttons(const cv::Mat&) override{ return {}; }
+    bool quick_live() override{ return false; }
+    double throw_ball(std::optional<bool>&) override{ return t; }
+    QString ball() override{ return "poke"; }
+    QStringList berry_order() override{ return QStringList(); }
+    std::optional<QString> tray_table(const cv::Mat&) override{ return std::nullopt; }
+    double step() override{ return 1; }
+
+private:
+    void show(const char* screen){
+        map = false;
+        m_screen = screen;
+    }
+
+    bool m_full;
+    bool m_notice;
+    double m_spun = -1e9;
+    int m_backs = 0;
+    bool m_held = false;
+    QString m_screen;
+    OneStop m_detector;
+    Brain::Eyes m_eyes;
+    Map::State m_map;
+};
+
+int check_full_storage(QStringList& report){
+    int failed = 0;
+    auto check = [&](bool ok, const char* what, const RocketStop& game){
+        if (!ok){
+            report << QString("FAILED: %1: %2 taps on the PokéStop, %3 spins, %4 battles (%5)").arg(QString::fromUtf8(what)).arg(game.taps).arg(game.spins)
+                .arg(game.battles).arg(game.told.mid(0, 12).join(" / "));
+            failed++;
+        }
+    };
+    RocketStop room(false, false);
+    room.play(60);
+    check(room.battles == 1, "with room in the storage the grunt at the PokéStop is fought", room);
+    room.play(29 * 60);
+    check(room.battles == 1, "after a battle that did not work out its PokéStop is left alone for 30 minutes", room);
+    room.play(6 * 60);
+    check(room.battles == 2, "30 minutes after that battle the PokéStop is tried again", room);
+    //  25 December 2026, 03:01: the battle ended on the page of a Pokémon, two times BACK from the same grunt.
+    RocketStop lost(false, false);
+    lost.after = "summaryScreen";
+    lost.backs = 2;
+    lost.play(29 * 60);
+    check(lost.battles == 1 && !lost.told.contains("RESTARTED"), "the same grunt is not fought again when the battle ended on another page", lost);
+    //  24 December 2026, 14:27: the tap was meant for a 'Pokémon' at (1044, 1410), a PokéStop opened, and its grunt came after the spin.
+    RocketStop taken(false, false);
+    taken.looks_like_pokemon();
+    taken.play(29 * 60);
+    check(taken.battles == 1, "a PokéStop that was taken for a Pokémon is left alone for 30 minutes too after a battle that did not work out", taken);
+    taken.play(8 * 60);
+    check(taken.battles == 2, "30 minutes after that battle it is tried again", taken);
+    //  A phone that gave no answer for a moment says nothing about the battle, and only the battle knows the way off the team page.
+    RocketStop broken(false, false);
+    broken.breaks = 1;
+    broken.answer = "map";
+    broken.play(3 * 60);
+    check(broken.battles == 2 && !broken.told.contains("RESTARTED"), "a battle that the phone broke off is gone on with", broken);
+    //  The game refuses the battle, though the ball on the map is not gold: 30 minutes no battle, and the stop is spun as before.
+    RocketStop refused(false, false);
+    refused.answer = "full";
+    refused.lasts = 8;
+    refused.play(29 * 60);
+    check(refused.battles == 1 && refused.spins >= 5, "after a battle that the game refuses there is none for 30 minutes, and the PokéStop is spun", refused);
+    refused.play(8 * 60);
+    check(refused.battles == 2, "30 minutes after a battle that the game refused the grunt is tried again", refused);
+    RocketStop full(true, false);
+    full.play(32 * 60);
+    check(full.battles == 0, "with a full storage the grunt at the PokéStop is not fought", full);
+    check(full.spins >= 6 && full.taps == full.spins, "with a full storage that PokéStop is spun every five minutes, and not opened in between", full);
+    RocketStop notice(true, true);
+    notice.play(29 * 60);
+    check(notice.taps == 1, "after the notice that the storage is full the PokéStop is left alone for 30 minutes", notice);
+    notice.play(3 * 60);
+    check(notice.taps == 2, "30 minutes after that notice the PokéStop is tried again", notice);
+    report << QString("step of the bot: a PokéStop with Team GO Rocket and a full storage played, %1 went another way").arg(failed);
+    return failed;
+}
+
 }
 
 
@@ -454,7 +680,7 @@ int run_step_checks(const QString& golden, QStringList& report, bool stop_at_fir
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = 0;
+    int failed = check_full_storage(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

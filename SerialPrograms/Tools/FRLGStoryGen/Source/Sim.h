@@ -5,8 +5,9 @@
  *  The C++ port of battle_sim.py (Gen 3 battles from the decomp: stats,
  *  damage, crits, accuracy, the common move effects, trainer items, the
  *  AutoStory's move choice) and of what team_sim.py adds to it. The
- *  random numbers are Python's (PyRandom), so that a run with the same
- *  seed gives the same numbers as the Python scripts did.
+ *  random numbers are Python's (PyRandom). Since then the battles were
+ *  corrected against the decomp (STRUGGLE, PP, abilities, badges, stat
+ *  stages): the numbers are no longer the ones of the Python scripts.
  *
  */
 
@@ -62,10 +63,12 @@ struct Move{
     int pp = 0;
     int chance = 0;
     int priority = 0;
+    bool contact = false;               //  FLAG_MAKES_CONTACT
 };
 struct Species{
     std::array<int, 6> base{};
     std::pair<std::string, std::string> types;
+    std::pair<std::string, std::string> abilities;  //  without "ABILITY_", "" = none
 };
 struct PartyMon{
     int iv = 0;
@@ -137,6 +140,9 @@ public:
     bool has_pp(const std::string& m) const;
     void use_pp(const std::string& m);
     void reset_pp();
+    //  The stat with its badge's 10%, without the stages.
+    int badge_stat(int s) const;
+    void clear_status();
 
     const Data* data;
     std::string species;
@@ -150,6 +156,11 @@ public:
     std::string status;                 //  "" = None
     int sleep = 0;
     int toxic = 0;
+    //  Without "ABILITY_". "" = none: only trainer_mon() and the player's
+    //  Pokemon of the simulations have one.
+    std::string ability;
+    //  The player's Pokemon: how many badges the player has. 0 for a foe.
+    int badges = 0;
 
     std::array<int, STAGES> stage{};
     int confused = 0;
@@ -163,6 +174,11 @@ public:
     bool protect = false;
     int reflect = 0;
     int light_screen = 0;
+    bool flash_fire = false;            //  FLASH FIRE took a FIRE move: its own do 50% more
+    //  A foe: how often its ability made the player's move do nothing, and
+    //  whether it was the player's last move (lead_choice()).
+    int blocked = 0;
+    bool blocked_last = false;
 
     bool has_type(const char* t) const{ return types.first == t || types.second == t; }
 
@@ -178,10 +194,17 @@ std::string player_item(const Mon& mon, const std::vector<std::string>& setup,
 void use_player_item(Mon& mon, const std::string& item, std::vector<std::string>& setup,
                      std::map<std::string, int>& heals);
 
+//  One of a species' abilities, as the game gives them to a Pokemon that is
+//  caught or received (half the time each).
+std::string random_ability(const Data& data, const std::string& species, PyRandom& rng);
+//  "mon" is sent out against "other": INTIMIDATE, and what the Pokemon
+//  before it did to "other" and what is known of "other" ends.
+void comes_in(Mon& mon, Mon& other);
+
 bool change_stage(Mon& mon, int stage, int n);
 bool can_move(Mon& mon, PyRandom& rng);
 void use_move(const Data& data, Mon& att, Mon& dfn, const std::string& move_id, PyRandom& rng, bool first);
-void end_of_turn(Mon& mon, Mon& foe);
+void end_of_turn(Mon& mon, Mon& foe, PyRandom& rng);
 double est_damage(const Data& data, const Mon& att, const Mon& dfn, const std::string& move_id);
 std::string trainer_choice(const Data& data, const Mon& me, const Mon& foe, PyRandom& rng, bool smart = true);
 std::string lead_choice(const Data& data, const Mon& me, const Mon& foe);
@@ -197,7 +220,8 @@ std::array<int, 6> random_ivs(PyRandom& rng);
 Mon trainer_mon(const Data& data, const PartyMon& spec);
 
 extern const std::map<std::string, std::string> RIVAL;
-struct Fight{ const char* key; const char* label; const char* trainer; };
+//  badges: how many the player has when the story gets to the fight.
+struct Fight{ const char* key; const char* label; const char* trainer; int badges; };
 extern const std::vector<Fight> FIGHTS;
 extern const char* const CUT_AT_KEY;
 std::string with_rival(const std::string& trainer, const std::string& starter);
@@ -214,6 +238,7 @@ std::string lower(std::string s);
 //  team_sim.py
 namespace Team{
     constexpr int EVS = 60;
+    constexpr int BADGES = 8;       //  the League
     std::pair<std::string, std::vector<std::string>> grow(
         const Data& data, std::string species, int start_level, int level,
         const std::vector<std::string>* start_moves = nullptr,
@@ -223,13 +248,17 @@ namespace Team{
     std::pair<std::string, std::vector<std::string>> candidate(
         const Data& data, const std::string& name, int level, const std::string& starter = ""
     );
+    //  After a room of the League: items on the team, out of the bag.
+    void heal_between(const Data& data, std::vector<Mon>& team, std::map<std::string, int>& bag, bool before_last);
 }
 
 
 //  The command line: battle-sim, team-sim, x-items-sim, league-again-sim,
-//  move-audit, with the arguments of the Python scripts.
+//  move-audit, with the arguments of the Python scripts. sim-check: the
+//  rules of the battles against numbers worked out from the decomp.
 int battle_sim_main(const std::vector<std::string>& args);
 int team_sim_main(const std::vector<std::string>& args);
+int sim_check_main(const std::vector<std::string>& args);
 int x_items_sim_main(const std::vector<std::string>& args);
 int league_again_sim_main(const std::vector<std::string>& args);
 int move_audit_main(const std::vector<std::string>& args);

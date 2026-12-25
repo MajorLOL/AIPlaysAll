@@ -117,6 +117,7 @@ public:
 
     //  A local model is switched on and set up (an address and a model):
     //  everything goes to it instead of Claude (Assistant_Claude.h).
+    //  (It can also be at an address on the internet: see LocalModel.)
     bool uses_local_model() const;
     //  It as the client uses it.
     LocalModel local_model() const;
@@ -126,8 +127,8 @@ public:
     //  Tries the local model as the settings have it: whether its server
     //  answers and has the model, whether the model calls a tool, and
     //  whether it sees a picture. "report": a few lines for the user; "ok":
-    //  it can do all AIPlaysAll asks of it. A few short requests: free, but
-    //  a big model may take a minute.
+    //  it can do all AIPlaysAll asks of it. A few short requests; a big model
+    //  may take a minute.
     void test_local_model(std::function<void(const QString& report, bool ok)> done);
 
     //  What Claude cost per day, kept across runs; the limits of the
@@ -167,6 +168,10 @@ public:
     std::function<void(const CommitInfo& info)> on_commit;
     //  The user wants to see the changes of the conversation.
     std::function<void()> on_show_changes;
+
+private:
+    //  Tells the rest of the program where the AI is (Assistant_Place.h).
+    void tell_place() const;
 
 private:
     AppHooks m_hooks;

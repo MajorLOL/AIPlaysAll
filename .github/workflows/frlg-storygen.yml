@@ -5,8 +5,8 @@ name: FRLG generator in C++
 # from pret/pokefirered and pret/pokeemerald (the revisions they are made
 # from), and each has to be the one in the repository, byte for byte. So a
 # change to the story that is not written out (or a header edited by hand)
-# fails here. The battle simulations and the other tools run once each, with
-# a few battles or laps.
+# fails here. sim-check holds the battles to known results; the battle
+# simulations and the other tools run once each, with a few battles or laps.
 #
 # Runs only when the generator, what it writes or this file changes.
 
@@ -141,9 +141,13 @@ jobs:
           exe=build/frlg_storygen
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           d=pokefirered
+          "$exe" sim-check --decomp "$d"
           "$exe" battle-sim --decomp "$d" --runs 30 | tail -5
           "$exe" team-sim --decomp "$d" --runs 30 --team STARTER:70,LAPRAS:55,VAPOREON:55,ELECTRODE:55 | tail -5
           "$exe" team-sim --decomp "$d" --runs 5 --search --gauntlet --size 2 | tail -5
+          "$exe" team-sim --decomp "$d" --runs 30 --gauntlet --retry-room --elixirs 2 --max-elixirs 1 --revives 4 \
+              --full-restores 10 --evs 6,252,0,252,0,0 --moves FLAMETHROWER,EARTHQUAKE,DRAGON_CLAW,AERIAL_ACE \
+              --team STARTER:74,LAPRAS:58,VAPOREON:58,ELECTRODE:58
           "$exe" x-items-sim --decomp "$d" --runs 10 | tail -5
           "$exe" league-again-sim --decomp "$d" --runs 10 | tail -5
           "$exe" move-audit --decomp "$d" | tail -5

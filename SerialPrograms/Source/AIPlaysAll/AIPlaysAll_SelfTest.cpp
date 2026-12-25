@@ -84,6 +84,7 @@
 #include "CommonFramework/Logging/LoggerWindow.h"
 #include "CommonFramework/Options/Environment/ThemeSelectorOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "CommonFramework/VideoPipeline/Backends/VideoFrameQt.h"
 #include "CommonFramework/VideoPipeline/Sources/VideoSource_Null.h"
 #include "CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayOption.h"
@@ -120,6 +121,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
+#include "Assistant/Assistant_McpServer.h"
 #include "Assistant/Assistant_Panel.h"
 #include "Assistant/Assistant_Play.h"
 #include "Assistant/Assistant_SelfTest.h"
@@ -147,6 +149,7 @@
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_Setup.h"
 #include "AIPlaysAll_SelfTest.h"
+#include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_DiskCleanup.h"
@@ -1408,6 +1411,71 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
                 gate_task.wait_and_ignore_exceptions();
                 let_run(300);
+
+                //  A call that takes longer than a connection may be silent: the
+                //  connection waits for its answer. One that asks nothing goes.
+                {
+                    struct SlowBackend : public Assistant::McpBackend{
+                        std::function<void(Assistant::PlayResult result)> waits;
+                        virtual std::string server_name() const override{ return "slow"; }
+                        virtual std::string server_version() const override{ return "1"; }
+                        virtual std::string instructions() const override{ return ""; }
+                        virtual std::vector<Assistant::PlayTool> tools() const override{
+                            return {Assistant::PlayTool{"walk", "Walks for a long time.", ""}};
+                        }
+                        virtual void call(
+                            const std::string&, const std::string&,
+                            std::function<void(Assistant::PlayResult result)> done
+                        ) override{
+                            waits = std::move(done);
+                        }
+                    };
+                    SlowBackend slow;
+                    Assistant::McpServer server(slow, gate_token);
+                    server.set_idle_limit(1000);
+                    std::string not_listening;
+                    gate(server.listen(0, not_listening), "a second server listens: " + not_listening);
+                    QTcpSocket asks;
+                    QTcpSocket silent;
+                    asks.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                    silent.connectToHost(QString("127.0.0.1"), (quint16)server.port());
+                    for (int waited = 0; waited < 3000 && asks.state() != QAbstractSocket::ConnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    const std::string body = R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"walk"}})";
+                    const std::string raw =
+                        "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:" + std::to_string(server.port()) +
+                        "\r\nAuthorization: Bearer " + gate_token + "\r\nContent-Length: " + std::to_string(body.size()) +
+                        "\r\n\r\n" + body;
+                    asks.write(raw.data(), (qint64)raw.size());
+                    for (int waited = 0; waited < 8000 && silent.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    let_run(500);
+                    gate(
+                        slow.waits && asks.state() == QAbstractSocket::ConnectedState,
+                        "a connection stays while its call takes long"
+                    );
+                    gate(silent.state() == QAbstractSocket::UnconnectedState, "a connection that asks nothing is closed");
+                    if (slow.waits){
+                        Assistant::PlayResult walked;
+                        walked.text = "Walked all the way.";
+                        slow.waits(std::move(walked));
+                    }
+                    QByteArray answer;
+                    for (int waited = 0; waited < 3000 && !answer.contains("Walked all the way."); waited += 10){
+                        let_run(10);
+                        answer += asks.readAll();
+                    }
+                    gate(
+                        answer.startsWith("HTTP/1.1 200 ") && answer.contains("Walked all the way."),
+                        "and gets its answer: " + answer.left(60).toStdString()
+                    );
+                    for (int waited = 0; waited < 8000 && asks.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    gate(asks.state() == QAbstractSocket::UnconnectedState, "after its answer it is closed when it stays silent");
+                }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
                     gate_ending.summary.rfind("Claude says the goal is reached. Played through the server.", 0) == 0,
@@ -3077,6 +3145,32 @@ int check_history_frames(Logger& logger){
 
     //  A frame without anything in it is left out, not an error.
     check(compress_video_frame(converter, QVideoFrame()).empty(), "an empty frame gives nothing");
+
+    //  The video of an error report, written as the program writes it, is one
+    //  that the test log takes (is_finished_mp4()). Not every computer can
+    //  write one: a Windows Server has no Media Foundation.
+    {
+        const QTemporaryDir folder;
+        const QString path = folder.filePath("Video.mp4");
+        StreamHistoryTracker tracker(logger, std::chrono::seconds(30), 0, 0, true);
+        const WallClock start = current_time();
+        for (int c = 0; c < 4; c++){
+            tracker.on_frame(std::make_shared<QtVideoFrame>(start + std::chrono::seconds(c), frame));
+        }
+        //  A thread of the tracker makes the JPEGs first.
+        bool saved = false;
+        for (int tries = 0; tries < 20 && !saved; tries++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            saved = tracker.save(path.toStdString());
+        }
+        QFile video(path);
+        const QByteArray data = saved && video.open(QIODevice::ReadOnly) ? video.readAll() : QByteArray();
+        if (data.isEmpty()){
+            logger.log("History frames test: no video can be written on this computer, so none was looked at.", COLOR_ORANGE);
+        }else{
+            check(is_finished_mp4(data), "the video of an error report is seen as finished once it is saved");
+        }
+    }
 
     logger.log(
         "History frames test: " + std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
@@ -9616,6 +9710,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_updates(logger);
         failed += check_updater(out, logger);
         failed += check_disk_cleanup(out, logger);
+        failed += check_test_log(out, logger);
         failed += check_story_times(logger);
         failed += check_shiny_clip(logger);
         failed += check_known_video_colors(logger);

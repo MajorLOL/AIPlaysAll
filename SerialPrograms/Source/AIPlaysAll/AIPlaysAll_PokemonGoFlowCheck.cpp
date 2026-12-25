@@ -26,6 +26,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoFlow.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -442,6 +443,325 @@ QJsonObject run_object(const Run& run){
     return out;
 }
 
+
+//  ---- the list of the leagues
+
+//  A line as it is read: its words from left to right, `x` the middle of the first one.
+Nav::Line line_at(const char* text, int x, int y){
+    Nav::Line line;
+    line.text = QString::fromUtf8(text);
+    line.y = y;
+    for (const QString& word : line.text.split(' ')){
+        line.words.push_back(Nav::Word{word, x, y});
+        x += 24 * (int)word.size() + 60;
+    }
+    line.x = line.words[0].x;
+    return line;
+}
+
+//  The list of 25 December 2026 (an unfolded phone), with the title as it was read that night.  `pale`: the leagues that come next are read as well.
+Nav::Lines league_screen(const std::vector<Nav::Line>& title, bool pale = false){
+    Nav::Lines out = title;
+    for (const Nav::Line& line : {line_at("MASTER LEAGUE: MEGA", 1090, 937), line_at("EDITION", 1088, 1015), line_at("MAX CP PER POKÉMON: NO LIMIT", 1025, 1104),
+                                  line_at("HOLIDAY CUP: GREAT", 1100, 1322), line_at("LEAGUE EDITION", 1090, 1403), line_at("MAX CP PER POKÉMON: 1.500", 1025, 1491),
+                                  line_at("LIMITED SELECTION", 1054, 1542), line_at("SEE WHAT’S COMING NEXT ON 29 DECEMBER!", 394, 1797)}){
+        out.push_back(line);
+    }
+    if (pale){
+        out.push_back(line_at("GREAT LEAGUE: MEGA", 1060, 1980));
+        out.push_back(line_at("EDITION", 1088, 2060));
+        out.push_back(line_at("MAX CP PER POKÉMON: 1.500", 1025, 2150));
+    }
+    return out;
+}
+
+int check_leagues(QStringList& report){
+    int wrong = 0;
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: the list of the leagues: " + what;
+        }
+    };
+    const auto told = [](const Nav::Lines& lines){
+        QStringList out;
+        for (const Nav::OpenLeague& one : Nav::open_leagues(lines)){
+            out << QString("%1 %2 at y %3").arg(one.name).arg(one.cp).arg(one.y);
+        }
+        return out.join(", ");
+    };
+    const QString both = "Master League: Mega Edition 10000 at y 937, Holiday Cup: Great League Edition 1500 at y 1322";
+    const std::pair<const char*, std::vector<Nav::Line>> titles[] = {
+        {"read as it is", {line_at("CHOOSE YOUR LEAGUE", 707, 720)}},
+        {"read as ACHOOSE", {line_at("ACHOOSE YOUR LEAGUE", 707, 720)}},
+        {"without CHOOSE", {line_at("YOUR LEAGUE", 890, 720)}},
+        {"without CHOOSE, with signs of the background", {line_at("» = YOUR LEAGUE", 800, 720), line_at("- #", 1100, 790), line_at("VA", 1240, 1230)}},
+        {"not read", {}},
+        {"not read, but signs of the background", {line_at("= VA", 1000, 720)}},
+        //  (what is read when a part of the title is blurred on the real picture of 25 December: it is no word of the name of the first league)
+        {"read as LEAGUE", {line_at("LEAGUE", 1061, 720)}},
+        {"read as ACHOOSE LEAGUE", {line_at("ACHOOSE", 707, 720), line_at("LEAGUE", 1061, 720)}},
+        {"read as CHOOSE YOUR", {line_at("CHOOSE YOUR", 707, 720)}},
+        {"read as OUR LEAGUE", {line_at("‘OUR LEAGUE", 902, 720)}},
+        {"read as YOUR LEAGU", {line_at("ACHOOSE YOUR LEAGU®", 707, 720)}},
+        {"read as LAGUE", {line_at("LAGUE", 1070, 720), line_at("- ~ Z", 1100, 790)}},
+    };
+    for (const auto& [name, title] : titles){
+        for (const bool pale : {false, true}){
+            const Nav::Lines lines = league_screen(title, pale);
+            const QString of = QString("with its title %1%2 ").arg(name, pale ? ", the next leagues read as well," : "");
+            check(Nav::screen_kind(lines, false, "Great League") == "league", of + "it is not known: " + Nav::screen_kind(lines, false, "Great League"));
+            check(told(lines) == both, of + "the open leagues are " + told(lines));
+            check(Nav::league_lines(Nav::open_part(lines), "Great League").empty(), of + "a league that comes next is taken for an open one");
+        }
+    }
+    //  A smaller canvas of the same shape: the same leagues.
+    Nav::Lines scaled = league_screen({line_at("LEAGUE", 1061, 720)});
+    for (Nav::Line& line : scaled){
+        line.x = line.x * 1080 / 1768;
+        line.y = line.y * 1080 / 1768;
+        for (Nav::Word& word : line.words){
+            word.x = word.x * 1080 / 1768;
+            word.y = word.y * 1080 / 1768;
+        }
+    }
+    const std::vector<std::pair<QString, int>> narrow = Nav::read_leagues(scaled, 1080);
+    check(narrow == Nav::read_leagues(league_screen({}), 1768) && narrow.size() == 2, QString("on a smaller screen %1 leagues are read").arg(narrow.size()));
+    check(Nav::screen_kind(scaled, false, "Great League", 1080.0 / 1768) == "league", "it is not known on a smaller screen");
+    //  A name of which a line is not read, under a part of the title: what is read of it, or no league at all, never a league with the word of the title.
+    const auto without = [](std::initializer_list<int> rows){
+        Nav::Lines out;
+        for (const Nav::Line& line : league_screen({line_at("LEAGUE", 1061, 720)})){
+            if (std::find(rows.begin(), rows.end(), line.y) == rows.end()){
+                out.push_back(line);
+            }
+        }
+        return out;
+    };
+    const QString cup_only = "Holiday Cup: Great League Edition 1500 at y 1322";
+    check(told(without({1015})) == "Master League: Mega 10000 at y 937, " + cup_only, "without the last line of a name the leagues are " + told(without({1015})));
+    check(told(without({937})) == "Edition 10000 at y 1015, " + cup_only, "without the first line of a name the leagues are " + told(without({937})));
+    check(told(without({937, 1015})) == cup_only, "without the name of the first league the leagues are " + told(without({937, 1015})));
+    //  A limit that is not read: the league under it keeps its own name and place.
+    check(told(without({1104})) == cup_only, "without the limit of the first league the leagues are " + told(without({1104})));
+    //  One open league: with a part of the title, not without it (the party screen shows one league with its limit too).
+    const Nav::Lines one{line_at("ULTRA LEAGUE", 1056, 971), line_at("MAX CP PER POKÉMON: 2.500", 1025, 1058)};
+    Nav::Lines titled = one;
+    titled.push_back(line_at("YOUR LEAGUE", 890, 720));
+    check(Nav::screen_kind(titled, false, "Great League") == "league", "one open league under YOUR LEAGUE is not the list");
+    check(Nav::screen_kind(one, false, "Great League") == "other", "one league without the title is taken for the list");
+    //  A cup between two leagues: LIMITED SELECTION is its last line, not the name of the next one.
+    Nav::Lines cup = one;
+    cup.push_back(line_at("LIMITED SELECTION", 1054, 1120));
+    cup.push_back(line_at("MASTER LEAGUE", 1056, 1330));
+    cup.push_back(line_at("MAX CP PER POKÉMON: NO LIMIT", 1025, 1420));
+    check(told(cup) == "Ultra League 2500 at y 971, Master League 10000 at y 1330", "the league under a cup is " + told(cup));
+    //  What is not the list: the PARTY tab of the Battle screen (its leagues are in the middle), the party screen with its own words not read, and the
+    //  Battle screen.
+    check(Nav::screen_kind({line_at("GREAT LEAGUE", 780, 640), line_at("MAX CP PER POKÉMON: 1.500", 700, 710), line_at("ULTRA LEAGUE", 780, 2010),
+                            line_at("MAX CP PER POKÉMON: 2.500", 700, 2085)}, false, "Little League") == "other", "the PARTY tab is taken for it");
+    check(Nav::screen_kind({line_at("HOLIDAY CUP: GREAT", 640, 460), line_at("LEAGUE EDITION", 700, 541), line_at("MAX CP PER POKÉMON: 1.500", 640, 675),
+                            line_at("LIMITED SELECTION - ELIGIBLE", 640, 742), line_at("NEW PARTY", 805, 1322)}, false, "Little League") == "other",
+          "the party screen is taken for it");
+    check(Nav::screen_kind({line_at("BATTLE PARTY", 525, 150), line_at("GO BATTLE LEAGUE", 705, 1276),
+                            line_at("MASTER LEAGUE: MEGA EDITION, HOLIDAY CUP: GREAT LEAGUE EDITION", 376, 1510),
+                            line_at("CHOOSE A REWARD TIER TO ENTER THE GO BATTLE LEAGUE", 414, 1596)}, false, "Great League") == "home",
+          "the Battle screen is taken for it");
+    return wrong;
+}
+
+
+//  ---- a fight that the fight loop lets go of too early (24 December 2026)
+
+//  The party screen of a league, and the fight after it.  Every call of fight() plays the next line of `script`: the result ("" when the loop ended
+//  without one) and what is on the screen then.
+class LetGo : public Pretend::Game{
+public:
+    //  ATTACK: the fight during a charged attack, without its name boxes.  BACK there, and on the party screen, brings the question
+    //  'Exit the Trainer Battle?' (ASK_FIGHT, ASK_PARTY).  LIST: the leagues, with a word of the title that was not read (16:36 that day: "YOUR
+    //  LEAGUE", so a screen that is not known); BACK asks the same there (ASK_LIST).  LEAGUES: the same with the leagues that were read under it (NEXT:
+    //  and the ones that come next).  HOME: the Battle screen, its BATTLE button opens LIST.
+    enum Screen{ PARTY, FIGHT, ATTACK, MAP, ASK_FIGHT, ASK_PARTY, LIST, ASK_LIST, LEAGUES, LEAGUES_NEXT, HOME };
+    struct Part{
+        QString result;
+        Screen after;
+    };
+    LetGo(const cv::Mat& fight, Screen first, std::vector<Part> script) : m_fight(fight), m_script(std::move(script)){
+        m_league = "Great League";
+        show(first);
+    }
+    int fights = 0;
+    int backs = 0;                              //  BACK in the middle of the fight
+    int taps = 0;                               //  taps of the menus in the middle of the fight
+    int given_up = 0;                           //  YES to 'Exit the Trainer Battle?' in a fight
+    int left = 0;                               //  BACK on the list with leagues that can be read
+    QStringList teams;                          //  the parties that the fights were fought with
+    bool stopped = false;                       //  the person pressed Stop during the fight
+
+    cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
+    Nav::Lines lines() override{
+        Nav::Lines out;
+        if (asked()){
+            for (const auto& [text, y] : {std::pair<const char*, int>("EXIT THE TRAINER BATTLE?", 950), std::pair<const char*, int>("YES", 1231),
+                                          std::pair<const char*, int>("NO", NO_AT)}){
+                Nav::Line line;
+                line.text = text;
+                line.x = 884;
+                line.y = y;
+                line.words.push_back(Nav::Word{line.text, 884, y});
+                out.push_back(line);
+            }
+        }
+        if (m_screen == LEAGUES || m_screen == LEAGUES_NEXT){
+            return league_screen({line_at("YOUR LEAGUE", 890, 720)}, m_screen == LEAGUES_NEXT);
+        }
+        if (m_screen == HOME){
+            return {line_at("BATTLE PARTY", 525, 150), line_at("LONGEST STREAK: 10", 874, 590), line_at("BATTLE", 728, 2166)};
+        }
+        if (m_screen == LIST){
+            Nav::Line line;
+            line.text = "YOUR LEAGUE";
+            line.x = 884;
+            line.y = 720;
+            line.words.push_back(Nav::Word{line.text, 884, 720});
+            out.push_back(line);
+        }
+        if (m_screen == PARTY){
+            for (const auto& [text, y] : {std::pair<const char*, int>("GREAT LEAGUE", 300), std::pair<const char*, int>("MAX CP PER POKEMON: 1500", 380),
+                                          std::pair<const char*, int>("CHOOSE YOUR PARTY", 1100), std::pair<const char*, int>("1498 1499 1497", 1488),
+                                          std::pair<const char*, int>("TOXTRICITY WEEZING NOCTOWL", 1815), std::pair<const char*, int>("USE THIS PARTY", 1930)}){
+                Nav::Line line;
+                line.text = text;
+                line.x = 553;
+                line.y = y;
+                int x = 553;
+                for (const QString& word : line.text.split(' ')){
+                    line.words.push_back(Nav::Word{word, x, y});
+                    x += y > 1400 && y < 1900 ? 330 : 120;                  //  (the CPs and the names of the party: a tile further)
+                }
+                out.push_back(line);
+            }
+        }
+        return out;
+    }
+    void touch(int, int y) override{
+        taps += m_screen == FIGHT ? 1 : 0;
+        if (m_screen == MAP && (size_t)fights < m_script.size()){       //  (the menus between the map and the party screen are not played here)
+            show(PARTY);
+            return;
+        }
+        if (m_screen == HOME && y > 2050){
+            show(LIST);
+            return;
+        }
+        if ((m_screen == LEAGUES || m_screen == LEAGUES_NEXT) && y > 1246 && y < 1650){     //  (the card of the cup)
+            show(PARTY);
+            return;
+        }
+        if (asked()){
+            const bool yes = y < NO_AT - 60;
+            given_up += yes && m_screen == ASK_FIGHT ? 1 : 0;
+            show(yes ? MAP : m_screen == ASK_FIGHT ? FIGHT : m_screen == ASK_LIST ? LIST : PARTY);
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{
+        backs += m_screen == FIGHT ? 1 : 0;
+        left += m_screen == LEAGUES || m_screen == LEAGUES_NEXT ? 1 : 0;
+        show(m_screen == ATTACK ? ASK_FIGHT : m_screen == PARTY ? ASK_PARTY : m_screen == LIST || m_screen == LEAGUES || m_screen == LEAGUES_NEXT ? ASK_LIST : MAP);
+    }
+    bool stop() override{ return stopped && fights > 0; }
+    Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>&) override{
+        QStringList mons;
+        for (const Battle::Mon& mon : team){
+            mons << mon.species;
+        }
+        teams << mons.join("/");
+        const Part& part = m_script.at(std::min((size_t)fights, m_script.size() - 1));
+        fights++;
+        t += 20;
+        show(part.after);
+        Loop::Result out;
+        const bool over = part.result == "win" || part.result == "loss";
+        out.result = over ? part.result : QString();
+        out.why = over ? QString() : stopped ? QString("stopped") : !part.result.isEmpty() ? part.result : QString("back on the map");
+        return out;
+    }
+
+private:
+    static constexpr int NO_AT = 1400;
+    bool asked() const{ return m_screen == ASK_FIGHT || m_screen == ASK_PARTY || m_screen == ASK_LIST; }
+    void show(Screen screen){
+        m_screen = screen;
+        map = screen == MAP;
+    }
+    const cv::Mat m_fight;
+    const std::vector<Part> m_script;
+    Screen m_screen = MAP;
+};
+
+int check_let_go(const QString& fixtures, QStringList& report){
+    const cv::Mat raw = cv::imread((fixtures + "/fight/fight_ready.jpg").toStdString());
+    if (raw.empty()){
+        report << "FAILED: the picture of a fight is not there: fight/fight_ready.jpg";
+        return 1;
+    }
+    cv::Mat fight;
+    cv::resize(raw, fight, cv::Size(REF_W, REF_H), 0, 0, cv::INTER_CUBIC);
+
+    struct Case{
+        const char* name;
+        LetGo::Screen first;
+        std::vector<LetGo::Part> script;
+        int count;
+        bool stopped;
+        int fights;                             //  what has to come out
+        int fought;
+        int backs;
+    };
+    const LetGo::Screen PARTY = LetGo::PARTY, FIGHT = LetGo::FIGHT, ATTACK = LetGo::ATTACK, MAP = LetGo::MAP, LIST = LetGo::LIST,
+        LEAGUES = LetGo::LEAGUES, LEAGUES_NEXT = LetGo::LEAGUES_NEXT, HOME = LetGo::HOME;
+    const std::vector<Case> cases = {
+        {"let go of three times", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", MAP}}, 1, false, 4, 1, 0},
+        {"on the screen when the battles begin", FIGHT, {{"", FIGHT}, {"loss", MAP}}, 1, false, 2, 1, 0},
+        {"still on after the second one without a result", PARTY, {{"", PARTY}, {"", FIGHT}, {"loss", MAP}}, 5, false, 3, 1, 0},
+        {"let go of during an attack", PARTY, {{"", ATTACK}, {"win", MAP}}, 1, false, 2, 1, 0},
+        {"let go of during an attack, with more battles to come", PARTY, {{"", ATTACK}, {"", ATTACK}, {"loss", MAP}}, 2, false, 3, 1, 0},
+        {"without a result that ends on its party screen", PARTY, {{"", PARTY}}, 1, false, 1, 0, 0},     //  (YES to the question is right there)
+        {"without a result before one that is won", PARTY, {{"", PARTY}, {"win", LIST}}, 2, false, 2, 1, 0},     //  (YES again: that fight is over)
+        {"on the screen when the person presses Stop", PARTY, {{"", FIGHT}}, 5, true, 1, 0, 0},
+        {"that is over, with the leagues not read before the next one", PARTY, {{"loss", LIST}, {"win", MAP}}, 2, false, 2, 2, 0},     //  (YES, and on)
+        {"that is over, with a part of the title of the leagues", PARTY, {{"loss", LEAGUES}, {"win", MAP}}, 2, false, 2, 2, 0},     //  (25 December, 02:37)
+        {"that is over, with the leagues that come next", PARTY, {{"loss", LEAGUES_NEXT}, {"win", MAP}}, 2, false, 2, 2, 0},
+        {"after a part of the title of the leagues", LEAGUES, {{"win", MAP}}, 1, false, 1, 1, 0},
+        {"without a result, then the menus and the leagues not read", PARTY, {{"", HOME}, {"win", MAP}}, 2, false, 2, 1, 0},     //  (25 December, 00:34)
+        {"after the menus and the leagues not read", HOME, {{"win", MAP}}, 1, false, 1, 1, 0},
+        {"that hangs", PARTY, {{Loop::TOO_LONG, FIGHT}}, 5, false, 1, 0, 1},        //  (eight minutes of it are enough)
+        {"let go of often, in two battles", PARTY, {{"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT}, {"win", PARTY}, {"", FIGHT}, {"", FIGHT}, {"", FIGHT},
+            {"", FIGHT}, {"win", MAP}}, 3, false, 10, 2, 0},
+        {"that never ends", PARTY, {{"", FIGHT}}, 1, false, 7, 0, 1},       //  (six times again, and then the way back to the map after all)
+    };
+    int wrong = 0;
+    const QString party = "toxtricity/weezing/noctowl";
+    for (const Case& one : cases){
+        LetGo game(fight, one.first, one.script);
+        game.stopped = one.stopped;
+        const Run run = battle_run(game, {}, one.count);
+        if (game.fights != one.fights || run.fought != one.fought || game.backs != one.backs || game.taps != 0 || game.given_up != 0 || game.left != 0
+            || game.told.contains("RESTARTED")){
+            wrong++;
+            report << QString("FAILED: a fight %1: the loop was started %2 times (not %3), %4 fought (not %5), BACK in the fight %6 times (not %7), "
+                              "%8 taps of the menus in it, given up %10 times, BACK on the leagues %11 times - %9").arg(one.name).arg(game.fights).arg(one.fights)
+                              .arg(run.fought).arg(one.fought).arg(game.backs).arg(one.backs).arg(game.taps).arg(game.told.join(" / ")).arg(game.given_up).arg(game.left);
+        }
+        if (one.first == PARTY && game.teams.count(party) != game.fights){          //  (the wrong team in mind chooses the wrong Pokémon and shields)
+            wrong++;
+            report << QString("FAILED: a fight %1 was not fought on with the party of its party screen: %2").arg(one.name, game.teams.join(", "));
+        }
+    }
+    return wrong;
+}
+
 }
 
 
@@ -482,6 +802,9 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
             }
         }
     }
+
+    wrong += check_leagues(report);
+    wrong += check_let_go(fixtures, report);
 
     const double start = root.value("start").toDouble();
     int events = 0;

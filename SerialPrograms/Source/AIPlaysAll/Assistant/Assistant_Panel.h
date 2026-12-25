@@ -128,6 +128,12 @@ private:
     void refresh_local_model();
     //  Takes what is in the fields of the local model into the settings.
     void save_local_model();
+    //  And what is in the fields of its price.
+    void save_local_price();
+    //  What to know about its address: what it costs, and who can read along.
+    void refresh_local_note();
+    //  Under the empty chat: where what is written goes.
+    void refresh_where_it_goes();
 
 private:
     Service& m_service;
@@ -148,6 +154,7 @@ private:
     QWidget* m_rows_widget = nullptr;
     QVBoxLayout* m_rows = nullptr;
     QWidget* m_empty = nullptr;
+    QLabel* m_where_it_goes = nullptr;
     QLabel* m_status = nullptr;
     QPlainTextEdit* m_input = nullptr;
     QPushButton* m_send = nullptr;
@@ -176,6 +183,9 @@ private:
     QComboBox* m_local_model = nullptr;
     QLineEdit* m_local_key = nullptr;
     QLabel* m_local_key_state = nullptr;
+    QLineEdit* m_local_input_usd = nullptr;
+    QLineEdit* m_local_output_usd = nullptr;
+    QLabel* m_local_note = nullptr;
     QLabel* m_local_result = nullptr;
 
     //  The settings.

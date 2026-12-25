@@ -304,8 +304,8 @@ Ending play(
         if (!usage.cost_known && limits.max_cost > 0 && !warned_no_price){
             warned_no_price = true;
             host.log(
-                "AI Plays: this build does not know the price of the model, so the cost limit cannot "
-                "stop the session. The limit on actions still does.",
+                "AI Plays: the price of the model is not known, so the cost limit cannot stop the session. The "
+                "limit on actions still does. (The price goes under \"Where the AI runs\", in the settings of the chat.)",
                 COLOR_ORANGE
             );
         }
@@ -338,7 +338,7 @@ Ending play(
             host.show("Claude: " + event.said, COLOR_WHITE);
         }
         turns++;
-        if (limits.max_cost > 0 && usage.cost_known && usage.cost_usd >= limits.max_cost){
+        if (limits.max_cost > 0 && usage.cost_usd >= limits.max_cost){
             summary = "Stopped at a cost of about " + money(usage.cost_usd) + ", the most this session may cost.";
             break;
         }

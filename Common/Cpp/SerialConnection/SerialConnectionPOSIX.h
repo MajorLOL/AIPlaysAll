@@ -41,30 +41,25 @@ public:
     {
 //        std::cout << "desired baud = " << baud << std::endl;
 
-        if (name.starts_with("/dev/")){
-            m_fd = open(name.c_str(), O_RDWR | O_NOCTTY);
-        }else{
-            m_fd = open(("/dev/"+name).c_str(), O_RDWR | O_NOCTTY);
-        }
+        const std::string path = name.starts_with("/dev/") ? name : "/dev/" + name;
+        m_fd = open(path.c_str(), O_RDWR | O_NOCTTY);
         if (m_fd == -1){
             int error = errno;
-            std::string str = "Unable to open serial connection. Error = " + std::to_string(error);
+            //  AIPlaysAll: the group that may use the port, for the text of
+            //  EACCES. (macOS has no usermod, and lets every user use it.)
+            std::string group;
+#ifndef __APPLE__
             if (error == EACCES){
-                //  AIPlaysAll: not "run as sudo" (the whole program as root),
-                //  but the group that may use the port: dialout on Ubuntu and
-                //  Debian, uucp on Arch.
-                std::string path = name.starts_with("/dev/") ? name : "/dev/" + name;
-                std::string group = "dialout";
+                group = "dialout";
                 struct stat info;
                 if (stat(path.c_str(), &info) == 0){
                     if (const struct group* g = getgrgid(info.st_gid)){
                         group = g->gr_name;
                     }
                 }
-                str += " (permission denied)\nYour user may not use " + path + ". Add it to the group " + group +
-                    " once: sudo usermod -aG " + group + " $USER\nThen log out and in again (or restart the computer).";
             }
-            throw ConnectionException(nullptr, std::move(str));
+#endif
+            throw ConnectionException(nullptr, serial_open_error_posix(path, error, group));
         }
 
         set_baud_rate(baud_rate);

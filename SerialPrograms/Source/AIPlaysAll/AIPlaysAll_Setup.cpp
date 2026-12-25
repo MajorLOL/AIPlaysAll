@@ -96,6 +96,7 @@
 #include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
@@ -133,6 +134,7 @@
 #include "AIPlaysAll_Theme.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
+#include "Assistant/Assistant_Settings.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -741,7 +743,7 @@ public:
         return folder;
     }
     //  ---- the test log: one zip with the debug report, the error pictures
-    //  of the run and the end of the log (AIPlaysAll_TestLog.h)
+    //  and videos of the run and the end of the log (AIPlaysAll_TestLog.h)
     //  Not made yet for this error (once per error and run).
     bool test_log_due(const QString& error) const{
         return !error.isEmpty() && error != m_test_log_error;
@@ -1025,17 +1027,24 @@ public:
     virtual void set_state(bool busy, const QString& text) override{
         if (busy && !m_app_busy){
             //  A new run: its error gets a test log of its own, with the
-            //  pictures from now on.
+            //  pictures from now on. The error of the run before is over: the
+            //  window says so up to half a second later, and a run that is
+            //  over by then would get a test log for it.
             m_app_busy_since = QDateTime::currentMSecsSinceEpoch();
             m_test_log_error.clear();
+            m_app_error.clear();
         }
         //  Said twice a second while a program runs (how long it runs).
         if (busy == m_app_busy && text == m_app_state){
             return;
         }
+        const bool stopped = m_app_busy && !busy;
         m_app_busy = busy;
         m_app_state = text;
         redraw();
+        if (stopped){
+            window_test_log();
+        }
     }
     virtual void set_sleep_text(const QString& text) override{
         m_app_sleep = text;
@@ -1071,9 +1080,19 @@ public:
         }
         m_app_error = text;
         redraw();
-        //  The zip for testers, once for this error (see make_test_log()).
-        if (test_log_due(text) && (m_page == nullptr || !m_page->program_error(*this, text))){
-            make_test_log(basic_report(text), QStringList(), text, 0, true);
+        window_test_log();
+    }
+    //  The zip for testers, once for this error (see make_test_log()). Not
+    //  while the program is still busy: the window hears of the error first,
+    //  and then the program saves its error report (the picture, the log and
+    //  the video, which takes seconds). set_state() comes back when it stopped.
+    void window_test_log(){
+        if (m_app_busy || !test_log_due(m_app_error)){
+            return;
+        }
+        const QString error = m_app_error;
+        if (m_page == nullptr || !m_page->program_error(*this, error)){
+            make_test_log(basic_report(error), QStringList(), error, 0, true);
         }
     }
     //  The debug report of a program that did not run on the programs page
@@ -2678,12 +2697,12 @@ const std::vector<const char*>& console_needs(const QString& console){
     };
     static const std::vector<const char*> PS_CLASSIC{"A PlayStation Classic", ESP32S3, PICO, CAPTURE};
     static const std::vector<const char*> PS_DIRECT{
-        "A PlayStation 4 or 5 (a PlayStation 5 takes it in PS4 games only)", ESP32S3,
-        "A Brook Wingman XE (bought, about 40 dollars or euros): it answers the console's check", CAPTURE,
+        "A PlayStation 4 or 5", ESP32S3,
+        "A Brook Wingman XE (bought, about 40 dollars or euros; on a PS5 only PS4 games) or a Wingman P5 (about 70 to 80; PS5 games too, says Brook): it answers the console's check", CAPTURE,
     };
     static const std::vector<const char*> XBOX_DIRECT{
         "An Xbox One or Series", ESP32S3,
-        "A Brook Wingman XB 3 (bought): it answers the console's check", CAPTURE,
+        "A Brook Wingman XB 3 (bought; not the XB 2, which no longer works on these consoles, says Brook): it answers the console's check", CAPTURE,
     };
     static const std::vector<const char*> STEAM{
         "A Steam Deck with a USB-C dock that has HDMI, or a PC with Steam", ESP32S3,
@@ -3397,8 +3416,8 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     //  Straight into a PlayStation 4 or 5, or an Xbox One or Series: the
     //  ESP32-S3 as a Switch pad (a licensed HORIPAD) into a bought Brook
     //  Wingman, which plays the console's own controller and answers its
-    //  check of a pad (no open adapter does). Faster than Remote Play: no
-    //  network and no stream.
+    //  check of a pad (open firmware only passes that on to a licensed
+    //  device). Faster than Remote Play: no network and no stream.
     const char* const ADAPTER_CABLES_SUB =
         "Plug the port labeled COM or UART into the computer. The port labeled USB or OTG goes into the adapter, in a later step. They are not interchangeable.";
     const char* const ADAPTER_TYPE_SUB =
@@ -3407,7 +3426,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
         {"Connect the ESP32-S3", ADAPTER_CABLES_SUB, Action::DEVICE},
         {"Flash the firmware", "Pick the port of the ESP32-S3 and the firmware version, then press Flash now.", Action::FIRMWARE},
         {"Restart the board", "Press the EN or RESET button, or unplug both cables and plug them in again.", Action::NONE},
-        {"Prepare the adapter", "Update the Brook Wingman XE to its latest firmware with Brook's updater. It plays a PlayStation 4 controller: a PlayStation 5 takes it in PS4 games only.", Action::NONE},
+        {"Prepare the adapter", "Update the Brook Wingman to its latest firmware with Brook's updater. A PlayStation 5 takes the Wingman XE in PS4 games only; the Wingman P5 plays PS5 games too, says Brook.", Action::NONE},
         {"Connect the adapter", "Plug the adapter into a USB port of the console, and the USB or OTG port of the ESP32-S3 into the adapter. The console's picture goes into the capture card over HDMI.", Action::NONE},
         {"Select the controller and the port", "In the program, pick Serial: PABotBase2 in the first dropdown, then your device as the serial port. Click Reset Ctrl if it is not listed.", Action::PORTS},
         {"Pick the type and test", ADAPTER_TYPE_SUB, Action::NONE},
@@ -3423,7 +3442,7 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     };
     static const BoardSpec ESP32S3_PS_DIRECT_SPEC = {
         ESP32S3_PS_DIRECT, sizeof(ESP32S3_PS_DIRECT) / sizeof(ESP32S3_PS_DIRECT[0]),
-        "Wired, through a bought Brook Wingman XE, straight into the console. Experimental. Seven steps.", "NS1: Wired Controller",
+        "Wired, through a bought Brook Wingman XE or P5, straight into the console. Experimental. Seven steps.", "NS1: Wired Controller",
         1, -1, 5, 6, 6, true
     };
     static const BoardSpec ESP32S3_XBOX_DIRECT_SPEC = {
@@ -11056,8 +11075,10 @@ private:
     //  A line of the log as the page shows it: without "[Console 0]: " in
     //  front (there is one console on this page; the tool tip and the log
     //  file keep it).
+public:
     //  What an error means for you and what to do, in plain words, for the
     //  errors that come most (from the testers' logs); otherwise in general.
+    //  Public for the setup test.
     static QString error_advice(const QString& error){
         if (error.contains(missing_card_advice())){
             return missing_card_advice();
@@ -11075,14 +11096,29 @@ private:
         if (e.contains("cannot reach the phone")){
             return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
         }
+        //  Before the words "board" and "capture" below: these errors have
+        //  them too, but nothing is wrong with the board or the picture.
+        if (e.contains("no sound comes in")){
+            return T("No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.");
+        }
+        if (e.contains("port of the board does not open") && e.contains("is in use")){
+            return T("Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.");
+        }
+        if (e.contains("port of the board does not open") && e.contains("may not use")){
+            return T("Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.");
+        }
         if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
             return T("The board stopped answering. Unplug it, plug it in again and press Start.");
+        }
+        if (e.contains("black all over")){
+            return T("The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.");
         }
         if (e.contains("video") || e.contains("capture") || e.contains("no picture")){
             return T("The picture of the capture card stopped. Check its cable, and that no other program has the card.");
         }
         return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.");
     }
+private:
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
@@ -12683,7 +12719,7 @@ constexpr ConsoleInfo CONSOLES[] = {
     //  The PlayStation 4 and 5 and the Xbox One and Series once more, straight
     //  into the console through a bought Brook Wingman (faster than Remote
     //  Play: no network, no stream). Experimental: not tried yet.
-    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE",    true},
+    {"psdirect",    "PS4 and PS5, direct",  "Through a bought Brook Wingman XE or P5",    true},
     {"xboxdirect",  "Xbox One and Series, direct", "Through a bought Brook Wingman XB 3", true},
     //  A Steam Deck or a PC with Steam: the wired board as its USB gamepad.
     //  Experimental: not tried yet.
@@ -19629,6 +19665,51 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the value after token, password and authorization is taken out");
         checker.check(scrubbed.contains("max_tokens: 4096") && scrubbed.contains("a token count of 5") && scrubbed.contains("the game's name"),
             "the rest of a line is left as it was");
+
+        const QString services = scrub_private_text(
+            "sk-or-v1-0123456789abcdef0123456789abcdef and sk-proj-Ab_Cd-0123456789 and sk-0123456789abcdefghijABCDEFGHIJ\n"
+            "AIzaSyA0123456789_abcdefghijklmnopqrstu and gsk_0123456789abcdefghijABCD\n"
+            "the task-force, risk-free, disk-0123 and task-or-network-error\n"
+        );
+        checker.check(!services.contains("0123456789") && services.count("<api key>") == 5,
+            "the keys of other AI services are taken out");
+        checker.check(services.contains("the task-force, risk-free, disk-0123 and task-or-network-error"),
+            "a word that only looks a little like a key stays");
+
+        //  A key of any form that the program keeps, as the log could have it.
+        const QString own_key = "Winter/Garden+42=";
+        const QString line = "GET /v1/models?key=" + QString::fromLatin1(QUrl::toPercentEncoding(own_key)) + " as " + own_key + ".";
+        checker.check(scrub_private_text(line).contains("Garden"), "a key that the program does not know has no form to go by");
+        {
+            const QString file = QDir(scratch.path()).filePath("Scrub-Keys.json");
+            Assistant::SecretStore store(file);
+            QString error;
+            store.set(Assistant::Secret::LOCAL_MODEL_KEY, own_key, error);
+            store.set(Assistant::Secret::OBS_PASSWORD, "stream", error);
+            QFile::remove(file);
+        }
+        checker.check(!scrub_private_text(line).contains("Garden") && scrub_private_text(line).contains("<hidden>"),
+            "a key that the program keeps is taken out, whatever its form, also after it is gone from the file");
+        {
+            //  A key that a file still has from an earlier run, which nothing
+            //  opened yet.
+            const QString kept_folder = QDir(scratch.path()).filePath("scrub-kept");
+            QDir().mkpath(kept_folder);
+            const QString file = QDir(kept_folder).filePath("AIPlaysAll-Other-Token.json");
+            const QString kept = "Rainbow-Bridge-1234";
+            {
+                Assistant::SecretStore store(file);
+                QString error;
+                store.set(Assistant::Secret::TWITCH_TOKEN, kept, error);
+            }
+            forget_scrubbed_secrets();
+            const bool unknown = scrub_private_text("Sent " + kept + ".").contains(kept);
+            Assistant::hide_kept_keys(kept_folder);
+            checker.check(unknown && scrub_private_text("Sent " + kept + ".") == "Sent <hidden>.",
+                "the keys in the files of the program are known before anything uses them");
+        }
+        checker.check(scrub_private_text("the stream goes on") == "the stream goes on",
+            "a short password that is a word does not empty the log");
     }
 
     //  A secret (a Discord token, a webhook address) is sealed in the settings file where the computer can.
@@ -21793,7 +21874,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             setup_log_level("[Global]: Serial port refresh took 2,333 ms. Further updates shorter than this will be suppressed.", 1) == 0 &&
             setup_log_level("Current Stats: Runs: 3 - Errors: 1 - Wins: 2", 0) == 0 &&
             setup_log_level("Found 2 unsent error reports.", 0) == 0 &&
-            setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2,
+            setup_log_level("ConnectionException: GetCommState() failed. Error = 5", 0) == 2 &&
+            setup_log_level("COM4 is in use, most likely by another program. (Error = 5)\nClose it, or unplug the board.", 0) == 2,
             "harmless lines are no warning or error, real ones still are");
         programs_canvas.wait(0.3);
         save(programs_canvas, folder, "setup-46-programs-copied");
@@ -21841,6 +21923,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/ErrorDumps/20200101-000000-old.png", "old");
             write(app + "/PokemonGo/pictures/g_stuck.png", "png");
             write(app + "/PokemonGo/gamebot_daily.json", "{}");
+            //  Two error reports: one with its video, one whose video is
+            //  still being written (its last part, "moov", is not there yet).
+            const QByteArray video = QByteArray::fromHex("0000000c") + "ftypisom" + QByteArray::fromHex("0000000c") + "mdat" + "abcd";
+            write(app + "/ErrorReportsLocal/20261204-180002/Video.mp4", video + QByteArray::fromHex("00000008") + "moov");
+            write(app + "/ErrorReportsLocal/20261204-180002/Report.json", "{}");
+            write(app + "/ErrorReportsLocal/20261204-180003/Video.mp4", video);
             {
                 QFile old(app + "/ErrorDumps/20200101-000000-old.png");
                 if (old.open(QIODevice::ReadWrite)){
@@ -21867,6 +21955,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(!names.contains("pictures/ErrorDumps/20200101-000000-old.png"), "but not the pictures of long ago");
             checker.check(names.contains("pictures/PokemonGo/g_stuck.png") && names.contains("PokemonGo/gamebot_daily.json"),
                 "and the pictures and the day of the Pokemon GO bot");
+            checker.check(names.contains("ErrorReports/20261204-180002/Video.mp4") && names.contains("ErrorReports/20261204-180002/Report.json") &&
+                text.contains("- ErrorReports/20261204-180002/Video.mp4 (") && text.contains(", 1 error videos and "),
+                "and the video of the last seconds before the error");
+            checker.check(!names.contains("ErrorReports/20261204-180003/Video.mp4") &&
+                text.contains("(1 error video left out, not written to the end"),
+                "but not a video that is not finished: the report says so");
             checker.check(text.contains("# AIPlaysAll debug report") &&
                 text.contains("Last save or checkpoint: Saved. To go on from this save later: start at segment C1_05_BROCK, step 8."),
                 "the report says where the program last saved");
@@ -23032,7 +23126,20 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.2);
         checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and pressing it does not close it");
         save(window_screen, folder, "setup-64-window-running");
+        //  An error comes before the program has stopped: its error report
+        //  (with the video) is being saved, so the test log waits for that.
+        window_screen.set_error("Unable to find the door.");
+        window_screen.wait(0.2);
+        checker.check(window_screen.last_test_log().isEmpty(), "while the program still saves its error report there is no test log yet");
         window_screen.set_state(false, "Ready");
+        checker.check(window_screen.last_test_log().endsWith(".zip") && QFile::exists(window_screen.last_test_log()),
+            "it is made when the program stopped");
+        //  The next run is stopped before the window heard that this error is over.
+        const QString door_zip = window_screen.last_test_log();
+        window_screen.set_state(true, "Running Push Joy Sticks");
+        window_screen.set_state(false, "Ready");
+        checker.check(window_screen.last_test_log() == door_zip, "and not once more for a run after it that had no error");
+        window_screen.set_error(QString());
         window_screen.wait(0.3);
         checker.check(window_screen.hit_enabled("host-back"), "when it stops the way back is open again");
         //  It stopped with an error: the header says why.
@@ -23045,7 +23152,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             save(window_screen, folder, "setup-64b-window-error");
             //  The zip for testers is made once for that error, and shown.
             const QString zip = window_screen.last_test_log();
-            checker.check(zip.endsWith(".zip") && QFile::exists(zip) && window_screen.last_folder().endsWith("Debug"),
+            checker.check(zip.endsWith(".zip") && zip != door_zip && QFile::exists(zip) && window_screen.last_folder().endsWith("Debug"),
                 "a program that stopped with an error leaves a test log (zip) in the folder Debug");
             window_screen.set_error(QString());
             window_screen.set_error("Unable to detect the overworld.");
@@ -23128,6 +23235,26 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("errcard:close");
         window_screen.wait(0.3);
         checker.check(!window_screen.has_hit("errcard:close"), "and Close puts it away");
+        //  The advice on the card fits errors that also name the capture card
+        //  or the board. (The texts of the port are those of
+        //  serial_open_error_windows() and serial_open_error_posix(), whose
+        //  own test holds the words that are looked for.)
+        {
+            //  In English, whatever language the pictures are made in.
+            const QString before = current_language_code();
+            preview_language("en");
+            const auto advice = [](const std::string& error){
+                return ProgramsPage::error_advice(QString::fromStdString(error));
+            };
+            const std::string refused = "The port of the board does not open (COM4):\n\n";
+            checker.check(advice(no_audio_message()).startsWith("No sound of the game"), "no sound: the card is about the sound, not the picture");
+            checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
+            checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
+            checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
+            checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
+            checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
+            preview_language(before);
+        }
 
         //  A story program that starts again by itself (AIPlaysAll_AutoRestart.h),
         //  while the capture card of this installation was unplugged.

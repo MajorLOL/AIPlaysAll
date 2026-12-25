@@ -43,6 +43,8 @@ const double SHOT_LAG = 0.25;                       //  s: from asking for a scr
 const double ROTATE_JITTER[2] = {0.0, 0.4};
 const double IDLE_RANGE[2] = {6.0, 11.0};           //  s: the wait when a round is done
 const double GIFT_INTERVAL = 3600;                  //  s
+const int GIFT_TRIES = 3;                           //  the daily run: a round of the gifts that did not come off comes again, up to this many rounds ...
+const double GIFT_AGAIN = 600;                      //  ... and this many s after the last one ended (only in C++)
 const double MENU_CHECK_INTERVAL = 600;             //  s
 const double STOP_LOAD = 0.5;                       //  s: let the stop screen finish loading
 const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until the first look at the ring ...
@@ -54,6 +56,16 @@ const double SPIN_REST = 600;                       //  ... and the stops are le
                                                     //  spin for 5 to 57 minutes, of a stop right next to the trainer, while Pokémon were caught as usual
 const int VOTE_PICTURES = 2;                        //  the vote over pictures: this many new screenshots after the first (only in C++)
 const double VOTE_PAUSE = 0.3;                      //  s between two pictures of the vote
+//  Where a tap hardly ever opens a Pokémon (only in C++, with the sight filters).  The 1652 taps of 5 - 24 December 2026: of the 59 above FAR_Y one
+//  opened (of the 79 between y 1000 and 1050 it was 58), so what is seen there stands too far away; of the 17 this low in front of the trainer one
+//  opened (of the 21 up to 55 pixels higher it was 10).  Why the game does not take those is not known; a Bidoof that did not open there on
+//  24 December did open as soon as the camera had turned.  Of the 10 on the trainer himself, this close to his middle, none opened.
+const int FAR_Y = 900;
+const int LOW_Y = 1795;
+const int LOW_DX = 210;
+const int TRAINER_DX = 60;
+const double FOOT_STOP = 0.3;                       //  how sure an enlarged look or a new picture is of a PokéStop before its foot is left alone ...
+const double WHOLE_STOP = 0.4;                      //  ... and the look at the whole screen, before only its own box of that stop counts
 
 //  spin_stop.py
 const int PLAYER_X = 884;                           //  the place of the player on the map
@@ -122,9 +134,11 @@ bool rocket_letter(const cv::Mat& img, const Detection& o){
 //  What stands at the foot of a PokéStop is not a Pokémon either: since 22 December 2026 the game puts a golden decoration on a heap of snow
 //  there, and the detector takes it for one.  Of the 294 taps on a "Pokémon" of that day and the next 55 were on this spot, and every one of
 //  them opened the PokéStop; of the 612 taps of the two weeks before none was.
-bool at_the_foot(const Detection& o, const Detection& stop){
-    const int below = o.cy - stop.cy;
-    return stop.label.find("pokestop") != std::string::npos && std::abs(o.cx - stop.cx) < 0.35 * stop.w && below > 0 && below < 0.8 * stop.h;
+//  (Not in the disc itself: what one look takes for a small stop can be the Pokémon that another look sees at the same place.)
+bool at_the_foot(int x, int y, const Detection& stop){
+    const int below = y - stop.cy;
+    return stop.label.find("pokestop") != std::string::npos && std::abs(x - stop.cx) < 0.35 * stop.w
+        && below > 0.35 * stop.h && below < 0.8 * stop.h;
 }
 
 int floor_half(int n){
@@ -276,7 +290,7 @@ bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired){
     return true;
 }
 
-bool cooled(Host& host, State& state, int x, int y){
+bool cooled(Host& host, State& state, int x, int y, bool weak){
     const double now = host.wall();
     std::vector<Cool> keep;
     for (const Cool& c : state.cooldown){
@@ -286,7 +300,7 @@ bool cooled(Host& host, State& state, int x, int y){
     }
     state.cooldown.swap(keep);
     for (const Cool& c : state.cooldown){
-        if (std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
+        if ((weak || !c.only_weak) && std::abs(x - c.x) < 150 && std::abs(y - c.y) < 150){
             return true;
         }
     }
@@ -340,6 +354,48 @@ void bag_before_battles(Host& host, State& state){
     }
 }
 
+namespace{
+
+//  Is it time for the gifts?  Once an hour; the daily run has one round for each app.  (Until 24 December 2026 that was its only try: in the logs of
+//  three weeks 30 of the 92 rounds did not find the friend list (2), lost it on the way (19), read no friend on it (5) or ended in an error (4).
+//  None of them came back, and after 28 of them the app was played for more than ten minutes more.)
+bool gifts_due(Host& host, const State& state){
+    if (!host.wanted("daily_cycle")){
+        return host.wall() - state.gift_last > GIFT_INTERVAL;
+    }
+    return state.gift_last == 0.0 || (state.gift_fails > 0 && state.gift_fails < GIFT_TRIES && host.wall() - state.gift_failed > GIFT_AGAIN);
+}
+
+void gifts(Host& host, State& state){
+    const auto failed = [&]{
+        if (!host.wanted("daily_cycle")){
+            return;                                     //  (the next round comes within the hour anyway)
+        }
+        state.gift_fails++;
+        state.gift_failed = host.wall();
+        host.log(state.gift_fails < GIFT_TRIES
+            ? QString("gifts: this round did not come off - trying again in %1 min").arg((int)(GIFT_AGAIN / 60))
+            : QString("gifts: %1 rounds did not come off - no more gifts for this app in this run").arg(state.gift_fails));
+    };
+    state.gift_last = host.wall();
+    bool done;
+    try{
+        done = host.gifts_round();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception&){                     //  (no picture of the phone, for example: that ends this step)
+        failed();
+        throw;
+    }
+    if (done){
+        state.gift_fails = 0;
+    }else{
+        failed();
+    }
+}
+
+}
+
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
         const double now = host.wall();
@@ -354,10 +410,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         bag_first(host, state);
         return 3;
     }
-    const bool gifts_due = host.wanted("daily_cycle") ? state.gift_last == 0.0 : host.wall() - state.gift_last > GIFT_INTERVAL;
-    if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due){
-        state.gift_last = host.wall();
-        host.gifts_round();
+    if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due(host, state)){
+        gifts(host, state);
         return 3;
     }
     //  the trainer itself (head and body) is never tapped.  A Pokémon at the trainer's feet is: it is a real wild one when the tap
@@ -377,10 +431,45 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         return std::abs(x - px) < 200 && -300 < y - py && y - py < 260;
     };
 
+    //  At the foot of a PokéStop that any look saw: also of one that stands behind the trainer (it is not opened itself, so scan() drops it), and
+    //  of one that only an enlarged look or a look at the new picture found.  Those two count from FOOT_STOP on (the run of 24 December 2026, 11:55:
+    //  the trainer himself was a "PokéStop" of 0.21), and not where the look at the whole screen has the same stop: its box is the better one (11:21:
+    //  the enlarged one was so much taller that a Sizzlipede in front of the stop stood at its foot).
+    auto at_a_foot = [&](int x, int y){
+        return std::any_of(eyes.raw.begin(), eyes.raw.end(), [&](const Brain::RawHit& h){
+            if (!at_the_foot(x, y, h.found)){
+                return false;
+            }
+            return h.source == 'w' || (h.found.score >= FOOT_STOP && std::none_of(eyes.raw.begin(), eyes.raw.end(), [&](const Brain::RawHit& w){
+                return w.source == 'w' && w.found.score >= WHOLE_STOP && w.found.label.find("pokestop") != std::string::npos
+                    && std::abs(h.found.cx - w.found.cx) < 130 && std::abs(h.found.cy - w.found.cy) < 200;
+            }));
+        });
+    };
+    //  Why the place where the "Pokémon" is now, on the newest picture, is not tapped (empty: it is).
+    auto left_alone = [&](int x, int y){
+        if (!filters){
+            return QString();
+        }
+        if (at_a_foot(x, y)){
+            return QString("it is the foot of a PokéStop");
+        }
+        if (y >= LOW_Y && std::abs(x - px) < LOW_DX){
+            return QString("a tap this low hardly ever opens anything (it can when the camera has turned)");
+        }
+        if (std::abs(x - px) < TRAINER_DX && -300 < y - py && y - py < 40){     //  (scan() leaves him out, but the looks after it can end on him)
+            return QString("it is the trainer");
+        }
+        return QString();
+    };
+
     typedef std::pair<std::vector<Detection>, std::vector<Detection>> Scan;
     std::vector<Detection> weak;                        //  Pokémon that are not sure enough, but would be tapped otherwise (for the vote)
+    std::optional<Detection> refused;                   //  the surest one that only its place keeps from a tap (or a vote), and why (for the diary)
+    const char* refused_why = "";
     auto scan = [&](bool tiles){
         weak.clear();
+        refused.reset();
         Scan out;
         for (const Detection& o : eyes.map_objects(img, tiles)){
             const bool dropped = o.label == "pokemon" ? on_trainer(o) : (std::abs(o.cx - px) < 130 && -280 < o.cy - py && o.cy - py < 160);
@@ -399,28 +488,35 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
                 if (std::abs(o.cx - b.cx) < b.w / 2.0 && std::abs(o.cy - b.cy) < b.h / 2.0){
                     return true;
                 }
-                if (filters && at_the_foot(o, b)){
-                    return true;
-                }
+            }
+            return false;
+        };
+        auto wanted = [&](const Detection& o, bool vote){
+            if (o.cy >= 1820 || o.cx >= 1400                    //  the buttons on the right / at the bottom
+                || on_stop(o) || cooled(host, state, o.cx, o.cy, vote)
+                || (buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
+                || (filters && rocket_letter(img, o))){
+                return false;
+            }
+            const char* why = !filters ? nullptr : o.cy < FAR_Y ? "too_far" : at_a_foot(o.cx, o.cy) ? "stop_foot" : nullptr;
+            if (why == nullptr){
+                return true;
+            }
+            if (!refused.has_value() || o.score > refused->score){
+                refused = o;
+                refused_why = why;
             }
             return false;
         };
         for (const Detection& o : out.first){
-            if (o.label == "pokemon" && o.score >= eyes.th.pokemon
-                && o.cy < 1820 && o.cx < 1400                   //  not the buttons on the right / at the bottom
-                && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
-                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
-                && !(filters && rocket_letter(img, o))){
+            if (o.label == "pokemon" && o.score >= eyes.th.pokemon && wanted(o, false)){
                 out.second.push_back(o);
             }
         }
         //  the weak ones: every look's Pokémon from th.vote on (the whole screen and the enlarged middle), with the same filters
         for (const Brain::RawHit& h : eyes.raw){
             const Detection& o = h.found;
-            if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o)
-                && o.cy < 1820 && o.cx < 1400 && !on_stop(o) && !cooled(host, state, o.cx, o.cy)
-                && !(buddy_walks && beside_trainer(o.cx, o.cy) && host.wall() < state.near_until)
-                && !(filters && rocket_letter(img, o))){
+            if (o.label == "pokemon" && o.score >= eyes.th.vote && o.score < eyes.th.pokemon && !on_trainer(o) && wanted(o, true)){
                 weak.push_back(o);
             }
         }
@@ -447,6 +543,9 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     Sight::Diary* diary = host.sight();
     if (diary != nullptr){
         diary->look(host.wall(), img, eyes.raw, seen.second.empty() && looking && (eyes.hint || state.rotation.steps % 2 == 0));
+        if (looking && refused.has_value()){
+            diary->event(refused_why, refused->cx, refused->cy, refused->score);
+        }
     }
     //  the vote over pictures (only in C++): nothing sure enough, but a weak hit; is it there in every picture?
     std::optional<Brain::Seen> voted;
@@ -469,7 +568,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
             yes++;
             last = one;
         }
-        if (yes == VOTE_PICTURES){
+        const QString why = yes == VOTE_PICTURES ? left_alone(last->x, last->y) : QString();
+        if (yes == VOTE_PICTURES && why.isEmpty()){
             host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in all %4 pictures - tapping it")
                 .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(VOTE_PICTURES + 1));
             voted = last;
@@ -481,9 +581,10 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
                 diary->event("vote_yes", cand.cx, cand.cy, cand.score);
             }
         }else{
-            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures - left alone")
-                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1));
-            state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN});
+            host.log(QString("weak Pokémon on map (%1, %2) [%3] seen in %4 of %5 pictures%6 - left alone")
+                .arg(cand.cx).arg(cand.cy).arg(fixed(cand.score, 2)).arg(yes + 1).arg(VOTE_PICTURES + 1)
+                .arg(why.isEmpty() ? QString() : ", but " + why));
+            state.cooldown.push_back(Cool{cand.cx, cand.cy, host.wall() + GONE_COOLDOWN, why.isEmpty()});
             if (diary != nullptr){
                 diary->event("vote_no", cand.cx, cand.cy, cand.score);
             }
@@ -572,6 +673,15 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
         const int fx = found->x;                        //  where it is right now
         const int fy = found->y;
+        const QString why = left_alone(fx, fy);         //  (the new picture can show a stop that the first one did not)
+        if (!why.isEmpty()){
+            if (diary != nullptr){
+                diary->event("gone", x, y, sc);
+            }
+            host.log(QString("Pokémon on map (%1, %2) [%3], but %4 - left alone").arg(fx).arg(fy).arg(fixed(sc, 2), why));
+            state.cooldown.push_back(Cool{fx, fy, host.wall() + GONE_COOLDOWN});
+            return 1;
+        }
         const int bw = found->w;
         const int bh = found->h;
         const bool next_to = beside_trainer(fx, fy);
@@ -592,6 +702,7 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         }
         host.tap(tx, ty);
         state.cooldown.push_back(Cool{fx, fy, host.wall() + 60});       //  not the same spot again right away
+        state.stop_tap.reset();
         state.last_tap.kind = QString("pokemon");
         state.last_tap.xy = Point{fx, fy};
         state.last_tap.near = next_to;
@@ -604,9 +715,12 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         const int x = stops[0].cx;
         const int y = stops[0].cy;
         host.log(QString("PokéStop on map (%1, %2) [%3] - opening").arg(x).arg(y).arg(fixed(sc, 2))
-            + (stops[0].label == "rocket_pokestop" ? QString(" (Team GO Rocket is there: battling it)") : QString()));
+            + (stops[0].label != "rocket_pokestop" ? QString()
+               : filters && (full || host.wall() < state.rocket_rest_until) ? QString(" (Team GO Rocket is there: no battle while the storage is full)")
+               : QString(" (Team GO Rocket is there: battling it)")));
         state.last_tap.kind = QString("stop");
         state.last_tap.xy = Point{x, y};
+        state.stop_tap = Cool{x, y, host.wall()};
         state.rocket_stop = stops[0].label == "rocket_pokestop" || rocket_near(stops[0]);
         host.tap(x, y);
         state.cooldown.push_back(Cool{x, y, host.wall() + 60});

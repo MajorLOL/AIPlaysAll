@@ -43,6 +43,13 @@ void resume_game_from_home(
     bool skip_home_press = false
 );
 
+//  AIPlaysAll: the user to start a game with: the program's own choice, or the
+//  console's "User Profile Position" if the program has none (0). Every program
+//  that chooses a user on the user-select screen, or presses A on it, asks this.
+//  0 = nobody chose: the user that the cursor is on. On a Switch 2 that is always
+//  the first one, so the log then says so.
+uint8_t user_slot_to_use(ConsoleHandle& console, uint8_t user_slot);
+
 void move_to_user(ProControllerContext& context, uint8_t user_slot);
 void move_to_user(JoyconContext& context, uint8_t user_slot);
 
@@ -61,6 +68,7 @@ void start_game_from_home(
 //  From the home menu:
 //      1.  Close the game.
 //      2.  Restart the game using the current user.
+//          (AIPlaysAll: or the one of user_slot_to_use().)
 //  This does not enter all the way into the game. It only starts the reopens
 //  the game.
 void from_home_close_and_reopen_game(

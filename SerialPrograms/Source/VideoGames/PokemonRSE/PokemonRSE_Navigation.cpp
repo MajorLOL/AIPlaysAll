@@ -7,6 +7,7 @@
  */
 
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Random.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
@@ -18,6 +19,7 @@
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
+#include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
@@ -83,6 +85,79 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
 
 
 
+//  AIPlaysAll: Until the first row of the menu is chosen. A is only pressed
+//  while the message of a dry battery is on the screen: on CONTINUE it would
+//  load the game. "ups": the cursor can be this many rows down (it stops at
+//  the first one, and the message does not listen to UP).
+static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& context, int ups){
+    BatteryDryDetector battery_dry(COLOR_BLUE);
+    LoadMenuDetector load_menu(COLOR_RED);
+    bool message_seen = false;
+    //  The message takes 5 to 10 seconds: two pages, letter by letter.
+    const WallClock deadline = current_time() + std::chrono::seconds(30);
+    while (current_time() < deadline){
+        //  Let the animations finish
+        pbf_wait(context, 500ms);
+        context.wait_for_all_requests();
+        VideoSnapshot screen = console.video().snapshot();
+        if (!screen){
+            continue;
+        }
+        if (battery_dry.detect(screen)){
+            if (!message_seen){
+                console.log_warning(
+                    "A message before the menu (the battery of the cartridge is dry): closing it. "
+                    "Without a clock, Ruby and Sapphire start with the same random seed after every reset."
+                );
+                message_seen = true;
+            }
+            pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+            continue;
+        }
+        if (load_menu.detect(screen)){
+            return true;
+        }
+        if (ups > 0){
+            ups--;
+            pbf_press_dpad(context, DPAD_UP, 80ms, 170ms);
+            continue;
+        }
+        //  Still the title screen: it starts white, which LoadMenuDetector
+        //  takes for the menu. START does nothing in the menu and in the
+        //  message. The wait is for the fade to the menu, which is white too.
+        pbf_press_button(context, BUTTON_PLUS, 100ms, 900ms);
+    }
+    return false;
+}
+
+bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context){
+    LoadMenuWatcher load_menu(COLOR_RED);
+    BatteryDryWatcher battery_dry(COLOR_BLUE);
+    int ret = run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            pbf_mash_button(context, BUTTON_PLUS, 1000ms);
+            //  The title screen may come later. START does nothing in the
+            //  menu and in the message.
+            for (int c = 0; c < 4; c++){
+                pbf_wait(context, 1400ms);
+                pbf_press_button(context, BUTTON_PLUS, 100ms, 0ms);
+            }
+            context.wait_for_all_requests();
+        },
+        { load_menu, battery_dry }
+    );
+    context.wait_for_all_requests();
+    return ret >= 0 && wait_for_load_menu(console, context, 0);
+}
+
+bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context){
+    //  At most five rows (with MYSTERY GIFT and MYSTERY EVENTS), and one look
+    //  while the menu still fades in.
+    return wait_for_load_menu(console, context, 5);
+}
+
+
 bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context){
     // A + B + Select + Start
     pbf_press_button(context, BUTTON_B | BUTTON_A | BUTTON_MINUS | BUTTON_PLUS, 360ms, 1440ms);
@@ -92,29 +167,12 @@ bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context){
     context.wait_for_all_requests();
 
     //Wait for save file select screen
-    //WhiteScreenOverWatcher whitescreen(COLOR_RED);
-    LoadMenuWatcher load_menu(COLOR_RED);
-
-    int ls = run_until<ProControllerContext>(
-        console, context,
-        [](ProControllerContext& context){
-            pbf_mash_button(context, BUTTON_PLUS, 1000ms);
-            pbf_wait(context, 5000ms);
-            context.wait_for_all_requests();
-        },
-        { load_menu }
-    );
-    context.wait_for_all_requests();
-    if (ls == 0){
-        //console.log("Entered load menu. (WhiteScreenOver)");
+    if (enter_load_menu(console, context)){
         console.log_info("Entered load menu. (LoadMenu)");
     }else{
         console.log_warning("soft_reset(): Unable to enter load menu.");
         return false;
     }
-    //Let the animations finish
-    pbf_wait(context, 500ms);
-    context.wait_for_all_requests();
 
     //Load game
     pbf_press_button(context, BUTTON_A, 160ms, 320ms);

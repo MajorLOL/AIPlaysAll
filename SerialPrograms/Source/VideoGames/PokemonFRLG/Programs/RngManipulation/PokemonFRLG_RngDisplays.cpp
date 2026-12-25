@@ -61,6 +61,10 @@ void SidHelperDisplay::set(uint16_t trainerId, const std::vector<std::pair<std::
     tid.set(std::to_string(trainerId));
     sids.set(get_sids_string(sid_messages));
 }
+void SidHelperDisplay::reset(){
+    tid.set("-");
+    sids.set("-");
+}
 
 std::string RngTargetDisplay::result_to_string(const AdvPokemonResult& pokemon, const std::string& species, uint8_t level){
     const RngStats* stats = frlg_rng_stats().get_nothrow(species);

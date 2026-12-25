@@ -217,13 +217,24 @@ class Adb:
 
     def quick(self, *args):
         """A short `adb shell` command (a tap, a swipe, a key): through the shell that stays open
-        (ShellSession) when there is one, else as `run("shell", ...)`. The same command either way."""
-        session = self.session
-        if session is not None:
-            done = session.run(" ".join(str(a) for a in args))
-            if done is not None:
-                return done
-        return self.run("shell", *args)
+        (ShellSession) when there is one, else as `run("shell", ...)`. The same command either way.
+        A phone whose Android takes no touches from a computer is a 403."""
+        try:
+            session = self.session
+            done = session.run(" ".join(str(a) for a in args)) if session is not None else None
+            if done is None:
+                done = self.run("shell", *args)
+        except AgentError as error:
+            self._refused(error.message)
+            raise
+        self._refused(done)
+        return done
+
+    @staticmethod
+    def _refused(text):
+        for line in text.splitlines():
+            if "INJECT_EVENTS" in line:
+                raise AgentError(403, "the phone refuses touches from this computer (%s)" % line.strip()[:200])
 
     session = None
 
@@ -1580,6 +1591,8 @@ class Phone:
         try:
             out = self.adb.quick("{ " + "; ".join(parts) + "; } 2>&1")
         except AgentError as e:
+            if e.status == 403:
+                raise
             out = str(e)
         return {"out": out if isinstance(out, str) else out.decode(errors="ignore")}
 
