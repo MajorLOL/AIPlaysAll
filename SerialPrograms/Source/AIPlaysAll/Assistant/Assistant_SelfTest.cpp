@@ -171,6 +171,7 @@ struct TestBackend::Data{
     //  What the page of signing in brought along, and what its models got.
     QByteArray openrouter_challenge;
     std::vector<QByteArray> openrouter_requests;
+    QByteArray last_request;
     int next_call = 1;
 
     //  GitHub: files by their id, the files of each tree, the commits, and
@@ -252,6 +253,7 @@ struct TestBackend::Data{
 
         if (host == "api.anthropic.com"){
             claude_requests++;
+            last_request = request.body;
             HttpResponse response;
             if (answers.empty()){
                 return json_response(500, QJsonObject{
@@ -521,6 +523,10 @@ void TestBackend::signs_in_with(const QUrl& page){
 
 std::vector<QByteArray> TestBackend::requests_to_openrouter() const{
     return m_data->openrouter_requests;
+}
+
+QByteArray TestBackend::last_request() const{
+    return m_data->last_request;
 }
 
 

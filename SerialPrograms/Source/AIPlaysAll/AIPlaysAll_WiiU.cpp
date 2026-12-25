@@ -651,6 +651,9 @@ public:
         use(frame);
         return true;
     }
+    virtual bool picture_is_new() const override{
+        return m_stale == 0;
+    }
     virtual std::string read_text(const ImageViewRGB32& picture) override{
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
     }
@@ -754,6 +757,9 @@ public:
     virtual std::string screen() override{
         return m_any.screen();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch"){
             return m_any.run(call);
@@ -778,6 +784,7 @@ public:
         int gy = 0;
         touch_point(x, y, m_options.picture_width, m_options.picture_height, gx, gy);
         m_console.touch(gx, gy, std::chrono::milliseconds(ms));
+        m_any.done(call);
         result.text = "Touched (" + std::to_string(x) + ", " + std::to_string(y) + ") for " + std::to_string(ms) +
             " ms. Look to see what it did.";
         return result;

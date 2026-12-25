@@ -17,6 +17,8 @@
  *  -   Every result ends with what the program sees without help: how much
  *      of the picture changed through the action, and whether it still
  *      moves. That tells whether a press did anything, for a few tokens.
+ *      An action that leaves the same screen as it was again and again is
+ *      told too (ClaudePlays_Tries.h).
  *
  *  -   Where the game's other programs have a routine to save the game, and
  *      the user allows saving, it is a tool too.
@@ -34,8 +36,10 @@
 #include <stdint.h>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
+#include "Common/Cpp/Time.h"
 #include "ClaudePlays_Engine.h"
 #include "ClaudePlays_Games.h"
 #include "ClaudePlays_Consoles.h"
@@ -145,6 +149,10 @@ public:
     //  The picture on the screen once all of the above has been done on the
     //  console: "use" is called with it. False if no video comes in.
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) = 0;
+    //  The last screen() gave a picture that came in after it was called. False:
+    //  the stream stands still and it was the one of before, so that nobody can
+    //  tell what an action did. (Only where a console knows it.)
+    virtual bool picture_is_new() const{ return true; }
     //  The text in a picture as the program reads it, its lines from top to
     //  bottom.
     virtual std::string read_text(const ImageViewRGB32& picture) = 0;
@@ -233,6 +241,8 @@ int picture_tokens(int width, int height);
 
 //  (Below.)
 struct ScreenThumb;
+struct ScreenSight;
+class Tries;
 
 class AnyGame : public Game{
 public:
@@ -242,11 +252,17 @@ public:
     virtual std::string instructions() const override;
     virtual std::string screen() override;
     virtual PlayResult run(const PlayCall& call) override;
+    virtual std::string tried() const override;
+    //  An action that is not one of these tools was done on the console (a
+    //  touch): whether it changed anything shows in the next picture.
+    void done(const PlayCall& call);
 
 private:
     PlayConsole& m_console;
     GameFacts m_facts;
     AnyGameOptions m_options;
+    //  What was tried and changed nothing.
+    std::shared_ptr<Tries> m_tries;
     //  Where the game is in the capture (content_box()).
     PictureBox m_box;
 
@@ -275,6 +291,32 @@ ScreenThumb screen_thumb(const ImageViewRGB32& picture);
 double thumb_difference(const ScreenThumb& first, const ScreenThumb& second);
 //  A black screen: a fade, or a scene loading.
 bool thumb_is_black(const ScreenThumb& thumb);
+
+//  The screen in more detail, to be sure that it is the same one: a cell of
+//  ScreenThumb hides a digit of a number that changed, or the light behind
+//  another line of a menu.
+struct ScreenSight{
+    static const int WIDTH = 256;
+    static const int HEIGHT = 144;
+    ScreenThumb thumb;
+    //  How bright each cell is, row by row. (Fewer cells than pixels: a picture
+    //  smaller than this grid has one for each pixel.)
+    std::vector<uint8_t> cells;
+
+    bool valid() const{ return thumb.valid() && !cells.empty(); }
+};
+ScreenSight screen_sight(const ImageViewRGB32& picture);
+//  Two pictures of the same screen: no cell differs by more than the video's
+//  noise. False if one of the two has no picture.
+bool same_sight(const ScreenSight& first, const ScreenSight& second);
+
+//  The screen after an action is the one of before it. "after" and "later": two
+//  pictures after it, a moment apart. (Not of a black screen, or without video:
+//  there is nothing to see. Nor where something moves by itself.)
+bool screen_stayed(const ScreenSight& before, const ScreenSight& after, const ScreenSight& later);
+//  A picture of a capture card, by the time it came in, is one of now. The
+//  program keeps the last one while the card stands still.
+bool is_recent(WallClock taken);
 
 //  What the program says of the screen at the end of a result: "Screen: 22%
 //  of the picture differs from before the action; still now." A change of

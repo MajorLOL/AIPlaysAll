@@ -77,6 +77,8 @@ The AI does not watch the video. It gets tools, and the program runs each call o
 
 Every result ends with what the program sees by itself: how much of the picture changed through the action, and whether it still moves ("Screen: 21% of the picture differs from before the action; still now."). That tells whether a press did anything, for a few tokens. A picture or the text can also be asked for with an action, so that seeing what a press did needs no call of its own.
 
+An AI that is stuck tends to do the same again. So the program remembers which actions left which screen as it was: the third time the same action does that, and after five actions in a row that did, the result says so and lists what was tried there. It is still known when the conversation starts over, and when the player comes back to that screen. A touch (Android, Vita, 3DS, Wii U) counts at the next picture. Where something moves by itself (water, grass, a blinking arrow) it mostly says nothing, and of several touches between two pictures, or while the picture stands still, never. When the screen is another one at the next call (what an action did came late), that action is taken off the list again; its own result may have named it already.
+
 What the AI says with a call ("The door is locked, so I look for the key.") is in the program's log and over the video. Sonnet, Opus and Fable give their longer remarks as a note between two calls; Anthropic's API sends a short summary of it, because the program asks for that. Their thinking itself is not shown.
 
 In **FireRed and LeafGreen** the tools are those of the AutoStory instead, and every result says what its detectors find on the screen: a text box and its text, a YES/NO question, a battle, the start menu.
@@ -102,7 +104,7 @@ What keeps a session cheap:
 - Text instead of pictures: the line about the screen after every action, and `read_text` for dialogs and menus. A picture of the whole screen is 640 x 360 unless you choose another size (about 299 tokens), packed as a JPEG. In FireRed and LeafGreen it is the game's own 240 x 160 pixels doubled (about 216 tokens), and the program's own reading of the screen comes with every result.
 - One call for many presses, a held stick, a mashed button, a wait for the end of a loading screen. In FireRed and LeafGreen the AutoStory's routines do a whole battle or scene for one call, without a token in between.
 - The smallest model, Claude Haiku 5.5, is the default.
-- A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with the AI's own notes and the last six actions, so that the AI does not read the whole past of a long session again with every request.
+- A conversation that has grown to 40,000 tokens, or to 3 MB of pictures, is started over with the AI's own notes, the last six actions and what was tried on this screen without a change, so that the AI does not read the whole past of a long session again with every request.
 
 What keeps the wait short: Anthropic's API keeps the conversation for a few minutes (a [message thread](https://platform.claude.com/docs/en/build-with-claude/message-threads), a beta of the API), so a request sends only what is new, the last result with its picture, and not all the earlier pictures once more. For a conversation with 3 MB of pictures that is about 1.6 seconds per action on a line that uploads 20 Mbit per second (arithmetic, not a measurement). The API keeps it in memory, encrypted, and deletes it at most an hour after the last request. When it no longer has the conversation, the program sends all of it once more by itself. The line in the log after every ten actions says how much was sent. The AI Assistant works the same way; a local model gets the whole conversation each time.
 
@@ -201,6 +203,7 @@ AI Plays is in [ClaudePlays](ClaudePlays), on top of `Assistant_Play`:
 |---|---|
 | `ClaudePlays_Engine` | The session every game shares: the goal and the tools go to the AI, each call is run, the AI's notes and the last actions are kept, the conversation is started over when it has grown, the limits on actions and cost. A game brings its tools (`Game`), a program its log and numbers (`Host`). |
 | `ClaudePlays_AnyGame` | The tools for a game without routines of its own (look, read_text, press, hold, mash, wait), on a console behind an interface (`PlayConsole`), so that they run in a test without one. How two pictures are told apart is here too. |
+| `ClaudePlays_Tries` | What was tried and changed nothing: when the AI is told, and which screens it is remembered of. |
 | `ClaudePlays_Games` | What each list's AI Plays tells the AI about its game. A new game is one more entry. |
 | `ClaudePlays_Program` | The program itself, the console with a Pro Controller and with a Joy-Con, the games' own save routines, and the list Other Games. |
 

@@ -1226,6 +1226,191 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
             }
 
+            //  An action that changes nothing, again and again (ClaudePlays/
+            //  ClaudePlays_Tries.h): the third result says so, and a
+            //  conversation that starts over knows what was tried.
+            {
+                struct StuckConsole : public MadeUpConsole{
+                    //  The stream does not stand still.
+                    bool fresh = true;
+                    //  A wait takes as long as it says.
+                    bool waits = false;
+                    //  The screen is another one from so many pictures on.
+                    int changes_at = 0;
+                    virtual void hold(const ClaudePlays::PadInput& input, std::chrono::milliseconds) override{
+                        did.push_back(input.buttons.empty() ? "stick" : input.buttons[0]);
+                    }
+                    virtual void wait(std::chrono::milliseconds duration) override{
+                        if (waits){
+                            std::this_thread::sleep_for(duration);
+                        }
+                    }
+                    virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
+                        if (changes_at > 0 && --changes_at == 0){
+                            presses++;
+                        }
+                        return MadeUpConsole::screen(use);
+                    }
+                    virtual bool picture_is_new() const override{
+                        return fresh;
+                    }
+                };
+                ClaudePlays::GameFacts facts;
+                facts.name = "a game made up for the test";
+                StuckConsole stuck;
+                ClaudePlays::AnyGame game(stuck, facts, ClaudePlays::AnyGameOptions());
+                Assistant::PlayCall press;
+                press.name = "press";
+                Assistant::PlayCall look;
+                look.name = "look";
+                look.input = "{}";
+                std::vector<std::string> texts;
+                for (const char* input : {
+                    "{\"buttons\": [\"A\"]}", "{\"buttons\": [\"A\"], \"read\": \"bottom\"}", "{\"buttons\":[\"A\"],\"look\":\"full\"}",
+                }){
+                    press.input = input;
+                    texts.push_back(game.run(press).text);
+                    texts.push_back(game.run(look).text);
+                }
+                const std::string SAME = "Pressed A. Screen: the same as before the action; still now.";
+                const std::string LOOKED = "Screen: still now. [A picture of the screen.]";
+                const std::string TOLD = "\nThe program: 3 actions left this screen as it was, as far as it can tell: ";
+                bool told_well =
+                    texts[0] == SAME && texts[2].rfind(SAME + "\nText in its bottom part", 0) == 0 &&
+                    texts[4].rfind(
+                        SAME + " [A picture of the screen.]" + TOLD + "press {\"buttons\":[\"A\"]} (3 times). ", 0
+                    ) == 0 &&
+                    texts[1] == LOOKED && texts[5] == LOOKED;
+                //  Not of a screen that came by itself since.
+                told_well = told_well && game.tried() == "press {\"buttons\":[\"A\"]} (3 times)";
+                stuck.presses++;
+                told_well = told_well && game.tried().empty();
+
+                //  Nothing is said of a stream that stands still, and a wait
+                //  is not an action.
+                StuckConsole still;
+                still.fresh = false;
+                ClaudePlays::AnyGame unsure(still, facts, ClaudePlays::AnyGameOptions());
+                press.input = "{\"buttons\": [\"A\"]}";
+                for (int time = 0; time < 3; time++){
+                    const std::string text = unsure.run(press).text;
+                    told_well = told_well && text == SAME && unsure.tried().empty();
+                }
+                still.fresh = true;
+                told_well = told_well && unsure.tried().empty();
+                Assistant::PlayCall pause;
+                pause.name = "wait";
+                pause.input = "{\"ms\": 1000}";
+                for (int time = 0; time < 5; time++){
+                    const std::string text = unsure.run(pause).text;
+                    told_well = told_well && text.find("The program:") == std::string::npos && unsure.tried().empty();
+                }
+
+                //  A touch counts at the next picture, once what it did can be
+                //  on it, also where the picture comes a second late.
+                StuckConsole phone;
+                ClaudePlays::AnyGameOptions late;
+                late.timing.video_delay_ms = 1000;
+                ClaudePlays::AnyGame touched(phone, facts, late);
+                Assistant::PlayCall touch;
+                touch.name = "touch";
+                touch.input = "{\"x\": 10, \"y\": 20}";
+                texts.push_back(touched.run(look).text);
+                for (int time = 0; time < 3; time++){
+                    touched.done(touch);
+                    let_run(500);
+                    texts.push_back(touched.run(look).text);
+                    let_run(1000);
+                    texts.push_back(touched.run(look).text);
+                }
+                for (size_t index = 6; index < 12; index++){
+                    told_well = told_well && texts[index] == LOOKED;
+                }
+                told_well = told_well &&
+                    texts[12].rfind(LOOKED + TOLD + "touch {\"x\":10,\"y\":20} (3 times). ", 0) == 0;
+                //  Not in the result of a look that saw the screen change.
+                for (bool changes : {false, true}){
+                    //  (A look in the same answer waits for what the touch did.)
+                    StuckConsole screen;
+                    screen.waits = true;
+                    ClaudePlays::AnyGame game_of_touches(screen, facts, ClaudePlays::AnyGameOptions());
+                    game_of_touches.run(look);
+                    for (int time = 0; time < 3; time++){
+                        game_of_touches.done(touch);
+                        screen.changes_at = changes && time == 2 ? 2 : 0;
+                        texts.push_back(game_of_touches.run(look).text);
+                    }
+                    const bool told = texts.back().find(TOLD + "touch {\"x\":10,\"y\":20} (3 times). ") != std::string::npos;
+                    told_well = told_well && told != changes;
+                }
+
+                //  Nor when a press shows something for a moment, a little late:
+                //  the look behind it sees that, and then it is gone.
+                StuckConsole notice;
+                ClaudePlays::AnyGame noticed(notice, facts, ClaudePlays::AnyGameOptions());
+                for (int time = 0; time < 3; time++){
+                    texts.push_back(noticed.run(press).text);
+                    told_well = told_well && texts.back() == SAME;
+                    notice.changes_at = 2;
+                    noticed.run(look);
+                    notice.presses--;
+                }
+
+                const QJsonObject buttons{{"buttons", QJsonArray{"A"}}};
+                backend.claude_calls("press", buttons);
+                backend.claude_calls("press", buttons);
+                backend.claude_calls("done", QJsonObject{{"reached", false}, {"summary", "Nothing moves."}});
+                StuckConsole again;
+                TestHost again_host;
+                ClaudePlays::Ending again_ending;
+                AsyncTask again_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                    try{
+                        ClaudePlays::AnyGame again_game(again, facts, ClaudePlays::AnyGameOptions());
+                        Assistant::PlaySession session(ClaudePlays::make_setup(again_game, ClaudePlays::Model::HAIKU));
+                        //  The conversation starts over after every action.
+                        ClaudePlays::Limits limits;
+                        limits.restart_at_tokens = 1;
+                        again_ending = ClaudePlays::play(again_host, again_game, session, "A test of the interface.", limits);
+                    }catch (...){
+                        //  Stopped by the scope: what was done so far tells.
+                    }
+                });
+                for (int waited = 0; waited < 30000 && !again_task.is_finished(); waited += 20){
+                    let_run(20);
+                }
+                if (!again_task.is_finished()){
+                    again_host.cancel.cancel(nullptr);
+                }
+                again_task.wait_and_ignore_exceptions();
+                let_run(100);
+                std::string first;
+                const QJsonArray messages = QJsonDocument::fromJson(backend.last_request()).object().value("messages").toArray();
+                if (messages.size() == 1){
+                    const QJsonValue content = messages[0].toObject().value("content");
+                    first = (content.isArray() ? content.toArray()[0].toObject().value("text") : content).toString().toStdString();
+                }
+                const bool remembered =
+                    again_ending.actions == 2 && !again_ending.failed &&
+                    first.find(
+                        "Tried on the screen as it is now, which was the same again afterwards: "
+                        "press {\"buttons\":[\"A\"]} (2 times)."
+                    ) != std::string::npos;
+                if (told_well && remembered){
+                    logger.log(
+                        "Assistant test: an action that changes nothing three times is told, and a conversation that starts "
+                        "over knows of it.",
+                        COLOR_BLUE
+                    );
+                }else{
+                    failed++;
+                    logger.log("Assistant test: failed: an action that changes nothing again and again", COLOR_RED);
+                    for (const std::string& line : texts){
+                        logger.log("Assistant test:   a result: " + line, COLOR_RED);
+                    }
+                    logger.log("Assistant test:   the new conversation: " + first, COLOR_RED);
+                }
+            }
+
             //  Several calls in one answer where the session ends: at the last
             //  action and at the cost, a "done" behind another call counts, and
             //  nothing more is run. A last turn that does not come does not make

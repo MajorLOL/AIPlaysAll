@@ -1646,6 +1646,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h
     Source/AIPlaysAll/AIPlaysAll_About.cpp
     Source/AIPlaysAll/AIPlaysAll_About.h
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.cpp
