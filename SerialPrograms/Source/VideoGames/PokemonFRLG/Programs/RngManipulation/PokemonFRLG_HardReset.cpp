@@ -278,7 +278,7 @@ void reset_and_perform_blind_sequence(
                 const uint16_t extra_casts = fishing_text_watcher.extra_casts();
                 console.log(
                     "Extra casts of the rod: " + std::to_string(extra_casts)
-                    + (extra_casts % 2 == 0 ? "" : ". An odd number leaves this attempt one advance off.")
+                    + (extra_casts % 2 == 0 ? "" : ". An odd number shifts the advance that is hit by one, up or down.")
                 );
             }
             return;

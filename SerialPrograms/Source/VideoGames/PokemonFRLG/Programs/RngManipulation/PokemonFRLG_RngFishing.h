@@ -28,7 +28,7 @@ namespace PokemonFRLG{
 
 // The game calls Random() three times in a cast: the rounds, the dots and the bite (Task_Fishing() of pret/pokefirered).
 // That is what 1.5 frames of waiting do, so the button press that hits the target comes this much (ms) earlier for
-// each extra cast. After an odd number of them the half frame leaves it one advance off.
+// each extra cast. The half frame of an odd number shifts the advance that is hit by one, up or down.
 constexpr uint64_t FISHING_EARLIER_PER_CAST = 25;
 
 // The part (ms) of a slot with another cast that closes the text of the cast before
