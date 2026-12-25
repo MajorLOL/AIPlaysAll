@@ -67,6 +67,7 @@ struct Pads{
     std::string keys[PAD_SEATS];
     bool connected[PAD_SEATS] = {};
     std::vector<LocalPad> seen;
+    bool switch2 = false;
     LocalSend send;
     std::thread thread;
     std::atomic<bool> stopping{false};
@@ -120,8 +121,18 @@ void pad_loop(){
                 seen.push_back(LocalPad{local_pad_key(name, nth), local_pad_shown(name, nth)});
             }
             SDL_free(list);
+            //  A controller of the Switch 2 is no gamepad to this SDL.
+            bool switch2 = false;
+            int joysticks = 0;
+            SDL_JoystickID* all = SDL_GetJoysticks(&joysticks);
+            for (int c = 0; c < joysticks && all != nullptr && !switch2; c++){
+                switch2 = !SDL_IsGamepad(all[c]) &&
+                    is_switch2_pad(SDL_GetJoystickVendorForID(all[c]), SDL_GetJoystickProductForID(all[c]));
+            }
+            SDL_free(all);
             std::lock_guard<std::mutex> lg(p.lock);
             p.seen = std::move(seen);
+            p.switch2 = switch2;
         }
 
         std::string keys[PAD_SEATS];
@@ -208,6 +219,15 @@ std::vector<LocalPad> local_pads(){
 #endif
     std::lock_guard<std::mutex> lg(p.lock);
     return p.seen;
+}
+
+bool is_switch2_pad(uint16_t vendor, uint16_t product){
+    return vendor == 0x057e && (product == 0x2066 || product == 0x2067 || product == 0x2069 || product == 0x2073);
+}
+bool switch2_pad_unread(){
+    Pads& p = pads();
+    std::lock_guard<std::mutex> lg(p.lock);
+    return p.switch2;
 }
 
 void set_local_send(LocalSend send){

@@ -55,8 +55,8 @@ body:
     id: hardware
     attributes:
       label: Board and capture card
-      description: The board that presses the buttons (Pico W, Pico 2 W, ESP32, ESP32-S3, Raspberry Pi, none) and the capture card with its resolution and frame rate.
-      placeholder: "ESP32-S3, Elgato HD60 X at 1080p60"
+      description: The board that presses the buttons (Pico W, Pico 2 W, ESP32, ESP32-S3, Raspberry Pi, none) and the capture card with its resolution and frame rate. For a Switch, add its system version (System Settings, then System).
+      placeholder: "ESP32-S3, Elgato HD60 X at 1080p60, Switch 2 with system 21.0.0"
     validations:
       required: true
 
