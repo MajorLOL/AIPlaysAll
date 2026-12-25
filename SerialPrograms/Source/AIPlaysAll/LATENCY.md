@@ -39,7 +39,7 @@ Every route from AIPlaysAll to a game is the same chain: **the picture** comes i
 
 ## Measuring it yourself
 
-- AI Plays: every action in the log says how long the AI's turn took and how long the console took (`(the AI 2.1 s, the console 0.6 s)`), every tenth action and the end of the session give the average and the slowest turn. Through the MCP server it is the turn of your own AI program, such as Claude Code (`the AI program 2.1 s` in the log). That shows at once whether to choose a faster model or a smaller picture (the AI's part) or to look at the console's side.
+- AI Plays: every action in the log says how long the AI's turn took and how long the console took (`(the AI 2.1 s, the console 0.6 s)`), every tenth action and the end of the session give the average and the slowest turn. Through the MCP server it is the turn of your own AI program, such as Claude Code or Codex (`the AI program 2.1 s` in the log). That shows at once whether to choose a faster model or a smaller picture (the AI's part) or to look at the console's side.
 - The phone: `aiplaysall_agent.py --measure` (above).
 - The whole chain on a console: film the screen and the board's LED (or a press you can see) with a phone in slow motion (240 fps is 4 ms a frame) and count the frames from the press to the first change on screen. A streaming company measured its latency this way, with a 1000 fps camera.
 

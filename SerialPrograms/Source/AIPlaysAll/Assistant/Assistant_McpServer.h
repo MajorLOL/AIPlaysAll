@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  A small server for the Model Context Protocol (MCP), so that a Claude that
- *  the user runs themselves (Claude Code on a subscription, for one) can use
+ *  A small server for the Model Context Protocol (MCP), so that an AI
+ *  program that the user runs (Claude Code or Codex on a subscription) can use
  *  the tools of AI Plays: it plays through the program without the
  *  program's API key. Three layers, each testable on its own:
  *
@@ -15,7 +15,8 @@
  *      (McpProtocol). What a client may ask: initialize, ping, tools/list,
  *      tools/call. Nothing else is offered (no resources, no prompts).
  *  -   The server: it listens on 127.0.0.1 only and serves one endpoint,
- *      POST /mcp (the "streamable HTTP" transport, answers as plain JSON).
+ *      POST /mcp (the "streamable HTTP" transport: answers as plain JSON, and
+ *      as a stream of events for a call that takes long).
  *
  *  What it serves is a McpBackend: the tools and what comes of a call.
  *
@@ -34,9 +35,12 @@
 #include <list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 #include <QByteArray>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QString>
 #include "Assistant_Play.h"
 
@@ -67,11 +71,14 @@ public:
     //  A client asked to start. (Counted by the session.)
     virtual void initialized(){}
     //  Runs a call and calls "done" once, now or later. "arguments" is the
-    //  JSON object the tool's schema describes.
-    virtual void call(
+    //  JSON object the tool's schema describes. Returns the call's number, for
+    //  give_up(): no two calls have the same.
+    virtual uint64_t call(
         const std::string& name, const std::string& arguments,
         std::function<void(PlayResult result)> done
     ) = 0;
+    //  The client does not wait for this call any more. One that is over: nothing.
+    virtual void give_up(uint64_t){}
 };
 
 
@@ -84,20 +91,50 @@ struct McpReply{
     QByteArray body;
 };
 
+//  What one message of a client comes to: the answer (none for a message that
+//  needs none) and the HTTP status.
+struct McpOutcome{
+    std::optional<QJsonObject> response;
+    int status = 200;
+};
+
+//  A call of a tool that runs: its number (McpBackend::call()), and what the
+//  client wants to hear of it by meanwhile (null: it did not ask).
+struct McpRunningCall{
+    uint64_t number = 0;
+    QJsonValue progress_token;
+};
+
 class McpProtocol{
 public:
     explicit McpProtocol(McpBackend& backend);
 
     //  The body of a POST. "protocol_version" is the header MCP-Protocol-Version
     //  of the request (empty: none). "reply" is called once, now or later
-    //  (a call of a tool takes as long as the tool takes).
-    void handle(
+    //  (a call of a tool takes as long as the tool takes). Returns the calls of
+    //  tools in it that run on.
+    std::vector<McpRunningCall> handle(
         const QByteArray& body, const std::string& protocol_version,
         std::function<void(McpReply reply)> reply
     );
 
+    //  The client of a call that runs is gone: the next client may use its id
+    //  for a call of its own.
+    void forget(uint64_t number);
+    //  Whether a call runs and its client has not cancelled it.
+    bool awaited(uint64_t number) const;
+
+private:
+    void process_message(
+        const QJsonValue& message, const std::string& version,
+        const std::function<void(McpOutcome outcome)>& done, std::vector<McpRunningCall>& calls
+    );
+
 private:
     McpBackend& m_backend;
+    //  The calls that run and that a client waits for, with the id that it gave
+    //  each: that is how it cancels one.
+    std::shared_ptr<std::map<uint64_t, QJsonValue>> m_running;
 };
 
 
@@ -136,6 +173,16 @@ int check_mcp_request(const McpHttpRequest& request, int port, const std::string
 //  The bytes of a response.
 QByteArray mcp_http_response(int status, const QByteArray& body, bool keep_alive);
 
+//  An answer that takes long comes as a stream of events instead (Streamable
+//  HTTP): first this, then what mcp_progress_events() makes now and then, and
+//  at the end the answer as an event. The connection closes after it.
+QByteArray mcp_stream_head();
+//  Says that the calls still run: a notification for each that asked for it,
+//  else a comment, which a client skips. "times": how often it was said, with
+//  this time.
+QByteArray mcp_progress_events(const std::vector<McpRunningCall>& calls, int times);
+QByteArray mcp_stream_event(const QByteArray& body);
+
 
 //  --  The server  -----------------------------------------------------------
 
@@ -163,6 +210,11 @@ public:
     //  tests; from the next connection on.)
     void set_idle_limit(int milliseconds){ m_idle_ms = milliseconds; }
 
+    //  A client that hears nothing gives up: Claude Code after a minute without
+    //  the start of an answer, and after five without a word. So one that takes
+    //  streams hears this often that its call still runs. (Also for the tests.)
+    void set_progress_every(int milliseconds){ m_progress_ms = milliseconds; }
+
 private:
     struct Connection;
     void accept();
@@ -174,6 +226,7 @@ private:
     McpProtocol m_protocol;
     const std::string m_token;
     int m_idle_ms;
+    int m_progress_ms;
     std::unique_ptr<QTcpServer> m_server;
     std::list<std::shared_ptr<Connection>> m_connections;
 };

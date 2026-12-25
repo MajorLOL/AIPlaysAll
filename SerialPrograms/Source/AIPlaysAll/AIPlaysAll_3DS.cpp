@@ -932,9 +932,9 @@ public:
             "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
             "pictures of both screens and the text the program reads from them, and works the 3DS: buttons "
             "pressed, buttons and sticks held, a button mashed, the lower screen touched.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the 3DS\" once first."
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the 3DS\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("3ds")), LockMode::LOCK_WHILE_RUNNING, 0

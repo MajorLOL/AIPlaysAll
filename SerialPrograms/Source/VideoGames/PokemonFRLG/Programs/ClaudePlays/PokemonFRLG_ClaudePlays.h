@@ -211,7 +211,7 @@ public:
 
 private:
     StaticTextOption SETUP_TEXT;
-    //  Who plays: the program asks Claude, or Claude Code does.
+    //  Who plays: the program asks Claude, or another AI program does.
     AIPlaysAll::ClaudePlays::WhoPlays WHO;
     //  The game's language: the program reads the screen in it for the
     //  rules, and Claude is told.

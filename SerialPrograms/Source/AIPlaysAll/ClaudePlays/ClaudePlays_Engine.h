@@ -170,7 +170,7 @@ struct Limits{
 //  action and the next. "thinking" is Claude's turn, from the moment the
 //  result of the action before went out until the next call came (for a
 //  session through the API: the request and its answer; for one through
-//  the MCP server: Claude Code's turn). "acting" is the program running a
+//  the MCP server: that AI program's turn). "acting" is the program running a
 //  call on the console, the look at the screen afterwards included.
 struct Timing{
     double thinking_seconds = 0;
@@ -215,10 +215,10 @@ Ending play(
 );
 
 
-//  The other way to play: the Claude is the user's own (Claude Code, say, on
-//  a Claude subscription) and calls the tools through the program's MCP
-//  server (Assistant_Mcp.h) instead of the program calling the Claude API.
-//  The goal is the one the user gave that Claude in its own conversation;
+//  The other way to play: the AI is a program of the user's own (Claude Code
+//  or Codex, say, on a subscription) and calls the tools through the program's
+//  MCP server (Assistant_Mcp.h) instead of the program calling an AI's API.
+//  The goal is the one the user gave that AI in its own conversation;
 //  the conversation is theirs, so nothing is started over and no notes are
 //  kept for it (it has its own). What is the same: each call is run on the
 //  console by the game, the limit on actions holds, "done" ends it.

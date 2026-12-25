@@ -63,7 +63,6 @@
  "Install the newest build. If it stays, run the self-test again and give the report to the AI Assistant.": "最新のビルドをインストールしてください。それでも直らない場合は、もう一度セルフテストを実行し、レポートを「AIアシスタント」に渡してください。",
  "This is a fault of the build, not of your setup: give the report and the log to the AI Assistant.": "これはお使いの環境ではなく、ビルドの不具合です。レポートとログを「AIアシスタント」に渡してください。",
  "AI Assistant, Connect: paste the key again and press \"Test the key\".": "「AIアシスタント」の「AIに接続」で、キーをもう一度貼り付けて「キーをテスト」を押してください。",
- "No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not).": "APIキーが保存されていません。APIキーが必要なのは、「AIアシスタント」と、自分のキーを使うAI Playsだけです（Claude Code経由のAI Playsには必要ありません）。",
  "AI Assistant, Connect: the steps to get a key.": "「AIアシスタント」の「AIに接続」に、キーの取得手順があります。",
  "AI Assistant, Connect: check the key there, or make a new one in the Claude Console.": "「AIアシスタント」の「AIに接続」でキーを確認するか、Claude Consoleで新しいキーを作成してください。",
  "Give the report and the log to the AI Assistant.": "レポートとログを「AIアシスタント」に渡してください。",
