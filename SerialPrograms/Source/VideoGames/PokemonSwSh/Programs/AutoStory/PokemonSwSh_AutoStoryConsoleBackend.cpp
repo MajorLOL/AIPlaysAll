@@ -1,0 +1,228 @@
+/*  PokemonSwSh AutoStory: the steps on a Switch
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <cmath>
+#include <numbers>
+#include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/VideoPipeline/VideoOverlay.h"
+#include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
+#include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
+#include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
+#include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h"
+#include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
+#include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
+#include "PokemonSwSh_AutoStoryConsoleBackend.h"
+#include "PokemonSwSh_AutoStoryMenus.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSwSh{
+
+using namespace std::chrono_literals;
+
+
+namespace{
+
+JoystickPosition position_of(double degrees){
+    const double radians = degrees * std::numbers::pi / 180;
+    return JoystickPosition{std::sin(radians), std::cos(radians)};
+}
+
+//  Gives the frames of a walk to the walk.
+class WalkFrames : public VisualInferenceCallback{
+public:
+    WalkFrames(const std::function<bool(const StoryWalkFrame& frame)>& stop)
+        : VisualInferenceCallback("SwShStoryWalk")
+        , m_stop(stop)
+    {}
+    virtual void make_overlays(VideoOverlaySet&) const override{}
+    virtual bool process_frame(const ImageViewRGB32& frame, WallClock timestamp) override{
+        const double at_ms = std::chrono::duration<double, std::milli>(timestamp.time_since_epoch()).count();
+        if (!frame || m_motion.too_soon(at_ms)){
+            return false;
+        }
+        return m_stop(StoryWalkFrame{
+            .at_ms = at_ms,
+            .motion = m_motion.read(frame, at_ms),
+            .left_overworld = story_left_overworld(frame),
+        });
+    }
+
+private:
+    const std::function<bool(const StoryWalkFrame& frame)>& m_stop;
+    GroundMotionReader m_motion;
+};
+
+}   //  namespace
+
+
+SwShConsoleBackend::SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context)
+    : m_console(console)
+    , m_context(context)
+    , m_home(console, COLOR_RED)
+{}
+
+void SwShConsoleBackend::press(Button button, Milliseconds hold, Milliseconds release){
+    pbf_press_button(m_context, button, hold, release);
+}
+void SwShConsoleBackend::dpad(DpadPosition direction, Milliseconds hold, Milliseconds release){
+    pbf_press_dpad(m_context, direction, hold, release);
+}
+void SwShConsoleBackend::stick(double degrees, Milliseconds duration, Milliseconds release, Pokemon::StoryPace){
+    //  The game has no separate way to run.
+    pbf_move_left_joystick(m_context, position_of(degrees), duration, release);
+}
+void SwShConsoleBackend::wait(Milliseconds duration){
+    m_context.wait_for_all_requests();
+    m_context.wait_for(duration);
+}
+
+VideoSnapshot SwShConsoleBackend::fresh_frame(){
+    m_context.wait_for_all_requests();
+    const WallClock asked = current_time();
+    VideoSnapshot frame = m_console.video().snapshot();
+    while ((!frame || frame.timestamp < asked) && current_time() < asked + 500ms){
+        m_context.wait_for(10ms);
+        frame = m_console.video().snapshot();
+    }
+    return frame;
+}
+
+ScreenObservation SwShConsoleBackend::observe(){
+    ScreenObservation ret;
+    ret.frame = fresh_frame();
+    ret.when = current_time();
+    return ret;
+}
+
+StoryScreen SwShConsoleBackend::read_screen(){
+    VideoSnapshot frame = fresh_frame();
+    //  One frame of the game can look like it.
+    for (size_t c = 0; frame && m_home.detect(frame); c++){
+        if (c >= 3){
+            throw OperationFailedException(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "AutoStory: the HOME menu of the console shows instead of the game."
+            );
+        }
+        m_context.wait_for(250ms);
+        frame = fresh_frame();
+    }
+    return frame ? read_story_screen(frame) : StoryScreen{};
+}
+
+StoryNewGameScreen SwShConsoleBackend::read_new_game_screen(){
+    const VideoSnapshot frame = fresh_frame();
+    if (!frame){
+        return StoryNewGameScreen{};
+    }
+    StoryNewGameScreen ret = PokemonSwSh::read_new_game_screen(frame);
+    ret.keyboard = read_system_keyboard_cursor(frame).has_value();
+    return ret;
+}
+
+bool SwShConsoleBackend::hold_stick(
+    double degrees, Milliseconds duration,
+    const std::function<bool(const StoryWalkFrame& frame)>& stop
+){
+    m_context.wait_for_all_requests();
+    WalkFrames frames(stop);
+    const int ret = run_until<ProControllerContext>(
+        m_console, m_context,
+        [&](ProControllerContext& context){
+            pbf_move_left_joystick(context, position_of(degrees), duration, 0ms);
+        },
+        {{frames, 30ms}}
+    );
+    m_context.wait_for_all_requests();
+    return ret == 0;
+}
+
+WallClock SwShConsoleBackend::now(){
+    //  The presses before it are done.
+    m_context.wait_for_all_requests();
+    return current_time();
+}
+Milliseconds SwShConsoleBackend::fitted_timeout(Milliseconds timeout){
+    return AIPlaysAll::wait_timeout(timeout);
+}
+
+void SwShConsoleBackend::log(std::string_view line){
+    m_console.log(std::string(line), COLOR_BLUE);
+    m_console.overlay().add_log(std::string(line));
+}
+void SwShConsoleBackend::log_detail(std::string_view line){
+    m_console.log(std::string(line), COLOR_BLUE);
+}
+CancellableScope& SwShConsoleBackend::scope(){
+    return m_context;
+}
+
+
+bool story_on_switch_home(ConsoleHandle& console, ProControllerContext& context){
+    HomeMenuDetector home(console, COLOR_RED);
+    auto shows = [&]{
+        for (size_t c = 0; c < 8; c++){
+            context.wait_for_all_requests();
+            const VideoSnapshot frame = console.video().snapshot();
+            if (frame && home.detect_only(frame)){
+                return true;
+            }
+            context.wait_for(250ms);
+        }
+        return false;
+    };
+    if (shows()){
+        return true;
+    }
+    pbf_press_button(context, BUTTON_B, 80ms, 1000ms);
+    return shows();
+}
+
+StoryResult make_story_new_game_on_console(
+    ConsoleHandle& console, ProControllerContext& context,
+    SwShStoryBackend& backend, const StoryNewGameChoices& choices
+){
+    try{
+        return make_story_new_game(
+            backend, choices,
+            [&]() -> StoryResult{
+                close_game_from_home(console, context);
+                NintendoSwitch::start_game_from_home(
+                    console, context,
+                    /*tolerate_update_menu=*/true, /*game_slot=*/1, /*user_slot=*/0
+                );
+                return std::nullopt;
+            },
+            [&](const std::string& name) -> StoryResult{
+                FastCodeEntry::type_on_system_keyboard(console, context, name);
+                return std::nullopt;
+            }
+        );
+    }catch (OperationFailedException& e){
+        return Pokemon::StoryFailure{.code = "new_game_failed", .detail = e.message()};
+    }
+}
+
+StoryResult load_story_save(ConsoleHandle& console, ProControllerContext& context, SwShStoryBackend& backend){
+    try{
+        go_home(console, context);
+        from_home_close_and_reopen_game(console, context, /*tolerate_update_menu=*/true);
+        context.wait_for_all_requests();
+        return enter_story_save(backend);
+    }catch (OperationFailedException& e){
+        return Pokemon::StoryFailure{.code = "load_failed", .detail = e.message()};
+    }
+}
+
+
+
+}
+}
+}

@@ -18,7 +18,9 @@
 #ifndef PokemonAutomation_AIPlaysAll_ClaudePlays_Program_H
 #define PokemonAutomation_AIPlaysAll_ClaudePlays_Program_H
 
+#include <stdint.h>
 #include <memory>
+#include <string>
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/FloatingPointOption.h"
@@ -29,6 +31,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonFramework/Panels/PanelList.h"
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "ClaudePlays_Engine.h"
 #include "ClaudePlays_External.h"
@@ -47,6 +50,32 @@ bool button_of_pad(PadKind pad, const std::string& name, NintendoSwitch::Button&
 
 //  The program "AI Plays" for the list of a game.
 std::unique_ptr<PanelDescriptor> make_claude_plays(GameId game);
+
+
+//  Why play_game_rescue() cannot play now (no API key and no local model), or
+//  empty.
+std::string why_no_game_rescue(CancellableScope& scope);
+
+//  What came of play_game_rescue().
+struct GameRescueResult{
+    //  The AI says that the goal is reached.
+    bool reached = false;
+    uint64_t actions = 0;
+    double cost_usd = 0;
+    //  How it ended, for the user.
+    std::string note;
+};
+//  For a program that is stuck in a Switch game with a Pro Controller: the AI
+//  of the Claude panel (Haiku, or the local model) plays toward "goal" with
+//  the tools of AI Plays. It does not save and does not press HOME, and is
+//  stopped wherever it is after "limit_ms".
+GameRescueResult play_game_rescue(
+    NintendoSwitch::SingleSwitchProgramEnvironment& env,
+    NintendoSwitch::ProControllerContext& context,
+    GameId game, Language text_language, const std::string& goal,
+    double max_cost, uint64_t max_actions, int64_t limit_ms,
+    const std::string& title
+);
 
 
 class GameProgram_Descriptor : public NintendoSwitch::SingleSwitchProgramDescriptor{

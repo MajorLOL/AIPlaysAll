@@ -1,0 +1,76 @@
+/*  PokemonSwSh AutoStory: the steps on a Switch
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonSwSh_AutoStoryConsoleBackend_H
+#define PokemonAutomation_PokemonSwSh_AutoStoryConsoleBackend_H
+
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
+#include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
+#include "PokemonSwSh_AutoStoryBackend.h"
+#include "PokemonSwSh_AutoStoryNewGame.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSwSh{
+
+
+class SwShConsoleBackend : public SwShStoryBackend{
+public:
+    SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context);
+
+    virtual void press(Button button, Milliseconds hold, Milliseconds release) override;
+    virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) override;
+    virtual void stick(double degrees, Milliseconds duration, Milliseconds release, Pokemon::StoryPace pace) override;
+    virtual void wait(Milliseconds duration) override;
+    virtual ScreenObservation observe() override;
+
+    //  Throws OperationFailedException when the HOME menu shows: every button
+    //  would go to the console then.
+    virtual StoryScreen read_screen() override;
+    virtual StoryNewGameScreen read_new_game_screen() override;
+    virtual bool hold_stick(
+        double degrees, Milliseconds duration,
+        const std::function<bool(const StoryWalkFrame& frame)>& stop
+    ) override;
+
+    virtual WallClock now() override;
+    virtual Milliseconds fitted_timeout(Milliseconds timeout) override;
+
+    virtual void log(std::string_view line) override;
+    virtual void log_detail(std::string_view line) override;
+    virtual CancellableScope& scope() override;
+
+private:
+    //  A frame from after all inputs so far.
+    VideoSnapshot fresh_frame();
+
+    ConsoleHandle& m_console;
+    ProControllerContext& m_context;
+    HomeMenuDetector m_home;
+};
+
+
+//  Whether the HOME menu shows. Wakes a dimmed screen with one B.
+bool story_on_switch_home(ConsoleHandle& console, ProControllerContext& context);
+
+//  From HOME, the game on the first tile. A game that runs is closed.
+StoryResult make_story_new_game_on_console(
+    ConsoleHandle& console, ProControllerContext& context,
+    SwShStoryBackend& backend, const StoryNewGameChoices& choices
+);
+
+//  Closes the game and loads its save, up to the player who can walk.
+StoryResult load_story_save(ConsoleHandle& console, ProControllerContext& context, SwShStoryBackend& backend);
+
+
+
+}
+}
+}
+#endif

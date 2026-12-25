@@ -27,9 +27,11 @@ bool reset_game_to_gamemenu(
 
 //  From the game menu screen (where "Press A" is displayed to enter the game),
 //  mash A to enter the game and wait until the black screen is gone.
+//  AIPlaysAll: "dialog_button" closes a blue dialog on the way.
 bool gamemenu_to_ingame(
     VideoStream& stream, ProControllerContext& context,
-    Milliseconds enter_game_timeout
+    Milliseconds enter_game_timeout,
+    Button dialog_button = BUTTON_B
 );
 
 //  From Switch Home menu, start game and wait until the player character
@@ -49,6 +51,8 @@ bool reset_game_from_home(
 //  appears in game.
 //  post_wait_time: how many ticks to wait after the black screen
 //  (shown when loading the map) is over.
+//  AIPlaysAll: false with "backup_save" can mean that the game did not offer the
+//  backup save. It may be in the normal save then: go Home and call this again.
 bool reset_game_from_home(
     ProgramEnvironment& env,
     ConsoleHandle& console, ProControllerContext& context,

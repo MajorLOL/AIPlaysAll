@@ -252,6 +252,9 @@ pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/Auto
     VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_checkpoint_json)
 pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonLZA/Programs/AutoStory/ReferenceData
     VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MinimapMatch.h PokemonAutomation::NintendoSwitch::PokemonLZA autostory_reference_json)
+# The start of the story of Sword and Shield, one file per checkpoint.
+pa_embed_text_files(SerialProgramsLib Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData
+    VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.h PokemonAutomation::NintendoSwitch::PokemonSwSh swsh_autostory_checkpoint_json)
 
 # AIPlaysAll: mGBA's Game Boy and Game Boy Advance cores (libmgba, MPL 2.0), built into the
 # program for the built-in mGBA. Downloaded at its release tag; see cmake/Mgba.cmake.

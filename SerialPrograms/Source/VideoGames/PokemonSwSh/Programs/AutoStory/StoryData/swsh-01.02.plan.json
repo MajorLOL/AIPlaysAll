@@ -1,0 +1,46 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.02",
+    "title": "The bag, and out of the house",
+    "metadata": {
+      "notes": "Starts in Postwick Home living room after 01.01-options-and-save. Walks to the bag on the right, picks it up, leaves the house, clears Mom's outdoor scene, and saves.",
+      "source": "GamePilot 01.02-grab-bag-and-leave"
+    },
+    "events": [
+      {
+        "id": "walk_to_bag",
+        "action": "walk",
+        "why": "Walk down past the coffee table, right to the bag, and face up.",
+        "args": {
+          "legs": [[180, 700], [90, 4000], [0, 100]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "grab_bag",
+        "action": "talk",
+        "why": "Pick up the bag and clear the outfit change dialog."
+      },
+      {
+        "id": "leave_house",
+        "action": "walk",
+        "why": "Walk down-left around the sofa, then down through the front door.",
+        "args": {
+          "legs": [[255, 2400], [180, 1500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "mom_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Mom's scene outside Postwick Home.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}
