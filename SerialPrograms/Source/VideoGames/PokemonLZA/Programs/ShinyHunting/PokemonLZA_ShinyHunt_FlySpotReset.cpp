@@ -296,6 +296,7 @@ bool route_hyperspace_wild_zone(
 
 void ShinyHunt_FlySpotReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
+    SHINY_DETECTED.check_audio_input(env.console, env.console, context);
 
     //  Connect the controller.
     require_player(env.console, context, BUTTON_B);

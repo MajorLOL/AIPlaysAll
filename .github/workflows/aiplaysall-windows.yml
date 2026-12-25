@@ -1580,6 +1580,27 @@ jobs:
             }
           }
 
+      #  And of the AutoStory of Sword and Shield: frames of GamePilot, by dayfine too.
+      - name: Checkout dayfine's Sword and Shield test pictures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/GamePilot'
+          ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # main on 24 December 2026
+          path: 'dayfine-GamePilot'
+          sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/y_comm
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's Sword and Shield test pictures
+        shell: pwsh
+        run: |
+          $to = "CommandLineTests/PokemonSwSh/AutoStoryScreens"
+          if (Test-Path $to) { throw "$to is already in the upstream test repository" }
+          New-Item -ItemType Directory $to | Out-Null
+          Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/*" $to
+          Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
+
       - name: Pokemon Automation's tests
         id: pokemon_tests
         continue-on-error: true

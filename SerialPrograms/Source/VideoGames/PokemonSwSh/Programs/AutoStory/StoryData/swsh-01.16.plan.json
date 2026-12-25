@@ -1,0 +1,137 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.16",
+    "title": "Back to Wedgehurst Station, the train to the Wild Area",
+    "metadata": {
+      "notes": "Starts inside Professor Magnolia's house the morning after receiving the Dynamax Band. Exits to Route 2, walks back through Route 2 and Wedgehurst into Wedgehurst Station, boards the train to Wild Area Station, and saves.",
+      "source": "GamePilot 01.16-train-to-wild-area"
+    },
+    "events": [
+      {
+        "id": "exit_magnolia_house",
+        "action": "walk",
+        "why": "Walk east between the fridge and floor lamp into the entryway, then south through the front door.",
+        "args": {
+          "legs": [[90, 1900], [180, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_magnolia",
+        "action": "mash_until_overworld",
+        "why": "Clear the exit transition into Professor Magnolia's yard.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_south_across_bridge",
+        "action": "walk_clearing_battles",
+        "why": "Walk south out the white gate and across the Route 2 stone bridge.",
+        "args": {
+          "legs": [[180, 6500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_past_lauren_south",
+        "action": "walk_clearing_battles",
+        "why": "Follow the Route 2 dirt road southwest past Lass Lauren.",
+        "args": {
+          "legs": [[245, 4500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_up_ramp_south",
+        "action": "walk_clearing_battles",
+        "why": "Walk south-southwest up the wide dirt ramp.",
+        "args": {
+          "legs": [[195, 4500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_past_jake_south",
+        "action": "walk_clearing_battles",
+        "why": "Walk southwest down the Route 2 diagonal road past Youngster Jake.",
+        "args": {
+          "legs": [[225, 9500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_route2_bend_south",
+        "action": "walk_clearing_battles",
+        "why": "Follow the dirt path south around the lower Route 2 bend.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_into_wedgehurst",
+        "action": "walk_clearing_battles",
+        "why": "Walk west off Route 2 across the stone bridge and up the wooden stairs onto Wedgehurst's cobblestone road.",
+        "args": {
+          "legs": [[265, 13000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_to_wedgehurst_station",
+        "action": "walk",
+        "why": "Follow Wedgehurst's cobblestone road southwest past the Pokemon Center to Wedgehurst Station.",
+        "args": {
+          "legs": [[245, 4000], [190, 6500], [230, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "clear_hop_station_wave",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's wave outside Wedgehurst Station.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "enter_wedgehurst_station",
+        "action": "walk",
+        "why": "Walk south down Wedgehurst's cobblestone road past the Pokemon Center, west across the station plaza, and north into Wedgehurst Station.",
+        "args": {
+          "legs": [[175, 6800], [270, 1900], [0, 3000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "clear_mom_hop_outside",
+        "action": "mash_until_overworld",
+        "why": "Clear Mom and Hop's cutscene outside Wedgehurst Station.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "enter_station_door",
+        "action": "walk",
+        "why": "Walk north through the open Wedgehurst Station doorway.",
+        "args": {
+          "legs": [[0, 2000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "ride_train_to_wild_area",
+        "action": "mash_until_overworld",
+        "why": "Clear the Wedgehurst Station scene and train ride to Wild Area Station.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

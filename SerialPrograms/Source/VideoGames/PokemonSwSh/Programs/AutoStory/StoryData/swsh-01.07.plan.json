@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.07",
+    "title": "The Slumbering Weald and the legendary Pokemon",
+    "metadata": {
+      "notes": "Starts inside Slumbering Weald after Hop's fog dialog. Clears remaining wild battles along the west path, walks north into the Zamazenta encounter, returns to Postwick, and saves.",
+      "source": "GamePilot 01.07-slumbering-weald"
+    },
+    "events": [
+      {
+        "id": "clear_fog_dialog",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's fog dialog without re-talking to Hop.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_weald_west",
+        "action": "walk_clearing_battles",
+        "why": "Walk west along the Slumbering Weald grass corridor clearing wild battles.",
+        "args": {
+          "legs": [[270, 14000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_to_fog_hop",
+        "action": "walk_clearing_battles",
+        "why": "Walk north-west into Hop's fog cutscene.",
+        "args": {
+          "legs": [[338, 8000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "clear_fog_hop",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's fog cutscene dialog.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_to_legendary",
+        "action": "walk_clearing_battles",
+        "why": "Walk north into the Zamazenta encounter.",
+        "args": {
+          "legs": [[352, 30000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "legendary_scene",
+        "action": "mash_until_overworld",
+        "why": "Play the scripted Zamazenta encounter and return to Postwick.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}
