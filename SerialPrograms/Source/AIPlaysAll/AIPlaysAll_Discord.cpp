@@ -270,7 +270,7 @@ MessagesOption::MessagesOption()
     )
     , DETOURS(
         "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, "
-        "and whether Claude made it in time. Tags: AIPlays, Notifs.",
+        "and whether the AI made it in time. Tags: AIPlays, Notifs.",
         LockMode::UNLOCK_WHILE_RUNNING,
         true
     )
@@ -1748,7 +1748,7 @@ void story_stop_test_log(const QString& path){
     }
     //  Not the whole path: it has the name of the Windows account.
     send_pending_stop(0, "Debug/" + QFileInfo(path).fileName().toStdString() +
-        " in the folder of AIPlaysAll (Copy for Claude on the programs page gives the same)");
+        " in the folder of AIPlaysAll (Copy for AI on the programs page gives the same)");
 }
 
 void program_ended(

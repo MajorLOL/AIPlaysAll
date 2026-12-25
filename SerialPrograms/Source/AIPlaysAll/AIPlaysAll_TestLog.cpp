@@ -419,7 +419,7 @@ TestLogResult make_test_log(const TestLogRequest& request){
     head << "Files from: " + QDateTime::fromMSecsSinceEpoch(since).toString("yyyy-MM-dd HH:mm:ss") + " on";
     head << "";
     head << "## In this zip";
-    head << "- report.md: this, then the debug report (as \"Copy for Claude\" gives it)";
+    head << "- report.md: this, then the debug report (as \"Copy for AI\" gives it)";
     if (!tail.isEmpty()){
         head << "- log-tail.txt: the last " + QString::number((tail_bytes.size() + 1023) / 1024) + " KB of " + QFileInfo(log_path).fileName();
     }else{

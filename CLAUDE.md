@@ -28,7 +28,7 @@ shares no git history with Pokémon Automation.
 
 | Path | What |
 |---|---|
-| `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, Claude panel (`Assistant/`), AI Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
+| `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, the panel AI Assistant (`Assistant/`), AI Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
 | `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json`, `ja.json` (Japanese), `zh.json` (Simplified Chinese) (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`, `ja/`, `zh/`. `GLOSSARY.md` there: the words to use in Japanese and Chinese. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route generator (C++, also Emerald's): `SerialPrograms/Tools/FRLGStoryGen/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |

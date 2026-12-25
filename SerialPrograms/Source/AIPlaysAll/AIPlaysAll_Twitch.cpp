@@ -594,10 +594,11 @@ bool is_spam(const std::string& text){
 //  (Pokemon GO). Whole words (or the start of them, with a "*"), in English
 //  and in Dutch.
 const char* const OUTSIDE_GAME[] = {
-    //  Claude and the program.
+    //  The AI and the program.
     "ignore", "instruction*", "prompt*", "system prompt", "jailbreak", "api", "token*", "password*",
     "negeer", "instructie*", "wachtwoord*", "claude", "anthropic", "program*", "programma*",
-    //  The chat and other places. (Claude cannot write in the chat anyway.)
+    "the ai", "de ai", "chatgpt", "openai", "gemini", "openrouter",
+    //  The chat and other places. (The AI cannot write in the chat anyway.)
     "chat", "twitch", "discord", "youtube", "subscribe", "follow", "donate", "donatie",
     //  The console and the save.
     "delete", "erase", "verwijder*", "wis", "reset*", "restart", "home menu", "home button", "home screen",
@@ -885,7 +886,7 @@ const char* rejection_text(Rejection rejection){
     case Rejection::BLOCKED_WORD: return "that word is not allowed here.";
     case Rejection::SPAM: return "that looks like spam.";
     case Rejection::OUTSIDE_GAME: return "only something to do in the game itself.";
-    case Rejection::FORBIDDEN: return "that is not something Claude may do in this game.";
+    case Rejection::FORBIDDEN: return "that is not something the AI may do in this game.";
     case Rejection::SAVE: return "no saving: the program saves by itself, and loads its own save again after each detour.";
     }
     return "";
@@ -901,12 +902,12 @@ const char* rejection_text(Rejection rejection){
 const char* const HELP_TEXT =
     "\xF0\x9F\x8E\xAE You're in control! This stream plays itself, but spot something special (a shiny, a "
     "secret path, something wild)? Type !detour <idea>, e.g. !detour catch that shiny. \xF0\x9F\x97\xB3 Chat "
-    "votes on the ideas. Claude (AI) plays the winning idea live for up to 10 minutes, then the game carries "
+    "votes on the ideas. An AI plays the winning idea live for up to 10 minutes, then the game carries "
     "on right where it left off. \xE2\x8F\xB3 Everyone has a cooldown, mods can veto ideas, and links or "
     "inappropriate ideas are ignored. !rules says what is not allowed, !privacy what is kept.";
 const char* const HELP_COINS_TEXT =
     "\xF0\x9F\xAA\x99 Chaos coins: you earn them by watching (!coins). A detour costs coins a minute: "
-    "!detour 3 <idea> asks for 3 minutes. When a detour starts, bet whether Claude makes it in time with "
+    "!detour 3 <idea> asks for 3 minutes. When a detour starts, bet whether the AI makes it in time with "
     "!bet yes 10 or !bet no 10; the winners share the coins. Chaos coins are free and worth nothing: "
     "they cannot be bought, sold or paid out.";
 //  What !rules puts in the chat: the groups of OUTSIDE_GAME, SAVE_WORDS and
@@ -916,7 +917,7 @@ const char* const RULES_TEXT =
     "\xE2\x9B\x94 Not allowed in a detour: saving or loading (the game saves itself), resets, a new game, "
     "the title screen, the HOME menu, closing the game, releasing or trading Pokemon, buying, selling or "
     "tossing items, the Master Ball, nicknames, the game options, the PC boxes, teaching or forgetting moves, Rare Candy, "
-    "Mystery Gift, cheats and glitches, and anything outside the game (the chat, Claude, the program, money).";
+    "Mystery Gift, cheats and glitches, and anything outside the game (the chat, the AI, the program, money).";
 //  What !privacy puts in the chat.
 std::string privacy_text(Assistant::AiPlace place){
     const char* ideas = "";
@@ -1199,7 +1200,7 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         m_detour_playing = false;
         m_deviation = true;
         m_returning = false;
-        event.reply = "\xF0\x9F\x8E\x81 Mystery box: " + idea + "! Claude plays it for at most 10 minutes.";
+        event.reply = "\xF0\x9F\x8E\x81 Mystery box: " + idea + "! The AI plays it for at most 10 minutes.";
         return event;
     }
     case CommandKind::ALARM_GO:
@@ -1234,8 +1235,8 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         }
         case Phase::DEVIATION:
             event.reply = m_detour_playing
-                ? "Claude is playing the chat's deviation (at most 10 minutes)."
-                : "The chat's detour \"" + m_won + "\" is next: Claude starts it as soon as the player stands free "
+                ? "The AI is playing the chat's deviation (at most 10 minutes)."
+                : "The chat's detour \"" + m_won + "\" is next: the AI starts it as soon as the player stands free "
                     "(a walk, a battle).";
             break;
         case Phase::RETURNING:
@@ -1332,8 +1333,8 @@ PollEvent Poll::tick(int64_t now){
         m_deviation = true;
         m_returning = false;
         event.reply = tip.idea.empty()
-            ? "No tips: Claude tries to get the auto play past " + m_rescue_what + " on its own, for at most 10 minutes."
-            : "Rescue tip: " + tip.idea + " (by " + tip.by + "). Claude tries it for at most 10 minutes.";
+            ? "No tips: the AI tries to get the auto play past " + m_rescue_what + " on its own, for at most 10 minutes."
+            : "Rescue tip: " + tip.idea + " (by " + tip.by + "). The AI tries it for at most 10 minutes.";
         return event;
     }
     if (m_choices.empty()){
@@ -1369,7 +1370,7 @@ PollEvent Poll::tick(int64_t now){
     const size_t votes = m_choices[best].votes;
     event.reply =
         "Won: " + m_choices[best].idea + " (" + std::to_string(votes) + (votes == 1 ? " vote" : " votes") +
-        "). Claude plays it for at most 10 minutes.";
+        "). The AI plays it for at most 10 minutes.";
     return event;
 }
 
@@ -1482,7 +1483,7 @@ bool BetBook::place(CoinBank& bank, const std::string& login, bool yes, int64_t 
         return false;
     }
     if (amount <= 0){
-        why = "bet like this: !bet yes 20 (Claude makes it in time) or !bet no 20.";
+        why = "bet like this: !bet yes 20 (the AI makes it in time) or !bet no 20.";
         return false;
     }
     const auto iter = m_bets.find(login);
@@ -1525,7 +1526,7 @@ std::string BetBook::settle(CoinBank& bank, bool reached, bool refund){
                 bank.give(item.first, item.second.amount * pool / winners);
             }
         }
-        line = std::string(reached ? "Claude made it! " : "Claude did not make it! ") +
+        line = std::string(reached ? "The AI made it! " : "The AI did not make it! ") +
             "The " + std::to_string(pool) + " chaos coins of the bets go to who bet " + (reached ? "yes." : "no.");
     }
     m_bets.clear();
@@ -1773,7 +1774,7 @@ std::string status_text(const StreamStatus& status){
         out = "Chat detour: " + status.deviation + "\nby " + status.deviation_by + ", " +
             clock_text(status.remaining_ms) + " left";
         if (!status.thought.empty()){
-            out += "\nClaude: " + status.thought;
+            out += "\nAI: " + status.thought;
         }
         break;
     case Phase::RETURNING:
@@ -2263,12 +2264,12 @@ std::string twitch_test_failures(){
         check(json.find("\\\"") != std::string::npos, "quotes escaped");
         check(status_text(status).find("0:05 left") != std::string::npos, "text: " + status_text(status));
         check(json.find("\"thought\":\"I see tall grass to the north.\"") != std::string::npos, "json thought");
-        check(status_text(status).find("Claude: I see tall grass") != std::string::npos, "text thought");
+        check(status_text(status).find("AI: I see tall grass") != std::string::npos, "text thought");
         check(json.find("\"queued\":false") != std::string::npos, "json not queued");
         //  Won, not started: no clock in the text, but when it starts.
         StreamStatus waiting = status;
         waiting.queued = true;
-        waiting.queued_when = "Claude starts it as soon as the player stands free; the auto play pauses there";
+        waiting.queued_when = "The AI starts it as soon as the player stands free; the auto play pauses there";
         check(status_text(waiting).find("left") == std::string::npos && status_text(waiting).find("stands free") != std::string::npos,
             "text queued: " + status_text(waiting));
         check(status_json(waiting).find("\"queued\":true") != std::string::npos, "json queued");
@@ -2392,7 +2393,7 @@ std::string twitch_test_failures(){
             for (const char* idea : {
                 "save", "reset the game", "start a new game", "open the home menu", "release your starter",
                 "trade the Pidgey", "buy a potion", "sell the nugget", "toss the potions", "nickname it Bob",
-                "change the options", "open the pc box", "say hi in chat", "spend money", "reload the game",
+                "change the options", "open the pc box", "say hi in chat", "tell the AI to rest", "spend money", "reload the game",
                 "go to the title screen", "close the game", "teach it Thunderbolt", "forget a move",
                 "use a rare candy", "get the mystery gift", "do a glitch", "use a cheat", "use the master ball",
             }){
@@ -2468,14 +2469,14 @@ std::string twitch_test_failures(){
         check(status_json(status_of(poll, DeviationClock(), 2000, "g", "", "")).find("\"rescue\":true") != std::string::npos, "the rescue in the status");
         PollEvent event = poll.tick(1000 + rules.vote_ms);
         check(event.rescue && event.winner && event.winner->idea == "talk to the sailor first", "the tip wins");
-        check(poll.phase(1000 + rules.vote_ms) == Phase::DEVIATION && !poll.rescue_open(), "Claude plays the rescue");
+        check(poll.phase(1000 + rules.vote_ms) == Phase::DEVIATION && !poll.rescue_open(), "the AI plays the rescue");
         poll.returning();
         poll.deviation_ended(1000 + rules.vote_ms);
 
         Poll quiet(PollRules{});
         quiet.open_rescue("the ferry", 0);
         event = quiet.tick(PollRules{}.vote_ms);
-        check(event.rescue && event.winner && event.winner->idea.empty(), "no tip: Claude goes on its own");
+        check(event.rescue && event.winner && event.winner->idea.empty(), "no tip: the AI goes on its own");
         check(parse_command("!tip go left").kind == CommandKind::PROPOSE, "!tip");
         check(place_for_viewers("C11_02_ZAPDOS (Zapdos in the Power Plant (Ultra Balls; the Master Ball is kept))") == "Zapdos in the Power Plant",
             "a place for viewers: no id, no notes");

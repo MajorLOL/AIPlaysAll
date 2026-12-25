@@ -9,7 +9,6 @@
  "AIPlaysAll's own messages": "AIPlaysAll独自のメッセージ",
  "The programs send their own messages (a shiny, the program is done, an error) with their option Discord Notifications. AIPlaysAll adds these:": "プログラムは、それぞれのオプション「Discord通知」で独自のメッセージ（色違い、プログラムの完了、エラー）を送ります。AIPlaysAllはこれに次のものを追加します：",
  "<b>The stream went live, and ended:</b><br>With the channel, the scene and how long it was live. Tags: Stream, Notifs. Pings when the webhook allows it.": "<b>配信が始まったとき、終わったとき：</b><br>チャンネル、シーン、配信時間を送ります。タグ：Stream、Notifs。Webhookで許可されている場合はメンションします。",
- "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, and whether Claude made it in time. Tags: AIPlays, Notifs.": "<b>チャットの寄り道ごと（AI Plays）：</b><br>チャットが選んだ内容、提案した人、票数、Claudeが時間内に達成できたかどうか。タグ：AIPlays、Notifs。",
  "The status is off.": "ステータスはオフです。",
  "The Discord app does not answer on this computer. Is it open?": "このPCのDiscordアプリが応答しません。起動していますか？",
  "Connecting to the Discord app...": "Discordアプリに接続中...",

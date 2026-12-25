@@ -9,7 +9,6 @@
  "AIPlaysAll's own messages": "AIPlaysAll 自身的消息",
  "The programs send their own messages (a shiny, the program is done, an error) with their option Discord Notifications. AIPlaysAll adds these:": "程序会通过其选项“Discord 通知”发送自己的消息（遇到异色、程序完成、出错）。AIPlaysAll 会另外发送以下消息：",
  "<b>The stream went live, and ended:</b><br>With the channel, the scene and how long it was live. Tags: Stream, Notifs. Pings when the webhook allows it.": "<b>直播开始和结束时：</b><br>附上频道、场景以及直播时长。标签：Stream、Notifs。如果 Webhook 允许，会提及（ping）你。",
- "<b>Each detour of the chat (AI Plays):</b><br>What the chat chose, who proposed it, the votes, and whether Claude made it in time. Tags: AIPlays, Notifs.": "<b>聊天发起的每次绕道（AI Plays）：</b><br>聊天观众选了什么、由谁提议、票数，以及 Claude 是否按时完成。标签：AIPlays、Notifs。",
  "The status is off.": "状态已关闭。",
  "The Discord app does not answer on this computer. Is it open?": "此电脑上的 Discord 应用没有响应。它是否已打开？",
  "Connecting to the Discord app...": "正在连接 Discord 应用…",

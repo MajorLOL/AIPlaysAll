@@ -95,6 +95,8 @@ std::string seconds_line(double seconds){
     return text;
 }
 
+const std::string AI_SAYS = "AI: ";
+
 std::string timing_line(const Timing& timing, const std::string& who){
     if (timing.turns == 0 && timing.actions == 0){
         return "";
@@ -193,7 +195,7 @@ bool wait_for_controller(Host& host, Takeover& takeover, double max_seconds){
     bool told = false;
     while (takeover.user_has_control()){
         if (takeover.check_auto_return()){
-            host.log("AI Plays: no key for a while: the controller goes back to Claude.", COLOR_BLUE);
+            host.log("AI Plays: no key for a while: the controller goes back to the AI.", COLOR_BLUE);
             break;
         }
         if (max_seconds >= 0 && std::chrono::duration<double>(Clock::now() - start).count() >= max_seconds){
@@ -201,11 +203,11 @@ bool wait_for_controller(Host& host, Takeover& takeover, double max_seconds){
         }
         if (!told){
             told = true;
-            host.show("You have the controller. Claude waits until you give it back.", COLOR_ORANGE);
+            host.show("You have the controller. The AI waits until you give it back.", COLOR_ORANGE);
         }
         host.scope().wait_for(std::chrono::milliseconds(100));
     }
-    host.show("Claude has the controller again.", COLOR_GREEN);
+    host.show("The AI has the controller again.", COLOR_GREEN);
     return true;
 }
 
@@ -334,8 +336,8 @@ Ending play(
         ending.timing.thought(thinking);
         const PlayUsage usage = counted();
         if (!event.said.empty()){
-            host.log("Claude: " + one_line(event.said, 600), COLOR_PURPLE);
-            host.show("Claude: " + event.said, COLOR_WHITE);
+            host.log(AI_SAYS + one_line(event.said, 600), COLOR_PURPLE);
+            host.show(AI_SAYS + event.said, COLOR_WHITE);
         }
         turns++;
         if (limits.max_cost > 0 && usage.cost_usd >= limits.max_cost){
@@ -343,24 +345,24 @@ Ending play(
             break;
         }
         if (turns > 2 * limits.max_actions + 20){
-            summary = "Stopped: Claude took far more turns than the actions this session may take.";
+            summary = "Stopped: the AI took far more turns than the actions this session may take.";
             break;
         }
 
         if (event.kind == PlayEvent::Kind::FAILED){
             ending.failed = true;
-            summary = "Claude could not be reached, after " + std::to_string(kept.actions) + " actions (" +
+            summary = "The AI could not be reached, after " + std::to_string(kept.actions) + " actions (" +
                 usage_line(usage) + "): " + event.message;
             break;
         }
         if (event.kind == PlayEvent::Kind::REFUSED){
-            summary = "Claude declined to go on. " + event.message;
+            summary = "The AI declined to go on. " + event.message;
             break;
         }
         if (event.kind == PlayEvent::Kind::ANSWERED || event.kind == PlayEvent::Kind::CUT_OFF){
             //  A turn without a tool call: it has to call done to end.
             if (++nudges >= MAX_NUDGES){
-                summary = "Claude stopped calling tools without saying that it is done.";
+                summary = "The AI stopped calling tools without saying that it is done.";
                 break;
             }
             claude.say(
@@ -388,7 +390,7 @@ Ending play(
                 continue;
             }
             ending.reached = reached;
-            summary = std::string(ending.reached ? "Claude says the goal is reached. " : "Claude says the goal is not reached. ") +
+            summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
                 one_line(input.value("summary").toString().toStdString(), 600);
             break;
         }
@@ -405,7 +407,7 @@ Ending play(
                     const size_t line_end = kept.notes.find('\n');
                     kept.notes.erase(0, line_end == std::string::npos ? kept.notes.size() : line_end + 1);
                 }
-                host.log("Claude's note: " + note, COLOR_PURPLE);
+                host.log("The AI's note: " + note, COLOR_PURPLE);
                 result.text = "Written down.";
             }
             claude.finish(call, std::move(result));
@@ -426,7 +428,7 @@ Ending play(
         host.log(
             std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
             (result.image.empty() ? "" : " [with a picture]") +
-            " (Claude " + seconds_line(thinking) + ", the console " + seconds_line(acting) + ")",
+            " (the AI " + seconds_line(thinking) + ", the console " + seconds_line(acting) + ")",
             result.is_error ? COLOR_ORANGE : Color()
         );
 
@@ -458,7 +460,7 @@ Ending play(
         if (ran && kept.actions % 10 == 0){
             host.log(
                 "AI Plays: " + std::to_string(kept.actions) + " actions so far, " + usage_line(usage) + ". " +
-                timing_line(ending.timing, "Claude"),
+                timing_line(ending.timing, "the AI"),
                 COLOR_BLUE
             );
         }
@@ -467,7 +469,7 @@ Ending play(
             host.log(
                 "AI Plays: the conversation has grown to " + std::to_string(usage.conversation_tokens) +
                 " tokens and " + std::to_string(picture_bytes / 1000) + " kB of pictures. Starting it over "
-                "with Claude's notes and the last actions.",
+                "with the AI's notes and the last actions.",
                 COLOR_BLUE
             );
             picture_bytes = 0;
@@ -482,7 +484,7 @@ Ending play(
     if (!ending.failed){
         summary += " " + std::to_string(kept.actions) + (kept.actions == 1 ? " action, " : " actions, ") +
             usage_line(ending.usage) + ".";
-        const std::string timed = timing_line(ending.timing, "Claude");
+        const std::string timed = timing_line(ending.timing, "the AI");
         if (!timed.empty()){
             summary += " " + timed;
         }
@@ -548,7 +550,7 @@ Ending serve_external(
                 continue;
             }
             ending.reached = reached;
-            summary = std::string(ending.reached ? "Claude says the goal is reached. " : "Claude says the goal is not reached. ") +
+            summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
                 one_line(input.value("summary").toString().toStdString(), 600);
             PlayResult result;
             result.text = "The session is over: the program stops listening. Start it again for another goal.";
@@ -570,13 +572,13 @@ Ending serve_external(
         host.log(
             std::string("AI Plays:   ") + (result.is_error ? "(not done) " : "") + one_line(result.text, 500) +
             (result.image.empty() ? "" : " [with a picture]") +
-            (thinking >= 0 ? " (Claude Code " + seconds_line(thinking) + ", the console " : " (the console ") +
+            (thinking >= 0 ? " (the AI program " + seconds_line(thinking) + ", the console " : " (the console ") +
             seconds_line(acting) + ")",
             result.is_error ? COLOR_ORANGE : Color()
         );
         if (ran && actions % 10 == 0){
             host.log(
-                "AI Plays: " + std::to_string(actions) + " actions so far. " + timing_line(ending.timing, "Claude Code"),
+                "AI Plays: " + std::to_string(actions) + " actions so far. " + timing_line(ending.timing, "the AI program"),
                 COLOR_BLUE
             );
         }
@@ -594,7 +596,7 @@ Ending serve_external(
 
     ending.actions = actions;
     summary += " " + std::to_string(actions) + (actions == 1 ? " action." : " actions.");
-    const std::string timed = timing_line(ending.timing, "Claude Code");
+    const std::string timed = timing_line(ending.timing, "the AI program");
     if (!timed.empty()){
         summary += " " + timed;
     }

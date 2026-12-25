@@ -28,7 +28,6 @@
  "Where the AI runs": "AIの実行場所",
  "Claude, through Anthropic's API (the default)": "Claude（AnthropicのAPI経由、デフォルト）",
  "A local model (Ollama, LM Studio, llama.cpp...)": "ローカルモデル（Ollama、LM Studio、llama.cppなど）",
- "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes to Anthropic. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "Claudeの代わりに、自分のPC（または同じネットワーク上の別のPC）でAIを動かします。その場合、チャット、AI Plays、Claudeの見守り、配信の実況はすべてこの1つのモデルを使い、Anthropicには何も送られません。メッセージごとの料金はかかりませんが、性能はモデル次第です。小さいモデルは、プレイも回答もClaudeよりずっと劣ります。",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "サーバーがMessages API（/v1/messages）に対応している必要があります。対応しているのは、Ollama 0.14以降、LM Studio 0.4.1以降、llama.cppの2025年12月以降のllama-serverです。モデルはツールに対応している必要があります（AIPlaysAllのAI機能はすべてツールを通じて動きます）。さらに、AI Playsと「ゲームを見る」機能には、画像を認識できるモデル（Qwen3-VLやGemma 3などのビジョンモデル）が必要です。コンテキストは32,768トークン以上にしてください。AI Playsの指示だけでも長いためです。",
  "Server": "サーバー",
  "Another address": "別のアドレス",
@@ -41,8 +40,6 @@
  "Local AI model": "ローカルAIモデル",
  "A local model is set up; the network was not asked.": "ローカルモデルが設定されているため、ネットワークには問い合わせていません。",
  "The local model's server at %1 did not answer in %2 seconds.": "%1にあるローカルモデルのサーバーが%2秒以内に応答しませんでした。",
- "Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.": "サーバー（Ollama、LM Studio、llama.cpp）を起動するか、Claudeパネルの「設定」にある「AIの実行場所」でアドレスを確認してください。",
  "The server at %1 answers, but does not list the model %2.": "%1のサーバーは応答しましたが、モデルの一覧に%2がありません。",
- "Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.": "Claudeパネルの「設定」にある「AIの実行場所」で、「接続テスト」を押し、一覧からモデルを選んでください。",
  "The server at %1 answers and has the model %2. (Asking costs nothing.)": "%1のサーバーは応答し、モデル%2もあります。（問い合わせに料金はかかりません。）"
 }

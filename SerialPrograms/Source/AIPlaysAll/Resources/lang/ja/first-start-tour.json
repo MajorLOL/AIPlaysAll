@@ -8,7 +8,6 @@
  "A larger picture, or more room for the log: pick the layout that suits your screen.": "大きな映像にするか、ログを広くするか：画面に合ったレイアウトを選んでください。",
  "Starts the program. While it runs, the same button stops it.": "プログラムを開始します。実行中は、同じボタンで停止します。",
  "When something goes wrong": "問題が起きたとき",
- "Copy for Claude makes a report with the build, the program, its options and the log. Paste it to Claude, or add it to a bug report.": "「Claude用にコピー」は、ビルド、プログラム、そのオプション、ログをまとめたレポートを作成します。Claudeに貼り付けるか、不具合報告に添付してください。",
  "Stream": "配信",
  "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "OBS、Twitch、Discordです。ロゴをクリックするとオン/オフが切り替わり、右クリックするとパネルが開きます。「配信を開始」で配信が始まります。",
  "Run a second installation next to this one, for example the phone and a Switch at the same time.": "このインスタンスと並べて、2つ目のインスタンスを実行できます。たとえば、スマホとSwitchを同時に動かせます。",

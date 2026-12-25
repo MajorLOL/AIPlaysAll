@@ -10,6 +10,5 @@
  "The card changes the colors": "采集卡改变了颜色",
  "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "它显示的颜色与 %1 类似：更亮、对比度更高或更偏绿。大多数程序都能应对。如果某个程序识别有遗漏，请在采集卡的设置中关闭 HDR 以及额外的对比度或色彩增强。",
  "Colors of an unknown card": "未知采集卡的颜色",
- "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "颜色与最接近的已知采集卡相差 %1 级。具体数值在日志中：把它们交给 Claude，即可添加这张采集卡。",
  "Only one end of the list was read.": "只读取到了列表的一端。"
 }

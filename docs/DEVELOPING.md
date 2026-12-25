@@ -1,6 +1,6 @@
 # AIPlaysAll: developing
 
-How AIPlaysAll is built and tested, where its code is, and how its translations work. Notes for Claude working in this repository: [CLAUDE.md](../CLAUDE.md). How to set the repository up on GitHub (workflows, releases, versions): [GITHUB-SETUP.md](../GITHUB-SETUP.md).
+How AIPlaysAll is built and tested, where its code is, and how its translations work. Notes for Claude and other AI agents working in this repository: [CLAUDE.md](../CLAUDE.md). How to set the repository up on GitHub (workflows, releases, versions): [GITHUB-SETUP.md](../GITHUB-SETUP.md).
 
 ## Building
 
@@ -14,7 +14,7 @@ The phone's agent in `Mobile/agent` has its own tests (`python3 -m unittest disc
 
 ## Where the code is
 
-AIPlaysAll's own code is in [SerialPrograms/Source/AIPlaysAll](../SerialPrograms/Source/AIPlaysAll): the themes, the frame of the main window, the Games page, the setup, the installations, the consoles, the phone and the tests of the interface. Claude is in its folder [Assistant](../SerialPrograms/Source/AIPlaysAll/Assistant), AI Plays in [ClaudePlays](../SerialPrograms/Source/AIPlaysAll/ClaudePlays). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](../CHANGES.md), section 1.
+AIPlaysAll's own code is in [SerialPrograms/Source/AIPlaysAll](../SerialPrograms/Source/AIPlaysAll): the themes, the frame of the main window, the Games page, the setup, the installations, the consoles, the phone and the tests of the interface. The AI Assistant is in the folder [Assistant](../SerialPrograms/Source/AIPlaysAll/Assistant), AI Plays in [ClaudePlays](../SerialPrograms/Source/AIPlaysAll/ClaudePlays). The rest of the tree is Pokémon Automation's, with the changes this fork needs. Pokémon Automation's commits are taken over one by one (`git cherry-pick -x`), and what was taken is recorded in [CHANGES.md](../CHANGES.md), section 1.
 
 **Keeping up with upstream.** About once a week (and when a fix there matters here), Pokémon Automation's new commits are read one by one against this fork's own code and taken over only where upstream's is better or new: in order, with `git cherry-pick -x`, from a fresh `main`, stopping at the first conflict. CHANGES.md section 1 lists per date what was taken, what this fork already had (and how) and what was left out and why. Left out on purpose so far: upstream's own CI workflows (`cpp-ci-*`), its socket tests, its new icons and backgrounds (AIPlaysAll has its own), and anything a following PR there has not yet put to use. Pull requests and issues go to Pokémon Automation only from a person, never from an agent (their policy).
 
@@ -31,14 +31,14 @@ flowchart LR
     program -- wait_until x WaitTimes factor --> read
     program -- presses --> board[Board<br>ESP32 / Pico W, serial]
     board -- controller --> console
-    program <-- requests --> claude[Claude API<br>AI Plays, Claude panel]
+    program <-- requests --> claude[Claude API<br>AI Plays, AI Assistant]
     video --> cardfeed[CardFeed :8767<br>to another installation]
-    program --> health[RunHealth, log,<br>Copy for Claude, test log zip]
+    program --> health[RunHealth, log,<br>Copy for AI, test log zip]
 ```
 
 - **Reading the screen** is Pokémon Automation's: inference classes per game (`VideoGames/<game>/Inference`), Tesseract/PaddleOCR and the YOLO models. AIPlaysAll adds its own readers next to them (`AIPlaysAll_PokemonGo*`, `ClaudePlays_Sees`), and on mGBA the game's memory (`AIPlaysAll_FrlgMemory`).
 - **Waiting** goes through `wait_until` with a timeout multiplied by the factor of `AIPlaysAll_WaitTimes` (1 to 3, from the computer, the card and the game).
-- **AI Plays** (`ClaudePlays/`) is a program like the others: Claude chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Claude Code*, the user's own Claude Code drives it over MCP on 127.0.0.1:28417.
+- **AI Plays** (`ClaudePlays/`) is a program like the others: the AI chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Another AI program*, the user's own AI program (Claude Code, say) drives it over MCP on 127.0.0.1:28417.
 
 **The phone** has no capture card or board. The agent of `Mobile/agent` (in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The golden files in `Mobile/tests/fixtures` are the reference it is held to.
 
@@ -63,4 +63,4 @@ A new key (lost or leaked): set the new secret and put its public key in the hea
 
 ## Translations
 
-The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value, plus small files per change in `Resources/lang/<code>/`. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, AIPlaysAll's own windows, Claude's panel, the Global Settings and the option texts of the programs. German, French, Spanish, Japanese and Chinese are machine translations (marked `@quality` in their files); for the last two, `Resources/lang/GLOSSARY.md` lists the words to use. Japanese and Chinese are written without spaces: the setup's own drawing breaks their lines between letters (`wrap_text()` in `AIPlaysAll_Setup.cpp`), and `use_fallback_fonts()` in `AIPlaysAll_Language.cpp` picks the font. Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because Claude works best with it; Claude answers in the language of the user.
+The English text stays in the source. A language is a file, `Resources/lang/<code>.json`: the English text as the key, the translation as the value, plus small files per change in `Resources/lang/<code>/`. A file `Languages/<code>.json` next to the program wins over the built-in one, so a translation can be added or fixed without building. Everything a user reads is translated: the setup, AIPlaysAll's own windows, the AI Assistant, the Global Settings and the option texts of the programs. German, French, Spanish, Japanese and Chinese are machine translations (marked `@quality` in their files); for the last two, `Resources/lang/GLOSSARY.md` lists the words to use. Japanese and Chinese are written without spaces: the setup's own drawing breaks their lines between letters (`wrap_text()` in `AIPlaysAll_Setup.cpp`), and `use_fallback_fonts()` in `AIPlaysAll_Language.cpp` picks the font. Names of programs and games, and the game terms that a program reads from the screen, stay English. What goes to the model (the instructions, the tool descriptions, the tool results) stays English on purpose, because the AI works best with it; the AI answers in the language of the user.

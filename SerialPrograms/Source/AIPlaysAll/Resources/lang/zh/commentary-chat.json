@@ -2,6 +2,5 @@
  "<b>Welcome new viewers:</b><br>The commentary greets each viewer by name at their first message of the day (a few at once in one line). Needs the chat on the stream without OBS.": "<b>欢迎新观众：</b><br>每位观众当天第一次发言时，解说会叫出其名字并打招呼（同时有几位时合并为一句）。需要在不使用 OBS 的直播中开启聊天。",
  "<b>Answer the chat:</b><br>A viewer who names the avatar (\"Blob\", or !blob) gets a short answer, at most one a minute for each viewer and 20 an hour.": "<b>回复聊天：</b><br>观众叫出虚拟形象的名字（“Blob”或 !blob）时，会得到一句简短的回复；每位观众每分钟最多一次，每小时总共最多 20 次。",
  "<b>Small talk after so many quiet minutes:</b><br>While a program runs and nothing was said for this long, a line about where the run is. A new chapter of the story gets a line too. 0: only at events.": "<b>安静多少分钟后闲聊：</b><br>程序运行期间，如果这么长时间没有任何发言，就会用一句话介绍当前的进度。进入剧情新章节时也会说一句。0：仅在有事件时发言。",
- "<b>Character of the commentary:</b><br>A few words on how Claude's lines sound, for example \"dry and witty\" or \"cheerful, like a kids' show host\". Empty: lively and friendly.": "<b>解说风格：</b><br>用几个词描述 Claude 的解说语气，例如“冷幽默又机智”或“像儿童节目主持人一样欢快”。留空：活泼友善。",
  "lively and friendly": "活泼友善"
 }

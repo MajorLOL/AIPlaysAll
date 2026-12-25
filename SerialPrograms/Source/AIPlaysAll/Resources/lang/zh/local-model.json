@@ -28,7 +28,6 @@
  "Where the AI runs": "AI 的运行位置",
  "Claude, through Anthropic's API (the default)": "Claude，通过 Anthropic 的 API（默认）",
  "A local model (Ollama, LM Studio, llama.cpp...)": "本地模型（Ollama、LM Studio、llama.cpp 等）",
- "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes to Anthropic. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "在你自己的电脑（或网络中的另一台电脑）上运行 AI，代替 Claude。聊天、AI Plays、Claude 的监看和直播解说都会改用这一个模型，不会向 Anthropic 发送任何内容。每条消息都不收费，但效果取决于模型本身：小模型的游玩和回答水平远不如 Claude。",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "服务器必须支持 Messages API（路径为 /v1/messages）：Ollama 0.14 或更高版本、LM Studio 0.4.1 或更高版本，以及 2025 年 12 月或之后的 llama.cpp 的 llama-server 都支持。模型必须支持工具调用（AIPlaysAll 的所有 AI 功能都通过工具实现）；用于 AI Plays 和“看看游戏画面”时，模型还必须能看图片（视觉模型，例如 Qwen3-VL 或 Gemma 3）。请将上下文设为 32,768 个 token 或更多：仅 AI Plays 的指令就很长。",
  "Server": "服务器",
  "Another address": "其他地址",
@@ -41,8 +40,6 @@
  "Local AI model": "本地 AI 模型",
  "A local model is set up; the network was not asked.": "已设置本地模型；未进行联网查询。",
  "The local model's server at %1 did not answer in %2 seconds.": "位于 %1 的本地模型服务器在 %2 秒内没有响应。",
- "Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.": "请启动服务器（Ollama、LM Studio、llama.cpp），或在 Claude 面板的“设置”中，到“AI 的运行位置”检查其地址。",
  "The server at %1 answers, but does not list the model %2.": "位于 %1 的服务器有响应，但它的列表中没有模型 %2。",
- "Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.": "在 Claude 面板的“设置”中，到“AI 的运行位置”点击“测试连接”，并从列表中选择模型。",
  "The server at %1 answers and has the model %2. (Asking costs nothing.)": "位于 %1 的服务器有响应，并且有模型 %2。（查询不产生费用。）"
 }
