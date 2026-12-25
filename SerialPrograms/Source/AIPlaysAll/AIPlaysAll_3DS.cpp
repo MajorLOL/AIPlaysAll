@@ -37,12 +37,16 @@
 #include "Common/Cpp/Options/TextEditOption.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
 #include "CommonFramework/Language.h"
+#include "CommonFramework/Notifications/EventNotificationsTable.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "ComputerPrograms/ComputerProgram.h"
@@ -52,6 +56,7 @@
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
+#include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_3DS.h"
 
 namespace PokemonAutomation{
@@ -296,6 +301,32 @@ private:
 };
 
 
+//  A clock for the age of the pictures.
+int64_t clock_ms(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()
+    ).count();
+}
+//  How long ago, -1 for never.
+int64_t age_of(int64_t when_ms){
+    return when_ms < 0 ? -1 : clock_ms() - when_ms;
+}
+
+//  The latest pictures (upright), when each of them came (clock_ms(), -1 for
+//  none yet), and how many have come.
+struct Pictures{
+    QImage top;
+    QImage bottom;
+    int64_t top_ms = -1;
+    int64_t bottom_ms = -1;
+    uint64_t count = 0;
+
+    QImage both() const{
+        return both_screens(top, bottom);
+    }
+};
+
+
 //  NTR's stream: the command that starts it, and the pictures of both
 //  screens as they come, on a thread of its own.
 class Stream{
@@ -311,6 +342,7 @@ public:
 
     void start(){
         m_stop = false;
+        m_started_ms = clock_ms();
         m_thread = std::thread([this]{ run(); });
     }
     void stop(){
@@ -320,12 +352,17 @@ public:
         }
     }
 
-    //  The latest pictures (upright), and how many have come.
-    uint64_t latest(QImage& top, QImage& bottom) const{
+    Pictures latest() const{
         std::lock_guard<std::mutex> lg(m_lock);
-        top = m_top;
-        bottom = m_bottom;
-        return m_count;
+        return m_pictures;
+    }
+    //  How long no new picture came: of either screen, and of the lower one.
+    int64_t without_ms() const{
+        const Pictures now = latest();
+        return clock_ms() - std::max({m_started_ms, now.top_ms, now.bottom_ms});
+    }
+    int64_t without_bottom_ms() const{
+        return clock_ms() - std::max(m_started_ms, latest().bottom_ms);
     }
     //  Waits up to "msec" for a picture after "count".
     bool wait_newer(uint64_t count, int msec) const{
@@ -334,7 +371,7 @@ public:
         while (timer.elapsed() < msec){
             {
                 std::lock_guard<std::mutex> lg(m_lock);
-                if (m_count > count){
+                if (m_pictures.count > count){
                     return true;
                 }
             }
@@ -354,10 +391,10 @@ private:
     }
     //  Sends the command that starts the stream. The TCP connection stays
     //  open, for the heartbeat.
-    bool open_control(QTcpSocket& control){
+    bool open_control(QTcpSocket& control, int msec){
         control.abort();
         control.connectToHost(m_host, (quint16)NTR_PORT);
-        if (!control.waitForConnected(5000)){
+        if (!control.waitForConnected(msec)){
             set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
             return false;
         }
@@ -373,16 +410,17 @@ private:
             set_error("UDP port " + QString::number(STREAM_PORT) + " of this computer is taken (" + video.errorString() + "): close other 3DS viewers");
             return;
         }
+        //  (No answer: asked again below, as when the pictures stop.)
         QTcpSocket control;
-        if (!open_control(control)){
-            return;
-        }
+        (void)open_control(control, 5000);
         FrameAssembler assembler;
         QElapsedTimer since_picture;
         since_picture.start();
         QElapsedTimer since_heartbeat;
         since_heartbeat.start();
-        bool reconnected = false;
+        QElapsedTimer since_try;
+        since_try.start();
+        int tries = 0;
         uint32_t sequence = 1;
         std::vector<char> buffer(2048);
         while (!m_stop){
@@ -396,19 +434,22 @@ private:
                         if (!raw.isNull()){
                             const QImage picture = upright(raw);
                             std::lock_guard<std::mutex> lg(m_lock);
-                            (top ? m_top : m_bottom) = picture;
-                            m_count++;
+                            (top ? m_pictures.top : m_pictures.bottom) = picture;
+                            (top ? m_pictures.top_ms : m_pictures.bottom_ms) = clock_ms();
+                            m_pictures.count++;
                             m_error.clear();
                             (void)since_picture.restart();
+                            tries = 0;
                         }
                     }
                 }
             }
-            //  As the older viewers do: when nothing comes, connect again
-            //  once (some versions of NTR start only then).
-            if (!reconnected && since_picture.elapsed() > 3000){
-                reconnected = true;
-                (void)open_control(control);
+            //  When nothing comes, connect again (some versions of NTR start
+            //  only then, and one that was started again has to be asked).
+            if (ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
+                tries++;
+                (void)open_control(control, 2000);
+                (void)since_try.restart();
             }
             //  The heartbeat, every two seconds; its answer is NTR's log.
             if (since_heartbeat.elapsed() > 2000 && control.state() == QAbstractSocket::ConnectedState){
@@ -426,26 +467,33 @@ private:
     const bool m_top_first;
     std::atomic<bool> m_stop{false};
     std::thread m_thread;
+    int64_t m_started_ms = 0;
     mutable std::mutex m_lock;
-    QImage m_top;
-    QImage m_bottom;
-    uint64_t m_count = 0;
+    Pictures m_pictures;
     QString m_error;
 };
 
 
+//  What is said when the pictures stopped coming.
+std::string no_picture_text(const Stream& stream, const char* what){
+    const QString error = stream.error();
+    return "No new picture of " + std::string(what) + " came from the 3DS for " + std::to_string(NO_PICTURE_MS / 1000) + " seconds" +
+        (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") +
+        ". Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi? (A 3DS freezes when its Wi-Fi "
+        "drops while InputRedirection is on: hold POWER to turn it off.)";
+}
+
+
 //  Waits for the first pictures of both screens, or throws.
-void wait_for_pictures(Stream& stream, int msec){
+void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec){
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < msec){
-        QImage top;
-        QImage bottom;
-        stream.latest(top, bottom);
-        if (!top.isNull() && !bottom.isNull()){
+        const Pictures now = stream.latest();
+        if (!now.top.isNull() && !now.bottom.isNull()){
             return;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        scope.wait_for(std::chrono::milliseconds(50));
     }
     const QString error = stream.error();
     throw OperationFailedException(
@@ -510,18 +558,25 @@ public:
         m_scope.wait_for(duration);
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
-        //  A picture that came after what was done.
-        QImage top;
-        QImage bottom;
-        const uint64_t count = m_stream.latest(top, bottom);
-        m_stream.wait_newer(count, 1000);
-        m_stream.latest(top, bottom);
-        if (top.isNull() && bottom.isNull()){
+        //  A picture that came after what was done. (None comes when nothing
+        //  changed since the last one: that one is what the screens show.)
+        m_stream.wait_newer(m_stream.latest().count, 1000);
+        const Pictures now = m_stream.latest();
+        if (m_stream.without_ms() >= NO_PICTURE_MS){
+            throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, no_picture_text(m_stream, "both screens"));
+        }
+        m_old_picture = old_picture_note(age_of(now.top_ms), age_of(now.bottom_ms));
+        if (now.top.isNull() && now.bottom.isNull()){
             return false;
         }
-        const ImageRGB32 frame = QImage_to_ImageRGB32(both_screens(top, bottom));
+        const ImageRGB32 frame = QImage_to_ImageRGB32(now.both());
         use(frame);
         return true;
+    }
+    //  What has to be said with the picture of the last screen(): a screen of
+    //  it is old. Empty: it is new.
+    const std::string& old_picture() const{
+        return m_old_picture;
     }
     virtual std::string read_text(const ImageViewRGB32& picture) override{
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
@@ -539,6 +594,7 @@ private:
     Pad& m_pad;
     Stream& m_stream;
     const Language m_language;
+    std::string m_old_picture;
 };
 
 
@@ -577,11 +633,14 @@ public:
             "the lower screen: use the tool \"touch\" for it.";
     }
     virtual std::string screen() override{
-        return m_any.screen();
+        const std::string text = m_any.screen();
+        return text + m_console.old_picture();
     }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch"){
-            return m_any.run(call);
+            PlayResult done = m_any.run(call);
+            done.text += m_console.old_picture();
+            return done;
         }
         PlayResult result;
         const QJsonObject input = QJsonDocument::fromJson(QByteArray::fromStdString(call.input)).object();
@@ -655,6 +714,14 @@ const std::string NEEDS =
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
     "can take the stream.";
 
+//  A screen as a small picture, to compare it with another.
+ScreenThumb thumb_of(const QImage& picture){
+    return picture.isNull() ? ScreenThumb() : screen_thumb(QImage_to_ImageRGB32(picture));
+}
+std::string percent_text(double part){
+    return std::to_string((int)std::lround(part * 100)) + "%";
+}
+
 std::string save_picture(const QImage& picture){
     const QString folder = QString::fromStdString(USER_FILE_PATH()) + "3DS/";
     QDir().mkpath(folder);
@@ -672,7 +739,7 @@ public:
             "AIPlaysAll:3DSConnect",
             LIST_NAME, "Connect the 3DS",
             "",
-            "Starts the picture of NTR-HR, saves a picture of both screens, and can press a button as a test.",
+            "Starts the picture of NTR-HR, saves a picture of both screens, and presses HOME to test the buttons.",
             PanelQualityStanding::EXPERIMENTAL
         )
     {}
@@ -685,18 +752,19 @@ public:
         : SETUP_TEXT(
             EXPERIMENTAL + NEEDS + "<br>"
             "<b>What it does:</b> starts the stream of NTR-HR, waits for a picture of both screens and saves it. "
-            "If wanted, it presses HOME through InputRedirection: the HOME menu should open."
+            "Then it presses HOME through InputRedirection, looks whether another screen opens, and presses HOME "
+            "again to go back. Have a game open for that: on the HOME menu without one, HOME shows nothing."
         )
         , QUALITY(
             "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.",
             LockMode::LOCK_WHILE_RUNNING,
             75, 10, 100
         )
-        , PRESS_HOME(
-            "<b>Press HOME as a test:</b><br>The program presses HOME once: the 3DS should show its HOME menu. "
-            "Off: nothing is pressed.",
+        , TEST_BUTTONS(
+            "<b>Test the buttons with HOME:</b><br>The program presses HOME, looks whether the picture changes, and "
+            "presses HOME again to go back. Off: nothing is pressed, and the buttons are not tested.",
             LockMode::LOCK_WHILE_RUNNING,
-            false
+            true
         )
         , SAVE_PICTURE(
             "<b>Save a picture of both screens</b> in the folder 3DS of the program's user files.",
@@ -706,7 +774,7 @@ public:
     {
         PA_ADD_OPTION(SETUP_TEXT);
         PA_ADD_OPTION(QUALITY);
-        PA_ADD_OPTION(PRESS_HOME);
+        PA_ADD_OPTION(TEST_BUTTONS);
         PA_ADD_OPTION(SAVE_PICTURE);
     }
 
@@ -723,36 +791,113 @@ public:
         stream.start();
         QElapsedTimer timer;
         timer.start();
-        wait_for_pictures(stream, 20000);
-        QImage top;
-        QImage bottom;
-        const uint64_t count = stream.latest(top, bottom);
+        wait_for_pictures(scope, stream, 20000);
+        const Pictures first = stream.latest();
         env.log("The picture works: both screens came in " + std::to_string(timer.elapsed()) + " ms.", COLOR_BLUE);
-        (void)timer.restart();
-        scope.wait_for(std::chrono::seconds(2));
-        QImage last_top;
-        QImage last_bottom;
-        const uint64_t later = stream.latest(last_top, last_bottom);
-        env.log("About " + std::to_string((later - count) / 2) + " pictures a second came.", COLOR_BLUE);
-        if (SAVE_PICTURE){
-            const std::string file = save_picture(both_screens(last_top, last_bottom));
-            env.log(file.empty() ? std::string("Could not save the picture.") : "Saved " + file + ".");
+
+        //  How many pictures come, and how much the screens move by themselves.
+        const ScreenThumb first_top = thumb_of(first.top);
+        const ScreenThumb first_bottom = thumb_of(first.bottom);
+        double top_moved = 0;
+        double bottom_moved = 0;
+        for (int c = 0; c < 10; c++){
+            scope.wait_for(std::chrono::milliseconds(200));
+            const Pictures now = stream.latest();
+            top_moved = std::max(top_moved, thumb_difference(first_top, thumb_of(now.top)));
+            bottom_moved = std::max(bottom_moved, thumb_difference(first_bottom, thumb_of(now.bottom)));
         }
-        if (PRESS_HOME){
-            env.log("Pressing HOME...");
-            PadState state;
-            state.buttons = {"HOME"};
-            pad.hold(scope, state, std::chrono::milliseconds(200));
-            env.log("Pressed HOME: the 3DS should show its HOME menu now. If not, is InputRedirection on in Rosalina?");
+        const Pictures before = stream.latest();
+        env.log("About " + std::to_string((before.count - first.count) / 2) + " pictures a second came.", COLOR_BLUE);
+        save(env, before, "");
+
+        if (!TEST_BUTTONS){
+            stream.stop();
+            env.log(
+                "The picture works. The buttons were not tested: \"Test the buttons with HOME\" is off.",
+                COLOR_ORANGE
+            );
+            return;
         }
+
+        //  HOME, there and back: from a game to the HOME menu and to the game
+        //  again (or from the HOME menu to the game that waits, and back).
+        env.log("Pressing HOME, and HOME again to go back...");
+        bool home_came = false;
+        bool back_came = false;
+        const Pictures home = press_home(scope, pad, stream, home_came);
+        const Pictures back = press_home(scope, pad, stream, back_came);
         stream.stop();
-        env.log("The 3DS works. AI Plays (Nintendo 3DS) can play now.", COLOR_GREEN);
+
+        const ScreenThumb top = thumb_of(before.top);
+        const ScreenThumb bottom = thumb_of(before.bottom);
+        const double top_changed = thumb_difference(top, thumb_of(home.top));
+        const double bottom_changed = thumb_difference(bottom, thumb_of(home.bottom));
+        const ButtonTest test = !home_came || !back_came
+            ? ButtonTest::UNSURE
+            : std::max(
+                button_test(top_moved, top_changed, thumb_difference(top, thumb_of(back.top))),
+                button_test(bottom_moved, bottom_changed, thumb_difference(bottom, thumb_of(back.bottom)))
+            );
+        const std::string changed =
+            "after HOME " + percent_text(top_changed) + " of the top screen and " + percent_text(bottom_changed) +
+            " of the lower screen were different";
+        const std::string redirection =
+            "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and it can be "
+            "off again after a restart of the 3DS";
+        switch (test){
+        case ButtonTest::WORKS:
+            env.log(
+                "The 3DS works: both screens come in, and HOME opened another screen and went back (" + changed + "). "
+                "The other buttons, the circle pad and the touch were not tried; they go the same way. "
+                "AI Plays (Nintendo 3DS) can play now.",
+                COLOR_GREEN
+            );
+            return;
+        case ButtonTest::UNSURE:
+            save(env, home, " (after HOME)");
+            env.log(
+                "The picture works. Whether the buttons do is not certain: " +
+                (home_came && back_came ? changed + ", but not clearly there and back" : std::string("no picture came for a while after HOME")) +
+                ". Look at the 3DS while you run this again: it should open its HOME menu for four seconds. If it does not: " +
+                redirection + ".",
+                COLOR_ORANGE
+            );
+            return;
+        case ButtonTest::NOTHING:
+            break;
+        }
+        throw OperationFailedException(
+            ErrorReportMode::NO_ERROR_REPORT,
+            "The picture works, but the buttons do not seem to arrive: HOME changed nothing on the two screens. " + redirection +
+            ". (Was the 3DS on its HOME menu with no game open, or in a game that refuses HOME at that moment? Then this "
+            "says nothing: open a game and run it again.)"
+        );
     }
 
 private:
+    //  Presses HOME and gives the screens four seconds to change. "came": a
+    //  picture came after the press.
+    static Pictures press_home(CancellableScope& scope, Pad& pad, const Stream& stream, bool& came){
+        PadState state;
+        state.buttons = {"HOME"};
+        pad.hold(scope, state, std::chrono::milliseconds(200));
+        const int64_t pressed = clock_ms();
+        scope.wait_for(std::chrono::seconds(4));
+        const Pictures now = stream.latest();
+        came = now.top_ms > pressed && now.bottom_ms > pressed;
+        return now;
+    }
+    void save(ProgramEnvironment& env, const Pictures& pictures, const std::string& what) const{
+        if (!SAVE_PICTURE){
+            return;
+        }
+        const std::string file = save_picture(pictures.both());
+        env.log(file.empty() ? std::string("Could not save the picture.") : "Saved " + file + what + ".");
+    }
+
     StaticTextOption SETUP_TEXT;
     SimpleIntegerOption<uint32_t> QUALITY;
-    BooleanCheckBoxOption PRESS_HOME;
+    BooleanCheckBoxOption TEST_BUTTONS;
     BooleanCheckBoxOption SAVE_PICTURE;
 };
 
@@ -944,7 +1089,7 @@ public:
         Stream stream(host, (int)(uint32_t)QUALITY, true);
         stream.start();
         try{
-            wait_for_pictures(stream, 20000);
+            wait_for_pictures(scope, stream, 20000);
             ThreeDSConsole console(scope, pad, stream, text_language);
             //  Measured on this setup first, when asked (a menu that DOWN and UP
             //  move in on the screen).
@@ -1013,14 +1158,6 @@ std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance()
 
 //  ---- Pokémon Ultra Sun and Ultra Moon: a shiny hunt by soft resets
 
-//  The lower screen as a small picture, to compare with the battle menu.
-ClaudePlays::ScreenThumb thumb_of(const QImage& picture){
-    if (picture.isNull()){
-        return ClaudePlays::ScreenThumb();
-    }
-    return ClaudePlays::screen_thumb(QImage_to_ImageRGB32(picture));
-}
-
 void press(Pad& pad, CancellableScope& scope, const std::vector<std::string>& buttons, int hold_ms, int wait_ms){
     PadState state;
     state.buttons = buttons;
@@ -1035,11 +1172,29 @@ public:
             "AIPlaysAll:USUMShinyReset",
             USUM_LIST_NAME, "Shiny Hunt - Soft Reset",
             "",
-            "Soft-reset a Pokémon that stands in the world (a legendary, an Ultra Beast, a gift) until it is shiny, "
-            "by the time its battle takes to start.",
+            "Soft-reset a Pokémon that stands in the world (a legendary, an Ultra Beast) until it is shiny, by the "
+            "time its battle takes to start.",
             PanelQualityStanding::EXPERIMENTAL
         )
     {}
+
+    struct Stats : public StatsTracker{
+        Stats()
+            : resets(m_stats["Resets"])
+            , not_judged(m_stats["Not judged"])
+            , shinies(m_stats["Shinies"])
+        {
+            m_display_order.emplace_back("Resets");
+            m_display_order.emplace_back("Not judged", HIDDEN_IF_ZERO);
+            m_display_order.emplace_back("Shinies");
+        }
+        std::atomic<uint64_t>& resets;
+        std::atomic<uint64_t>& not_judged;
+        std::atomic<uint64_t>& shinies;
+    };
+    virtual std::unique_ptr<StatsTracker> make_stats() const override{
+        return std::make_unique<Stats>();
+    }
     virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
 };
 
@@ -1051,9 +1206,15 @@ public:
             "<b>Before you start:</b> save in front of the Pokémon, so that pressing A a few times starts its "
             "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
             "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
-            "takes longer: it sparkles first. The first battle gives the picture of the menu; the next few are "
-            "the normal time. When a battle takes the margin longer, the program stops there and saves a "
-            "picture: see for yourself, and catch it.<br>"
+            "takes longer: it sparkles first. The first battle gives the picture of the menu, the second one checks "
+            "it, and the first few times are the normal time. When a battle takes the margin longer, the program "
+            "stops there, saves a picture and sends it (Discord): see for yourself, and catch it.<br>"
+            "<b>Not for a gift</b> (there is no battle to time), <b>and not for a Pokémon that is never shiny in "
+            "these games:</b> Tapu Koko, Tapu Lele, Tapu Bulu, Tapu Fini, Zygarde, Cosmog, Solgaleo, Lunala and "
+            "Necrozma. The legendaries of the Ultra Wormholes and the Ultra Beasts can be.<br>"
+            "<b>Look at the first pictures it saves</b> (the log says where): the lower screen must show the menu of "
+            "the battle. When a battle cannot be judged the log says why; after 3 in a row the program learns the "
+            "menu again, and after 6 it stops. Without a new picture from the 3DS nothing is pressed.<br>"
             "The idea of ShinyHunterUSUM (no code of it). The 3DS gives no sound over the network, so the time "
             "is the sign."
         )
@@ -1098,6 +1259,12 @@ public:
             LockMode::LOCK_WHILE_RUNNING,
             0, 0, 100000
         )
+        , NOTIFICATION_SHINY("Shiny found", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
+        , NOTIFICATIONS({
+            &NOTIFICATION_SHINY,
+            &NOTIFICATION_PROGRAM_FINISH,
+            &NOTIFICATION_ERROR_FATAL,
+        })
     {
         PA_ADD_OPTION(SETUP_TEXT);
         PA_ADD_OPTION(TITLE_MS);
@@ -1108,6 +1275,7 @@ public:
         PA_ADD_OPTION(CALIBRATE);
         PA_ADD_OPTION(MARGIN_MS);
         PA_ADD_OPTION(RESETS);
+        PA_ADD_OPTION(NOTIFICATIONS);
     }
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
@@ -1120,77 +1288,252 @@ public:
         }
         Stream stream(host, 60, false);
         stream.start();
-        wait_for_pictures(stream, 20000);
+        wait_for_pictures(scope, stream, 20000);
 
-        ClaudePlays::ScreenThumb menu;
-        std::vector<int64_t> normal;
+        UsumShinyReset_Descriptor::Stats& stats = env.current_stats<UsumShinyReset_Descriptor::Stats>();
+        const int64_t margin = (int64_t)(uint32_t)MARGIN_MS;
         const uint32_t limit = RESETS;
+        ScreenThumb menu;               //  the lower screen in the battle
+        bool confirmed = false;         //  ... seen in a second battle too
+        std::vector<int64_t> normal;
+        int misses = 0;                 //  in a row
+        std::string name;               //  "Reset 12: "
+
+        //  A battle that could not be judged. Throws when it was one too many.
+        const auto miss = [&](const std::string& why, const Pictures& seen){
+            misses++;
+            stats.not_judged++;
+            env.update_stats();
+            const QImage both = seen.both();
+            const std::string file = save_picture(both);
+            env.log(name + why + (file.empty() ? std::string() : " Picture: " + file), COLOR_ORANGE);
+            switch (after_miss(misses)){
+            case AfterMiss::GO_ON:
+                break;
+            case AfterMiss::LEARN_AGAIN:
+                env.log(std::to_string(misses) + " battles in a row were not judged: the menu and the normal time are learned again.", COLOR_ORANGE);
+                menu = ScreenThumb();
+                confirmed = false;
+                normal.clear();
+                break;
+            case AfterMiss::STOP:
+                throw OperationFailedExceptionWithScreenshot(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    std::to_string(misses) + " battles in a row could not be judged, so the hunt stopped. The last one: " + why +
+                    " Do the waits and the presses of A fit your 3DS, does the save stand in front of the Pokémon, and is "
+                    "InputRedirection on?",
+                    nullptr, QImage_to_ImageRGB32(both)
+                );
+            }
+        };
+
         for (uint32_t reset = 0; limit == 0 || reset < limit; reset++){
-            press(pad, scope, {"L", "R", "START", "SELECT"}, 600, (int)(uint32_t)TITLE_MS);
+            name = "Reset " + std::to_string(reset + 1) + ": ";
+            stats.resets++;
+            env.update_stats();
+
+            //  The battle that checks the menu gets twice the time to the world.
+            //  With waits that are too short, the first one ends in the world
+            //  instead of in a battle, and that screen would come back just as
+            //  well: now it is there before the battle, and is found out.
+            const int slower = menu.valid() && !confirmed ? 2 : 1;
+            bool paused = false;
+            reset_game(env, scope, pad, stream, menu, (int)(uint32_t)TITLE_MS * slower);
             for (uint32_t c = 0; c < (uint32_t)CONTINUE_PRESSES; c++){
-                press(pad, scope, {"A"}, 100, (int)(uint32_t)CONTINUE_MS);
+                (void)new_picture(env, scope, stream, -1, paused);
+                press(pad, scope, {"A"}, 100, (int)(uint32_t)CONTINUE_MS * slower);
+            }
+            const Pictures world = new_picture(env, scope, stream, -1, paused);
+            const ScreenThumb before_battle = thumb_of(world.bottom);
+            if (menu.valid() && same_screen(before_battle, menu)){
+                if (!confirmed){
+                    menu = ScreenThumb();
+                }
+                miss("the picture taken for the battle's menu is there before the battle too (are the waits before it too short?).", world);
+                continue;
             }
             for (uint32_t c = 0; c + 1 < (uint32_t)TRIGGER_PRESSES; c++){
+                (void)new_picture(env, scope, stream, -1, paused);
                 press(pad, scope, {"A"}, 100, (int)(uint32_t)TRIGGER_MS);
             }
+            (void)new_picture(env, scope, stream, -1, paused);
             press(pad, scope, {"A"}, 100, 0);
-            QElapsedTimer timer;
-            timer.start();
+            const int64_t started = clock_ms();
+            paused = false;
 
             if (!menu.valid()){
                 //  The first battle: wait it out, and keep its menu.
                 scope.wait_for(std::chrono::seconds(25));
-                QImage top;
-                QImage bottom;
-                stream.latest(top, bottom);
-                menu = thumb_of(bottom);
-                const std::string file = save_picture(both_screens(top, bottom));
-                env.log("The battle menu is kept from this battle" + (file.empty() ? std::string(".") : " (" + file + ")."), COLOR_BLUE);
+                const Pictures seen = new_picture(env, scope, stream, clock_ms(), paused);
+                const ScreenThumb picture = thumb_of(seen.bottom);
+                if (!can_be_menu(picture, before_battle)){
+                    miss("no battle: 25 seconds after the last A the lower screen is black, or as it was before.", seen);
+                    continue;
+                }
+                menu = picture;
+                confirmed = false;
+                const std::string file = save_picture(seen.both());
+                env.log(
+                    name + "the lower screen of this battle is kept as its menu, and checked in the next one" +
+                    (file.empty() ? std::string(".") : " (look at it: " + file + ")."),
+                    COLOR_BLUE
+                );
                 continue;
             }
 
             int64_t elapsed = -1;
-            while (timer.elapsed() < 45000){
-                QImage top;
-                QImage bottom;
-                const uint64_t count = stream.latest(top, bottom);
-                const ClaudePlays::ScreenThumb now = thumb_of(bottom);
-                if (now.valid() && ClaudePlays::thumb_difference(now, menu) <= 0.08){
-                    elapsed = timer.elapsed();
+            Pictures seen;
+            for (;;){
+                seen = new_picture(env, scope, stream, started, paused);
+                if (same_screen(thumb_of(seen.bottom), menu)){
+                    elapsed = seen.bottom_ms - started;
                     break;
                 }
-                (void)stream.wait_newer(count, 200);
+                if (clock_ms() - started >= 45000){
+                    break;
+                }
+                (void)stream.wait_newer(seen.count, 200);
             }
             if (elapsed < 0){
-                env.log("Reset " + std::to_string(reset + 1) + ": the battle menu did not show in 45 seconds.", COLOR_ORANGE);
+                if (confirmed){
+                    miss("the battle menu did not show in 45 seconds.", seen);
+                }else{
+                    menu = ScreenThumb();
+                    miss("the picture kept from the battle before did not come back in 45 seconds: it was not the menu.", seen);
+                }
                 continue;
             }
-            if (normal.size() < (size_t)(uint32_t)CALIBRATE){
-                normal.push_back(elapsed);
-                env.log("Reset " + std::to_string(reset + 1) + ": " + std::to_string(elapsed) + " ms (learning the normal time).", COLOR_BLUE);
+            if (!confirmed){
+                confirmed = true;
+                env.log(name + "the menu came back in this battle: it is confirmed.", COLOR_BLUE);
+            }
+
+            const std::string times = std::to_string(elapsed) + " ms" +
+                (normal.empty() ? std::string() : ", normal " + std::to_string(median_ms(normal)) + " ms");
+            const BattleTime verdict = judge_time(normal, elapsed, margin);
+            if (verdict == BattleTime::TOO_SHORT){
+                miss(times + ": too short for a battle that starts as the others did.", seen);
                 continue;
             }
-            const bool shiny = shiny_by_timing(normal, elapsed, (int64_t)(uint32_t)MARGIN_MS);
-            env.log(
-                "Reset " + std::to_string(reset + 1) + ": " + std::to_string(elapsed) + " ms, normal " +
-                std::to_string(median_ms(normal)) + " ms" + (shiny ? ": longer, a shiny?" : "."),
-                shiny ? COLOR_GREEN : COLOR_BLUE
-            );
-            if (shiny){
-                QImage top;
-                QImage bottom;
-                stream.latest(top, bottom);
-                const std::string file = save_picture(both_screens(top, bottom));
-                env.log("Stopped in the battle. Picture: " + file, COLOR_GREEN);
+            misses = 0;
+            if (verdict == BattleTime::LONGER){
+                env.log(name + times + ": longer, a shiny?", COLOR_GREEN);
                 stream.stop();
+                shiny_found(env, stats, seen, times, paused);
                 return;
             }
+            const bool learning = normal.size() < (size_t)(uint32_t)CALIBRATE;
+            if (learning){
+                normal.push_back(elapsed);
+            }
+            env.log(name + times + (learning ? " (learning the normal time)." : "."), COLOR_BLUE);
         }
         stream.stop();
         env.log("The resets are over, without a shiny.", COLOR_ORANGE);
+        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, "The resets are over, without a shiny.");
     }
 
 private:
+    //  The pictures, once the lower screen's came after "after_ms" and is not
+    //  old. Nothing is pressed until then: a reset while nothing is seen could
+    //  throw a shiny away. "paused": set when it was waited for. Throws when it
+    //  stays away.
+    static Pictures new_picture(
+        ProgramEnvironment& env, CancellableScope& scope, const Stream& stream, int64_t after_ms, bool& paused
+    ){
+        bool told = false;
+        for (;;){
+            scope.throw_if_cancelled();
+            const Pictures now = stream.latest();
+            if (now.bottom_ms > after_ms && !picture_too_old(age_of(now.bottom_ms))){
+                if (told){
+                    env.log("The picture of the lower screen is back.", COLOR_BLUE);
+                }
+                return now;
+            }
+            const int64_t without = stream.without_bottom_ms();
+            if (without >= NO_PICTURE_MS){
+                const std::string text = no_picture_text(stream, "the lower screen") +
+                    " The hunt stopped, so that it does not reset a shiny it cannot see. The picture here is the last one that came.";
+                throw OperationFailedExceptionWithScreenshot(
+                    ErrorReportMode::NO_ERROR_REPORT, text, nullptr, QImage_to_ImageRGB32(now.both())
+                );
+            }
+            if (!told && picture_too_old(without)){
+                told = true;
+                paused = true;
+                env.log("No new picture of the lower screen: nothing is pressed until one comes.", COLOR_ORANGE);
+            }
+            scope.wait_for(std::chrono::milliseconds(20));
+        }
+    }
+
+    //  Resets the game and waits for its title. A menu that was on the lower
+    //  screen has to go: else the buttons do not arrive, and the same battle
+    //  would be "judged" again and again.
+    static void reset_game(
+        ProgramEnvironment& env, CancellableScope& scope, Pad& pad, const Stream& stream, const ScreenThumb& menu, int title_ms
+    ){
+        for (int attempt = 0;; attempt++){
+            bool paused = false;
+            const Pictures before = new_picture(env, scope, stream, -1, paused);
+            bool gone = !menu.valid() || !same_screen(thumb_of(before.bottom), menu);
+            press(pad, scope, {"L", "R", "START", "SELECT"}, 600, 0);
+            const int64_t released = clock_ms();
+            while (clock_ms() - released < title_ms){
+                if (!gone){
+                    const Pictures now = stream.latest();
+                    gone = now.bottom_ms > released && !same_screen(thumb_of(now.bottom), menu);
+                }
+                scope.wait_for(std::chrono::milliseconds(100));
+            }
+            if (gone){
+                return;
+            }
+            const Pictures now = new_picture(env, scope, stream, released, paused);
+            if (!same_screen(thumb_of(now.bottom), menu)){
+                return;
+            }
+            if (attempt > 0){
+                throw OperationFailedExceptionWithScreenshot(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "The battle's menu is still on the lower screen after two resets (L + R + START + SELECT): the buttons do not "
+                    "arrive at the 3DS. Turn InputRedirection off and on again in the Rosalina menu (L, DOWN and SELECT, "
+                    "then Misc. settings), and start the hunt again.",
+                    nullptr, QImage_to_ImageRGB32(now.both())
+                );
+            }
+            env.log("The battle's menu is still there after the reset: the reset is done once more.", COLOR_ORANGE);
+        }
+    }
+
+    //  The picture is saved, and sent with the message.
+    void shiny_found(
+        ProgramEnvironment& env, UsumShinyReset_Descriptor::Stats& stats, const Pictures& seen,
+        const std::string& times, bool paused
+    ){
+        stats.shinies++;
+        env.update_stats();
+        const QImage both = seen.both();
+        const std::string file = save_picture(both);
+        const std::string late = paused
+            ? " The picture of the 3DS stopped for a while during this battle, so it can also be a normal one that was seen late."
+            : "";
+        env.log("Stopped in the battle: look at the 3DS, and catch it." + late + " Picture: " + file, COLOR_GREEN);
+        const ImageRGB32 picture = QImage_to_ImageRGB32(both);
+        send_program_notification(
+            env, NOTIFICATION_SHINY, COLOR_YELLOW,
+            "Shiny found!",
+            {
+                {"How it was seen:", "Its battle took longer to start: " + times + "." + late},
+                {"What now:", "The program stopped in the battle. Look at the 3DS, and catch it by hand."},
+            },
+            "", picture, true
+        );
+        Commentary::comment_on(Commentary::Event::SHINY, "a shiny Pokemon");
+        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, "Stopped in the battle of a shiny.");
+    }
+
     StaticTextOption SETUP_TEXT;
     SimpleIntegerOption<uint32_t> TITLE_MS;
     SimpleIntegerOption<uint32_t> CONTINUE_PRESSES;
@@ -1200,128 +1543,13 @@ private:
     SimpleIntegerOption<uint32_t> CALIBRATE;
     SimpleIntegerOption<uint32_t> MARGIN_MS;
     SimpleIntegerOption<uint32_t> RESETS;
+    EventNotificationOption NOTIFICATION_SHINY;
+    EventNotificationsOption NOTIFICATIONS;
 };
 
 std::unique_ptr<ComputerProgramInstance> UsumShinyReset_Descriptor::make_instance() const{
     return std::make_unique<UsumShinyReset>();
 }
-
-
-//  ---- Pokémon Ultra Sun and Ultra Moon: giving Pokémon away by Wonder Trade
-
-class UsumWonderTrade_Descriptor : public ComputerProgramDescriptor{
-public:
-    UsumWonderTrade_Descriptor()
-        : ComputerProgramDescriptor(
-            "AIPlaysAll:USUMWonderTrade",
-            USUM_LIST_NAME, "Give away by Wonder Trade",
-            "",
-            "Give the Pokémon of a box away one after the other by Wonder Trade in the Festival Plaza.",
-            PanelQualityStanding::EXPERIMENTAL
-        )
-    {}
-    virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
-};
-
-class UsumWonderTrade : public ComputerProgramInstance{
-public:
-    UsumWonderTrade()
-        : SETUP_TEXT(
-            EXPERIMENTAL + NEEDS + " Run \"Connect the 3DS\" once first.<br>"
-            "<b>Before you start:</b> be online in the Festival Plaza, with the Pokémon to give away in one box, "
-            "from its first place on. For each trade the program touches Wonder Trade on the lower screen, "
-            "answers yes, picks the next Pokémon of the box and confirms it, and waits for the trade. Ledybot "
-            "gave away on the GTS by reading the game's memory; this program uses the screen and the touch only, "
-            "so it uses Wonder Trade, where no search is needed."
-        )
-        , TRADES(
-            "<b>Trades:</b><br>How many Pokémon to give away (a box has 30).",
-            LockMode::LOCK_WHILE_RUNNING,
-            30, 1, 30
-        )
-        , FIRST_PLACE(
-            "<b>First place in the box:</b><br>1 to 30, row by row.",
-            LockMode::LOCK_WHILE_RUNNING,
-            1, 1, 30
-        )
-        , TOUCH_X(
-            "<b>Wonder Trade on the lower screen, x:</b><br>In its pixels, 0 to 319.",
-            LockMode::LOCK_WHILE_RUNNING,
-            160, 0, 319
-        )
-        , TOUCH_Y(
-            "<b>Wonder Trade on the lower screen, y:</b><br>0 to 239.",
-            LockMode::LOCK_WHILE_RUNNING,
-            150, 0, 239
-        )
-        , WAIT_MS(
-            "<b>Wait for the trade (ms):</b><br>For a partner and the trade itself.",
-            LockMode::LOCK_WHILE_RUNNING,
-            90000, 10000, 600000
-        )
-    {
-        PA_ADD_OPTION(SETUP_TEXT);
-        PA_ADD_OPTION(TRADES);
-        PA_ADD_OPTION(FIRST_PLACE);
-        PA_ADD_OPTION(TOUCH_X);
-        PA_ADD_OPTION(TOUCH_Y);
-        PA_ADD_OPTION(WAIT_MS);
-    }
-
-    virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
-        env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Ultra Sun and Ultra Moon: Give away by Wonder Trade, experimental)", COLOR_BLUE);
-        const QString host = console_host();
-        check_host(env.logger(), host);
-        Pad pad(host);
-        if (!pad.valid()){
-            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
-        }
-        const uint32_t trades = TRADES;
-        for (uint32_t trade = 0; trade < trades; trade++){
-            const uint32_t place = (uint32_t)FIRST_PLACE - 1 + trade;
-            if (place >= 30){
-                env.log("The end of the box: stopped.", COLOR_BLUE);
-                break;
-            }
-            env.log("Trade " + std::to_string(trade + 1) + ": place " + std::to_string(place + 1) + " of the box.", COLOR_BLUE);
-            PadState touch;
-            touch.touch_x = (int)(uint32_t)TOUCH_X;
-            touch.touch_y = (int)(uint32_t)TOUCH_Y;
-            pad.hold(scope, touch, std::chrono::milliseconds(150));
-            scope.wait_for(std::chrono::milliseconds(1500));
-            press(pad, scope, {"A"}, 100, 2500);
-            //  The box opens at its first place: to the Pokémon, row by row.
-            for (uint32_t c = 0; c < place % 6; c++){
-                press(pad, scope, {"RIGHT"}, 80, 250);
-            }
-            for (uint32_t c = 0; c < place / 6; c++){
-                press(pad, scope, {"DOWN"}, 80, 250);
-            }
-            press(pad, scope, {"A"}, 100, 1200);
-            press(pad, scope, {"A"}, 100, 1200);
-            press(pad, scope, {"A"}, 100, 1500);
-            scope.wait_for(std::chrono::milliseconds((uint32_t)WAIT_MS));
-            //  What is said after the trade.
-            for (int c = 0; c < 10; c++){
-                press(pad, scope, {"B"}, 100, 800);
-            }
-        }
-        env.log("The trades are over.", COLOR_BLUE);
-    }
-
-private:
-    StaticTextOption SETUP_TEXT;
-    SimpleIntegerOption<uint32_t> TRADES;
-    SimpleIntegerOption<uint32_t> FIRST_PLACE;
-    SimpleIntegerOption<uint32_t> TOUCH_X;
-    SimpleIntegerOption<uint32_t> TOUCH_Y;
-    SimpleIntegerOption<uint32_t> WAIT_MS;
-};
-
-std::unique_ptr<ComputerProgramInstance> UsumWonderTrade_Descriptor::make_instance() const{
-    return std::make_unique<UsumWonderTrade>();
-}
-
 
 
 }   //  namespace
@@ -1365,6 +1593,62 @@ bool shiny_by_timing(const std::vector<int64_t>& normal, int64_t ms, int64_t mar
     return !normal.empty() && ms >= median_ms(normal) + margin_ms;
 }
 
+
+//  ---- What the programs decide
+
+bool picture_too_old(int64_t age_ms){
+    return age_ms < 0 || age_ms > PICTURE_OLD_MS;
+}
+
+bool ask_stream_again(int64_t no_picture_ms, int64_t since_last_try_ms, int tries){
+    return no_picture_ms > PICTURE_OLD_MS && tries < 12 && (tries == 0 || since_last_try_ms > 5000);
+}
+
+std::string old_picture_note(int64_t top_age_ms, int64_t bottom_age_ms){
+    const bool top = picture_too_old(top_age_ms);
+    const bool bottom = picture_too_old(bottom_age_ms);
+    if (!top && !bottom){
+        return std::string();
+    }
+    const auto since = [](int64_t age_ms){
+        return age_ms < 0 ? std::string("none came yet") : "the last one is " + std::to_string(age_ms / 1000) + " s old";
+    };
+    std::string note = " Careful: no new picture comes from the 3DS (";
+    if (top){
+        note += "top screen: " + since(top_age_ms);
+    }
+    if (bottom){
+        note += std::string(top ? "; " : "") + "lower screen: " + since(bottom_age_ms);
+    }
+    return note + "), so what you see there can be over. Wait and look again before you press anything.";
+}
+
+bool same_screen(const ScreenThumb& first, const ScreenThumb& second){
+    //  (Without a picture of one of them the difference is 1.)
+    return thumb_difference(first, second) <= 0.08;
+}
+bool can_be_menu(const ScreenThumb& picture, const ScreenThumb& before_battle){
+    return picture.valid() && !thumb_is_black(picture) && !same_screen(picture, before_battle);
+}
+
+BattleTime judge_time(const std::vector<int64_t>& normal, int64_t ms, int64_t margin_ms){
+    if (shiny_by_timing(normal, ms, margin_ms)){
+        return BattleTime::LONGER;
+    }
+    return !normal.empty() && ms + margin_ms < median_ms(normal) ? BattleTime::TOO_SHORT : BattleTime::NORMAL;
+}
+
+AfterMiss after_miss(int in_a_row){
+    return in_a_row >= 6 ? AfterMiss::STOP : in_a_row == 3 ? AfterMiss::LEARN_AGAIN : AfterMiss::GO_ON;
+}
+
+ButtonTest button_test(double moved, double changed, double back){
+    if (changed >= std::max(0.30, 2 * moved) && back <= changed / 2){
+        return ButtonTest::WORKS;
+    }
+    return changed <= std::max(0.02, 1.5 * moved) ? ButtonTest::NOTHING : ButtonTest::UNSURE;
+}
+
 UsumList::UsumList()
     : PanelListDescriptor(USUM_LIST_NAME)
 {
@@ -1375,12 +1659,11 @@ std::vector<PanelEntry> UsumList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Ultra Sun and Ultra Moon on the 3DS (experimental) ----");
     ret.emplace_back(std::make_unique<UsumShinyReset_Descriptor>());
-    ret.emplace_back(std::make_unique<UsumWonderTrade_Descriptor>());
     return ret;
 }
 
 size_t usum_program_count(){
-    return 2;
+    return 1;
 }
 
 
@@ -1412,10 +1695,90 @@ public:
     }
 };
 
+
+class Test_ThreeDS_Decisions : public UnitTest{
+public:
+    Test_ThreeDS_Decisions()
+        : UnitTest("AIPlaysAll::ThreeDS - old pictures, the menu, misses and the button test")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+
+        check(picture_too_old(-1), "no picture at all is too old");
+        check(!picture_too_old(0) && !picture_too_old(1100), "a screen that stands still sends one a second");
+        check(picture_too_old(3001) && picture_too_old(500000), "a picture of more than 3 seconds ago is too old");
+
+        check(!ask_stream_again(2000, 60000, 0), "pictures come: NTR is left alone");
+        check(ask_stream_again(3500, 0, 0), "nothing for 3 seconds: ask again");
+        check(!ask_stream_again(5000, 1500, 1) && ask_stream_again(9000, 5500, 1), "then every 5 seconds");
+        check(ask_stream_again(60000, 5500, 11) && !ask_stream_again(65000, 5500, 12), "and 12 times at most");
+
+        check(old_picture_note(100, 900).empty(), "two new pictures need no words");
+        const std::string lower = old_picture_note(100, 12500);
+        check(
+            lower.find("lower screen: the last one is 12 s old") != std::string::npos && lower.find("top screen") == std::string::npos,
+            "the old screen is named: " + lower
+        );
+        check(old_picture_note(-1, 4000).find("top screen: none came yet; lower screen") != std::string::npos, "both are named");
+
+        const ScreenThumb black = made_up(0, 0);
+        const ScreenThumb world = made_up(120, 0);
+        const ScreenThumb battle = made_up(200, 0);
+        const ScreenThumb battle_later = made_up(200, 5);   //  a small part of it blinks
+        const ScreenThumb none;
+        check(same_screen(battle, battle_later) && !same_screen(battle, world) && !same_screen(none, none), "the same screen");
+        check(can_be_menu(battle, world), "another screen than before the battle can be its menu");
+        check(can_be_menu(battle, black), "... also when it was black before");
+        check(!can_be_menu(world, world), "the world is not the menu (no battle started, or no button arrives)");
+        check(!can_be_menu(black, world) && !can_be_menu(none, world), "a black screen or no picture is not the menu");
+
+        const std::vector<int64_t> normal{9000, 9100, 8950};
+        check(judge_time({}, 9000, 900) == BattleTime::NORMAL, "the first time is taken as it is");
+        check(judge_time(normal, 9400, 900) == BattleTime::NORMAL && judge_time(normal, 8200, 900) == BattleTime::NORMAL, "near the normal time");
+        check(judge_time(normal, 10500, 900) == BattleTime::LONGER, "a second and a half longer is a shiny");
+        check(judge_time(normal, 20, 900) == BattleTime::TOO_SHORT, "at once: no battle was seen");
+        check(judge_time({10500}, 9000, 900) == BattleTime::TOO_SHORT, "a normal time learned from a slow battle is found out");
+
+        check(after_miss(1) == AfterMiss::GO_ON && after_miss(2) == AfterMiss::GO_ON, "a miss or two");
+        check(after_miss(3) == AfterMiss::LEARN_AGAIN, "3 in a row: learn again");
+        check(after_miss(4) == AfterMiss::GO_ON && after_miss(5) == AfterMiss::GO_ON, "a try with what was learned");
+        check(after_miss(6) == AfterMiss::STOP && after_miss(7) == AfterMiss::STOP, "6 in a row: stop");
+
+        check(button_test(0, 0.85, 0.01) == ButtonTest::WORKS, "the HOME menu and back to the game");
+        check(button_test(0, 0, 0) == ButtonTest::NOTHING, "nothing changed");
+        check(button_test(0.20, 0.25, 0.22) == ButtonTest::NOTHING, "a game that moves by itself");
+        check(button_test(0, 0.10, 0) == ButtonTest::UNSURE, "a HOME menu that looks much like the screen before");
+        check(button_test(0.05, 0.90, 0.88) == ButtonTest::UNSURE, "another scene that did not go back was not HOME");
+        check(button_test(0.60, 1.00, 0.10) == ButtonTest::UNSURE, "a screen that moves this much says little");
+
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    //  One gray, with the first "changed" of each 100 cells inverted.
+    static ScreenThumb made_up(uint8_t gray, int changed){
+        ScreenThumb thumb;
+        for (int c = 0; c < ScreenThumb::WIDTH * ScreenThumb::HEIGHT; c++){
+            const uint8_t value = c % 100 < changed ? (uint8_t)(255 - gray) : gray;
+            thumb.cells.insert(thumb.cells.end(), 3, value);
+        }
+        return thumb;
+    }
+};
+
 }
 
 void add_tests_ThreeDS(UnitTestDatabase& database){
     database.add<Test_ThreeDS_Timing>();
+    database.add<Test_ThreeDS_Decisions>();
 }
 
 

@@ -18,7 +18,7 @@
  *  theirs is in it.
  *
  *  The console's list ("Nintendo 3DS") has two programs: one that starts the
- *  stream and checks a button, and AI Plays, with the tools of
+ *  stream and tests the buttons with HOME, and AI Plays, with the tools of
  *  ClaudePlays_AnyGame.h and a touch on the lower screen.
  *
  *  Experimental: not tried on a 3DS yet.
@@ -39,6 +39,9 @@
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
+namespace ClaudePlays{
+    struct ScreenThumb;
+}
 namespace ThreeDS{
 
 
@@ -72,8 +75,8 @@ size_t program_count();
 
 //  Pokémon Ultra Sun and Ultra Moon on the 3DS, a list of its own (shown for
 //  the 3DS only): a shiny hunt by soft resets, timed by when the battle menu
-//  shows on the lower screen (a shiny sparkles first), and giving Pokémon
-//  away by Wonder Trade.
+//  shows on the lower screen (a shiny sparkles first). Nothing that needs the
+//  internet: Nintendo ended online play on the 3DS on 8 April 2024.
 extern const char* const USUM_LIST_NAME;
 
 class UsumList : public PanelListDescriptor{
@@ -90,6 +93,57 @@ size_t usum_program_count();
 int64_t median_ms(std::vector<int64_t> times);
 //  A shiny: its battle takes "margin_ms" or more longer than the normal ones.
 bool shiny_by_timing(const std::vector<int64_t>& normal, int64_t ms, int64_t margin_ms);
+
+
+//  ---- What the programs decide (pure, for the unit tests)
+
+//  A picture this old is not gone by. NTR-HR leaves out a picture that is the
+//  same as the one before it, but still sends one of each screen every second:
+//  a screen that stands still is not a stream that stopped.
+constexpr int64_t PICTURE_OLD_MS = 3000;
+//  Without a new picture for this long, a program stops with an error.
+constexpr int64_t NO_PICTURE_MS = 60000;
+//  "age_ms": how long ago the picture came, -1 for none.
+bool picture_too_old(int64_t age_ms);
+
+//  NTR is asked for its stream again: after 3 seconds without a picture (some
+//  versions start only then), and from then on every 5 seconds, 12 times at
+//  most. "tries": how often that was done since the last picture.
+bool ask_stream_again(int64_t no_picture_ms, int64_t since_last_try_ms, int tries);
+
+//  What the AI is told with a picture of which a screen is old. Empty: both
+//  are new.
+std::string old_picture_note(int64_t top_age_ms, int64_t bottom_age_ms);
+
+//  Two pictures of the lower screen show the same screen.
+bool same_screen(const ClaudePlays::ScreenThumb& first, const ClaudePlays::ScreenThumb& second);
+//  The picture at the end of the first battle can be the battle's menu: it is
+//  not black, and not the screen from before the battle.
+bool can_be_menu(const ClaudePlays::ScreenThumb& picture, const ClaudePlays::ScreenThumb& before_battle);
+
+//  What the time of a battle says.
+enum class BattleTime{
+    NORMAL,
+    LONGER,     //  by the margin or more: a shiny
+    TOO_SHORT,  //  by more than the margin: that was not the menu, or the normal time is wrong
+};
+BattleTime judge_time(const std::vector<int64_t>& normal, int64_t ms, int64_t margin_ms);
+
+//  What comes after a battle that could not be judged, by how many of them
+//  came in a row (that one included).
+enum class AfterMiss{ GO_ON, LEARN_AGAIN, STOP };
+AfterMiss after_miss(int in_a_row);
+
+//  What pressing HOME twice (there and back) says about the buttons, from one
+//  screen: how much of it moved by itself before (0 to 1), how much it differed
+//  after the first HOME, and how much after the second one.
+enum class ButtonTest{
+    NOTHING,    //  no more than it moves by itself
+    UNSURE,     //  something changed, but not clearly there and back
+    WORKS,
+};
+ButtonTest button_test(double moved, double changed, double back);
+
 
 void add_tests_ThreeDS(UnitTestDatabase& database);
 
