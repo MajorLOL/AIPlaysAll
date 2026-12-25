@@ -54,7 +54,8 @@ public:
 
 public:
     SeedsDatabase(const std::string& json_path);
-    SeedMatch find_seed(uint16_t target_seed, SoundSetting sound, int radius) const;
+    //  allow_blackout: also look for the seeds that holding a blackout button gives.
+    SeedMatch find_seed(uint16_t target_seed, SoundSetting sound, int radius, bool allow_blackout = true) const;
 
     //  The delay in milliseconds before each row of the columns.
     const std::vector<uint64_t>& delays() const{ return m_delays; }

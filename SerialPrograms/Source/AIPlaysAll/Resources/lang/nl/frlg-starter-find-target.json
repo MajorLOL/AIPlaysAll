@@ -5,5 +5,5 @@
  "<b>TID:</b><br>Your Trainer ID, from the trainer card (SID Helper shows it too).": "<b>TID:</b><br>Je Trainer ID, van de trainerkaart (SID Helper laat hem ook zien).",
  "<b>Possible SIDs:</b><br>Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. One SID when you know it for sure.": "<b>Mogelijke SID's:</b><br>Plak hier de lijst van SID Helper (\"12345 Advances: 6789\", één per regel), of typ de SID's gescheiden door komma's. Eén SID als je hem zeker weet.",
  "<b>Fewest advances:</b><br>The target found has at least this many advances.": "<b>Minste advances:</b><br>Het gevonden doel heeft minstens zoveel advances.",
- "<b>Most advances:</b><br>The target found has at most this many advances: about 3,600 a minute of waiting.": "<b>Meeste advances:</b><br>Het gevonden doel heeft hoogstens zoveel advances: ongeveer 3.600 per minuut wachten."
+ "<b>Most advances:</b><br>The target found has at most this many advances: about 7,200 a minute of waiting.": "<b>Meeste advances:</b><br>Het gevonden doel heeft hoogstens zoveel advances: ongeveer 7.200 per minuut wachten."
 }
