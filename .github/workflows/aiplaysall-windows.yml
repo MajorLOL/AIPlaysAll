@@ -1375,7 +1375,7 @@ jobs:
       #  program starts itself three times and crashes on purpose (an access
       #  violation, a C++ exception that nobody catches, abort()); each crash
       #  must leave Debug/Crash-<time>/ with Crash.txt, the end of the log and a
-      #  minidump, and Copy for Claude must read it. New: it only warns for now.
+      #  minidump, and Copy for AI must read it. New: it only warns for now.
       - name: Crash test
         id: crash_test
         continue-on-error: true

@@ -58,6 +58,19 @@ void Connection::try_set_controller_type(
     }
 }
 
+//  AIPlaysAll: see ControllerConnection.h.
+ControllerConnection::ButtonProgress Connection::button_progress() const{
+    ButtonProgress ret;
+    if (!is_ready()){
+        return ret;
+    }
+    const CommandQueueManager::Progress progress = m_device->command_queue().progress();
+    ret.answers = current_time() - m_device->last_message() < std::chrono::seconds(3);
+    ret.finished = progress.finished;
+    ret.overdue = progress.overdue;
+    return ret;
+}
+
 void Connection::auto_select_controller_from_boot(){
 //    cout << "auto_select_controller_from_boot()" << endl;
     ControllerType controller_type = ControllerType::NintendoSwitch_WiredProController;

@@ -22,28 +22,28 @@ namespace ClaudePlays{
 
 WhoPlays::WhoPlays()
     : PLAYER(
-        "<b>Who plays:</b><br>\"The program asks Claude\": the program talks to Claude through the Claude API "
-        "(your key, in the panel \"Claude\") and each request is billed to you. \"Claude Code plays\": you run "
+        "<b>Who plays:</b><br>\"The program's AI\": the AI of the panel \"AI Assistant\" plays; with your Claude API "
+        "key each request is billed to you. \"Another AI program\": you run "
         "Claude Code yourself (on your Claude subscription, say), and it calls the game's tools through a "
         "server of this program on this computer. The program then needs no key and pays nothing, and the "
         "goal is the one you give Claude Code, not the one below. The file AIPlaysAll-Mcp-Connect.txt in the "
-        "settings folder says how to connect Claude Code, once.",
+        "settings folder says how to connect it, once.",
         {
-            {Player::API,           "api",          "The program asks Claude (through the API)"},
-            {Player::CLAUDE_CODE,   "claude-code",  "Claude Code plays (through the program's server)"},
+            {Player::API,           "api",          "The program's AI"},
+            {Player::CLAUDE_CODE,   "claude-code",  "Another AI program (such as Claude Code)"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         Player::API
     )
     , PORT(
-        "<b>Port of the server (\"Claude Code plays\"):</b><br>The program listens on this computer only "
+        "<b>Port of the server (\"Another AI program\"):</b><br>The program listens on this computer only "
         "(127.0.0.1). Keep it the same and Claude Code stays connected from one start to the next.",
         LockMode::LOCK_WHILE_RUNNING,
         28417, 1024, 65535
     )
     , IDLE(
-        "<b>Stop after minutes without a call (\"Claude Code plays\"):</b><br>Counted from the start for the "
-        "first call. 0: waits for ever (until Claude Code calls done, the limit on actions is reached, or you "
+        "<b>Stop after minutes without a call (\"Another AI program\"):</b><br>Counted from the start for the "
+        "first call. 0: waits for ever (until that program calls done, the limit on actions is reached, or you "
         "stop the program).",
         LockMode::LOCK_WHILE_RUNNING,
         30, 0, 1440
@@ -88,15 +88,15 @@ Ending serve_claude_code(
     const std::string file = Assistant::write_mcp_connect_file(settings_folder, mcp.port(), token, file_error);
     const std::chrono::seconds idle(60 * (int64_t)idle_minutes);
     host.log(
-        "AI Plays: listening on 127.0.0.1:" + std::to_string(mcp.port()) + " for Claude Code, at most " +
+        "AI Plays: listening on 127.0.0.1:" + std::to_string(mcp.port()) + " for another AI program, at most " +
         std::to_string(limits.max_actions) + " actions" +
         (idle_minutes > 0 ? ", until " + std::to_string(idle_minutes) + " minutes pass without a call" : std::string()) +
         ". " + (file.empty()
-            ? "The file that says how to connect Claude Code could not be written (" + file_error + ")."
-            : "How to connect Claude Code (once): see " + file + ". It holds the token, so it is not in this log."),
+            ? "The file that says how to connect an AI program could not be written (" + file_error + ")."
+            : "How to connect an AI program such as Claude Code (once): see " + file + ". It holds the token, so it is not in this log."),
         file.empty() ? COLOR_ORANGE : COLOR_BLUE
     );
-    host.show("Waiting for Claude Code", COLOR_GREEN);
+    host.show("Waiting for the other AI program", COLOR_GREEN);
 
     return serve_external(host, game, mcp, limits, idle);
 }

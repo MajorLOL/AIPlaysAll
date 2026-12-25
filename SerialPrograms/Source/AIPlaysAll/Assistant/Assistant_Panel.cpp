@@ -550,7 +550,7 @@ QWidget* Panel::make_header(){
     layout->setContentsMargins(14, 8, 8, 6);
     layout->setSpacing(2);
 
-    QLabel* title = new QLabel("Claude", header);
+    QLabel* title = new QLabel("AI Assistant", header);
     title->setObjectName("ppAssistantTitle");
     title->setFont(display_font(26));
     layout->addWidget(title);
@@ -564,7 +564,7 @@ QWidget* Panel::make_header(){
     });
 
     m_settings_button = make_button(header, "ppGhost", "Settings");
-    m_settings_button->setToolTip("The API key, the model, and the repository Claude works on");
+    m_settings_button->setToolTip("The API key, the model, and the repository the AI works on");
     layout->addWidget(m_settings_button);
     //  Settings only opens the settings; it does not switch back and forth.
     //  Pressed again on the settings, it used to jump to the chat or the
@@ -637,7 +637,7 @@ QWidget* Panel::make_chat_page(){
         empty->addWidget(heading);
         empty->addWidget(make_label(
             m_empty, "ppMuted",
-            "What it does, why a run went wrong, or something to build or fix. Claude looks things up in "
+            "What it does, why a run went wrong, or something to build or fix. The AI looks things up in "
             "the program, its log and its source."
         ));
         empty->addSpacing(6);
@@ -686,7 +686,7 @@ QWidget* Panel::make_chat_page(){
     m_input = new QPlainTextEdit(composer);
     m_input->setObjectName("ppAssistantInput");
     m_input->setPlaceholderText("Ask a question, or say what to build or fix");
-    m_input->setAccessibleName("Message to Claude");
+    m_input->setAccessibleName("Message to the AI");
     m_input->setTabChangesFocus(true);
     m_input->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     m_input->installEventFilter(this);
@@ -755,18 +755,18 @@ QWidget* Panel::make_connect_page(){
     layout->setContentsMargins(16, 22, 16, 16);
     layout->setSpacing(10);
 
-    QLabel* heading = new QLabel("Connect Claude", page);
+    QLabel* heading = new QLabel("Connect an AI", page);
     heading->setObjectName("ppAssistantTitle");
     heading->setFont(display_font(30));
     layout->addWidget(heading);
     layout->addWidget(make_label(
         page, "ppCardText",
-        "Ask about the programs here, have one built or fixed, or let Claude play. It runs on your own "
+        "Ask about the programs here, have one built or fixed, or let the AI play. It runs on your own "
         "Claude API key, billed to you by Anthropic for what it uses."
     ));
     layout->addWidget(make_label(
         page, "ppCardText",
-        "What you write, and what Claude looks up for its answers (lines of the log, source files, pictures "
+        "What you write, and what the AI looks up for its answers (lines of the log, source files, pictures "
         "of the game while it plays), goes to Anthropic. Nothing is sent before you add a key."
     ));
 
@@ -819,7 +819,7 @@ QWidget* Panel::make_connect_page(){
         },
         {
             "If you like, set a monthly spend limit: Settings, Limits, Workspace limits, choose AIPlaysAll, "
-            "then Set limit. Claude stops when the limit is reached.",
+            "then Set limit. The AI stops when the limit is reached.",
             "Spend limits, in the Claude Console", SPEND_LIMITS_URL
         },
     };
@@ -978,7 +978,7 @@ QWidget* Panel::make_settings_page(){
         box->addWidget(make_label(
             m_local_box, "ppCardText",
             "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI "
-            "Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes "
+            "Plays, the AI's watch and the stream's commentary then all go to this one model, and nothing goes "
             "to Anthropic. It costs nothing per message, but it is only as good as the model: a small model "
             "plays and answers much worse than Claude."
         ));
@@ -1275,7 +1275,7 @@ QWidget* Panel::make_settings_page(){
         m_ask_at->setRange(0.0, 100.0);
         m_ask_at->setSingleStep(0.5);
         m_ask_at->setSpecialValueText("Never ask");
-        m_ask_at->setToolTip("Estimated from Anthropic's public prices. 0: never ask.");
+        m_ask_at->setToolTip("Estimated from the public prices. 0: never ask.");
         row->addWidget(m_ask_at);
         layout->addLayout(row);
         connect(m_ask_at, &QDoubleSpinBox::valueChanged, this, [this](double value){
@@ -1299,20 +1299,20 @@ QWidget* Panel::make_settings_page(){
             box->setSingleStep(step);
             box->setSpecialValueText("No limit");
             box->setToolTip(
-                "For everything that asks Claude together: the chat, AI Plays and Claude's watch. Estimated "
-                "from Anthropic's public prices; a limit in Anthropic's console is the one the bill keeps to. 0: no "
+                "For everything that asks the AI together: the chat, AI Plays and the AI's watch. Estimated "
+                "from the public prices; a limit in Anthropic's console is the one the bill keeps to. 0: no "
                 "limit."
             );
             row->addWidget(box);
             layout->addLayout(row);
             return box;
         };
-        m_day_limit = limit_row("The most Claude may cost per day", 1000.0, 1.0);
+        m_day_limit = limit_row("The most the AI may cost per day", 1000.0, 1.0);
         connect(m_day_limit, &QDoubleSpinBox::valueChanged, this, [this](double value){
             m_service.settings().day_limit_usd = value;
             m_service.save_settings();
         });
-        m_month_limit = limit_row("The most Claude may cost per month", 10000.0, 10.0);
+        m_month_limit = limit_row("The most the AI may cost per month", 10000.0, 10.0);
         connect(m_month_limit, &QDoubleSpinBox::valueChanged, this, [this](double value){
             m_service.settings().month_limit_usd = value;
             m_service.save_settings();
@@ -1324,19 +1324,19 @@ QWidget* Panel::make_settings_page(){
     {
         QHBoxLayout* row = new QHBoxLayout();
         row->setSpacing(8);
-        row->addWidget(make_label(page, "ppCardText", "Claude looks at a running program"), 1);
+        row->addWidget(make_label(page, "ppCardText", "The AI looks at a running program"), 1);
         m_watch = new QComboBox(page);
         m_watch->setObjectName("ppAssistantChoice");
-        m_watch->setAccessibleName("Claude looks at a running program");
+        m_watch->setAccessibleName("The AI looks at a running program");
         m_watch->addItem("Never", 0);
         m_watch->addItem("Every 5 minutes", 5);
         m_watch->addItem("Every 15 minutes", 15);
         m_watch->addItem("Every 30 minutes", 30);
         m_watch->addItem("Every hour", 60);
         m_watch->setToolTip(
-            "Claude Haiku gets one picture of the console and says whether it shows the game, or no picture, the "
+            "The AI gets one picture of the console and says whether it shows the game, or no picture, the "
             "console's own menu or an error. When the game is gone twice in a row, the log and this panel say so. "
-            "Nothing is pressed. About $0.002 a look."
+            "Nothing is pressed. About $0.002 a look with Claude Haiku."
         );
         row->addWidget(m_watch);
         layout->addLayout(row);
@@ -1351,7 +1351,7 @@ QWidget* Panel::make_settings_page(){
     section("The program's source on GitHub");
     layout->addWidget(make_label(
         page, "ppCardText",
-        "Claude reads the source here, and puts its changes on a branch of its own (claude/...) for you to "
+        "The AI reads the source here, and puts its changes on a branch of its own (claude/...) for you to "
         "merge with a pull request."
     ));
     {
@@ -1438,7 +1438,7 @@ void Panel::connect_agent(){
     events.answer_begin = [this]{
         m_answer = nullptr;
         m_answer_text.clear();
-        m_status->setText("Claude is thinking...");
+        m_status->setText("The AI is thinking...");
         m_status->setVisible(true);
     };
     events.text = [this](const QString& text){
@@ -1584,7 +1584,7 @@ void Panel::refresh_where_it_goes(){
     const LocalModel local = m_service.local_model();
     if (!local.active()){
         m_where_it_goes->setText(tr_ui(
-            "Runs on your own API key. What you write, and what Claude looks up with its tools, goes to "
+            "Runs on your own API key. What you write, and what the AI looks up with its tools, goes to "
             "Anthropic."
         ));
     }else if (on_own_network(local.base_url)){
@@ -1621,12 +1621,7 @@ void Panel::refresh_models(){
     m_model->clear();
     bool found = false;
     for (const ModelChoice& model : m_service.models()){
-        //  Without "Claude" in front: the panel says it.
-        QString name = model.name;
-        if (name.startsWith("Claude ")){
-            name = name.mid(7);
-        }
-        m_model->addItem(name, model.id);
+        m_model->addItem(model.name, model.id);
         m_model->setItemData(m_model->count() - 1, model_hint(model.id), Qt::ToolTipRole);
         if (model.id == current){
             m_model->setCurrentIndex(m_model->count() - 1);
@@ -1819,7 +1814,7 @@ void Panel::refresh_settings_page(){
     }else if (secrets.unreadable(Secret::GITHUB_TOKEN)){
         m_token_state->setText("A token was saved by another Windows account and cannot be read here. Enter it again.");
     }else{
-        m_token_state->setText("No token is saved: Claude can read the source, not commit.");
+        m_token_state->setText("No token is saved: the AI can read the source, not commit.");
     }
     m_api_workspace->setText(m_service.settings().api_workspace_id);
     refresh_workspace_note();

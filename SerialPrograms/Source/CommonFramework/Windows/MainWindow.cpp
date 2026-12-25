@@ -60,6 +60,7 @@
 #include "AIPlaysAll/AIPlaysAll_Discord.h"
 #include "AIPlaysAll/AIPlaysAll_RunStats.h"
 #include "AIPlaysAll/AIPlaysAll_RemotePlay.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll/AIPlaysAll_StreamPanel.h"
 #include "AIPlaysAll/AIPlaysAll_DirectStream.h"
@@ -252,7 +253,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 return "a question is open";
             }
             if (m_assistant != nullptr && m_assistant->agent().busy()){
-                return "Claude is busy";
+                return "the AI is busy";
             }
             if (AIPlaysAll::DirectStream::running()){
                 return "it streams";
@@ -557,7 +558,9 @@ void MainWindow::make_assistant(
         }
         const VideoSnapshot snapshot = video->snapshot();
         if (!snapshot){
-            look.error = "The console gives no video: no capture card or camera is chosen, the video is off, or it shows "
+            const std::string missing = AIPlaysAll::missing_card_text(*video);
+            look.error = !missing.empty() ? QString::fromStdString(missing)
+                : "The console gives no video: no capture card or camera is chosen, the video is off, or it shows "
                 "nothing yet. The user can look at the video's own source in the program.";
             return look;
         }

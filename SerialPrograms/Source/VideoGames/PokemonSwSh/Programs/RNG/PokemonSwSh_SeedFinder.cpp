@@ -97,6 +97,10 @@ void SeedFinder::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     Xoroshiro128PlusState state(0, 0);
     // sanitize STATE_0 and STATE_1 and make ints
     if (UPDATE_STATE){
+        if (MIN_ADVANCES > MAX_ADVANCES){
+            throw UserSetupError(env.console, "\"Min Advances\" cannot be higher than \"Max Advances\".");
+        }
+
         try{
             state.s0 = std::stoull(STATE_0, nullptr, 16);
             state.s1 = std::stoull(STATE_1, nullptr, 16);

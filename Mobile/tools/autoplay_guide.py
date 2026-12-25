@@ -173,8 +173,9 @@ POINTS = [
                 "that is yours.",
         "log": ["quests: the quest button is gold", "quests: CLAIM REWARD of the research", "quests: CLAIM ALL",
                 "quests: 'Your Item Bag is full!'", "quests: the quest screen did not open",
-                "quests: the quest button is still gold", "has a reward to claim, which is left to you"],
-        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special"],
+                "quests: the quest button is still gold", "has a reward to claim, which is left to you",
+                "quests: passes side by side: ", "is not in the row under the tabs"],
+        "pictures": ["g_quest_0", "g_quest_rewards", "g_quest_claimed", "g_quest_today", "g_quest_events", "g_quest_special", "g_quest_row"],
         "funcs": ["quests_due", "claim_quests", "_claim_research", "claim_rest"],
         "stop": "Close the quest screen (back to the map) and press Start. Rewards that were claimed stay "
                 "claimed.",
@@ -196,13 +197,15 @@ POINTS = [
     },
     {
         "part": "first", "key": "eggs", "title": "Eggs",
-        "when": "On the map, at most every 30 minutes (2 hours after a look that found no free incubator).",
+        "when": "On the map, at most every 30 minutes (2 hours after a look that found no free incubator), and not "
+                "while the Pokémon storage is full (the game puts no egg in an incubator then).",
         "does": "Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a "
                 "free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite "
                 "one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, "
-                "or a screen that sells something, is never touched.",
+                "or a screen that sells something, is never touched. When the game says *Your Pokémon storage is "
+                "full.* it is closed with its X: only you can make room.",
         "log": ["eggs: looking for an egg without an incubator", "eggs: the egg of ", "eggs: INCUBATE at ",
-                "eggs: the incubator "],
+                "eggs: the incubator ", "eggs: the Pokémon storage is full (gold ball)"],
         "pictures": ["g_eggs_menu", "g_eggs_tabs", "g_eggs_incubators", "g_eggs_after"],
         "funcs": ["eggs_due", "incubate_eggs", "egg_tab", "free_incubators"],
         "stop": "Go back to the map and press Start.",

@@ -39,6 +39,8 @@ public:
     ) override{}
 
 private:
+    StaticTextOption GAME_OPTIONS;
+
     SectionDividerOption m_game_info;
     OCR::LanguageOCROption LANGUAGE;
 

@@ -253,7 +253,9 @@ void Builder::grind(const Json& step, Steps& out){
         auto it = gd.wild_max_level.find(map_id);
         p3 = it == gd.wild_max_level.end() ? 0 : it->second;
     }
-    int64_t p4 = length | (truthy(g, "candies") ? 0x100 : 0) | (int_or(g, "x_level", 0) << 16);
+    int64_t p4 = length | (truthy(g, "candies") ? 0x100 : 0) |
+        (truthy(g, "short_skip") ? 0x200 : 0) | (truthy(g, "short_no_candies") ? 0x400 : 0) |
+        (int_or(g, "x_level", 0) << 16) | (int_or(g, "short_level", 0) << 24);
     out.push_back(obj({
         {"type", truthy(g, "raise") ? "RAISE" : "GRIND"}, {"label", label}, {"p0", at(g, "level")},
         {"p1", int_or(g, "every", 6)}, {"dir", dir_name(osc)},

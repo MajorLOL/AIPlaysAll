@@ -44,6 +44,16 @@ void PABotBase2_OemController::add_message_loggers(PABotBase2::MessageLogger& me
             return str;
         }
     );
+    //  AIPlaysAll: known, so that each one is not a red "Unknown Opcode" in the
+    //  log. Nothing reads the rumble of a Switch 2 yet.
+    message_logger.add_message<Message_Feedback_NS2_OemController_Rumble>(
+        "PABB2_MESSAGE_INFO_NS2_OEM_CONTROLLER_RUMBLE",
+        PABB2_MESSAGE_INFO_NS2_OEM_CONTROLLER_RUMBLE,
+        false,
+        [](const Message_Feedback_NS2_OemController_Rumble* message){
+            return tostr_hexbytes(&message->data, sizeof(OemController_RumbleState));
+        }
+    );
     message_logger.add_message<Message_Command_NS2_OemController_Buttons0x05>(
         "PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X05",
         PABB2_MESSAGE_CMD_NS2_OEM_CONTROLLER_BUTTONS_0X05,
@@ -214,6 +224,7 @@ PABotBase2_OemController::PABotBase2_OemController(
             }
             const auto* message = (const Message_u32*)header;
             WriteSpinLock lg(m_error_lock);
+            m_error_count++;
             switch ((DisconnectReason)message->data){
             case DisconnectReason::HOST_SHUTDOWN:
                 m_error_string = "Console turned off.";
@@ -238,6 +249,10 @@ PABotBase2_OemController::~PABotBase2_OemController(){
 }
 void PABotBase2_OemController::stop(){
     m_status_thread.reset();
+
+    //  AIPlaysAll: the handlers use this controller, and the connection still
+    //  receives messages until it is closed itself, after the controller.
+    m_connection.device().clear_message_handlers();
 }
 
 
@@ -319,6 +334,12 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
 //    str += m_color_html + " - ";
 
 
+    uint64_t errors_before;
+    {
+        ReadSpinLock lg(m_error_lock);
+        errors_before = m_error_count;
+    }
+
     PABotBase2::MessageHeader request;
     request.message_bytes = sizeof(request);
     request.opcode = PABB2_MESSAGE_OPCODE_REQUEST_STATUS;
@@ -398,6 +419,13 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
     }
 
     WriteSpinLock lg(m_error_lock);
+    //  AIPlaysAll: the console took the controller (it is ready and has player
+    //  lights), so the problem of before is over. Ready without lights is not
+    //  enough: it is not known whether the firmware says ready while the
+    //  console refuses it.
+    if (status_ready && status.player_lights != 0 && m_error_count == errors_before){
+        m_error_string.clear();
+    }
     if (m_error_string.empty()){
         m_connection.set_status_line1(str);
     }else{

@@ -11,6 +11,5 @@
  "The card changes the colors": "De kaart verandert de kleuren",
  "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Hij toont ze zoals %1: lichter, met meer contrast of groener. De meeste programma's kunnen daarmee overweg. Mist er een iets, zet dan HDR en extra contrast of kleur uit in de instellingen van de kaart.",
  "Colors of an unknown card": "Kleuren van een onbekende kaart",
- "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Ze wijken %1 niveaus af van de dichtstbijzijnde bekende kaart. De getallen staan in het log: geef ze aan Claude om deze kaart toe te voegen.",
  "Only one end of the list was read.": "Alleen één kant van de lijst is gelezen."
 }
