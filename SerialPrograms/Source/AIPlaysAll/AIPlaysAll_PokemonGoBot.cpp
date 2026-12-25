@@ -150,6 +150,8 @@ PhoneBot::~PhoneBot(){
 //  ---- how the parts go (AIPlaysAll_PokemonGoParts.h)
 
 namespace{
+//  s that a Pokémon is not chosen against Team GO Rocket after it was not in the list or had lost too much HP.
+const double LEFT_OUT_FOR = 12 * 3600;
 //  The lines of the log that are kept for the reason of a go: more than the longest go writes (a round of the gifts).
 const qsizetype LINES_KEPT = 1000;
 }
@@ -338,6 +340,37 @@ QString PhoneBot::screen_state(const cv::Mat& small){
 void PhoneBot::rocket_fight(){
     m_rocket_fights++;
     RocketFight::rocket_fight(*this);
+}
+std::optional<Lineups::Choice> PhoneBot::best_party(const QString& who, const Lineups::Party& now){
+    if (m_lineups == nullptr){
+        return std::nullopt;
+    }
+    const std::vector<Lineups::Lineup> lineups = Lineups::of(who, m_lineups->lineups(wall()));
+    if (lineups.empty()){
+        log(QString("rocket: the Pokémon of %1 are not known - the party stays as it is").arg(Lineups::title(who)));
+        return std::nullopt;
+    }
+    const std::vector<Lineups::Own> own = Lineups::own_from(load_collection());
+    if (own.size() < 3){
+        log("rocket: there is no scan of the Pokémon of this game (Your Pokémon and teams) - the party stays as it is");
+        return std::nullopt;
+    }
+    LeftOut& out = m_left_out[package()];
+    if (wall() - out.since > LEFT_OUT_FOR){
+        out.mons.clear();
+    }
+    const std::optional<Lineups::Choice> choice = Lineups::choose(lineups, own, now, out.mons);
+    if (!choice.has_value()){
+        log(QString("rocket: no better party against %1 in the scan of %2 Pokémon").arg(Lineups::title(who)).arg(own.size()));
+    }
+    return choice;
+}
+void PhoneBot::leave_out(const QString& name, int cp){
+    LeftOut& out = m_left_out[package()];
+    if (out.mons.empty()){
+        out.since = wall();
+    }
+    out.mons.insert({name, cp});
 }
 void PhoneBot::check_menu_full(){
     Bag::check_menu_full(*this, m_map);

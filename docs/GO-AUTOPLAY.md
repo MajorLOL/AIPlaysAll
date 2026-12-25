@@ -32,7 +32,7 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
    2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away).
    3. **The gifts.** The friend list: gifts are opened and sent.
 4. **The map**, until the time is up:
-   - **Team GO Rocket** at a stop in view comes first (with that option on).
+   - **Team GO Rocket** at a stop in view comes first (with that option on). See [the best three against Team GO Rocket](#the-best-three-against-team-go-rocket).
    - **A Pokémon** in view is caught.
    - **A PokéStop** in view is spun.
    - **Nothing** in view: the camera is turned to look around.
@@ -44,10 +44,23 @@ Without *Every Pokémon GO app*, only the app that is open is played (step 3 and
 
 Things that can come in between: a full Pokémon storage (catching pauses), pop-ups (closed), too much heat (a pause) and a screen it does not get away from (the game is started again). [The steps](GO-AUTOPLAY-STEPS.md) has all of them.
 
+## The best three against Team GO Rocket
+
+Experimental: tried on a pretend game and on pictures of a phone, not in a real battle yet. The game itself puts three strong Pokémon in the party, without looking at who stands there. With *choose the best three of my own Pokémon* on, the bot does look:
+
+1. What a Grunt says tells the type of its Pokémon (the game must be in English). Cliff, Arlo, Sierra and Giovanni are known by their name.
+2. [LeekDuck](https://leekduck.com/rocket-lineups) keeps a list of the Pokémon that each of them can use. The program reads it when a battle needs it, at most once a day, and keeps the last copy for when there is no internet.
+3. The bot plays every line-up out against your own Pokémon and picks the three that win most. How strong a Pokémon of Team GO Rocket is, the game does not tell, so that is an estimate.
+4. When those do clearly better than the party on the screen, it searches them in the list by name and CP and puts them in. If one cannot be found, or time runs out, the party on the screen fights.
+
+For this it needs to know your Pokémon: run **Your Pokémon and teams** once, or leave *Keep the teams up to date* on. Without a scan nothing changes and the recommended party fights. A Pokémon with less than half of its HP is left out for 12 hours: the bot does not heal Pokémon.
+
+The log says `rocket: this is ...` and `rocket: better against ...`, with the three it chose.
+
 ## The options
 
 - **The battles** (*GO Battle League* to *Give up a battle that is lost*): off by default. They need *Every Pokémon GO app*, because they come at the start of a run.
-- **What to do** (*Team GO Rocket*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on.
+- **What to do** (the two of *Team GO Rocket*, *Spin PokéStops*, *Catch wild Pokémon*, *GO Pass*, and the gifts): at least one must be on.
 - **Catching** (*Throw* to *My buddy walks along*): how it throws. *My buddy walks along* keeps it from tapping your buddy again and again.
 - **The run** (*Every Pokémon GO app* to *Keep the teams up to date*): when it plays and for how long, all apps together. *Begin a run right away* starts now instead of at the daily start.
 - **The bag** (*Clean up a full bag* and *What a clean-up keeps*): how many of each item stay. 0 throws all of that item away, 9999 keeps all of it. Items that are not in the list are never thrown away.
@@ -64,7 +77,8 @@ All options, as the program shows them, with their defaults:
 | **Battles:** How many battles in one run, for each Pokémon GO app that fights. | 5 |
 | **Pokémon GO app:** In Auto play every Pokémon GO app fights (each one is another account): this is the one that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app, like com.nianticlabs.pokemongo.ares. | (empty) |
 | Give up a battle that is lost (when the last Pokémon cannot win any more) | on |
-| Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards) | off |
+| Team GO Rocket at a PokéStop: go there first, before catching, and battle it (the Shadow Pokémon is caught afterwards) | off |
+| Team GO Rocket: choose the best three of my own Pokémon against each Grunt or leader, from their line-ups on LeekDuck (needs a scan of my Pokémon; without one the recommended party fights) | on |
 | Spin PokéStops | on |
 | Catch wild Pokémon | on |
 | GO Pass: claim the rewards when the quest button on the map turns gold | off |

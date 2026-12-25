@@ -395,7 +395,9 @@ public:
         , BUDDY("My buddy walks along on the map", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ON("Spin PokéStops", LockMode::LOCK_WHILE_RUNNING, true)
         , CATCH_ON("Catch wild Pokémon", LockMode::LOCK_WHILE_RUNNING, true)
-        , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it with the recommended party (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
+        , ROCKET_ON("Team GO Rocket at a PokéStop: go there first, before catching, and battle it (the Shadow Pokémon is caught afterwards)", LockMode::LOCK_WHILE_RUNNING, false)
+        , ROCKET_COUNTERS("Team GO Rocket: choose the best three of my own Pokémon against each Grunt or leader, from their line-ups on LeekDuck "
+            "(needs a scan of my Pokémon; without one the recommended party fights)", LockMode::LOCK_WHILE_RUNNING, true)
         , QUESTS_ON("GO Pass: claim the rewards when the quest button on the map turns gold", LockMode::LOCK_WHILE_RUNNING, false)
         , SPIN_ONLY_WHEN_FULL("Spin PokéStops when the Pokémon storage is full (catching pauses until there is room)", LockMode::LOCK_WHILE_RUNNING, false)
         , GIFTS_OPEN("Open gifts from friends", LockMode::LOCK_WHILE_RUNNING, true)
@@ -479,6 +481,7 @@ public:
                 PA_ADD_OPTION(BATTLE_APP);
                 PA_ADD_OPTION(BATTLE_GIVE_UP);
                 PA_ADD_OPTION(ROCKET_ON);
+                PA_ADD_OPTION(ROCKET_COUNTERS);
                 PA_ADD_OPTION(SPIN_ON);
                 PA_ADD_OPTION(CATCH_ON);
                 PA_ADD_OPTION(QUESTS_ON);
@@ -999,8 +1002,9 @@ private:
                 texts["battle_count"] = QString::number(start.battle_count);
             }
         }
-        //  The events of the game (only here: the Python bot did not know them).  Not one of start.options.
+        //  The events of the game and the party against Team GO Rocket (only here: the Python bot did not know them).  Not of start.options.
         switches["events"] = daily_on() && (bool)EVENTS_ON;
+        switches["rocket_counters"] = !m_preset.choose || (bool)ROCKET_COUNTERS;
         PokemonGo::Events::Calendar calendar(
             [&](const QString& url){
                 try{
@@ -1017,10 +1021,12 @@ private:
             }
         );
         PokemonGo::Teams::PvPoke pvpoke = make_pvpoke(env, folder);
+        PokemonGo::Lineups::Book lineups = make_lineups(env, folder);
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
         bot.set_on_count(stats_counter(env));
         bot.set_events(&calendar);
         bot.set_pvpoke(&pvpoke);
+        bot.set_lineups(&lineups);
         //  A full Pokémon storage: nothing is caught until the person makes room, so it is told at once (and before that, when it is almost full).
         bot.set_storage_report([&env](const QString& package, const PokemonGo::Storage::News& news){
             const std::string game = "Pokémon GO" + std::string(package.endsWith(".ares") ? " (second app)" : "");
@@ -1093,7 +1099,7 @@ private:
             add_part("sends gifts");
         }
         if (switches["rocket_fight"]){
-            add_part("battles Team GO Rocket");
+            add_part(switches["rocket_counters"] ? "battles Team GO Rocket (with the best party against each of them)" : "battles Team GO Rocket");
         }
         if (switches["quests"]){
             add_part("claims the GO Pass rewards");
@@ -1174,8 +1180,10 @@ private:
         for (const std::pair<QString, bool>& option : settings().options){
             switches[option.first] = option.second;
         }
+        PokemonGo::Lineups::Book lineups = make_lineups(env, folder);
         PokemonGo::Bot::PhoneBot bot(phone, switches, PokemonGo::Bot::Texts(), folder);
         bot.set_on_count(stats_counter(env));
+        bot.set_lineups(&lineups);
         env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot, run by AIPlaysAll itself (experimental): " + m_preset.name + ".");
         PokemonGo::Chapter::Result result;
         try{
@@ -1206,6 +1214,24 @@ private:
             folder + "/pvpoke",
             [&env](const QString& line){
                 env.log(line.toStdString(), line.contains("could not be downloaded") ? COLOR_ORANGE : Color());
+            }
+        );
+    }
+
+    //  The line-ups of Team GO Rocket (LeekDuck through ScrapedDuck), downloaded at most once a day into the folder of the bot.
+    PokemonGo::Lineups::Book make_lineups(ProgramEnvironment& env, const QString& folder){
+        return PokemonGo::Lineups::Book(
+            [&env](const QString& url){
+                try{
+                    DownloadLogger logger(env.logger());
+                    return QByteArray::fromStdString(FileDownloader::download_file(logger, url.toStdString(), std::chrono::seconds(20)));
+                }catch (const OperationFailedException& e){
+                    throw std::runtime_error(e.message());
+                }
+            },
+            folder,
+            [&env](const QString& line){
+                env.log(line.toStdString(), line.contains("cannot be read") ? COLOR_ORANGE : Color());
             }
         );
     }
@@ -1510,6 +1536,7 @@ private:
     BooleanCheckBoxOption SPIN_ON;
     BooleanCheckBoxOption CATCH_ON;
     BooleanCheckBoxOption ROCKET_ON;
+    BooleanCheckBoxOption ROCKET_COUNTERS;
     BooleanCheckBoxOption QUESTS_ON;
     BooleanCheckBoxOption SPIN_ONLY_WHEN_FULL;
     BooleanCheckBoxOption GIFTS_OPEN;
