@@ -98,7 +98,7 @@ void judge_screen(State& state, Host& host){
     }else{
         state.screen.ok = false;
         state.screen.note = note + " - the bot tries to let Android draw the game in the right shape (wm size); "
-            "until that has worked it does not tap (run device_check.py --layout, see the wiki page 'Phone setup')";
+            "until that has worked it does not tap (a foldable phone: unfold it)";
     }
 }
 
@@ -425,7 +425,7 @@ void layout_verify(State& state, Host& host, const cv::Mat& img){
     state.state = "unverified";
     if (check.ok.has_value() && !*check.ok){
         host.log(QString("layout check: %1 - the game is not drawn the way this bot expects, taps may land in the wrong places "
-                         "(see the wiki page 'Phone setup')").arg(check.text));
+                         "(set the display size and the font size of the phone to their defaults)").arg(check.text));
     }else{
         host.log(QString("layout check: menu button not found on %1 map pictures - carrying on without that check").arg(state.looks));
     }

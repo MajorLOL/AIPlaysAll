@@ -190,6 +190,8 @@ public:
     void save_seen(const Fight::Known& known) override;
     std::map<QString, Minigame::Learned> load_minigames() override;
     void save_minigames(const std::map<QString, Minigame::Learned>& learned) override;
+    //  The screen as it is now as g_stuck.png: what the game showed when it had to be started again. False when there is no picture.
+    bool keep_stuck_picture();
     void save_picture(const QString& name, const cv::Mat& img) override;
     //  Does the person want it to stop, or is the phone gone (give_up_after())?
     bool stop() override;

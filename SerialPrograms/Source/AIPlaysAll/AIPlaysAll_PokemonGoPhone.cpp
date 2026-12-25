@@ -1078,10 +1078,23 @@ void AgentHost::test_log_when_stuck(){
     }
 }
 
+bool AgentHost::keep_stuck_picture(){
+    //  (one try: a phone that does not answer must not hold up the start of the game)
+    QImage picture;
+    QString error;
+    if (!m_agent.screen(picture, &error)){
+        log("no picture of what the game showed (" + error + ")");
+        return false;
+    }
+    save_picture("g_stuck.png", canvas_of(mat_of(picture)));
+    return true;
+}
+
 void AgentHost::restart_game(){
     //  The first start of an app (the start of the run, the daily run going to the next app) is planned, not a sign of being stuck: only a
     //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
     if (m_options.package == m_started_package){
+        (void)keep_stuck_picture();                     //  (first: the test log takes the pictures along)
         test_log_when_stuck();
         //  For the warning in Discord when a run keeps going back (AIPlaysAll_StuckWatch.h).
         note_run_recovery("Pokemon GO had to be started again");
