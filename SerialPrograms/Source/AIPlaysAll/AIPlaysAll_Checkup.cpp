@@ -602,7 +602,7 @@ CheckResult check_timing(const CheckupInputs& inputs){
             slow += iter.key();
         }
     }
-    const Said detail = say("Measured from a press to the picture, and the shortest press that arrived: %1.", {lines.join("; ")});
+    const Said detail = say("Measured from the end of a press to the picture, and the shortest press that arrived: %1.", {lines.join("; ")});
     if (!slow.isEmpty()){
         return result("timing", "Reaction time", CheckState::WARNING,
             joined(detail, say("Slower than %1 ms on: %2.", {QString::number(SLOW_DELAY_MS), slow.join(", ")})),
