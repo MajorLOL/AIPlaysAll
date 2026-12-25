@@ -132,11 +132,20 @@ public:
     //  Why the last request did not come through.
     QString why() const;
 
+    //  The phone is there and took a touch, or its Android refused it (phone_refuses_touches()).
+    void touched();
+    void refused(const QString& why);
+    //  How many touches in a row were refused, and what was said of the last one.
+    int refusals() const;
+    QString refused_why() const;
+
 private:
     mutable std::mutex m_lock;
     std::optional<double> m_since;
     double m_last = 0;
     QString m_why;
+    int m_refusals = 0;
+    QString m_refused_why;
 };
 
 class MobileAgent{
@@ -389,6 +398,8 @@ bool set_mobile_token(const QString& token, QString& error);
 //  not touch the phone.
 //  What to do about an error of the agent or the connection, in plain words, one step a line (empty: nothing to say).
 QString mobile_advice(const QString& error);
+//  Is this the error of a phone that is there, but whose Android takes no touches from a computer?
+bool phone_refuses_touches(const QString& error);
 //  What went wrong, in one line of plain words, without adb's own talk.
 QString mobile_problem(const QString& error);
 //  The phone is always the one on this computer's USB: "host" and "port" are not used, "found" is not filled in.

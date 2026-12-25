@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonFRLG_TrainerIdReader_H
 #define PokemonAutomation_PokemonFRLG_TrainerIdReader_H
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include "Common/Cpp/Color.h"
@@ -30,8 +31,10 @@ public:
 
     void make_overlays(VideoOverlaySet &items) const;
 
-    // Reads the Trainer ID on the Trainer Card
-    uint16_t read_tid(
+    // Reads the Trainer ID on the Trainer Card.
+    // The card always shows five digits, with leading zeros. Returns std::nullopt if the
+    // picture doesn't give exactly five digits of a number up to 65535.
+    std::optional<uint16_t> read_tid(
         Logger& logger, Language language, const ImageViewRGB32& frame
     );
 

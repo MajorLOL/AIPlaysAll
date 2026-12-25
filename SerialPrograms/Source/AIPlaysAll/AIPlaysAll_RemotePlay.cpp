@@ -3075,8 +3075,10 @@ QWidget* make_remote_play_panel(QWidget* parent){
         "You play player 1 with your own controller in the console. Players 2, 3 and 4 each play a board: "
         "player 2 the board of this installation (the one the setup page shows, or that of the program that is open), players 3 "
         "and 4 a board of their own (an ESP32-S3 or a Pico with Pokemon Automation's firmware) on this "
-        "computer. Each of them plays with a gamepad of this computer (USB or Bluetooth), or from a browser "
-        "anywhere with the link and a code of their own. A gamepad that plays a player here should not also "
+        "computer. Boards on a cable (ESP32-S3) are best: with Bluetooth headphones the console takes only two "
+        "wireless controllers, and a pair of Joy-Cons counts as two. Players 2, 3 and 4 play with a gamepad of "
+        "this computer (USB or Bluetooth), or from a browser anywhere with the link and a code of their own. A "
+        "gamepad that plays a player here should not also "
         "play through \"Keyboard plays the console\" (Esc ends that). Experimental: not tried on a console yet."
     )));
 
@@ -3363,6 +3365,14 @@ QWidget* make_remote_play_panel(QWidget* parent){
         for (const LocalPad& pad : local_pads()){
             pads.emplace_back(QString::fromStdString(pad.key), QString::fromStdString(pad.name));
         }
+        //  What cannot be chosen but should be known (no key of a gamepad is like these).
+        std::vector<std::pair<QString, QString>> notes;    //  key, text
+        if (!local_pads_in_build()){
+            notes.emplace_back("-", tr_ui("Gamepads of this computer are not in this build"));
+        }
+        if (switch2_pad_unread()){
+            notes.emplace_back("-switch2", tr_ui("Switch 2 controller: cannot be read yet, use another gamepad"));
+        }
         for (Card& card : *cards){
             if (card.player->view()->isVisible()){
                 continue;
@@ -3378,8 +3388,8 @@ QWidget* make_remote_play_panel(QWidget* parent){
             if (missing){
                 want << chosen;
             }
-            if (!local_pads_in_build()){
-                want << QString("-");
+            for (const auto& note : notes){
+                want << note.first;
             }
             QStringList have;
             for (int c = 0; c < card.player->count(); c++){
@@ -3396,9 +3406,9 @@ QWidget* make_remote_play_panel(QWidget* parent){
             if (missing){
                 card.player->addItem(tr_ui("%1 (not connected)").arg(pad_name(chosen.toStdString())), chosen);
             }
-            if (!local_pads_in_build()){
+            for (const auto& note : notes){
                 //  Shown, but not to be chosen.
-                card.player->addItem(tr_ui("Gamepads of this computer are not in this build"), QString("-"));
+                card.player->addItem(note.second, note.first);
                 card.player->setItemData(card.player->count() - 1, 0, Qt::UserRole - 1);
             }
             card.player->setCurrentIndex(std::max(0, card.player->findData(chosen)));
@@ -3555,6 +3565,9 @@ int run_remote_play_self_check(QString& log_text){
             pad_name("Xbox Controller#2") == "Xbox Controller (2)" &&
             pad_name("Pad #5#3") == "Pad #5 (3)",
             "controllers: two gamepads of one name are told apart, and found again by name");
+        check(is_switch2_pad(0x057e, 0x2069) && is_switch2_pad(0x057e, 0x2066) && is_switch2_pad(0x057e, 0x2067) &&
+            is_switch2_pad(0x057e, 0x2073) && !is_switch2_pad(0x057e, 0x2009) && !is_switch2_pad(0x045e, 0x2069),
+            "controllers: a controller of the Switch 2 is told apart from the Pro Controller of the first Switch");
         check(pad_lamp("Pro Controller", true).light == Light::GREEN &&
             pad_lamp("Pro Controller", false).light == Light::RED &&
             pad_lamp("Pro Controller", false).text.contains("Pro Controller"),

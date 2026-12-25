@@ -89,9 +89,13 @@ const char* const STEP_OGX = "Copy the Pi Pico file of OGX-Mini onto the Pico (h
 const char* const TROUBLE_PORT = "The board is not listed as a port: try another USB cable (some only charge), another USB port, and install the CP210x or CH340 driver from the setup.";
 const char* const TROUBLE_WRONG_PORT = "Nothing happens with the ESP32-S3: the two ports are not interchangeable. COM or UART goes to the computer, USB or OTG to the console or the Pico.";
 //  For the two Switches: what beginners got stuck on most in the help channel of
-//  NX Macro Controller, a program like this one (2023 to 2026).
+//  NX Macro Controller, a program like this one (2023 to 2026), and what the pages
+//  of Pokemon Automation (pairing, wired controllers) and of Nintendo (changed
+//  buttons, Bluetooth headphones) say. Not tried on a console here.
+const char* const TROUBLE_PAIR = "Wireless, and no controller shows up: open Controllers, then Change Grip/Order on the console, and wait. The board forgets its pairing when it loses power, so it needs this again each time it was unplugged. Still nothing: hold Shift and click Reset Ctrl in the program.";
 const char* const TROUBLE_PLAYER_1 = "The buttons work on the HOME menu but not in the game: another controller is probably player 1. Take the Joy-Cons off the console, turn off the other controllers, and press a button again.";
-const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again.";
+const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again, or into another port of the dock. Still nothing: turn the console fully off and on again. A Switch sometimes refuses every wired controller until then.";
+const char* const TROUBLE_REMAP = "Every program presses the wrong buttons: the console may keep changed buttons for this controller (a wrench at the bottom left of its screen shows that). Reset them under Change Button Mapping in System Settings: on the Switch in Controllers and Sensors, on the Switch 2 in Accessibility.";
 const char* const TROUBLE_DOCK = "A dock of another brand still charges but gives no picture: system version 21.0.0 of the Switch 2 (November 2025) did that to some of them. Install the update of the dock's maker, or use Nintendo's own dock.";
 const char* const TROUBLE_RESET = "The controller does not come up after flashing: press EN or RESET on the board, then Reset Ctrl in the program.";
 const char* const TROUBLE_BLACK = "The video stays black: check the HDMI cable and the input of the capture card, and close other programs that use the capture card (OBS, Discord, the Camera app).";
@@ -99,6 +103,8 @@ const char* const TROUBLE_TYPE = "The console does not react: check the type. Co
 const char* const TROUBLE_OGX_MODE = "The Pico is in the wrong mode: plug any USB controller into it and hold the button combination of the mode again for 3 seconds.";
 
 const char* const LIMIT_UNTESTED = "Not tried on this console yet: please tell us how it goes, so the steps can be made right.";
+const char* const LIMIT_NEAR = "Keep a wireless board within 1 m (3 ft) of the console, and away from USB 3 cables, the capture card and a Wi-Fi router: those can disturb Bluetooth. If the controller keeps dropping out, use the wired ESP32-S3.";
+const char* const LIMIT_HEADPHONES = "With Bluetooth headphones connected, the console takes only two wireless controllers, and a pair of Joy-Cons counts as two. A wireless board that comes on top of those cannot connect: disconnect the headphones, or use the wired ESP32-S3.";
 const char* const LIMIT_POSITION = "The board sends the buttons of a Switch pad. The console reads them by position: B is the lowest face button (CROSS on a PlayStation, A on an Xbox), A the right one.";
 
 const char* const GAMES_CLAUDE_PLAYS = "AI Plays plays any game on the screen: it looks at the video and presses the buttons of this console.";
@@ -136,17 +142,19 @@ const std::vector<Guide>& guides(){
                 "Macro, in the list Other Games: record what you press and play it back.",
             },
             {
-                "Keep a wireless board within 1 m (3 ft) of the Switch.",
+                LIMIT_NEAR,
                 "Only one wireless controller can pair at a time through the Grip menu.",
+                LIMIT_HEADPHONES,
             },
             {
-                "The controller does not pair: the Switch must be on the Change Grip/Order screen while the board looks for it.",
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
+                TROUBLE_REMAP,
             },
         },
         {
@@ -177,10 +185,13 @@ const std::vector<Guide>& guides(){
                 GAMES_CLAUDE_PLAYS,
             },
             {
-                "The types that start with NS2 play a Switch 2 controller, with the buttons GL, GR and C. A game that does not need those works with the NS1 types too.",
+                "NS2: Wired Controller plays a Switch 2 controller, with the buttons GL, GR and C but without motion controls. A game that does not need those buttons works with the NS1 types too. For motion controls, pick NS1: Wired Pro Controller.",
                 "A capture card that only takes 1080p gets no picture from 4K: lower the TV output.",
+                LIMIT_NEAR,
+                LIMIT_HEADPHONES,
             },
             {
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
@@ -188,6 +199,7 @@ const std::vector<Guide>& guides(){
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
                 TROUBLE_DOCK,
+                TROUBLE_REMAP,
             },
         },
         {

@@ -24,7 +24,7 @@ Not sure what to try? The issues labeled [good first hardware test](https://gith
 
 What goes in the columns:
 
-- **Console**: the model (Switch, Switch 2, Switch Lite; a phone's model).
+- **Console**: the model (Switch, Switch 2, Switch Lite; a phone's model), and for a Switch its system version (*System Settings > System*).
 - **Board**: what presses the buttons: Pico W, Pico 2 W, ESP32, ESP32-S3 (and the USB chip if you know it: CH340, CP2102), a Raspberry Pi (the Wii U), the PC's own USB (a phone), or a modded console without a board (sys-botbase, Luma3DS).
 - **Capture card**: name, and the resolution and frame rate the program used (in the log: `Capture card: ...`).
 - **Result**: Works, Partly (and where it stopped), or Fails (and the issue number).
