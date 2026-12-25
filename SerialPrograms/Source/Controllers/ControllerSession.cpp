@@ -368,22 +368,26 @@ void ControllerSession::make_controller(
 
     //  Must be called under "m_reset_lock".
 
-    bool ready = false;
+    ControllerConnection* connection;
     {
         WriteSpinLock lg(m_state_lock);
 //        cout << "clear_settings = " << clear_settings << endl;
+        m_change_controller_on_ready = change_controller;
         m_connection = m_descriptor->open_connection(m_logger);
-        if (m_connection){
-            m_connection->add_status_listener(*this);
-            ready = m_connection->is_ready();
-        }
+        connection = m_connection.get();
     }
 
-    m_change_controller_on_ready = change_controller;
+    //  AIPlaysAll: add the listener without (m_state_lock). A connection that is
+    //  ready at once (mGBA Link) calls post_connection_ready() from here, and
+    //  that takes the same lock: the whole window hung (24 December 2026).
+    //  "m_reset_lock" keeps the connection alive.
+    if (connection != nullptr){
+        connection->add_status_listener(*this);
 
-    //  If we already missed it, run it ourselves.
-    if (ready){
-        ControllerSession::post_connection_ready(*m_connection);
+        //  If we already missed it, run it ourselves.
+        if (connection->is_ready()){
+            ControllerSession::post_connection_ready(*connection);
+        }
     }
 
     signal_descriptor_changed(m_descriptor);
