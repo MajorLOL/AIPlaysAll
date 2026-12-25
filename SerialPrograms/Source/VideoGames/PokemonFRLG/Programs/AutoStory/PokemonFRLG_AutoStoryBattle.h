@@ -182,6 +182,12 @@ struct StoryBattleSettings{
     //  what is done with it, in a line. (AIPlaysAll: the message with its
     //  picture, story_shiny_messages().)
     std::function<void(const std::string& species, const std::string& plan)> shiny_seen;
+    //  A shiny that is not caught (no ball left, or none of them caught it)
+    //  is never attacked. True: the battle is left as it is, for the user to
+    //  go on by hand, and run_story_battle() throws StoryShinyLeft (the Level
+    //  Trainer). False: it is run from (the AutoStory, days without anyone
+    //  there: it would stand still at the first shiny without a ball).
+    bool shiny_stop = false;
     //  A legendary Pokemon: caught with the best ball in the bag until the
     //  balls run out. The Master Ball only with "legendary_master" (a shiny
     //  never gets it): it is kept for the roaming legendary, which flees at
@@ -444,6 +450,14 @@ struct StoryBattleMemory{
     uint64_t exp_end_ms = 0;
 };
 
+
+//  Thrown by run_story_battle() with StoryBattleSettings::shiny_stop: a shiny
+//  was not caught, and the battle is still on, at its battle menu. "species":
+//  its slug, empty when not read. "why": a sentence for the message.
+struct StoryShinyLeft{
+    std::string species;
+    std::string why;
+};
 
 //  Run a battle from its start (intro text included) until the player is
 //  back in the overworld. Throws OperationFailedException if the screen is
