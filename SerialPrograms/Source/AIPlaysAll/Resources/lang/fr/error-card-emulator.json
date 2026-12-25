@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : la carte d'erreur quand un jeu GBA tourne dans un émulateur (menu HOME introuvable), dans cette langue.",
+ "The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.": "Le menu HOME de la Switch est introuvable. Vérifie l'image et le voyant Carte. Dans un émulateur : mets Appareil sur GBA Emulator dans les Game Settings."
+}

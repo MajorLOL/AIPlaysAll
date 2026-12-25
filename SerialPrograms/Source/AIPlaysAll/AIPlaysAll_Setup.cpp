@@ -10956,6 +10956,11 @@ public:
     static QString error_advice(const QString& error){
         const QString e = error.toLower();
         if (e.contains("home menu")){
+            //  Of a game that also runs in an emulator: the card shows only the
+            //  first two lines of the error, not what it says of that.
+            if (e.contains("gba emulator")){
+                return T("The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.");
+            }
             return T("The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.");
         }
         if (e.contains("overworld")){

@@ -88,7 +88,7 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
 }
 
 void shiny_sound_check(ConsoleHandle& console){
-    //  "No sound detected" does not stop these hunts by itself: without an
+    //  The check for no sound at all does not stop these hunts: without an
     //  Audio Input of its own, the program takes the sound of the setup page's
     //  capture card. It would run away from the shiny it does not hear.
     const VideoSession* session = dynamic_cast<const VideoSession*>(&console.video());
