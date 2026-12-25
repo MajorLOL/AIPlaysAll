@@ -249,7 +249,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: 'b0610efa9310d64a5b3aa8dd73b0907292d9543a'  # master on 22 December 2026 (corrected names and data, #103 to #114); move it on purpose
+          ref: '7dd48b6700f14372c14cfc6b47b306b15b56c833'  # master on 24 December 2026 (the characters of Japanese and Chinese, #115 to #118); move it on purpose
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt
@@ -991,7 +991,7 @@ jobs:
       #  older copy with --apply-update. The program files are replaced, the
       #  user's are not; and with a file of the old copy held open, nothing is
       #  changed at all and the old copy stays whole. A process of the old copy
-      #  that hangs is ended.
+      #  that hangs is ended, also the one that started the update.
       - name: Update test
         id: update_test
         continue-on-error: true
@@ -1011,14 +1011,14 @@ jobs:
             "my second installation" | Out-File "$old/Installations/2/installation.json" -Encoding ascii
             return (Resolve-Path $old).Path
           }
-          function Apply($old) {
+          function Apply($old, $program = 0) {
             #  Where the program puts a download: Updates/<version>/package/AIPlaysAll.
             $new = Join-Path $old "Updates/0.0.0.1/package/AIPlaysAll"
             Remove-Item -Recurse -Force (Join-Path $old "Updates") -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path (Split-Path $new) | Out-Null
             Copy-Item -Recurse "package/AIPlaysAll" $new
             $p = Start-Process -FilePath "$new/AIPlaysAll.exe" -WorkingDirectory $new -PassThru -ArgumentList @(
-              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "0", "--build", "0.0.0.1", "--no-restart"
+              "--apply-update", "--target", $old, "--data", $old, "--wait-pid", "$program", "--build", "0.0.0.1", "--no-restart"
             )
             if (-not $p.WaitForExit(180000)) { $p.Kill(); return -1 }
             Write-Host "---- Updates/update.log ----"
@@ -1088,6 +1088,23 @@ jobs:
           if ($code -ne 0) { Fail "an update next to a process that hangs did not finish (exit code $code)." }
           if (-not $hangs.HasExited) { $hangs.Kill(); Fail "the process that hangs was not ended." }
           if ((Get-FileHash "$old/version.txt").Hash -ne $expected) { Fail "version.txt was not replaced next to a process that hangs." }
+
+          #  4. The program that started the update hangs while it closes (its
+          #  lock is given back by then): it is ended after 75 seconds. Before,
+          #  the update gave up, and nothing was started again.
+          $old = New-Copy "update-test-4"
+          $lock = "$old/Installations/2/running.lock"
+          $hangs = Start-Process -FilePath "$old/AIPlaysAll.exe" -WorkingDirectory $old -PassThru -ArgumentList @("--installation", "2", "--closing-test-child", "hold:600000:0")
+          $handle = $hangs.Handle
+          for ($i = 0; $i -lt 120 -and -not (Test-Path $lock); $i++) { Start-Sleep -Milliseconds 500 }
+          if ($hangs.HasExited) { Fail "the program that hangs did not start." }
+          $code = Apply $old $hangs.Id
+          Write-Host "The update of a program that hangs: exit code $code."
+          if ($code -ne 0) { Fail "the update of a program that hangs did not finish (exit code $code)." }
+          if (-not $hangs.HasExited) { $hangs.Kill(); Fail "the program that hangs was not ended." }
+          if ((Get-FileHash "$old/version.txt").Hash -ne $expected) { Fail "version.txt was not replaced for a program that hangs." }
+          $log = Get-Content (Join-Path $old "Updates/update.log") -Raw -ErrorAction SilentlyContinue
+          if ($log -notmatch "did not close within 75 seconds: it is ended") { Fail "the log of the update does not say that the program was ended." }
 
           if ($failed) { exit 1 }
           Write-Host "Update test: passed."

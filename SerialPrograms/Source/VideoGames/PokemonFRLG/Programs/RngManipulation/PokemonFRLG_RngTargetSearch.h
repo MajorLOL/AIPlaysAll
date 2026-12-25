@@ -137,7 +137,7 @@ std::vector<RngTarget> search_rng_targets(
 );
 
 //  Sorts targets by expected wait per shiny: the time to the target (seed time plus
-//  advances at the GBA frame rate) divided by shiny_probability. A target shiny for
+//  advances at 2 a frame) divided by shiny_probability. A target shiny for
 //  every candidate beats one shiny for half of them unless it takes twice as long.
 //  Targets with no shiny candidate go last, by time.
 void rank_rng_targets(std::vector<RngTarget>& targets);
@@ -148,6 +148,39 @@ void rank_rng_targets(std::vector<RngTarget>& targets);
 //  commas, spaces or new lines. A SID given twice counts once. On anything that is not a
 //  SID from 0 to 65535, or no SID at all, returns nothing and says why in "error".
 std::vector<SidCandidate> parse_sid_candidates(const std::string& text, std::string& error);
+
+//  What the stats of the Pokemon received say about the target. A chance match would rule out
+//  the real SID for good: at level 5, about 1 in 1,500 other starters looks like the target.
+enum class TargetMatch{
+    //  Not the target.
+    MISSED,
+    //  It looks like the target, but not only the target looks like that. Another level tells more.
+    UNPROVEN,
+    //  No other state around the target matches, or the stats were read at enough levels.
+    PROVEN,
+};
+//  Level readings (5 to 8 for a starter) that are proof by themselves: about 1 in 240,000
+//  other starters matches all four, and about 1 in 18,000 for the most common stats.
+inline constexpr size_t TARGET_PROOF_LEVELS = 4;
+
+//  "filters" are the IV ranges from the stats read at "levels_read" levels, and "seeds" the
+//  target's seed and those around it.
+TargetMatch match_target(
+    Pokemon::AdvRngFilters& filters, size_t levels_read,
+    const std::vector<uint16_t>& seeds,
+    uint16_t target_seed, uint64_t target_advances,
+    int16_t gender_threshold
+);
+
+//  Whether a hit without a shiny counts, before drop_wrong_candidates(). One per target.
+class TargetHitProof{
+public:
+    //  After an attempt that the calibration takes for the target. A second one counts
+    //  without proof, so that a console where leveling up fails does not go on forever.
+    bool accept(TargetMatch match);
+private:
+    size_t m_unproven = 0;
+};
 
 //  After "target" was hit and was not shiny: the SID is none of those it was shiny for.
 std::vector<SidCandidate> drop_wrong_candidates(

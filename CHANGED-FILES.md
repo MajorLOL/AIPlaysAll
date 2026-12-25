@@ -25,7 +25,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 95 | 23 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 97 | 27 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
@@ -590,6 +590,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.cpp`
@@ -610,6 +612,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_NuggetBridgeFarmer.cpp`
@@ -623,6 +626,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachineSession.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlanTestTargets.cpp`
@@ -635,7 +642,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngTargetSearch.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.cpp`
@@ -856,6 +865,18 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
 
+## Text reader: only characters of the game's language (25 December 2026)
+
+- Pokémon Automation's #2199, fitted into this fork's version:
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence)
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
+- As it is there: `ML_PaddleOCRRecognizer.cpp`, `.h`, `OCR_PaddleOCR.h`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the commit of Packages)
+
+## Seventeen fixes of Pokémon Automation (25 December 2026)
+
+- As they are there: #2177, #2179, #2181, #2182, #2188, #2190, #2194 to #2198, #2200, #2201, #2202 (with this fork's `has_solid_square()` kept), #2205, #2214 and #2221; so these files differ no more than before
+
 ## Nine pull requests of Pokémon Automation (24 December 2026)
 
 - As they are there: #2145, #2146, #2147 (without `DeviceDropdownAliases.cpp`), #2148, #2133, #2159, #2162, #2178 and, still open there, #2154; so these files differ no more than before
@@ -874,6 +895,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/CMakeLists.txt` (a comment)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+
+## A tile for Dragon Quest Monsters 4 (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/dragon-quest-monsters.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`, `AIPlaysAll_ResetPictures.h`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
@@ -1108,3 +1138,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`
+
+## Without sound, the audio is not reset every 5 seconds (24 December 2026)
+
+- M `Common/Cpp/Concurrency/Watchdog.h`, `PeriodicRunner_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioSession.h`, `UI/AudioSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`
+- M `SerialPrograms/Source/GameConsole/UI/ConsoleSystemWidget.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h`
+
+## Scarlet/Violet Egg Autonomous saves before it stops (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`

@@ -114,8 +114,8 @@ bool AdvanceWhiteDialogDetector::detect(const ImageViewRGB32& screen){
         && is_white(top_image)
         && is_white(bottom_image)
         //  The red arrow.
-        && (stats.average.r > stats.average.b + 160)
-        && (stats.average.r > stats.average.g + 160)
+        && (stats.average.r > stats.average.b + 120)
+        && (stats.average.r > stats.average.g + 120)
         //  Or the red letters of a woman's text? In pixels of the game (240
         //  across), the arrow has a solid square of 3 x 3 in it, and no letter
         //  has one of more than 2 x 2.

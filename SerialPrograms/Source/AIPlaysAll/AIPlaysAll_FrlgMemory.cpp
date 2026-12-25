@@ -219,10 +219,32 @@ std::optional<Progress> decode_progress(
 
 
 const std::vector<uint32_t>& party_address_candidates(){
-    //  gPlayerParty: FireRed 0x02024284; LeafGreen 0x020241E4 (Bulbapedia,
-    //  "Pokemon data structure (Generation III)", Data location).
+    //  gPlayerParty: 0x02024284 in every language but Japanese, which has it
+    //  at 0x020241E4. FireRed and LeafGreen have the same addresses.
     static const std::vector<uint32_t> CANDIDATES{0x02024284, 0x020241E4};
     return CANDIDATES;
+}
+
+//  Nothing if "pointer" is not where this game keeps its save block pointers:
+//  another language has something else there.
+static std::optional<Progress> read_progress(const ReadMemory& read, uint32_t pointer){
+    std::vector<uint8_t> pointers = read(pointer, 8);
+    if (pointers.size() != 8){
+        return std::nullopt;
+    }
+    const uint32_t sb1 = u32_at(pointers.data());
+    const uint32_t sb2 = u32_at(pointers.data() + 4);
+    if (!in_ewram(sb1, SB1_FLAGS + BADGE_FLAG_BYTE + 1) || !in_ewram(sb2, SB2_ENCRYPTION_KEY + 4)){
+        return std::nullopt;
+    }
+    std::vector<uint8_t> head = read(sb2, SB2_GAME_FLAG + 2);
+    std::vector<uint8_t> key = read(sb2 + SB2_ENCRYPTION_KEY, 4);
+    std::vector<uint8_t> money = read(sb1 + SB1_MONEY, 4);
+    std::vector<uint8_t> badges = read(sb1 + SB1_FLAGS + BADGE_FLAG_BYTE, 1);
+    if (key.size() != 4 || money.size() != 4 || badges.size() != 1){
+        return std::nullopt;
+    }
+    return decode_progress(head, u32_at(key.data()), u32_at(money.data()), badges[0]);
 }
 
 Snapshot read_snapshot(const ReadMemory& read, std::optional<uint32_t> known_party){
@@ -253,18 +275,12 @@ Snapshot read_snapshot(const ReadMemory& read, std::optional<uint32_t> known_par
         break;
     }
 
-    std::vector<uint8_t> pointers = read(SAVE_BLOCK_1_POINTER, 8);
-    if (pointers.size() == 8){
-        const uint32_t sb1 = u32_at(pointers.data());
-        const uint32_t sb2 = u32_at(pointers.data() + 4);
-        if (in_ewram(sb1, SB1_FLAGS + BADGE_FLAG_BYTE + 1) && in_ewram(sb2, SB2_ENCRYPTION_KEY + 4)){
-            std::vector<uint8_t> head = read(sb2, SB2_GAME_FLAG + 2);
-            std::vector<uint8_t> key = read(sb2 + SB2_ENCRYPTION_KEY, 4);
-            std::vector<uint8_t> money = read(sb1 + SB1_MONEY, 4);
-            std::vector<uint8_t> badges = read(sb1 + SB1_FLAGS + BADGE_FLAG_BYTE, 1);
-            if (key.size() == 4 && money.size() == 4 && badges.size() == 1){
-                snapshot.progress = decode_progress(head, u32_at(key.data()), u32_at(money.data()), badges[0]);
-            }
+    for (uint32_t pointer : {
+        SAVE_BLOCK_POINTERS_ENGLISH, SAVE_BLOCK_POINTERS_EUROPEAN, SAVE_BLOCK_POINTERS_JAPANESE
+    }){
+        snapshot.progress = read_progress(read, pointer);
+        if (snapshot.progress){
+            break;
         }
     }
     return snapshot;
@@ -469,8 +485,12 @@ public:
         place(party - 600, encode({0x4444, 0x5555, 16, 2, 11, 13, 0x08}));
         const uint32_t sb1 = 0x0202552C;
         const uint32_t sb2 = 0x02024588 + 0x1000;
-        put_u32(iwram.data() + (SAVE_BLOCK_1_POINTER - 0x03000000), sb1);
-        put_u32(iwram.data() + (SAVE_BLOCK_2_POINTER - 0x03000000), sb2);
+        auto place_pointers = [&](uint32_t address){
+            std::fill(iwram.begin(), iwram.end(), (uint8_t)0);
+            put_u32(iwram.data() + (address - 0x03000000), sb1);
+            put_u32(iwram.data() + (address + 4 - 0x03000000), sb2);
+        };
+        place_pointers(SAVE_BLOCK_POINTERS_ENGLISH);
         ewram[sb2 - 0x02000000 + SB2_GAME_FLAG] = 1;
         ewram[sb2 - 0x02000000 + SB2_POKEDEX_OWNED] = 0x0B;     //  #1, #2, #4
         ewram[sb2 - 0x02000000 + SB2_POKEDEX_SEEN] = 0xFF;
@@ -494,7 +514,7 @@ public:
             return out;
         };
         Snapshot snapshot = read_snapshot(read);
-        check(snapshot.party_address == party, "FireRed's party found");
+        check(snapshot.party_address == party, "the party found");
         check(snapshot.team.size() == 2, std::format("team of 2, not {}", snapshot.team.size()));
         check(snapshot.opponents.size() == 1, "one opponent");
         check(snapshot.progress.has_value(), "save blocks found");
@@ -503,6 +523,16 @@ public:
             check(snapshot.progress->owned == 3 && snapshot.progress->seen == 8, "Pokedex counts");
             check(snapshot.progress->badges == 3, "two badges");
         }
+        //  The other languages of the game have the pointers elsewhere.
+        for (uint32_t pointers : {SAVE_BLOCK_POINTERS_EUROPEAN, SAVE_BLOCK_POINTERS_JAPANESE}){
+            place_pointers(pointers);
+            const Snapshot other = read_snapshot(read);
+            check(other.progress && other.progress->money == 3000 && other.progress->badges == 3,
+                std::format("save blocks found by the pointers at {:#010x}", pointers));
+        }
+        place_pointers(0x03006000);
+        check(!read_snapshot(read).progress, "no save blocks by pointers at an unknown place");
+        place_pointers(SAVE_BLOCK_POINTERS_ENGLISH);
         ewram[sb2 - 0x02000000 + SB2_GAME_FLAG] = 0;
         check(!read_snapshot(read).progress, "save blocks that are not FRLG's");
         ewram[sb2 - 0x02000000 + SB2_GAME_FLAG] = 1;
@@ -515,16 +545,17 @@ public:
         );
         check(describe(snapshot, false, test_namer).find("other side") == std::string::npos, "no opponents out of battle");
 
-        //  LeafGreen's address, and a known address tried first.
+        //  The Japanese address, and a known address tried first.
         std::fill(ewram.begin(), ewram.end(), (uint8_t)0);
         std::fill(iwram.begin(), iwram.end(), (uint8_t)0);
         place(0x020241E4, encode({0x1111, 0x2222, 16, 9, 30, 30}));
         snapshot = read_snapshot(read);
-        check(snapshot.party_address == 0x020241E4u, "LeafGreen's party found");
+        check(snapshot.party_address == 0x020241E4u, "the Japanese party found");
         check(!snapshot.progress, "no save blocks without their pointers");
         reads = 0;
         snapshot = read_snapshot(read, 0x020241E4u);
-        check(reads == 2 && snapshot.team.size() == 1, "the known address first");
+        //  One read for the party, and one for each place of the pointers.
+        check(reads == 4 && snapshot.team.size() == 1, "the known address first");
 
         return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
     }

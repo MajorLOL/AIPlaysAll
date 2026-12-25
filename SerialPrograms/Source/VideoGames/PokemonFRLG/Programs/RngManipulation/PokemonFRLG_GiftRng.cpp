@@ -18,7 +18,9 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_GiftRng.h"
 
 namespace PokemonAutomation{
@@ -178,7 +180,7 @@ GiftRng::GiftRng()
     )
     , FIND_MAX_ADVANCES(
         "<b>Most advances:</b><br>"
-        "The target found has at most this many advances: about 3,600 a minute of waiting.",
+        "The target found has at most this many advances: about 7,200 a minute of waiting.",
         LockMode::LOCK_WHILE_RUNNING,
         100000, 520, 1000000000
     )
@@ -300,6 +302,8 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         target_filters.shiny_required = true;
         target_filters.min_advances = FIND_MIN_ADVANCES;
         target_filters.max_advances = FIND_MAX_ADVANCES;
+        //  prepare_timings() refuses the earliest seeds of the list.
+        target_filters.min_seed_time_ms = find_target_min_seed_time_ms(RNG_CALIBRATION.seed_calibration);
         //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
         std::vector<RngTarget> targets = search_rng_targets(
             initial_seed_entries(seeds_db, SOUND, "Help", LANGUAGE != Language::Japanese),
@@ -347,7 +351,11 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     SeedButton SEED_BUTTON = SeedButton::A;
     BlackoutButton EXTRA_BUTTON = BlackoutButton::None;
     auto use_seed = [&](){
-        const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+        //  A target that was found is reached the way find_target() found it.
+        const SeedMatch seed_match = seeds_db.find_seed(
+            TARGET_SEED, SOUND, SEED_RADIUS,
+            !FIND_TARGET || LANGUAGE != Language::Japanese
+        );
         if (!seed_match.found){
             throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
         }
@@ -466,6 +474,7 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     RngCalibrationHistory calibration_history; 
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
 
     while (true){
         if (calibration_history.results.size() > 0){
@@ -474,6 +483,8 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
                 env.log("Target Hit!");
                 stats.nonshiny++;
                 if (!FIND_TARGET){
+                    finish_message = nonshiny_hit_message();
+                    env.log(finish_message, COLOR_ORANGE);
                     break;
                 }
 
@@ -489,11 +500,8 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
                 }
                 env.log("Not shiny, so the SID is none of those the target was shiny for. SIDs left: " + (left.empty() ? "none" : left));
                 if (sid_candidates.empty()){
-                    send_program_status_notification(
-                        env, NOTIFICATION_STATUS_UPDATE,
-                        "None of the possible SIDs is right. Run SID Helper again, or give more SIDs."
-                    );
-                    env.log("None of the possible SIDs is right. Run SID Helper again, or give more SIDs.", COLOR_RED);
+                    finish_message = no_sid_left_message(TID);
+                    env.log(finish_message, COLOR_RED);
                     break;
                 }
                 find_target();
@@ -616,7 +624,7 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

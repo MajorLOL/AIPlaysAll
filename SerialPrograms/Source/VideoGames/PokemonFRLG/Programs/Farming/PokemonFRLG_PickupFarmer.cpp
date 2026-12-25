@@ -312,8 +312,8 @@ void PickupFarmer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
             if (ret2 == BattleResult::playerfainted){
                 stats.times_fainted++;
                 out_of_pp = true; // triggers a healing trip
-                //TODO: handle exiting the battle in case the player can't escape (due to low speed stat)
-                pbf_mash_button(context, BUTTON_B, 5000ms);
+                //  AIPlaysAll: when a slow Pokemon fainted, running can fail and the game wants the next one.
+                flee_battle(env.console, context);
                 context.wait_for_all_requests();
             }else if (ret2 == BattleResult::unknown){ // battle fled (no EV gain)
                 // continue;

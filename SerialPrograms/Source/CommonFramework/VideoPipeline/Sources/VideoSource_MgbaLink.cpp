@@ -243,7 +243,7 @@ std::unique_ptr<VideoSource> VideoSourceDescriptor_MgbaBuiltIn::make_VideoSource
 ) const{
     //  The emulator keeps running when the video source is made again (Reset
     //  Video), so the game does not start over.
-    std::shared_ptr<AIPlaysAll::MgbaBuiltIn> builtin = AIPlaysAll::builtin_mgba(logger, rom_path());
+    std::shared_ptr<AIPlaysAll::MgbaBuiltIn> builtin = AIPlaysAll::builtin_mgba(rom_path());
     return std::make_unique<VideoSource_MgbaLink>(
         logger, std::string(VideoSourceDescriptor_MgbaLink::DEFAULT_ADDRESS), std::move(builtin)
     );

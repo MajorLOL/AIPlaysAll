@@ -533,6 +533,75 @@ private:
 
 
 
+//  The two questions a program that throws balls can get, painted at the
+//  places of the game's battle_message.c and battle_bg.c: "Use next
+//  POKeMON?" (one line) and "Give a nickname to the / captured X?". YES only
+//  to the first, and never to a box without text. (The test repository has
+//  no picture of them.)
+class Test_NextPokemonQuestion : public UnitTest{
+public:
+    Test_NextPokemonQuestion()
+        : UnitTest("PokemonFRLG::AutoStory \"Use next POKeMON?\" or the nickname")
+    {
+        m_memory = 1920ull * 1080 * 4;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](const char* what, const ImageRGB32& frame, bool next){
+            StoryQuestionDetector question(COLOR_RED);
+            if (!question.detect(frame)){
+                failures += std::string(what) + ": the question not seen; ";
+            }
+            if (asks_for_next_pokemon(frame) != next){
+                failures += std::string(what) + (next ? ": NO; " : ": YES; ");
+            }
+        };
+        for (size_t height : {(size_t)720, (size_t)1080}){
+            check("Use next POKeMON?", screen(height, 17, 0), true);
+            check("the nickname of a MEW", screen(height, 22, 13), false);
+            check("the nickname of a CHARMANDER", screen(height, 22, 20), false);
+            check("no text", screen(height, 0, 0), false);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+
+private:
+    //  "first" and "second": the letters of the two lines, two upright lines
+    //  each. The last letter is the "?", two rows higher than the others.
+    static ImageRGB32 screen(size_t height, int first, int second){
+        const uint32_t TEAL = 0xff28516a;
+        ImageRGB32 frame(height * 16 / 9, height);
+        paint(frame, 0, 0, 240, 160, 0xfff0e8a0);
+        paint(frame, 0, 114, 240, 160, DARK);
+        paint(frame, 4, 117, 236, 155, TEAL);
+        const int letters[2] = {first, second};
+        for (int line = 0; line < 2; line++){
+            for (int letter = 0; letter < letters[line]; letter++){
+                const bool question_mark = letter + 1 == letters[line] && (line == 1 || second == 0);
+                const double x = 10 + 6 * letter;
+                const double y = 124 + 16 * line;
+                paint(frame, x + 0.2, y - (question_mark ? 2 : 0), x + 0.8, y + 9, WHITE);
+                paint(frame, x + 4.2, y - (question_mark ? 2 : 0), x + 4.8, y + 9, WHITE);
+            }
+        }
+        //  The YES/NO box, with the two words in it.
+        paint(frame, 184, 64, 240, 112, DARK);
+        paint(frame, 187, 67, 236, 109, WHITE);
+        for (int letter = 0; letter < 5; letter++){
+            const double x = 200 + 6 * (letter % 3);
+            const double y = letter < 3 ? 77 : 91;
+            paint(frame, x + 0.2, y, x + 0.8, y + 9, DARK);
+            paint(frame, x + 4.2, y, x + 4.8, y + 9, DARK);
+        }
+        return frame;
+    }
+};
+
+
+
 //  The "POKeDEX" number of the load menu, painted at the places of the game's
 //  main_menu.c in the two colors of the text: blue for a boy's save, pink
 //  for a girl's. (The test repository has no picture of the load menu.)
@@ -616,6 +685,7 @@ private:
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_FixedDamageWeakening>();
     database.add<Test_NurseQuestion>();
+    database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();
     for (const Picture& picture : ENCOUNTERS){
         database.add<Test_CaughtMark>(picture.path, picture.mark);
