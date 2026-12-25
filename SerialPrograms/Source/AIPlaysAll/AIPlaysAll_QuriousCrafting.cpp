@@ -617,6 +617,14 @@ void QuriousCrafting::program(SingleSwitchProgramEnvironment& env, ProController
     if (!wishes.has(QuriousWant::MUST) && !wishes.has(QuriousWant::ONE_OF)){
         throw UserSetupError(env.logger(), "Fill in at least one skill with \"Must come\" or \"One of these\".");
     }
+    const auto others = std::count_if(wishes.list.begin(), wishes.list.end(), [](const QuriousWish& wish){
+        return wish.want == QuriousWant::ONE_OF;
+    });
+    if (others > 0 && others < wishes.one_of){
+        throw UserSetupError(
+            env.logger(), "Fewer skills have \"One of these\" than must come in the same roll: no roll would be good."
+        );
+    }
 
     Button auto_select = BUTTON_X;
     switch ((AutoSelect)AUTO_SELECT){
