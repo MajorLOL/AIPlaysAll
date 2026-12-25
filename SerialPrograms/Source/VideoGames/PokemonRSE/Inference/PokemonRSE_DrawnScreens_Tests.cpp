@@ -766,7 +766,8 @@ public:
             if (a){
                 show(m_state == State::BAG ? State::BAG_MENU : State::OWN_PARTY_MENU);
             }else if (b){
-                fade([this]{ show(State::MENU); });
+                //  The battle fades in with its text box, before the menu.
+                fade([this]{ text(400, false, [this]{ show(State::MENU); }); });
             }
             break;
         case State::BAG_MENU:

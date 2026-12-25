@@ -171,7 +171,11 @@ LeaveBattle::Action LeaveBattle::next(BattleScreen screen, WallClock now){
 
     case BattleScreen::TEXT:
         m_last_battle = now;
-        m_text = true;
+        //  After the bag, the battle comes back with its text box before the
+        //  menu: that is no text that came before the black.
+        if (!m_black){
+            m_text = true;
+        }
         //  The sea can look like the text box (someone who fishes): nothing
         //  else came after the black, not even the end of an evolution.
         if (m_black && now - m_last_black >= std::chrono::seconds(20)){
