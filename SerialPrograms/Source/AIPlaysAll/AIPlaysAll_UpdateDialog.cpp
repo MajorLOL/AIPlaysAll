@@ -230,7 +230,21 @@ void set_update_check_at_start(bool on){
     settings.setValue("check_at_start", on);
 }
 UpdateChannel update_channel(){
-    return channel_of_name(update_settings().value("channel", "beta").toString());
+    QSettings settings = update_settings();
+    const QString chosen = settings.value("channel").toString();
+    if (!chosen.isEmpty()){
+        return channel_of_name(chosen);
+    }
+    //  Not chosen yet. A copy that ran before this build (news_seen is
+    //  written at every copy's first start) followed the betas before there
+    //  was a stable channel, and goes on doing so; a new copy follows the
+    //  stable builds. Written down, so that neither its first start (which
+    //  writes news_seen) nor an update changes it.
+    const UpdateChannel channel = settings.contains("news_seen") ? UpdateChannel::BETA : UpdateChannel::STABLE;
+    if (!is_test_run()){
+        settings.setValue("channel", QString::fromLatin1(channel_name(channel)));
+    }
+    return channel;
 }
 void set_update_channel(UpdateChannel channel){
     QSettings settings = update_settings();
@@ -779,6 +793,9 @@ void start_update_check_at_start(QWidget* window, const QString& project_url, co
     if (window == nullptr || is_test_run() || !is_main_instance()){
         return;
     }
+    //  Settles which builds this copy follows before anything below writes
+    //  news_seen (update_channel() tells a new copy by its absence).
+    (void)update_channel();
     const QString data = with_slash(QString::fromStdString(shared_base_path()));
 
     //  How the last update went.

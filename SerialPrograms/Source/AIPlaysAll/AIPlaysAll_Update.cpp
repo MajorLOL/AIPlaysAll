@@ -7,6 +7,7 @@
 
 #include "Common/Compiler.h"
 #include <algorithm>
+#include <utility>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -45,10 +46,19 @@ const char* const PACKAGE_FILE_NAME = "AIPlaysAll-macOS-arm64.zip";
 #endif
 
 const char* channel_name(UpdateChannel channel){
-    return channel == UpdateChannel::DEV ? "dev" : "beta";
+    switch (channel){
+    case UpdateChannel::STABLE: return "stable";
+    case UpdateChannel::DEV:    return "dev";
+    case UpdateChannel::BETA:   break;
+    }
+    return "beta";
 }
 UpdateChannel channel_of_name(const QString& name){
-    return name.trimmed().toLower() == "dev" ? UpdateChannel::DEV : UpdateChannel::BETA;
+    const QString lower = name.trimmed().toLower();
+    if (lower == "stable"){
+        return UpdateChannel::STABLE;
+    }
+    return lower == "dev" ? UpdateChannel::DEV : UpdateChannel::BETA;
 }
 
 namespace{
@@ -82,8 +92,11 @@ ReleaseLocation release_location(const QString& project_url){
     //  merge (about 15 a day), the newest beta was no longer among the last
     //  30 within two days, and the betas would have found none.
     location.api_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases?per_page=100";
-    //  And no longer among 100 after a week without a new beta: then the
-    //  betas ask for it here.
+    //  GitHub's latest release that is not a pre-release: the stable build
+    //  the workflow marked so, or the newest beta while there is none. The
+    //  stable channel asks for this one release instead of the list (a
+    //  stable build is older than the last 100 releases within a week of dev
+    //  builds), and the betas ask for it when the list has no beta either.
     location.latest_url = "https://api.github.com/repos/" + owner + "/" + name + "/releases/latest";
     location.page_url = "https://github.com/" + owner + "/" + name + "/releases";
     location.tag_page_url = location.page_url + "/tag/";
@@ -142,21 +155,52 @@ bool release_has_package(const QJsonObject& release){
     return false;
 }
 
-bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel){
-    latest = LatestBuild();
+namespace{
+
+//  The releases of an answer: the list, or one release (GitHub's "latest",
+//  the stable channel's answer) as a list of one. False for anything else.
+bool releases_of(const QByteArray& json, QJsonArray& releases){
     QJsonParseError parse;
     const QJsonDocument document = QJsonDocument::fromJson(json, &parse);
-    if (parse.error != QJsonParseError::NoError || !document.isArray()){
+    if (parse.error != QJsonParseError::NoError){
+        return false;
+    }
+    if (document.isArray()){
+        releases = document.array();
+        return true;
+    }
+    if (document.isObject() && document.object().contains("tag_name")){
+        releases = QJsonArray{document.object()};
+        return true;
+    }
+    return false;
+}
+
+}
+
+bool is_stable_release(const QJsonObject& release){
+    if (release.value("name").toString().trimmed().endsWith("(stable)", Qt::CaseInsensitive)){
+        return true;
+    }
+    //  A heading "## Stable" on a line of its own (the workflow puts it at the top).
+    static const QRegularExpression heading("(?:^|\\n)##[ \\t]*Stable[ \\t]*\\r?(?:\\n|$)");
+    return heading.match(release.value("body").toString()).hasMatch();
+}
+
+bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel){
+    latest = LatestBuild();
+    QJsonArray releases;
+    if (!releases_of(json, releases)){
         error = tr_ui("The answer of GitHub is not a list of releases.");
         return false;
     }
     static const QRegularExpression date_pattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}");
-    for (const QJsonValue& value : document.array()){
+    for (const QJsonValue& value : std::as_const(releases)){
         const QJsonObject release = value.toObject();
         if (release.value("draft").toBool()){
             continue;
         }
-        if (channel == UpdateChannel::BETA && release.value("prerelease").toBool()){
+        if (channel != UpdateChannel::DEV && release.value("prerelease").toBool()){
             continue;
         }
         const int build = build_of_tag(release.value("tag_name").toString());
@@ -173,6 +217,7 @@ bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, U
             latest.date = date.captured(0);
         }
         latest.package_sha256 = package_sha256_of(release);
+        latest.stable = is_stable_release(release);
         latest.package_size = 0;
         for (const QJsonValue& asset : release.value("assets").toArray()){
             if (asset.toObject().value("name").toString() == PACKAGE_FILE_NAME){
@@ -252,12 +297,12 @@ QString package_sha256_of(const QJsonObject& release){
 
 std::vector<ReleaseNotes> release_news(const QByteArray& json, int after, int up_to){
     std::vector<ReleaseNotes> news;
-    const QJsonDocument document = QJsonDocument::fromJson(json);
-    if (!document.isArray()){
+    QJsonArray releases;
+    if (!releases_of(json, releases)){
         return news;
     }
     static const QRegularExpression date_pattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}");
-    for (const QJsonValue& value : document.array()){
+    for (const QJsonValue& value : std::as_const(releases)){
         const QJsonObject release = value.toObject();
         if (release.value("draft").toBool()){
             continue;
@@ -314,6 +359,11 @@ UpdateResult update_result(
         return result;
     }
     if (response.status == 404){
+        if (channel == UpdateChannel::STABLE){
+            //  GitHub has no "latest" while every release is a pre-release.
+            result.state = UpdateState::NO_BUILDS;
+            return result;
+        }
         result.error = tr_ui("GitHub has no list of releases at this address.");
         return result;
     }
@@ -413,6 +463,46 @@ QString news_html(const UpdateResult& result){
 }
 
 
+namespace{
+
+//  The words of each channel for what the check found.
+QString no_builds_text(UpdateChannel channel){
+    switch (channel){
+    case UpdateChannel::STABLE: return tr_ui("No stable build or beta is published yet.");
+    case UpdateChannel::BETA:   return tr_ui("No beta is published yet.");
+    case UpdateChannel::DEV:    break;
+    }
+    return tr_ui("No build is published yet.");
+}
+QString up_to_date_text(const UpdateResult& result){
+    switch (result.channel){
+    case UpdateChannel::STABLE:
+        return result.latest.stable
+            ? tr_ui("Up to date: build %1 is the newest stable build.")
+            : tr_ui("Up to date: build %1 is the newest beta; there is no stable build yet.");
+    case UpdateChannel::BETA:
+        return tr_ui("Up to date: build %1 is the newest beta.");
+    case UpdateChannel::DEV:
+        break;
+    }
+    return tr_ui("Up to date: build %1 is the newest published build.");
+}
+QString newer_than_published_text(const UpdateResult& result){
+    switch (result.channel){
+    case UpdateChannel::STABLE:
+        return result.latest.stable
+            ? tr_ui("This build (%1) is newer than the newest stable build (%2).")
+            : tr_ui("This build (%1) is newer than the newest beta (%2).");
+    case UpdateChannel::BETA:
+        return tr_ui("This build (%1) is newer than the newest beta (%2).");
+    case UpdateChannel::DEV:
+        break;
+    }
+    return tr_ui("This build (%1) is newer than the newest published build (%2).");
+}
+
+}
+
 QString update_text(const UpdateResult& result, const QString& link_color){
     const QString latest = version_text(result.latest.build);
     const QString current = version_text(result.current);
@@ -420,21 +510,14 @@ QString update_text(const UpdateResult& result, const QString& link_color){
     case UpdateState::FAILED:
         return tr_ui("Could not check for updates: %1").arg(result.error.toHtmlEscaped());
     case UpdateState::NO_BUILDS:
-        return (result.channel == UpdateChannel::BETA ? tr_ui("No beta is published yet.") : tr_ui("No build is published yet.")) +
-            " " + link(result.page_url, tr_ui("Open the page of the releases"), link_color);
+        return no_builds_text(result.channel) + " " + link(result.page_url, tr_ui("Open the page of the releases"), link_color);
     case UpdateState::LOCAL_BUILD:
         return tr_ui("This is a local build, without a number. The newest published build is build %1.").arg(latest) + " " +
             link(result.page_url, tr_ui("Open its page"), link_color);
     case UpdateState::UP_TO_DATE:
-        return (result.channel == UpdateChannel::BETA
-            ? tr_ui("Up to date: build %1 is the newest beta.")
-            : tr_ui("Up to date: build %1 is the newest published build.")
-        ).arg(current);
+        return up_to_date_text(result).arg(current);
     case UpdateState::NEWER_THAN_PUBLISHED:
-        return (result.channel == UpdateChannel::BETA
-            ? tr_ui("This build (%1) is newer than the newest beta (%2).")
-            : tr_ui("This build (%1) is newer than the newest published build (%2).")
-        ).arg(current, latest);
+        return newer_than_published_text(result).arg(current, latest);
     case UpdateState::NEWER_AVAILABLE:
         break;
     }
@@ -494,8 +577,11 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
     const ReleaseLocation location = m_location;
     const int current = m_current;
     const UpdateChannel channel = m_channel;
+    //  The stable channel asks for GitHub's latest release, the others for
+    //  the list (the betas for the latest release too, when the list has no
+    //  beta).
     m_call = m_transport.send(
-        request_for(m_location.api_url),
+        request_for(m_channel == UpdateChannel::STABLE ? m_location.latest_url : m_location.api_url),
         nullptr,
         [this, location, current, channel, done](const HttpResponse& response){
             //  Kept until the end of this handler: it is the handler of the call.

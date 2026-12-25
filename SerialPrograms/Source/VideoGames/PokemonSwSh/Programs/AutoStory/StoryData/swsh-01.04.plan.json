@@ -1,0 +1,49 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.04",
+    "title": "Route 1 to Wedgehurst Station and back to Hop's yard",
+    "metadata": {
+      "notes": "Starts outside Hop's house / yard. Walks onto the Route 1 path to trigger Hop's Route 1 scene (dialog), walks north through Route 1 to Wedgehurst Station (fade_black or dialog), clears Leon's scene back to Hop's yard, and saves.",
+      "source": "GamePilot 01.04-to-wedgehurst-station"
+    },
+    "events": [
+      {
+        "id": "enter_route_1",
+        "action": "walk",
+        "why": "Walk south out of Hop's yard, left onto the Route 1 path, then north into Hop's Route 1 dialog.",
+        "args": {
+          "legs": [[180, 500], [270, 5000], [0, 10000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "route_1_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's scene at the start of Route 1.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_route_1_to_station",
+        "action": "walk",
+        "why": "Walk north through Route 1 until Wedgehurst Station's Leon cutscene starts.",
+        "args": {
+          "legs": [[354, 15000], [8, 15000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "leon_station_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Leon's scene at Wedgehurst Station and return to Hop's yard.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

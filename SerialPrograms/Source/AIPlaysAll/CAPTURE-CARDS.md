@@ -36,6 +36,7 @@ What `AIPlaysAll_CaptureCards.cpp` adds:
 | Elgato Game Capture HD, HD60 (the old ones) | USB 2 | yes | 1080p at 60 fps | Compress the picture in the card: it comes late. Not for exact timing or AI Plays. |
 | AVerMedia Live Gamer Ultra (GC553) | USB 3 | no | 1080p at 60 fps | 4K only at 30. |
 | AVerMedia Live Gamer Extreme, Bolt | USB 3 / Thunderbolt | no | 1080p (Bolt: 4K) at 60 fps | |
+| AVerMedia StreamLine MINI+ (GC311G2) | USB 3 | no | 1080p at 60 fps | |
 | AVerMedia Live Gamer Mini (GC311), Portable 2 (GC513) | USB 2 | no | 1080p at 60 fps | USB 2: 1080p comes compressed or with fewer frames; 720p at 60 reacts quicker. |
 | AVerMedia Live Gamer 4K, HD (internal) | inside | RECentral | 1080p at 60 fps | |
 | Magewell USB Capture HDMI (Gen 2, 4K Plus) | USB 3 | no | 1080p at 60 fps | Its own scaler: every resolution at the full rate, short and steady delay. |

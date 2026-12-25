@@ -5,7 +5,7 @@
  */
 
 /* TODO ideas
-read pokemon name and store the slug (easier to detect missread than reading a number)
+read pokemon name and store the slug (easier to detect misread than reading a number)
 Optimise the swapping algo
 Add enum for ball ? Also, BDSP is reading from swsh data. Worth refactoring ?
 
@@ -115,7 +115,7 @@ BoxSorter::BoxSorter()
           "box_order"
     )
     , DRY_RUN(
-          "<b>Dry Run:</b><br>Catalogue and make sorting plan without execution. Check output at <output_file>.json and <output_file>-sorted.json)",
+          "<b>Dry Run:</b><br>Catalogue and make sorting plan without execution. Check output at &lt;output_file&gt;.json and &lt;output_file&gt;-sorted.json.",
           LockMode::LOCK_WHILE_RUNNING,
           false
     )

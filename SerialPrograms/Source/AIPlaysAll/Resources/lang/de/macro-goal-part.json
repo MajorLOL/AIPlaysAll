@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: Macro, the box that is saved with the goal picture: the part of the screen that is compared.",
+ "Save the goal with a box: only that part of the screen is compared (drag it on the video)": "Das Ziel mit einem Rahmen speichern: Nur dieser Teil des Bildschirms wird verglichen (ziehe ihn mit der Maus auf dem Bild auf)",
+ "For a small thing that changes, such as an icon, while the rest of the screen moves: draw the box close around it. The box is red on the video. The numbers are parts of the screen: 0.5 is half of it. The box is saved together with the goal picture, and playing uses the saved one: draw it before you save the goal, and save the goal again when you want another box.": "Für etwas Kleines, das sich ändert, etwa ein Symbol, während sich der Rest des Bildschirms bewegt: Zeichne den Rahmen eng darum herum. Der Rahmen ist rot auf dem Bild. Die Zahlen sind Teile des Bildschirms: 0.5 ist die Hälfte. Der Rahmen wird zusammen mit dem Zielbild gespeichert, und beim Abspielen gilt der gespeicherte: Zeichne ihn also, bevor du das Ziel speicherst, und speichere das Ziel noch einmal, wenn du einen anderen Rahmen willst.",
+ "<b>X Coordinate:</b>": "<b>X-Koordinate:</b>",
+ "<b>Y Coordinate:</b>": "<b>Y-Koordinate:</b>"
+}

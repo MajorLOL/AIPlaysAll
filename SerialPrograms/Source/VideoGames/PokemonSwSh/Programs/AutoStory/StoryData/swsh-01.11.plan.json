@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.11",
+    "title": "The Pokemon Center of Wedgehurst",
+    "metadata": {
+      "notes": "Walks up Wedgehurst street to Hop outside the Pokemon Center, clears Hop's Pokemon Center tour, exits, and saves at the Pokemon Center doorway anchor.",
+      "source": "GamePilot 01.11-lab-to-pokecenter"
+    },
+    "events": [
+      {
+        "id": "leave_lab",
+        "action": "walk",
+        "why": "Walk south out the front door of Professor Magnolia's Lab.",
+        "args": {
+          "legs": [[180, 3500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_lab",
+        "action": "mash_until_overworld",
+        "why": "Wait for control outside Magnolia's Lab.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_to_hop_pokecenter",
+        "action": "walk",
+        "why": "Walk west from Magnolia's Lab to the uphill road, then north-northeast to Hop outside Wedgehurst Pokemon Center.",
+        "args": {
+          "legs": [[180, 700], [270, 4050], [15, 9000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "pokecenter_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's Pokemon Center introduction.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "exit_pokecenter",
+        "action": "walk",
+        "why": "Walk south out of Wedgehurst Pokemon Center.",
+        "args": {
+          "legs": [[180, 4500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_pokecenter",
+        "action": "mash_until_overworld",
+        "why": "Wait for control outside Wedgehurst Pokemon Center.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

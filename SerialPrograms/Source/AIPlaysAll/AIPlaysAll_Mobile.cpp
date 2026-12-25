@@ -1304,13 +1304,87 @@ MobileAgent::MobileAgent(const QString& host, int port, const QString& token, in
     , m_timeout(timeout_msec)
 {}
 
+//  ---- does the phone still answer?
+
+namespace{
+//  s: a failure that comes longer after the one before it says nothing about the time between them.
+const double CONTACT_GAP = 120;
+
+double contact_now(){
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+//  An answer to this says that the phone is there. The agent answers these without the phone: its version, the record of the display,
+//  the start of the game (that goes on by itself) and touch events (what the phone said of them is in the answer).
+bool asks_the_phone(const QString& path){
+    for (const char* own : {"/v1/ping", "/v1/display", "/v1/app", "/v1/touch"}){
+        if (path.startsWith(QLatin1String(own))){
+            return false;
+        }
+    }
+    return true;
+}
+}
+
+void MobileContact::answered(double now){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_since.reset();
+    m_last = now;
+    m_why.clear();
+}
+
+void MobileContact::failed(double now, const QString& why){
+    std::lock_guard<std::mutex> lock(m_lock);
+    if (!m_since.has_value() || now - m_last > CONTACT_GAP){
+        m_since = now;
+    }
+    m_last = now;
+    m_why = why;
+}
+
+void MobileContact::start_anew(){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_since.reset();
+    m_why.clear();
+}
+
+std::optional<double> MobileContact::gone_for() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    if (!m_since.has_value()){
+        return std::nullopt;
+    }
+    return m_last - *m_since;
+}
+
+QString MobileContact::why() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_why;
+}
+
+bool MobileAgent::request(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString* error) const{
+    QString why;
+    const bool ok = ask(method, path, body, reply, why);
+    if (m_contact){
+        if (ok){
+            if (asks_the_phone(path)){
+                m_contact->answered(contact_now());
+            }
+        }else if (reply.status == 0 || reply.status == 502){
+            //  (no answer at all, or adb could not do it; any other answer is about the question, not about the phone)
+            m_contact->failed(contact_now(), why);
+        }
+    }
+    if (!ok && error != nullptr){
+        *error = why;
+    }
+    return ok;
+}
+
 //  One request, one answer, on a connection of its own: the agent closes it
 //  when the answer is complete.
-bool MobileAgent::request(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString* error) const{
+bool MobileAgent::ask(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString& error) const{
     auto fail = [&](const QString& why){
-        if (error != nullptr){
-            *error = why;
-        }
+        error = why;
         return false;
     };
 
@@ -3710,6 +3784,110 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         check(gone_error.startsWith("the agent has not answered for") && gone_error.contains("cannot reach the agent"),
                               "an agent that cannot be reached ends the run with PhoneGone (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
                     }
+                    //  The cable comes out in the middle of a daily run: the agent is there, adb says that the phone is not. Every part of the
+                    //  bot has its own way to go on after an error, and the run ends all the same.
+                    {
+                        const QString had_allow = home_folder + "/gamebot_allow_unsupported";
+                        const bool allowed = QFile::exists(had_allow);
+                        write_text(had_allow, "");
+                        std::mutex gone_lock;
+                        QStringList gone_told;
+                        std::atomic<bool> gone_stop{false};
+                        std::atomic<bool> gone_done{false};
+                        AgentHost unplugged("127.0.0.1", port, token, options, [&](const QString& line){
+                            std::lock_guard<std::mutex> lock(gone_lock);
+                            gone_told << line;
+                            if (line.contains("restarting Pok")){
+                                write_text(off_file, "");
+                            }
+                        }, [&]{ return gone_stop.load(); });
+                        QString gone_error;
+                        std::thread watchdog([&]{
+                            const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(90);
+                            while (!gone_done.load() && std::chrono::steady_clock::now() < until){
+                                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                            }
+                            gone_stop = !gone_done.load();
+                        });
+                        {
+                            const QString gone_folder = scratch.path() + "/gone";
+                            QDir().mkpath(gone_folder);
+                            PokemonGo::Bot::PhoneBot lost(unplugged, PokemonGo::Bot::Switches{{"daily_cycle", true}}, {}, gone_folder);
+                            try{
+                                PokemonGo::Bot::run(lost, {}, 3);
+                            }catch (const PokemonGo::Bot::PhoneGone& e){
+                                gone_error = QString::fromUtf8(e.what());
+                            }catch (const std::exception& e){
+                                gone_error = "another error: " + QString::fromUtf8(e.what());
+                            }
+                        }
+                        gone_done = true;
+                        watchdog.join();
+                        QFile::remove(off_file);
+                        if (!allowed){
+                            QFile::remove(had_allow);
+                        }
+                        std::lock_guard<std::mutex> lock(gone_lock);
+                        check(!gone_stop.load() && gone_error.startsWith("the phone on USB has not answered for") && gone_error.contains("device offline"),
+                              "a phone whose cable comes out ends a daily run too (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
+                    }
+                    //  A daily run that is over and waits for tomorrow: a phone that is taken along in the meantime ends nothing.
+                    {
+                        const QString had_allow = home_folder + "/gamebot_allow_unsupported";
+                        const bool allowed = QFile::exists(had_allow);
+                        write_text(had_allow, "");
+                        const QString night_folder = scratch.path() + "/night";
+                        QDir().mkpath(night_folder);
+                        const double night_now = (double)QDateTime::currentSecsSinceEpoch();
+                        QJsonObject over;
+                        over["start"] = night_now;
+                        over["slot"] = night_now;
+                        over["done"] = QJsonArray{"com.nianticlabs.pokemongo", "com.nianticlabs.pokemongo.ares"};
+                        write_text(night_folder + "/gamebot_daily.json", QJsonDocument(over).toJson());
+                        std::mutex night_lock;
+                        QStringList night_told;
+                        std::atomic<bool> night_stop{false};
+                        std::atomic<bool> night_done{false};
+                        AgentHost sleeping("127.0.0.1", port, token, options, [&](const QString& line){
+                            std::lock_guard<std::mutex> lock(night_lock);
+                            night_told << line;
+                            if (line.contains("next run at")){
+                                write_text(off_file, "");
+                            }
+                        }, [&]{ return night_stop.load(); });
+                        QString night_end = "it went on";
+                        std::thread night_timer([&]{
+                            //  (once the phone is off: a while in which it is asked and does not answer)
+                            for (int i = 0; i < 600 && !night_done.load() && !QFile::exists(off_file); i++){
+                                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                            }
+                            for (int i = 0; i < 20 && !night_done.load(); i++){
+                                MobileInfo nobody;
+                                (void)sleeping.agent().info(nobody);
+                                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                            }
+                            night_stop = true;
+                        });
+                        {
+                            PokemonGo::Bot::PhoneBot waits(sleeping, PokemonGo::Bot::Switches{{"daily_cycle", true}}, {{"daily_force", ""}}, night_folder);
+                            try{
+                                PokemonGo::Bot::run(waits, {}, 0);
+                            }catch (const PokemonGo::Flow::Interrupted&){
+                                night_end = "stopped by the person";
+                            }catch (const std::exception& e){
+                                night_end = QString::fromUtf8(e.what());
+                            }
+                        }
+                        night_done = true;
+                        night_timer.join();
+                        QFile::remove(off_file);
+                        if (!allowed){
+                            QFile::remove(had_allow);
+                        }
+                        std::lock_guard<std::mutex> lock(night_lock);
+                        check(night_end == "stopped by the person" && said(night_told, "next run at"),
+                              "a phone that is away between two daily runs does not end the program (" + night_end + " | " + night_told.join(" | ") + ")");
+                    }
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
                     {
@@ -4325,6 +4503,27 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 touched = QFileInfo(scrcpy_folder + "/touch.bin").size();
             }
             check(touched > 0, "the taps reach scrcpy's server (" + QString::number(touched) + " bytes)");
+            //  The cable is out for a moment: what every request says is written down.
+            {
+                const std::shared_ptr<MobileContact> contact = std::make_shared<MobileContact>();
+                MobileAgent watched(PhoneUsb::USB_HOST, 0, tools.token, 20000);
+                watched.watch(contact);
+                const MobileAgent copy = watched;
+                const QString cable = scratch.path() + "/cable";
+                qputenv("FAKE_ADB_FAIL_FILE", QDir::toNativeSeparators(cable).toUtf8());
+                {
+                    QFile out_now(cable);
+                    check(out_now.open(QIODevice::WriteOnly), "the cable is taken out for the test");
+                }
+                bool awake = false;
+                usb_error.clear();
+                check(!copy.power_awake(awake, &usb_error) && contact->gone_for().has_value() && contact->why().contains("device offline"),
+                    "a phone on USB whose cable is out is written down as gone (" + usb_error + " | " + contact->why() + ")");
+                check(copy.ping() && contact->gone_for().has_value(), "the agent of this computer still answers, and that does not bring the phone back");
+                QFile::remove(cable);
+                check(copy.power_awake(awake) && !contact->gone_for().has_value(), "and it is there again when the cable is in");
+                qunsetenv("FAKE_ADB_FAIL_FILE");
+            }
             const MobileAgent usb_stranger(PhoneUsb::USB_HOST, 0, "not-the-token", 5000);
             usb_error.clear();
             check(!usb_stranger.tap(1, 1, 120, &usb_error) && usb_error.contains("token"), "a wrong token cannot tap on USB (" + usb_error + ")");

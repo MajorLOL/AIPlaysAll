@@ -1,0 +1,49 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.09",
+    "title": "Route 1: Leon's catching lesson",
+    "metadata": {
+      "notes": "Starts inside Postwick Home after Mom's goodbye cutscene. Exits Postwick Home, crosses Postwick to Route 1, clears Leon's catch tutorial, and saves on Route 1.",
+      "source": "GamePilot 01.09-route1-catch-tutorial"
+    },
+    "events": [
+      {
+        "id": "leave_home",
+        "action": "walk",
+        "why": "Walk west from the kitchen into the entryway, then south out the front door of Postwick Home.",
+        "args": {
+          "legs": [[270, 1000], [180, 2000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_home",
+        "action": "mash_until_overworld",
+        "why": "Wait for control outside Postwick Home.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_to_route1_tutorial",
+        "action": "walk",
+        "why": "Walk down the front steps, across Postwick bridge north of the Wooloo and south of the NPC, then north onto Route 1 into Leon's catch tutorial.",
+        "args": {
+          "legs": [[180, 2000], [80, 4500], [72, 3600], [355, 2200], [345, 15000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "route1_catch_tutorial",
+        "action": "mash_until_overworld",
+        "why": "Clear Leon's catch tutorial on Route 1.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

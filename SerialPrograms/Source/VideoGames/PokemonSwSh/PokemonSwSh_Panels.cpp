@@ -11,6 +11,7 @@
 
 #include "PokemonSwSh_Settings.h"
 
+#include "Programs/AutoStory/PokemonSwSh_AutoStory.h"
 #include "Programs/QoLMacros/PokemonSwSh_FastCodeEntry.h"
 #include "Programs/QoLMacros/PokemonSwSh_FriendSearchDisconnect.h"
 
@@ -107,6 +108,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD));
+
+    //  AIPlaysAll: the start of the story, with dayfine's checkpoints.
+    ret.emplace_back("---- Story ----");
+    ret.emplace_back(make_SingleSwitchProgram<AutoStory>());
 
     ret.emplace_back("---- QoL Macros ----");
     ret.emplace_back(make_SingleSwitchProgram<FastCodeEntry>());

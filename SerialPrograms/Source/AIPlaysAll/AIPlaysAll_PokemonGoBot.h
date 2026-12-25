@@ -322,7 +322,8 @@ public:
     bool parties_due(const QString& package) override;
     void make_parties(const QString& package, const Daily::Beat& beat, const Daily::Ask& stop) override;
     //  There is no watchdog: the program is stopped by the person, and every call to the phone has a time limit.
-    void watchdog(const QString&, bool) override{}
+    //  (What does hang on it: while a game is played the phone has to be there.)
+    void watchdog(const QString&, bool on) override{ if (on){ m_phone.needed(true); } }
     double slot_time(double now, int hours, int minutes) override;
     QString local_text(double moment) override;
     //  The events of Pokémon GO from the calendar given with set_events() (none without one, or when the switch "events" is off).
@@ -475,8 +476,10 @@ private:
 };
 
 
-//  The phone did not answer for `phone_gone_after` seconds: every step in that time failed with "cannot reach the phone" (testlog
+//  The phone did not answer for `phone_gone_after` seconds: no request came through in that time, whatever part of the bot asked (testlog
 //  12 Dec 2026: the phone fell away at 01:20 and the run went on failing, without a word to the person, until it was closed at 02:11).
+//  (AgentHost::give_up_after(). Until 25 December 2026 only two texts of an agent on a Raspberry Pi counted, not what adb says of a cable
+//  that is out, and nothing counted during a daily run.)
 class PhoneGone : public std::runtime_error{
 public:
     using std::runtime_error::runtime_error;

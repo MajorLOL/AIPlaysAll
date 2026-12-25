@@ -346,7 +346,7 @@ void hunt_latias_check(
     if (ret < 0){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
-            "hunt_latias(): Cannot detect ladder after 5 seconds",
+            "hunt_latias_check(): Cannot detect ladder after 5 seconds",
             env.console
         );
     }else{
@@ -550,7 +550,7 @@ void hunt_virizion_balcony(
     }
 
     env.log_info("Move to check Virizion");
-    env.log_to_ui("To Check Virision");
+    env.log_to_ui("To Check Virizion");
     // We have done enough shuttle runs to refresh Virizion spawns.
     // Now run towards it to check shiny!
 
@@ -680,6 +680,10 @@ void hunt_virizion_rooftop(
 
 void ShinyHunt_HyperspaceLegendary::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
+    //  AIPlaysAll: the other way to hunt Latias looks at the picture.
+    if (LEGENDARY != Legendary::LATIAS_ALT){
+        SHINY_DETECTED.check_audio_input(env.console, env.console, context);
+    }
     HyperspaceCalorieDetector::warm_ocr();
 
     //  Connect the controller.
