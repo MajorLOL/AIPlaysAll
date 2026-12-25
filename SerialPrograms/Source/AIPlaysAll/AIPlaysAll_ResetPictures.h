@@ -46,6 +46,8 @@ namespace AIPlaysAll{
 class ResetPicturesOption : public SimpleIntegerOption<uint16_t>{
 public:
     ResetPicturesOption();
+    //  With a text of its own, for a program that does not look for a shiny.
+    explicit ResetPicturesOption(std::string label);
 };
 
 

@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_VideoPipeline_VideoSourceSelectorWidget_H
 #define PokemonAutomation_VideoPipeline_VideoSourceSelectorWidget_H
 
+#include <functional>
 #include <vector>
 #include <QWidget>
 #include "CommonFramework/VideoPipeline/VideoSession.h"
@@ -23,7 +24,8 @@ namespace PokemonAutomation{
 class VideoSourceSelectorWidget : public QWidget, public VideoSession::StateListener{
 public:
     ~VideoSourceSelectorWidget();
-    VideoSourceSelectorWidget(Logger& logger, VideoSession& session);
+    //  AIPlaysAll: "on_reset" runs when the button "Reset Video" is pressed.
+    VideoSourceSelectorWidget(Logger& logger, VideoSession& session, std::function<void()> on_reset = nullptr);
 
 
 private:
@@ -43,6 +45,7 @@ private:
 private:
     Logger& m_logger;
     VideoSession& m_session;
+    std::function<void()> m_on_reset;
 
     QComboBox* m_sources_box;
     QComboBox* m_resolution_box;

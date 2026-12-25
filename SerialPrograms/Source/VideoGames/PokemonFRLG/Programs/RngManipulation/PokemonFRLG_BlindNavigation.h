@@ -94,13 +94,14 @@ namespace PokemonFRLG{
 
     // checks seed, continue screen, and in-game timings for the specified RNG manipulation target
     // and fires an error if any of the timings are too short.
-    // ingame_advances and continue_screen_frames are the uncalibrated values the timings were prepared from.
-    // They're used to report the minimum advances the target needs.
+    // seed_time, ingame_advances and continue_screen_frames are the uncalibrated values the timings were prepared from.
+    // They're used to report the earliest seed and the minimum advances the target needs.
     void check_timings(
         ConsoleHandle& console,
         PokemonFRLG_RngTarget TARGET,
         const RngTimings& timings,
         Language language,
+        uint64_t seed_time,
         uint64_t ingame_advances,
         uint64_t continue_screen_frames
     );

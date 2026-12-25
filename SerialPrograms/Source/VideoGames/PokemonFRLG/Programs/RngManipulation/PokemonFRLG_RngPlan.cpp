@@ -134,6 +134,11 @@ bool starter_rng_can_wait_for(const InitialSeedEntry& seed){
     return starter_rng_seed_wait_ms(seed) >= STARTER_RNG_MIN_SEED_WAIT_MS;
 }
 
+uint64_t find_target_min_seed_time_ms(int64_t seed_calibration_ms){
+    const int64_t time = STARTER_RNG_MIN_SEED_WAIT_MS - STARTER_RNG_FIXED_SEED_OFFSET_MS - seed_calibration_ms;
+    return uint64_t(std::max<int64_t>(time, 0));
+}
+
 int64_t starter_rng_ingame_ms(uint64_t advances){
     const int64_t frames = int64_t(advances) - int64_t(STARTER_RNG_CONTINUE_SCREEN_FRAMES)
         + fixed_advances_offset(PokemonFRLG_RngTarget::starters);

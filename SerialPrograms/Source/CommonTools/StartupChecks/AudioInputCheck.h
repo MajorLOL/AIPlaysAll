@@ -41,7 +41,8 @@ bool wait_for_audio(
 //  (UserSetupError) when no audio comes in. "extra" is added to the message.
 //
 //  The default timeout is for an audio input that starts late: AudioSession
-//  resets one that gives nothing every 5 seconds, so it gets two more tries.
+//  resets one that gives nothing after 5 and 10 seconds, so it gets two more
+//  tries. (Later it does that less often; this check makes it start over.)
 void assert_audio_input(
     Logger& logger, AudioFeed& audio, CancellableScope& scope,
     const std::string& extra = "",

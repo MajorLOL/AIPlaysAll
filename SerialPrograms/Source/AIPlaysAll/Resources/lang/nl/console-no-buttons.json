@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: de melding als het board antwoordt, maar de console de knoppen niet aanneemt, in deze taal.",
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "De console neemt de knoppen van het board niet aan. Kijk of de console aanstaat en of het board eraan gekoppeld is, en druk opnieuw op Start.",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "De console neemt de knoppen van het board niet aan. Kijk of de console aanstaat. Haal de USB-kabel tussen het board en de console los, wacht 10 seconden, steek hem weer in en druk op Start. Op een Switch moet Bedrade communicatie Pro Controller aanstaan.",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "Board: het antwoordt, maar de console neemt de knoppen niet aan. Kijk of de console aanstaat en controleer de kabel tussen de twee."
+}

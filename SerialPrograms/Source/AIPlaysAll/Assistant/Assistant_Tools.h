@@ -73,6 +73,8 @@ struct ToolCallContext{
     //  True once the user stopped the turn this call belongs to: whatever
     //  the tool still wanted to do, it must not do it.
     std::shared_ptr<bool> stopped;
+    //  How many calls of the same answer come after this one.
+    size_t calls_left = 0;
 };
 
 

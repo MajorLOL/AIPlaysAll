@@ -633,11 +633,28 @@ void EggAutonomous::process_one_baby(SingleSwitchProgramEnvironment& env, ProCon
         }
     };
 
+    //  AIPlaysAll: call this before a stop below. AfterStartAndKeep only saves a kept baby
+    //  before the next batch, which a stop never reaches: closing the game would lose it.
+    //  EveryBatch and AfterFetchComplete still have the baby as an egg in their save. Don't
+    //  save over that: these modes let the player reset the game to unhatch the egg.
+    auto save_before_stop = [&](){
+        if (AUTO_SAVING != AutoSave::AfterStartAndKeep){
+            return;
+        }
+        // An error before the save is done must not reset the game.
+        m_in_critical_to_save_stage = true;
+        env.log("Saving game before stopping the program.");
+        leave_box_system_to_overworld(env.program_info(), env.console, context);
+        save_game(env, context, true);
+        m_in_critical_to_save_stage = false;
+    };
+
     switch (action){
     case StatsHuntAction::StopProgram:
             env.log("Program stop requested...");
             env.console.overlay().add_log("Request program stop", COLOR_WHITE);
             send_keep_notification();
+            save_before_stop();
             throw ProgramFinishedException();
     case StatsHuntAction::Keep:
             m_in_critical_to_save_stage = true;
@@ -651,12 +668,14 @@ void EggAutonomous::process_one_baby(SingleSwitchProgramEnvironment& env, ProCon
             if (move_pokemon_to_keep(env, context, party_row) == false){
                 env.log("No empty slot available to place new pokemon.");
                 env.console.overlay().add_log("No box space", COLOR_RED);
+                save_before_stop();
                 throw ProgramFinishedException();
             }
 
             if (m_num_kept >= MAX_KEEPERS){
                 env.log("Max keepers reached. Stopping program...");
                 env.console.overlay().add_log("Max Keepers reached", COLOR_WHITE);
+                save_before_stop();
                 throw ProgramFinishedException();
             }
             break;

@@ -238,7 +238,7 @@ bool PlaySession::Shared::open(){
             //  Handed to the program, which runs it on the console. Its
             //  result comes with finish().
             tool.run = [weak, name](
-                const QJsonObject& input, const ToolCallContext&,
+                const QJsonObject& input, const ToolCallContext& context,
                 std::function<void(ToolResult result)> done
             ){
                 const std::shared_ptr<Shared> self = weak.lock();
@@ -248,6 +248,7 @@ bool PlaySession::Shared::open(){
                 }
                 PlayEvent event;
                 event.kind = PlayEvent::Kind::CALL;
+                event.calls_left = context.calls_left;
                 event.call.id = std::to_string(++self->calls);
                 event.call.name = name;
                 event.call.input = QJsonDocument(input).toJson(QJsonDocument::Compact).toStdString();

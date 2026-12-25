@@ -249,7 +249,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: 'b0610efa9310d64a5b3aa8dd73b0907292d9543a'  # master on 22 December 2026 (corrected names and data, #103 to #114); move it on purpose
+          ref: '7dd48b6700f14372c14cfc6b47b306b15b56c833'  # master on 24 December 2026 (the characters of Japanese and Chinese, #115 to #118); move it on purpose
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt

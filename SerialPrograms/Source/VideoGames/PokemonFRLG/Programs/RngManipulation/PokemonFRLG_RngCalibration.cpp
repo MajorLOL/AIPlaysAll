@@ -164,7 +164,7 @@ RngTimings prepare_timings(
 
     bool should_use_teachy_tv = USE_TEACHY_TV && (modified_ingame_advances > TEACHY_TV_BUFFER); // don't use Teachy TV for short in-game advance targets
     if (should_use_teachy_tv){
-        TEACHY_ADVANCES = uint64_t((int)std::floor((modified_ingame_advances - TEACHY_TV_BUFFER + 7500) / 313) * 313);
+        TEACHY_ADVANCES = uint64_t((int)std::floor((modified_ingame_advances - TEACHY_TV_BUFFER + 7500) / TEACHY_TV_ADVANCES_PER_FRAME) * TEACHY_TV_ADVANCES_PER_FRAME);
     }
 
     console.log("Seed calibration (frames): " + std::to_string(calibrations.seed_offset));
@@ -173,7 +173,7 @@ RngTimings prepare_timings(
 
     double seed_delay = SEED_DELAY + (calibrations.seed_offset * FRLG_FRAME_DURATION) + FIXED_SEED_OFFSET;
     double csf_delay = (CONTINUE_SCREEN_FRAMES + calibrations.csf_offset) * FRLG_FRAME_DURATION;
-    double teachy_delay = TEACHY_ADVANCES * FRLG_FRAME_DURATION / 313;
+    double teachy_delay = TEACHY_ADVANCES * FRLG_FRAME_DURATION / TEACHY_TV_ADVANCES_PER_FRAME;
     double ingame_delay = (modified_ingame_advances - TEACHY_ADVANCES) * FRLG_FRAME_DURATION / 2 - (should_use_teachy_tv ? 14067 : 0);
 
     if (seed_delay < 0){
@@ -201,7 +201,7 @@ RngTimings prepare_timings(
     console.log("In-game delay: " + std::to_string(timings.ingame_delay) + "ms");
     console.log("Total time: " + std::to_string(timings.seed_delay + timings.csf_delay + timings.teachy_delay + timings.ingame_delay) + "ms");
 
-    check_timings(console, target, timings, LANGUAGE, INGAME_ADVANCES, CONTINUE_SCREEN_FRAMES);
+    check_timings(console, target, timings, LANGUAGE, SEED_DELAY, INGAME_ADVANCES, CONTINUE_SCREEN_FRAMES);
 
     return timings;
 }

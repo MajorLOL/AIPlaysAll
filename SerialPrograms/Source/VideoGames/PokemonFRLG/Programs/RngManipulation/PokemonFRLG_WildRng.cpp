@@ -22,6 +22,7 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
 #include "PokemonFRLG_WildRng.h"
 
@@ -167,7 +168,7 @@ WildRng::WildRng()
     )
     , USE_TEACHY_TV(
         "<b>Use Teachy TV:</b>"
-        "<br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br>"
+        "<br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br>"
         "<i>Warning: can result in larger misses.</i>",
         LockMode::LOCK_WHILE_RUNNING,
         false // default
@@ -222,6 +223,7 @@ WildRng::WildRng()
         &NOTIFICATION_PROGRAM_FINISH,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);
@@ -406,6 +408,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     RngCalibrationHistory calibration_history; 
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
     uint16_t advances_bump = 0;
 
     while (true){
@@ -414,6 +417,8 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             if (have_hit_target(TARGET_SEED, ADVANCES, calibration_history.results.back())){
                 env.log("Target Hit!");
                 stats.nonshiny++;
+                finish_message = nonshiny_hit_message();
+                env.log(finish_message, COLOR_ORANGE);
                 break;
             }
             env.log("Missed target.");
@@ -609,7 +614,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 
