@@ -159,8 +159,8 @@ public:
     int label_tries = 0;
     std::set<int> dead;
     int throws = 0;
-    bool ask_balls = false;                                 //  nobody of ours is taken for fainted while the balls say otherwise (the loop turns it
-                                                            //  on; the stories of the Python fight were told without it)
+    bool ask_balls = true;                                  //  nobody of ours is taken for fainted while the balls say otherwise (off only for the
+                                                            //  stories of the Python fight, which were told without it)
     QString held_back;                                      //  why the last throw_now() did not throw what is ready ("" when it did, or nothing is)
     int shields_back = 6;
     std::pair<int, int> tile = {0, 1};

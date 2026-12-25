@@ -732,23 +732,31 @@ int check_touches_apart(QStringList& report){
     struct Hand : Fingers{
         struct Press{ int x; Clock::time_point down; Clock::time_point up; };
         std::vector<Press> presses;             //  (only one thread at a time touches; read when the tapper is closed)
+        std::atomic<int> made{0};
         void tap(int x, int, int ms) override{
             const Clock::time_point down = Clock::now();
             std::this_thread::sleep_for(std::chrono::milliseconds(ms));
             presses.push_back({x, down, Clock::now()});
+            made++;
         }
         void swipes(const std::vector<Stroke>&) override{}
         void quick(int x, int y) override{ tap(x, y, 1); }
         void motion(int x, int y) override{ tap(x, y, 80); }
     } hand;
+    const auto two_more = [&]{                  //  (a busy machine takes its time: a few seconds at the most)
+        const int enough = hand.made + 2;
+        for (int i = 0; i < 1000 && hand.made < enough; i++){
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    };
     {
         ThreadedTapper tapper(hand, Point{884, 993}, 20);
         tapper.go();
-        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        two_more();
         tapper.tap(885, 1801, 30);
-        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        two_more();
         tapper.touch(0, 886, 1722);
-        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        two_more();
         tapper.close();
     }
     int own = 0;
