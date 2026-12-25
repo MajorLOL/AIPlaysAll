@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
+#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
@@ -157,6 +158,9 @@ bool button_of(const std::string& name, Button& button){
         {"RSTICK",  BUTTON_RCLICK},
         //  Of a right Joy-Con.
         {"STICK",   BUTTON_RCLICK},
+        //  Of a Game Boy, in the mGBA built into the program.
+        {"START",   BUTTON_PLUS},
+        {"SELECT",  BUTTON_MINUS},
         {"HOME",    BUTTON_HOME},
     };
     for (const Entry& entry : ENTRIES){
@@ -269,7 +273,8 @@ public:
     {}
 
     virtual const PadLayout& layout() const override{
-        return pro_controller_layout();
+        //  (A Game Boy's, where the built-in mGBA takes this controller.)
+        return pad_layout(game_profile(m_game).pad);
     }
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
         Button buttons = BUTTON_NONE;
@@ -1347,7 +1352,8 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     options.readers = profile.pad == PadKind::PRO_CONTROLLER && game_has_readers(selected);
     //  What differs on this console: how presses are played, how late the
     //  picture comes, and what part of the capture is the game.
-    const ConsoleTraits& traits = console_traits(profile.console);
+    const std::string traits_of = traits_code(profile);
+    const ConsoleTraits& traits = console_traits(traits_of);
     options.timing = traits.timing;
     options.picture_aspects = traits.picture_aspects;
     //  A well-known game that the user picked.
@@ -1653,6 +1659,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x6b, 0x4a, 0x24);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
+    case GameId::DRAGON_QUEST_MONSTERS_4:
+        return qRgb(0x6e, 0x74, 0x30);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1701,6 +1709,7 @@ bool button_of_pad(PadKind pad, const std::string& name, Button& button){
     switch (pad){
     case PadKind::PRO_CONTROLLER:
     case PadKind::RIGHT_JOYCON:
+    case PadKind::GAME_BOY:
         return button_of(name, button);
     case PadKind::PS3_CONTROLLER:
     case PadKind::PS1_CONTROLLER:
@@ -1756,6 +1765,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     }
     if (m_game == GameId::MONSTER_HUNTER_XX){
         add_monster_hunter_xx_programs(ret);
+    }
+    //  Dragon Quest Monsters 4: loading the save until the screen shows the
+    //  right words, the Monster Marathons and training with Auto-Battle.
+    if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
+        add_dragon_quest_monsters_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){

@@ -47,6 +47,10 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
 // Skips checks if not Switch.
 void home_black_border_check(ConsoleHandle& console, ProControllerContext& context);
 
+// AIPlaysAll: for the hunts that listen for the shiny sound. Stops them if the
+// game runs in the built-in mGBA, which gives no sound.
+void shiny_sound_check(ConsoleHandle& console);
+
 
 }
 }

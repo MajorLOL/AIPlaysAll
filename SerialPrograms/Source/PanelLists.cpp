@@ -96,6 +96,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  Japan), the same (AIPlaysAll_MonsterHunter.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_RISE));
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_XX));
+    //  AIPlaysAll: Dragon Quest Monsters 4, the same (Reload Until Found, Monster
+    //  Marathons and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::DRAGON_QUEST_MONSTERS_4));
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the

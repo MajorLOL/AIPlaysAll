@@ -72,6 +72,8 @@ struct PlayEvent{
     };
     Kind kind = Kind::FAILED;
     PlayCall call;
+    //  For CALL: how many calls of the same answer come after this one.
+    size_t calls_left = 0;
     //  What Claude wrote since the last event.
     std::string said;
     //  For REFUSED and FAILED: why, for the user.
