@@ -453,11 +453,13 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
 //  What the detector says of that map.
 class OneStop : public Brain::Detector{
 public:
+    const char* label = "rocket_pokestop";
+
     std::vector<Brain::Detection> map(const cv::Mat&, const cv::Rect& box, double, int) override{
         std::vector<Brain::Detection> out;
         if (box.width == Loop::REF_W){                  //  (only the look at the whole screen)
             Brain::Detection stop;
-            stop.label = "rocket_pokestop";
+            stop.label = label;
             stop.score = 0.9;
             stop.cx = 540;
             stop.cy = 1560;
@@ -487,6 +489,12 @@ public:
     double lasts = 140;                             //  (9 December 2026: screens that are not known, for so long)
     const char* after = "rocketScreen";
     int backs = 0;
+    int breaks = 0;                                 //  so many battles end on the team page, where BACK does nothing: the phone gave no answer there
+
+    //  The detector takes the PokéStop for a Pokémon.
+    void looks_like_pokemon(){
+        m_detector.label = "pokemon";
+    }
 
     //  Plays this many seconds of the bot.
     void play(double seconds){
@@ -517,6 +525,9 @@ public:
     }
     void drag(int, int, int, int) override{}
     void go_back() override{
+        if (m_held){
+            return;
+        }
         if (m_screen == "pokestopScreen"){
             show("rocketScreen");
         }else if (m_backs > 0){                     //  (from the page of a Pokémon to the storage, and from there to the grunt)
@@ -541,9 +552,16 @@ public:
     double do_encounter(const cv::Mat&) override{ return 1; }
     QString rocket_battle() override{
         battles++;
+        m_held = breaks > 0;
+        if (breaks > 0){
+            breaks--;
+            show("rocketScreen");
+            throw std::runtime_error("the agent did not answer in time");
+        }
         t += lasts;
         m_backs = backs;
         show(after);
+        map = answer == "map";
         return answer;
     }
     void resume_catch_later(double) override{}
@@ -587,6 +605,7 @@ private:
     bool m_notice;
     double m_spun = -1e9;
     int m_backs = 0;
+    bool m_held = false;
     QString m_screen;
     OneStop m_detector;
     Brain::Eyes m_eyes;
@@ -615,6 +634,19 @@ int check_full_storage(QStringList& report){
     lost.backs = 2;
     lost.play(29 * 60);
     check(lost.battles == 1 && !lost.told.contains("RESTARTED"), "the same grunt is not fought again when the battle ended on another page", lost);
+    //  24 December 2026, 14:27: the tap was meant for a 'Pokémon' at (1044, 1410), a PokéStop opened, and its grunt came after the spin.
+    RocketStop taken(false, false);
+    taken.looks_like_pokemon();
+    taken.play(29 * 60);
+    check(taken.battles == 1, "a PokéStop that was taken for a Pokémon is left alone for 30 minutes too after a battle that did not work out", taken);
+    taken.play(8 * 60);
+    check(taken.battles == 2, "30 minutes after that battle it is tried again", taken);
+    //  A phone that gave no answer for a moment says nothing about the battle, and only the battle knows the way off the team page.
+    RocketStop broken(false, false);
+    broken.breaks = 1;
+    broken.answer = "map";
+    broken.play(3 * 60);
+    check(broken.battles == 2 && !broken.told.contains("RESTARTED"), "a battle that the phone broke off is gone on with", broken);
     //  The game refuses the battle, though the ball on the map is not gold: 30 minutes no battle, and the stop is spun as before.
     RocketStop refused(false, false);
     refused.answer = "full";

@@ -185,17 +185,21 @@ public:
     bool closes = true;                                 //  DONE closes the list
     bool loses = false;                                 //  after the fight the team page is there again
     int late = 0;                                       //  so many pictures without the button: the page still slides in
+    int sliding = 0;                                    //  so many pictures of the list while it slides in: no button, and its CANCEL is not read
     int used = 0;                                       //  what was tapped
     int lists = 0;
     int changed = 0;
     int fights = 0;
+    int blind = 0;                                      //  taps on another Pokémon of the list than the first one: it takes the place of one of the party
 
     cv::Mat picture() override{
         cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3, page == Page::LIST ? cv::Scalar(246, 255, 247) : cv::Scalar(128, 101, 59));
         if (page == Page::FIGHT){
             return img;
         }
-        const bool there = late <= 0;
+        m_slides = page == Page::LIST && sliding > 0;
+        sliding -= m_slides ? 1 : 0;
+        const bool there = late <= 0 && !m_slides;
         late--;
         if (page == Page::LIST){
             cv::rectangle(img, box(0.790, 1.0, 0.0, 1.0), cv::Scalar(255, 255, 255), cv::FILLED);
@@ -220,6 +224,9 @@ public:
     Nav::Lines lines() override{                        //  (white on green is not read: neither USE THIS PARTY nor DONE)
         if (page == Page::FIGHT){
             return {};
+        }
+        if (page == Page::LIST && m_slides){
+            return {line_of(0.213, {{"TAGS", 0.269}, {"POKEMON", 0.729}}), line_of(0.544, {{"SEARCH", 0.527}})};
         }
         if (page == Page::LIST){
             return {line_of(0.100, {{"TAGS", 0.269}, {"POKEMON", 0.729}}), line_of(0.431, {{"SEARCH", 0.527}}), line_of(0.603, {{"505", 0.197}}),
@@ -251,6 +258,8 @@ public:
                 page = Page::TEAM;
                 filled[m_slot] = filled[m_slot] || m_chosen;
                 changed += m_chosen ? 1 : 0;
+            }else if (!FIRST.contains(at) && !DONE.contains(at)){
+                blind++;
             }
         }else if (page == Page::TEAM){
             if (USE.contains(at)){
@@ -276,6 +285,10 @@ public:
             page = Page::TEAM;
         }
     }
+    std::pair<QString, double> screen_class(const cv::Mat&) override{       //  (as measured on real pictures: the list looks like the page of a Pokémon)
+        return page == Page::TEAM ? std::pair<QString, double>{"rocketScreen", 0.9} : page == Page::LIST ? std::pair<QString, double>{"summaryScreen", 0.6}
+            : std::pair<QString, double>{"onbekend", 0.0};
+    }
     QString screen_state(const cv::Mat&) override{
         return page == Page::FIGHT ? "fight" : "other";
     }
@@ -288,6 +301,7 @@ public:
 private:
     size_t m_slot = 0;
     bool m_chosen = false;
+    bool m_slides = false;
 };
 
 int run_party_checks(QStringList& report){
@@ -298,9 +312,10 @@ int run_party_checks(QStringList& report){
         set(game);
         const QString got = rocket_battle(game);
         played++;
-        if (got != result || !good(game)){
-            report << QString("FAILED: Team GO Rocket, %1: the walk ends with '%2' after %3 taps on USE THIS PARTY, %4 lists, %5 changes and %6 fights, %7 on the map: %8")
-                .arg(what, got).arg(game.used).arg(game.lists).arg(game.changed).arg(game.fights).arg(game.map ? "" : "not", game.told.join(" | "));
+        if (got != result || !good(game) || game.blind > 0){
+            report << QString("FAILED: Team GO Rocket, %1: the walk ends with '%2' after %3 taps on USE THIS PARTY, %4 lists, %5 changes, %6 blind taps in the "
+                              "list and %7 fights, %8 on the map: %9")
+                .arg(what, got).arg(game.used).arg(game.lists).arg(game.changed).arg(game.blind).arg(game.fights).arg(game.map ? "" : "not", game.told.join(" | "));
             failed++;
         }
     };
@@ -315,9 +330,11 @@ int run_party_checks(QStringList& report){
     walk("the page still slides in", [](PartyGame& g){ g.late = 1; }, "map", the_same);
     walk("the page still slides in and a CP is not read", [](PartyGame& g){ g.late = 1; g.read = {true, true, false}; }, "map", the_same);
     walk("the page and its list slide in", [](PartyGame& g){ g.late = 2; g.read = {false, true, true}; g.more_green = true; }, "map", the_same);
+    walk("only the list slides in", [](PartyGame& g){ g.late = 1; g.read = {false, true, true}; g.sliding = 3; }, "map", the_same);
     //  A slot that is really empty: the first Pokémon of the list, once.
-    walk("a slot without a Pokémon", [](PartyGame& g){ g.filled = {true, false, true}; }, "map",
-        [](const PartyGame& g){ return g.fights == 1 && g.used == USE_TRIES + 1 && g.lists == 1 && g.changed == 1; });
+    const auto one_new = [](const PartyGame& g){ return g.fights == 1 && g.used == USE_TRIES + 1 && g.lists == 1 && g.changed == 1; };
+    walk("a slot without a Pokémon", [](PartyGame& g){ g.filled = {true, false, true}; }, "map", one_new);
+    walk("a slot without a Pokémon, and the list slides in", [](PartyGame& g){ g.filled = {true, false, true}; g.sliding = 2; }, "map", one_new);
     //  A party that is not taken: off the page by CANCEL and the door, and the last line says why.
     const auto left = [](const PartyGame& g){
         return g.fights == 0 && g.map && g.changed == 0 && g.told.last() == QString("rocket: the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS);
@@ -326,6 +343,9 @@ int run_party_checks(QStringList& report){
     walk("USE THIS PARTY does nothing", [](PartyGame& g){ g.starts = false; }, "failed", left);
     walk("DONE does nothing", [](PartyGame& g){ g.page = PartyGame::Page::LIST; g.closes = false; }, "failed", left);
     walk("DONE is never there", [](PartyGame& g){ g.page = PartyGame::Page::LIST; g.late = STEPS; }, "failed", left);
+    walk("CANCEL of the list is never read", [](PartyGame& g){ g.late = 1; g.read = {false, true, true}; g.sliding = STEPS; }, "failed", left);
+    walk("a walk that starts at the list while it slides in", [](PartyGame& g){ g.page = PartyGame::Page::LIST; g.sliding = 1; }, "failed",
+        [](const PartyGame& g){ return g.fights == 0 && g.map && g.changed == 0; });
     report << QString("rocket: %1 walks played on the pretend team page, %2 went wrong").arg(played).arg(failed);
     return failed;
 }

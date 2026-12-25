@@ -347,6 +347,9 @@ double step(Host& host, Map::State& map, State& state){
         }
         const Point xy = *last.xy;
         const double now = host.wall();
+        if (name == "pokestopScreen"){                  //  (it was a PokéStop: what comes up after its spin is there too)
+            map.stop_tap = Map::Cool{xy.x, xy.y, now};
+        }
         std::erase_if(map.misses, [&](const Map::Cool& m){ return now - m.until >= MISS_MEMORY; });
         const bool again = std::any_of(map.misses.begin(), map.misses.end(), [&](const Map::Cool& m){
             return std::abs(xy.x - m.x) < 150 && std::abs(xy.y - m.y) < 150;
@@ -378,6 +381,7 @@ double step(Host& host, Map::State& map, State& state){
             from = Point{map.stop_tap->x, map.stop_tap->y};
         }
         QString res;
+        bool broken = false;                                //  the phone gave no answer: that says nothing about the battle
         try{
             res = host.rocket_battle();
         }catch (const Flow::Interrupted&){                  //  (the person stopped the bot: Python's `except Exception` does not take that)
@@ -385,13 +389,15 @@ double step(Host& host, Map::State& map, State& state){
         }catch (const std::exception& e){
             host.log(QString("rocket: error %1").arg(QString::fromUtf8(e.what())));
             res = "failed";
+            broken = true;
         }
         if (res != "failed" && res != "full"){
             return 1;
         }
         if (filters){
             //  25 December 2026: the tap on the PokéStop was forgotten after its spin, so nothing was left alone, and at three stops the same grunt was
-            //  fought three times.  Now his stop rests, and he is left until the map was seen.
+            //  fought three times.  Now his stop rests, and he is left until the map was seen.  (After an error the battle is gone on with: only that knows
+            //  the way off the team page, where BACK does nothing.)
             no_fight = res == "full";
             if (no_fight){
                 map.rocket_rest_until = host.wall() + STORAGE_FULL_WAIT;
@@ -403,7 +409,7 @@ double step(Host& host, Map::State& map, State& state){
             img = host.unlock_game(host.screenshot());
             seen = host.screen_class(img);
             name = seen.second < Catch::TH_CLASS ? QString("onbekend") : seen.first;
-            state.grunt_left = name != "mapScreen" && !host.on_map(img);
+            state.grunt_left = !broken && name != "mapScreen" && !host.on_map(img);
         }else{
             if (last.kind.has_value() && *last.kind == "stop"){     //  (it went wrong: leave that stop alone for a while)
                 const Point xy = *last.xy;

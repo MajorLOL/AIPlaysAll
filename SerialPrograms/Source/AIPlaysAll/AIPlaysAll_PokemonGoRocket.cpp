@@ -164,6 +164,8 @@ void leave_party(Host& host){
             tap_fraction(host, DOOR_X, DOOR_Y);
         }else if (const std::optional<Spot> cancel = find_word(words_of(lines), "CANCEL")){
             tap_canvas(host, shot, cancel->x, cancel->y);
+        }else if (find_word(words_of(lines), "SEARCH").has_value()){
+            host.back();                                    //  (the list, and its CANCEL is not read)
         }else{
             return;                                         //  (another screen: the step goes back from it)
         }
@@ -184,6 +186,15 @@ QString rocket_battle(Host& host){
     bool tried = false;                                     //  the party was tried as it is: a slot that still seems empty is empty
     int storage_looks = 0;                                  //  looks at the Pokémon storage or the page of a Pokémon
     int button_looks = 0;                                   //  looks at a button that nothing was read of
+    bool party = false;                                     //  the team page or its list was seen
+    //  The battle does not work out: off the team page first, where BACK does nothing.  (The step does not come back here before it saw the map.)
+    const auto give_up = [&](const QString& why){
+        host.log("rocket: " + why);
+        if (party){
+            leave_party(host);
+        }
+        return QString("failed");
+    };
     for (int step = 0; step < STEPS; step++){
         if (host.stop()){
             return "failed";
@@ -217,6 +228,7 @@ QString rocket_battle(Host& host){
         const bool team = is_team_page(text);
         const bool picker = !team && Nav::party_screen(lines, h) == "picker";
         const bool list = picker || (!team && text.contains("CANCEL") && text.contains("DONE"));
+        party = party || team || list;
         //  'Your Pokémon storage is full.': the game refuses the fight.  On 25 December 2026 (03:01 to 03:24) the blind tap below hit its MANAGE POKÉMON
         //  nine times, the next one opened a Pokémon, and 24 taps went to the page of that Pokémon.
         if (Nav::storage_full_popup(lines)){
@@ -227,12 +239,15 @@ QString rocket_battle(Host& host){
         }
         //  (The classifier alone counts before the fight only, and on a screen that is not known: what it makes of the rewards nobody has seen yet, and
         //  those are tapped on.)
-        const bool summary = klass.first == "summaryScreen" && klass.second >= Catch::TH_CLASS && !fought
+        const bool summary = klass.first == "summaryScreen" && klass.second >= Catch::TH_CLASS && !fought && !team && !list
             && !text.contains("ROCKET RADAR") && !text.contains("SUMMARY") && !find_battle(ws, h).has_value() && !see_battle(shot, ws).has_value();
-        if (!team && !list && (summary || is_storage(lines, text, h))){
+        const bool storage = !team && !list && is_storage(lines, text, h);
+        //  After the team page it is the list for the party, which still slides in: to the classifier that is a page with Pokémon too (0.59 to 0.69), and its
+        //  CANCEL is not read yet.  It is looked at again: a blind tap would put another Pokémon in the party, and BACK would give the battle up.
+        const bool opening = party && !storage && (summary || (!fought && !team && !list && find_word(ws, "SEARCH").has_value()));
+        if (storage || (summary && !party)){
             if (++storage_looks > STORAGE_LOOKS){
-                host.log("rocket: the Pokémon storage does not close - stopping");
-                return "failed";
+                return give_up("the Pokémon storage does not close - stopping");
             }
             host.log("rocket: this is the Pokémon storage or the page of a Pokémon - going back, nothing is tapped here");
             host.back();
@@ -240,19 +255,14 @@ QString rocket_battle(Host& host){
             continue;
         }
         if (storage_looks > 0){                             //  (the same way would end there again)
-            host.log("rocket: the way to the fight went to the Pokémon storage - leaving");
-            return "failed";
+            return give_up("the way to the fight went to the Pokémon storage - leaving");
         }
         const std::optional<Vision::Button> green = team ? green_button(shot, USE_X) : list ? green_button(shot, DONE_X) : std::nullopt;
         if (team && fought){                                //  (after a lost fight: a second one would go the same way)
-            host.log("rocket: a party is asked for again after the fight - no second fight, leaving");
-            leave_party(host);
-            return "failed";
+            return give_up("a party is asked for again after the fight - no second fight, leaving");
         }
-        if ((green.has_value() || picker) && ++party_looks > PARTY_LOOKS){
-            host.log(QString("rocket: the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));
-            leave_party(host);
-            return "failed";
+        if ((green.has_value() || picker || opening) && ++party_looks > PARTY_LOOKS){
+            return give_up(QString("the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));
         }
         if (text.contains("ROCKET RADAR")){
             const std::optional<Spot> yes = find_word(ws, "YES");
@@ -332,7 +342,7 @@ QString rocket_battle(Host& host){
         }else if (const std::optional<double> battle_y = fought ? std::nullopt : see_battle(shot, ws)){
             host.log("rocket: BATTLE (the green button: the round X is over its label)");
             tap_canvas(host, shot, BATTLE_X * w, *battle_y * h);
-        }else{                                              //  speech bubbles, the rewards, the VS screen
+        }else if (!opening){                                //  speech bubbles, the rewards, the VS screen
             unknown++;
             if (unknown > UNKNOWN_SCREENS){
                 host.log("rocket: too many screens that are not known - stopping");

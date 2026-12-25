@@ -153,7 +153,7 @@ struct State{
     std::optional<bool> throw_hit;      //  throw_info['hit']
     Handoff handoff;
     LastTap last_tap;
-    std::optional<Cool> stop_tap;       //  the PokéStop that was tapped last (`until` = when that was), also after its spin: last_tap is forgotten then
+    std::optional<Cool> stop_tap;       //  the PokéStop that was tapped last (`until` = when that was), also after its spin: last_tap is forgotten then.  (Also one that was taken for a Pokémon.)
     double near_until = 0.0;            //  near_state['until']
     Rotation rotation;
     Perf perf;

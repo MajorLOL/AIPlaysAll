@@ -34,7 +34,8 @@
  *    2026: seven walks stopped there).  With such a button in view the party is tried as it is, and only then a slot that seems to have no Pokémon is
  *    filled: a number that was not read looks like an empty slot, and choosing puts the first Pokémon of the list in the place of a good one.  The list is
  *    known by SEARCH and CANCEL as well, the team page by CHOOSE YOUR PARTY.  When the party is not taken in 12 looks, or is asked for again after the
- *    fight, the walk goes out by CANCEL and the round button with the door (BACK does nothing on the team page) and says 'failed';
+ *    fight, the walk goes out by CANCEL and the round button with the door (BACK does nothing on the team page) and says 'failed'.  The list that still
+ *    slides in (no CANCEL yet; the classifier takes it for the page of a Pokémon) is looked at again, never tapped and never taken for the storage;
  *  - the notice of the full storage, the storage itself and the page of a Pokémon are known (25 December 2026: nine walks tapped MANAGE POKÉMON and then
  *    24 times on the page of a Pokémon), and a button that nothing was read of is looked at again before the tap in the middle of the screen;
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
