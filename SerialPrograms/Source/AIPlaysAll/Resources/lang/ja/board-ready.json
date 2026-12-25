@@ -1,5 +1,5 @@
 {
- "Everything is already set up": "セットアップはすべて完了しています",
+ "Everything is already set up": "セットアップは完了しています",
  "No controller that works yet": "使えるコントローラーがまだありません",
  "Looking for your controller...": "コントローラーを探しています...",
  "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "%1のマイコンボードは応答しており、%2のコントローラーとして使えます。マイコンボードの手順はスキップできます。",

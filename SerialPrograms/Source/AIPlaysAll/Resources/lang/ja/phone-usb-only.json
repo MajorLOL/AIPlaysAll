@@ -2,7 +2,7 @@
  "<b>Phone, port of the agent:</b><br>Only for a test agent on the network; the phone on USB does not use it.": "<b>スマホ用エージェントのポート：</b><br>ネットワーク上のテスト用エージェント専用です。USB接続のスマホでは使いません。",
  "No picture: no phone is set up yet (Settings, Setup).": "映像なし：スマホがまだセットアップされていません（「設定」の「セットアップ」）。",
  "The phone answers. AIPlaysAll sees the screen of the phone and taps it itself, over USB.": "スマホが応答しました。AIPlaysAllがUSB経由で、自分でスマホの画面を見てタップします。",
- "The phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.": "スマホをこのPCのUSBポートに接続すると、AIPlaysAllが自分でスマホの画面を見てタップします。実験的：実際のスマホではまだ試していません。",
+ "The phone goes into a USB port of this computer, and AIPlaysAll sees its screen and taps it itself. Experimental: not tried with a real phone yet.": "スマホをこのPCのUSBに接続すると、AIPlaysAllが画面を見てタップします。実験的：実機ではまだ試していません。",
  "The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.": "USB接続のスマホに接続できませんでした。スマホがこのPCに接続されているか、ロックが解除されているか、USBデバッグ（USB debugging）がオンになっているかを確認してください。",
  "Straight into this computer over USB": "USBでこのPCに直接接続"
 }
