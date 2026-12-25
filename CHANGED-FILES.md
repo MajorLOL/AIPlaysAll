@@ -1012,6 +1012,10 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
+
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
+
 ## The user to start a game with (24 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Settings.cpp`, `NintendoSwitch_Settings.h`
@@ -1032,3 +1036,8 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`
 - M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`port_refused()`), `ControllerSession.cpp`, `ControllerSession_Tests.cpp`
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`
+
+## The advice of the error card for no sound, a black picture and a port in use (25 December 2026)
+
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`

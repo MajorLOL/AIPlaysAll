@@ -103,6 +103,91 @@ private:
 };
 
 
+//  A connection that is ready as soon as it is made, as mGBA Link is.
+class ReadyConnection final : public ControllerConnection{
+public:
+    ReadyConnection(ControllerType type){
+        m_controller_list.emplace_back(type);
+        m_current_controller.store(type);
+        declare_ready();
+    }
+};
+class ReadyDescriptor final : public UiState<ReadyDescriptor, ControllerDescriptor>{
+public:
+    ReadyDescriptor()
+        : UiState<ReadyDescriptor, ControllerDescriptor>(ControllerInterface::MgbaLink)
+    {}
+    virtual bool operator==(const ControllerDescriptor& x) const override{ return this == &x; }
+    virtual std::string display_name() const override{ return "mGBA"; }
+    virtual JsonValue to_json() const override{ return JsonValue(); }
+    virtual void load_json(const JsonValue&) override{}
+    virtual std::unique_ptr<ControllerConnection> open_connection(Logger&) const override{
+        return std::make_unique<ReadyConnection>(ControllerType::NintendoSwitch_WiredController);
+    }
+    virtual std::unique_ptr<AbstractController> make_controller(
+        Logger& logger, ControllerConnection&, ControllerType
+    ) const override{
+        return std::make_unique<NullController>(logger);
+    }
+};
+
+
+//  Choosing a connection that is ready at once, and resetting it. It hung on
+//  the session's own lock (24 December 2026), so it runs on a thread that this
+//  test does not wait for longer than a while.
+class Test_ControllerSession_ReadyAtOnce : public UnitTest{
+public:
+    Test_ControllerSession_ReadyAtOnce()
+        : UnitTest("ControllerSession::set_device - ready at once")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        struct State{
+            std::atomic<bool> done{false};
+            std::string error;
+        };
+        std::shared_ptr<State> state = std::make_shared<State>();
+        std::thread thread([state, &logger]{
+            ControllerOption option(true);
+            option.set_descriptor(std::make_shared<SlowDescriptor>(
+                std::chrono::milliseconds(0), true, ControllerType::None
+            ));
+            ControllerSession session(logger, option, std::nullopt);
+            const auto check = [&](const std::string& what){
+                if (state->error.empty() && (
+                    session.controller() == nullptr ||
+                    session.controller_type() != ControllerType::NintendoSwitch_WiredController ||
+                    session.available_controllers().size() != 1
+                )){
+                    state->error = "No controller after " + what + ".";
+                }
+            };
+            session.set_device(std::make_shared<ReadyDescriptor>());
+            check("choosing it");
+            session.reset(false);
+            check("a reset");
+            session.set_device(std::make_shared<ReadyDescriptor>());
+            check("choosing another one");
+            state->done.store(true);
+        });
+        const WallClock start = current_time();
+        while (!state->done.load() && current_time() - start < std::chrono::seconds(20)){
+            //  (Not scope.wait_for(): it throws at a stop, with the thread still running.)
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        if (!state->done.load()){
+            thread.detach();
+            return "It hangs when a connection is ready at once.";
+        }
+        thread.join();
+        if (!state->error.empty()){
+            return state->error;
+        }
+        return true;
+    }
+};
+
+
 class Test_ControllerSession_WaitForConnection : public UnitTest{
 public:
     Test_ControllerSession_WaitForConnection()
@@ -256,6 +341,7 @@ public:
 
 void add_tests_ControllerSession(UnitTestDatabase& database){
     database.add<Test_ControllerSession_WaitForConnection>();
+    database.add<Test_ControllerSession_ReadyAtOnce>();
     database.add<Test_SerialConnection_OpenError>();
 }
 
