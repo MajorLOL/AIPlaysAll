@@ -224,7 +224,7 @@ CheckResult check_resources(const CheckupInputs& inputs){
     if (list.empty()){
         return result("resources", "Resources", CheckState::FAILED,
             say("The list of the resources to download is empty or cannot be read: programs that need one stop with \"Invalid resource in descriptor\"."),
-            say("Install the newest build. If it stays, run the self-test again and give the report to Claude.")
+            say("Install the newest build. If it stays, run the self-test again and give the report to the AI Assistant.")
         );
     }
     int downloaded = 0;
@@ -277,7 +277,7 @@ CheckResult check_own_tests(){
     {
         const std::string report = NintendoSwitch::PokemonFRLG::claude_rules_test_failures();
         if (!report.empty()){
-            failed += "what Claude may not do in FireRed and LeafGreen";
+            failed += "what the AI may not do in FireRed and LeafGreen";
             tell(report);
         }
     }
@@ -412,7 +412,7 @@ CheckResult check_own_tests(){
     if (!failed.isEmpty()){
         return result("own_tests", "The program's own checks", CheckState::FAILED,
             say("These checks of the program failed: %1. The log says what.", {failed.join(", ")}),
-            say("This is a fault of the build, not of your setup: give the report and the log to Claude.")
+            say("This is a fault of the build, not of your setup: give the report and the log to the AI Assistant.")
         );
     }
     return result("own_tests", "The program's own checks", CheckState::OK,
@@ -686,12 +686,12 @@ CheckResult check_local_model(const CheckupInputs& inputs){
         }
         return result("claude_api", "Local AI model", CheckState::FAILED,
             say("The local model's server at %1 did not answer in %2 seconds.", {local.base_url, QString::number(NETWORK_LIMIT_MS / 1000)}),
-            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.")
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, Where the AI runs.")
         );
     }
     if (!error.isEmpty()){
         return result("claude_api", "Local AI model", CheckState::FAILED, plain(error),
-            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.")
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, Where the AI runs.")
         );
     }
     bool found = false;
@@ -701,7 +701,7 @@ CheckResult check_local_model(const CheckupInputs& inputs){
     if (!found){
         return result("claude_api", "Local AI model", CheckState::WARNING,
             say("The server at %1 answers, but does not list the model %2.", {local.base_url, local.model}),
-            say("Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.")
+            say("AI Assistant, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.")
         );
     }
     return result("claude_api", "Local AI model", CheckState::OK,
@@ -716,13 +716,13 @@ CheckResult check_claude(const CheckupInputs& inputs){
     if (inputs.claude_key_unreadable){
         return result("claude_api", "Claude API key", CheckState::FAILED,
             say("A key is saved, but it cannot be read here: it was saved by another Windows account or on another computer."),
-            say("Claude's panel, Connect: paste the key again and press \"Test the key\".")
+            say("AI Assistant, Connect: paste the key again and press \"Test the key\".")
         );
     }
     if (inputs.claude_key.isEmpty()){
         return result("claude_api", "Claude API key", CheckState::SKIPPED,
-            say("No API key is saved. Only Claude's panel and AI Plays with a key of your own need one (AI Plays through Claude Code does not)."),
-            say("Claude's panel, Connect: the steps to get a key.")
+            say("No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not)."),
+            say("AI Assistant, Connect: the steps to get a key.")
         );
     }
     if (!inputs.network){
@@ -755,7 +755,7 @@ CheckResult check_claude(const CheckupInputs& inputs){
     }
     if (!error.isEmpty()){
         return result("claude_api", "Claude API key", CheckState::FAILED, plain(error),
-            say("Claude's panel, Connect: check the key there, or make a new one in the Claude Console.")
+            say("AI Assistant, Connect: check the key there, or make a new one in the Claude Console.")
         );
     }
     return result("claude_api", "Claude API key", CheckState::OK,
@@ -1159,12 +1159,12 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
         }catch (const std::exception& e){
             done = result("error", "A check", CheckState::FAILED,
                 say("A check stopped with an error: %1.", {QString::fromUtf8(e.what())}),
-                say("Give the report and the log to Claude.")
+                say("Give the report and the log to the AI Assistant.")
             );
         }catch (...){
             done = result("error", "A check", CheckState::FAILED,
                 say("A check stopped with an error."),
-                say("Give the report and the log to Claude.")
+                say("Give the report and the log to the AI Assistant.")
             );
         }
         done.ms = timer.elapsed();
@@ -1360,7 +1360,7 @@ QWidget* make_checkup_page(QWidget* parent, const QString& headline, std::functi
     }
     QLabel* intro = new QLabel(tr_ui(
         "Checks each part of your setup: nothing is pressed on a console and no setting is changed. "
-        "\"Copy the report\" gives a text to hand to Claude."
+        "\"Copy the report\" gives a text to hand to an AI."
     ), page);
     intro->setObjectName("ppCardText");
     intro->setWordWrap(true);

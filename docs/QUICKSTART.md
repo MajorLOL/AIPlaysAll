@@ -46,7 +46,7 @@ The story is cut into **segments** (C0_01, C0_02, ...) of **steps**. After each 
 When something goes wrong, please send us:
 
 1. **The test log zip.** After a program stops with an error, Explorer shows a zip in the folder `Debug`: it holds the debug report, the pictures of the error, the end of the log and the last save. Send that zip, and items 2 and 3 are already in it.
-2. **The debug report.** On the page with the programs, under the log: **Copy for Claude** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save AutoStory did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
+2. **The debug report.** On the page with the programs, under the log: **Copy for AI** (a long report is copied as a file, `AIPlaysAll-debug-....md`, in the folder `Debug`). On its right: how many resets back to the save AutoStory did, and the retries set. It holds the build, your system, the program, its options and the log. Names in paths, keys and passwords are taken out.
 3. **The pictures of the error.** In the AIPlaysAll folder: `ErrorDumps` (for example `PlayerDoesNotMove_*.png`) and `ErrorReportsLocal`. Nothing is sent by itself.
 4. **What you saw.** The console, the board, the capture card, the game, and what happened on the screen. A phone video of the TV helps a lot.
 5. **The self-test**, if the problem is with the picture, the board or the sound: **About**, **Run the self-test**, then **Copy the report**.

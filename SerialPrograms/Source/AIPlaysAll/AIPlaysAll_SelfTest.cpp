@@ -1127,28 +1127,28 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             for (const std::string& line : host.lines){
                 if (line.rfind("AI Plays:   ", 0) == 0){
                     timed_actions++;
-                    timed_lines = timed_lines && line.find(" (Claude ") != std::string::npos &&
+                    timed_lines = timed_lines && line.find(" (the AI ") != std::string::npos &&
                         line.find(" s, the console ") != std::string::npos;
                 }
             }
             const bool timed =
                 ending.timing.turns == 5 && ending.timing.actions == 3 && timed_lines && timed_actions == 3 &&
-                ending.summary.find("Reaction time: Claude ") != std::string::npos &&
+                ending.summary.find("Reaction time: the AI ") != std::string::npos &&
                 ClaudePlays::seconds_line(1.96) == "2.0 s";
             ClaudePlays::Timing made_up;
             made_up.thought(1.0);
             made_up.thought(3.0);
             made_up.acted(0.5);
             const bool timing_reads =
-                ClaudePlays::timing_line(made_up, "Claude") ==
-                    "Reaction time: Claude 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
-                ClaudePlays::timing_line(ClaudePlays::Timing(), "Claude").empty();
+                ClaudePlays::timing_line(made_up, "the AI") ==
+                    "Reaction time: the AI 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
+                ClaudePlays::timing_line(ClaudePlays::Timing(), "the AI").empty();
             if (!timed || !timing_reads){
                 failed++;
                 logger.log(
                     "Assistant test: the reaction time of a session is not told as it should be: " +
                     std::to_string(ending.timing.turns) + " turns, " + std::to_string(ending.timing.actions) +
-                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "Claude"),
+                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "the AI"),
                     COLOR_RED
                 );
             }
@@ -1476,12 +1476,12 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
-                    gate_ending.summary.rfind("Claude says the goal is reached. Played through the server.", 0) == 0,
+                    gate_ending.summary.rfind("The AI says the goal is reached. Played through the server.", 0) == 0,
                     "the session ended as Claude Code said: " + gate_ending.summary
                 );
                 gate(
                     gate_ending.timing.actions == 3 && gate_ending.timing.turns == 3 &&
-                    gate_ending.summary.find("Reaction time: Claude Code ") != std::string::npos,
+                    gate_ending.summary.find("Reaction time: the AI program ") != std::string::npos,
                     "Claude Code's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
                     " turns, " + std::to_string(gate_ending.timing.actions) + " actions)"
                 );
@@ -9898,11 +9898,11 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Claude.
     logger.log("App interface test: Claude.");
-    check(!view->claude_shown(), "Claude is not shown at first");
+    check(!view->claude_shown(), "the AI Assistant is not shown at first");
     view->click("app:claude");
     view->wait(0.3);
-    check(view->claude_shown(), "the button shows Claude");
-    check(has_content(save("program-claude", true)), "Claude's panel is drawn");
+    check(view->claude_shown(), "the button shows the AI Assistant");
+    check(has_content(save("program-claude", true)), "the AI Assistant is drawn");
     view->click("app:claude");
     view->wait(0.2);
     check(!view->claude_shown(), "and hides it again");

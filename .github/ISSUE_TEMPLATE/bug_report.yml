@@ -8,7 +8,7 @@ body:
       value: |
         Thank you for testing AIPlaysAll. Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
 
-        **Before you send:** the debug report takes out names in paths, keys and passwords, but please look over what you paste. Never paste your Claude API key, an OBS or Twitch password, or a Wi-Fi password.
+        **Before you send:** the debug report takes out names in paths, keys and passwords, but please look over what you paste. Never paste an API key (of Claude or another AI), an OBS or Twitch password, or a Wi-Fi password.
 
   - type: input
     id: build
@@ -85,7 +85,7 @@ body:
     attributes:
       label: Debug report
       description: |
-        After an error, **Report on GitHub** on the error card fills in this form and copies the test log zip: press Ctrl+V in here. Otherwise, on the page with the programs, under the log: **Copy for Claude**, then paste it in here. A long report is copied as a file (`AIPlaysAll-debug-....md`, the folder `Debug` opens): drag that in. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
+        After an error, **Report on GitHub** on the error card fills in this form and copies the test log zip: press Ctrl+V in here. Otherwise, on the page with the programs, under the log: **Copy for AI**, then paste it in here. A long report is copied as a file (`AIPlaysAll-debug-....md`, the folder `Debug` opens): drag that in. GitHub takes at most 65,536 characters in an issue, so a long log goes in as a file.
       placeholder: "Paste a short report, or drag the .md file in here."
     validations:
       required: true

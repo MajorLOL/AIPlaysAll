@@ -18,7 +18,6 @@
  "The keys are locked with your passphrase.": "Die Schlüssel sind mit deiner Passphrase gesperrt.",
  "That is not the passphrase.": "Das ist nicht die Passphrase.",
  "Choose a passphrase of at least 8 characters.": "Wähle eine Passphrase mit mindestens 8 Zeichen.",
- "The keys are locked with a passphrase: unlock them first (Claude panel, Settings).": "Die Schlüssel sind mit einer Passphrase gesperrt: Entsperre sie zuerst (Claude-Bereich, Einstellungen).",
  "The keys are locked: unlock them with the passphrase first.": "Die Schlüssel sind gesperrt: Entsperre sie zuerst mit der Passphrase.",
  "The keys are not remembered, so there is nothing on the disk to lock.": "Die Schlüssel werden nicht gespeichert, also gibt es auf der Festplatte nichts zu sperren.",
  "Saved on this computer, encrypted with your Windows account and your passphrase. Never written to the settings file or the log. Another program that runs as you also needs the passphrase; one that reads the memory of AIPlaysAll while it runs does not.": "Auf diesem Computer gespeichert, verschlüsselt mit deinem Windows-Konto und deiner Passphrase. Nie in die Einstellungsdatei oder das Protokoll geschrieben. Ein anderes Programm, das als du läuft, braucht auch die Passphrase; eines, das den Speicher von AIPlaysAll liest, während es läuft, nicht."

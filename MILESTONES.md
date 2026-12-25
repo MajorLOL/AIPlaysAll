@@ -34,7 +34,7 @@ sync, not with these milestones.
 | Version | Milestone | Done when |
 |---|---|---|
 | 0.1 | First versioned builds (0.1.0.0 to 0.1.0.10) | Done, November 2026. |
-| 0.2 | Updater, the Claude panel, AI Plays, the phone (0.2.0.0 to 0.2.0.173) | Done, November to 5 December 2026. |
+| 0.2 | Updater, the AI Assistant, AI Plays, the phone (0.2.0.0 to 0.2.0.173) | Done, November to 5 December 2026. |
 | **0.3** | **AIPlaysAll of its own**: its name and logo, dev and beta channels, FRLG AutoStory to Mt. Moon, Pokémon GO Auto play, the experimental consoles | Done, 5 December 2026: the first version set by this file. |
 | 0.4 | **Linux and macOS** | Builds for Linux and macOS come out of CI with every merge, and each one starts, runs its tests and connects to a board on a real computer once. |
 | 0.5 | **FRLG AutoStory through Brock and Lt. Surge** | Chapters 0 to 3 of [docs/FRLG-AUTOSTORY.md](docs/FRLG-AUTOSTORY.md) from a new game on a real Switch, without a hand on the controller. |
