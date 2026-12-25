@@ -1,0 +1,4 @@
+{
+ "The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.": "SwitchのHOMEメニューが見つかりませんでした。映像と「ボード」のランプを確認してください。エミュレーターの場合は、「Game Settings」の「機器」をGBA Emulatorにしてください。",
+ "The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.": "内蔵mGBAには音声がありませんが、このプログラムは色違いの音を聞き取ります。ゲーム機でプレイするか、mGBA本体でプレイしてその音声を音声入力に選んでください。"
+}

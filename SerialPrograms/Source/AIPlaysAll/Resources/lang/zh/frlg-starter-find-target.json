@@ -4,5 +4,5 @@
  "<b>TID:</b><br>Your Trainer ID, from the trainer card (SID Helper shows it too).": "<b>表 ID（TID）：</b><br>你的训练家 ID，可在训练家卡上查看（SID Helper 也会显示）。",
  "<b>Possible SIDs:</b><br>Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. One SID when you know it for sure.": "<b>可能的里 ID（SID）：</b><br>在此处粘贴 SID Helper 的列表（“12345 Advances: 6789”，每行一个），或输入用半角逗号（,）分隔的 SID。如果确定知道，只填一个 SID 即可。",
  "<b>Fewest advances:</b><br>The target found has at least this many advances.": "<b>最少推进数：</b><br>找到的目标至少有这么多推进数。",
- "<b>Most advances:</b><br>The target found has at most this many advances: about 3,600 a minute of waiting.": "<b>最多推进数：</b><br>找到的目标最多有这么多推进数：每等待一分钟约为 3,600。"
+ "<b>Most advances:</b><br>The target found has at most this many advances: about 7,200 a minute of waiting.": "<b>最大推进数：</b><br>找到的目标最多有这么多推进数：每等待一分钟约 7,200。"
 }

@@ -1149,7 +1149,7 @@
  "Automatically calibrate timings to hit a specific RNG target for FRLG gift Pokémon": "自动校准时序，以命中 FRLG 赠送宝可梦的指定乱数目标",
  "<b>Target:</b>": "<b>目标：</b>",
  "<b>Advances:</b><br>The total number of RNG advances for your target.": "<b>推进数：</b><br>目标的乱数推进总数。",
- "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br><i>Warning: can result in larger misses.</i>": "<b>使用教学电视：</b><br>打开教学电视（Teachy TV），以 313 倍速快速推进乱数。<br><i>警告：可能导致更大的偏差。</i>",
+ "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br><i>Warning: can result in larger misses.</i>": "<b>使用教学电视：</b><br>打开教学电视（Teachy TV），以 314 倍速快速推进乱数。<br><i>警告：可能导致更大的偏差。</i>",
  "TID/SID Results": "TID/SID 结果",
  "Observed Stats": "实测能力值",
  "Soft reset with specific timings for hitting a target Seed and Frame for RNG manipulation.": "以特定的时序进行软重置，命中目标种子和目标帧，用于乱数调整。",

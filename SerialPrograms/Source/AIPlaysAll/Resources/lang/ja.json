@@ -1149,7 +1149,7 @@
  "Automatically calibrate timings to hit a specific RNG target for FRLG gift Pokémon": "FRLGでもらえるポケモンで狙った乱数を引き当てるために、タイミングを自動で調整します",
  "<b>Target:</b>": "<b>ターゲット：</b>",
  "<b>Advances:</b><br>The total number of RNG advances for your target.": "<b>消費数：</b><br>目標までの、乱数の消費数の合計です。",
- "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br><i>Warning: can result in larger misses.</i>": "<b>おしえテレビを使う：</b><br>おしえテレビを開いて、乱数を313倍の速さで進めます。<br><i>注意：目標からのずれが大きくなることがあります。</i>",
+ "<b>Use Teachy TV:</b><br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br><i>Warning: can result in larger misses.</i>": "<b>おしえテレビを使う：</b><br>おしえテレビを開き、314倍の速さで乱数を進めます。<br><i>注意：目標からのずれが大きくなることがあります。</i>",
  "TID/SID Results": "表ID（TID）/裏ID（SID）の結果",
  "Observed Stats": "確認した能力値",
  "Soft reset with specific timings for hitting a target Seed and Frame for RNG manipulation.": "乱数調整のために、決まったタイミングでソフトリセットを行い、目標のシードとフレームを狙います。",
