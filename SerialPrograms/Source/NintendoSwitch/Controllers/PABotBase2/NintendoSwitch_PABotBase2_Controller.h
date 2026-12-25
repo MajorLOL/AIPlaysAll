@@ -49,6 +49,12 @@ protected:
 
     mutable SpinLock m_error_lock;
     std::string m_error_string;
+
+    //  AIPlaysAll: goes up with every error. When the board is ready again,
+    //  update_status() clears the error that was there before it asked, and
+    //  not one that arrived since: the answer can be older than that one.
+    //  Both are under "m_error_lock".
+    uint64_t m_error_count = 0;
 };
 
 
