@@ -138,6 +138,7 @@ All options, as the program shows them, with their defaults:
 |---|---|
 | "Cannot reach the phone on this computer's USB" | Is the phone on, unlocked and plugged in with a data cable, and did you allow USB debugging on it? **Test the connection** in the setup. |
 | "the phone on USB has not answered for 10 min" | The cable came out, or the phone is off or restarted. A phone that is back within ten minutes is played on; after that the run ends. Plug it in and press **Start**: the run goes on where it was when *Begin a run right away* is off. |
+| "the phone refuses touches from this computer" | The phone shows its screen, but its Android takes no touches over USB. In its Developer options: turn on *USB debugging (Security settings)* (Xiaomi, Redmi, POCO) or turn off *Permission monitoring* (OPPO, realme, OnePlus), then start the phone again. |
 | "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
 | The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
 | "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |

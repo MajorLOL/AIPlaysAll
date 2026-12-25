@@ -1,0 +1,18 @@
+{
+ "An address on the internet works too, when that service speaks the same API. What you send then goes to that service, and it can cost money: fill in its price below.": "Une adresse sur Internet fonctionne aussi, si ce service parle la même API. Ce que vous envoyez part alors vers ce service, et cela peut coûter de l'argent : indiquez son prix ci-dessous.",
+ "Its price in US dollars for a million tokens. Empty: free on your own network. Filled in: the cost limits below count it.": "Son prix en dollars américains pour un million de tokens. Vide : gratuit sur votre propre réseau. Rempli : les limites de coût ci-dessous en tiennent compte.",
+ "Read, such as 0.10": "Lus, par exemple 0.10",
+ "Written, such as 0.50": "Écrits, par exemple 0.50",
+ "Price of a million tokens read": "Prix d'un million de tokens lus",
+ "Price of a million tokens written": "Prix d'un million de tokens écrits",
+ "The service's own page with prices has them, as input and output. For this address and this model: after a change of those, fill it in again.": "Ils figurent sur la page de prix du service, sous input et output. Pour cette adresse et ce modèle : remplissez-les à nouveau si vous changez l'un des deux.",
+ "Asks the server for its models, then gives the model a tool to call and a picture to look at. A big model may take a minute.": "Demande au serveur ses modèles, puis donne au modèle un outil à appeler et une image à regarder. Un gros modèle peut prendre une minute.",
+ "With a local model the model choices of the chat and of the AI Plays programs and the effort are not used, and the cost limits only for a model with a price. The API key of Claude stays saved: switch back above at any time.": "Avec un modèle local, les choix de modèle du chat et des programmes AI Plays et l'effort ne sont pas utilisés, et les limites de coût seulement pour un modèle qui a un prix. La clé API de Claude reste enregistrée : revenez en arrière ci-dessus à tout moment.",
+ "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your own network.": "Fonctionne avec ton propre modèle, %1. Ce que tu écris, et ce qu'il consulte avec ses outils, est envoyé à %2, sur ton propre réseau.",
+ "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2.": "Fonctionne avec le modèle %1. Ce que tu écris, et ce qu'il consulte avec ses outils, est envoyé à %2.",
+ "What this conversation used so far, and what that costs at the price in the settings (an estimate). Each message sends the conversation along again, now about %1 tokens: a new chat starts small.": "Ce que cette conversation a utilisé jusqu'ici, et ce que cela coûte au prix indiqué dans les réglages (une estimation). Chaque message renvoie toute la conversation, actuellement environ %1 tokens : une nouvelle discussion commence petite.",
+ "Fill in both prices (0: free). Until then the cost limits do not count this model.": "Remplissez les deux prix (0 : gratuit). D'ici là, les limites de coût ne comptent pas ce modèle.",
+ "This address is not on your own network, so it can cost money. Fill in both prices (0: free). Until then the cost limits do not count this model.": "Cette adresse n'est pas sur votre propre réseau, elle peut donc coûter de l'argent. Remplissez les deux prix (0 : gratuit). D'ici là, les limites de coût ne comptent pas ce modèle.",
+ "This address starts with http://, not https://: others can read what you send on its way, the key too.": "Cette adresse commence par http://, et non https:// : d'autres peuvent lire en chemin ce que vous envoyez, la clé aussi.",
+ "That is not a price: enter a number like 0.10.": "Ce n'est pas un prix : saisissez un nombre comme 0.10."
+}

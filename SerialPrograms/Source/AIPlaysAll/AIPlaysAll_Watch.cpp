@@ -33,6 +33,7 @@
 #include "Assistant/Assistant_McpServer.h"
 #include "Assistant/Assistant_Play.h"
 #include "AIPlaysAll_Language.h"
+#include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_Watch.h"
 
 namespace PokemonAutomation{
@@ -924,6 +925,10 @@ private:
         const int port = (int)(uint16_t)settings.WATCH_PORT;
         std::string token = settings.WATCH_TOKEN;
         std::string password = settings.WATCH_PASSWORD;
+        //  (The log has the page's address with the token, for the user. A
+        //  report has not.)
+        scrub_secret(QString::fromStdString(token));
+        scrub_secret(QString::fromStdString(password));
         if (on && token.empty()){
             //  Setting it calls apply() again.
             settings.WATCH_TOKEN.set(new_token());

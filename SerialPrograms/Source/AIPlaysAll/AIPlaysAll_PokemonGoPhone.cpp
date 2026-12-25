@@ -847,7 +847,11 @@ void AgentHost::save_picture(const QString& name, const cv::Mat& img){
 }
 
 bool AgentHost::stop(){
-    return (m_stop && m_stop()) || phone_gone();
+    return (m_stop && m_stop()) || phone_gone() || touches_refused();
+}
+
+bool AgentHost::touches_refused() const{
+    return m_give_up_after >= 0 && m_contact->refusals() >= 3;
 }
 
 void AgentHost::needed(bool on){
@@ -867,7 +871,13 @@ bool AgentHost::phone_gone() const{
 }
 
 std::optional<QString> AgentHost::gone(){
-    if ((m_stop && m_stop()) || !phone_gone()){
+    if (m_stop && m_stop()){
+        return std::nullopt;
+    }
+    if (touches_refused()){
+        return m_contact->refused_why();
+    }
+    if (!phone_gone()){
         return std::nullopt;
     }
     const QString why = m_contact->why();
@@ -1199,6 +1209,11 @@ int run_phone_checks(QStringList& report){
         contact.failed(300, "a");
         contact.failed(300 + 8 * 3600, "b");
         check(contact.gone_for() == 0.0, "a night in which nothing was asked does not count");
+        contact.refused("no");
+        contact.refused("not allowed");
+        check(contact.refusals() == 2 && contact.refused_why() == "not allowed", "touches that are refused in a row are counted");
+        contact.touched();
+        check(contact.refusals() == 0, "one that is taken ends that");
     }
     //  The picture of the agent as a picture of OpenCV: BGR.
     {

@@ -9,7 +9,8 @@
  *  phone on USB, Tesseract and the models of the Pokemon GO bot,
  *  the updates), each with a state (OK, a warning, FAILED or skipped), what it
  *  found and what to do about it. Nothing is pressed on a console or tapped on
- *  a phone, and no setting is changed.
+ *  a phone (it gets one key without a meaning, to see that it takes any), and
+ *  no setting is changed.
  *
  *  It is made so that Claude can run it without the user:
  *
@@ -108,6 +109,10 @@ struct CheckupInputs{
     QString settings_folder;    //  With a slash at the end.
     QString user_folder;
     QString resource_folder;
+    QString program_folder;     //  Where AIPlaysAll.exe is.
+    //  The folders of OneDrive on this computer (Windows says them in the
+    //  environment; empty anywhere else).
+    QStringList onedrive_folders;
     QString claude_key;
     bool claude_key_unreadable = false;
     QString claude_workspace;

@@ -196,10 +196,12 @@ public:
     void beat() override;
     //  A phone that has not answered for so many seconds ends the run: stop() says yes from then on, so that every wait in every part of
     //  the bot ends, and gone() says why. Below 0 (as it begins): never.
+    //  So does a phone that refuses touches (three in a row): touches_refused().
     void give_up_after(double seconds){ m_give_up_after = seconds; }
     //  Is there something to play now?  Between two daily runs there is not: the phone may be away then, and that ends nothing. When it is needed
     //  again it gets the whole time once more.
     void needed(bool on);
+    bool touches_refused() const;
     //  "the phone on USB has not answered for 10 min (...)": the phone is given up; nothing while it is not, or when the person stopped the run.
     std::optional<QString> gone();
 

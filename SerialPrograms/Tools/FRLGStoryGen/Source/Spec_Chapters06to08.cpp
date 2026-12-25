@@ -32,6 +32,9 @@ Json CHAPTER6(){
                 cutscene(3000, 30000, "Poke Flute"),
                 battle("Snorlax", 40000, true),
                 cutscene(1000, 15000, "Snorlax gone"),
+                //  Save at once: a failure on the long way to Fuchsia must not wake
+                //  Snorlax again (this save was the only one of the segment).
+                save(),
                 setst({{"flags", {"FLAG_HIDE_ROUTE_12_SNORLAX", "FLAG_WOKE_UP_ROUTE_12_SNORLAX"}}}),
             } + candy("MAP_ROUTE12", {9, 116}, "FLAG_HIDDEN_ITEM_ROUTE12_RARE_CANDY", "RareCandyRoute12")
               + buy("MAP_FUCHSIA_CITY_MART", {2, 3}, 0, 5, "BuyUltraBalls") + Json{

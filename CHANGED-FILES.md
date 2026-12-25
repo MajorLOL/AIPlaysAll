@@ -927,6 +927,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (the server is started by `AIPlaysAll_PaMcpServer` instead of from `--mcp` only)
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (options `MCP_SERVER`, `MCP_PORT`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (the panel is added to and removed from the tracker as in #2141, where this window builds it; no MCP checkbox)
+- M `SerialPrograms/Source/Integrations/McpServer/McpServerTools.cpp` (`get_logs` without keys and the name of the account, 24 December 2026)
 
 ## An own JPEG encoder (23 December 2026)
 
@@ -1015,6 +1016,32 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
 
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
+
+## The user to start a game with (24 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Settings.cpp`, `NintendoSwitch_Settings.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp`, `NintendoSwitch_GameEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_HardReset.cpp`; the text of the option in `PokemonFRLG_EggRng.cpp`, `PokemonFRLG_GiftRng.cpp`, `PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_StarterRng.cpp`, `PokemonFRLG_StaticRng.cpp`, `PokemonFRLG_WildRng.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp`, `PokemonSwSh_GameEntry.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/user-profile-position.json`
+
+## A picture that is black all over, and a folder in OneDrive (24 December 2026)
+
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`, `StartProgramChecks.h`
+- M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## A serial port that does not open says why (24 December 2026)
+
+- M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`port_refused()`), `ControllerSession.cpp`, `ControllerSession_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`
+
+## The advice of the error card for no sound, a black picture and a port in use (25 December 2026)
+
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`
 
 ## Without sound, the audio is not reset every 5 seconds (24 December 2026)
 

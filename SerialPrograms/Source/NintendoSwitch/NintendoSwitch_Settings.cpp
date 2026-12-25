@@ -76,6 +76,15 @@ ConsoleSettings::ConsoleSettings()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , USER_PROFILE_POSITION(
+        "<b>User Profile Position:</b><br>"
+        "The position, from left to right, of the user to start a game with when a program closes and reopens it: 1 = the first user, 2 = the second, and so on.<br>"
+        "0 = whatever the cursor is on: a Switch 1 keeps the user that played last, but a Switch 2 is always on the first user. "
+        "With several users on a Switch 2, set this to the user whose game the program plays.<br>"
+        "This counts for every Switch of this installation. A program with a user option of its own uses that one, unless it is 0.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0, 0, 8 // default, min, max
+    )
     , BLIND_START_GAME_MASH(
         "<b>Blind Start Game Mash:</b><br>Mash A for this long to start the game when video inference is unavailable.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -164,6 +173,7 @@ ConsoleSettings::ConsoleSettings()
 {
     PA_ADD_OPTION(CONTROLLER_SETTINGS);
     PA_ADD_OPTION(TRUST_USER_CONSOLE_SELECTION);
+    PA_ADD_OPTION(USER_PROFILE_POSITION);
     PA_ADD_OPTION(BLIND_START_GAME_MASH);
     PA_ADD_OPTION(CLOSE_GAME_DELAY);
     PA_ADD_OPTION(SETTINGS_TO_HOME_DELAY0);

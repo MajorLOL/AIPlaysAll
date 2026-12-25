@@ -5,8 +5,12 @@
  *
  */
 
+#include <algorithm>
+#include <mutex>
 #include <vector>
 #include <QRegularExpression>
+#include <QStringList>
+#include <QUrl>
 #include "AIPlaysAll_Scrub.h"
 
 namespace PokemonAutomation{
@@ -29,8 +33,13 @@ const std::vector<Rule>& rules(){
         //  A topic of ntfy, and a webhook of Home Assistant or n8n: too.
         list.push_back({QRegularExpression("(https?://ntfy\\.[^\\s/\"']+/|ntfy://[^\\s/\"']+/)[^\\s\"']+", I), "\\1<topic>"});
         list.push_back({QRegularExpression("(https?://[^\\s\"']+/webhook/)[^\\s\"']+", I), "\\1<hidden>"});
-        //  The key of the Claude API.
-        list.push_back({QRegularExpression("sk-ant-[A-Za-z0-9_-]{8,}"), "<api key>"});
+        //  The key of an AI service: Claude ("sk-ant-"), OpenAI ("sk-",
+        //  "sk-proj-"), OpenRouter ("sk-or-") and those that took over that form;
+        //  Google, xAI, Groq and Hugging Face.
+        list.push_back({QRegularExpression("(?<![A-Za-z0-9])sk-(?:ant|or|proj|svcacct)-[A-Za-z0-9_-]{8,}"), "<api key>"});
+        list.push_back({QRegularExpression("(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"), "<api key>"});
+        list.push_back({QRegularExpression("\\bAIza[A-Za-z0-9_-]{30,}"), "<api key>"});
+        list.push_back({QRegularExpression("\\b(?:xai-|gsk_|hf_)[A-Za-z0-9]{20,}"), "<api key>"});
         //  GitHub tokens, the new and the old forms.
         list.push_back({QRegularExpression("github_pat_[A-Za-z0-9_]{20,}"), "<token>"});
         list.push_back({QRegularExpression("\\bgh[pousr]_[A-Za-z0-9]{20,}"), "<token>"});
@@ -68,11 +77,54 @@ const std::vector<Rule>& rules(){
     return RULES;
 }
 
+//  The longest first: one can be a part of another.
+struct Secrets{
+    std::mutex lock;
+    QStringList list;
+};
+Secrets& secrets(){
+    static Secrets value;
+    return value;
+}
+
 }
 
 
+void scrub_secret(const QString& secret){
+    const QString value = secret.trimmed();
+    if (value.size() < 8){
+        return;
+    }
+    Secrets& known = secrets();
+    std::lock_guard<std::mutex> lg(known.lock);
+    //  Also as it is written in an address.
+    for (const QString& form : {value, QString::fromLatin1(QUrl::toPercentEncoding(value))}){
+        if (!known.list.contains(form)){
+            known.list.append(form);
+        }
+    }
+    std::stable_sort(known.list.begin(), known.list.end(), [](const QString& a, const QString& b){
+        return a.size() > b.size();
+    });
+}
+
+void forget_scrubbed_secrets(){
+    Secrets& known = secrets();
+    std::lock_guard<std::mutex> lg(known.lock);
+    known.list.clear();
+}
+
 QString scrub_private_text(const QString& text){
     QString out = text;
+    QStringList known;
+    {
+        Secrets& all = secrets();
+        std::lock_guard<std::mutex> lg(all.lock);
+        known = all.list;
+    }
+    for (const QString& secret : known){
+        out.replace(secret, "<hidden>");
+    }
     for (const Rule& rule : rules()){
         out.replace(rule.pattern, rule.replacement);
     }

@@ -133,6 +133,7 @@ void Agent::clear(){
     m_busy = false;
     m_messages = QJsonArray();
     m_thread = std::make_shared<MessageThread>();
+    m_answers.clear();
     m_calls.clear();
     m_next_call = 0;
     m_results = QJsonArray();
@@ -143,16 +144,9 @@ void Agent::clear(){
     m_cut_off = false;
 }
 
-void Agent::set_model(const QString& model){
-    if (model == m_settings.model){
-        return;
-    }
-    m_settings.model = model;
-    if (m_busy || m_messages.isEmpty()){
-        return;
-    }
-    //  Without the thinking of the answers so far. (All of it: the API
-    //  takes a conversation without any, not one with some left out.)
+void Agent::leave_out_thinking(){
+    //  (All of it: the API takes a conversation without any, not one with some
+    //  left out.)
     QJsonArray messages;
     for (const QJsonValue& value : m_messages){
         QJsonObject entry = value.toObject();
@@ -176,9 +170,10 @@ void Agent::set_model(const QString& model){
 }
 
 void Agent::request(){
-    //  The point at which the user wants to be asked.
+    //  The point at which the user wants to be asked. (Requests at an unknown
+    //  price are not in the cost. The others still count.)
     const double limit = m_settings.spend_limit_usd;
-    if (limit > 0 && m_usage.cost_known && m_usage.cost_usd >= std::max(m_spend_allowed, limit)){
+    if (limit > 0 && m_usage.cost_usd >= std::max(m_spend_allowed, limit)){
         end_turn(
             TurnEnd::Kind::SPEND_LIMIT,
             tr_ui("This conversation has cost about $%1 so far. You asked to be asked at every $%2. Go on?").arg(
@@ -187,6 +182,13 @@ void Agent::request(){
         );
         return;
     }
+
+    //  (Also halfway a turn: the user can choose another AI while tools run.)
+    const QString answers = m_client.answers(m_settings.model);
+    if (!m_answers.isEmpty() && answers != m_answers){
+        leave_out_thinking();
+    }
+    m_answers = answers;
 
     m_rounds++;
     ClaudeRequest request;

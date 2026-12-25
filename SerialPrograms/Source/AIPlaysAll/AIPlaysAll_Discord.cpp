@@ -2616,7 +2616,7 @@ QWidget* debug_page(QWidget* parent){
     layout->addWidget(view, 1);
 
     QObject::connect(copy, &QPushButton::clicked, page, [](bool){
-        QApplication::clipboard()->setText(QString::fromStdString(debug_log().text()));
+        QApplication::clipboard()->setText(scrub_private_text(QString::fromStdString(debug_log().text())));
     });
     QObject::connect(clear, &QPushButton::clicked, page, [](bool){
         debug_log().clear();

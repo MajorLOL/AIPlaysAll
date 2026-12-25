@@ -711,6 +711,18 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         );
         check(estimate_cost("claude-opus-5-5", 0, 0, 1000000, 0, usd) && about_equal(usd, 0.20), "the price of Opus's cache");
         check(!estimate_cost("some-other-model", 1, 1, 1, 1, usd), "a model without a known price");
+        check(
+            estimate_cost("claude-opus-5-9", 1000000, 0, 0, 0, usd) && about_equal(usd, 4.0) &&
+            estimate_cost("claude-newline-7", 1000000, 0, 0, 0, usd) && about_equal(usd, 8.0),
+            "a version of Claude that is not known here counts at the price of its line, or at the highest"
+        );
+        check(
+            estimate_cost("claude-haiku-4-5-20251001", 1000000, 0, 0, 1000000, usd) && about_equal(usd, 6.0) &&
+            estimate_cost("claude-opus-5", 0, 0, 1000000, 0, usd) && about_equal(usd, 0.5) &&
+            estimate_cost("claude-fable-5-1", 0, 1000000, 1000000, 0, usd) && about_equal(usd, 12.75) &&
+            estimate_cost("claude-fable-5-2", 1000000, 0, 0, 0, usd) && about_equal(usd, 8.0),
+            "an older version of Claude counts at its own price"
+        );
         //  The models of Assistant_Models.h: each has a price (for a short
         //  request: Haiku costs more above 100,000 tokens), a hint and a
         //  place in the list, and the defaults are among them.
@@ -1064,6 +1076,102 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         });
     }
 
+    //  Another AI chosen in the middle of a turn, and back: what one of them
+    //  thought does not go to the other, and the conversation goes on.
+    {
+        class BothTransport : public HttpTransport{
+        public:
+            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+                requests.push_back(request);
+                QByteArray stream(requests.size() == 1 ? NOTE_STREAM : THINKING_STREAM);
+                stream.replace("\r\n", "\n");
+                QTimer::singleShot(0, &m_context, [stream, on_data, on_done]{
+                    on_data(stream);
+                    HttpResponse response;
+                    response.status = 200;
+                    on_done(response);
+                });
+                return std::make_shared<TestCall>();
+            }
+            std::vector<HttpRequest> requests;
+        private:
+            QObject m_context;
+        };
+        BothTransport transport;
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-test-0123456789");
+        });
+        LocalModel local;
+        client.set_local_model([&local]{
+            return local;
+        });
+        ToolSet tools;
+        tools.add(Tool{
+            "press", "Presses a button.", tool_schema({}),
+            [](const QJsonObject&){
+                return QString("Press");
+            },
+            [&local](const QJsonObject&, const ToolCallContext&, std::function<void(ToolResult result)> done){
+                //  The user switches while the tool runs.
+                local.base_url = "http://localhost:11434";
+                local.model = "qwen3-vl:8b";
+                done(ToolResult::ok("Pressed."));
+            },
+        });
+        Agent agent(client, tools);
+        agent.settings().model = Models::SONNET;
+        const auto ask = [&](const char* text){
+            QEventLoop loop;
+            QString problem = "no end";
+            Agent::Events events;
+            events.finished = [&](const TurnEnd& end){
+                problem = end.message;
+                loop.quit();
+            };
+            agent.set_events(std::move(events));
+            QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+            agent.ask(text);
+            loop.exec();
+            agent.set_events(Agent::Events());
+            return problem.isEmpty();
+        };
+        //  Where a request went, how many messages it had, and "+thinking" with
+        //  a thinking block in one of them.
+        const auto sent = [&](size_t index){
+            if (index >= transport.requests.size()){
+                return QString("nothing");
+            }
+            const HttpRequest& request = transport.requests[index];
+            const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+            const QJsonArray messages = body.value("messages").toArray();
+            bool thinking = false;
+            for (const QJsonValue& message : messages){
+                for (const QJsonValue& block : message.toObject().value("content").toArray()){
+                    thinking = thinking || block.toObject().value("type").toString() == "thinking";
+                }
+            }
+            return request.url.host() + " " + body.value("thread").toObject().value("type").toString() + " " +
+                QString::number(messages.size()) + (thinking ? " +thinking" : "");
+        };
+        check(ask("Open the door."), "a turn in which another AI is chosen comes to its end");
+        check(
+            transport.requests.size() == 2 && sent(0) == "api.anthropic.com create 1" && sent(1) == "localhost  3",
+            ("the local model goes on without what Claude thought (" + sent(1) + ")").toLatin1().constData()
+        );
+        check(ask("And now?") && sent(2) == "localhost  5 +thinking", "its own thinking goes back to it");
+        local = LocalModel();
+        check(
+            ask("Go on.") && sent(3) == "api.anthropic.com create 7",
+            ("Claude goes on without what the local model thought (" + sent(3) + ")").toLatin1().constData()
+        );
+        agent.set_model(Models::OPUS);
+        agent.set_model(Models::SONNET);
+        check(
+            ask("Go on.") && sent(4) == "api.anthropic.com continue 1",
+            "a model that was only looked at changes nothing"
+        );
+    }
+
     //  The workspace of the API: named for a key that was not made for one,
     //  and words for the user when the API misses it.
     {
@@ -1152,6 +1260,47 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             normalize_local_url(QString()).isEmpty() && normalize_local_url("ftp://localhost").isEmpty(),
             "a local model's address as it is used"
         );
+        check(
+            normalize_local_url("models.example/api/v1") == "https://models.example/api" &&
+            normalize_local_url("192.168.1.20:11434") == "http://192.168.1.20:11434" &&
+            normalize_local_url("gaming-pc:1234") == "http://gaming-pc:1234" &&
+            normalize_local_url("8.8.8.8:80") == "https://8.8.8.8:80" &&
+            normalize_local_url("http://models.example") == "http://models.example",
+            "without http:// or https:// in front: https for an address on the internet"
+        );
+        bool own = true;
+        for (const char* address : {
+            "http://localhost:11434", "http://127.0.0.1:1234", "http://[::1]:8080", "http://10.0.0.5", "http://172.20.1.1:80",
+            "http://192.168.178.30:11434", "http://169.254.3.4", "http://100.101.102.103:11434", "http://[fd00::12]:11434",
+            "http://gaming-pc:11434", "http://PC.local:8080", "http://pc.fritz.box", "http://0.0.0.0:11434", "http://[::]:8080",
+        }){
+            own = own && on_own_network(address);
+        }
+        check(own, "an address of the user's own network");
+        bool elsewhere = true;
+        for (const char* address : {
+            "https://openrouter.ai/api", "http://172.32.0.1", "http://100.128.0.1", "http://192.169.0.1", "https://8.8.8.8",
+            "https://localhost.example.com", "https://192.168.1.1.example.com", "https://local", "",
+        }){
+            elsewhere = elsewhere && (QByteArray(address) == "https://local") == on_own_network(address);
+        }
+        check(elsewhere, "an address on the internet, also one that looks like the user's own");
+        const auto price = [](const char* address, double input_usd, double output_usd){
+            LocalModel model;
+            model.base_url = address;
+            model.model = "m";
+            model.input_usd = input_usd;
+            model.output_usd = output_usd;
+            return model.price();
+        };
+        using Price = LocalModel::Price;
+        check(
+            price("http://localhost:11434", -1, -1) == Price::FREE && price("https://models.example", -1, -1) == Price::UNKNOWN &&
+            price("https://models.example", 0, 0) == Price::FREE && price("https://models.example", 0.1, 0.5) == Price::KNOWN &&
+            price("https://models.example", 0.1, -1) == Price::UNKNOWN && price("https://models.example", 0, -1) == Price::UNKNOWN &&
+            price("http://localhost:4000", 0.1, 0.5) == Price::KNOWN && price("http://localhost:4000", -1, 0.5) == Price::UNKNOWN,
+            "a model on the internet is only free when the user says so"
+        );
         class LocalTransport : public HttpTransport{
         public:
             virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
@@ -1159,22 +1308,30 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 std::shared_ptr<TestCall> call = std::make_shared<TestCall>();
                 QByteArray stream(DOCUMENTED_STREAM);
                 stream.replace("\r\n", "\n");
-                QTimer::singleShot(0, &m_context, [call, stream, on_data, on_done]{
+                HttpResponse response;
+                response.status = 200;
+                if (!errors.empty()){
+                    response.status = errors.front().first;
+                    response.body = errors.front().second;
+                    errors.erase(errors.begin());
+                    stream.clear();
+                }
+                QTimer::singleShot(0, &m_context, [call, stream, response, on_data, on_done]{
                     if (call->aborted){
                         return;
                     }
-                    if (on_data){
+                    if (on_data && !stream.isEmpty()){
                         on_data(stream);
                     }
                     if (on_done){
-                        HttpResponse response;
-                        response.status = 200;
                         on_done(response);
                     }
                 });
                 return call;
             }
             std::vector<HttpRequest> requests;
+            //  What the next requests get instead of an answer.
+            std::vector<std::pair<int, QByteArray>> errors;
         private:
             QObject m_context;
         };
@@ -1241,6 +1398,104 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             !budget_asked && spent == 0 && reply.usage.cost_known && reply.usage.cost_usd == 0 && reply.usage.requests == 1,
             "a local model costs nothing and is not held to the cost limits"
         );
+        {
+            //  At an address on the internet: with its price it counts, and is
+            //  held to the limits.
+            LocalModel paid = local;
+            paid.base_url = "models.example/api";
+            paid.input_usd = 0.5;
+            paid.output_usd = 2;
+            client.set_local_model([&paid]{
+                return paid;
+            });
+            QString refusal;
+            int counted = 0;
+            client.set_spending(
+                [&]{
+                    return refusal;
+                },
+                [&](const Usage& used){
+                    counted++;
+                    spent += used.cost_usd;
+                }
+            );
+            const auto ask = [&]{
+                QEventLoop wait;
+                ClaudeReply answered;
+                const std::shared_ptr<HttpCall> asked = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                    answered = answer;
+                    wait.quit();
+                });
+                QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+                wait.exec();
+                return answered;
+            };
+            const ClaudeReply priced = ask();
+            const double expected = ((double)priced.usage.prompt() * 0.5 + (double)priced.usage.output * 2) / 1000000;
+            check(
+                priced.ok && transport.requests.back().url.toString() == "https://models.example/api/v1/messages" &&
+                expected > 0 && priced.usage.cost_known && about_equal(priced.usage.cost_usd, expected) &&
+                counted == 1 && about_equal(spent, expected),
+                "a model on the internet counts at the price that is filled in"
+            );
+            paid.output_usd = -1;
+            const ClaudeReply unpriced = ask();
+            check(
+                unpriced.ok && !unpriced.usage.cost_known && unpriced.usage.cost_usd == 0 && counted == 2,
+                "without its price its cost is not known: it does not pass for free"
+            );
+            refusal = "Over the limit.";
+            const size_t before = transport.requests.size();
+            check(
+                ask().error_type == "budget" && transport.requests.size() == before,
+                "over the limit nothing goes to it"
+            );
+            client.set_local_model([&local]{
+                return local;
+            });
+        }
+        {
+            //  What a local server refuses says nothing about Claude's API, and
+            //  a request that is tried again goes to where it went before.
+            client.set_spending(nullptr, nullptr);
+            client.set_retry_scale(0);
+            const auto ask = [&](const std::function<void()>& meanwhile){
+                QEventLoop wait;
+                ClaudeReply answered;
+                const std::shared_ptr<HttpCall> asked = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                    answered = answer;
+                    wait.quit();
+                });
+                if (meanwhile){
+                    meanwhile();
+                }
+                QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+                wait.exec();
+                return answered;
+            };
+            const char* const REFUSED =
+                R"({"type":"error","error":{"type":"invalid_request_error","message":"output_config.effort, cache_control: unknown"}})";
+            transport.errors = {{400, REFUSED}};
+            const bool refused = !ask(nullptr).ok;
+            const LocalModel kept = local;
+            transport.errors = {{529, R"({"type":"error","error":{"type":"overloaded_error","message":"Busy"}})"}};
+            transport.requests.clear();
+            const bool tried_again = ask([&local]{ local.model.clear(); }).ok;
+            check(
+                tried_again && transport.requests.size() == 2 &&
+                transport.requests[0].url == transport.requests[1].url && transport.requests[1].url.host() == "localhost" &&
+                transport.requests[0].body == transport.requests[1].body,
+                "a request stays with the AI that it was for when it is tried again"
+            );
+            ask(nullptr);
+            const QJsonObject to_claude = QJsonDocument::fromJson(transport.requests.back().body).object();
+            check(
+                refused && transport.requests.back().url.host() == "api.anthropic.com" &&
+                to_claude.contains("output_config") && to_claude.contains("cache_control"),
+                "what a local server does not take is still sent to Claude"
+            );
+            local = kept;
+        }
         local.model.clear();
         check(!client.local_model().active(), "without a model's name: Claude");
         check(
@@ -1486,6 +1741,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         settings.ask_at_usd = 2.5;
         settings.panel_width = 512;
         settings.api_workspace_id = "wrkspc_01SelfTest";
+        settings.local_input_usd = 0.25;
         check(settings.save(settings_path), "the settings are saved");
         Settings again;
         again.load(settings_path);
@@ -1498,6 +1754,10 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             again.api_workspace_id == "wrkspc_01SelfTest" && Settings().api_workspace_id.isEmpty(),
             "the workspace ID is back after a new start, and empty unless set"
         );
+        check(
+            about_equal(again.local_input_usd, 0.25) && again.local_output_usd < 0 && Settings().local_input_usd < 0,
+            "the price of a local model is back after a new start, and not filled in unless it was"
+        );
         {
             //  As an earlier build saved it.
             QFile file(settings_path);
@@ -1508,7 +1768,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             Settings older;
             older.load(settings_path);
             check(
-                older.chat_model == Models::OPUS && about_equal(older.ask_at_usd, 3),
+                older.chat_model == Models::OPUS && about_equal(older.ask_at_usd, 3) && older.local_input_usd < 0,
                 "a model chosen in an earlier build goes on as its version of now"
             );
         }
