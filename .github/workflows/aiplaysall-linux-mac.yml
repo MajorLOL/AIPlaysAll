@@ -165,7 +165,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: 'b0610efa9310d64a5b3aa8dd73b0907292d9543a'  # the same as the Windows build; move them together
+          ref: '7dd48b6700f14372c14cfc6b47b306b15b56c833'  # the same as the Windows build; move them together
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt

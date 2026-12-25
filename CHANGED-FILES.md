@@ -854,6 +854,18 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.cpp` (#1990)
 - M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `PABotBase2/PABotBase2_Connection.cpp` (#2111)
 
+## Text reader: only characters of the game's language (25 December 2026)
+
+- Pokémon Automation's #2199, fitted into this fork's version:
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence)
+- M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
+- As it is there: `ML_PaddleOCRRecognizer.cpp`, `.h`, `OCR_PaddleOCR.h`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the commit of Packages)
+
+## Seventeen fixes of Pokémon Automation (25 December 2026)
+
+- As they are there: #2177, #2179, #2181, #2182, #2188, #2190, #2194 to #2198, #2200, #2201, #2202 (with this fork's `has_solid_square()` kept), #2205, #2214 and #2221; so these files differ no more than before
+
 ## Nine pull requests of Pokémon Automation (24 December 2026)
 
 - As they are there: #2145, #2146, #2147 (without `DeviceDropdownAliases.cpp`), #2148, #2133, #2159, #2162, #2178 and, still open there, #2154; so these files differ no more than before
@@ -1106,3 +1118,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`
+
+## Without sound, the audio is not reset every 5 seconds (24 December 2026)
+
+- M `Common/Cpp/Concurrency/Watchdog.h`, `PeriodicRunner_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioSession.h`, `UI/AudioSelectorWidget.cpp`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`
+- M `SerialPrograms/Source/GameConsole/UI/ConsoleSystemWidget.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h`
+
+## Scarlet/Violet Egg Autonomous saves before it stops (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
