@@ -104,6 +104,8 @@ std::string hex(uint64_t value, int digits){
 
 struct Connection::Data{
     QTcpSocket socket;
+    //  Something came back: it is ours, so it is not busy with another program.
+    bool answered = false;
 };
 
 Connection::Connection(Logger& logger, CancellableScope& scope)
@@ -147,12 +149,17 @@ std::string Connection::ask(const std::string& command, int timeout_ms){
             );
         }
         if (timer.elapsed() > timeout_ms){
-            throw OperationFailedException(
-                ErrorReportMode::NO_ERROR_REPORT, "sys-botbase gave no answer to \"" + command + "\"."
-            );
+            std::string message = "sys-botbase gave no answer to \"" + command + "\".";
+            if (!m_data->answered){
+                message += " sys-botbase 3 talks to one program at a time: close the program that uses TCP: "
+                    "sys-botbase, and tools such as owoow or SysBot, and start again. Nothing else open? "
+                    "Restart the Switch.";
+            }
+            throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, std::move(message));
         }
         (void)socket.waitForReadyRead(100);
     }
+    m_data->answered = true;
     return socket.readLine().trimmed().toStdString();
 }
 
