@@ -692,7 +692,8 @@ void Fight::set_active(std::optional<int> cp_in){
         }
     }
     if (ask_balls && dead.count(m_before) != 0 && std::abs(team[(size_t)m_before].cp - cp) <= 1 && balls_rows >= 2
-        && 3 - balls_red < (int)dead.size() && seen - balls_seen <= foe_every){
+        && 3 - balls_red < (int)dead.size() && seen - balls_seen <= foe_every
+        && !(switch_seen.has_value() && seen - *switch_seen <= SWITCH_MISSED)){        //  (the game only asks who comes in when one of ours did faint)
         //  The name box shows the one that was taken for fainted last, and fewer balls are grey than we count: it did not faint, and the
         //  one that we took to have come in for it never did (see came_in()).
         Mon& m = team[(size_t)m_before];
@@ -2035,6 +2036,7 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
         }
         QStringList logs;
         Fight fight(team, [&logs](const QString& line){ logs << line; }, known_of(start.value("known").toArray()));
+        fight.ask_balls = false;
         fight.foe_every = start.value("foe_every").toInt();
         fight.shields_back = start.value("shields_back").toInt();
         const QJsonArray steps = fight_json.value("steps").toArray();
@@ -2160,7 +2162,6 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
             }
         };
         const auto second = [&](Fight& f){
-            f.ask_balls = true;
             f.foe_every = 50;
             f.dead = {0};
             f.team[0].hp = 0;

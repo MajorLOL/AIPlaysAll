@@ -58,8 +58,9 @@ static const double SWITCH_TAP_Y[4] = {0.74, 0.78, 0.71, 0.81};
 //  A touch that the loop asks for (the button of a charged attack, a shield, a tile) has this pause before it and after it.  The fast
 //  attacks are ten taps of 70 ms a second: the finger came down on the button at the very moment that it had gone up in the middle, and down
 //  in the middle again right after it.  Presses without a pause between them are one long press for this game (its bag, see PRESS_GAP_MS of
-//  the phone's agent: 40 presses counted for 3).  Four in ten first taps on a charged attack button did not count (6 to 24 December 2026,
-//  246 throws): this is a likely reason, not a proven one - count "the tap did not count" per "throwing" in the log of the next run.
+//  the phone's agent: 40 presses counted for 3).  82 of 246 throws (33%) needed a second tap, 114 taps again in all (6 to 24 December 2026).
+//  This is a likely reason, not a proven one: on 6 December, when the phone's own `input` left about 0.1 s between two touches, it was 8 of 24.
+//  Compare the next run with 33% of the throws ("the tap did not count" after "throwing" in the log).
 static const int OWN_TOUCH_PAUSE_MS = 100;
 //  A charged attack that is ready this long and is not thrown: the log says why.
 static const double HELD_BACK_SAY = 3.0;
@@ -1223,7 +1224,6 @@ Result Battle_Loop::run(){
     t0 = m_host.monotonic();
     arm.on = m_host.aim_enabled();
     lead.on = m_host.lead_switch_enabled();
-    m_fight.ask_balls = true;
     {                                           //  the charged attacks of ours that earlier fights read: known from the start
         const std::map<QString, QStringList> kept = m_host.load_mine();
         std::map<int, QStringList> moves;
