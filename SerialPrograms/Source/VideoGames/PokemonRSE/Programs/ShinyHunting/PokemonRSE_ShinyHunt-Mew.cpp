@@ -235,6 +235,7 @@ void ShinyHuntMew::exit_mew(SingleSwitchProgramEnvironment& env, ProControllerCo
 void ShinyHuntMew::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     ShinyHuntMew_Descriptor::Stats& stats = env.current_stats<ShinyHuntMew_Descriptor::Stats>();
 
+    shiny_sound_check(env.console);
     home_black_border_check(env.console, context);
 
     /*

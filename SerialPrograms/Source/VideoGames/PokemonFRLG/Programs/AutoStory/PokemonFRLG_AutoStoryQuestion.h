@@ -116,6 +116,24 @@ public:
 };
 
 
+//  For a program that throws balls and reads no text: is the question that
+//  StoryQuestionDetector saw "Use next POKeMON?", and not "Give a nickname to
+//  the captured X?"? The first is one line of text, the other two (the game
+//  prints the lines at y 122 to 136 and 138 to 152). An empty box is neither.
+//  Only the English texts were checked. A question on two lines counts as the
+//  nickname, so that no other language ever gets a YES there.
+inline bool asks_for_next_pokemon(const ImageViewRGB32& screen){
+    const ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
+    auto empty = [&](double y){
+        return is_solid(
+            extract_box_reference(game, ImageFloatBox(0.045, y, 0.720, 0.040)),
+            { 0.176, 0.357, 0.467 }, 0.25, 20
+        );
+    };
+    return !empty(0.781) && empty(0.881);
+}
+
+
 class NurseQuestionDetector : public StaticScreenDetector{
 public:
     NurseQuestionDetector(Color color)

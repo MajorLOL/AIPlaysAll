@@ -16,52 +16,19 @@ namespace OCR{
 
 
 
-enum class LanguageGroup {
-    None,
-    English,
-    ChineseJapanese,
-    Latin,
-    Korean,
-};
-
-LanguageGroup language_to_languagegroup(Language language){
-    switch(language){
-    case Language::None:
-        throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Attempted to call OCR without a language.");
-    case Language::English:
-        return LanguageGroup::English;
-    case Language::Japanese:
-        return LanguageGroup::ChineseJapanese;
-    case Language::Spanish:
-        return LanguageGroup::Latin;
-    case Language::French:
-        return LanguageGroup::Latin;
-    case Language::German:
-        return LanguageGroup::Latin;
-    case Language::Italian:
-        return LanguageGroup::Latin;
-    case Language::Korean:
-        return LanguageGroup::Korean;
-    case Language::ChineseSimplified:
-        return LanguageGroup::ChineseJapanese;
-    case Language::ChineseTraditional:
-        return LanguageGroup::ChineseJapanese;
-    default:
-        throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Attempted to call OCR on an unknown language.");
-    }
-}
-
 bool paddle_ocr_language_available(Language language){
-    //  The model for Japanese and Chinese may be downloaded at its first use.
-    return ML::PaddleOCRPipeline::language_available(language);
+    //  AIPlaysAll: the model for Japanese and Chinese may be downloaded at its first use.
+    return ML::PaddleOCRPipeline::is_model_available(
+        ML::language_to_languagegroup(language)
+    );
 }
 
 
-// Global singleton managing the single PaddleOCR instance for each language.
+// Global singleton managing the single PaddleOCR instance for each language group.
 //   ocr_pool_lock protects the map 
 struct PaddleOcrGlobals{
     SpinLock ocr_pool_lock;                       // Protects ocr_pool map.
-    std::map<LanguageGroup, ML::PaddleOCRPipeline> ocr_pool;   // One instance per language.
+    std::map<ML::LanguageGroup, ML::PaddleOCRPipeline> ocr_pool;   // One instance per language group.
 
     static PaddleOcrGlobals& instance(){
         static PaddleOcrGlobals globals;
@@ -74,17 +41,17 @@ ML::PaddleOCRPipeline& ensure_paddle_ocr_instance(Language language){
         throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Attempted to call OCR without a language.");
     }
 
-    LanguageGroup language_group = language_to_languagegroup(language);
+    ML::LanguageGroup language_group = ML::language_to_languagegroup(language);
 
     //  A model that is downloaded at its first use: before the lock, which
     //  other threads would spin on while it downloads.
-    ML::PaddleOCRPipeline::ensure_downloaded(language);
+    ML::PaddleOCRPipeline::ensure_downloaded(language_group);
 
     PaddleOcrGlobals& globals = PaddleOcrGlobals::instance();
-    std::map<LanguageGroup, ML::PaddleOCRPipeline>& ocr_pool = globals.ocr_pool;
+    std::map<ML::LanguageGroup, ML::PaddleOCRPipeline>& ocr_pool = globals.ocr_pool;
 
-    // Get or create the Paddle instance for this language.
-    std::map<LanguageGroup, ML::PaddleOCRPipeline>::iterator iter;
+    // Get or create the Paddle instance for this language group.
+    std::map<ML::LanguageGroup, ML::PaddleOCRPipeline>::iterator iter;
     {
         WriteSpinLock lg(globals.ocr_pool_lock, "ensure_paddle_ocr_instances()");
         // std::lock_guard<Mutex> lg(globals.ocr_pool_lock);
@@ -92,7 +59,7 @@ ML::PaddleOCRPipeline& ensure_paddle_ocr_instance(Language language){
         if (iter == ocr_pool.end()){
             // This is creating a Paddle instance while under a lock; it isn't ideal if we need to run OCR on different languages at the same time. 
             // In practice, however, this doesn't really happen in our code base.
-            iter = ocr_pool.try_emplace(language_group, language).first;
+            iter = ocr_pool.try_emplace(language_group, language_group).first;
         }
     }
 
@@ -116,11 +83,11 @@ std::string paddle_ocr_read(Language language, const ImageViewRGB32& image, Page
     case PageSegMode::SINGLE_BLOCK:
     case PageSegMode::SINGLE_COLUMN:
         // Multi-line: run text detection first, then recognize each line.
-        ret = paddle_instance.recognize_multiline(image);
+        ret = paddle_instance.recognize_multiline(language, image);
         break;
     default:
         // Single line: the image is already cropped to the text, skip detection.
-        ret = paddle_instance.recognize(image);
+        ret = paddle_instance.recognize(language, image);
     }
 
 //    global_logger_tagged().log(ret);
@@ -133,7 +100,7 @@ std::string paddle_ocr_read(Language language, const ImageViewRGB32& image, Page
 
 void clear_paddle_ocr_cache(){
     PaddleOcrGlobals& globals = PaddleOcrGlobals::instance();
-    std::map<LanguageGroup, ML::PaddleOCRPipeline>& ocr_pool = globals.ocr_pool;
+    std::map<ML::LanguageGroup, ML::PaddleOCRPipeline>& ocr_pool = globals.ocr_pool;
     WriteSpinLock lg(globals.ocr_pool_lock, "clear_paddle_ocr_cache()");
     // std::lock_guard<Mutex> lg(globals.ocr_pool_lock);
     ocr_pool.clear();  // Destroys all pools and their instances.

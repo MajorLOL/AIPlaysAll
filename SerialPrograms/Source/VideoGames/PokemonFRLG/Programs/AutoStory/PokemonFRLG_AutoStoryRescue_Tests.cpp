@@ -1,0 +1,195 @@
+/*  FRLG AutoStory Rescue Tests
+ *
+ *  AIPlaysAll's own. The step that the AI is given when the AutoStory is stuck,
+ *  for every step of the three stories.
+ *
+ */
+
+#include <map>
+#include <set>
+#include "PokemonFRLG_AutoStoryData.h"
+#include "PokemonFRLG_AutoStoryRescue.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+namespace{
+
+bool holds(const std::string& text, const std::string& part){
+    return text.find(part) != std::string::npos;
+}
+
+//  The screen as the map data has it with the player on a tile.
+bool screen_from(AutoStoryScroll::Screen& screen, const StoryTile& tile){
+    int16_t cells[AutoStoryPlace::CELLS_X * AutoStoryPlace::CELLS_Y];
+    if (!AutoStoryPlace::view_from(cells, tile.map, tile.x, tile.y)){
+        return false;
+    }
+    for (int y = 0; y < AutoStoryScroll::SCREEN_HEIGHT; y++){
+        for (int x = 0; x < AutoStoryScroll::SCREEN_WIDTH; x++){
+            const int16_t cell = cells[
+                y / AutoStoryPlace::CELL_PIXELS * AutoStoryPlace::CELLS_X + x / AutoStoryPlace::CELL_PIXELS
+            ];
+            screen.pixels[y * AutoStoryScroll::SCREEN_WIDTH + x] = cell < 0 ? 0 : (uint8_t)cell;
+        }
+    }
+    return true;
+}
+
+}   //  namespace
+
+
+std::vector<std::string> test_story_rescue(size_t& plans){
+    std::vector<std::string> failed;
+    plans = 0;
+    const StoryScript* const stories[] = {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER(),
+    };
+    size_t looks = 0;
+    for (const StoryScript* story : stories){
+        const StoryScript& script = *story;
+        size_t walks = 0;
+        size_t walks_for_the_ai = 0;
+        for (size_t s = 0; s < script.segment_count; s++){
+            const StorySegment& segment = script.segments[s];
+            size_t first = 0;       //  the save a retry starts from
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script.step(segment, k);
+                const auto check = [&](bool good, const std::string& what){
+                    if (!good && failed.size() < 20){
+                        failed.push_back(std::string(segment.id) + " step " + std::to_string(k + 1) + ": " + what);
+                    }
+                };
+                const StoryRescuePlan plan = story_rescue_plan(script, segment, k, first);
+                walks += step.type == StepType::WALK ? 1 : 0;
+                walks_for_the_ai += step.type == StepType::WALK && plan.possible() ? 1 : 0;
+                switch (step.type){
+                case StepType::SAVE:
+                case StepType::BUY:
+                case StepType::GRIND:
+                case StepType::CATCH:
+                case StepType::DEX:
+                    check(!plan.possible(), "saving, buying, training and catching are not for the AI");
+                    break;
+                default:
+                    break;
+                }
+                if (plan.possible()){
+                    plans++;
+                    check(plan.from >= first && plan.from <= k && plan.until > k && plan.until <= segment.step_count, "the steps");
+                    //  Before and after it the player walks free.
+                    check(!StoryRescueDetail::goes_on(script.step(segment, plan.from)), "it starts in a scene");
+                    check(
+                        plan.until >= segment.step_count || !StoryRescueDetail::goes_on(script.step(segment, plan.until)),
+                        "it ends in a scene"
+                    );
+                    const std::string task = story_rescue_task(script, segment, plan);
+                    check(holds(task, "Do no more than that"), "the end of the task");
+                    check(!plan.start.known || holds(task, plan.start.words()), "the start is in the task");
+                    check(!plan.end.known || holds(task, "stands on " + plan.end.words()), "the end is in the task");
+                    check(task.size() < 4000, "the task is short");
+                    //  Where a walk starts is known, and where it ends by its
+                    //  moves is where the next one starts (a scene at its end
+                    //  may move the player).
+                    if (const StoryLeg* leg = story_step_leg(script, step)){
+                        const StoryTile moved = story_leg_end_tile(script, *leg);
+                        check(plan.start.known, "where the walk starts");
+                        check(
+                            !moved.known || plan.until > k + 1 || moved.map != plan.end.map ||
+                            (moved.x == plan.end.x && moved.y == plan.end.y),
+                            "the walk ends on " + moved.words() + ", the next one starts on " + plan.end.words()
+                        );
+                        check((leg->end == LegEnd::INTERACT) == (plan.face != DPAD_NONE), "the way to face");
+                    }
+                    if (step.type == StepType::FIELD_MOVE){
+                        check(!plan.moves && !plan.save, "standing there does not show that CUT was used");
+                        check(holds(task, "START, POKeMON"), "how to use " + std::string(step.text));
+                    }
+                    if (step.type == StepType::FLY){
+                        check(plan.moves == plan.end.known, "where FLY lands shows that it is done");
+                        check(holds(task, "fly to ") && !holds(task, "MAP_") && !holds(task, "fly to  "), "where to fly to");
+                    }
+                    if (plan.save){
+                        check(plan.moves, "a save where the video cannot tell whether the step is done");
+                        const StoryLeg* next = story_step_leg(script, script.step(segment, plan.until));
+                        check(
+                            next != nullptr && !next->dark && story_leg_start_tile(script, *next).words() == plan.end.words() &&
+                            plan.face == DPAD_NONE && !story_in_league_rooms(script, segment, k),
+                            "a save where the next walk does not start"
+                        );
+                        check(!holds(plan.end.map, "Safari Zone"), "a save in the Safari Zone, whose menu has none");
+                        check(!holds(segment.id, "C0_01"), "a save before the first Pokemon");
+                    }
+                    //  A scene that starts at the end of a walk is played with it.
+                    const StoryLeg* last = story_step_leg(script, script.step(segment, plan.until - 1));
+                    check(last == nullptr || last->end != LegEnd::TRIGGER, "it ends where a scene starts");
+                    check(holds(task, "checks that on the video") == (plan.end.known && !plan.end.dark), "the check in the dark");
+                    //  The place finder knows the tile it ends on (a few:
+                    //  each look takes a while).
+                    AutoStoryScroll::Screen screen;
+                    if (plan.end.known && plans % 1500 == 0 && screen_from(screen, plan.end)){
+                        looks++;
+                        const AutoStoryPlace::Place place = AutoStoryPlace::find_place(
+                            screen, plan.end.map, plan.end.x, plan.end.y, 6
+                        );
+                        check(place.best > 0.99 && !story_not_the_place(place), "the place on the video: " + place.summary());
+                    }
+                }
+                if (step.type == StepType::SAVE){
+                    first = k + 1;
+                }
+            }
+        }
+        if (walks_for_the_ai * 100 < walks * 95){
+            failed.push_back("only " + std::to_string(walks_for_the_ai) + " of " + std::to_string(walks) + " walks");
+        }
+    }
+    if (looks == 0){
+        failed.push_back("no place on the video was looked at");
+    }
+
+    //  The AI says that it is through.
+    const auto expect = [&](bool good, const std::string& what){
+        if (!good){
+            failed.push_back(what);
+        }
+    };
+    StoryTile end;
+    end.known = true;
+    end.map = "Route 3";
+    end.x = 15;
+    end.y = 6;
+    AutoStoryPlace::Place place;
+    expect(!story_rescue_not_there(end, true, place, 0).empty(), "done without an action");
+    expect(story_rescue_not_there(end, true, place, 1).empty(), "a place that the video does not tell is taken as it comes");
+    place.known = true;
+    place.best = 0.95;
+    place.clear = true;
+    expect(story_rescue_not_there(end, true, place, 0).empty(), "on the tile");
+    expect(!story_rescue_not_there(end, false, place, 0).empty(), "on the tile it starts from, and nothing done");
+    expect(story_rescue_not_there(end, false, place, 3).empty(), "on the tile it starts from, after a talk");
+    place.x = 2;
+    place.y = -1;
+    const std::string words = story_rescue_not_there(end, true, place, 5);
+    expect(
+        holds(words, "Route 3 (15, 6)") && holds(words, "(17, 5)") && holds(words, "2 left and 1 down"),
+        "two tiles beside it: " + words
+    );
+    place.clear = false;
+    expect(story_rescue_not_there(end, true, place, 5).empty(), "a picture that is not clear is taken as it comes");
+    place.best = 0.4;
+    expect(holds(story_rescue_not_there(end, true, place, 5), "does not look like Route 3 (15, 6)"), "another place");
+    for (const auto& [map, name] : std::map<std::string, std::string>{
+        {"MAP_VERMILION_CITY", "Vermilion City"}, {"MAP_ROUTE10", "Route 10"}, {"MAP_ROUTE4", "Route 4"},
+        {"MAP_INDIGO_PLATEAU_EXTERIOR", "Indigo Plateau"},
+    }){
+        expect(story_fly_words(map) == name, "fly to \"" + story_fly_words(map) + "\", expected \"" + name + "\"");
+    }
+    return failed;
+}
+
+
+}
+}
+}

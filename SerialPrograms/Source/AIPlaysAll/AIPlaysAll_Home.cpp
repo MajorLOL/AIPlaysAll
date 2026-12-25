@@ -102,6 +102,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Splatoon Raiders", 0xff12a08e, 0xffe8572c},
         {"Splatoon",        0xffe6d21c, 0xff5b2bd6},
         {"Animal Crossing", 0xff3a8658, 0xfff0c94a},
+        {"Dragon Quest",    0xff6e7430, 0xff3f8fd0},
         {"Android",         0xff3da35d, 0xff3da35d},
         {"Forza",           0xffc83a6e, 0xff2a2a3a},
         {"Gran Turismo",    0xff1c2c5e, 0xffd8282f},
