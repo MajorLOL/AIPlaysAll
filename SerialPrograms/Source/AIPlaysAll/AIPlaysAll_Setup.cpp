@@ -98,6 +98,7 @@
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "AIPlaysAll_BoardReady.h"
+#include "AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
 #include "AIPlaysAll_CardClaim.h"
@@ -6966,6 +6967,17 @@ void lane_icon(QPainter& painter, Lane lane, const QPointF& c, const QColor& col
     }
 }
 
+//  What to do when a program stopped because the console does not take the
+//  buttons of its board (AIPlaysAll_ButtonWatch.h). Empty: another error.
+QString no_buttons_advice(const QString& error){
+    if (!error.contains(NO_BUTTONS_TEXT)){
+        return QString();
+    }
+    return error.contains("paired")
+        ? T("The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.")
+        : T("The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.");
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -7215,7 +7227,7 @@ public:
             sample.at = m_clock - m_since_sample;
             sample.fps = m_input.live() ? m_input.fps() : 0;
             sample.level = m_input.audio_ok() ? m_input.level() : 0;
-            sample.board = m_board_ok;
+            sample.board = m_board_ok && !console_takes_no_buttons();
             m_samples.push_back(sample);
             while (!m_samples.empty() && m_clock - m_samples.front().at > 130.0){
                 m_samples.pop_front();
@@ -10316,7 +10328,7 @@ private:
         //  fault, so no warning.
         const Light audio = m_input.audio_ok() ? Light::OK
             : (m_input.video_names().isEmpty() || m_input.phone() ? Light::WAIT : Light::BAD);
-        const Light board = m_board_ok ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
+        const Light board = m_board_ok && !console_takes_no_buttons() ? Light::OK : (m_board_name.isEmpty() ? Light::WAIT : Light::BAD);
         const Light keys = m_keys_seen > 0 ? Light::OK : Light::WAIT;
         const struct{
             const char* name;
@@ -10932,6 +10944,9 @@ private:
         if (id == "check:1"){
             return T("Audio: the sound of the capture card. Green: sound comes in.");
         }
+        if (id == "check:2" && console_takes_no_buttons()){
+            return T("Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.");
+        }
         if (id == "check:2"){
             return T("Board: the microcontroller that presses the buttons. Green: it answers.");
         }
@@ -10955,6 +10970,10 @@ public:
     //  Public for the setup test.
     static QString error_advice(const QString& error){
         const QString e = error.toLower();
+        const QString no_buttons = no_buttons_advice(error);
+        if (!no_buttons.isEmpty()){
+            return no_buttons;
+        }
         if (e.contains("home menu")){
             return T("The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.");
         }
@@ -11002,7 +11021,11 @@ private:
         draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
-        QStringList error_lines = wrap_text(error_font, m_error_card, w);
+        //  (What to do is not cut off: it comes below, error_advice().)
+        const QString error = no_buttons_advice(m_error_card).isEmpty()
+            ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
+            : m_error_card.section('\n', 0, 0);
+        QStringList error_lines = wrap_text(error_font, error, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
             error_lines.back() = QFontMetricsF(error_font).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
@@ -22971,6 +22994,27 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.set_state(false, "Ready");
         window_screen.wait(0.6);
         checker.check(record.closed == 4 && window_screen.page_name() == "programs" && !window_screen.hosting(), "Stop closes it, and the programs stay");
+
+        //  The board answers, but the console does not take its buttons.
+        {
+            const QString wired = QString::fromStdString(no_buttons_error("COM4", false));
+            const QString wireless = QString::fromStdString(no_buttons_error("COM4", true));
+            checker.check(!no_buttons_advice(wired).isEmpty() && !no_buttons_advice(wireless).isEmpty() &&
+                no_buttons_advice(wired) != no_buttons_advice(wireless) && no_buttons_advice("The board (COM4) does not answer.").isEmpty(),
+                "a console that takes no buttons has an advice of its own, with and without a cable");
+            window_screen.click("start");
+            window_screen.wait(1.0);
+            window_screen.set_state(true, "Running Push Joy Sticks 0:15");
+            window_screen.wait(0.3);
+            window_screen.set_error(wired);
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            checker.check(window_screen.has_hit("errcard:close"), "and it is on the card");
+            save(window_screen, folder, "setup-64f-programs-error-no-buttons");
+            window_screen.set_error(QString());
+            window_screen.click("errcard:close");
+            window_screen.wait(0.3);
+        }
 
         //  It stops with an error: a card over the picture says what to do,
         //  until it is closed (12 December 2026; a toast went by unread).
