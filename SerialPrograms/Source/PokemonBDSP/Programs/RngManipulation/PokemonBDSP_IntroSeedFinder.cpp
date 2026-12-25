@@ -43,8 +43,10 @@ IntroSeedFinder_Descriptor::IntroSeedFinder_Descriptor()
         "PokemonBDSP:IntroSeedFinder",
         STRING_POKEMON + " BDSP", "Intro Seed Finder",
         "",
-        "Recover the RNG seed from the intro cutscene by watching Munchlax blink, so that the "
-        "secret ID can be worked out from the trainer card afterwards.",
+        "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown "
+        "and written to the log in the form that tools such as PokeFinder use. This program does not "
+        "find the secret ID: work that out with such a tool, from the seed and the ID on your "
+        "trainer card.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,

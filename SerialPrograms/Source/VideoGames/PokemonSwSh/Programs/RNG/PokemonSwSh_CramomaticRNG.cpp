@@ -477,7 +477,24 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
             is_state_valid = true;
             stats.reads++;
         }else{
-            rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
+            try{
+                rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
+            }catch (OperationFailedExceptionWithScreenshot& e){
+                stats.errors++;
+                env.update_stats();
+
+                state_errors++;
+                if (state_errors >= 3){
+                    throw;
+                }
+                env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
+                e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+                recover_from_wrong_state(env, context);
+                is_state_valid = false;
+                continue;
+            }
+            // Only now it is certain that the state read before was right.
+            state_errors = 0;
             stats.reads++;
         }
         env.update_stats();
@@ -535,7 +552,7 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                 env,
                 NOTIFICATION_ERROR_RECOVERABLE,
                 e.message(),
-                *e.screenshot()
+                e.screenshot_view()
             );
             is_state_valid = false;
             recover_from_wrong_state(env, context);
@@ -591,7 +608,6 @@ void CramomaticRNG::program(SingleSwitchProgramEnvironment& env, ProControllerCo
 #endif
         env.update_stats();
 
-        state_errors = 0;
         apricorn_selection_errors = 0;
 
         iteration++;

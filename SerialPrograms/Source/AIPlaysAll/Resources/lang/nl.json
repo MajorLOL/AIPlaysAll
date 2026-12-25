@@ -1039,7 +1039,7 @@
  "Trigger Method": "Triggermethode",
  "<b>Sweet Scent Pokemon Location:</b><br>Which Pokemon in the party knows Sweet Scent.": "<b>Plek van de Pokémon met Sweet Scent:</b><br>Welke Pokémon in het team Sweet Scent kent.",
  "Recover the RNG seed by watching the player character's blinks in their bedroom.": "Vind de RNG-seed terug door het knipperen van de speler in zijn slaapkamer te volgen.",
- "Recover the RNG seed from the intro cutscene by watching Munchlax blink, so that the secret ID can be worked out from the trainer card afterwards.": "Vind de RNG-seed terug uit de introscène door het knipperen van Munchlax te volgen, zodat de secret ID daarna uit de trainerkaart afgeleid kan worden.",
+ "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. This program does not find the secret ID: work that out with such a tool, from the seed and the ID on your trainer card.": "Vind de RNG-seed terug uit de introscène door het knipperen van Munchlax te volgen. De seed komt in beeld en in het log, in de vorm die tools zoals PokeFinder gebruiken. Dit programma vindt de secret ID niet: die bereken je met zo'n tool, uit de seed en de ID op je trainerkaart.",
  "RNG State": "RNG-toestand",
  "Blink Collection": "Verzamelde knipperingen",
  "Target": "Doel",
