@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: Azur Lane on the phone.",
+ "@quality": "machine translation",
+ "<b>Experimental:</b> new, and not tried on a phone yet. Stay with it the first time, and tell us how it goes.<br><b>A program that plays for you is most likely against the rules of Azur Lane</b> and can get the account suspended: use a spare account, at your own risk.<br><b>What it needs:</b> an Android phone on this computer's USB (the setup, console \"Android phone\") with the English version of Azur Lane, signed in.<br><b>It never spends</b> Gems or money, and never retires, scraps or enhances a ship.": "<b>实验性：</b>新程序，尚未在手机上试过。第一次请守在旁边，并告诉我们结果。<br><b>代替你玩的程序很可能违反 Azur Lane 的规则</b>，账号可能被封：请使用小号，风险自负。<br><b>需要：</b>一台通过 USB 连接到这台电脑的 Android 手机（设置向导中的主机选“Android phone”），装有英文版 Azur Lane 并已登录。<br><b>绝不会花费</b> Gems 或真钱，也绝不会退役、拆解或强化舰船。",
+ "<b>Commissions:</b><br>Collect the ones that are done, and send out every free fleet with the ships that the game recommends: the urgent ones first. Some take a little Oil.": "<b>Commissions：</b><br>收取已完成的委托，并用游戏推荐的舰船派出每支空闲的舰队：紧急委托优先。有些会消耗少量 Oil。",
+ "<b>Missions:</b><br>Collect the missions that are done.": "<b>任务：</b><br>领取已完成任务的奖励。",
+ "<b>What it does:</b> starts the stage that is open on the phone again and again, with the game's own Auto-Search. Touch the stage on its chapter first, so that its window with the start button is open. A stage has Auto-Search once it is safe and has Clearing Mode. With Repeat Sortie on in the game, each start counts once. The program stops when the dock is full, the ships are tired, the Oil is used up or a battle is lost.": "<b>功能：</b>用游戏自带的 Auto-Search 反复开始手机上打开的关卡。请先在章节中点击关卡，让带有开始按钮的窗口打开。关卡变得安全并有 Clearing Mode 后，才有 Auto-Search。如果游戏中开启了 Repeat Sortie，每次开始只算一次。船坞已满、舰船疲劳、Oil 用完或战斗失败时，程序会停止。",
+ "<b>How many times:</b><br>0: until something ends it.": "<b>次数：</b><br>0：直到有原因让它结束。"
+}

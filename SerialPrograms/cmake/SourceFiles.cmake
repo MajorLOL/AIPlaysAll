@@ -1671,6 +1671,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp
     Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
+    Source/AIPlaysAll/AIPlaysAll_AzurLane.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLane.h
+    Source/AIPlaysAll/AIPlaysAll_AzurLaneCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.cpp
+    Source/AIPlaysAll/AIPlaysAll_AzurLanePlay.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp

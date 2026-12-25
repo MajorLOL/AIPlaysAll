@@ -63,6 +63,7 @@
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
 #include "AIPlaysAll/AIPlaysAll_ArknightsPlay.h"
+#include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
@@ -213,6 +214,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);
     AIPlaysAll::Arknights::add_tests_Arknights(ret);
+    AIPlaysAll::AzurLane::add_tests_AzurLane(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);

@@ -113,6 +113,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Colosseum",       0xffa85a24, 0xffc8a04a},
         {"Android",         0xff3da35d, 0xff3da35d},
         {"Arknights",       0xff2b2f36, 0xff22a7d0},
+        {"Azur Lane",       0xff2f6fd0, 0xffe8b23a},
         {"Forza",           0xffc83a6e, 0xff2a2a3a},
         {"Gran Turismo",    0xff1c2c5e, 0xffd8282f},
         //  The list for whatever else is on the screen (ClaudePlays).
