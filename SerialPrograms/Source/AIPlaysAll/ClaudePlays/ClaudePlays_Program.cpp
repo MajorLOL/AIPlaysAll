@@ -1131,7 +1131,9 @@ GameRescueResult play_game_rescue(
     options.readers = game_has_readers(game_id);
     const ConsoleTraits& traits = console_traits(profile.console);
     options.picture_aspects = traits.picture_aspects;
-    options.timing = saved_timing(traits.code, traits.timing, [&](const std::string& text){
+    //  Kept for this console with this kind of controller (wired or wireless).
+    const std::string kept_as = measured_name(traits.code, controller_route(env.console.controller(0)));
+    options.timing = saved_timing(kept_as, traits.timing, [&](const std::string& text){
         env.log(text, COLOR_BLUE);
     });
 
