@@ -191,16 +191,21 @@ void tap_fraction(Map::Host& host, double fx, double fy){
     host.tap((int)(fx * CANVAS_W), (int)(fy * CANVAS_H));
 }
 
+//  'Your Pokémon storage is full.' is closed with its X, never MANAGE POKÉMON or GO TO UPGRADES: nothing is sent away.
+void close_storage_full(Map::Host& host){
+    tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
+    host.sleep(2.0);
+}
+
 //  _storage_full_reward(): 'Your Pokémon storage is full.' after a claim - the Pokémon of the reward does not fit (7 December, MajorLOL: the bot kept
-//  trying to claim the GO Pass rewards with a full storage).  Closed with its X, never MANAGE POKÉMON or GO TO UPGRADES: nothing is sent away.
+//  trying to claim the GO Pass rewards with a full storage).
 bool storage_full_reward(Map::Host& host, const Nav::Lines& lines){
     if (!Nav::storage_full_popup(lines)){
         return false;
     }
     host.log(QString("quests: 'Your Pokémon storage is full.' - the reward does not fit; closing it, the quests wait %1 hours "
                      "(make room in the Pokémon storage yourself)").arg((int)(FULL / 3600)));
-    tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
-    host.sleep(2.0);
+    close_storage_full(host);
     return true;
 }
 
@@ -902,14 +907,37 @@ bool still_main_menu(const Nav::Lines& lines){
     return settings && items;
 }
 
-bool eggs_due(Map::Host& host, const EggState& state){
-    return host.setting("eggs", true) && host.wall() - state.t >= EGG_EVERY;
+bool eggs_due(Map::Host& host, EggState& state, const cv::Mat& img){
+    if (!host.setting("eggs", true) || host.wall() - state.t < EGG_EVERY){
+        return false;
+    }
+    if (!Map::box_full_ball(img)){
+        state.full = false;
+        return true;
+    }
+    if (!state.full){
+        state.full = true;
+        host.log("eggs: the Pokémon storage is full (gold ball) - the game puts no egg in an incubator then; the eggs wait until there is room");
+    }
+    return false;
 }
 
 namespace{
 
+//  'Your Pokémon storage is full.' instead of the row of incubators (25 December 2026, 00:37, 02:40 and 08:14: 'the incubators did not open').  That is no
+//  fault of the bot: closed, and said in `why`.  (Not the tab EGGS, where 'Bonus Storage' stands under the eggs.)
+bool storage_full_egg(Map::Host& host, const Nav::Lines& lines, int h, QString& why){
+    if (!Nav::storage_full_popup(lines) || !egg_labels(lines, h).empty()){
+        return false;
+    }
+    close_storage_full(host);
+    why = QString("'Your Pokémon storage is full.' - the game puts no egg in an incubator then; looking again in %1 hours (make room in the Pokémon "
+                  "storage yourself)").arg((int)(EGG_NONE / 3600));
+    return true;
+}
+
 //  The page of an egg of `km` km without an incubator is open, and INCUBATE is the green `button` on it: puts the egg in an incubator of the row that slides up.
-//  Returns 'incubated', 'nothing' (no free one that costs nothing) or 'failed'; `why` says what it was.  The row is closed again.
+//  Returns 'incubated', 'nothing' (no free one that costs nothing, or a full Pokémon storage) or 'failed'; `why` says what it was.  The row is closed again.
 QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, double km, QString& why){
     const char* const SELLS = "a screen to buy something came up - not touching it";
     Nav::Lines lines;
@@ -930,6 +958,9 @@ QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, doubl
         }
     }
     host.save_picture("g_eggs_incubators.png", shot);       //  (what there is, to see afterwards)
+    if (storage_full_egg(host, lines, shot.rows, why)){
+        return "nothing";
+    }
     if (egg_buying(lines)){
         why = SELLS;
         return "failed";
@@ -956,6 +987,9 @@ QString fill_incubator(Map::Host& host, cv::Mat shot, Start::Found button, doubl
         for (int k = 0; k < EGG_LOOKS; k++){
             look();
             host.save_picture("g_eggs_after.png", shot);
+            if (storage_full_egg(host, lines, shot.rows, why)){
+                return "nothing";
+            }
             if (egg_buying(lines)){
                 why = SELLS;
                 return "failed";
@@ -1094,6 +1128,7 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                     state.t = host.wall() + EGG_NONE - EGG_EVERY;
                     break;
                 }
+                bool full = false;
                 for (const Incubator& tile : tiles){
                     host.log(QString("eggs: the incubator %1 at (%2, %3)").arg(tile.name).arg(tile.x).arg(tile.y));
                     host.tap(tile.x, (int)(tile.y - EGG_TILE_UP * w));
@@ -1120,7 +1155,8 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                             }
                         }
                     }
-                    if (egg_buying(lines)){
+                    full = storage_full_egg(host, lines, h, why);
+                    if (full || egg_buying(lines)){
                         break;
                     }
                     if (!egg_unhatched(lines)){
@@ -1129,7 +1165,10 @@ QString incubate_eggs(Map::Host& host, EggState& state){
                         break;
                     }
                 }
-                if (result != "incubated"){
+                if (full){
+                    result = "nothing";
+                    state.t = host.wall() + EGG_NONE - EGG_EVERY;
+                }else if (result != "incubated"){
                     result = "failed";
                     why = egg_buying(lines) ? "a screen to buy something came up - not touching it" : "the incubators did not take the egg";
                 }

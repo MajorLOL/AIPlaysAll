@@ -132,9 +132,11 @@ QString claim_rest(Map::Host& host, State& state);
 //  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> INCUBATE -> an incubator of the row INCUBATORS -> the map.
 //  An egg that is in an incubator already is known by the colour of its km and is not tapped (24 December); its page says it too, for when that is not seen.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.
+//  With a full Pokémon storage the game puts no egg in an incubator (25 December 2026: 'Your Pokémon storage is full.' came instead of the row): the eggs
+//  wait while the ball of the main menu is gold, and that is no failure.  Eggs that are in an incubator walk on and hatch as before.
 
 inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
-inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator, the next one waits this long
+inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator (or the notice of the full storage), the next one waits this long
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
 inline constexpr double EGG_KM_HEIGHT = 0.02;           //  the words of one km label are at most this far (a fraction of the height) above each other
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
@@ -147,6 +149,7 @@ inline constexpr double EGG_TABS_BAND = 0.15;           //  the tabs TAGS / POK�
 //  gamebot.egg_state: when the eggs were looked at last (the wall clock).
 struct EggState{
     double t = 0.0;
+    bool full = false;                                  //  the eggs wait for room in the Pokémon storage, and the log has said so
 };
 
 //  The km labels of the eggs of the tab EGGS above Bonus Storage.
@@ -180,8 +183,9 @@ std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h);
 
 //  still_main_menu(): whether the main menu is still open (SETTINGS and ITEMS are both read; the Pokémon storage has neither).
 bool still_main_menu(const Nav::Lines& lines);
-bool eggs_due(Map::Host& host, const EggState& state);
-//  Returns 'incubated', 'nothing' (no egg without an incubator, or no free incubator that costs nothing) or 'failed'.
+//  `img`: the map, where a gold ball says that the Pokémon storage is full.
+bool eggs_due(Map::Host& host, EggState& state, const cv::Mat& img);
+//  Returns 'incubated', 'nothing' (no egg without an incubator, no free incubator that costs nothing, or a full Pokémon storage) or 'failed'.
 QString incubate_eggs(Map::Host& host, EggState& state);
 
 

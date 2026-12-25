@@ -138,7 +138,8 @@ public:
         return event.at(3).toBool();
     }
     QString claim_quests() override{ return answer("claim_quests", "the quests are claimed"); }
-    bool eggs_due() override{
+    bool eggs_due(const cv::Mat& img) override{
+        index_of(img);                              //  (the port looks for the gold ball on it: a picture of the story, or this fails)
         const QJsonArray event = input("eggs_due", "a look at whether it is time for the eggs");
         return event.at(2).toBool();
     }

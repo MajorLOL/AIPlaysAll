@@ -284,7 +284,7 @@ public:
     cv::Mat quick_screenshot_grab(const std::function<void()>& on_grab) override;
     bool quests_due(const cv::Mat& img) override;
     QString claim_quests() override;
-    bool eggs_due() override;
+    bool eggs_due(const cv::Mat& img) override;
     QString incubate_eggs() override;
     QString rocket_battle() override;
     double do_map(const cv::Mat& img) override;

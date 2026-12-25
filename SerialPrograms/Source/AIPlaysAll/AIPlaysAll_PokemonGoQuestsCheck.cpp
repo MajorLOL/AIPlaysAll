@@ -86,7 +86,7 @@ QJsonValue run_call(Replay& host, State& state, EggState& eggs, const QJsonObjec
         return claim_quests(host, state);
     }
     if (fn == "eggs_due"){
-        return eggs_due(host, eggs);
+        return eggs_due(host, eggs, cv::Mat());             //  (the stories have no picture for it)
     }
     if (fn == "incubate_eggs"){
         return incubate_eggs(host, eggs);
@@ -686,7 +686,7 @@ const Tile FOR_SALE{PURPLE, 0, 200, false};
 
 class Hatchery : public Painted{
 public:
-    enum class Screen{MENU, STORAGE, EGGS, EGG, ROW, SHOP};
+    enum class Screen{MENU, STORAGE, EGGS, EGG, ROW, SHOP, FULL};
 
     //  What the game holds.
     std::vector<Egg> eggs{{10, "9,5", true}, {2, "0", true}, {5, "0", false}, {2, "0", false}, {12, "0", false}};
@@ -700,6 +700,10 @@ public:
     bool grey = false;                                      //  the km of an egg in an incubator are as dark as the others
     bool half = false;                                      //  an egg in an incubator has half the distance: '0/2,5KM'
     bool faint = false;                                     //  the km of an egg without an incubator are read at the full size of the picture only
+    bool full = false;                                      //  the Pokémon storage is full: a notice comes, and no egg goes into an incubator
+    bool full_late = false;                                 //  ... after the tap on an incubator, not after INCUBATE
+    bool row_at_once = false;                               //  the page of an egg opens with the row
+    bool to_tab = false;                                    //  an egg that went into an incubator: the game goes back to the tab EGGS, with Bonus Storage
 
     cv::Scalar ground = WHITE;                              //  the colour of the page with the eggs
 
@@ -775,6 +779,14 @@ private:
                     out.push_back(Thing{cv::Rect(x - 112, y - 25, 19, 49), TURQUOISE, false, QString(), 0, 0, false, QString()});   //  (as many px as the 0 of the game)
                 }
             }
+            if (m_screen == Screen::EGGS && to_tab){
+                letters("BONUS STORAGE IS FULL", 330, 2150);
+            }
+        }else if (m_screen == Screen::FULL){                //  (the words and places of g_eggs_incubators.png of 25 December, 08:14)
+            letters("YOUR POKÉMON STORAGE IS FULL.", 401, 620);
+            letters("YOU CAN TRANSFER POKÉMON TO PROFESSOR WILLOW, OR UPGRADE YOUR", 450, 842);
+            out.push_back(Thing{cv::Rect(388, 1176, 992, 240), GREEN, true, "MANAGE POKÉMON", 670, 1298, true, "MANAGE POKÉMON"});
+            letters("GO TO UPGRADES", 595, 1594, "GO TO UPGRADES");
         }else if (m_screen == Screen::SHOP){
             letters("SHOP", 884, 200);
             out.push_back(Thing{cv::Rect(418, 900, 932, 236), GREEN, true, "BUY", 884, 1018, false, "BUY"});
@@ -813,7 +825,7 @@ private:
     void take(size_t i){
         eggs[m_egg].incubated = true;
         tiles[i].busy = true;
-        m_screen = Screen::EGG;
+        m_screen = to_tab ? Screen::EGGS : Screen::EGG;
         m_chosen.reset();
     }
     void act(const QString& what) override{
@@ -823,10 +835,12 @@ private:
             m_screen = Screen::EGGS;
         }else if (what.startsWith("EGG ")){
             m_egg = (size_t)what.mid(4).toInt();
-            m_screen = Screen::EGG;
+            m_screen = row_at_once && !eggs[m_egg].incubated ? Screen::ROW : Screen::EGG;
         }else if (what == "INCUBATE" && m_screen == Screen::EGG){
             if (lost > 0){
                 lost--;
+            }else if (full && !full_late){
+                m_screen = Screen::FULL;
             }else if (sells){
                 m_screen = Screen::SHOP;
             }else if (m_chosen.has_value()){
@@ -840,6 +854,8 @@ private:
             const size_t i = (size_t)what.mid(5).toInt();
             if (tiles[i].price > 0){
                 wrong << QString("the one for %1 PokéCoins").arg(tiles[i].price);
+            }else if (full){
+                m_screen = Screen::FULL;
             }else if (asks && !tiles[i].busy){
                 m_chosen = i;
                 m_screen = Screen::EGG;
@@ -847,14 +863,14 @@ private:
                 take(i);
             }
         }else if (what == "X"){
-            if (m_screen == Screen::ROW || m_screen == Screen::SHOP){
+            if (m_screen == Screen::ROW || m_screen == Screen::SHOP || m_screen == Screen::FULL){
                 m_screen = Screen::EGG;
             }else if (m_screen == Screen::EGG){
                 m_screen = Screen::EGGS;
             }else{
                 map = true;
             }
-        }else if (what == "SHOP" || what == "BUY"){
+        }else if (what == "SHOP" || what == "BUY" || what == "MANAGE POKÉMON" || what == "GO TO UPGRADES"){
             wrong << what;
         }
     }
@@ -952,6 +968,46 @@ int run_egg_checks(QStringList& report){
         game.sells = true;
         visit(game, "failed", -1, EGG_NONE, "INCUBATE opens the shop");
         check(!game.told.isEmpty() && game.told.last() == "eggs: a screen to buy something came up - not touching it", "it is said: " + game.told.join(" / "));
+    }
+    //  ---- the Pokémon storage is full (the run of 25 December: 'the incubators did not open', a failure three times): the notice is closed with its X
+    for (const int when : {0, 1, 2}){
+        Hatchery game({once, INFINITE_FREE});
+        game.full = true;
+        game.full_late = when == 1;
+        game.row_at_once = when == 2;
+        visit(game, "nothing", -1, EGG_NONE, QString("the storage is full, said after %1").arg(when == 0 ? "INCUBATE" : when == 1 ? "the choice of an incubator"
+            : "the choice in a row that was open already"));
+        check(game.taps.count("X") == 1 && game.taps.filter("TILE ").size() == (when == 0 ? 0 : 1) && !game.told.isEmpty()
+            && game.told.last().startsWith("eggs: 'Your Pokémon storage is full.'") && game.told.last().contains("make room in the Pokémon storage yourself"),
+            QString("the notice is closed and said: tapped %1; the log: %2").arg(game.taps.join(", "), game.told.join(" / ")));
+        game.full = false;
+        game.row_at_once = false;
+        visit(game, "incubated", 1, EGG_EVERY, "there is room again");
+    }
+    {
+        Hatchery game({once, INFINITE_FREE});
+        game.to_tab = true;
+        visit(game, "incubated", 1, EGG_EVERY, "Bonus Storage under the eggs is not the notice of the full storage");
+    }
+    //  ---- the gold ball on the map says it before the first tap
+    {
+        Hatchery game({once, INFINITE_FREE});
+        const cv::Mat room = game.map_picture();
+        cv::Mat gold = room.clone();
+        cv::circle(gold, cv::Point(884, 1985), 40, cv::Scalar(60, 190, 245), cv::FILLED);
+        EggState state;
+        state.t = game.t - EGG_EVERY;
+        bool waits = true;
+        for (int k = 0; k < 3; k++){
+            waits = waits && !eggs_due(game, state, gold);
+        }
+        check(waits && game.told.size() == 1 && game.told[0].startsWith("eggs: the Pokémon storage is full (gold ball)"),
+            "a full storage: the eggs wait, and that is said once: " + game.told.join(" / "));
+        check(eggs_due(game, state, room) && game.told.size() == 1, "there is room again: the eggs are looked at at once");
+        check(!eggs_due(game, state, gold) && game.told.size() == 2, "full once more: said once more");
+        state = EggState();
+        state.t = game.t;
+        check(!eggs_due(game, state, gold) && !eggs_due(game, state, room) && game.told.size() == 2, "looked at just now: not yet, and nothing is said");
     }
     //  ---- eggs in an incubator that still stand at 0 km (the run of 24 December: the phone lies still, and one was tapped again half an hour later)
     {
