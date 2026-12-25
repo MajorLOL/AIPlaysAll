@@ -742,7 +742,7 @@ public:
         return folder;
     }
     //  ---- the test log: one zip with the debug report, the error pictures
-    //  of the run and the end of the log (AIPlaysAll_TestLog.h)
+    //  and videos of the run and the end of the log (AIPlaysAll_TestLog.h)
     //  Not made yet for this error (once per error and run).
     bool test_log_due(const QString& error) const{
         return !error.isEmpty() && error != m_test_log_error;
@@ -1026,17 +1026,24 @@ public:
     virtual void set_state(bool busy, const QString& text) override{
         if (busy && !m_app_busy){
             //  A new run: its error gets a test log of its own, with the
-            //  pictures from now on.
+            //  pictures from now on. The error of the run before is over: the
+            //  window says so up to half a second later, and a run that is
+            //  over by then would get a test log for it.
             m_app_busy_since = QDateTime::currentMSecsSinceEpoch();
             m_test_log_error.clear();
+            m_app_error.clear();
         }
         //  Said twice a second while a program runs (how long it runs).
         if (busy == m_app_busy && text == m_app_state){
             return;
         }
+        const bool stopped = m_app_busy && !busy;
         m_app_busy = busy;
         m_app_state = text;
         redraw();
+        if (stopped){
+            window_test_log();
+        }
     }
     virtual void set_sleep_text(const QString& text) override{
         m_app_sleep = text;
@@ -1072,9 +1079,19 @@ public:
         }
         m_app_error = text;
         redraw();
-        //  The zip for testers, once for this error (see make_test_log()).
-        if (test_log_due(text) && (m_page == nullptr || !m_page->program_error(*this, text))){
-            make_test_log(basic_report(text), QStringList(), text, 0, true);
+        window_test_log();
+    }
+    //  The zip for testers, once for this error (see make_test_log()). Not
+    //  while the program is still busy: the window hears of the error first,
+    //  and then the program saves its error report (the picture, the log and
+    //  the video, which takes seconds). set_state() comes back when it stopped.
+    void window_test_log(){
+        if (m_app_busy || !test_log_due(m_app_error)){
+            return;
+        }
+        const QString error = m_app_error;
+        if (m_page == nullptr || !m_page->program_error(*this, error)){
+            make_test_log(basic_report(error), QStringList(), error, 0, true);
         }
     }
     //  The debug report of a program that did not run on the programs page
@@ -21728,6 +21745,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             write(app + "/ErrorDumps/20200101-000000-old.png", "old");
             write(app + "/PokemonGo/pictures/g_stuck.png", "png");
             write(app + "/PokemonGo/gamebot_daily.json", "{}");
+            //  Two error reports: one with its video, one whose video is
+            //  still being written (its last part, "moov", is not there yet).
+            const QByteArray video = QByteArray::fromHex("0000000c") + "ftypisom" + QByteArray::fromHex("0000000c") + "mdat" + "abcd";
+            write(app + "/ErrorReportsLocal/20261204-180002/Video.mp4", video + QByteArray::fromHex("00000008") + "moov");
+            write(app + "/ErrorReportsLocal/20261204-180002/Report.json", "{}");
+            write(app + "/ErrorReportsLocal/20261204-180003/Video.mp4", video);
             {
                 QFile old(app + "/ErrorDumps/20200101-000000-old.png");
                 if (old.open(QIODevice::ReadWrite)){
@@ -21754,6 +21777,12 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(!names.contains("pictures/ErrorDumps/20200101-000000-old.png"), "but not the pictures of long ago");
             checker.check(names.contains("pictures/PokemonGo/g_stuck.png") && names.contains("PokemonGo/gamebot_daily.json"),
                 "and the pictures and the day of the Pokemon GO bot");
+            checker.check(names.contains("ErrorReports/20261204-180002/Video.mp4") && names.contains("ErrorReports/20261204-180002/Report.json") &&
+                text.contains("- ErrorReports/20261204-180002/Video.mp4 (") && text.contains(", 1 error videos and "),
+                "and the video of the last seconds before the error");
+            checker.check(!names.contains("ErrorReports/20261204-180003/Video.mp4") &&
+                text.contains("(1 error video left out, not written to the end"),
+                "but not a video that is not finished: the report says so");
             checker.check(text.contains("# AIPlaysAll debug report") &&
                 text.contains("Last save or checkpoint: Saved. To go on from this save later: start at segment C1_05_BROCK, step 8."),
                 "the report says where the program last saved");
@@ -22850,7 +22879,20 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.wait(0.2);
         checker.check(window_screen.hosting() && window_screen.page_name() == "host", "and pressing it does not close it");
         save(window_screen, folder, "setup-64-window-running");
+        //  An error comes before the program has stopped: its error report
+        //  (with the video) is being saved, so the test log waits for that.
+        window_screen.set_error("Unable to find the door.");
+        window_screen.wait(0.2);
+        checker.check(window_screen.last_test_log().isEmpty(), "while the program still saves its error report there is no test log yet");
         window_screen.set_state(false, "Ready");
+        checker.check(window_screen.last_test_log().endsWith(".zip") && QFile::exists(window_screen.last_test_log()),
+            "it is made when the program stopped");
+        //  The next run is stopped before the window heard that this error is over.
+        const QString door_zip = window_screen.last_test_log();
+        window_screen.set_state(true, "Running Push Joy Sticks");
+        window_screen.set_state(false, "Ready");
+        checker.check(window_screen.last_test_log() == door_zip, "and not once more for a run after it that had no error");
+        window_screen.set_error(QString());
         window_screen.wait(0.3);
         checker.check(window_screen.hit_enabled("host-back"), "when it stops the way back is open again");
         //  It stopped with an error: the header says why.
@@ -22863,7 +22905,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             save(window_screen, folder, "setup-64b-window-error");
             //  The zip for testers is made once for that error, and shown.
             const QString zip = window_screen.last_test_log();
-            checker.check(zip.endsWith(".zip") && QFile::exists(zip) && window_screen.last_folder().endsWith("Debug"),
+            checker.check(zip.endsWith(".zip") && zip != door_zip && QFile::exists(zip) && window_screen.last_folder().endsWith("Debug"),
                 "a program that stopped with an error leaves a test log (zip) in the folder Debug");
             window_screen.set_error(QString());
             window_screen.set_error("Unable to detect the overworld.");
