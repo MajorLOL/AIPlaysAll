@@ -52,6 +52,19 @@ int read_digits_waterfill_template(
     bool save_debug_images = false
 );
 
+// The same reading, with the digits as they stand in the picture: "00123" and not 123, for
+// a number whose count of digits is known and can be checked. A digit that matches no
+// template is left out, so one that could not be read makes the text shorter.
+// Returns "" where `read_digits_waterfill_template()` returns -1.
+std::string read_digit_string_waterfill_template(
+    Logger& logger,
+    const ImageViewRGB32& stat_region,
+    DigitTemplateType template_type = DigitTemplateType::StatBox,
+    double rmsd_threshold = 175.0,
+    const std::string& dump_prefix = "digit",
+    bool save_debug_images = false
+);
+
 
 } // namespace PokemonFRLG
 } // namespace NintendoSwitch

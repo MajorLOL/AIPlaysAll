@@ -37,6 +37,7 @@ public:
     SidHelperDisplay();
 
     void set(uint16_t trainerId, const std::vector<std::pair<std::string, std::string>>& sid_messages);
+    void reset();
 
 private:
     static std::string get_sids_string(const std::vector<std::pair<std::string, std::string>>& sid_messages);

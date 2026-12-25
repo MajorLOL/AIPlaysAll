@@ -10,6 +10,7 @@
 #include "Common/Cpp/ImageResolution.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/TimeDurationOption.h"
 #include "Options/NintendoSwitch_CodeEntrySettingsOption.h"
 #include "Controllers/NintendoSwitch_ControllerSettings.h"
@@ -43,6 +44,9 @@ public:
     ControllerSettingsTable CONTROLLER_SETTINGS;
 
     BooleanCheckBoxOption TRUST_USER_CONSOLE_SELECTION;
+    //  AIPlaysAll: the user to start a game with when the program has no choice
+    //  of its own. Read it with user_slot_to_use() (NintendoSwitch_GameEntry.h).
+    SimpleIntegerOption<uint8_t> USER_PROFILE_POSITION;
     MillisecondsOption BLIND_START_GAME_MASH;
     MillisecondsOption CLOSE_GAME_DELAY;
     MillisecondsOption SETTINGS_TO_HOME_DELAY0;

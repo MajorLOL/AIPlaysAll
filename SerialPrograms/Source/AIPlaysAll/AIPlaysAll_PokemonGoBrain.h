@@ -71,7 +71,8 @@ struct Thresholds{
 };
 Thresholds default_thresholds();
 
-//  One box that one look found, and that look: 'w' the whole screen, 'z' the enlarged middle, 't' a part of the thorough scan.
+//  One box that one look found, and that look: 'w' the whole screen, 'z' the enlarged middle, 't' a part of the thorough scan, 'n' a new
+//  picture (second_look() and vote_look(): only the PokéStops).
 struct RawHit{
     Detection found;                    //  (the middle in pixels of the whole screen)
     char source = 'w';
@@ -106,7 +107,8 @@ public:
     //  Something that could be a Pokémon (a weak hit in the whole screen or in the enlarged look) at the last map_objects().
     bool hint = false;
     Thresholds th;
-    //  Every box of every look of the last map_objects() (a Pokémon from 0.2 on, anything else as the whole screen gave it).
+    //  Every box of every look since the last map_objects(), from 0.2 on: the Pokémon and the PokéStops, and the gyms of the whole screen.
+    //  (The PokéStops of the enlarged looks are not in the answer of map_objects(): they are there to know what stands at the foot of one.)
     std::vector<RawHit> raw;
     double second_best = 0.0;
 
@@ -120,6 +122,7 @@ private:
         Box box;
     };
     static cv::Rect inside(const cv::Mat& img, const Box& box);
+    void keep_stops(const std::vector<Detection>& found, const Box& box);
     std::vector<Hit> hits_of(const std::vector<Detection>& found, const Box& box, char source);
 
     Detector& m_detector;

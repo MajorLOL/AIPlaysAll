@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: weitere Zeilen für die Fehlerkarte auf der Programmseite (Ton, Port des Boards, schwarzes Bild), in dieser Sprache.",
+ "No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.": "Es kam kein Ton vom Spiel an, und dieses Programm hört darauf. Prüfe, ob der Ton der Capture Card gewählt ist und ob die Konsole ihren Ton über HDMI sendet. Ist das Lämpchen Ton grün, drücke wieder Start.",
+ "Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.": "Ein anderes Programm benutzt den Port des Boards. Schließe es (zum Beispiel die Arduino IDE, einen Slicer für 3D-Drucker oder ein anderes AIPlaysAll) und drücke dann wieder Start.",
+ "Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.": "Dein Benutzer darf den Port des Boards noch nicht benutzen. Füge ihn unter Linux einmal zu der Gruppe hinzu, die das darf (oft \"dialout\"), melde dich ab und wieder an und drücke dann Start.",
+ "The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.": "Das Bild ist schwarz. Prüfe, ob die Konsole an und wach ist und ob ihr HDMI-Kabel zur Capture Card geht, und drücke dann wieder Start."
+}

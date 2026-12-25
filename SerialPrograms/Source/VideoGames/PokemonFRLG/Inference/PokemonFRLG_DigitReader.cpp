@@ -181,10 +181,46 @@ static std::optional<uint32_t> digit_cutoff(Logger& logger, const ImageViewRGB32
     return cutoff;
 }
 
+// Return the column between two digits of a merged blob: of the columns within `reach`
+// of `expected_x`, the one whose darkest pixel is the lightest (the closest one if there
+// are several). Digits have a column of the game's pixels without ink between them.
+//
+// Cutting the blob in equal parts is not enough: the last digit has no such column after
+// it, so the parts are narrower than the distance from digit to digit, and the error adds
+// up. At 720p the last of five digits was cut together with the right edge of the digit
+// before it, and a 0 or a 9 there was read as a 3.
+static size_t find_digit_gap(
+    const ImageViewRGB32& region,
+    size_t expected_x, size_t reach,
+    size_t min_y, size_t max_y
+){
+    auto darkest = [&](size_t x) -> uint32_t{
+        uint32_t ret = 0xffffffff;
+        for (size_t y = min_y; y < max_y; ++y){
+            uint32_t p = region.pixel(x, y);
+            ret = std::min(ret, (p & 0xff) + ((p >> 8) & 0xff) + ((p >> 16) & 0xff));
+        }
+        return ret;
+    };
+
+    size_t best_x = expected_x;
+    uint32_t best = darkest(expected_x);
+    for (size_t distance = 1; distance <= reach; ++distance){
+        for (size_t x : {expected_x - distance, expected_x + distance}){
+            uint32_t current = darkest(x);
+            if (current > best){
+                best = current;
+                best_x = x;
+            }
+        }
+    }
+    return best_x;
+}
+
 // ---------------------------------------------------------------------------
 // Main function
 // ---------------------------------------------------------------------------
-int read_digits_waterfill_template(
+std::string read_digit_string_waterfill_template(
     Logger& logger,
     const ImageViewRGB32& stat_region,
     DigitTemplateType template_type,
@@ -196,7 +232,7 @@ int read_digits_waterfill_template(
 
     if (!stat_region){
         logger.log("DigitReader: empty stat region.", COLOR_RED);
-        return -1;
+        return "";
     }
 
     // ------------------------------------------------------------------
@@ -220,7 +256,7 @@ int read_digits_waterfill_template(
     // ------------------------------------------------------------------
     const std::optional<uint32_t> cutoff = digit_cutoff(logger, blurred_img);
     if (!cutoff){
-        return -1;
+        return "";
     }
     const uint32_t cutoff_color = 0xff000000u | (*cutoff << 16) | (*cutoff << 8) | *cutoff;
     PackedBinaryMatrix matrix =
@@ -254,7 +290,7 @@ int read_digits_waterfill_template(
 
     if (blobs.empty()){
         logger.log("DigitReader: waterfill found no digit blobs.", COLOR_RED);
-        return -1;
+        return "";
     }
 
     // ------------------------------------------------------------------
@@ -280,10 +316,25 @@ int read_digits_waterfill_template(
         }
 
         size_t split_w = width / expected_digits;
+        size_t next_x = obj.min_x;
 
         for (int i = 0; i < expected_digits; ++i){
-            size_t min_x = obj.min_x + i * split_w;
-            size_t max_x = (i == expected_digits - 1) ? obj.max_x : obj.min_x + (i + 1) * split_w;
+            size_t min_x = next_x;
+            size_t max_x;
+            if (i == expected_digits - 1){
+                max_x = obj.max_x;
+            }else if (template_type == DigitTemplateType::LevelBox){
+                // A level's digits are drawn with their dark shadow, which fills the
+                // column between them: no gap to look for.
+                max_x = obj.min_x + (i + 1) * split_w;
+            }else{
+                max_x = find_digit_gap(
+                    stat_region,
+                    obj.min_x + (i + 1) * width / expected_digits, split_w / 3,
+                    obj.min_y, obj.max_y
+                );
+            }
+            next_x = max_x;
 
             // Crop the unblurred region to the split bounding box,
             // shrink to the glyph so a captured drop shadow doesn't cause an offset
@@ -345,6 +396,20 @@ int read_digits_waterfill_template(
         }
     }
 
+    return result_str;
+}
+
+int read_digits_waterfill_template(
+    Logger& logger,
+    const ImageViewRGB32& stat_region,
+    DigitTemplateType template_type,
+    double rmsd_threshold,
+    const std::string& dump_prefix,
+    bool save_debug_images
+){
+    const std::string result_str = read_digit_string_waterfill_template(
+        logger, stat_region, template_type, rmsd_threshold, dump_prefix, save_debug_images
+    );
     if (result_str.empty()){
         return -1;
     }
