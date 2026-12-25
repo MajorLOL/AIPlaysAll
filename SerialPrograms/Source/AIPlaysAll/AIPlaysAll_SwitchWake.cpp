@@ -13,10 +13,7 @@
 #include <sstream>
 #include <utility>
 #include <vector>
-#include <QCoreApplication>
 #include <QFile>
-#include <QProcess>
-#include <QTemporaryDir>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
@@ -26,6 +23,7 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "SwitchWake/main/wake_advert.h"
+#include "AIPlaysAll_BoardFirmware.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_SwitchWake.h"
 
@@ -214,92 +212,19 @@ SwitchWake::SwitchWake()
 }
 
 
-void SwitchWake::install(ProgramEnvironment& env, CancellableScope& scope, const std::string& chip){
-    const std::string port = PORT;
-    std::string why;
-    if (!claim_board_port(port, why)){
-        throw UserSetupError(env.logger(), why);
-    }
-    //  esptool opens the port itself. The claim was only to ask.
-    release_board_port(port);
-
-    const FlashTool tool = find_flash_tool(QCoreApplication::applicationDirPath());
-    if (!tool.found){
-        throw UserSetupError(env.logger(), "The flash tool (esptool) is not on this computer.");
-    }
-    QTemporaryDir folder;
-    const QString file = folder.filePath("switch-wake.bin");
-    if (!folder.isValid() || !QFile::copy(QString::fromStdString(firmware_resource(chip)), file)){
-        throw UserSetupError(env.logger(), "The firmware could not be written to the folder for temporary files.");
-    }
-
-    env.log("Putting the firmware on the board at " + port + "...", COLOR_BLUE);
-    //  esptool before version 5 wants an underscore in the command.
-    QString output;
-    for (bool underscore : {false, true}){
-        QProcess process;
-        process.setProcessChannelMode(QProcess::MergedChannels);
-        process.start(tool.program, flash_arguments(
-            tool, QString::fromStdString(chip), QString::fromStdString(port), file, 460800, underscore
-        ));
-        if (!process.waitForStarted(10000)){
-            throw UserSetupError(env.logger(), "The flash tool (esptool) does not start.");
-        }
-        const WallClock end = current_time() + std::chrono::minutes(3);
-        output.clear();
-        while (!process.waitForFinished(100) && process.state() != QProcess::NotRunning){
-            if (current_time() >= end){
-                process.kill();
-                process.waitForFinished(2000);
-                throw UserSetupError(env.logger(), "The flash tool (esptool) takes too long. Unplug the board and try again.");
-            }
-            try{
-                scope.throw_if_cancelled();
-            }catch (...){
-                process.kill();
-                process.waitForFinished(2000);
-                throw;
-            }
-        }
-        output = QString::fromLocal8Bit(process.readAll());
-        if (process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0){
-            env.log("The firmware is on the board. Now let it learn from the controller.", COLOR_GREEN);
-            return;
-        }
-        if (!output.contains("invalid choice") && !output.contains("No such command")){
-            break;
-        }
-    }
-    env.log("esptool: " + output.right(2000).toStdString(), COLOR_RED);
-    const QString other = parse_wrong_chip(output);
-    if (!other.isEmpty()){
-        throw UserSetupError(env.logger(), "This board is an " + other.toStdString() + ". Choose that one.");
-    }
-    throw UserSetupError(
-        env.logger(),
-        "The firmware did not get on the board at " + port + ". Hold BOOT on the board while it connects, and try again. "
-        "The log has what the flash tool said."
-    );
-}
-
-
 void SwitchWake::program(ProgramEnvironment& env, CancellableScope& scope){
     const std::string port = PORT;
     if (port.empty()){
-        std::string ports;
-        for (const PortInfo& info : find_ports()){
-            if (is_board_port(info)){
-                ports += (ports.empty() ? "" : ", ") + board_port_name(info.name).toStdString();
-            }
-        }
         throw UserSetupError(
             env.logger(),
-            "Type the port of the second board. Boards on this computer: " + (ports.empty() ? "none" : ports) + "."
+            "Type the port of the second board. Boards on this computer: " + boards_on_this_computer() + "."
         );
     }
     const Task task = TASK;
     if (task == Task::INSTALL_ESP32 || task == Task::INSTALL_ESP32S3){
-        install(env, scope, task == Task::INSTALL_ESP32 ? "esp32" : "esp32s3");
+        const std::string chip = task == Task::INSTALL_ESP32 ? "esp32" : "esp32s3";
+        put_firmware_on_board(env, scope, chip, port, QString::fromStdString(firmware_resource(chip)));
+        env.log("The firmware is on the board. Now let it learn from the controller.", COLOR_GREEN);
         return;
     }
 

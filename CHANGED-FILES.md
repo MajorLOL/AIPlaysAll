@@ -1023,6 +1023,27 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## A wireless board for the Switch 2 (26 December 2026)
+
+- A `.github/workflows/switch2-wireless.yml`
+- A `Switch2Wireless/README.md`
+- A `Switch2Wireless/CMakeLists.txt`
+- A `Switch2Wireless/get_espp.sh`
+- A `Switch2Wireless/partitions.csv`
+- A `Switch2Wireless/sdkconfig.defaults`
+- A `Switch2Wireless/main/BoardCore.h`
+- A `Switch2Wireless/main/CMakeLists.txt`
+- A `Switch2Wireless/main/main.cpp`
+- A `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## One working memory for the AI models (23 December 2026)
 
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
