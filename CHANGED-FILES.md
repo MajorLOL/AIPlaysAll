@@ -23,7 +23,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 0 | 2 | 0 |
+| `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 95 | 23 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
@@ -33,7 +33,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 2 | 8 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 4 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 2 | 9 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
 | `SerialPrograms/cmake` | 0 | 1 | 0 |
 
@@ -492,6 +492,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 - M `SerialPrograms/Source/PokemonBDSP/Inference/ShinyDetection/PokemonBDSP_ShinyEncounterDetector.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.h`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_StarterReset.cpp`
@@ -715,6 +716,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-PokeJobsFarmer.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.cpp`
 
 ## `SerialPrograms/Source/VideoGames/ZeldaTotK`
 
