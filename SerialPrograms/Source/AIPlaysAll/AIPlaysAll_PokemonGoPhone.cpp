@@ -850,9 +850,16 @@ bool AgentHost::stop(){
     return (m_stop && m_stop()) || phone_gone();
 }
 
+void AgentHost::needed(bool on){
+    if (on && !m_needed){
+        m_contact->start_anew();
+    }
+    m_needed = on;
+}
+
 bool AgentHost::phone_gone() const{
     const double give_up = m_give_up_after;
-    if (give_up < 0){
+    if (give_up < 0 || !m_needed){
         return false;
     }
     const std::optional<double> gone = m_contact->gone_for();

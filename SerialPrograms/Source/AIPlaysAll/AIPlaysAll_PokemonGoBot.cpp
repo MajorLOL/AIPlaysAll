@@ -1293,6 +1293,7 @@ void run_steps(PhoneBot& bot, const std::function<void()>& beat){
                 //  "Stuck? No progress for 30:00" to Discord 25 min after each run ended (build 0.3.12.4, 16 December).
                 if (bot.daily_state().waiting.has_value()){
                     note_run_progress();
+                    bot.phone().needed(false);          //  (PhoneBot::watchdog() says so when a game is played again)
                 }
             }else{
                 bot.timers();
@@ -1327,7 +1328,10 @@ void run_steps(PhoneBot& bot, const std::function<void()>& beat){
 void run(PhoneBot& bot, const std::function<void()>& beat, double phone_gone_after){
     class GiveUp{
     public:
-        GiveUp(Phone::AgentHost& phone, double seconds) : m_phone(phone){ m_phone.give_up_after(seconds); }
+        GiveUp(Phone::AgentHost& phone, double seconds) : m_phone(phone){
+            m_phone.needed(true);
+            m_phone.give_up_after(seconds);
+        }
         GiveUp(const GiveUp&) = delete;
         GiveUp& operator=(const GiveUp&) = delete;
         ~GiveUp(){ m_phone.give_up_after(-1); }

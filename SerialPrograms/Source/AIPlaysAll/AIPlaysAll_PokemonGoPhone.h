@@ -197,6 +197,9 @@ public:
     //  A phone that has not answered for so many seconds ends the run: stop() says yes from then on, so that every wait in every part of
     //  the bot ends, and gone() says why. Below 0 (as it begins): never.
     void give_up_after(double seconds){ m_give_up_after = seconds; }
+    //  Is there something to play now?  Between two daily runs there is not: the phone may be away then, and that ends nothing. When it is needed
+    //  again it gets the whole time once more.
+    void needed(bool on);
     //  "the phone on USB has not answered for 10 min (...)": the phone is given up; nothing while it is not, or when the person stopped the run.
     std::optional<QString> gone();
 
@@ -295,6 +298,7 @@ private:
     std::function<bool()> m_stop;
     std::shared_ptr<MobileContact> m_contact = std::make_shared<MobileContact>();
     std::atomic<double> m_give_up_after{-1};
+    std::atomic<bool> m_needed{true};
     std::atomic<bool> m_gone_told{false};           //  the log says that the phone does not answer
     bool phone_gone() const;
     MobileAgent m_agent;

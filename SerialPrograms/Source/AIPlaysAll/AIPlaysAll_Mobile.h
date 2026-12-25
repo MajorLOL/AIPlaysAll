@@ -124,6 +124,9 @@ public:
     //  A request did not come through, and why. A failure long after the one before it (nothing was asked in between) starts anew.
     void failed(double now, const QString& why);
 
+    //  What was before does not count any more.
+    void start_anew();
+
     //  For how many seconds, up to the last request, none came through; nothing when the last one did.
     std::optional<double> gone_for() const;
     //  Why the last request did not come through.

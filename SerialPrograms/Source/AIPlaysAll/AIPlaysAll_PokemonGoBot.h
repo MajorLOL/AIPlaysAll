@@ -322,7 +322,8 @@ public:
     bool parties_due(const QString& package) override;
     void make_parties(const QString& package, const Daily::Beat& beat, const Daily::Ask& stop) override;
     //  There is no watchdog: the program is stopped by the person, and every call to the phone has a time limit.
-    void watchdog(const QString&, bool) override{}
+    //  (What does hang on it: while a game is played the phone has to be there.)
+    void watchdog(const QString&, bool on) override{ if (on){ m_phone.needed(true); } }
     double slot_time(double now, int hours, int minutes) override;
     QString local_text(double moment) override;
     //  The events of Pokémon GO from the calendar given with set_events() (none without one, or when the switch "events" is off).

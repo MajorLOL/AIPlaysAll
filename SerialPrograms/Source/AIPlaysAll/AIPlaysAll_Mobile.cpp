@@ -1342,6 +1342,12 @@ void MobileContact::failed(double now, const QString& why){
     m_why = why;
 }
 
+void MobileContact::start_anew(){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_since.reset();
+    m_why.clear();
+}
+
 std::optional<double> MobileContact::gone_for() const{
     std::lock_guard<std::mutex> lock(m_lock);
     if (!m_since.has_value()){
@@ -3824,6 +3830,63 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         std::lock_guard<std::mutex> lock(gone_lock);
                         check(!gone_stop.load() && gone_error.startsWith("the phone on USB has not answered for") && gone_error.contains("device offline"),
                               "a phone whose cable comes out ends a daily run too (" + gone_error + " | " + gone_told.mid(std::max<qsizetype>(0, gone_told.size() - 20)).join(" | ") + ")");
+                    }
+                    //  A daily run that is over and waits for tomorrow: a phone that is taken along in the meantime ends nothing.
+                    {
+                        const QString had_allow = home_folder + "/gamebot_allow_unsupported";
+                        const bool allowed = QFile::exists(had_allow);
+                        write_text(had_allow, "");
+                        const QString night_folder = scratch.path() + "/night";
+                        QDir().mkpath(night_folder);
+                        const double night_now = (double)QDateTime::currentSecsSinceEpoch();
+                        QJsonObject over;
+                        over["start"] = night_now;
+                        over["slot"] = night_now;
+                        over["done"] = QJsonArray{"com.nianticlabs.pokemongo", "com.nianticlabs.pokemongo.ares"};
+                        write_text(night_folder + "/gamebot_daily.json", QJsonDocument(over).toJson());
+                        std::mutex night_lock;
+                        QStringList night_told;
+                        std::atomic<bool> night_stop{false};
+                        std::atomic<bool> night_done{false};
+                        AgentHost sleeping("127.0.0.1", port, token, options, [&](const QString& line){
+                            std::lock_guard<std::mutex> lock(night_lock);
+                            night_told << line;
+                            if (line.contains("next run at")){
+                                write_text(off_file, "");
+                            }
+                        }, [&]{ return night_stop.load(); });
+                        QString night_end = "it went on";
+                        std::thread night_timer([&]{
+                            //  (once the phone is off: a while in which it is asked and does not answer)
+                            for (int i = 0; i < 600 && !night_done.load() && !QFile::exists(off_file); i++){
+                                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                            }
+                            for (int i = 0; i < 20 && !night_done.load(); i++){
+                                MobileInfo nobody;
+                                (void)sleeping.agent().info(nobody);
+                                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                            }
+                            night_stop = true;
+                        });
+                        {
+                            PokemonGo::Bot::PhoneBot waits(sleeping, PokemonGo::Bot::Switches{{"daily_cycle", true}}, {{"daily_force", ""}}, night_folder);
+                            try{
+                                PokemonGo::Bot::run(waits, {}, 0);
+                            }catch (const PokemonGo::Flow::Interrupted&){
+                                night_end = "stopped by the person";
+                            }catch (const std::exception& e){
+                                night_end = QString::fromUtf8(e.what());
+                            }
+                        }
+                        night_done = true;
+                        night_timer.join();
+                        QFile::remove(off_file);
+                        if (!allowed){
+                            QFile::remove(had_allow);
+                        }
+                        std::lock_guard<std::mutex> lock(night_lock);
+                        check(night_end == "stopped by the person" && said(night_told, "next run at"),
+                              "a phone that is away between two daily runs does not end the program (" + night_end + " | " + night_told.join(" | ") + ")");
                     }
                     //  The parts of the bot on their own (Chapter::run, run_chapter() of gamebot.py): the list, the words of the log, a part that is
                     //  stopped, and parts that find the game on another screen than the one they need (no models here: every screen is 'onbekend').
