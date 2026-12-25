@@ -74,6 +74,12 @@ Json CHAPTER6(){
                 //  (The Rare Candy here is behind boulders: Strength comes later.)
                 heal(PC("FUCHSIA"), "WardenToFuchsiaPC"),
                 save(),
+                //  Blastoise learns no good WATER move by itself before HYDRO PUMP
+                //  at 68: HM03, and TM03 from Misty.
+                short_story({"SQUIRTLE"}, Json{
+                    teach(2, 1, "SURF"),
+                    teach_tm(1, "WATER PULSE|WATER GUN"),
+                }, "SURF and WATER PULSE for Blastoise?"),
             }},
         }),
         obj({

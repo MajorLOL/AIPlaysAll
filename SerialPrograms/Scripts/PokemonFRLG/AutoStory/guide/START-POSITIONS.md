@@ -902,10 +902,15 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Route 23 | (5, 35) | up | Start of the segment (the segment before saves here) | WALK: ToVictoryRoad |
+| **180** | Indigo Plateau Pokemon Center 1F | (13, 12) | up | After a save | SKIP_UNLESS_SHORT: Max Elixir for the Elite Four? |
 
 **Step 1:** Route 23 (5, 35), facing up
 
 ![C9_04_VICTORY_ROAD step 1](images/Route23_5_35_up.png)
+
+**Step 180:** Indigo Plateau Pokemon Center 1F (13, 12), facing up
+
+![C9_04_VICTORY_ROAD step 180](images/IndigoPlateau_PokemonCenter_1F_13_12_up.png)
 
 ## C10_01_GRIND_LEAGUE
 

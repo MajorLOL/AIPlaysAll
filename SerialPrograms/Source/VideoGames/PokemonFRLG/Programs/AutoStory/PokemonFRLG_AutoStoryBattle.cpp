@@ -2057,7 +2057,9 @@ bool story_keeps_move(int move, const StoryBattleSettings& settings){
         return false;
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
-    return info.hm || (settings.keep_sweet_scent && std::string(info.name) == "SWEET SCENT");
+    return info.hm ||
+        (settings.keep_sweet_scent && std::string(info.name) == "SWEET SCENT") ||
+        (settings.keep_return && std::string(info.name) == "RETURN");
 }
 
 int choose_move_to_forget(const int moves[4], int new_move, const StoryBattleSettings& settings){

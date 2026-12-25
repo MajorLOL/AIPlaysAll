@@ -133,7 +133,10 @@ enum class StepType : uint8_t{
                         //  line, p3 = the highest wild level there (below it, the
                         //  member only takes part and shares the experience)
     TEACH_HM,           //  p0 = HM rank in the TM Case, p1 = party slot (1-6),
-                        //  p2 = move slot to forget (-1: decide), text = move
+                        //  p2 = move slot to forget (-1: decide), text = move, or
+                        //  "MOVE|A|B": in place of A if it knows it, or else of B;
+                        //  p3 = 1: a TM, found in the TM Case by the name of its move (p0 is
+                        //  not used). Not there: the story goes on without it
     CATCH,              //  text = species slugs (comma separated), p0 = balls, dir = back and forth,
                         //  p4 = the length of the grass line
     WAIT,               //  p0 = ms
@@ -150,7 +153,8 @@ enum class StepType : uint8_t{
                         //  p4 > 0: only when the money trip won p4 battles or more (REMATCH)
     HEAL_ITEMS,         //  heal the party with items from the bag; p0: 0 after a room of the
                         //  first League, 1 after a legendary Pokemon, 2 after a room of the
-                        //  League again, 3 the same before the Champion
+                        //  League again, 3 the same before the Champion; p1 = 1: with the
+                        //  option "Short story" then a MAX ELIXIR for the lead, if there is one
     USE_ITEM,           //  use an item on party slot p0; text = a word of its description
     TEAM,               //  p0 = 1: trainer battles are fought by the whole team from now on
     RESET,              //  The Hall of Fame: A now and then for p0 ms (the game saves on
@@ -303,6 +307,9 @@ enum class StepType : uint8_t{
                         //  skipped as well when the fossil is the other one
     SKIP_UNLESS_X_ITEMS,//  unless the option "X items instead of training" is on, skip the
                         //  next p0 steps (the X items bought at the Celadon Department Store)
+    SKIP_UNLESS_SHORT,  //  unless the option "Short story" is on, skip the next p0 steps (a TM
+                        //  for the lead, the MAX ELIXIR of Route 23). They stand after the last
+                        //  SAVE of a segment and end where they start: a save fits both ways
 };
 
 struct StoryStep{

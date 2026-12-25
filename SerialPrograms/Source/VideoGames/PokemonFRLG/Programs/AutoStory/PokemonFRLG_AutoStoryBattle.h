@@ -152,6 +152,10 @@ struct StoryBattleSettings{
     //  offered and never forgotten, as an HM (for Shiny Hunt - Sweet Scent
     //  after the story).
     bool keep_sweet_scent = false;
+    //  The option "Short story", Venusaur: RETURN is kept as an HM. Its power
+    //  (102 for a Pokemon that likes the player) is not known to the program,
+    //  which counts it as 50 and would give it up for SOLARBEAM.
+    bool keep_return = false;
 
     //  The species and level of the one that fights, if known (training):
     //  the moves are then valued by the damage they do with its stats
