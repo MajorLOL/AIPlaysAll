@@ -475,6 +475,40 @@ public:
 };
 
 
+//  A seed that "Find the target myself" picks is reached with the button and at the time
+//  that the search counted with, in every seed list.
+class Test_RngTargetSeedMatch : public UnitTest{
+public:
+    Test_RngTargetSeedMatch()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Same way to a seed")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (Language language : {Language::English, Language::Japanese}){
+            const bool blackout = language != Language::Japanese;
+            for (bool firered : {true, false}){
+                const std::string path = seeds_json_path(firered, language);
+                const SeedsDatabase database(path);
+                for (SoundSetting sound : {SoundSetting::Mono, SoundSetting::Stereo}){
+                    for (const InitialSeedEntry& entry : initial_seed_entries(database, sound, "Help", blackout)){
+                        const SeedMatch match = database.find_seed(entry.seed, sound, 5, blackout);
+                        if (!match.found
+                            || match.seed_delay != entry.seed_time_ms
+                            || match.seed_button != entry.seed_button
+                            || match.extra_button != entry.blackout_button
+                        ){
+                            return path + ", seed " + hex(entry.seed) + ": found at " + std::to_string(match.seed_delay)
+                                + " ms instead of " + std::to_string(entry.seed_time_ms) + " ms";
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 //  When a hit without a shiny counts, before any SID is ruled out.
 class Test_RngTargetProof : public UnitTest{
 public:
@@ -636,6 +670,7 @@ void add_tests_RngTargetSearch(UnitTestDatabase& database){
     database.add<Test_RngTargetCandidates>();
     database.add<Test_RngTargetRanking>();
     database.add<Test_RngTargetEarlySeeds>();
+    database.add<Test_RngTargetSeedMatch>();
     database.add<Test_RngTargetProof>();
     database.add<Test_RngMessages>();
     database.add<Test_RngTargetSidList>();

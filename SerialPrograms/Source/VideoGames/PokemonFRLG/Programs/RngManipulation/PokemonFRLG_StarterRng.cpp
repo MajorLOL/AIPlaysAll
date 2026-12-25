@@ -676,7 +676,11 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     SeedButton SEED_BUTTON = SeedButton::A;
     BlackoutButton EXTRA_BUTTON = BlackoutButton::None;
     auto use_seed = [&](){
-        const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+        //  A target that was found is reached the way find_target() found it.
+        const SeedMatch seed_match = seeds_db.find_seed(
+            TARGET_SEED, SOUND, SEED_RADIUS,
+            !FIND_TARGET || LANGUAGE != Language::Japanese
+        );
         if (!seed_match.found){
             throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
         }
