@@ -21,6 +21,7 @@
 #include "PokemonFRLG_RngNavigation.h"
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
+#include "PokemonFRLG_RngFishing.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
@@ -476,7 +477,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         );
 
         env.log("Resetting Game...");
-        reset_and_perform_blind_sequence(
+        uint16_t extra_casts = reset_and_perform_blind_sequence(
             env.console, context, LANGUAGE, TARGET, 
             SEED_BUTTON, EXTRA_BUTTON, timings, 
             launch_delay, safari_zone, PROFILE
@@ -582,9 +583,13 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             continue;
         }
 
+        // each extra cast of the rod advances the RNG on top of the time that passes
+        RngCalibrations hit_calibrations = calibrations;
+        hit_calibrations.ingame_offset += FISHING_ADVANCES_PER_CAST * extra_casts;
+
         std::vector<AdvRngState> search_hits = refine_calibration_with_rare_candy(
             env, context, LANGUAGE, pokemon, filters, base_stats,
-            uncertain_history, calibration_history, calibrations,
+            uncertain_history, calibration_history, hit_calibrations,
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Any, safari_zone,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){

@@ -35,6 +35,7 @@
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
@@ -80,6 +81,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_PartyLevelUpReader(database);
     add_tests_PartyMenuDetector(database);
     add_tests_PrizeSelectDetector(database);
+    add_tests_RngFishing(database);
     add_tests_RngPlanTracker(database);
     add_tests_RngTargetSearch(database);
     add_tests_PartySlotDetector(database);

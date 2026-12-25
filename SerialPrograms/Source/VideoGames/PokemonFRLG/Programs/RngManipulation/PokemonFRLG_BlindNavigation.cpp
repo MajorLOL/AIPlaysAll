@@ -14,6 +14,7 @@
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "PokemonFRLG_BlindNavigation.h"
 #include "PokemonFRLG_RngCalibration.h"
+#include "PokemonFRLG_RngFishing.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -54,6 +55,10 @@ static const uint64_t MIN_TITLE_SCREEN_DELAY = 29650;
 
 // The minimum delay (ms) before the final button press to avoid button press drops
 static const uint64_t MIN_PRESS_GAP = 300;
+
+// How long before the queued button presses end the next ones are queued while fishing.
+// The queue must never run dry, as that would delay the final button press.
+static const Milliseconds FISHING_QUEUE_AHEAD = 1500ms;
 
 // frames, approximate
 static const int64_t DEFAULT_ADVANCES_OFFSET = 160;
@@ -406,10 +411,46 @@ void use_rock_smash(ProControllerContext& context, uint64_t ingame_delay){
     context.wait_for_all_requests();
 }
 
-void use_registered_fishing_rod(ProControllerContext& context, uint64_t ingame_delay){
+// text_watcher: reads what became of a cast, to cast again when nothing bites. Null to cast only once.
+// press_time: when the final button press comes, at the earliest. It only tells when to look at the text:
+// the timing of the button presses comes from the queue alone.
+void use_registered_fishing_rod(
+    ProControllerContext& context, uint64_t ingame_delay,
+    FishingTextWatcher* text_watcher, WallClock press_time
+){
     uint32_t rng_wait = 50 * random_u32(0, 20); // helps avoid always hitting "Not even a nibble" (?)
     pbf_wait(context, std::chrono::milliseconds(rng_wait));
-    pbf_press_button(context, BUTTON_MINUS, 200ms, std::chrono::milliseconds(ingame_delay - rng_wait - FISHING_FIXED_DURATION));
+
+    // from the end of the queue to the final button press
+    uint64_t time_left = ingame_delay - rng_wait - FISHING_FIXED_DURATION + 200;
+    uint64_t cast_duration = time_left;
+    if (text_watcher != nullptr){
+        cast_duration = fishing_cast_duration(time_left);
+        text_watcher->watch_cast(press_time - std::chrono::milliseconds(time_left));
+    }
+    pbf_press_button(context, BUTTON_MINUS, 200ms, std::chrono::milliseconds(cast_duration - 200));
+    time_left -= cast_duration;
+
+    while (time_left > 0){
+        const WallClock queue_end = press_time - std::chrono::milliseconds(time_left);
+        context.wait_until(queue_end - FISHING_QUEUE_AHEAD);
+        if (current_time() > queue_end){
+            context->logger().log("The next button presses are queued too late. This attempt may miss the target.", COLOR_RED);
+        }
+        FishingSlot slot = next_fishing_slot(time_left, text_watcher->text());
+        if (slot.cast){
+            text_watcher->watch_cast(queue_end + std::chrono::milliseconds(FISHING_CLOSE_TEXT_DURATION));
+            pbf_press_button(context, BUTTON_B, 200ms, std::chrono::milliseconds(FISHING_CLOSE_TEXT_DURATION - 200));
+            pbf_press_button(context, BUTTON_MINUS, 200ms, std::chrono::milliseconds(slot.duration - FISHING_CLOSE_TEXT_DURATION - 200));
+        }else{
+            pbf_wait(context, std::chrono::milliseconds(slot.duration));
+        }
+        time_left -= slot.duration;
+    }
+    if (text_watcher != nullptr){
+        text_watcher->stop();
+    }
+
     pbf_press_button(context, BUTTON_A, 200ms, 800ms);
     context.wait_for_all_requests();
 }
@@ -694,8 +735,17 @@ void perform_blind_sequence(
     BlackoutButton extra_button,
     const RngTimings& timings,
     bool safari_zone,
-    ConsoleType console_type
+    ConsoleType console_type,
+    FishingTextWatcher* fishing_text_watcher
 ){
+    // when the button press that hits the target comes, at the earliest
+    const WallClock press_time = current_time() + std::chrono::milliseconds(
+        80 + (console_type == ConsoleType::Switch1 ? 750 : 0)
+        + timings.seed_delay + timings.csf_delay
+        + (timings.teachy_delay > 0 ? 14067 + timings.teachy_delay : 0)
+        + timings.ingame_delay
+    );
+
     pbf_press_button(context, BUTTON_A, 80ms, 0ms); // start the game from the Home screen
     set_seed_after_delay(context, seed_button, extra_button, timings.seed_delay, console_type);
     load_game_after_delay(context, timings.csf_delay);
@@ -786,7 +836,7 @@ void perform_blind_sequence(
         use_rock_smash(context, timings.ingame_delay);
         return;
     case PokemonFRLG_RngTarget::fishing:
-        use_registered_fishing_rod(context, timings.ingame_delay);
+        use_registered_fishing_rod(context, timings.ingame_delay, fishing_text_watcher, press_time);
         return;
     case PokemonFRLG_RngTarget::safarizonecenter:
         modified_ingame_delay = timings.ingame_delay - safari_zone_entrance_duration(language) - SAFARI_CENTER_WALK_DURATION;
@@ -816,7 +866,7 @@ void perform_blind_sequence(
     case PokemonFRLG_RngTarget::safarizonefish:
         modified_ingame_delay = timings.ingame_delay - safari_zone_entrance_duration(language) - SAFARI_FISH_WALK_DURATION;
         walk_to_safarizonefish(context, language);
-        use_registered_fishing_rod(context, modified_ingame_delay);
+        use_registered_fishing_rod(context, modified_ingame_delay, fishing_text_watcher, press_time);
         return;
     case PokemonFRLG_RngTarget::raikou:
     case PokemonFRLG_RngTarget::entei:

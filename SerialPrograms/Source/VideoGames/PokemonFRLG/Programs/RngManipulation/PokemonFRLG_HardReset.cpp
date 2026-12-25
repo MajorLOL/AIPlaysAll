@@ -16,6 +16,7 @@
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_BlindNavigation.h"
 #include "PokemonFRLG_HardReset.h"
+#include "PokemonFRLG_RngFishing.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -208,7 +209,7 @@ void rng_reset_and_return_home(
 }
 
 
-void reset_and_perform_blind_sequence(
+uint16_t reset_and_perform_blind_sequence(
     ConsoleHandle& console, 
     ProControllerContext& context, 
     const Language& language,
@@ -222,6 +223,8 @@ void reset_and_perform_blind_sequence(
 ){
     rng_reset_and_return_home(console, context, launch_delay, profile); 
     ConsoleType console_type = console.state().console_type();
+    const bool cast_again = (target == PokemonFRLG_RngTarget::fishing || target == PokemonFRLG_RngTarget::safarizonefish)
+        && prepare_fishing_text_reading(console, language);
 
     // attempt to resume the game and perform the blind sequence
     // by this point, the license check should be over, so we don't need to worry about it when resuming the game
@@ -238,13 +241,19 @@ void reset_and_perform_blind_sequence(
         UpdateMenuWatcher update_detector(console);
         StartGameUserSelectWatcher user_selection_detector(console);
         // any other fail conditions should be added here
+        std::vector<PeriodicInferenceCallback> callbacks{ update_detector, user_selection_detector };
+        FishingTextWatcher fishing_text_watcher(console, language);
+        if (cast_again){
+            callbacks.emplace_back(fishing_text_watcher, 500ms);
+        }
+        FishingTextWatcher* text_watcher = cast_again ? &fishing_text_watcher : nullptr;
         context.wait_for_all_requests();
         int ret = run_until<ProControllerContext>(
             console, context,
-            [language, target, seed_button, extra_button, timings, safari_zone, console_type](ProControllerContext& context){
-                perform_blind_sequence(context, language, target, seed_button, extra_button, timings, safari_zone, console_type);
+            [language, target, seed_button, extra_button, timings, safari_zone, console_type, text_watcher](ProControllerContext& context){
+                perform_blind_sequence(context, language, target, seed_button, extra_button, timings, safari_zone, console_type, text_watcher);
             },
-            { update_detector, user_selection_detector },
+            callbacks,
             5000ms
         );
 
@@ -265,7 +274,13 @@ void reset_and_perform_blind_sequence(
             go_home(console, context);
             continue;
         default:
-            return;
+            if (cast_again){
+                console.log(
+                    "Extra casts of the rod: " + std::to_string(fishing_text_watcher.extra_casts())
+                    + " (" + std::to_string(FISHING_ADVANCES_PER_CAST) + " RNG advances each)"
+                );
+            }
+            return fishing_text_watcher.extra_casts();
         }
     }
 }
