@@ -159,8 +159,8 @@ enum class TargetMatch{
     //  No other state around the target matches, or the stats were read at enough levels.
     PROVEN,
 };
-//  Level readings (5 to 8 for a starter) that are proof by themselves: at most 1 in 200,000
-//  other starters matches all four.
+//  Level readings (5 to 8 for a starter) that are proof by themselves: about 1 in 240,000
+//  other starters matches all four, and about 1 in 18,000 for the most common stats.
 inline constexpr size_t TARGET_PROOF_LEVELS = 4;
 
 //  "filters" are the IV ranges from the stats read at "levels_read" levels, and "seeds" the
