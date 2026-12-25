@@ -19506,6 +19506,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             store.set(Assistant::Secret::OBS_PASSWORD, "stream", error);
             QFile::remove(file);
         }
+        checker.check(!scrub_private_text(line).contains("Garden") && scrub_private_text(line).contains("<hidden>"),
+            "a key that the program keeps is taken out, whatever its form, also after it is gone from the file");
         {
             //  A key that a file still has from an earlier run, which nothing
             //  opened yet.
@@ -19524,8 +19526,6 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(unknown && scrub_private_text("Sent " + kept + ".") == "Sent <hidden>.",
                 "the keys in the files of the program are known before anything uses them");
         }
-        checker.check(!scrub_private_text(line).contains("Garden") && scrub_private_text(line).contains("<hidden>"),
-            "a key that the program keeps is taken out, whatever its form, also after it is gone from the file");
         checker.check(scrub_private_text("the stream goes on") == "the stream goes on",
             "a short password that is a word does not empty the log");
     }
