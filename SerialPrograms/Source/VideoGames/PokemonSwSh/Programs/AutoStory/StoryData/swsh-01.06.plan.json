@@ -1,0 +1,49 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.06",
+    "title": "Into the Slumbering Weald",
+    "metadata": {
+      "notes": "Starts on Hop's battle court after 01.05-starter-and-hop. Triggers Hop at the broken gate, clears his dialog, and walks through the Slumbering Weald entrance iris wipe.",
+      "source": "GamePilot 01.06-enter-weald"
+    },
+    "events": [
+      {
+        "id": "approach_weald_gate",
+        "action": "walk",
+        "why": "Walk down-left from the battle court to trigger Hop at the Slumbering Weald gate.",
+        "args": {
+          "legs": [[219, 4000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "enter_weald_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's dialog at the gate.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "cross_weald_entrance",
+        "action": "walk",
+        "why": "Walk into the Slumbering Weald entrance iris wipe.",
+        "args": {
+          "legs": [[243, 2500], [285, 6000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_in_weald",
+        "action": "mash_until_overworld",
+        "why": "Wait for control at the Slumbering Weald entrance.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

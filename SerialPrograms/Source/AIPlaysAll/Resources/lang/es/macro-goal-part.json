@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: Macro, the box that is saved with the goal picture: the part of the screen that is compared.",
+ "Save the goal with a box: only that part of the screen is compared (drag it on the video)": "Guardar la meta con un cuadro: solo se compara esa parte de la pantalla (dibújalo con el ratón sobre el vídeo)",
+ "For a small thing that changes, such as an icon, while the rest of the screen moves: draw the box close around it. The box is red on the video. The numbers are parts of the screen: 0.5 is half of it. The box is saved together with the goal picture, and playing uses the saved one: draw it before you save the goal, and save the goal again when you want another box.": "Para algo pequeño que cambia, como un icono, mientras el resto de la pantalla se mueve: dibuja el cuadro justo a su alrededor. El cuadro es rojo en el vídeo. Los números son partes de la pantalla: 0.5 es la mitad. El cuadro se guarda junto con la imagen de la meta, y al reproducir se usa el cuadro guardado: dibújalo antes de guardar la meta, y vuelve a guardar la meta si quieres otro cuadro.",
+ "<b>X Coordinate:</b>": "<b>Coordenada X:</b>",
+ "<b>Y Coordinate:</b>": "<b>Coordenada Y:</b>"
+}

@@ -6,11 +6,13 @@
  */
 
 #include <string>
+#include <thread>
 #include <QByteArray>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QHostAddress>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <algorithm>
 #include <initializer_list>
@@ -169,6 +171,7 @@ bool check_sysbot(const QString& text, QString& message){
             "Check that the Switch is on, awake and running its custom firmware, with sys-botbase 3 installed.",
             "Check the address under System Settings, Internet on the Switch, and that the computer is on the same network.",
             "sys-botbase listens on port 6000: write the address as 192.168.1.90:6000.",
+            "Did the Switch or Atmosphere get an update? Then put the newest sys-botbase 3 and ldn_mitm on the SD card too.",
         });
         return false;
     }
@@ -182,6 +185,16 @@ bool check_sysbot(const QString& text, QString& message){
     if (version.startsWith("2.")){
         message = tr_ui("This is sys-botbase %1: Pokemon Automation needs version 3.").arg(version.left(20)) + lines({
             "Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.",
+        });
+        return false;
+    }
+    if (version.isEmpty()){
+        //  Version 3 serves one connection at a time. A second one waits in the
+        //  queue of the Switch: connected, and never answered.
+        message = tr_ui("%1 connects but gives no answer: another program is probably using sys-botbase.").arg(host + ":" + QString::number(port)) + lines({
+            "sys-botbase 3 talks to one program at a time. Close the program that uses TCP: sys-botbase (look in the other installations too), and tools such as owoow or SysBot. Then test again.",
+            "Nothing else open? Restart the Switch: sys-botbase can hold on to a connection that broke off.",
+            "Check the address under System Settings, Internet on the Switch.",
         });
         return false;
     }
@@ -310,6 +323,39 @@ bool keep_net_console(const QString& code, const QString& host_typed, const QStr
     return true;
 }
 
+namespace{
+
+//  What the test of the connection says of a sys-botbase on this computer that
+//  answers "reply". Empty: nothing looks after the connection, as with version
+//  3 while it serves another program.
+bool check_made_up_sysbot(const QByteArray& reply, QString& address, QString& message){
+    QTcpServer server;
+    if (!server.listen(QHostAddress::LocalHost, 0)){
+        message = "no server for the test: " + server.errorString();
+        return false;
+    }
+    address = "127.0.0.1:" + QString::number(server.serverPort());
+    if (reply.isEmpty()){
+        return check_net_console("sysbot", address, "", message);
+    }
+    bool answers = false;
+    std::thread asking([&]{
+        answers = check_net_console("sysbot", address, "", message);
+    });
+    if (server.waitForNewConnection(WAIT_MS)){
+        QTcpSocket* socket = server.nextPendingConnection();
+        if (socket != nullptr && socket->waitForReadyRead(WAIT_MS)){
+            socket->readAll();
+            socket->write(reply);
+            socket->waitForBytesWritten(WAIT_MS);
+        }
+    }
+    asking.join();
+    return answers;
+}
+
+}
+
 int net_consoles_self_test(QStringList& report){
     int failures = 0;
     auto check = [&](bool ok, const QString& what){
@@ -331,6 +377,14 @@ int net_consoles_self_test(QStringList& report){
     split_sysbot_address("192.168.1.91", host, port);
     check(host == "192.168.1.91" && port == SYSBOT_PORT, "and without: the port 6000");
     check(!check_net_console("sysbot", "", "", message) && !message.isEmpty(), "sys-botbase: no address, no test");
+    QString address;
+    const auto first_line = [&message]{
+        return message.section('\n', 0, 0);
+    };
+    check(check_made_up_sysbot("3.33\r\n", address, message) && first_line() == tr_ui("sys-botbase %1 answers on the Switch.").arg("3.33"), "sys-botbase 3 is taken (" + message + ")");
+    check(!check_made_up_sysbot("2.5\r\n", address, message) && first_line() == tr_ui("This is sys-botbase %1: Pokemon Automation needs version 3.").arg("2.5"), "version 2 is refused, and named (" + message + ")");
+    check(!check_made_up_sysbot("HTTP/1.1 400 Bad Request\r\n", address, message) && first_line() == tr_ui("Something answers at %1, but it is not sys-botbase.").arg(address), "what is not sys-botbase is named so (" + message + ")");
+    check(!check_made_up_sysbot("", address, message) && first_line() == tr_ui("%1 connects but gives no answer: another program is probably using sys-botbase.").arg(address) && message.count('\n') == 3, "one that is busy with another program is named so, with what to do (" + message + ")");
     QString error;
     check(!keep_net_console("switch", "1.2.3.4", "", error) && !error.isEmpty(), "only those three are kept");
     check(takes_virtual_pad("psremote") && takes_virtual_pad("xboxremote") && takes_virtual_pad("steam"), "a virtual controller for what this computer plays");
