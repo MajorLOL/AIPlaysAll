@@ -58,6 +58,7 @@
 #include "CommonFramework/AudioPipeline/SinkPipeline_Tests.h"
 #include "CommonFramework/AudioPipeline/IO/AudioFileLoader_Tests.h"
 #include "CommonFramework/AudioPipeline/Spectrum/FFTStreamer.h"
+#include "CommonFramework/Environment/SystemSleep_Tests.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageStats_Tests.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_CustomFree_Tests.h"
@@ -145,6 +146,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_VideoFrameQt(ret);
     add_tests_SnapshotManager(ret);
     add_tests_StreamHistoryTracker(ret);
+    add_tests_SystemSleep(ret);
     add_tests_ControllerSession(ret);
     add_tests_JoystickTools(ret);
     ML::add_tests_ModelCache(ret);
