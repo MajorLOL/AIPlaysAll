@@ -12,7 +12,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 44 | 2 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 45 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -31,7 +31,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 15 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 17 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSwSh` | 2 | 9 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
@@ -204,6 +204,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.h`
 - M `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp`
+- M `SerialPrograms/Source/CommonFramework/Options/BoxOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.h`
 - M `SerialPrograms/Source/CommonFramework/Options/QtWidget/WallpaperWidget.cpp`
@@ -694,6 +695,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Settings.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`

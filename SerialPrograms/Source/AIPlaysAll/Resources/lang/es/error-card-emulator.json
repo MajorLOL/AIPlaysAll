@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: la tarjeta de error cuando un juego de GBA está en un emulador (menú HOME no encontrado), en este idioma.",
+ "The Home menu of the Switch was not found. Check the picture and the Board light. In an emulator: set Device in the Game Settings to GBA Emulator.": "No se encontró el menú HOME de la Switch. Comprueba la imagen y la luz Placa. En un emulador: pon Dispositivo en GBA Emulator en los Game Settings.",
+ "The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.": "El mGBA integrado no tiene sonido, y este programa escucha el sonido de los variocolor. Juega en una consola, o en el propio mGBA con su sonido como Audio Input."
+}

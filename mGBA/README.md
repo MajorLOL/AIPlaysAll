@@ -3,8 +3,8 @@
 AIPlaysAll can drive the Game Boy Advance emulator [mGBA](https://mgba.io/) the way it drives a
 Switch: the picture comes in as a video source, and the buttons go out as a controller. A small
 Lua script inside mGBA (`bridge.lua`) holds the emulator frame by frame, so every press lands on
-the frame the program meant. It makes it possible to try FireRed and LeafGreen programs and
-AI Plays without a console, a capture card or a board.
+the frame the program meant. It makes it possible to try the programs of FireRed and LeafGreen and
+of Ruby, Sapphire and Emerald, and AI Plays, without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
 it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests
@@ -21,7 +21,8 @@ install, no script to load:
    choose another game.
 2. As the controller, **TCP: mGBA Link** with its default address (`127.0.0.1:47801`): the
    built-in mGBA answers there for this program.
-3. For FireRed and LeafGreen: Settings of Pokémon FRLG, **Device: GBA Emulator (mGBA, experimental)**.
+3. For FireRed and LeafGreen, and for Ruby, Sapphire and Emerald: the game's own Game Settings,
+   **Device: GBA Emulator (mGBA, experimental)**.
 
 Pokémon Red, Blue and Yellow, and Gold, Silver and Crystal, each have a tile on the page with the
 games, with AI Plays and Macro. Any other game: AI Plays in Other Games.
@@ -49,8 +50,9 @@ The rest of this page is about the separate mGBA with `bridge.lua`, which stays 
    `[mgba-link] MgbaLink v1 ... listening on 127.0.0.1:47801` (or the next free port).
 3. In AIPlaysAll, choose **mGBA Link** as the video input and **TCP: mGBA Link** as the controller,
    both with the address the script printed (`127.0.0.1:47801` by default).
-4. For the FireRed and LeafGreen programs: Settings of Pokémon FRLG, **Device: GBA Emulator (mGBA,
-   experimental)**. The programs then skip the Switch's HOME menu and black border check.
+4. For the programs of FireRed and LeafGreen, and of Ruby, Sapphire and Emerald: the game's own Game
+   Settings, **Device: GBA Emulator (mGBA, experimental)**. The programs then skip the Switch's HOME
+   menu and black border check.
 
 Load the script again after each start of mGBA. To load a changed script, first use File > Reset in
 the scripting window.
@@ -58,8 +60,8 @@ the scripting window.
 ## How it works
 
 - **Picture:** the GBA picture (240x160) is scaled 6.5 times, without smoothing, into a 1920x1080
-  frame at the place where the Switch version shows it. The FRLG readers then see the same picture
-  as on a console.
+  frame at the place where the Switch version shows it. The readers of FRLG and of Ruby, Sapphire and
+  Emerald then see the same picture as on a console.
 - **Buttons:** the Pro Controller's A, B, L, R, Plus (Start), Minus (Select) and D-pad, and the left
   stick as D-pad past half way. The other buttons do nothing.
 - **Clock:** AIPlaysAll tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
@@ -82,7 +84,11 @@ older `bridge.lua` is loaded, the log says so once and AI Plays goes on without 
 
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not
   work on mGBA: HOME does nothing there. The AutoStory restarts with the game's own soft reset, which
-  works.
+  works. No program of Ruby, Sapphire and Emerald restarts through HOME.
+- The built-in mGBA gives no sound, so a hunt that listens for the shiny sound does not notice a shiny
+  there. Those of Ruby, Sapphire and Emerald say so and stop at the start; those of FireRed and
+  LeafGreen do not check it yet. Gift Reset of Ruby, Sapphire and Emerald looks at the summary screen
+  and needs no sound.
 - Save states as starting points for tests, and replaying a recorded run in CI.
 
 ## Credit
