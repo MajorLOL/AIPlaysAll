@@ -183,6 +183,7 @@ int ShinyHuntWild::fish(SingleSwitchProgramEnvironment& env, ProControllerContex
 void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     ShinyHuntWild_Descriptor::Stats& stats = env.current_stats<ShinyHuntWild_Descriptor::Stats>();
 
+    shiny_sound_check(env.console);
     home_black_border_check(env.console, context);
 
     const Method method = METHOD;

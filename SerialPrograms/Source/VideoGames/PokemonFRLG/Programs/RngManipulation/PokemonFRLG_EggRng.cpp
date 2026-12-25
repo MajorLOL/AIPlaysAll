@@ -23,6 +23,7 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_EggRng.h"
 
 namespace PokemonAutomation{
@@ -566,21 +567,22 @@ bool EggRng::held_frame_check(
     uint64_t advances_estimate = uint64_t(HELD_ADVANCES + 2 * elapsed_ms.count() / FRLG_FRAME_DURATION);
     env.log("Test pickup advances estimate: " + std::to_string(advances_estimate));    
 
+    auto search_eggs = [&](AdvRngFilters& f, uint64_t radius){
+        return get_egg_search_results(
+            env.console, egg_searcher, f,
+            { current_seed }, { current_seed },
+            HELD_ADVANCES, radius, advances_estimate, HELD_CHECK_ADVANCES_RADIUS,
+            PARENT_A, PARENT_B, COMPATIBILITY,
+            EGG_STATS.gender_threshold, 0
+        );
+    };
     std::vector<AdvRngState> held_hits = refine_egg_calibration(
         env, context, LANGUAGE, observed_egg, filters, EGG_STATS.base_stats,
         egg_uncertain_history, held_calibration_history, calibrations,
         MAX_HISTORY_LENGTH, candies_left,
         EggRefineOptions{ true, 1, 0 },
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
-        [&](AdvRngFilters& f){
-            return get_egg_search_results(
-                env.console, egg_searcher, f,
-                { current_seed }, { current_seed },
-                HELD_ADVANCES, advances_radius, advances_estimate, HELD_CHECK_ADVANCES_RADIUS,
-                PARENT_A, PARENT_B, COMPATIBILITY,
-                EGG_STATS.gender_threshold, 0
-            );
-        },
+        [&](AdvRngFilters& f){ return search_eggs(f, advances_radius); },
         [&](const std::vector<AdvRngState>& h){ HELD_CALIBRATION.set_hits(h); },
         [&](const AdvRngFilters& f){ RNG_FILTERS.set(f); },
         [&](const std::vector<std::pair<AdvRngState, AdvRngState>>& pairs){
@@ -591,7 +593,13 @@ bool EggRng::held_frame_check(
     candies_left -= uint64_t(observed_egg.stats.size() - 1);
 
     env.log("RNG Search finished");
-    update_failed_searches(failed_searches, held_hits);
+    if (held_hits.empty() && !search_eggs(filters, INITIAL_ADVANCES_RADIUS).empty()){
+        //  The search radius has become smaller since: a miss, not an egg that cannot match.
+        env.log("The egg matches further away from the target.");
+        failed_searches = 0;
+    }else{
+        update_failed_searches(failed_searches, held_hits);
+    }
 
     bool possibly_hit_held_frame = false;
     if (egg_uncertain_history.results.size()){
@@ -678,21 +686,22 @@ bool EggRng::pickup_frame_check(
     RNG_FILTERS.set(filters);
 
     // ...and narrow down possible hits
+    auto search_eggs = [&](AdvRngFilters& f, uint64_t radius){
+        return get_egg_search_results(
+            env.console, egg_searcher, f,
+            { TARGET_HELD_SEED }, { TARGET_PICKUP_SEED },
+            HELD_ADVANCES, 0, PICKUP_ADVANCES, radius,
+            PARENT_A, PARENT_B, COMPATIBILITY,
+            EGG_STATS.gender_threshold, 0
+        );
+    };
     std::vector<AdvRngState> pickup_hits = refine_egg_calibration(
         env, context, LANGUAGE, observed_egg, filters, EGG_STATS.base_stats,
         egg_uncertain_history, pickup_calibration_history, calibrations,
         MAX_HISTORY_LENGTH, candies_left,
         EggRefineOptions{ false, 2, 1 },
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
-        [&](AdvRngFilters& f){
-            return get_egg_search_results(
-                env.console, egg_searcher, f,
-                { TARGET_HELD_SEED }, { TARGET_PICKUP_SEED },
-                HELD_ADVANCES, 0, PICKUP_ADVANCES, advances_radius,
-                PARENT_A, PARENT_B, COMPATIBILITY,
-                EGG_STATS.gender_threshold, 0
-            );
-        },
+        [&](AdvRngFilters& f){ return search_eggs(f, advances_radius); },
         [&](const std::vector<AdvRngState>& h){ PICKUP_CALIBRATION.set_hits(h); },
         [&](const AdvRngFilters& f){ RNG_FILTERS.set(f); },
         [&](const std::vector<std::pair<AdvRngState, AdvRngState>>& pairs){
@@ -702,7 +711,13 @@ bool EggRng::pickup_frame_check(
     candies_left -= uint64_t(observed_egg.stats.size() - 1);
 
     env.log("RNG Search finished");
-    update_failed_searches(failed_searches, pickup_hits);
+    if (pickup_hits.empty() && !search_eggs(filters, INITIAL_ADVANCES_RADIUS).empty()){
+        //  The search radius has become smaller since: a miss, not an egg that cannot match.
+        env.log("The egg matches further away from the target.");
+        failed_searches = 0;
+    }else{
+        update_failed_searches(failed_searches, pickup_hits);
+    }
 
     if (pickup_calibration_history.results.empty()){
         return false;
@@ -797,6 +812,12 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     AdvPokemonResult target_result = egg_searcher.generate_pokemon(PARENT_A, PARENT_B);
     RNG_TARGET.set_target(target_result, EGG_SPECIES.slug(), 5);
     log_target_pokemon(env.console, target_result, EGG_SPECIES.slug(), 5, true);
+    if (parent_ivs_not_set(PARENT_A, PARENT_B)){
+        env.log(
+            "Every Parent IV is still 31, the default. The eggs are only recognized with the IVs of your own two parents.",
+            COLOR_ORANGE
+        );
+    }
 
     Milliseconds launch_delay = INITIAL_LAUNCH_DELAY;
 
@@ -849,6 +870,9 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     uint64_t balls_left = MAX_BALL_THROWS;
     uint64_t candies_left = MAX_RARE_CANDIES;
     uint16_t failed_searches = 0;
+    //  Of the eggs only: a wild match sets failed_searches back to 0 before each egg.
+    uint16_t failed_egg_searches = 0;
+    std::string finish_message;
     uint16_t times_not_held = 0;
 
     EggProgramState program_state = STARTING_POINT;
@@ -879,6 +903,8 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             if (have_hit_target(TARGET_PICKUP_SEED, PICKUP_ADVANCES, hist.pickup.results.back())){
                 env.log("Target Hit!");
                 stats.nonshiny++;
+                finish_message = nonshiny_hit_message();
+                env.log(finish_message, COLOR_ORANGE);
                 break;
             }
             env.log("Missed target.");
@@ -892,6 +918,19 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                     std::abs((int64_t)HELD_CALIBRATION.seed_calibration) >= std::abs((int64_t)PICKUP_CALIBRATION.seed_calibration)
                         ? (int64_t)HELD_CALIBRATION.seed_calibration
                         : (int64_t)PICKUP_CALIBRATION.seed_calibration
+                ),
+                env.console
+            ); 
+            break;
+        }
+
+        if (failed_egg_searches >= 5){
+            env.log("Failed to find any matches for the egg 5 times in a row");
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                no_egg_matches_message(
+                    program_state == EggProgramState::pickup_calibration,
+                    parent_ivs_not_set(PARENT_A, PARENT_B)
                 ),
                 env.console
             ); 
@@ -943,7 +982,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 env, context, stats,
                 hist, egg_searcher,
                 timestamp, current_seed,
-                temp_candies_left, failed_searches,
+                temp_candies_left, failed_egg_searches,
                 shiny_found, previously_hit_held_frame,
                 TARGET_HELD_SEED,
                 EGG_STATS, PARENT_A, PARENT_B
@@ -957,6 +996,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 balls_left = temp_balls_left;
                 candies_left = temp_candies_left;
                 hist.clear_uncertain();
+                failed_egg_searches = 0;
                 program_state = EggProgramState::pickup_calibration;
                 STARTING_POINT.set(EggProgramState::pickup_calibration);
                 hist.calibrations = {
@@ -987,7 +1027,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
             pickup_finished = pickup_frame_check(
                 env, context, stats,
                 hist, egg_searcher,
-                temp_candies_left, failed_searches, shiny_found,
+                temp_candies_left, failed_egg_searches, shiny_found,
                 TARGET_HELD_SEED, TARGET_PICKUP_SEED,
                 EGG_STATS, PARENT_A, PARENT_B
             );
@@ -1011,7 +1051,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

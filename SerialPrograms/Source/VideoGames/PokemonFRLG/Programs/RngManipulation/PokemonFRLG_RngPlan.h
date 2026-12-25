@@ -95,6 +95,11 @@ int64_t starter_rng_seed_wait_ms(const InitialSeedEntry& seed);
 //  30,488 ms in the table, are 29,628 and 29,643 ms waits, which Starter
 //  RNG refuses.)
 bool starter_rng_can_wait_for(const InitialSeedEntry& seed);
+//  The earliest seed time "Find the target myself" of Starter, Static and Gift
+//  RNG takes (RngTargetFilters::min_seed_time_ms), so that the title screen wait
+//  with "seed_calibration_ms" is at least STARTER_RNG_MIN_SEED_WAIT_MS. The
+//  three add the same FIXED_SEED_OFFSET.
+uint64_t find_target_min_seed_time_ms(int64_t seed_calibration_ms);
 
 //  Starter RNG's Continue Screen frames, taken off the advances before the
 //  in-game wait (CONTINUE_SCREEN_FRAMES in StarterRng's attempts).
