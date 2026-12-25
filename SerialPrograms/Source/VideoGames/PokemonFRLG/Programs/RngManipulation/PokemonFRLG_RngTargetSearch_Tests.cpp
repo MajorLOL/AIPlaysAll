@@ -453,7 +453,7 @@ public:
         for (int64_t calibration : {0, -500, 40, 2500, 100000}){
             RngTargetFilters filters;
             filters.shiny_required = false;
-            filters.min_ivs = {20, 20, 20, 20, 20, 20};
+            filters.min_ivs = {26, 26, 26, 26, 26, 26};
             filters.min_seed_time_ms = find_target_min_seed_time_ms(calibration);
             const std::vector<RngTarget> targets = search_rng_targets(seeds, TID, {{SID, 1}}, filters);
             if (targets.empty()){
