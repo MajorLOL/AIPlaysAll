@@ -11131,9 +11131,7 @@ private:
         draw_text(painter, m_resume_card ? T("Going on where it was") : T("Stopped with an error"), x, y, ui_font(26, 700), with_alpha(edge, a));
         y += 42;
         const QFont error_font = ui_font(19, 500);
-        //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = QString(m_error_card).remove(missing_card_advice()).trimmed();
-        QStringList error_lines = wrap_text(error_font, error, w);
+        QStringList error_lines = wrap_text(error_font, m_error_card, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
             error_lines.back() = QFontMetricsF(error_font).elidedText(error_lines.back() + QString(QChar(0x2026)), Qt::ElideRight, w);
