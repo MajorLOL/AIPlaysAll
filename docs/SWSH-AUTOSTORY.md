@@ -29,7 +29,7 @@ With *Start again by itself after an error* the programs page then presses Start
 
 *Experimental, off by default, and only tried without a real model.* With *The AI rescues when stuck* on, [AI Plays](FEATURES.md) gets the game when a checkpoint used up its attempts: at the save before that checkpoint, with its steps and what went wrong as the goal. When it says that it is there, the program plays the next checkpoint and saves only when that passes, because the AI can be wrong and a save in the wrong place would lose the good one. Otherwise the run stops, with the save still before the hard part. After a rescue of the last checkpoint of a run nothing is saved: do that yourself. Each checkpoint is rescued once, and there are limits on the cost, the minutes and the rescues in a run.
 
-It plays with what is set in the *Claude* panel under *Where the AI runs*:
+It plays with what is set in the *AI Assistant* under *Where the AI runs*:
 
 - **Claude** (the model Haiku), billed to you by Anthropic;
 - **a local model** (Ollama, LM Studio or llama.cpp), which must see pictures and use tools. It costs nothing. On a slow computer, raise *Rescue: minutes at most*.

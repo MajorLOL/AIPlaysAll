@@ -85,6 +85,7 @@ LegendaryReset::LegendaryReset()
 void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     LegendaryReset_Descriptor::Stats& stats = env.current_stats<LegendaryReset_Descriptor::Stats>();
 
+    shiny_sound_check(env.console);
     home_black_border_check(env.console, context);
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.

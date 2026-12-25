@@ -12,7 +12,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 44 | 2 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 45 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -31,7 +31,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 15 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 17 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSwSh` | 2 | 9 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
@@ -204,6 +204,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Notifications/EventNotificationOption.h`
 - M `SerialPrograms/Source/CommonFramework/Notifications/ProgramNotifications.cpp`
+- M `SerialPrograms/Source/CommonFramework/Options/BoxOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Options/Environment/ThemeSelectorOption.h`
 - M `SerialPrograms/Source/CommonFramework/Options/QtWidget/WallpaperWidget.cpp`
@@ -694,6 +695,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Settings.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
@@ -833,6 +836,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `Framework/ConsoleProgramSession.cpp`, `Framework/MultiConsoleProgramSession.cpp`
 - A `SerialPrograms/Source/Controllers/ControllerSession_Tests.cpp`, `ControllerSession_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
 
+## The console does not take the buttons of a board that answers (25 December 2026)
+
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_CommandQueueManager.cpp`, `PABotBase2_CommandQueueManager.h`, `PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`, `PABotBase2_Connection.cpp`, `PABotBase2_Connection.h` (`progress()`, `last_message()`, `button_progress()`)
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `ControllerSession.cpp`, `ControllerSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Two installations, two boards: each its own COM port (7 December 2026)
 
 - M `SerialPrograms/Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp`, `SerialPABotBase2_Connection.h`
@@ -963,6 +973,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The capture card of an installation is not connected (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.cpp`, `VideoSourceOption.h`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
 ## Wake the Switch 2 (22 December 2026)
 
 - A `.github/workflows/switch-wake.yml`
@@ -1021,10 +1039,25 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_GiftReset.cpp`, `PokemonFRLG_LegendaryReset.cpp`, `PokemonFRLG_LegendaryRunAway.cpp`, `PokemonFRLG_PrizeCornerReset.cpp`, `PokemonFRLG_ShinyHunt-Fishing.cpp`, `PokemonFRLG_ShinyHunt-Overworld.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 
+## Messages of the board (24 December 2026)
+
+- A `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `PABotBase2_DeviceHandle_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`
+- M `Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_Controller.cpp`, `NintendoSwitch_PABotBase2_Controller.h`, `NintendoSwitch_PABotBase2_OemController.cpp`, `NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.cpp`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `ControllerSession.cpp`, `RumbleListener.h`
+- M `SerialPrograms/Source/Integrations/PybindSwitchController.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A capture card in another USB port keeps its picture (24 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
+## FRLG RNG programs: the calibration in ms, the Teachy TV, and the game options (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RngHelper.h`, `PokemonFRLG_RngCalibration.cpp`, `PokemonFRLG_RngCalibration.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`, `PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_SidHelper.h`, and `.cpp` and `.h` of `PokemonFRLG_StarterRng`, `StaticRng`, `GiftRng`, `WildRng`, `RoamingLegendaryRng` and `EggRng` (the game options on the page)
 
 ## Raids with every Herba Mystica, and the backup save of Legends: Z-A (24 December 2026)
 

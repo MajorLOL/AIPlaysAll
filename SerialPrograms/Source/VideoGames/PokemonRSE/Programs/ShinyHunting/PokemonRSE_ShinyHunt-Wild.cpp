@@ -185,6 +185,7 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     //  AIPlaysAll: enough pictures a second for the clip of a shiny.
     AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
+    shiny_sound_check(env.console);
     home_black_border_check(env.console, context);
 
     const Method method = METHOD;

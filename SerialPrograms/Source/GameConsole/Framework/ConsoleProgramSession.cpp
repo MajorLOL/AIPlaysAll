@@ -7,6 +7,8 @@
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Containers/FixedLimitVector.tpp"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "ConsoleProgramSession.h"
 
@@ -118,8 +120,26 @@ void ConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
     //  AIPlaysAll: the timeouts fitted to this hardware and this game.
     AIPlaysAll::ProgramWaitTimes wait_times(logger(), identifier(), &lenv.console().video());
 
+    //  AIPlaysAll: says so when the console does not take the buttons of a
+    //  board that does answer, and ends a program that waits for its first.
+    std::vector<const ControllerSession*> boards;
+    for (size_t c = 0; c < controllers; c++){
+        boards.emplace_back(&m_system.controller(c));
+    }
+    AIPlaysAll::ButtonWatch button_watch(
+        logger(), *m_scope, boards,
+        [&](const std::string& message){
+            send_program_recoverable_error_notification(env, instance.NOTIFICATION_ERROR_RECOVERABLE, message);
+        }
+    );
+
     instance.program(lenv, *m_scope);
     lenv.console().wait_for_all_controllers();
+
+    //  AIPlaysAll: that wait does not throw when the program is stopped in it. A
+    //  short program (all its buttons are on the board, and it does not wait for
+    //  them) would end as "finished normally", without the error of the watch.
+    m_scope->throw_if_cancelled();
 }
 
 

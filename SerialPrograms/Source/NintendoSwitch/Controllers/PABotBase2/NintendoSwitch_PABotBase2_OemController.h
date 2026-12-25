@@ -115,7 +115,7 @@ protected:
 
     std::unique_ptr<ControllerStatusThread> m_status_thread;
 
-    std::string m_color_html;
+    std::string m_color_html;   //  AIPlaysAll: under "m_error_lock".
     std::atomic<ControllerPlayerNumber> m_player_number;
 };
 

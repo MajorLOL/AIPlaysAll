@@ -508,16 +508,16 @@ TwitchStreamOption::TwitchStreamOption()
     , TEXT(
         "<b>What it does:</b> while the program plays its own path, the chat of your Twitch channel can "
         "propose something else to do in the game, with <b>!detour</b> and an idea. The "
-        "chat votes with <b>!1 !2 !3</b>; the winner is played by Claude (AI Plays) at the next moment "
+        "chat votes with <b>!1 !2 !3</b>; the winner is played by the AI (AI Plays) at the next moment "
         "that the path allows, for at most the minutes below (never more than 10). Then the program goes back "
         "to its path, which costs no tokens. You and your moderators can strike a proposal or end a deviation "
         "with <b>!no</b> (or <b>!nee</b>).<br>"
-        "<b>What it needs:</b> your Claude API key in the panel \"Claude\" (each deviation is billed to you). "
+        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (with your Claude API key each deviation is billed to you). "
         "To answer in the chat: a token of your Twitch account (or of a second account for the answers), "
         "above. Without a token the chat is only read.<br>"
         "<b>What is not allowed:</b> links, the words below, spam, and anything that is not about playing "
-        "the game (the program, Claude, the chat, resetting, the HOME menu, releasing or trading, buying). "
-        "Claude only gets the game's buttons, and may not save."
+        "the game (the program, the AI, the chat, resetting, the HOME menu, releasing or trading, buying). "
+        "The AI only gets the game's buttons, and may not save."
     )
     , CHAT_DETOURS(
         "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory "
@@ -600,7 +600,7 @@ TwitchStreamOption::TwitchStreamOption()
         60, 15, 600
     )
     , DEVIATION_MINUTES(
-        "<b>Longest deviation (minutes):</b><br>A hard limit with a timer: at the end Claude is stopped "
+        "<b>Longest deviation (minutes):</b><br>A hard limit with a timer: at the end the AI is stopped "
         "wherever it is. Never more than 10.",
         LockMode::LOCK_WHILE_RUNNING,
         10, 1, 10
@@ -642,7 +642,7 @@ TwitchStreamOption::TwitchStreamOption()
         "<b>Chaos coins:</b><br>Viewers earn coins by watching and chatting, and pay for a detour by the minute: "
         "<b>!detour 3 &lt;idea&gt;</b> asks for 3 minutes (without a number: the longest detour). The coins "
         "are only taken when the idea wins. During a detour the chat bets with <b>!bet yes 10</b> or "
-        "<b>!bet no 10</b> whether Claude makes it in time. <b>!coins</b> shows what a viewer has. You and "
+        "<b>!bet no 10</b> whether the AI makes it in time. <b>!coins</b> shows what a viewer has. You and "
         "your moderators pay nothing.",
         LockMode::LOCK_WHILE_RUNNING,
         false
@@ -675,7 +675,7 @@ TwitchStreamOption::TwitchStreamOption()
         ClaudePlays::Model::HAIKU
     )
     , MAX_COST(
-        "<b>Most a deviation may cost (US dollars):</b><br>Estimated from Anthropic's public prices. 0: no "
+        "<b>Most a deviation may cost (US dollars):</b><br>Estimated from the public prices. 0: no "
         "limit (the time limit still holds).",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0, 100
@@ -690,8 +690,8 @@ TwitchStreamOption::TwitchStreamOption()
     , COMMENTARY(
         "<b>Commentary (experimental):</b><br>A short reaction on the stream when a badge is won, a battle is "
         "lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is "
-        "beaten. Written by Claude (Claude Haiku, with your API key in the panel \"Claude\") within the budget "
-        "below; without a key or over the budget, a line of the program's own. Shown on the stream without "
+        "beaten. Written by the AI of the panel \"AI Assistant\" (with a Claude API key: Claude Haiku) within the budget "
+        "below; without an AI or over the budget, a line of the program's own. Shown on the stream without "
         "OBS and in the chat (when the program may answer there).",
         LockMode::UNLOCK_WHILE_RUNNING,
         //  On by default (MajorLOL, 15 December 2026: no commentary was seen
@@ -705,7 +705,7 @@ TwitchStreamOption::TwitchStreamOption()
         false
     )
     , COMMENTARY_DAY_BUDGET(
-        "<b>Most Claude's commentary may cost a day (US dollars):</b><br>Estimated from Anthropic's public "
+        "<b>The most the AI's commentary may cost a day (US dollars):</b><br>Estimated from the public "
         "prices; a line costs about a tenth of a cent. 0: only the program's own lines, no tokens.",
         LockMode::UNLOCK_WHILE_RUNNING,
         0.10, 0, 10
@@ -748,7 +748,7 @@ TwitchStreamOption::TwitchStreamOption()
     )
     , COMMENTARY_CHARACTER(
         false,
-        "<b>Character of the commentary:</b><br>A few words on how Claude's lines sound, for example "
+        "<b>Character of the commentary:</b><br>A few words on how the AI's lines sound, for example "
         "\"dry and witty\" or \"cheerful, like a kids' show host\". Empty: lively and friendly.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "",
@@ -1071,9 +1071,9 @@ namespace{
 std::string queued_when(){
     const StoryProgress progress = story_progress();
     if (!progress.running){
-        return "Claude starts it at the next moment that the path allows";
+        return "The AI starts it at the next moment that the path allows";
     }
-    return "Claude starts it as soon as the player stands free; the auto play pauses there";
+    return "The AI starts it as soon as the player stands free; the auto play pauses there";
 }
 }
 
@@ -1464,13 +1464,13 @@ void Stream::deviation_begins(int64_t limit_ms){
     m_reloading = false;
     m_thought.clear();
     m_clock.start(now_ms(), limit_ms);
-    say_locked("Claude takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most).");
+    say_locked("The AI takes over: " + m_playing.idea + " (" + clock_text(m_clock.limit_ms()) + " at most).");
     //  A marker in the video (AIPlaysAll_TwitchChannel.h; a rescue says so itself).
     channel_marker(m_rescue_playing ? m_playing.idea : "Detour: " + m_playing.idea);
     m_poll.detour_started(now_ms());
     if (m_poll.rules().coins.on){
         say_locked(
-            "Bets are open for " + clock_text(m_poll.rules().bets_ms) + ": will Claude make it in time? "
+            "Bets are open for " + clock_text(m_poll.rules().bets_ms) + ": will the AI make it in time? "
             "!bet yes 10 or !bet no 10 (your chaos coins)."
         );
     }
@@ -1709,7 +1709,7 @@ Choice Stream::rescue_vote(const std::string& what, CancellableScope& scope){
         if (online){
             say_locked(
                 "\xF0\x9F\x86\x98 RESCUE MISSION! The auto play is stuck at " + place_for_viewers(what) + ". Tip with "
-                "!tip <idea>, vote with !1 !2 !3 (" + clock_text(m_poll.rules().vote_ms) + "). Then Claude gets "
+                "!tip <idea>, vote with !1 !2 !3 (" + clock_text(m_poll.rules().vote_ms) + "). Then the AI gets "
                 "10 minutes to get past it."
             );
             give_up = now + m_poll.rules().vote_ms + 10 * 1000;

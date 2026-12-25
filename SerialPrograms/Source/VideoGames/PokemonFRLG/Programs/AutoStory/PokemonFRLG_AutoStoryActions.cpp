@@ -46,6 +46,7 @@
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryShopping.h"
+#include "PokemonFRLG_AutoStoryShort.h"
 #include "PokemonFRLG_AutoStoryActions.h"
 
 namespace PokemonAutomation{
@@ -1689,7 +1690,13 @@ void story_heal_with_items(StoryRuntime& rt, int mode){
 void story_heal_after_legendary(StoryRuntime& rt){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
-    console.log("Healing the first two of the team with items (worn out from the legendary Pokemon).", COLOR_BLUE);
+    //  "Short story": the second one is only carried along.
+    const bool lead_only = rt.short_team && rt.team.size() > 1 && !rt.team[1].fights;
+    console.log(
+        std::string("Healing the ") + (lead_only ? "lead" : "first two of the team") +
+        " with items (worn out from the legendary Pokemon).",
+        COLOR_BLUE
+    );
     struct Use{
         int slot;
         bool revive;
@@ -1700,7 +1707,7 @@ void story_heal_after_legendary(StoryRuntime& rt){
     bool no_revive = false;
     bool no_restore = rt.no_full_restores;
     for (const Use& use : uses){
-        if (use.revive ? no_revive : no_restore){
+        if ((use.revive ? no_revive : no_restore) || (lead_only && use.slot > 1)){
             continue;
         }
         open_bag_from_overworld(console, context);
@@ -2849,22 +2856,23 @@ void grind_front(
     int extra_levels, bool member, int share_position = 0, uint64_t max_battles = 400
 ){
     ConsoleHandle& console = rt.console;
-    //  "X items instead of training": the lower level of the step (p4 >> 16,
-    //  0 = none), the X items doing the rest in the big fights.
-    const int x_level = (int)((step.p4 >> 16) & 0xff);
-    const int planned = rt.x_items && x_level > 0 && x_level < step.p0 ? x_level : step.p0;
-    if (planned != step.p0){
+    //  "X items instead of training": the lower level of the step, the X
+    //  items doing the rest in the big fights. "Short story": its level.
+    const StoryTraining training = story_training(step, rt.short_story, rt.x_items);
+    if (training.level != step.p0){
+        const bool by_x_items = training.level == story_training(step, false, true).level;
         console.log(
-            "\"X items instead of training\": training to level " + std::to_string(planned) + " instead of " +
-            std::to_string(step.p0) + " (plus " + std::to_string(extra_levels) + " extra).",
+            std::string(by_x_items ? "\"X items instead of training\"" : "\"Short story\"") + ": training to level " +
+            std::to_string(training.level) + " instead of " + std::to_string(step.p0) + " (plus " +
+            std::to_string(extra_levels) + " extra).",
             COLOR_BLUE
         );
     }
-    const int target = planned + extra_levels;
+    const int target = training.level + extra_levels;
     const int heal_every = std::max(1, step.p1);
     const DpadPosition forth = step.dir;
     const int length = std::max(2, (int)(step.p4 & 0xff));
-    const bool candies = (step.p4 & 0x100) != 0;
+    const bool candies = training.candies;
     std::vector<int32_t> to_grass = script.leg_list(step.legs_a);
     std::vector<int32_t> to_nurse = script.leg_list(step.legs_b);
     std::vector<int32_t> to_grass_again = script.leg_list(step.legs_c);
@@ -3064,6 +3072,17 @@ void story_grind(
     StoryRuntime& rt, const StoryScript& script, const StoryStep& step,
     int extra_levels
 ){
+    if (story_training(step, rt.short_story, rt.x_items).skip){
+        rt.console.log(
+            std::string(step.label) + ": \"Short story\": " + step.text + " (party slot " + std::to_string(step.p2) +
+            ") is not trained.",
+            COLOR_BLUE
+        );
+        //  A save made in the middle of this training (the option was off
+        //  then) has the member in front.
+        story_check_lead(rt);
+        return;
+    }
     //  A team member (step.p2 = its party slot, step.text = its evolution
     //  line) trains in front: swapped with slot 1, and back afterwards.
     //  Saves during the training have it in front: after a reset the step
@@ -3125,7 +3144,9 @@ void story_grind(
     rt.battle.share_members = line;
     rt.memory.member_moves_known = false;
 
-    grind_front(rt, script, step, extra_levels, true, slot - 1);
+    //  ("Short story": LAPRAS trains once, from level 25 to 54, half of it with
+    //  half of the experience: some 480 battles.)
+    grind_front(rt, script, step, extra_levels, true, slot - 1, rt.short_story ? 800 : 400);
     rt.battle.share_position = 0;
     rt.battle.slow_share_position = 0;
     rt.battle.lead_species = nullptr;

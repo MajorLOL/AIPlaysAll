@@ -88,14 +88,14 @@ bool SpendLedger::add(const QDate& date, double usd){
 QString budget_refusal(double spent_today, double spent_month, double day_limit, double month_limit){
     if (day_limit > 0 && spent_today >= day_limit){
         return tr_ui(
-            "Claude has cost about $%1 today, and the most it may cost per day is $%2. Nothing more is sent to "
-            "Claude until tomorrow, unless the limit is raised in the settings of Claude's panel."
+            "The AI has cost about $%1 today, and the most it may cost per day is $%2. Nothing more is sent to "
+            "the AI until tomorrow, unless the limit is raised in the settings of the AI Assistant."
         ).arg(dollars(spent_today), dollars(day_limit));
     }
     if (month_limit > 0 && spent_month >= month_limit){
         return tr_ui(
-            "Claude has cost about $%1 this month, and the most it may cost per month is $%2. Nothing more is "
-            "sent to Claude until next month, unless the limit is raised in the settings of Claude's panel."
+            "The AI has cost about $%1 this month, and the most it may cost per month is $%2. Nothing more is "
+            "sent to the AI until next month, unless the limit is raised in the settings of the AI Assistant."
         ).arg(dollars(spent_month), dollars(month_limit));
     }
     return QString();

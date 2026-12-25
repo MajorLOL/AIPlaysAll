@@ -172,6 +172,7 @@ PABotBase2_OemController::PABotBase2_OemController(
             }
             const auto* message = (const Message_u32*)header;
             WriteSpinLock lg(m_error_lock);
+            m_error_count++;
             switch ((DisconnectReason)message->data){
             case DisconnectReason::HOST_SHUTDOWN:
                 m_error_string = "Console turned off.";
@@ -189,6 +190,7 @@ PABotBase2_OemController::PABotBase2_OemController(
         PABB2_MESSAGE_INFO_NS1_OEM_CONTROLLER_USB_DISALLOWED,
         [this](const MessageHeader* header){
             WriteSpinLock lg(m_error_lock);
+            m_error_count++;
             m_error_string = "Please enable \"Pro Controller Wired Communication\" in the Switch settings.";
         }
     );
@@ -256,6 +258,10 @@ PABotBase2_OemController::~PABotBase2_OemController(){
 }
 void PABotBase2_OemController::stop(){
     m_status_thread.reset();
+
+    //  AIPlaysAll: the handlers use this controller, and the connection still
+    //  receives messages until it is closed itself, after the controller.
+    m_connection.device().clear_message_handlers();
 }
 
 
@@ -540,7 +546,18 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
 
 //    cout << m_connection.device().dump_pending_requests() << endl;
 
-    if (m_color_html.empty()){
+    //  AIPlaysAll: a copy of the colors. The status thread and a program (that
+    //  asks for the player number) can both be here, and both filled the same
+    //  string.
+    std::string color_html;
+    uint64_t errors_before;
+    {
+        ReadSpinLock lg(m_error_lock);
+        color_html = m_color_html;
+        errors_before = m_error_count;
+    }
+
+    if (color_html.empty()){
         try{
             m_logger.log("Reading Controller Colors...");
 
@@ -575,9 +592,9 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
                 Color left(colors.left_grip[0], colors.left_grip[1], colors.left_grip[2]);
                 Color body(colors.body[0], colors.body[1], colors.body[2]);
                 Color right(colors.right_grip[0], colors.right_grip[1], colors.right_grip[2]);
-                m_color_html += html_color_text("&#x2b24;", left);
-                m_color_html += " " + html_color_text("&#x2b24;", body);
-                m_color_html += " " + html_color_text("&#x2b24;", right);
+                color_html += html_color_text("&#x2b24;", left);
+                color_html += " " + html_color_text("&#x2b24;", body);
+                color_html += " " + html_color_text("&#x2b24;", right);
                 break;
             }
             case ControllerType::NintendoSwitch_WiredLeftJoycon:
@@ -585,11 +602,14 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
             case ControllerType::NintendoSwitch_WirelessLeftJoycon:
             case ControllerType::NintendoSwitch_WirelessRightJoycon:{
                 Color body(colors.body[0], colors.body[1], colors.body[2]);
-                m_color_html = html_color_text("&#x2b24;", body);
+                color_html = html_color_text("&#x2b24;", body);
                 break;
             }
             default:;
             }
+
+            WriteSpinLock lg(m_error_lock);
+            m_color_html = color_html;
 
         }catch (Exception& e){
             e.log(m_logger);
@@ -598,7 +618,7 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
     }
 
     std::string str;
-    str += m_color_html + " - ";
+    str += color_html + " - ";
 
 
     PABotBase2::MessageHeader request;
@@ -680,6 +700,13 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
     }
 
     WriteSpinLock lg(m_error_lock);
+    //  AIPlaysAll: the console took the controller (it is ready and has player
+    //  lights), so the problem of before is over. Ready without lights is not
+    //  enough: it is not known whether the firmware says ready while the
+    //  console refuses it.
+    if (status_ready && status.player_lights != 0 && m_error_count == errors_before){
+        m_error_string.clear();
+    }
     if (m_error_string.empty()){
         m_connection.set_status_line1(str);
     }else{
@@ -726,6 +753,18 @@ double PABotBase2_OemController::rumble_index_to_freq(double index){
     return 10 * std::pow(2, x);
 }
 PABotBase2_OemController::RumbleData PABotBase2_OemController::parse_rumble(const uint8_t data[4]){
+    //  AIPlaysAll: the console packs one, two or three samples into these 4
+    //  bytes, and the top two bits say how. The code below reads one form: a
+    //  single sample of 7-bit values. That one has 1 in the top two bits, 0 in
+    //  the lowest two, and always a high frequency (0x004 to 0x1fc). The other
+    //  forms gave numbers that are not there: two silent samples (00 00 00 80)
+    //  read as 1.84 x 40Hz. They count as no rumble now.
+    const uint32_t bits =
+        (uint32_t)data[0] | ((uint32_t)data[1] << 8) | ((uint32_t)data[2] << 16) | ((uint32_t)data[3] << 24);
+    if ((bits >> 30) != 1 || (bits & 3) != 0 || (bits & 0xfffff) == 0){
+        return RumbleData{};
+    }
+
     uint8_t lo_freq_i = data[2] & 0x7f;
     uint16_t hi_freq_i = data[0] | ((uint16_t)(data[1] & 1) << 8);
     uint8_t hi_amp_i = (uint8_t)data[1] >> 1;

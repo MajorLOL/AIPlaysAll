@@ -286,7 +286,7 @@ bool PlaySession::Shared::open(){
 
     current->at_end(this, [weak]{
         if (const std::shared_ptr<Shared> self = weak.lock()){
-            self->close("Claude's connection was closed.");
+            self->close("The AI's connection was closed.");
         }
     });
     return true;
@@ -312,7 +312,7 @@ void PlaySession::Shared::close(const std::string& why){
 void PlaySession::Shared::start(const std::string& message, uint64_t number){
     conversation = number;
     if (!open()){
-        fail("Claude is not available: the program's window is closing.");
+        fail("The AI is not available: the program's window is closing.");
         return;
     }
     waiting.clear();
@@ -339,7 +339,7 @@ void PlaySession::Shared::start(const std::string& message, uint64_t number){
 
 void PlaySession::Shared::say(const std::string& message){
     if (!agent || service != Service::instance()){
-        close("Claude's connection was closed.");
+        close("The AI's connection was closed.");
         return;
     }
     if (agent->busy()){
@@ -350,7 +350,7 @@ void PlaySession::Shared::say(const std::string& message){
 
 void PlaySession::Shared::retry(){
     if (!agent || service != Service::instance()){
-        close("Claude's connection was closed.");
+        close("The AI's connection was closed.");
         return;
     }
     if (agent->busy()){
@@ -428,16 +428,16 @@ std::string PlaySession::why_unavailable(CancellableScope& scope){
         std::string text;
         const Service* service = Service::instance();
         if (service == nullptr){
-            text = "Claude is not available in this window.";
+            text = "The AI is not available in this window.";
         }else if (!service->has_api_key()){
-            text = "Claude has no API key yet. Click \"Claude\" along the top of the window and add your key there first.";
+            text = "No AI is connected yet. Click \"AI Assistant\" along the top of the window and connect one there first.";
         }
         LockGuard<Mutex> lg(answer->lock);
         answer->text = std::move(text);
         answer->there = true;
     });
     if (!posted){
-        return "Claude is not available: the program has no interface.";
+        return "The AI is not available: the program has no interface.";
     }
     while (true){
         {
@@ -479,7 +479,7 @@ void PlaySession::start(const std::string& message){
         Shared::Queued queued;
         queued.conversation = number;
         queued.event.kind = PlayEvent::Kind::FAILED;
-        queued.event.message = "Claude is not available: the program has no interface.";
+        queued.event.message = "The AI is not available: the program has no interface.";
         LockGuard<Mutex> lg(m_shared->lock);
         m_shared->queue.emplace_back(std::move(queued));
     }

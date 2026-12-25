@@ -218,7 +218,7 @@ void Agent::request(){
     events.tool = [this, generation](const QString& name){
         if (generation == m_generation && m_events.status){
             const Tool* tool = m_tools.find(name);
-            m_events.status(tr_ui("Claude is preparing: %1").arg(tool != nullptr ? tool->name : name));
+            m_events.status(tr_ui("The AI is preparing: %1").arg(tool != nullptr ? tool->name : name));
         }
     };
     events.status = [this, generation](const QString& what){
@@ -257,7 +257,7 @@ void Agent::on_reply(const ClaudeReply& reply){
         //  Not kept: the conversation would only be refused again.
         end_turn(
             TurnEnd::Kind::REFUSED,
-            "Claude declined to go on with this. Ask in another way, or start a new conversation."
+            "The AI declined to go on with this. Ask in another way, or start a new conversation."
         );
         return;
     }
@@ -285,7 +285,7 @@ void Agent::on_reply(const ClaudeReply& reply){
     if (content.isEmpty()){
         //  (Not in the conversation here, so not in the API's either.)
         m_thread->forget();
-        end_turn(TurnEnd::Kind::FAILED, "Claude's answer was empty. Ask again.");
+        end_turn(TurnEnd::Kind::FAILED, "The AI's answer was empty. Ask again.");
         return;
     }
     m_messages.append(message("assistant", content));
@@ -325,7 +325,7 @@ void Agent::on_reply(const ClaudeReply& reply){
 }
 
 QString Agent::round_limit_text() const{
-    return tr_ui("Claude has worked %1 steps in a row on this one message. Go on?").arg(QString::number(m_rounds));
+    return tr_ui("The AI has worked %1 steps in a row on this one message. Go on?").arg(QString::number(m_rounds));
 
 }
 

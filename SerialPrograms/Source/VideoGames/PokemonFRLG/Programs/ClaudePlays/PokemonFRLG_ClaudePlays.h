@@ -135,7 +135,7 @@ StoryRescueResult play_story_rescue(
     //  (ClaudePlays_KeyboardTakeover.h). Null: the user cannot.
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options = nullptr,
     //  What the video's log calls it.
-    const std::string& title = "Claude rescue"
+    const std::string& title = "AI rescue"
 );
 
 //  After a chat's detour that the AutoStory paused in the middle of a step:

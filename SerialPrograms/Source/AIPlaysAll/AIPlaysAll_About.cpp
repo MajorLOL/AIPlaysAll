@@ -85,7 +85,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
     name->setFont(display_font(42));
     names->addWidget(name);
     QLabel* tagline = new QLabel(
-        tr_ui("Game automation for any console, starting with the Nintendo Switch. Run programs, or build and fix them with Claude."),
+        tr_ui("Game automation for any console, starting with the Nintendo Switch. Run programs, or build and fix them with AI."),
         &dialog
     );
     tagline->setWordWrap(true);
@@ -109,11 +109,11 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
 
     layout->addWidget(paragraph(dialog,
         tr_ui(
-            "<b>Claude.</b> The panel \"Claude\" and the program \"AI Plays\" talk to Claude, the AI "
+            "<b>AI.</b> The panel \"AI Assistant\" and the program \"AI Plays\" talk to the AI that you choose in the settings of that panel: by default Claude, the AI "
             "model of Anthropic, with an API key of your own, which Anthropic bills you for. What you "
-            "write, what Claude looks up to answer (the log, the options, parts of the source) and, when "
-            "it plays, pictures of the game and the text on its screen are sent to Anthropic, and nothing "
-            "before you add a key. Its changes to the source go to a branch of their own."
+            "write, what the AI looks up to answer (the log, the options, parts of the source) and, when "
+            "it plays, pictures of the game and the text on its screen are sent to that AI (with Claude: to Anthropic), and nothing "
+            "before you add a key or set up a local model. Its changes to the source go to a branch of their own."
         )
     ));
 
@@ -354,7 +354,7 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
                 "<b>Self-test.</b> Checks each part of your setup (the capture card, the board, the timing, "
                 "the API key, the phone, the downloads, the updates) and says what to do "
                 "when one does not work. It also runs a while after each start, and only speaks up when "
-                "something broke. Claude can run it too."
+                "something broke. The AI Assistant can run it too."
             )
         ));
         QPushButton* self_test = new QPushButton(tr_ui("Run the self-test"), &dialog);

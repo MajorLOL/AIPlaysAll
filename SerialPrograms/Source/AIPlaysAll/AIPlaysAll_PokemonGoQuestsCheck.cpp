@@ -12,7 +12,7 @@
  *
  *  The stories have a text reader that reads every button.  On a phone it does not see white letters on orange or green (AIPlaysAll_PokemonGoQuests.h),
  *  so the bot plays a pretend game as well (Season): drawn here with the places and colours that the game has on an unfolded phone, and with a reader that
- *  gives those letters only for the picture of the darkest colours.
+ *  gives those letters only for the picture of the darkest colours, and that misses names in the row under the tabs as the one of the phone does.
  *
  */
 
@@ -65,6 +65,11 @@ public:
         const QJsonArray event = out("class", "the screen classifier");
         return {event.at(2).toString(), event.at(3).toDouble()};
     }
+
+    //  A reading of the darkest colours (a picture of one colour) is something of the port alone: the Python code had none, and the stories know nothing of it.
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        return img.channels() == 1 ? Nav::Lines() : Story::Host::ocr_lines(img, y0, y1, scale);
+    }
 };
 
 
@@ -81,7 +86,7 @@ QJsonValue run_call(Replay& host, State& state, EggState& eggs, const QJsonObjec
         return claim_quests(host, state);
     }
     if (fn == "eggs_due"){
-        return eggs_due(host, eggs);
+        return eggs_due(host, eggs, cv::Mat());             //  (the stories have no picture for it)
     }
     if (fn == "incubate_eggs"){
         return incubate_eggs(host, eggs);
@@ -146,6 +151,7 @@ const cv::Scalar WHITE(255, 255, 255);
 const cv::Scalar NIGHT(36, 30, 19);                         //  behind the research
 const cv::Scalar GOLD(48, 106, 138);                        //  behind a pass
 const cv::Scalar INK(100, 90, 55);
+const cv::Scalar PINK(180, 128, 231);
 const int TABS_Y = 356;                                     //  the row GO PASS | RESEARCH
 const int ROW_Y = 541;                                      //  the row under it
 const cv::Point ROUND_X(884, 1976);                         //  the round X at the bottom
@@ -287,6 +293,7 @@ public:
     bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
     bool bag_full = false;
     bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
+    bool dots = false;                                      //  a pass with something to claim has a dot beside its name, as the tabs of the research do
     int list_down = 0;                                      //  how far the list of rewards has been scrolled
     int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
 
@@ -332,6 +339,15 @@ public:
         }
     }
     void go_back() override{ act("X"); }
+    //  (24 December, on a screenshot of the phone: of the top of the page alone, in grey, the reader gives the two tabs and nothing of the row under them)
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        Nav::Lines out = Painted::ocr_lines(img, y0, y1, scale);
+        const int row = ROW_Y - (row_goes_along ? m_down : 0);
+        if (img.channels() == 3 && y1.has_value() && *y1 < H / 2 && (m_screen == Screen::RESEARCH || m_screen == Screen::PASS)){
+            out.erase(std::remove_if(out.begin(), out.end(), [&](const Nav::Line& line){ return line.y == row; }), out.end());
+        }
+        return out;
+    }
 
 private:
     Screen m_screen = Screen::RESEARCH;
@@ -406,15 +422,22 @@ private:
                 out.push_back(Thing{cv::Rect(317, TABS_Y - 18 - up, 36, 36), ORANGE, true, QString(), 0, 0, false, "PASS"});
             }
             if (m_screen == Screen::RESEARCH){
-                const std::vector<std::pair<QString, int>> tabs{{"TODAY", 335}, {"EVENTS", 884}, {"SPECIAL", 1430}};
+                //  (EVENTS has something new: a pink dot beside it, and the reader misses the name in the grey picture)
+                const std::vector<std::pair<QString, int>> tabs{{"TODAY", 335}, {"EVENTS", 909}, {"SPECIAL", 1430}};
                 for (const auto& [name, x] : tabs){
-                    out.push_back(Thing{cv::Rect(x - 250, 480 - up, 500, 120), NIGHT, false, name, x, ROW_Y - up, false, name});
+                    out.push_back(Thing{cv::Rect(x - 250, 480 - up, 500, 120), NIGHT, false, name, x, ROW_Y - up, name == "EVENTS", name});
                 }
+                out.push_back(Thing{cv::Rect(768, ROW_Y - 20 - up, 40, 40), PINK, true, QString(), 0, 0, false, "EVENTS"});
             }else{
                 for (size_t i = 0; i < passes.size(); i++){
                     const int first = (int)passes[i].name.section(' ', 0, 0).size();
                     const int x = passes[i].x - (int)(LETTER * W * (double)(passes[i].name.size() - first) / 2);
-                    out.push_back(Thing{cv::Rect(passes[i].x - 400, 480 - up, 800, 120), GOLD, false, passes[i].name, x, ROW_Y - up, false, QString("NAME %1").arg(i)});
+                    const QString is = QString("NAME %1").arg(i);
+                    const bool marked = dots && passes[i].rewards > 0;
+                    out.push_back(Thing{cv::Rect(passes[i].x - 400, 480 - up, 800, 120), GOLD, false, passes[i].name, x, ROW_Y - up, marked, is});
+                    if (marked){
+                        out.push_back(Thing{cv::Rect(x - (int)(LETTER * W * (first + 3) / 2) - 20, ROW_Y - 20 - up, 40, 40), ORANGE, true, QString(), 0, 0, false, is});
+                    }
                 }
             }
         }
@@ -529,14 +552,27 @@ int run_season_checks(QStringList& report){
         check(game.claimed == 4 && !game.gold() && game.kept.contains("g_quest_claimed.png"), "the four rewards of the pass are claimed: " + game.taps.join(", "));
     }
     for (const bool along : {false, true}){
+        for (const bool dots : {false, true}){
+            Season game;
+            game.row_goes_along = along;
+            game.dots = dots;
+            game.passes = TWO_PASSES;
+            game.passes[1].rewards = 3;
+            State state;
+            const QString got = claim_quests(game, state);
+            end(game, "claimed", got, QString("two passes, the second has the rewards%1%2").arg(along ? " (the tabs scroll along)" : "", dots ? " (and a dot)" : ""));
+            check(game.claimed == 3 && game.taps.contains("NAME 0") && game.taps.contains("NAME 1"), "both passes are looked at: " + game.taps.join(", "));
+            check(told(game, "quests: passes side by side: TROPICAL PARADISE | DECEMBER"), "the log names them: " + game.told.join(" / "));
+        }
+    }
+    {
         Season game;
-        game.row_goes_along = along;
         game.passes = TWO_PASSES;
-        game.passes[1].rewards = 3;
+        game.new_things = true;
         State state;
         const QString got = claim_quests(game, state);
-        end(game, "claimed", got, QString("two passes, the second has the rewards%1").arg(along ? " (the tabs scroll along)" : ""));
-        check(game.claimed == 3 && game.taps.contains("NAME 0") && game.taps.contains("NAME 1"), "both passes are looked at: " + game.taps.join(", "));
+        end(game, "nothing", got, "two passes with nothing to claim");
+        check(game.taps.contains("NAME 0") && game.taps.contains("NAME 1") && !told(game, "is not in the row"), "both are looked at: " + game.taps.join(", "));
     }
     {
         Season game;
@@ -593,6 +629,8 @@ int run_season_checks(QStringList& report){
         state.t = game.t;
         const QString got = claim_rest(game, state);
         end(game, "nothing", got, "a task that is done in SPECIAL");
+        check(game.taps.contains("TODAY") && game.taps.contains("EVENTS") && game.taps.contains("SPECIAL") && !told(game, "is not in the row"),
+            "all three tabs of the research are opened: " + game.taps.join(", "));
         check(game.claimed == 0 && told(game, "SPECIAL has a reward to claim, which is left to you") && game.kept.count("g_quest_special.png") == 2
             && std::abs(state.t - (game.t + REST - EVERY)) < 1, "it is left to the person, and said: " + game.taps.join(", "));
     }
@@ -628,9 +666,10 @@ const cv::Scalar RED(53, 96, 238);                          //  the rims of the 
 const cv::Scalar BLUE(235, 125, 40);                        //  ... of one with a number of uses
 const cv::Scalar PURPLE(190, 60, 130);                      //  ... of one that is for sale
 const cv::Scalar NEST(80, 185, 250);
+const cv::Scalar TURQUOISE(216, 231, 24);                   //  the km walked by an egg in an incubator
 
 struct Egg{
-    int km = 0;
+    double km = 0;
     QString walked;                                         //  '0', '9,5'
     bool incubated = false;
 };
@@ -647,7 +686,7 @@ const Tile FOR_SALE{PURPLE, 0, 200, false};
 
 class Hatchery : public Painted{
 public:
-    enum class Screen{MENU, STORAGE, EGGS, EGG, ROW, SHOP};
+    enum class Screen{MENU, STORAGE, EGGS, EGG, ROW, SHOP, FULL};
 
     //  What the game holds.
     std::vector<Egg> eggs{{10, "9,5", true}, {2, "0", true}, {5, "0", false}, {2, "0", false}, {12, "0", false}};
@@ -658,6 +697,15 @@ public:
     bool asks = false;                                      //  the row closes, and INCUBATE is for the one that was chosen
     bool refuses = false;                                   //  no incubator takes the egg
     bool sells = false;                                     //  INCUBATE opens the shop
+    bool grey = false;                                      //  the km of an egg in an incubator are as dark as the others
+    bool half = false;                                      //  an egg in an incubator has half the distance: '0/2,5KM'
+    bool faint = false;                                     //  the km of an egg without an incubator are read at the full size of the picture only
+    bool full = false;                                      //  the Pokémon storage is full: a notice comes, and no egg goes into an incubator
+    bool full_late = false;                                 //  ... after the tap on an incubator, not after INCUBATE
+    bool row_at_once = false;                               //  the page of an egg opens with the row
+    bool to_tab = false;                                    //  an egg that went into an incubator: the game goes back to the tab EGGS, with Bonus Storage
+
+    cv::Scalar ground = WHITE;                              //  the colour of the page with the eggs
 
     explicit Hatchery(const std::vector<Tile>& row) : tiles(row){ map = true; }
 
@@ -669,7 +717,18 @@ public:
         m_screen = Screen::ROW;
     }
 
-    cv::Mat picture() override{ return paint(WHITE); }
+    cv::Mat picture() override{ return paint(m_screen == Screen::EGGS ? ground : WHITE); }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
+        Nav::Lines out = Painted::ocr_lines(img, y0, y1, scale);
+        if (faint && scale < 1 && m_screen == Screen::EGGS){
+            for (Nav::Line& line : out){                    //  (the eggs of one row are read as one line)
+                for (const Egg& egg : eggs){
+                    std::erase_if(line.words, [&](const Nav::Word& word){ return !egg.incubated && word.text == distance(egg); });
+                }
+            }
+        }
+        return out;
+    }
     void touch(int x, int y) override{
         if (map){
             map = false;
@@ -686,6 +745,10 @@ private:
     size_t m_egg = 0;
     std::optional<size_t> m_chosen;
 
+    QString distance(const Egg& egg) const{
+        const double km = half && egg.incubated ? egg.km / 2 : egg.km;
+        return QString("%1/%2KM").arg(egg.walked, QString::number(km).replace('.', ','));
+    }
     static cv::Scalar pale(const cv::Scalar& colour){ return colour * 0.45 + WHITE * 0.55; }
 
     std::vector<Thing> things() override{
@@ -711,14 +774,25 @@ private:
                 const int x = 330 + 560 * (int)(i % 3);
                 const int y = 1096 + 587 * (int)(i / 3);
                 shape(cv::Rect(x - 100, y - 300, 200, 240), NEST, QString("EGG %1").arg(i));
-                letters(QString("%1/%2KM").arg(eggs[i].walked).arg(eggs[i].km), x, y);
+                letters(distance(eggs[i]), x, y);
+                if (eggs[i].incubated && !grey){
+                    out.push_back(Thing{cv::Rect(x - 112, y - 25, 19, 49), TURQUOISE, false, QString(), 0, 0, false, QString()});   //  (as many px as the 0 of the game)
+                }
             }
+            if (m_screen == Screen::EGGS && to_tab){
+                letters("BONUS STORAGE IS FULL", 330, 2150);
+            }
+        }else if (m_screen == Screen::FULL){                //  (the words and places of g_eggs_incubators.png of 25 December, 08:14)
+            letters("YOUR POKÉMON STORAGE IS FULL.", 401, 620);
+            letters("YOU CAN TRANSFER POKÉMON TO PROFESSOR WILLOW, OR UPGRADE YOUR", 450, 842);
+            out.push_back(Thing{cv::Rect(388, 1176, 992, 240), GREEN, true, "MANAGE POKÉMON", 670, 1298, true, "MANAGE POKÉMON"});
+            letters("GO TO UPGRADES", 595, 1594, "GO TO UPGRADES");
         }else if (m_screen == Screen::SHOP){
             letters("SHOP", 884, 200);
             out.push_back(Thing{cv::Rect(418, 900, 932, 236), GREEN, true, "BUY", 884, 1018, false, "BUY"});
         }else{
             const Egg& egg = eggs[m_egg];
-            letters(QString("%1/%2KM").arg(egg.walked).arg(egg.km), 882, button_at - 540);
+            letters(distance(egg), 882, button_at - 540);
             if (!egg.incubated){
                 letters("USE AN INCUBATOR TO HATCH THIS EGG.", 351, button_at - 300);
                 out.push_back(Thing{cv::Rect(418, button_at - 118, 932, 236), GREEN, true, "INCUBATE", 884, button_at, true, "INCUBATE"});
@@ -751,7 +825,7 @@ private:
     void take(size_t i){
         eggs[m_egg].incubated = true;
         tiles[i].busy = true;
-        m_screen = Screen::EGG;
+        m_screen = to_tab ? Screen::EGGS : Screen::EGG;
         m_chosen.reset();
     }
     void act(const QString& what) override{
@@ -761,10 +835,12 @@ private:
             m_screen = Screen::EGGS;
         }else if (what.startsWith("EGG ")){
             m_egg = (size_t)what.mid(4).toInt();
-            m_screen = Screen::EGG;
+            m_screen = row_at_once && !eggs[m_egg].incubated ? Screen::ROW : Screen::EGG;
         }else if (what == "INCUBATE" && m_screen == Screen::EGG){
             if (lost > 0){
                 lost--;
+            }else if (full && !full_late){
+                m_screen = Screen::FULL;
             }else if (sells){
                 m_screen = Screen::SHOP;
             }else if (m_chosen.has_value()){
@@ -778,6 +854,8 @@ private:
             const size_t i = (size_t)what.mid(5).toInt();
             if (tiles[i].price > 0){
                 wrong << QString("the one for %1 PokéCoins").arg(tiles[i].price);
+            }else if (full){
+                m_screen = Screen::FULL;
             }else if (asks && !tiles[i].busy){
                 m_chosen = i;
                 m_screen = Screen::EGG;
@@ -785,14 +863,14 @@ private:
                 take(i);
             }
         }else if (what == "X"){
-            if (m_screen == Screen::ROW || m_screen == Screen::SHOP){
+            if (m_screen == Screen::ROW || m_screen == Screen::SHOP || m_screen == Screen::FULL){
                 m_screen = Screen::EGG;
             }else if (m_screen == Screen::EGG){
                 m_screen = Screen::EGGS;
             }else{
                 map = true;
             }
-        }else if (what == "SHOP" || what == "BUY"){
+        }else if (what == "SHOP" || what == "BUY" || what == "MANAGE POKÉMON" || what == "GO TO UPGRADES"){
             wrong << what;
         }
     }
@@ -890,6 +968,131 @@ int run_egg_checks(QStringList& report){
         game.sells = true;
         visit(game, "failed", -1, EGG_NONE, "INCUBATE opens the shop");
         check(!game.told.isEmpty() && game.told.last() == "eggs: a screen to buy something came up - not touching it", "it is said: " + game.told.join(" / "));
+    }
+    //  ---- the Pokémon storage is full (the run of 25 December: 'the incubators did not open', a failure three times): the notice is closed with its X
+    for (const int when : {0, 1, 2}){
+        Hatchery game({once, INFINITE_FREE});
+        game.full = true;
+        game.full_late = when == 1;
+        game.row_at_once = when == 2;
+        visit(game, "nothing", -1, EGG_NONE, QString("the storage is full, said after %1").arg(when == 0 ? "INCUBATE" : when == 1 ? "the choice of an incubator"
+            : "the choice in a row that was open already"));
+        check(game.taps.count("X") == 1 && game.taps.filter("TILE ").size() == (when == 0 ? 0 : 1) && !game.told.isEmpty()
+            && game.told.last().startsWith("eggs: 'Your Pokémon storage is full.'") && game.told.last().contains("make room in the Pokémon storage yourself"),
+            QString("the notice is closed and said: tapped %1; the log: %2").arg(game.taps.join(", "), game.told.join(" / ")));
+        game.full = false;
+        game.row_at_once = false;
+        visit(game, "incubated", 1, EGG_EVERY, "there is room again");
+    }
+    {
+        Hatchery game({once, INFINITE_FREE});
+        game.to_tab = true;
+        visit(game, "incubated", 1, EGG_EVERY, "Bonus Storage under the eggs is not the notice of the full storage");
+    }
+    //  ---- the gold ball on the map says it before the first tap
+    {
+        Hatchery game({once, INFINITE_FREE});
+        const cv::Mat room = game.map_picture();
+        cv::Mat gold = room.clone();
+        cv::circle(gold, cv::Point(884, 1985), 40, cv::Scalar(60, 190, 245), cv::FILLED);
+        EggState state;
+        state.t = game.t - EGG_EVERY;
+        bool waits = true;
+        for (int k = 0; k < 3; k++){
+            waits = waits && !eggs_due(game, state, gold);
+        }
+        check(waits && game.told.size() == 1 && game.told[0].startsWith("eggs: the Pokémon storage is full (gold ball)"),
+            "a full storage: the eggs wait, and that is said once: " + game.told.join(" / "));
+        check(eggs_due(game, state, room) && game.told.size() == 1, "there is room again: the eggs are looked at at once");
+        check(!eggs_due(game, state, gold) && game.told.size() == 2, "full once more: said once more");
+        state = EggState();
+        state.t = game.t;
+        check(!eggs_due(game, state, gold) && !eggs_due(game, state, room) && game.told.size() == 2, "looked at just now: not yet, and nothing is said");
+    }
+    //  ---- eggs in an incubator that still stand at 0 km (the run of 24 December: the phone lies still, and one was tapped again half an hour later)
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        visit(game, "incubated", 0, EGG_EVERY, "an egg of 0 km in an incubator stands before the free one");
+        check(!game.taps.contains("EGG 1") && game.taps.contains("EGG 3"), "the egg in an incubator is not tapped: " + game.taps.join(", "));
+        game.taps.clear();
+        EggState state;
+        QString got = incubate_eggs(game, state);
+        check(got == "nothing" && game.map && !game.taps.contains("EGG 1") && !game.taps.contains("EGG 3") && game.taps.contains("EGG 2"),
+            QString("the next look goes straight to the egg that has none: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+        //  Every egg is in an incubator: no egg is tapped.  One hatches and a new one comes: that one is.
+        for (Egg& egg : game.eggs){
+            egg.incubated = true;
+        }
+        game.taps.clear();
+        got = incubate_eggs(game, state);
+        check(got == "nothing" && game.map && game.taps.filter("EGG ").isEmpty() && game.told.last() == "eggs: no egg without an incubator",
+            QString("every egg is in an incubator: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+        game.eggs[1] = Egg{2, "0", false};
+        game.tiles[0] = INFINITE_FREE;
+        game.taps.clear();
+        got = incubate_eggs(game, state);
+        check(got == "incubated" && game.eggs[1].incubated && game.wrong.isEmpty() && game.taps.filter("EGG ") == QStringList{"EGG 1"},
+            QString("a new egg in the place of one that hatched: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+    }
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        game.grey = true;
+        visit(game, "incubated", 0, EGG_EVERY, "the colour of the km is not seen");
+        check(game.taps.contains("EGG 1"), "the page of the egg says it then: " + game.taps.join(", "));
+    }
+    //  ---- half the distance in an incubator (the run of 24 December, 17:09: the egg was in it, 'the incubators did not take the egg' was said, and the
+    //  other free incubators waited for two hours)
+    {
+        Hatchery game({INFINITE_FREE, once, FOR_SALE});
+        game.eggs = {{10, "4,5", true}, {5, "0", true}, {7, "0", false}, {5, "0", false}, {12, "0", false}};
+        game.half = true;
+        visit(game, "incubated", 0, EGG_EVERY, "half the distance in an incubator");
+        check(!game.taps.contains("EGG 1") && game.told.last() == "eggs: the egg of 5 km is in the incubator the infinite one",
+            QString("the egg of 0/2,5 km is known and not tapped: tapped %1; the log: %2").arg(game.taps.join(", "), game.told.join(" / ")));
+        game.taps.clear();
+        EggState state;
+        const QString got = incubate_eggs(game, state);
+        check(got == "incubated" && game.eggs[2].incubated && game.tiles[1].busy && game.wrong.isEmpty() && game.taps.filter("EGG ") == QStringList{"EGG 2"},
+            QString("the next look takes the egg of 7 km: it said '%1', tapped %2").arg(got, game.taps.join(", ")));
+    }
+    //  ---- the free egg next to them is read at the full size only (the picture of 17:09), and a page that is turquoise all over
+    {
+        Hatchery game({INFINITE_FREE, once, FOR_SALE});
+        game.eggs = {{5, "0", true}, {5, "0", true}, {10, "3", false}, {7, "0", false}, {12, "0", false}};
+        game.half = true;
+        game.faint = true;
+        visit(game, "incubated", 0, EGG_EVERY, "the km of the free egg are read at the full size only");
+        check(game.taps.filter("EGG ") == QStringList{"EGG 3"}, "only the free egg is tapped: " + game.taps.join(", "));
+    }
+    {
+        Hatchery game({INFINITE_FREE, FOR_SALE});
+        game.ground = TURQUOISE;
+        visit(game, "incubated", 0, EGG_EVERY, "a page that is turquoise all over");
+    }
+    //  The words of that screen as they were read, at two qualities of the picture: signs of the round X and of the incubator stand between those of the km.
+    {
+        const auto labels = [](const std::vector<Nav::Word>& words){
+            Nav::Line line;
+            line.x = words[0].x;
+            line.y = 1875;
+            line.words = words;
+            QStringList texts;
+            for (const Nav::Word& word : words){
+                texts << word.text;
+            }
+            line.text = texts.join(' ');
+            QStringList out;
+            for (const EggLabel& egg : egg_labels({line}, H)){
+                out << QString("%1/%2 at %3,%4").arg(egg.walked).arg(egg.km).arg(egg.x).arg(egg.y);
+            }
+            return out.join("; ");
+        };
+        const QString one = labels({{"0/", 230, 1782}, {",", 337, 2108}, {"2,5", 339, 1787}, {"KM", 439, 1788}, {"0/", 790, 1783}, {"2,5", 898, 1790},
+            {"@", 905, 2038}, {"KM", 999, 1788}, {"@", 1515, 2015}});
+        check(one == "0/2.5 at 334,1782; 0/2.5 at 894,1783", "the km between the signs: " + one);
+        const QString two = labels({{"0/", 230, 1783}, {",", 337, 2108}, {"2.5", 338, 1790}, {"KM", 439, 1788}, {"0/7", 1407, 1782}, {"@", 1515, 2015},
+            {"KM", 1532, 1788}});
+        check(two == "0/2.5 at 334,1783; 0/7 at 1469,1782", "the km between the signs, with a point: " + two);
     }
     if (failed == 0){
         report << "quests: the pretend game of the eggs was played";

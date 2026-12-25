@@ -41,6 +41,13 @@ std::string ivs_to_string(const AdvIVs& ivs){
 
 } // namespace
 
+RngGameOptionsText::RngGameOptionsText()
+    : StaticTextOption(
+        "<b>Setup:</b><br>In the game options: Text Speed: Fast. Button Mode: Help. Sound: the one you choose below."
+        "<br>The button presses are timed for fast text, and the seeds the program knows are those of Button Mode: Help."
+    )
+{}
+
 SidHelperDisplay::SidHelperDisplay()
     : GroupOption("TID/SID Results", LockMode::READ_ONLY)
     , tid(false, "<b>Trainer ID:</b>", LockMode::READ_ONLY, "-", "")
