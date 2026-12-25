@@ -263,11 +263,12 @@ uint8_t DailyHighlightRNG::calibrate_num_npc_from_party(SingleSwitchProgramEnvir
     env.console.overlay().add_log("Calibrating NPC count.", COLOR_WHITE);
 
     DailyHighlightRNG_Descriptor::Stats& stats = env.current_stats<DailyHighlightRNG_Descriptor::Stats>();
-    size_t max_expected_npcs = MAX_EXPECTED_NPCS;
+    uint8_t max_expected_npcs = MAX_EXPECTED_NPCS;
     size_t calibration_repeats = CALIBRATION_REPEATS;
     size_t calibration_threshold = CALIBRATION_THRESHOLD;
     size_t finished_calibration_steps = 0;
-    std::vector<size_t> npc_counts(max_expected_npcs, 0);
+    size_t unexplained_steps = 0;
+    std::vector<size_t> npc_counts((size_t)max_expected_npcs + 1, 0);
     while (finished_calibration_steps < calibration_repeats){
         env.log("Calibration: " + std::to_string(finished_calibration_steps+1) + "/" + std::to_string(calibration_repeats));
         env.console.overlay().add_log("Calibration: " + std::to_string(finished_calibration_steps+1) + "/" + std::to_string(calibration_repeats), COLOR_WHITE);
@@ -276,48 +277,37 @@ uint8_t DailyHighlightRNG::calibrate_num_npc_from_party(SingleSwitchProgramEnvir
         navigate_to_party(env, context);
 
         Xoroshiro128PlusState state_before_menu_close(rng.get_state());
-        std::pair<Xoroshiro128PlusState, uint64_t> result = refind_rng_state_and_animations(env.console, context, rng.get_state(), 0, 100, SAVE_SCREENSHOTS, LOG_VALUES);
+        // No extra animations to confirm the state: it also has to fit an NPC count.
+        std::pair<Xoroshiro128PlusState, uint64_t> result = refind_rng_state_and_animations(env.console, context, rng.get_state(), 0, 100, SAVE_SCREENSHOTS, LOG_VALUES, 0);
         Xoroshiro128PlusState new_state = result.first;
         uint64_t additional_advances = result.second;
 
-        // Calculate state for possible NPC counts
-        std::vector<Xoroshiro128PlusState> rng_states;
-
-        for (uint8_t npcs = 0; npcs <= max_expected_npcs; npcs++){
-            Xoroshiro128PlusState temp_state = predict_state_after_menu_close(state_before_menu_close, npcs);
-            Xoroshiro128Plus temp_rng(temp_state);
-
-            // Do advances that were needed to refind current state
-            for (size_t i = 0; i < additional_advances; i++){
-                temp_rng.next();
-            }
-            rng_states.push_back(temp_rng.get_state());
-        }
-
-        // Compare current state to expected states
-        uint8_t num_npcs = 0;
-        uint8_t possible_choices = 0;
-        for (uint8_t i = 0; i <= max_expected_npcs; i++){
-            if (rng_states[i].s0 == new_state.s0 && rng_states[i].s1 == new_state.s1){
-                num_npcs = i;
-                possible_choices++;
-            }
-        }
+        // Compare current state to the states expected for each NPC count
+        std::vector<uint8_t> possible_choices = possible_npc_counts(state_before_menu_close, new_state, additional_advances, max_expected_npcs);
         rng.state = new_state;
 
         stats.reads++;
 
         // Add another calibration round if multiple npcs counts are possible
-        if (possible_choices > 1){
+        if (possible_choices.size() > 1){
             env.log("NPC count is ambiguous.");
             env.console.overlay().add_log("NPC count is ambiguous. Repeat calibration.", COLOR_WHITE);
             continue;
         }
 
+        finished_calibration_steps++;
+
+        if (possible_choices.empty()){
+            unexplained_steps++;
+            env.console.log("No NPC count up to " + std::to_string(max_expected_npcs) + " explains the new RNG state.", COLOR_RED);
+            env.console.overlay().add_log("No NPC count fits.", COLOR_RED);
+            continue;
+        }
+
+        uint8_t num_npcs = possible_choices[0];
         env.console.log("Calculated there are " + std::to_string(num_npcs) + " NPCs.");
         env.console.overlay().add_log(std::to_string(num_npcs) + " NPCs", COLOR_WHITE);
         npc_counts[num_npcs]++;
-        finished_calibration_steps++;
 
         if (npc_counts[num_npcs] >= calibration_threshold){
             env.console.log("Final Calibration: " + std::to_string(num_npcs) + " NPCs.");
@@ -327,6 +317,15 @@ uint8_t DailyHighlightRNG::calibrate_num_npc_from_party(SingleSwitchProgramEnvir
         }
     }
 
+    if (unexplained_steps > 0){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "Could not count the NPCs: in " + std::to_string(unexplained_steps) + " of " + std::to_string(finished_calibration_steps)
+            + " checks no number up to " + std::to_string(max_expected_npcs) + " explained the RNG state. "
+            "There are probably more NPCs in the area than \"Max Expected NPCs\" allows, or the RNG state was read wrong.",
+            env.console
+        );
+    }
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
         "NPC is in the wrong state or an unexpected number of NPCs is in the area.",
@@ -476,11 +475,12 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
         env.console.log("Daily Highlight RNG iteration: " + std::to_string(iterations));
         env.console.overlay().add_log("Iteration: " + std::to_string(iterations), COLOR_WHITE);
 
+        // After a failure the party menu is still open.
+        return_to_overworld(env, context);
+
         if (SAVE_INTERVAL > 0 && iterations % SAVE_INTERVAL == 0){
             save_game(env, context);
         }
-
-        return_to_overworld(env, context);
 
         if (assumed_successful_iterations <= 0){
             prepare_game_state(env, context);
@@ -507,7 +507,21 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
         }else{
             env.log("Refinding rng state.");
             env.console.overlay().add_log("New RNG state:", COLOR_WHITE);
-            rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
+            try{
+                rng = Xoroshiro128Plus(refind_rng_state(env.console, context, rng.get_state(), 0, MAX_UNKNOWN_ADVANCES, SAVE_SCREENSHOTS, LOG_VALUES));
+            }catch (OperationFailedExceptionWithScreenshot& e){
+                stats.errors++;
+                env.update_stats();
+
+                state_errors++;
+                if (state_errors >= 3){
+                    throw;
+                }
+                env.log("The RNG state was not found again. It will be read from scratch.", COLOR_RED);
+                e.send_recoverable_error_notif_and_telemetry_report(env, NOTIFICATION_ERROR_RECOVERABLE);
+                assumed_successful_iterations = 0;
+                continue;
+            }
             stats.reads++;
         }
 
@@ -536,14 +550,20 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
                 num_npcs = calibrate_num_npc_from_party(env, context, rng);
             }
             catch (OperationFailedExceptionWithScreenshot& exception){
+                stats.errors++;
+                env.update_stats();
+
+                state_errors++;
+                if (state_errors >= 3){
+                    throw;
+                }
                 send_program_recoverable_error_notification(
                     env,
                     NOTIFICATION_ERROR_RECOVERABLE,
                     exception.message(),
-                    *exception.screenshot()
+                    exception.screenshot_view()
                 );
                 assumed_successful_iterations = 0;
-                stats.errors++;
                 continue;
             }
         }
@@ -560,12 +580,12 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
             buy_highlight(env, context);
             bought_highlights++;
             stats.highlights++;
+            state_errors = 0;
         }
         return_to_overworld(env, context);
         
         env.update_stats();
         assumed_successful_iterations++;
-        state_errors = 0;
     }
 
     if (FIX_TIME_WHEN_DONE){

@@ -11,6 +11,5 @@
  "The card changes the colors": "La capturadora cambia los colores",
  "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "Los muestra como %1: más claros, con más contraste o más verdes. La mayoría de los programas se las arreglan. Si alguno se pierde cosas, desactiva el HDR y el contraste o color extra en los ajustes de la capturadora.",
  "Colors of an unknown card": "Colores de una capturadora desconocida",
- "They are %1 levels off the closest known card. The log has the numbers: give them to Claude to add this card.": "Se desvían %1 niveles de la capturadora conocida más cercana. Los números están en el registro: dáselos a Claude para añadir esta capturadora.",
  "Only one end of the list was read.": "Solo se leyó un extremo de la lista."
 }

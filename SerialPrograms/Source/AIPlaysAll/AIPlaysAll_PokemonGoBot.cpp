@@ -321,8 +321,8 @@ QString PhoneBot::claim_quests(){
         return got == "nothing" ? Quests::claim_rest(*this, m_quests) : got;        //  (still gold: the rest of the research)
     }, Parts::menu_result);
 }
-bool PhoneBot::eggs_due(){
-    return Quests::eggs_due(*this, m_eggs);
+bool PhoneBot::eggs_due(const cv::Mat& img){
+    return Quests::eggs_due(*this, m_eggs, img);
 }
 QString PhoneBot::incubate_eggs(){
     return counted(Parts::EGGS, PartCounts::Kind::NORMAL, [&]{ return Quests::incubate_eggs(*this, m_eggs); }, Parts::menu_result);
@@ -559,6 +559,7 @@ QString PhoneBot::battle_app(){
 
 void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
+    m_eggs.full = false;                                //  (the other app has a storage of its own: said again when that one is full)
     storage_done();
     m_map.spin = true;
     m_map.catching = true;

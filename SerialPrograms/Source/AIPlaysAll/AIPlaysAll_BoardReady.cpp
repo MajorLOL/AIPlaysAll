@@ -38,11 +38,7 @@ bool board_fits_console(const QString& console, const std::vector<ControllerType
             return true;
         case ControllerType::NintendoSwitch2_WiredController:
         case ControllerType::NintendoSwitch2_WiredProController:
-        case ControllerType::NintendoSwitch2_WiredLeftJoycon:
-        case ControllerType::NintendoSwitch2_WiredRightJoycon:
         case ControllerType::NintendoSwitch2_WirelessProController:
-        case ControllerType::NintendoSwitch2_WirelessLeftJoycon:
-        case ControllerType::NintendoSwitch2_WirelessRightJoycon:
             if (switch2){
                 return true;
             }

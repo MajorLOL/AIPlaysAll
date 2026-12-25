@@ -348,6 +348,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/Controllers/PABotBase2/PABotBase2_Connection.h
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.h
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.cpp
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.h
     Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp
@@ -1901,6 +1903,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
+    Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.h
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp
@@ -3998,6 +4002,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FriendSearchDisconnect.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp

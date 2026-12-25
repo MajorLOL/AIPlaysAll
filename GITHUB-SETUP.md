@@ -1,6 +1,6 @@
 # Setting up AIPlaysAll on GitHub
 
-How the repository has to be set up for the build, the releases and Claude's panel to work. The workflow ([`.github/workflows/aiplaysall-windows.yml`](.github/workflows/aiplaysall-windows.yml)) needs no secrets and no token of yours: it uses the `GITHUB_TOKEN` that GitHub gives every run. What it needs are the settings below.
+How the repository has to be set up for the build, the releases and the AI Assistant to work. The workflow ([`.github/workflows/aiplaysall-windows.yml`](.github/workflows/aiplaysall-windows.yml)) needs no secrets and no token of yours: it uses the `GITHUB_TOKEN` that GitHub gives every run. What it needs are the settings below.
 
 Written on 26 November 2026. GitHub moves its settings around; where a name below is not where you find it, the setting is the same one.
 
@@ -20,17 +20,17 @@ Written on 26 November 2026. GitHub moves its settings around; where a name belo
      ```
 
    Do not push the branches `claude/...` that exist now; they are finished pull requests of the old repository. Releases do not move with a push: see section 6.
-4. **The default branch is `main`** (Settings → General → Default branch). The builds, the pull requests of Claude and the update check all look at it.
+4. **The default branch is `main`** (Settings → General → Default branch). The builds, the pull requests of the AI and the update check all look at it.
 
 ## 2. Tell the program where it lives
 
-The program has the address of its repository in one place: `PROJECT_HOME_URL` in [`SerialPrograms/Source/CommonFramework/Globals.cpp`](SerialPrograms/Source/CommonFramework/Globals.cpp), as `https://github.com/<owner>/<repo>/tree/<branch>`. The About window, the button "Check for updates" and Claude's panel (which repository it reads, and which branch is the base of its pull requests) take their owner, name and branch from it. Change it, and the links in the texts:
+The program has the address of its repository in one place: `PROJECT_HOME_URL` in [`SerialPrograms/Source/CommonFramework/Globals.cpp`](SerialPrograms/Source/CommonFramework/Globals.cpp), as `https://github.com/<owner>/<repo>/tree/<branch>`. The About window, the button "Check for updates" and the AI Assistant (which repository it reads, and which branch is the base of its pull requests) take their owner, name and branch from it. Change it, and the links in the texts:
 
 ```
 sed -i 's#MajorLOL/\(AIPlaysAll\|[Aa]rduino-[Ss]ource\)#<owner>/<repo>#g' SerialPrograms/Source/CommonFramework/Globals.cpp SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_SelfTest.cpp SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SelfTest.cpp README.md SECURITY.md
 ```
 
-Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PROJECT_HOME_TEXT` is `github.com/<owner>/<repo>`. The self-tests have the repository's name in their made-up data as well (`TEST_REPOSITORY` in `Assistant_SelfTest.cpp`, `PROJECT_URL` in `AIPlaysAll_SelfTest.cpp`): change it there too, or the interface test fails, because Claude's panel does not find its repository in the made-up GitHub.
+Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PROJECT_HOME_TEXT` is `github.com/<owner>/<repo>`. The self-tests have the repository's name in their made-up data as well (`TEST_REPOSITORY` in `Assistant_SelfTest.cpp`, `PROJECT_URL` in `AIPlaysAll_SelfTest.cpp`): change it there too, or the interface test fails, because the AI Assistant does not find its repository in the made-up GitHub.
 
 ## 3. Settings of the repository
 
@@ -50,7 +50,7 @@ If your account or organization limits what a workflow may write to **read-only,
 
 For `main`:
 
-- Require a pull request before merging (Claude's changes arrive that way, from `claude/...`).
+- Require a pull request before merging (the AI's changes arrive that way, from `claude/...`).
 - Require status checks to pass: **`build`** (the job of the workflow "AIPlaysAll - Windows build"; it can be picked only after it has run once). This is what keeps a change that does not compile or does not start from reaching the branch the releases are made from.
 - Block force pushes and deletion.
 - Do not require an approving review if you are the only one who works on it (you cannot approve your own pull request); add it when there are two of you.
@@ -60,8 +60,8 @@ Do not add a rule that stops the workflow from pushing tags: `publish` makes the
 ### General (Settings → General)
 
 - Features: Issues on. Wikis, Projects and Discussions off unless you use them. (There is no GitHub Pages site.)
-- Pull requests: allow squash merging (a tidy history for Claude's pull requests) and **Automatically delete head branches** (the `claude/...` branches go away after a merge).
-- About (the gear at the right of the repository's front page): a description ("Game automation for any console, starting with the Nintendo Switch. Run programs, or build and fix them with Claude."), the topics (`game-automation`, `automation`, `consoles`, `nintendo-switch`, `pokemon`, `qt`), no website.
+- Pull requests: allow squash merging (a tidy history for the AI's pull requests) and **Automatically delete head branches** (the `claude/...` branches go away after a merge).
+- About (the gear at the right of the repository's front page): a description ("Game automation for any console, starting with the Nintendo Switch. Run programs, or build and fix them with AI."), the topics (`game-automation`, `automation`, `consoles`, `nintendo-switch`, `pokemon`, `qt`), no website.
 
 ### Code security (Settings → Advanced Security, or Code security and analysis)
 
@@ -69,11 +69,11 @@ Do not add a rule that stops the workflow from pushing tags: `publish` makes the
 - **Secret scanning** and **push protection**: on (free for a public repository). They stop a Claude key or a GitHub token that is pasted into a file from being pushed.
 - **Private vulnerability reporting**: on, and say so in [SECURITY.md](SECURITY.md) ("Reporting" says to open an issue; a security hole should not be reported in the open).
 
-## 4. The token that Claude's panel uses
+## 4. The token that the AI Assistant uses
 
 The panel needs two things from you, and neither is stored in the repository: your own **Claude API key**, and a **fine-grained personal access token** for this one repository (github.com/settings/personal-access-tokens/new): "Only select repositories" → this repository; permissions **Contents: Read and write** and **Actions: Read-only**; nothing else; an expiry (90 days). The program keeps both encrypted with your Windows account. The full explanation is in [ASSISTANT.md](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md).
 
-The token can write to every branch the repository's rules let it; the rule of section 3 (pull request, status check) is what keeps a change of Claude's off `main` until you merge it. The program itself only commits to branches named `claude/...`.
+The token can write to every branch the repository's rules let it; the rule of section 3 (pull request, status check) is what keeps a change of the AI's off `main` until you merge it. The program itself only commits to branches named `claude/...`.
 
 ## 5. The workflows of Pokémon Automation
 
@@ -113,7 +113,7 @@ The first build in a new repository has an empty cache and takes about 35 minute
 3. Releases: a pre-release "AIPlaysAll - V 0.3.0.1" (the version of `VERSION.txt`, or the next build of it) with the zip.
 4. Set the branch rule of section 3 now that the check `build` exists.
 5. Download the zip, compare its SHA-256 with the text of the release, unzip, run `AIPlaysAll.exe`.
-6. Open Settings → Claude in the program, enter the key and the token (section 4), and ask a question about a program.
+6. Open the **AI Assistant** (the button along the top of the window), enter the key on its first page and the token under its **Settings** (section 4), and ask a question about a program.
 
 ## 9. Keeping up with Pokémon Automation
 

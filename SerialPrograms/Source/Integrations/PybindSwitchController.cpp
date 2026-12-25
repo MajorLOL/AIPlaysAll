@@ -38,6 +38,10 @@ public:
     ~PybindSwitchProControllerInternal(){
         if (m_connection){
             m_connection->remove_status_listener(*this);
+            //  AIPlaysAll: the controller uses the connection while it stops, so
+            //  it goes first (as in ControllerSession). No callback runs any
+            //  more: removing the listener waited for it.
+            m_controller.reset();
             //  The connection's destructor joins the connection thread, which may still be
             //  inside post_connection_ready() and touching our members (m_controller,
             //  m_procon, m_lock, m_cv, ...). Destroy the connection now, before any of

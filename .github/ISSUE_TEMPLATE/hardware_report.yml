@@ -14,8 +14,8 @@ body:
     id: console
     attributes:
       label: Console
-      description: The model (Switch, Switch 2, Switch Lite, PlayStation 3, a phone's model, ...).
-      placeholder: "Nintendo Switch (OLED)"
+      description: The model (Switch, Switch 2, Switch Lite, PlayStation 3, a phone's model, ...), and for a Switch its system version (System Settings, then System).
+      placeholder: "Nintendo Switch (OLED), system 21.0.0"
     validations:
       required: true
 
@@ -41,7 +41,7 @@ body:
     id: card
     attributes:
       label: Capture card
-      description: Name, resolution and frame rate (the log says `Capture card: ...`).
+      description: "Name, resolution and frame rate (the log says `Capture card: ...`)."
       placeholder: "Elgato HD60 X, 1080p60"
     validations:
       required: true
@@ -79,7 +79,7 @@ body:
     attributes:
       label: Proof
       description: |
-        A link to a video, a stream or a clip, or the debug report (**Copy for Claude** under the log; a long one becomes a file: drag it in). Look it over first: no key or password.
+        A link to a video, a stream or a clip, or the debug report (**Copy for AI** under the log; a long one becomes a file: drag it in). Look it over first: no key or password.
     validations:
       required: true
 

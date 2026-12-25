@@ -17,16 +17,16 @@ namespace ClaudePlays{
 
 TakeoverOptions::TakeoverOptions()
     : GIVE_BACK_SECONDS(
-        "<b>Take over with the keyboard:</b><br>While Claude plays, the keys that work the controller (the "
-        "keyboard on the video) take it from Claude at once: what Claude has running stops, and Claude waits "
+        "<b>Take over with the keyboard:</b><br>While the AI plays, the keys that work the controller (the "
+        "keyboard on the video) take it from the AI at once: what the AI has running stops, and the AI waits "
         "until you give the controller back with the button below. Through the API that wait costs nothing. "
         "Give it back by itself after this many seconds without a key; 0: only with the button.",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 3600
     )
     , GIVE_BACK(
-        "<b>The controller:</b><br>After you took over with the keyboard: let Claude go on.",
-        "Give control back to Claude"
+        "<b>The controller:</b><br>After you took over with the keyboard: let the AI go on.",
+        "Give control back to the AI"
     )
 {
     GIVE_BACK.add_listener(*this);
@@ -78,8 +78,8 @@ KeyboardTakeover::~KeyboardTakeover(){
 void KeyboardTakeover::on_controller_input(const ControllerInputState& state){
     if (m_takeover.user_input(state.is_neutral())){
         m_logger.log(
-            "AI Plays: you took the controller with the keyboard. Claude waits until you click "
-            "\"Give control back to Claude\".",
+            "AI Plays: you took the controller with the keyboard. The AI waits until you click "
+            "\"Give control back to the AI\".",
             COLOR_ORANGE
         );
     }

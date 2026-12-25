@@ -512,20 +512,20 @@ AutoStory::AutoStory()
         false
     )
     , CLAUDE_RESCUE(
-        "<b>Claude rescues when stuck (experimental):</b><br>When a part of the story fails and its own "
+        "<b>The AI rescues when stuck (experimental):</b><br>When a part of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
-        "same save), AI Plays gets a small budget to get the game past that part from the save: Claude (Haiku, "
-        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
+        "same save), AI Plays gets a small budget to get the game past that part from the save: the AI (Claude Haiku, "
+        "the cheapest model, with a Claude API key) looks at the screen and plays with the AutoStory's own walking, battles and text. "
         "If it gets there, the game is saved there and the AutoStory goes on by itself with the next part; if "
-        "not, the retries go on as without this. Once a part. Needs your Claude API key in the panel \"Claude\" "
-        "(each request is billed to you by Anthropic, and the pictures of the game go to Anthropic). Not with "
+        "not, the retries go on as without this. Once a part. Needs an AI, connected in the panel \"AI Assistant\" "
+        "(with your Claude API key each request is billed to you by Anthropic, and the pictures of the game go to Anthropic). Not with "
         "the Twitch chat on: then the chat's rescue mission does this.<br>"
         "<b>Not tested on a console yet,</b> and not with a real API key: watch it the first times.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RESCUE_MAX_COST(
-        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices; "
+        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices; "
         "the invoice is what counts. A rescue stops there wherever it is.",
         LockMode::LOCK_WHILE_RUNNING,
         0.25, 0.01, 10
@@ -4207,7 +4207,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         text += "    To go on: fix what the pictures show (or play past it by hand and save), then start at " +
             std::string(at.id) + " step " + std::to_string(resume_step + 1) +
-            " (or where you saved by hand). Copy for Claude under the log sends all of this.";
+            " (or where you saved by hand). Copy for AI under the log sends all of this.";
         env.log(text, COLOR_RED);
         AIPlaysAll::story_progress_note("Stopped: " + why);
     };
@@ -4310,7 +4310,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  Center, from the route's map data (story_where_for_claude()).
     auto play_waiting_detour = [&](const std::string& where, const std::string& map){
         if (!map.empty()){
-            env.log("Twitch: what Claude is told of the map:\n" + map, COLOR_PURPLE);
+            env.log("Twitch: what the AI is told of the map:\n" + map, COLOR_PURPLE);
         }
         const ChatDeviationResult deviation = play_chat_deviation(
             env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER, map
@@ -4370,7 +4370,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             COLOR_PURPLE
         );
         if (!place.empty()){
-            env.log("Twitch: what Claude is told of the map:\n" + place, COLOR_PURPLE);
+            env.log("Twitch: what the AI is told of the map:\n" + place, COLOR_PURPLE);
         }
         const ChatDeviationResult deviation = play_chat_deviation(
             env, context, *twitch, AIPlaysAll::Twitch::global_twitch_settings(), nullptr, &TAKEOVER, place
@@ -4396,7 +4396,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
             const StoryRescueResult way_back = play_story_rescue(
                 env, context, goal, AIPlaysAll::Twitch::global_twitch_settings().MAX_COST, 80, limit_ms,
-                &TAKEOVER, "Claude walks back"
+                &TAKEOVER, "The AI walks back"
             );
             twitch->add_cost(way_back.for_budget);
             back = story_back_to_spot(rt, spot, facing, where);
@@ -5241,7 +5241,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     const std::string where = segment_name(segment);
                     size_t until = 0;
                     const std::string path = story_steps_for_rescue(script, segment, resume_step, until);
-                    env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and Claude tries.", COLOR_PURPLE);
+                    env.log("Twitch: " + where + " failed twice. A rescue mission: the save is loaded, the chat gives a tip, and the AI tries.", COLOR_PURPLE);
                     reset_to_save();
                     AIPlaysAll::Commentary::comment_on(
                         AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
@@ -5290,20 +5290,20 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     const std::string where = segment_name(segment);
                     const std::string unavailable = AIPlaysAll::Assistant::PlaySession::why_unavailable(context);
                     if (!unavailable.empty()){
-                        env.log("Claude rescue: not possible: " + unavailable, COLOR_ORANGE);
+                        env.log("AI rescue: not possible: " + unavailable, COLOR_ORANGE);
                     }else{
                         claude_rescues++;
                         size_t until = 0;
                         const std::string path = story_steps_for_rescue(script, segment, resume_step, until);
                         const int64_t limit_ms = (int64_t)(uint16_t)RESCUE_MINUTES * 60 * 1000;
                         env.log(
-                            "Claude rescue " + std::to_string(claude_rescues) + " of " + std::to_string((uint16_t)RESCUE_COUNT) +
-                            ": " + where + " is stuck. The save is loaded, and Claude gets at most " +
+                            "AI rescue " + std::to_string(claude_rescues) + " of " + std::to_string((uint16_t)RESCUE_COUNT) +
+                            ": " + where + " is stuck. The save is loaded, and the AI gets at most " +
                             std::to_string((uint16_t)RESCUE_MINUTES) + " min and $" + tostr_fixed(RESCUE_MAX_COST, 2) +
                             " to get past it.",
                             COLOR_PURPLE
                         );
-                        AIPlaysAll::story_progress_note("Stuck: Claude tries to get past " + where);
+                        AIPlaysAll::story_progress_note("Stuck: the AI tries to get past " + where);
                         AIPlaysAll::Commentary::comment_on(
                             AIPlaysAll::Commentary::Event::RESCUE, AIPlaysAll::Twitch::place_for_viewers(where)
                         );
@@ -5315,18 +5315,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         claude_rescue_cost += rescue.cost_usd;
                         env.log(
                             rescue.cost_known
-                                ? "Claude rescue cost $" + tostr_fixed(rescue.cost_usd, 2) + " (in this run: $" +
+                                ? "AI rescue cost $" + tostr_fixed(rescue.cost_usd, 2) + " (in this run: $" +
                                     tostr_fixed(claude_rescue_cost, 2) + ")."
-                                : std::string("Claude rescue: what it cost is not known, the model has no price."),
+                                : std::string("AI rescue: what it cost is not known, the model has no price."),
                             COLOR_BLUE
                         );
                         if (rescue.played && rescue.reached){
-                            env.log("Claude rescue: past " + where + ". Saving here and going on after it.", COLOR_BLUE);
-                            go_on_after_rescue(until, "after the rescue by Claude");
+                            env.log("AI rescue: past " + where + ". Saving here and going on after it.", COLOR_BLUE);
+                            go_on_after_rescue(until, "after the rescue by the AI");
                             continue;
                         }
                         env.log(
-                            "Claude rescue did not get past " + where + (rescue.note.empty() ? std::string() : ": " + rescue.note) +
+                            "AI rescue did not get past " + where + (rescue.note.empty() ? std::string() : ": " + rescue.note) +
                             ". The retries go on from the save.",
                             COLOR_ORANGE
                         );

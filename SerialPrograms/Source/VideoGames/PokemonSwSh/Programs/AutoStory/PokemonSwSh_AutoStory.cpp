@@ -231,7 +231,7 @@ AutoStory::AutoStory()
         "<b>The AI rescues when stuck (experimental):</b><br>When a checkpoint fails as often as set above, AI Plays "
         "gets the game at the save before it, with the steps of that checkpoint as its goal. When it says that "
         "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It plays with what is set in the "
-        "Claude panel: Claude (Haiku, billed to you by Anthropic) or a local model that sees pictures and uses tools.",
+        "AI Assistant: Claude (Haiku, billed to you by Anthropic) or a local model that sees pictures and uses tools.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
