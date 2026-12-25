@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Stream History, ahora sin sonido, y lo que guarda una caza de shiny.",
+ "<b>History (seconds):</b><br>Keep this many seconds of video (without sound) for video capture and debugging purposes.<br><br><font color=\"orange\">Do not set this too large as it will consume a lot of memory and may exceed the attachment size limit for Discord notifications.</font>": "<b>Historial (segundos):</b><br>Guarda estos segundos de vídeo (sin sonido) para capturas y depuración.<br><br><font color=\"orange\">No lo pongas demasiado alto: consume mucha memoria y puede superar el límite de tamaño de los adjuntos de las notificaciones de Discord.</font>",
+ "<b>Video Frames per second:</b><br>Lower = choppier video, smaller file size.<br>Higher = smoother video, larger file size.<br>A program that saves a clip of a shiny keeps the last 12 seconds at 15 FPS or more while it runs.": "<b>Fotogramas por segundo del vídeo:</b><br>Menor = vídeo más entrecortado, archivo más pequeño.<br>Mayor = vídeo más fluido, archivo más grande.<br>Un programa que guarda un clip de un shiny conserva los últimos 12 segundos a 15 FPS o más mientras está en marcha."
+}

@@ -19,6 +19,7 @@
  *
  */
 
+#include <optional>
 #include <string>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Globals.h"
@@ -34,6 +35,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "PokemonFRLG_LevelTrainer.h"
 
 namespace PokemonAutomation{
@@ -298,9 +300,12 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     rt.battle.fast_end = FAST_BATTLES;
     rt.short_grass_look = SHORT_GRASS_LOOKS && rt.verify_walking;
     rt.overlay_notes = OVERLAY_NOTES;
+    std::optional<AIPlaysAll::ShinyClipScope> shiny_clip;
     if (CATCH_SHINIES){
         //  A shiny goes to Discord with its picture (tag Showcase).
         story_shiny_messages(rt, env, NOTIFICATION_SHINY, "LevelTrainer");
+        //  Enough pictures a second for the clip of it.
+        shiny_clip.emplace(env.console);
         rt.shiny_watch.reset(new StoryShinyWatch(env.console, context));
         env.log("Listening for the shiny sound: shiny Pokemon are caught.", COLOR_BLUE);
     }

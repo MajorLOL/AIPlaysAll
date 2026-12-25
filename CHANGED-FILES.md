@@ -1014,6 +1014,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A clip of a shiny that shows it (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ClipRate.cpp`, `AIPlaysAll_ClipRate.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.cpp`, `StreamHistorySession.cpp`, `StreamHistorySession.h`, `StreamHistoryTracker_Null.h`, `StreamHistoryTracker_SaveFrames.cpp`, `StreamHistoryTracker_SaveFrames.h`, `StreamHistoryTracker_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_GiftReset.cpp`, `PokemonFRLG_LegendaryReset.cpp`, `PokemonFRLG_LegendaryRunAway.cpp`, `PokemonFRLG_PrizeCornerReset.cpp`, `PokemonFRLG_ShinyHunt-Fishing.cpp`, `PokemonFRLG_ShinyHunt-Overworld.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+
 ## A capture card in another USB port keeps its picture (24 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
