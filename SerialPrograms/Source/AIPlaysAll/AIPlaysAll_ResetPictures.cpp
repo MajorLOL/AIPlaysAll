@@ -36,10 +36,15 @@ constexpr size_t PAGE_EVERY = 25;
 
 
 ResetPicturesOption::ResetPicturesOption()
-    : SimpleIntegerOption<uint16_t>(
+    : ResetPicturesOption(
         "<b>Picture of Every Reset:</b><br>How many pictures to keep, one of each look for a shiny, to check "
         "afterwards that none was missed. The oldest go first; 0 keeps none. They are in "
-        "Screenshots/ResetPictures, with a page (index.html) that shows them all.",
+        "Screenshots/ResetPictures, with a page (index.html) that shows them all."
+    )
+{}
+ResetPicturesOption::ResetPicturesOption(std::string label)
+    : SimpleIntegerOption<uint16_t>(
+        std::move(label),
         LockMode::UNLOCK_WHILE_RUNNING,
         5000, 0, 50000
     )

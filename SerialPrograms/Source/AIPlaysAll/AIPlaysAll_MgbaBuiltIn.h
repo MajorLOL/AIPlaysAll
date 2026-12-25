@@ -188,7 +188,7 @@ private:
 //  Starts it for "rom_path" if none runs for that game; a game that is
 //  already running is returned as it is. Returns the error as the
 //  emulator's error() if the game cannot be loaded.
-std::shared_ptr<MgbaBuiltIn> builtin_mgba(Logger& logger, const std::string& rom_path);
+std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path);
 
 //  The built-in mGBA that runs, if any.
 std::shared_ptr<MgbaBuiltIn> running_builtin_mgba();

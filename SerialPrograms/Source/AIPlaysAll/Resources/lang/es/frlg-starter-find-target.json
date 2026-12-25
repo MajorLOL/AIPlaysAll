@@ -6,5 +6,5 @@
  "<b>TID:</b><br>Your Trainer ID, from the trainer card (SID Helper shows it too).": "<b>TID:</b><br>Tu ID de Entrenador, de la ficha de entrenador (SID Helper también la muestra).",
  "<b>Possible SIDs:</b><br>Paste the list of SID Helper here (\"12345 Advances: 6789\", one a line), or type the SIDs separated by commas. One SID when you know it for sure.": "<b>SID posibles:</b><br>Pega aquí la lista de SID Helper (\"12345 Advances: 6789\", uno por línea), o escribe los SID separados por comas. Un solo SID si lo conoces con seguridad.",
  "<b>Fewest advances:</b><br>The target found has at least this many advances.": "<b>Mínimo de advances:</b><br>El objetivo encontrado tiene al menos estos advances.",
- "<b>Most advances:</b><br>The target found has at most this many advances: about 3,600 a minute of waiting.": "<b>Máximo de advances:</b><br>El objetivo encontrado tiene como mucho estos advances: unos 3.600 por minuto de espera."
+ "<b>Most advances:</b><br>The target found has at most this many advances: about 7,200 a minute of waiting.": "<b>Máximo de advances:</b><br>El objetivo encontrado tiene como mucho estos advances: unos 7.200 por minuto de espera."
 }

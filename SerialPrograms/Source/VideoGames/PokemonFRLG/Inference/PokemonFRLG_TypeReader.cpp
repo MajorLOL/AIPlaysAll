@@ -89,7 +89,7 @@ constexpr ColorRange TEAL[] = {
     {{55, 103, 111}, {91, 154, 172}}
 };
 constexpr ColorRange ORANGE[] = {
-    {{190, 105, 0}, {215, 142, 64}},
+    {{170, 105, 0}, {215, 142, 64}},
     {{216, 105, 0}, {255, 156, 64}},
 };
 constexpr ColorRange PURPLE[] = {
@@ -98,7 +98,7 @@ constexpr ColorRange PURPLE[] = {
 };
 constexpr ColorRange AMBER[] = {
     {{192, 158, 0}, {215, 181, 25}},
-    {{216, 157, 0}, {239, 199, 16}},
+    {{216, 157, 0}, {239, 199, 13}},
     {{240, 158, 0}, {255, 222, 31}},
 };
 constexpr ColorRange YELLOW[] = {
@@ -107,7 +107,7 @@ constexpr ColorRange YELLOW[] = {
 };
 constexpr ColorRange OCHRE[] = {
     {{162, 143, 26}, {215, 199, 71}},
-    {{216, 175, 17}, {239, 204, 71}},
+    {{216, 175, 14}, {239, 204, 71}},
 };
 
 struct TypeColors{
