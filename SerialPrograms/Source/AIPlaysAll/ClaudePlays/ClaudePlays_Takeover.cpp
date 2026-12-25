@@ -104,7 +104,7 @@ std::string takeover_self_test(){
         Takeover takeover;
         int stopped = 0;
         if (!takeover.start_action([&]{ stopped++; })){
-            return "Takeover: an action could not start while Claude has the controller.";
+            return "Takeover: an action could not start while the AI has the controller.";
         }
         if (takeover.user_input(true, t0)){
             return "Takeover: a key let go (nothing held) took the controller.";

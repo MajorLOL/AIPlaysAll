@@ -904,7 +904,7 @@ private:
             m_play_ends = now + limit;
             Twitch::twitch_debug().add(
                 "Chat test: the chat chose \"" + winner->idea + "\" (by " + winner->by + ", " +
-                std::to_string(winner->votes) + " votes). In a real run Claude plays it now; the test only "
+                std::to_string(winner->votes) + " votes). In a real run the AI plays it now; the test only "
                 "runs the clock for " + std::to_string(limit / 1000) + " s."
             );
         }

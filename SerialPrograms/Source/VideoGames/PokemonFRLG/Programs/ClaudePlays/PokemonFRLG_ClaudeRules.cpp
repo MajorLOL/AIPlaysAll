@@ -492,7 +492,7 @@ std::string claude_rules_test_failures(){
 
 ClaudeRulesOption::ClaudeRulesOption()
     : GroupOption(
-        "What Claude may not do",
+        "What the AI may not do",
         LockMode::LOCK_WHILE_RUNNING,
         GroupOption::EnableMode::ALWAYS_ENABLED,
         false,

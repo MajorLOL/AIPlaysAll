@@ -71,7 +71,7 @@ the scripting window.
 ## The game's memory (FireRed and LeafGreen)
 
 With `bridge.lua` 0.2 (this build's) the program can also read the GBA's memory, without changing it
-(the command `READ`). AI Plays of FireRed and LeafGreen uses that: after every action Claude gets,
+(the command `READ`). AI Plays of FireRed and LeafGreen uses that: after every action the AI gets,
 next to what is read from the picture, the team (species, level, HP, status, shiny), the other side of
 a battle (a shiny is known at once), the badges, the Pokédex and the money. On a Switch this part is
 left out. The code is `AIPlaysAll_FrlgMemory.*`, written from public descriptions of the Gen 3 layout

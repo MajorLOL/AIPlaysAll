@@ -5,10 +5,10 @@
  *
  *  What the program "AI Plays" of each game's list tells Claude about
  *  its game, and "Other Games" for whatever else is on the screen.
- *  (FireRed and LeafGreen have a AI Plays of their own, with the
+ *  (FireRed and LeafGreen have an AI Plays of their own, with the
  *  routines of the AutoStory: VideoGames/PokemonFRLG/Programs/ClaudePlays.)
  *
- *  Every game that is added to the program gets a AI Plays: a GameId and
+ *  Every game that is added to the program gets an AI Plays: a GameId and
  *  a profile here, and either a list of its own in VideoGames/ (like
  *  ZeldaTotK) or, while it has no programs, an entry in
  *  has_only_claude_plays(): it has no tile on the page with the games then,

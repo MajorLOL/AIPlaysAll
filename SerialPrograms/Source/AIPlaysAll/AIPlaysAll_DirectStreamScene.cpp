@@ -955,7 +955,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
     const QString by = (detour || returning) && !s.deviation_by.empty() ? "by " + text_of(s.deviation_by) : QString();
     const QString thought = detour && !s.thought.empty() ? QString("“%1”").arg(text_of(s.thought)) : QString();
     const QString bets = detour && s.bets
-        ? keep_commands(QString("Will Claude make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no))
+        ? keep_commands(QString("Will the AI make it? !bet yes 10 or !bet no 10  (yes %1 · no %2)").arg(s.bets_yes).arg(s.bets_no))
         : QString();
     const QString note = returning || cooldown ? text_of(s.note) : QString();
     //  The detour that ended last: whose idea, and how it went.
@@ -978,7 +978,7 @@ QImage draw_overlay(const Twitch::StreamStatus& s, const QSize& size, double sca
         hint = text_of(s.queued_when) + ".";
     }else if (voting){
         hint = s.rescue
-            ? keep_commands(s.choices.empty() ? QString("Give Claude a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))
+            ? keep_commands(s.choices.empty() ? QString("Give the AI a tip: !tip <idea>") : QString("Tip: !tip <idea>   Vote: !1 !2 !3"))
             : keep_commands("Vote with !1 !2 !3");
     }
     QStringList choices;

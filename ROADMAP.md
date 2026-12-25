@@ -16,5 +16,5 @@ The roadmap is split into one file per section, so that each part can be read (a
 | [5. Keeping up with Pokémon Automation](docs/roadmap/05-keeping-up-with-upstream.md) | how Pokémon Automation's changes are taken |
 | [6. What people ask for, and what AIPlaysAll has of it (experimental)](docs/roadmap/06-what-people-ask-for.md) | requests from Pokémon Automation's tracker and other bots, and the Box Namer |
 | [7. Can a program of our own beat the world records?](docs/roadmap/07-world-records.md) | can a program of our own beat the world records; what the test runs tell |
-| [8. Claude in the program](docs/roadmap/08-claude-in-the-program.md) | the Claude panel and AI Plays |
+| [8. The AI in the program](docs/roadmap/08-claude-in-the-program.md) | the AI Assistant and AI Plays |
 | [Sources](docs/roadmap/sources.md) | the links the roadmap is based on |

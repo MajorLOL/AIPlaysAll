@@ -65,7 +65,7 @@ std::vector<PanelListDescriptor::ProgramSummary> PanelListDescriptor::program_su
         //  "AI Play" (in Claude's orange in the list) instead of its standing.
         if (entry.display_name == "AI Plays"){
             summary.tag = "AI Play";
-            summary.tag_meaning = "AI Play: Claude, an AI, plays the game itself, on your Claude API key. New: expect mistakes.";
+            summary.tag_meaning = "AI Play: an AI plays the game. Expect mistakes.";
         }
         ret.emplace_back(std::move(summary));
     }

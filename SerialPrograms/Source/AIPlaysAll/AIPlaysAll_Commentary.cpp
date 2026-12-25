@@ -992,7 +992,7 @@ private:
                     line = cleaned;
                     from_claude = true;
                 }else if (!answer.empty()){
-                    global_logger_tagged().log("Commentary: Claude's line did not pass the checks: the program's own is used.", COLOR_ORANGE);
+                    global_logger_tagged().log("Commentary: the AI's line did not pass the checks: the program's own is used.", COLOR_ORANGE);
                 }
             }
         }
@@ -1130,17 +1130,17 @@ private:
                     if (event.kind == Assistant::PlayEvent::Kind::ANSWERED || event.kind == Assistant::PlayEvent::Kind::CUT_OFF){
                         text = event.said;
                     }else{
-                        problem = event.message.empty() ? std::string("Claude did not answer.") : event.message;
+                        problem = event.message.empty() ? std::string("The AI did not answer.") : event.message;
                     }
                 }catch (...){
-                    problem = "Claude took too long.";
+                    problem = "The AI took too long.";
                 }
                 const Assistant::PlayUsage usage = session.usage();
                 //  (Free with a model on the user's own computer.)
                 cost = usage.cost_known ? usage.cost_usd : (usage.requests > 0 ? LINE_ESTIMATE_USD : 0);
             }
         }catch (...){
-            problem = "Claude took too long.";
+            problem = "The AI took too long.";
         }
         {
             std::lock_guard<std::mutex> lg(timer_lock);
@@ -1869,7 +1869,7 @@ std::string commentary_test_failures(){
         check(!hours.take(start + 2000, 2), "not a third in the same hour");
         check(hours.take(start + 3600 * 1000LL, 2), "the first one's hour is over");
     }
-    check(!spend_allowed(0, 0, 0.002), "a budget of 0: never Claude");
+    check(!spend_allowed(0, 0, 0.002), "a budget of 0: never the AI");
     check(spend_allowed(0.05, 0.10, 0.002), "within the budget");
     check(!spend_allowed(0.099, 0.10, 0.002), "over the budget");
     return failures;
