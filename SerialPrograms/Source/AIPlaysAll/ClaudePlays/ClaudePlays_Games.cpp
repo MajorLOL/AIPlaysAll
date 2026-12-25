@@ -236,6 +236,21 @@ std::map<GameId, GameProfile> make_profiles(){
         false,
     });
     add(GameProfile{
+        GameId::SPLATOON_RAIDERS,
+        "SplatoonRaiders:ClaudePlays",
+        "Splatoon Raiders",
+        "Splatoon Raiders",
+        "Splatoon Raiders",
+        "Raids into dens full of Salmonids, from a ship. The left stick moves, the right stick turns the camera "
+        "and aims. B jumps, ZR fires the weapon, ZL turns into a squid and back (swimming in the player's own ink "
+        "refills it), L, R and on some tanks A use the gadgets, pressing the right stick in is the Showstopper when "
+        "it is charged. In a raid X calls the Bot Buddy, Y resets the camera and + pauses. On the ship X opens the "
+        "menu, with the Treasure Map to start a raid. A raid is cleared by filling the bar of Power Eggs at the top "
+        "and then touching the treasure chest that comes up. The game saves by itself.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
         "AnimalCrossingNH:ClaudePlays",
         "Animal Crossing NH",
@@ -461,7 +476,7 @@ bool has_only_claude_plays(GameId id){
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
-    //  bulk.)
+    //  bulk, and Splatoon Raiders with its Den farmer.)
     case GameId::RED_BLUE_YELLOW:
     case GameId::GOLD_SILVER_CRYSTAL:
     case GameId::PLAYSTATION_3:
@@ -521,6 +536,7 @@ const std::vector<GameId>& all_games(){
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::SPLATOON_3,
+        GameId::SPLATOON_RAIDERS,
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
         GameId::OTHER_GAMES,
         GameId::PLAYSTATION_3,

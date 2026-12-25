@@ -1736,6 +1736,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RunStats.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.h
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.h
     Source/AIPlaysAll/AIPlaysAll_Tableturf.cpp
     Source/AIPlaysAll/AIPlaysAll_Tableturf.h
     Source/AIPlaysAll/AIPlaysAll_TasMovie.cpp

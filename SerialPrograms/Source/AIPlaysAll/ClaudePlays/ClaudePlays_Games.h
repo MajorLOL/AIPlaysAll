@@ -50,6 +50,7 @@ enum class GameId{
     OCTOPATH_TRAVELER_0,
     MARIO_KART_8_DELUXE,
     SPLATOON_3,
+    SPLATOON_RAIDERS,
     ANIMAL_CROSSING_NEW_HORIZONS,
     //  Whatever game a PlayStation 3 shows: the list of that console.
     PLAYSTATION_3,

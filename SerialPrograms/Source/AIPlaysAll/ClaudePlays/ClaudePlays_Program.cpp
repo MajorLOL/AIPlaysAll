@@ -52,6 +52,7 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
+#include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
@@ -1640,6 +1641,8 @@ QRgb card_ground(GameId game){
         return qRgb(0xb3, 0x34, 0x2f);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
+    case GameId::SPLATOON_RAIDERS:
+        return qRgb(0x0e, 0x7c, 0x72);
     case GameId::ZELDA_BOTW:
         return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
@@ -1732,6 +1735,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
+    }
+    //  Splatoon Raiders: the same den again and again.
+    if (m_game == GameId::SPLATOON_RAIDERS){
+        add_splatoon_raiders_programs(ret);
     }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
