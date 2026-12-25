@@ -325,6 +325,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_AiService.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.h`

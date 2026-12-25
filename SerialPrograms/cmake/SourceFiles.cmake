@@ -1585,8 +1585,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Agent.cpp
     Source/AIPlaysAll/Assistant/Assistant_Agent.h
     Source/AIPlaysAll/Assistant/Assistant_AiService.h
+    Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.cpp
+    Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.h
     Source/AIPlaysAll/Assistant/Assistant_Budget.cpp
     Source/AIPlaysAll/Assistant/Assistant_Budget.h
+    Source/AIPlaysAll/Assistant/Assistant_ChatGpt.cpp
+    Source/AIPlaysAll/Assistant/Assistant_ChatGpt.h
     Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp
     Source/AIPlaysAll/Assistant/Assistant_Claude.cpp
     Source/AIPlaysAll/Assistant/Assistant_Claude.h

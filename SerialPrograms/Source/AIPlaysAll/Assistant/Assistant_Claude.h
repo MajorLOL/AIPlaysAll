@@ -132,8 +132,8 @@ private:
 };
 
 
-//  A model that is not Claude at Anthropic: one at OpenAI (Assistant_OpenAi.h)
-//  or at OpenRouter (Assistant_OpenRouter.h), or one at a server of the user's
+//  A model that is not Claude at Anthropic: one at OpenAI (Assistant_OpenAi.h,
+//  and on a ChatGPT plan Assistant_ChatGpt.h) or at OpenRouter (Assistant_OpenRouter.h), or one at a server of the user's
 //  own. All but OpenAI speak the Messages API of Claude, at an address of their
 //  own.
 //  Whatever the program asks for then goes to that model, under that model's
@@ -157,7 +157,8 @@ struct OtherModel : public ModelFacts{
     //  How it is called for the user. Empty: as "model".
     QString name;
     //  A local model: only if the server asks for one. Empty: a stand-in is
-    //  sent.
+    //  sent. ChatGPT: the token of the sign-in, which each request asks for once
+    //  more (ClaudeClient::set_token_source()).
     QString key;
 
     //  The user chose it.
@@ -181,6 +182,8 @@ struct OtherModel : public ModelFacts{
 QString not_ready_text(const OtherModel& model);
 //  And about one that sees no pictures, where it has to look at a game.
 QString no_pictures_text(const OtherModel& model);
+//  And where its service may not be asked for that: see serves().
+QString not_for_viewers_text();
 
 
 struct ClaudeRequest{
@@ -407,6 +410,12 @@ public:
     }
     //  As its source gives it now.
     OtherModel other_model(AiUse use) const;
+    //  Where the token of a request on a ChatGPT plan comes from
+    //  (ChatGptTokens::get()): each lasts an hour. "refused": one that OpenAI did
+    //  not take.
+    using TokenDone = std::function<void(const QString& token, const QString& error, bool busy)>;
+    using TokenSource = std::function<void(const QString& refused, TokenDone done)>;
+    void set_token_source(TokenSource source){ m_tokens = std::move(source); }
     //  Who answers a request for that model of Claude now: that model, or the
     //  other one (with its address). What one of them thought cannot go to
     //  another: a conversation that moves goes on without it (Agent).
@@ -467,6 +476,7 @@ private:
     std::function<QString()> m_spend_check;
     std::function<void(const Usage& used)> m_spend_record;
     std::function<OtherModel(AiUse use)> m_other;
+    TokenSource m_tokens;
     std::map<QString, Refused> m_refused;
     //  Set when the client is gone: operations still on their way stop.
     std::shared_ptr<bool> m_alive;

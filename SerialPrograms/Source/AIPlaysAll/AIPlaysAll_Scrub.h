@@ -11,7 +11,7 @@
  *    - the topic of a phone (ntfy), and what comes after "/webhook/" in another
  *      address that gets the messages: who knows it can use it;
  *    - the key of an AI service (Claude, OpenAI, OpenRouter, Google...), a
- *      GitHub token;
+ *      GitHub token, a token of a sign-in with ChatGPT and the like (a JWT);
  *    - the value after "token", "password", "secret", "api key" or
  *      "authorization" (and a "Bearer" token);
  *    - every key that the program itself keeps for the user, whatever its form.

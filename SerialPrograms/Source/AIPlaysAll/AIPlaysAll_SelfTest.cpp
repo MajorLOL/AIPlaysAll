@@ -127,11 +127,14 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
+#include "Assistant/Assistant_ChatGpt.h"
 #include "Assistant/Assistant_McpServer.h"
 #include "Assistant/Assistant_Panel.h"
+#include "Assistant/Assistant_Place.h"
 #include "Assistant/Assistant_Play.h"
 #include "Assistant/Assistant_SelfTest.h"
 #include "Assistant/Assistant_Service.h"
+#include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
@@ -1613,7 +1616,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
         //  Another AI, through OpenRouter: chosen on the settings, signed in with
         //  the browser, tested, and asked in the chat. Then one at OpenAI, with a
-        //  key. The test answers for both as well.
+        //  key, and one on a ChatGPT plan. The test answers for all of them.
         {
             std::vector<std::string> wrong;
             const auto expect = [&](bool ok, const std::string& what){
@@ -1648,20 +1651,33 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             QPushButton* test_openai = nullptr;
             QComboBox* model_openai = named((QComboBox*)nullptr, "Model at OpenAI");
             QLineEdit* key_openai = named((QLineEdit*)nullptr, "Key of OpenAI");
-            for (QPushButton* button : panel.findChildren<QPushButton*>()){
-                if (button->text() == "Test this AI"){
-                    (model != nullptr && button->parentWidget() == model->parentWidget() ? test : test_openai) = button;
+            QComboBox* model_chatgpt = named((QComboBox*)nullptr, "Model on your ChatGPT plan");
+            QComboBox* plays_chatgpt = named((QComboBox*)nullptr, "Model on your ChatGPT plan that plays");
+            const auto button_of = [&](QComboBox* box, const char* text){
+                for (QPushButton* button : panel.findChildren<QPushButton*>()){
+                    if (box != nullptr && button->text() == text && button->parentWidget() == box->parentWidget()){
+                        return button;
+                    }
                 }
-            }
+                return (QPushButton*)nullptr;
+            };
+            test = button_of(model, "Test this AI");
+            test_openai = button_of(model_openai, "Test this AI");
+            QPushButton* test_chatgpt = button_of(model_chatgpt, "Test this AI");
+            QPushButton* sign_in = button_of(model_chatgpt, "Continue with ChatGPT");
+            QPushButton* another = button_of(model_chatgpt, "Another account");
+            QPushButton* sign_out = button_of(model_chatgpt, "Sign out");
             if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr ||
-                test_openai == nullptr || model_openai == nullptr || key_openai == nullptr
+                test_openai == nullptr || model_openai == nullptr || key_openai == nullptr || test_chatgpt == nullptr ||
+                sign_in == nullptr || another == nullptr || sign_out == nullptr
             ){
                 expect(false, "the settings have no choice of another AI");
             }else{
                 using Assistant::AiService;
                 using Assistant::AiUse;
                 expect(
-                    !model->isVisible() && !model_openai->isVisible() && everything->count() == 4 && plays->count() == 5,
+                    !model->isVisible() && !model_openai->isVisible() && !model_chatgpt->isVisible() &&
+                    everything->count() == 5 && plays->count() == 6,
                     "with Claude the parts of the others are hidden"
                 );
                 //  As after a new start with OpenRouter chosen: the list comes in
@@ -1703,19 +1719,20 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 backend.signs_in_with(login);
                 const QUrl back(QUrlQuery(login).queryItemValue("callback_url", QUrl::FullyDecoded));
                 expect(login.host() == "openrouter.ai" && back.host() == "127.0.0.1", "the page to sign in: " + login.toString().toStdString());
-                QByteArray shown;
-                for (const char* query : {"/favicon.ico", "?code=a%2Bcode"}){
+                const auto browse = [&](const QUrl& where, const QByteArray& query){
                     QTcpSocket browser;
-                    browser.connectToHost(QString("127.0.0.1"), (quint16)back.port());
+                    browser.connectToHost(QString("127.0.0.1"), (quint16)where.port());
                     for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::ConnectedState; waited += 10){
                         let_run(10);
                     }
-                    browser.write("GET " + (query[0] == '/' ? QByteArray() : back.path().toUtf8()) + query + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+                    browser.write("GET " + (query.startsWith('/') ? QByteArray() : where.path().toUtf8()) + query + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
                     for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::UnconnectedState; waited += 10){
                         let_run(10);
                     }
-                    shown += browser.readAll().left(12) + ";";
-                }
+                    return browser.readAll().left(12) + ";";
+                };
+                QByteArray shown = browse(back, "/favicon.ico");
+                shown += browse(back, "?code=a%2Bcode");
                 for (int waited = 0; waited < 3000 && login_error == "no answer"; waited += 10){
                     let_run(10);
                 }
@@ -1880,10 +1897,112 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 pick(everything, 0);
                 expect(service.has_ai(AiUse::CHAT) && !model_openai->isVisible(), "and back to Claude from OpenAI");
                 service.secrets().set(Assistant::Secret::OPENAI_KEY, QString(), error);
+
+                //  GPT on a ChatGPT plan: signed in with the browser.
+                pick(everything, everything->findData((int)AiService::CHATGPT));
+                let_run(100);
+                expect(
+                    model_chatgpt->isVisible() && !model_openai->isVisible() && model_chatgpt->count() == 0 &&
+                    sign_in->isVisible() && !another->isVisible() && !sign_out->isVisible() &&
+                    label_with("You are not signed in with ChatGPT.") && !service.has_ai(AiUse::CHAT) && !service.has_ai(AiUse::VIEWERS),
+                    "ChatGPT's part waits for the user to sign in"
+                );
+                const auto sign_in_chatgpt = [&](bool other, const char* answer){
+                    login_error = "no answer";
+                    const QUrl page = service.sign_in_chatgpt(other, [&](const QString& problem){
+                        login_error = problem;
+                    });
+                    backend.signs_in_with(page);
+                    const QUrlQuery asked(page);
+                    const QByteArray came = browse(
+                        QUrl(asked.queryItemValue("redirect_uri", QUrl::FullyDecoded)),
+                        QByteArray(answer) + "&state=" + asked.queryItemValue("state", QUrl::FullyDecoded).toLatin1()
+                    );
+                    for (int waited = 0; waited < 3000 && login_error == "no answer"; waited += 10){
+                        let_run(10);
+                    }
+                    panel.show_start_page();
+                    panel.show_page(Assistant::Panel::Page::SETTINGS);
+                    let_run(200);
+                    return came == "HTTP/1.1 200;" ? login_error : QString::fromLatin1(came);
+                };
+                const QString refused = sign_in_chatgpt(false, "?error=access_denied");
+                expect(
+                    refused.contains("was not completed") && sign_in->isVisible() && !service.has_ai(AiUse::CHAT),
+                    "who says no is not signed in: " + refused.toStdString()
+                );
+                const QString login_answer = sign_in_chatgpt(
+                    false, (QByteArray("?code=a%2Bcode&client_id=") + Assistant::TestBackend::CHATGPT_CLIENT).constData()
+                );
+                expect(
+                    login_answer.isEmpty() && !sign_in->isVisible() && sign_out->isVisible() &&
+                    label_with("You are signed in with ChatGPT as someone@example.com.") &&
+                    model_chatgpt->count() == 3 && model_chatgpt->currentText() == "GPT-6.1 Terra" &&
+                    service.has_ai(AiUse::CHAT) && service.has_ai(AiUse::PLAY) && !service.has_ai(AiUse::VIEWERS) &&
+                    label_with("It counts toward your ChatGPT plan"),
+                    "signed in with ChatGPT, with the usual model of the plan (" + login_answer.toStdString() + ", " +
+                    std::to_string(model_chatgpt->count()) + " models, " + model_chatgpt->currentText().toStdString() + ")"
+                );
+                pick(model_chatgpt, model_chatgpt->findData("gpt-6.2-sol"));
+                //  The token is over by now.
+                backend.ends_chatgpt_token();
+                backend.claude_calls("look_at_screen", QJsonObject());
+                backend.claude_says("Red.");
+                test_chatgpt->click();
+                for (int waited = 0; waited < 5000 && !label_with("It works: this AI can do all"); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    label_with("Sign-in: OpenAI takes it.") && label_with("It works: this AI can do all") &&
+                    backend.requests_to_chatgpt().size() == 2 && backend.requests_to_chatgpt().back().contains("data:image/png;base64,"),
+                    "the test of a model on a ChatGPT plan: the sign-in, a tool and a picture"
+                );
+                if (QScrollArea* area = area_of(test_chatgpt)){
+                    area->ensureWidgetVisible(model_chatgpt, 0, 260);
+                }
+                save(window, "night-blue-chatgpt");
+                panel.show_start_page();
+                backend.claude_says("Hello from your plan.");
+                panel.send("Who are you?");
+                for (int waited = 0; waited < 5000 && (service.agent().busy() || waited < 100); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    backend.requests_to_chatgpt().size() == 3 && backend.requests_to_openai().size() == 3 &&
+                    backend.requests_to_claude() == to_claude && label_with("Using ChatGPT plan") && label_with("Manage usage"),
+                    "the chat runs on the plan, and says so"
+                );
+                save(window, "night-blue-chatgpt-chat");
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                sign_out->click();
+                expect(sign_in->isVisible() && another->isVisible() && !sign_out->isVisible(), "signing out ends it at once");
+                let_run(200);
+                expect(
+                    label_with("Signed out.") && !label_with("did not confirm") && !service.has_ai(AiUse::CHAT),
+                    "and OpenAI confirms it"
+                );
+                pick(everything, 0);
+                expect(service.has_ai(AiUse::CHAT) && !model_chatgpt->isVisible(), "and back to Claude from ChatGPT");
+
+                //  Only what plays, on the plan.
+                pick(plays, plays->findData((int)AiService::CHATGPT));
+                const QString again = sign_in_chatgpt(
+                    false, (QByteArray("?code=a%2Bcode&client_id=") + Assistant::TestBackend::CHATGPT_CLIENT).constData()
+                );
+                expect(
+                    again.isEmpty() && service.has_ai(AiUse::PLAY) && service.other_model(AiUse::PLAY).model == "gpt-6.2-sol" &&
+                    plays_chatgpt != nullptr && plays_chatgpt->isVisible() && plays_chatgpt->currentText() == "GPT-6.2 Sol" &&
+                    !service.other_model(AiUse::CHAT).active() && Assistant::ai_place() == Assistant::AiPlace::NOT_FOR_VIEWERS,
+                    "only what plays is on the plan, with a model (" + again.toStdString() + " " +
+                    service.other_model(AiUse::PLAY).model.toStdString() + ")"
+                );
+                pick(plays, 0);
+                expect(Assistant::ai_place() == Assistant::AiPlace::ANTHROPIC, "and Claude plays again");
+                service.secrets().set(Assistant::Secret::CHATGPT_ACCOUNT, QString(), error);
             }
             if (wrong.empty()){
                 logger.log(
-                    "UI test: another AI through a made-up OpenRouter and OpenAI: chosen, tested and asked, and back to Claude.",
+                    "UI test: another AI through a made-up OpenRouter, OpenAI and ChatGPT: chosen, tested and asked, and back to Claude.",
                     COLOR_BLUE
                 );
             }
@@ -4637,7 +4756,39 @@ int check_updater(const QString& out, Logger& logger){
     write_test_file(old + "Resources/a.json", "old resource");
     write_test_file(old + "Resources/PokemonFRLG/downloaded.png", "downloaded");
     write_test_file(old + "DownloadedResources/PaddleOCRDetection/det.onnx", "model");
-    check(install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error, old), "installed next to this copy");
+    {
+        Assistant::ChatGptAccount account;
+        account.host = "urn:uuid:1";
+        account.access = "access-1";
+        account.refresh = "refresh-1";
+        Assistant::Settings settings;
+        settings.chatgpt_host = account.host;
+        Assistant::SecretStore keys(T + "data/UserSettings/AIPlaysAll-Assistant-Keys.json");
+        QString not_saved;
+        check(
+            keys.set(Assistant::Secret::CHATGPT_ACCOUNT, account.text(), not_saved) &&
+            keys.set(Assistant::Secret::OPENAI_KEY, "sk-proj-test", not_saved) &&
+            settings.save(T + "data/UserSettings/AIPlaysAll-Assistant.json"),
+            "a sign-in with ChatGPT in the settings"
+        );
+    }
+    bool sign_in_again = false;
+    check(
+        install_side_by_side(T + "unpacked/AIPlaysAll/", beside, T + "data/", error, old, &sign_in_again),
+        "installed next to this copy"
+    );
+    {
+        const Assistant::SecretStore here(T + "data/UserSettings/AIPlaysAll-Assistant-Keys.json");
+        const Assistant::SecretStore there(beside + "UserSettings/AIPlaysAll-Assistant-Keys.json");
+        Assistant::Settings settings;
+        settings.load(beside + "UserSettings/AIPlaysAll-Assistant.json");
+        check(
+            sign_in_again && !here.get(Assistant::Secret::CHATGPT_ACCOUNT).isEmpty() &&
+            there.get(Assistant::Secret::CHATGPT_ACCOUNT).isEmpty() && !there.unreadable(Assistant::Secret::CHATGPT_ACCOUNT) &&
+            there.get(Assistant::Secret::OPENAI_KEY) == "sk-proj-test" && settings.chatgpt_host.isEmpty(),
+            "the keys go along, and the sign-in with ChatGPT stays in this copy"
+        );
+    }
     check(
         read_test_file(beside + PROGRAM_FILE_NAME) == "NEW" && read_test_file(beside + "UserSettings/AIPlaysAll-Settings.json") == "{\"x\":1}",
         "with the program and a copy of the settings"

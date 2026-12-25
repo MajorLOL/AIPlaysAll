@@ -134,10 +134,11 @@ bool copy_folder(const QString& from, const QString& to);
 //  languages) along. With "program" (the folder of this copy): the files it
 //  downloaded go along too (DownloadedResources/, and the files in Resources/
 //  that the new build does not bring, Pokemon Automation's), so that the new
-//  copy does not download them again. False, with a reason.
+//  copy does not download them again. The sign-in with ChatGPT stays behind, as
+//  it works in one copy ("sign_in_again": there was one). False, with a reason.
 bool install_side_by_side(
     const QString& package, const QString& folder, const QString& data, QString& error,
-    const QString& program = QString()
+    const QString& program = QString(), bool* sign_in_again = nullptr
 );
 
 
