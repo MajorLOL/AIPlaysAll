@@ -367,7 +367,7 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
     //  (Only a part of the title of the list is read at times: YOUR LEAGUE is no part of the name of the first league, and a tap there does nothing.
     //  LIMITED SELECTION is the last line of a cup, not the first one of the league under it.)
     static const QRegularExpression skip("YOUR ?LEAGUE|LIMITED SELECTION");
-    static const QRegularExpression word("[A-Z]{3}|\\d{4}");         //  (what has none is a sign that was read of the background)
+    static const QRegularExpression real_word("[A-Z]{3}|\\d{4}");    //  (what has none is a sign that was read of the background)
     static const QRegularExpression max_cp("MAX\\s*C\\s*P");
     static const QRegularExpression number("(\\d)[.,\\s]?(\\d{3})");
     std::vector<OpenLeague> out;
@@ -437,7 +437,7 @@ std::vector<OpenLeague> open_leagues(const Lines& lines, int width){
                 name.replace("Laic", "LAIC");
                 out.push_back(OpenLeague{name, cap, place.first, place.second});
             }
-        }else if (u.contains(word) && !u.contains(skip)){
+        }else if (u.contains(real_word) && !u.contains(skip)){
             above.push_back(Above{u, Spot(x, line.y)});
         }
     }
