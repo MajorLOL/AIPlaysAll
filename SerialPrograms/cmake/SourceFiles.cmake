@@ -1893,6 +1893,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
+    Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp
+    Source/AIPlaysAll/AIPlaysAll_InazumaEleven.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp

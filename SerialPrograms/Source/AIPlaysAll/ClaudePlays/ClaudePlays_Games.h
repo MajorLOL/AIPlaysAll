@@ -99,6 +99,10 @@ enum class GameId{
     //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
     //  and PC"), with Drive on its own (AIPlaysAll_Forza.h).
     FORZA_HORIZON,
+    //  Inazuma Eleven: Victory Road, a tile of its own on the Switch
+    //  (Repeat matches, Ryry Noodles and Hecaton Stairway,
+    //  AIPlaysAll_InazumaEleven.h).
+    INAZUMA_ELEVEN_VICTORY_ROAD,
 };
 
 //  The controller the game's programs use.

@@ -50,6 +50,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
 
+- **IEVR Helper**: the order of the presses and the times of *Ryry Noodles* and *Hecaton Stairway* for Inazuma Eleven: Victory Road
+
+  From [veerack/ievr-automatch](https://github.com/veerack/ievr-automatch), MIT, Copyright (c) 2025 veerack (`ievr-automatch-MIT.txt`), its `base/ramen.py`, `base/beans/blue.py` and `base/settings.py`; written anew in C++ in `AIPlaysAll_InazumaEleven.*`. Its part for ranked matches online was left out.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
