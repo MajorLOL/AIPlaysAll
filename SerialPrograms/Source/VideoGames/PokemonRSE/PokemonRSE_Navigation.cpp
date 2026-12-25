@@ -8,6 +8,7 @@
 
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/VideoSession.h"
 #include "CommonTools/Random.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
@@ -84,6 +85,21 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
         console.log_info("Non-Switch device selected in Settings.");
         console.log_info("Skipping black border check.", COLOR_BLUE);
     }
+}
+
+void shiny_sound_check(ConsoleHandle& console){
+    //  "No sound detected" does not stop these hunts by itself: without an
+    //  Audio Input of its own, the program takes the sound of the setup page's
+    //  capture card. It would run away from the shiny it does not hear.
+    const VideoSession* session = dynamic_cast<const VideoSession*>(&console.video());
+    if (session == nullptr || session->descriptor()->type != VideoSourceType::MgbaBuiltIn){
+        return;
+    }
+    throw UserSetupError(
+        console,
+        "This program listens for the shiny sound, and the built-in mGBA gives no sound.\n\n"
+        "Please use a console, or a separate mGBA whose sound comes in under Audio Input."
+    );
 }
 
 
