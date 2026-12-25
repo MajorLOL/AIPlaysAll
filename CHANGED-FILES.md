@@ -967,6 +967,10 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
 
+## A cell of a table that shows up later is as wide as it needs (24 December 2026)
+
+- M `Common/Qt/Options/EditableTableWidget.cpp`
+
 ## A faster conversion of the capture card's frames (23 December 2026)
 
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`
@@ -1014,6 +1018,6 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
-## A cell of a table that shows up later is as wide as it needs (24 December 2026)
+## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
 
-- M `Common/Qt/Options/EditableTableWidget.cpp`
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
