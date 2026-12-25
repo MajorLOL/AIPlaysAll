@@ -674,9 +674,9 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_gifts("a list that moves and gives no name any more", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 8, at the map", no_name, QStringList(20, ""));
     //  13 December 2026 at 21:41: a round ended right after a visit, after 5 friends of a long list.
     check_gifts("the first swipe after a visit does nothing", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 6, at the map", {}, {"DORA", "EMMA"}, true);
-    const auto check_places = [&](const char* what, int start, const QStringList& below, const QStringList& closers, int rounds, const char* wanted){
+    const auto check_places = [&](const char* what, int scrolled, const QStringList& below, const QStringList& closers, int rounds, const char* wanted){
         GiftList list(GiftList::Gift::THERE, 0, below);
-        list.start = start;
+        list.start = scrolled;
         list.closers = closers;
         const QString went = list.play(rounds);
         if (went != wanted){
