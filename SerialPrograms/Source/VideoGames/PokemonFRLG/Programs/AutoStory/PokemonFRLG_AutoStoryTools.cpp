@@ -4069,8 +4069,9 @@ const uint8_t LOAD_MENU_DIGITS[10][9] = {
 int read_load_menu_dex_count(const ImageViewRGB32& screen){
     //  The load menu (main_menu.c): the CONTINUE window at tile (3, 1).
     //  PrintDexCount prints "POKeDEX" at (2, 50) in it and the number at
-    //  (62, 50): on the game screen from x = 86, y = 58. Blue text with a
-    //  light blue shadow on white; the main color of the glyphs is matched
+    //  (62, 50): on the game screen from x = 86, y = 58. Blue text (a boy's
+    //  save: RGB(4, 16, 31)) or pink text (a girl's: RGB(31, 3, 21)) with a
+    //  light gray shadow on white; the main color of the glyphs is matched
     //  pixel by pixel (at the centers of the game's pixels).
     ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
     const size_t width = game.width();
@@ -4088,8 +4089,11 @@ int read_load_menu_dex_count(const ImageViewRGB32& screen){
     auto ink = [&](int x, int y){
         const uint32_t p = pixel(x, y);
         const int r = (p >> 16) & 0xff;
+        const int g = (p >> 8) & 0xff;
         const int b = p & 0xff;
-        return r < 160 && b > r + 50;
+        const bool blue = r < 160 && b > r + 50;
+        const bool pink = r > 160 && g < 140 && b > g + 50;
+        return blue || pink;
     };
     auto white = [&](int x, int y){
         const uint32_t p = pixel(x, y);

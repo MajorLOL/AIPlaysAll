@@ -864,6 +864,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistorySession.cpp`, `AudioPipeline/Sources/AudioSource_Device.cpp`, `VideoPipeline/VideoSession.cpp`
 
+## Keeping the computer awake on a Mac and on Linux (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Environment/SystemSleep.h`, `SystemSleep_Apple.tpp`, `SystemSleep_Linux.tpp`
+- A `SerialPrograms/Source/CommonFramework/Environment/SystemSleep_Tests.cpp`, `SystemSleep_Tests.h`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## Waiting for a listener without using the processor (23 December 2026)
 
 - M `Common/Cpp/ListenerSet.h`, `ListenerSet.cpp` (its tests)
@@ -1005,3 +1011,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_SewerHunter.cpp`, `PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceLegendary.cpp`, `PokemonLZA_ShinyHunt_OverworldReset.cpp`, `PokemonLZA_ShinyHunt_BenchSit.cpp`, `PokemonLZA_ShinyHunt_FlySpotReset.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`, `PokemonLZA_WildZoneCafe.cpp`, `PokemonLZA_WildZoneEntrance.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
+
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
