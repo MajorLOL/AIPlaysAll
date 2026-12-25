@@ -19,6 +19,7 @@
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_GiftRng.h"
 
 namespace PokemonAutomation{
@@ -178,7 +179,7 @@ GiftRng::GiftRng()
     )
     , FIND_MAX_ADVANCES(
         "<b>Most advances:</b><br>"
-        "The target found has at most this many advances: about 3,600 a minute of waiting.",
+        "The target found has at most this many advances: about 7,200 a minute of waiting.",
         LockMode::LOCK_WHILE_RUNNING,
         100000, 520, 1000000000
     )
@@ -300,6 +301,8 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         target_filters.shiny_required = true;
         target_filters.min_advances = FIND_MIN_ADVANCES;
         target_filters.max_advances = FIND_MAX_ADVANCES;
+        //  prepare_timings() refuses the earliest seeds of the list.
+        target_filters.min_seed_time_ms = find_target_min_seed_time_ms(RNG_CALIBRATION.seed_calibration);
         //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
         std::vector<RngTarget> targets = search_rng_targets(
             initial_seed_entries(seeds_db, SOUND, "Help", LANGUAGE != Language::Japanese),

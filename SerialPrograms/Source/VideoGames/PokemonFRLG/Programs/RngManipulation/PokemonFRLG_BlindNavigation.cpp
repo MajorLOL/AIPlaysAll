@@ -49,6 +49,9 @@ static const uint64_t SAFARI_WEST_WALK_DURATION     = 32930;
 static const uint64_t SAFARI_SURF_WALK_DURATION     = 11800;
 static const uint64_t SAFARI_FISH_WALK_DURATION     = 5300;
 
+// The shortest wait (ms) from starting the game to the press that sets the seed
+static const uint64_t MIN_TITLE_SCREEN_DELAY = 29650;
+
 // The minimum delay (ms) before the final button press to avoid button press drops
 static const uint64_t MIN_PRESS_GAP = 300;
 
@@ -627,6 +630,7 @@ void check_timings(
     PokemonFRLG_RngTarget TARGET,
     const RngTimings& timings,
     Language language,
+    uint64_t seed_time,
     uint64_t ingame_advances,
     uint64_t continue_screen_frames
 ){
@@ -637,10 +641,13 @@ void check_timings(
             console
         );
     }
-    if (timings.seed_delay < 29650){
+    if (timings.seed_delay < MIN_TITLE_SCREEN_DELAY){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::NO_ERROR_REPORT,
-            "The title screen delay cannot be less than 30s. Check your seed delay and calibration.",
+            "This seed comes too early for this program: its seed time is " + std::to_string(seed_time)
+                + "ms, and with your current seed calibration the earliest it can wait for is "
+                + std::to_string(seed_time + MIN_TITLE_SCREEN_DELAY - timings.seed_delay)
+                + "ms. Pick another seed, or check your seed calibration.",
             console
         );
     }

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <sstream>
 #include "CommonFramework/Language.h"
+#include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngTargetSearch_Tests.h"
 
@@ -407,8 +408,8 @@ public:
             RngTarget ret{state, {0, 40000, SeedButton::A, BlackoutButton::None}, advances, {}, {}, probability};
             return ret;
         };
-        //  About 60 advances per second, after a 40 s seed time: A takes 207 s and B 249 s,
-        //  but A is shiny only half the time. D takes 57 s, but is shiny one time in 10.
+        //  About 119 advances per second, after a 40 s seed time: A takes 124 s and B 145 s,
+        //  but A is shiny only half the time. D takes 48 s, but is shiny one time in 10.
         std::vector<RngTarget> targets{
             target(0xA, 10000, 0.5),
             target(0xB, 12500, 1),

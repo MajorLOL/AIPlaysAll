@@ -34,6 +34,8 @@ const uint32_t LCRNG_ADD_INVERSE = 0x0a3561a1;
 
 //  The GBA frame rate, as Ten Lines uses it (SYSTEM_TIMING_DATA in src/tenLines/index.ts).
 const double GBA_FRAMES_PER_SECOND = 16777216.0 / 280896.0;
+//  In game, FRLG advances the RNG twice a frame (prepare_timings()).
+const double ADVANCES_PER_SECOND = 2 * GBA_FRAMES_PER_SECOND;
 
 }
 
@@ -396,7 +398,7 @@ std::vector<RngTarget> search_rng_targets(
 
 void rank_rng_targets(std::vector<RngTarget>& targets){
     auto time_ms = [](const RngTarget& target){
-        return double(target.seed.seed_time_ms) + double(target.advances) * 1000.0 / GBA_FRAMES_PER_SECOND;
+        return double(target.seed.seed_time_ms) + double(target.advances) * 1000.0 / ADVANCES_PER_SECOND;
     };
     std::stable_sort(targets.begin(), targets.end(), [&](const RngTarget& x, const RngTarget& y){
         bool x_shiny = x.shiny_probability > 0;

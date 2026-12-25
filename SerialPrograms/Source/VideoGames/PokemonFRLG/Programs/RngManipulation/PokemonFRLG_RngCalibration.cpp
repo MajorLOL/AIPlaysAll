@@ -201,7 +201,7 @@ RngTimings prepare_timings(
     console.log("In-game delay: " + std::to_string(timings.ingame_delay) + "ms");
     console.log("Total time: " + std::to_string(timings.seed_delay + timings.csf_delay + timings.teachy_delay + timings.ingame_delay) + "ms");
 
-    check_timings(console, target, timings, LANGUAGE, INGAME_ADVANCES, CONTINUE_SCREEN_FRAMES);
+    check_timings(console, target, timings, LANGUAGE, SEED_DELAY, INGAME_ADVANCES, CONTINUE_SCREEN_FRAMES);
 
     return timings;
 }

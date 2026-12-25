@@ -137,7 +137,7 @@ std::vector<RngTarget> search_rng_targets(
 );
 
 //  Sorts targets by expected wait per shiny: the time to the target (seed time plus
-//  advances at the GBA frame rate) divided by shiny_probability. A target shiny for
+//  advances at 2 a frame) divided by shiny_probability. A target shiny for
 //  every candidate beats one shiny for half of them unless it takes twice as long.
 //  Targets with no shiny candidate go last, by time.
 void rank_rng_targets(std::vector<RngTarget>& targets);
