@@ -166,11 +166,11 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 ### Eggs
 
-**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
+**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator), and not while the Pokémon storage is full (the game puts no egg in an incubator then).
 
-Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched. When the game says *Your Pokémon storage is full.* it is closed with its X: only you can make room.
 
-**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`, `eggs: the Pokémon storage is full (gold ball)`
 
 **Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`, `g_eggs_incubators.png`, `g_eggs_after.png`
 
