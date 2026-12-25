@@ -32,6 +32,7 @@
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h"
 
 #include "Programs/RngManipulation/PokemonFRLG_RngHelper.h"
+#include "Programs/RngManipulation/PokemonFRLG_SidFinder.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidHelper.h"
 #include "Programs/RngManipulation/PokemonFRLG_StarterRng.h"
 #include "Programs/RngManipulation/PokemonFRLG_GiftRng.h"
@@ -109,6 +110,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- RNG Manipulation  ----");
     ret.emplace_back(make_SingleSwitchProgram<RngHelper>());
     ret.emplace_back(make_SingleSwitchProgram<SidHelper>());
+    //  AIPlaysAll: the SID of a save that is already there, from one shiny.
+    ret.emplace_back(make_SingleSwitchProgram<SidFinder>());
     ret.emplace_back(make_SingleSwitchProgram<StarterRng>());
     ret.emplace_back(make_SingleSwitchProgram<GiftRng>());
     ret.emplace_back(make_SingleSwitchProgram<StaticRng>());
