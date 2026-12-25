@@ -475,11 +475,12 @@ void DailyHighlightRNG::program(SingleSwitchProgramEnvironment& env, ProControll
         env.console.log("Daily Highlight RNG iteration: " + std::to_string(iterations));
         env.console.overlay().add_log("Iteration: " + std::to_string(iterations), COLOR_WHITE);
 
+        // After a failure the party menu is still open.
+        return_to_overworld(env, context);
+
         if (SAVE_INTERVAL > 0 && iterations % SAVE_INTERVAL == 0){
             save_game(env, context);
         }
-
-        return_to_overworld(env, context);
 
         if (assumed_successful_iterations <= 0){
             prepare_game_state(env, context);
