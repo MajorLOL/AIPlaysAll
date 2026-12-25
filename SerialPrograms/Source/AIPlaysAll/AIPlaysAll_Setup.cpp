@@ -96,6 +96,7 @@
 #include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/Backends/QCameraWorker.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll_CardColors.h"
@@ -10930,8 +10931,10 @@ private:
     //  A line of the log as the page shows it: without "[Console 0]: " in
     //  front (there is one console on this page; the tool tip and the log
     //  file keep it).
+public:
     //  What an error means for you and what to do, in plain words, for the
     //  errors that come most (from the testers' logs); otherwise in general.
+    //  Public for the setup test.
     static QString error_advice(const QString& error){
         const QString e = error.toLower();
         if (e.contains("home menu")){
@@ -10946,14 +10949,29 @@ private:
         if (e.contains("cannot reach the phone")){
             return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
         }
+        //  Before the words "board" and "capture" below: these errors have
+        //  them too, but nothing is wrong with the board or the picture.
+        if (e.contains("no sound comes in")){
+            return T("No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.");
+        }
+        if (e.contains("port of the board does not open") && e.contains("is in use")){
+            return T("Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.");
+        }
+        if (e.contains("port of the board does not open") && e.contains("may not use")){
+            return T("Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.");
+        }
         if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
             return T("The board stopped answering. Unplug it, plug it in again and press Start.");
+        }
+        if (e.contains("black all over")){
+            return T("The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.");
         }
         if (e.contains("video") || e.contains("capture") || e.contains("no picture")){
             return T("The picture of the capture card stopped. Check its cable, and that no other program has the card.");
         }
         return T("The program saw something it did not expect and stopped, so that nothing goes wrong in your game. Copy for Claude gives the log and the pictures for help.");
     }
+private:
     void paint_error_card(Canvas& canvas, QPainter& painter, double a){
         const QRectF card = m_video_rect.united(m_checks_rect);
         //  Blue for a start again after a crash or a restart of the computer
@@ -22901,6 +22919,26 @@ int run_setup_test(QApplication& application, const QString& folder){
         window_screen.click("errcard:close");
         window_screen.wait(0.3);
         checker.check(!window_screen.has_hit("errcard:close"), "and Close puts it away");
+        //  The advice on the card fits errors that also name the capture card
+        //  or the board. (The texts of the port are those of
+        //  serial_open_error_windows() and serial_open_error_posix(), whose
+        //  own test holds the words that are looked for.)
+        {
+            //  In English, whatever language the pictures are made in.
+            const QString before = current_language_code();
+            preview_language("en");
+            const auto advice = [](const std::string& error){
+                return ProgramsPage::error_advice(QString::fromStdString(error));
+            };
+            const std::string refused = "The port of the board does not open (COM4):\n\n";
+            checker.check(advice(no_audio_message()).startsWith("No sound of the game"), "no sound: the card is about the sound, not the picture");
+            checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
+            checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
+            checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
+            checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
+            checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
+            preview_language(before);
+        }
 
         //  The settings opened just as a program that ran on the page stopped:
         //  they stay (the page closes only its own program, not what is open now).
