@@ -89,9 +89,13 @@ const char* const STEP_OGX = "Copy the Pi Pico file of OGX-Mini onto the Pico (h
 const char* const TROUBLE_PORT = "The board is not listed as a port: try another USB cable (some only charge), another USB port, and install the CP210x or CH340 driver from the setup.";
 const char* const TROUBLE_WRONG_PORT = "Nothing happens with the ESP32-S3: the two ports are not interchangeable. COM or UART goes to the computer, USB or OTG to the console or the Pico.";
 //  For the two Switches: what beginners got stuck on most in the help channel of
-//  NX Macro Controller, a program like this one (2023 to 2026).
+//  NX Macro Controller, a program like this one (2023 to 2026), and what the pages
+//  of Pokemon Automation (pairing, wired controllers) and of Nintendo (changed
+//  buttons, Bluetooth headphones) say. Not tried on a console here.
+const char* const TROUBLE_PAIR = "Wireless, and no controller shows up: open Controllers, then Change Grip/Order on the console, and wait. The board forgets its pairing when it loses power, so it needs this again each time it was unplugged. Still nothing: hold Shift and click Reset Ctrl in the program.";
 const char* const TROUBLE_PLAYER_1 = "The buttons work on the HOME menu but not in the game: another controller is probably player 1. Take the Joy-Cons off the console, turn off the other controllers, and press a button again.";
-const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again.";
+const char* const TROUBLE_PRESS_FIRST = "Wired (ESP32-S3), and no controller shows up: the Switch may show it only once a button is pressed. Click the video, keep pressing Enter, and meanwhile pull the board's USB cable out of the dock and plug it in again, or into another port of the dock. Still nothing: turn the console fully off and on again. A Switch sometimes refuses every wired controller until then.";
+const char* const TROUBLE_REMAP = "Every program presses the wrong buttons: the console may keep changed buttons for this controller (a wrench at the bottom left of its screen shows that). Reset them under Change Button Mapping in System Settings: on the Switch in Controllers and Sensors, on the Switch 2 in Accessibility.";
 const char* const TROUBLE_DOCK = "A dock of another brand still charges but gives no picture: system version 21.0.0 of the Switch 2 (November 2025) did that to some of them. Install the update of the dock's maker, or use Nintendo's own dock.";
 const char* const TROUBLE_RESET = "The controller does not come up after flashing: press EN or RESET on the board, then Reset Ctrl in the program.";
 const char* const TROUBLE_BLACK = "The video stays black: check the HDMI cable and the input of the capture card, and close other programs that use the capture card (OBS, Discord, the Camera app).";
@@ -99,6 +103,8 @@ const char* const TROUBLE_TYPE = "The console does not react: check the type. Co
 const char* const TROUBLE_OGX_MODE = "The Pico is in the wrong mode: plug any USB controller into it and hold the button combination of the mode again for 3 seconds.";
 
 const char* const LIMIT_UNTESTED = "Not tried on this console yet: please tell us how it goes, so the steps can be made right.";
+const char* const LIMIT_NEAR = "Keep a wireless board within 1 m (3 ft) of the console, and away from USB 3 cables, the capture card and a Wi-Fi router: those can disturb Bluetooth. If the controller keeps dropping out, use the wired ESP32-S3.";
+const char* const LIMIT_HEADPHONES = "With Bluetooth headphones connected, the console takes only two wireless controllers, and a pair of Joy-Cons counts as two. A wireless board that comes on top of those cannot connect: disconnect the headphones, or use the wired ESP32-S3.";
 const char* const LIMIT_POSITION = "The board sends the buttons of a Switch pad. The console reads them by position: B is the lowest face button (CROSS on a PlayStation, A on an Xbox), A the right one.";
 
 const char* const GAMES_CLAUDE_PLAYS = "AI Plays plays any game on the screen: it looks at the video and presses the buttons of this console.";
@@ -136,17 +142,19 @@ const std::vector<Guide>& guides(){
                 "Macro, in the list Other Games: record what you press and play it back.",
             },
             {
-                "Keep a wireless board within 1 m (3 ft) of the Switch.",
+                LIMIT_NEAR,
                 "Only one wireless controller can pair at a time through the Grip menu.",
+                LIMIT_HEADPHONES,
             },
             {
-                "The controller does not pair: the Switch must be on the Change Grip/Order screen while the board looks for it.",
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
                 TROUBLE_RESET,
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
+                TROUBLE_REMAP,
             },
         },
         {
@@ -177,10 +185,13 @@ const std::vector<Guide>& guides(){
                 GAMES_CLAUDE_PLAYS,
             },
             {
-                "The types that start with NS2 play a Switch 2 controller, with the buttons GL, GR and C. A game that does not need those works with the NS1 types too.",
+                "NS2: Wired Controller plays a Switch 2 controller, with the buttons GL, GR and C but without motion controls. A game that does not need those buttons works with the NS1 types too. For motion controls, pick NS1: Wired Pro Controller.",
                 "A capture card that only takes 1080p gets no picture from 4K: lower the TV output.",
+                LIMIT_NEAR,
+                LIMIT_HEADPHONES,
             },
             {
+                TROUBLE_PAIR,
                 TROUBLE_PORT,
                 TROUBLE_WRONG_PORT,
                 TROUBLE_PRESS_FIRST,
@@ -188,6 +199,7 @@ const std::vector<Guide>& guides(){
                 TROUBLE_PLAYER_1,
                 TROUBLE_BLACK,
                 TROUBLE_DOCK,
+                TROUBLE_REMAP,
             },
         },
         {
@@ -447,7 +459,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "Keep the browser window in front while Claude plays: the browser may read the pad only then.",
+                "Keep the browser window in front while the AI plays: the browser may read the pad only then.",
             },
             {
                 "The browser does not react: click once in the Remote Play window, and keep it in front.",
@@ -741,7 +753,7 @@ const std::vector<Guide>& guides(){
             },
             {
                 LIMIT_UNTESTED,
-                "Claude sees both screens in one picture: the top one above, the lower one below it.",
+                "The AI sees both screens in one picture: the top one above, the lower one below it.",
                 "ZL, ZR and the C-stick are on a New 3DS only.",
                 "Only one program can take the stream of NTR-HR: close other 3DS viewers first.",
             },
@@ -851,8 +863,8 @@ const char* const PLAY_TEXTS[] = {
     "none",
     "The game's picture",
     "Fills the capture",
-    "4:3 games: Claude sees the game without the black bars at the sides",
-    "Upright: Claude sees only the strip of the screen in the middle",
+    "4:3 games: the AI sees the game without the black bars at the sides",
+    "Upright: the AI sees only the strip of the screen in the middle",
     "Japanese PlayStation games",
     "CIRCLE is usually yes and CROSS no or back, the other way round from elsewhere",
     "AI Plays plays with this timing. Measure the timing first measures it on your own setup, and the options of AI Plays change it for one game.",
@@ -920,10 +932,10 @@ const char* const HEADINGS[] = {
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
     "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
     "On every console",
-    "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
+    "AI Plays: an AI plays any game; it looks at the video and presses the buttons.",
     "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
     "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-    "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
+    "Reaction time in the log: every action of AI Plays says how long the AI took and how long the console took, so you see where the time goes.",
 };
 
 QString t(const char* english){
@@ -1083,10 +1095,10 @@ QString overview_html(){
     }, false);
     html += heading("On every console", theme);
     html += list({
-        "AI Plays: Claude plays any game; it looks at the video and presses the buttons.",
+        "AI Plays: an AI plays any game; it looks at the video and presses the buttons.",
         "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
         "Measure the timing first, an option of AI Plays: with a menu on the screen, the program measures how late the picture is and how short a press can be, and plays with that.",
-        "Reaction time in the log: every action of AI Plays says how long Claude took and how long the console took, so you see where the time goes.",
+        "Reaction time in the log: every action of AI Plays says how long the AI took and how long the console took, so you see where the time goes.",
     }, false);
     html += "<p>";
     for (Status status : {Status::SUPPORTED, Status::EXPERIMENTAL, Status::COMING}){
@@ -1131,8 +1143,8 @@ QString timing_html(const std::string& code, const ThemeColors& theme){
     const char* picture = "Fills the capture";
     for (double aspect : traits.picture_aspects){
         picture = aspect < 1.0
-            ? "Upright: Claude sees only the strip of the screen in the middle"
-            : "4:3 games: Claude sees the game without the black bars at the sides";
+            ? "Upright: the AI sees only the strip of the screen in the middle"
+            : "4:3 games: the AI sees the game without the black bars at the sides";
     }
     html += key_value_row("The game's picture", t(picture));
     bool japanese = false;

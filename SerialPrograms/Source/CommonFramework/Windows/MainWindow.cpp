@@ -252,7 +252,7 @@ MainWindow::MainWindow(QWidget* parent, bool app_test)
                 return "a question is open";
             }
             if (m_assistant != nullptr && m_assistant->agent().busy()){
-                return "Claude is busy";
+                return "the AI is busy";
             }
             if (AIPlaysAll::DirectStream::running()){
                 return "it streams";

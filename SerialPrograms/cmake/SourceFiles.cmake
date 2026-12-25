@@ -348,6 +348,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/Controllers/PABotBase2/PABotBase2_Connection.h
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.h
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.cpp
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.h
     Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp
@@ -1714,6 +1716,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
@@ -3167,6 +3171,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h
     Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h
+    Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.cpp
+    Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h
+    Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.cpp
+    Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_PartyMenuDetector.cpp
@@ -3175,6 +3183,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_SummaryDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_SummaryDetector.h
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp
+    Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_SelectionDetector.h
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.cpp
@@ -3989,6 +3999,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/QoLMacros/PokemonSwSh_FriendSearchDisconnect.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp

@@ -196,7 +196,7 @@ void Watcher::judged(const WatchVerdict& verdict, bool second, const QString& pr
         if (m_reported && verdict.state == WatchState::GAME){
             m_reported = false;
             if (m_report){
-                m_report(tr_ui("Claude's watch: the picture of \"%1\" shows the game again.").arg(program), false);
+                m_report(tr_ui("The AI's watch: the picture of \"%1\" shows the game again.").arg(program), false);
             }
         }
         return;
@@ -217,11 +217,11 @@ void Watcher::judged(const WatchVerdict& verdict, bool second, const QString& pr
     m_reported = true;
     if (m_report){
         QString line = tr_ui(
-            "Claude's watch: the picture of \"%1\" shows %2, twice in a row. The program goes on; look at the "
+            "The AI's watch: the picture of \"%1\" shows %2, twice in a row. The program goes on; look at the "
             "console."
         ).arg(program, watch_state_text(verdict.state));
         if (!verdict.what.isEmpty()){
-            line += " " + tr_ui("Claude: \"%1\"").arg(verdict.what);
+            line += " " + tr_ui("AI: \"%1\"").arg(verdict.what);
         }
         m_report(line, true);
     }

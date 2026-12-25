@@ -98,11 +98,11 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 
 **When:** A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before the battles, on each app.
 
-The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
+The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
 
 **In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`, `party: no party for`
 
-**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
+**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`, `g_party_name_ok.png`, `g_party_name_after.png`
 
 **Then:** The battles (only when chosen), then the GO Pass, the bag and the gifts.
 
@@ -114,9 +114,9 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **When:** *GO Battle League: fight the battles first* is on: before anything else, on each app (the app under *Pokémon GO app* is played first).
 
-From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
+From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot searches the list for another one: first the best ones of its own team for that league, else the highest CP under the limit. In a cup (a league with CUP in its name) a Pokémon under 80 % of the limit is changed the same way, when there is a better one; when the cup does not take the party after that, one other is tried and then the first one goes back. In the Great, Ultra and Master League a weak Pokémon stays: that party can be your own. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
-**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
+**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: the list with '`, `battle: taking`, `battle: putting back`, `battle: it stays in the party:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
 
 **Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_swap.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
@@ -136,9 +136,9 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a reward there is not claimed but named in the log, because the next page of a research can ask for a choice that is yours.
 
-**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`
+**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`, `quests: passes side by side:`, `is not in the row under the tabs`
 
-**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`
+**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`, `g_quest_row.png`
 
 **Then:** The bag (at the start of an app), otherwise back to what it was doing on the map.
 
@@ -166,11 +166,11 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 ### Eggs
 
-**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
+**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator), and not while the Pokémon storage is full (the game puts no egg in an incubator then).
 
-Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched. When the game says *Your Pokémon storage is full.* it is closed with its X: only you can make room.
 
-**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`, `eggs: the Pokémon storage is full (gold ball)`
 
 **Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`, `g_eggs_incubators.png`, `g_eggs_after.png`
 
@@ -186,11 +186,11 @@ Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator g
 
 **When:** Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* or *Send gifts* is on.
 
-Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. What was opened and sent today is remembered, so a new start does not visit the same friends again.
+Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. The list is at its end when two swipes in a row do not move it any more; names that cannot be read are passed by. When the list closes on the way, it is opened again, once in a round; the next round goes on where it was lost. What was opened and sent today is remembered, so a new start does not visit the same friends again. A round of the daily run that did not come off (the friend list did not open or was lost, no friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.
 
-**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
+**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`, `gifts: not one friend was read on the list`, `gifts: the list showed a gift from`, `gifts: a part of the friend list gave no new name`, `gifts: the friend list is gone after`, `gifts: this round did not come off`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`, `g_gift_none.png`, `g_gifts_no_name.png`, `g_gifts_lost.png`, `g_gifts_not_found.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 
@@ -206,9 +206,9 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **When:** *Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.
 
-Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket stop is left alone for 30 minutes.
+Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take is left by the round button with the door. With the option off, a Rocket stop is left alone for 30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, and left alone for 30 minutes when the game says so instead of opening it. When the game says so at BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.
 
-**In the log:** `Team GO Rocket at the stop - battling`, `rocket: USE THIS PARTY`, `rocket: the fight has started`, `rocket: fight ended after`, `rocket: back on the map`, `Team Rocket - not battling`
+**In the log:** `Team GO Rocket at the stop - battling`, `rocket: USE THIS PARTY`, `rocket: the fight has started`, `rocket: fight ended after`, `rocket: back on the map`, `rocket: the party was not taken`, `no battles with Team GO Rocket for`, `Team Rocket - not battling`
 
 **Picture:** `g_rocket.png`, `g_rocket_s<n>.png`
 
@@ -224,7 +224,7 @@ Opens that stop, talks to the grunt, chooses the recommended party (a third Pok�
 
 **When:** *Catch wild Pokémon* is on and the map shows a Pokémon.
 
-The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
+The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. What is far away, close to the horizon, is not tapped either: it does not open from there. Low in front of your trainer a tap hardly ever opens anything: the camera is turned first. A screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.
 
 **In the log:** `Pokémon on map (`, `gone at second look`, `the screen after the tap is not known yet`, `no encounter after tapping`
 

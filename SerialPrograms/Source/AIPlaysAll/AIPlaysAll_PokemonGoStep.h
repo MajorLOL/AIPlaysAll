@@ -58,6 +58,8 @@ inline constexpr double MISS_MEMORY = 60 * 60;          //  s: (build 0.3.0.32: 
 inline constexpr double NEAR_BLOCK = 20 * 60;           //  s: after a tap next to the trainer did nothing (the buddy?), leave that area alone
 inline constexpr double ROCKET_COOLDOWN = 30 * 60;      //  s: Team GO Rocket at a stop: leave that stop alone this long
 inline constexpr double STORAGE_FULL_WAIT = 30 * 60;    //  s: the storage is full: do not catch for this long
+inline constexpr double STOP_AGAIN = 5 * 60;            //  s: a PokéStop can be spun again after this long
+inline constexpr double STOP_TAP_TIME = 60;             //  s: what comes up this soon after the tap on a PokéStop comes from that stop (its spin is in between)
 inline constexpr double OPENING_TIME = 10;              //  s: an unknown screen this soon after a catch screen that was still opening is that one
 inline constexpr int OPENING_LOOKS = 3;                 //  look again this many times before an unknown screen after a tap on a Pokémon is left
 inline constexpr double OPENING_WAIT = 1.0;             //  s between two of those looks
@@ -89,6 +91,7 @@ struct State{
     Health health;
     SameScreen same_screen;
     Opening opening;
+    bool grunt_left = false;            //  (only in C++) a battle with Team GO Rocket did not work out, and the map was not seen since: the same grunt
     std::optional<double> away_since;   //  away['since']: since when it has not been on the map, the catch screen or a stop
 };
 
@@ -123,11 +126,11 @@ public:
     //  throws std::runtime_error).
     virtual bool quests_due(const cv::Mat& img) = 0;
     virtual QString claim_quests() = 0;
-    //  Is it time to look for an egg without an incubator (eggs_due()), and put the egg of the fewest km in a free incubator (incubate_eggs():
-    //  'incubated', 'nothing' or 'failed'; never an incubator that costs PokéCoins; throws std::runtime_error).
-    virtual bool eggs_due() = 0;
+    //  Is it time to look for an egg without an incubator (eggs_due(): not while the map shows a full storage), and put the egg of the fewest km in a
+    //  free incubator (incubate_eggs(): 'incubated', 'nothing' or 'failed'; never an incubator that costs PokéCoins; throws std::runtime_error).
+    virtual bool eggs_due(const cv::Mat& img) = 0;
     virtual QString incubate_eggs() = 0;
-    //  The Team GO Rocket battle: 'failed' when it did not work out (throws std::runtime_error).
+    //  The Team GO Rocket battle: 'failed' when it did not work out, 'full' when the game refuses it (throws std::runtime_error).
     virtual QString rocket_battle() = 0;
     //  What is done at the map, the stop and the catch screen: the seconds to wait.  (The host calls Map::do_map(), Map::do_pokestop() and
     //  Catch::do_encounter() with its own State and Eyes.)

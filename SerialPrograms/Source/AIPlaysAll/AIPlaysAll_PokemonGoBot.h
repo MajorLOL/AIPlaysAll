@@ -172,7 +172,7 @@ public:
     bool setting(const QString& key, bool fallback) override;
     bool wanted(const QString& key) override;
     QString count(const QString& key) override;
-    void gifts_round() override;
+    bool gifts_round() override;
     void check_menu_full() override;
     void check_all_full() override;
     int clean_bag() override;
@@ -284,7 +284,7 @@ public:
     cv::Mat quick_screenshot_grab(const std::function<void()>& on_grab) override;
     bool quests_due(const cv::Mat& img) override;
     QString claim_quests() override;
-    bool eggs_due() override;
+    bool eggs_due(const cv::Mat& img) override;
     QString incubate_eggs() override;
     QString rocket_battle() override;
     double do_map(const cv::Mat& img) override;

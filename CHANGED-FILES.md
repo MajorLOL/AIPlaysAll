@@ -23,7 +23,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
 | `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 0 | 2 | 0 |
+| `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 95 | 23 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
@@ -31,9 +31,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 2 | 8 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 15 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 0 | 4 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 2 | 9 | 0 |
 | `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
 | `SerialPrograms/cmake` | 0 | 1 | 0 |
 
@@ -402,6 +402,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Logo.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp`
@@ -492,6 +494,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 - M `SerialPrograms/Source/PokemonBDSP/Inference/ShinyDetection/PokemonBDSP_ShinyEncounterDetector.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.cpp`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_LegendaryReset.h`
 - M `SerialPrograms/Source/PokemonBDSP/Programs/ShinyHunting/PokemonBDSP_StarterReset.cpp`
@@ -682,7 +685,16 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Source/VideoGames/PokemonRSE`
 
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h`
@@ -715,6 +727,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Battle.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-PokeJobsFarmer.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.cpp`
 
 ## `SerialPrograms/Source/VideoGames/ZeldaTotK`
 
@@ -966,6 +985,10 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
 
+## A cell of a table that shows up later is as wide as it needs (24 December 2026)
+
+- M `Common/Qt/Options/EditableTableWidget.cpp`
+
 ## A faster conversion of the capture card's frames (23 December 2026)
 
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`
@@ -991,6 +1014,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Messages of the board (24 December 2026)
+
+- A `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `PABotBase2_DeviceHandle_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`
+- M `Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_Controller.cpp`, `NintendoSwitch_PABotBase2_Controller.h`, `NintendoSwitch_PABotBase2_OemController.cpp`, `NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.cpp`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `ControllerSession.cpp`, `RumbleListener.h`
+- M `SerialPrograms/Source/Integrations/PybindSwitchController.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A capture card in another USB port keeps its picture (24 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
@@ -1000,6 +1033,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
+
+## A Trainer ID that is not sure gives no SIDs (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
 
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
@@ -1042,11 +1081,3 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.cpp` (`error_advice()`, checked by the setup test)
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/error-card-sound-port.json`
-
-## Without sound, the audio is not reset every 5 seconds (24 December 2026)
-
-- M `Common/Cpp/Concurrency/Watchdog.h`, `PeriodicRunner_Tests.cpp`
-- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioSession.cpp`, `AudioSession.h`, `UI/AudioSelectorWidget.cpp`
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `UI/VideoSourceSelectorWidget.cpp`, `UI/VideoSourceSelectorWidget.h`
-- M `SerialPrograms/Source/GameConsole/UI/ConsoleSystemWidget.cpp`
-- M `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h`

@@ -226,7 +226,7 @@ bool SecretStore::unreadable(Secret secret) const{
 
 bool SecretStore::set(Secret secret, const QString& value, QString& error){
     if (m_locked){
-        error = "The keys are locked with a passphrase: unlock them first (Claude panel, Settings).";
+        error = "The keys are locked with a passphrase: unlock them first (AI Assistant, Settings).";
         return false;
     }
     m_values[(int)secret] = value.trimmed();

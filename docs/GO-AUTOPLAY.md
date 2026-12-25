@@ -141,7 +141,7 @@ All options, as the program shows them, with their defaults:
 | "the phone refuses touches from this computer" | The phone shows its screen, but its Android takes no touches over USB. In its Developer options: turn on *USB debugging (Security settings)* (Xiaomi, Redmi, POCO) or turn off *Permission monitoring* (OPPO, realme, OnePlus), then start the phone again. |
 | "layout check: ... not drawn the way this bot expects" | Set the phone's display size and font size to the defaults. A foldable must be unfolded. |
 | The bag is full and nothing is thrown away | Every item is at or below its number under *What a clean-up keeps*: lower a number. |
-| "gifts: friend list not found" | Close what is in front of the map. Send `g_gifts_start.png` if it keeps happening. |
+| "gifts: friend list not found" | Close what is in front of the map; the daily run tries again 10 minutes later. Send `g_gifts_not_found.png` if it keeps happening. |
 | "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. A Discord channel with the tag *Stuck* gets a message with a ping. |
 | "heat: ... pausing" | Take the phone out of its case or out of the sun. It goes on when it has cooled down. |
 | The same screen keeps coming back | Close it by hand and send the picture of that step (see [the steps](GO-AUTOPLAY-STEPS.md)). |

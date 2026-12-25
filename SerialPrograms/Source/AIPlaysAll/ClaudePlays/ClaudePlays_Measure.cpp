@@ -21,7 +21,7 @@ namespace ClaudePlays{
 
 const char* const MEASURE_TIMING_LABEL =
     "<b>Measure the timing first:</b><br>With a menu on the screen that DOWN and UP move in. Before "
-    "Claude starts, the program presses DOWN and UP a few times (the cursor ends where it was) and "
+    "the AI starts, the program presses DOWN and UP a few times (the cursor ends where it was) and "
     "measures how late the picture shows a press and how short a press can be. That timing is used for "
     "this session and kept for this console: the next sessions use it without measuring, until you "
     "measure again. The two boxes below go before it.";
@@ -39,9 +39,9 @@ const char* const VIDEO_DELAY_MS_LABEL =
     "it looks whether the picture changed: for a picture that comes late (Remote Play, an HDMI adapter). "
     "0: the console's own.";
 const char* const KNOWN_GAME_LABEL =
-    "<b>Which game:</b><br>For a well-known game the program tells Claude its controls by default, and "
+    "<b>Which game:</b><br>For a well-known game the program tells the AI its controls by default, and "
     "makes the presses long enough for a game that runs at few frames a second. Another game: say "
-    "which under \"About the game\", or Claude finds out from the screen.";
+    "which under \"About the game\", or the AI finds out from the screen.";
 
 
 IntegerEnumDropdownDatabase known_games_database(const std::vector<const KnownGame*>& games){

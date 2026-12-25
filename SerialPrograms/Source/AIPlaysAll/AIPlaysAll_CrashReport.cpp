@@ -1025,11 +1025,11 @@ void offer_last_crash(QWidget* window, const QString& debug_folder){
         QMessageBox::Warning,
         tr_ui("The last run crashed"),
         tr_ui("AIPlaysAll closed unexpectedly the last time (%1). What went wrong is saved in the folder Debug/%2.").arg(crash_time(newest), name) +
-            "\n\n" + tr_ui("Copy it for Claude and paste it into the chat to find out why, or open the folder to send it."),
+            "\n\n" + tr_ui("Copy it for an AI and paste it into its chat to find out why, or open the folder to send it."),
         QMessageBox::NoButton,
         window
     );
-    QPushButton* copy_button = box.addButton(tr_ui("Copy for Claude"), QMessageBox::AcceptRole);
+    QPushButton* copy_button = box.addButton(tr_ui("Copy for AI"), QMessageBox::AcceptRole);
     QPushButton* open_button = box.addButton(tr_ui("Open the folder"), QMessageBox::ActionRole);
     box.addButton(tr_ui("Not now"), QMessageBox::RejectRole);
     box.setDefaultButton(copy_button);
@@ -1171,7 +1171,7 @@ int run_crash_test(int argc, char* argv[]){
         check(read_text(crash.filePath(CRASH_LOG_NAME)).contains(CRASH_TEST_LOG_LINE), kind + ": Log.log has the end of the log");
         const QString text = crash_report(crash.absolutePath());
         check(text.startsWith("# AIPlaysAll crash report") && text.contains(item.expected) && text.contains(CRASH_TEST_LOG_LINE),
-            kind + ": Copy for Claude has what happened and the log");
+            kind + ": Copy for AI has what happened and the log");
         mark_crash_offered(crash.absolutePath());
         check(pending_crashes(folder).isEmpty(), kind + ": once offered, not again");
         if (failed > 0){

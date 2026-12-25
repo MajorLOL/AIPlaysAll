@@ -405,7 +405,7 @@ public:
     }
     bool wanted(const QString&) override{ fail("the throw asked what is switched on"); }
     QString count(const QString&) override{ fail("the throw counted the day"); }
-    void gifts_round() override{ fail("the throw opened the gifts"); }
+    bool gifts_round() override{ fail("the throw opened the gifts"); }
     void check_menu_full() override{ fail("the throw checked the full bag in the menu"); }
     void check_all_full() override{ fail("the throw checked what can be full"); }
     int clean_bag() override{ fail("the throw cleaned the bag"); }

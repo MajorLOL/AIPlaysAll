@@ -79,6 +79,9 @@ Result rocket_result(const QString& result, bool fought, const QStringList& line
     if (result == "catch"){
         return {Outcome::WORKED, ""};
     }
+    if (result == "full"){
+        return {Outcome::FAILED, "the Pokemon storage is full: the game refuses the battle"};
+    }
     if (result == "map"){
         return {Outcome::FAILED, fought
             ? "the fight ended without a Shadow Pokemon to catch (lost?)"
@@ -134,6 +137,9 @@ std::optional<Result> gifts_result(const QStringList& lines){
     if (last_with(lines, {"lost the friend list"}).has_value()){
         return Result{Outcome::FAILED, "the friend list was lost on the way"};
     }
+    if (last_with(lines, {"not one friend was read"}).has_value()){
+        return Result{Outcome::FAILED, "no friend could be read on the friend list"};
+    }
     //  (The names of the friends stay out of it: these reasons go to Discord too.)
     if (last_with(lines, {"the gift screen is still open"}).has_value()){
         return Result{Outcome::FAILED, "OPEN was tapped, but the gift screen stayed open"};
@@ -177,7 +183,8 @@ Result party_result(int made, int wanted, bool stopped, const QStringList& lines
     for (qsizetype c = lines.size(); c-- > 0;){
         const QString& line = lines[c];
         bool step = !line.startsWith("party: ") || line.startsWith("party: slot ");
-        for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party ("}){
+        for (const char* text : {" holds the team of ", "the card is named", "DONE at", "tapping the tab", ": filling the party", ": a new party (",
+                                 ": the + asks for the name", ": the new party has its name"}){
             step = step || line.contains(QLatin1String(text));
         }
         if (!step){
@@ -285,6 +292,7 @@ int run_self_check(QString& log){
         check(none.outcome == Outcome::FAILED && none.why == "too many screens that are not known - stopping", "Team GO Rocket: given up, with why");
         check(rocket_result("map", false, {}).outcome == Outcome::FAILED && rocket_result("map", true, {}).outcome == Outcome::FAILED
             && rocket_result("map", true, {}).why != rocket_result("map", false, {}).why, "Team GO Rocket: back on the map, with or without a fight");
+        check(rocket_result("full", false, {}).why == "the Pokemon storage is full: the game refuses the battle", "Team GO Rocket: a full storage, with why");
         check(rocket_result("catch", true, {}).outcome == Outcome::WORKED, "Team GO Rocket: the Shadow Pokemon to catch is a success");
     }
     {
@@ -321,6 +329,8 @@ int run_self_check(QString& log){
             "gifts: nobody left is no failure");
         const std::optional<Result> list = gifts_result({"gifts: checking friend list", "could not send a gift to SomeFriend (already sent today?)", "gifts: done (today: 0 opened, 0 sent)"});
         check(list->outcome == Outcome::FAILED && list->why.find("SomeFriend") == std::string::npos, "gifts: none could be sent, without the friend's name");
+        const std::optional<Result> none = gifts_result({"gifts: checking friend list", "gifts: not one friend was read on the list (see debug/g_gifts_start.png)", "gifts: done (today: 0 opened, 0 sent)"});
+        check(none->outcome == Outcome::FAILED && none->why == "no friend could be read on the friend list", "gifts: no friend read is a failure, with why");
     }
     {
         check(menu_result("nothing", {"eggs: no free incubator that costs no PokéCoins"}).outcome == Outcome::NOTHING, "eggs: no free incubator is no failure");
@@ -333,6 +343,9 @@ int run_self_check(QString& log){
         const QString held = "party: Great League: the party AIPlaysAll holds the team of Great League already";
         const Result r = party_result(1, 2, false, {"party: AZUMARILL CP 1498 is not in the list (CP 12) - see debug/g_party_search.png", held});
         check(r.outcome == Outcome::FAILED && r.why.find("AZUMARILL") == 0, "the parties: one of two is a failure, with why");
+        const Result named = party_result(1, 2, false, {"party: OK does not close it - CANCEL", "party: GREAT LEAGUE: a new party (the + of the section) for Lapras CP 1489",
+            "party: GREAT LEAGUE: the + asks for the name of the new party - AIPlaysAll", "party: GREAT LEAGUE: the new party has its name (OK at (936, 1270))", held});
+        check(named.why == "OK does not close it - CANCEL", "the parties: a step of the second league is told as the reason");
         check(party_result(2, 2, false, {held}).outcome == Outcome::WORKED && party_result(1, 2, true, {held}).outcome == Outcome::NOTHING
             && party_result(0, 1, false, {held}).why == "not every league got its party", "the parties: all of them, and cut short");
         check(teams_result(true, false, {"scan: APPRAISE is not in the menu (x)", u("scan: 12 Pokémon read in 3 min (12 in the collection of ares)")}).outcome == Outcome::WORKED

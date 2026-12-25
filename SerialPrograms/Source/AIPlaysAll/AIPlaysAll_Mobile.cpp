@@ -3266,6 +3266,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             tapper->close();
             const QStringList got = read_lines(adb_log).mid(start.size());
             check(got == QStringList{"shell input swipe 24 48 24 48 120"}, "and the touches go by it from then on");
+            const QString stuck = options.folder + "/pictures/g_stuck.png";
+            QFile::remove(stuck);
+            check(host.keep_stuck_picture() && QImage(stuck).size() == QSize(1768, 2208), "what the game showed is kept before it is started again");
         }
         //  The walk around a fight and the start of the game (Flow::Host and Start::Host) against the same agent: the real screen is 48 x 96
         //  now, a press of the walk is a press of 120 ms, a swipe is one swipe, BACK is the key, and the game is closed and started by
@@ -3526,16 +3529,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile::remove(options.folder + "/battle_done.json");
 
             //  What only the program knows.
-            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && !host.no_more(), "without a program nothing is known of the day, the team or the time");
+            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && host.fighters({}).empty() && !host.no_more(),
+                  "without a program nothing is known of the day, the team or the time");
             host.beat();
             int beats = 0;
             PokemonGo::Phone::Hooks hooks;
             hooks.day_count = [](const QString& key){ return "(today: 3 " + key + ")"; };
             hooks.team_names = []{ return QStringList{"Medicham", "Azumarill"}; };
+            hooks.fighters = [](const PokemonGo::Nav::Lines&){ return std::vector<std::pair<QString, int>>{{"Medicham", 1490}}; };
             hooks.no_more = []{ return true; };
             hooks.beat = [&]{ beats++; };
             host.set_hooks(hooks);
-            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.no_more(),
+            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.fighters({}).size() == 1 && host.no_more(),
                   "the program tells the count of the day, the team and the time");
             host.beat();
             check(beats == 1, "and is told that the bot is alive");
@@ -4132,21 +4137,24 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     }
                     QFile::remove(options.folder + "/gamebot_daily.json");
                     //  The game is played from the start: the flags of the last one are reset.
+                    bot.map_state().rocket_rest_until = 4.0;
                     bot.map_state().spin = false;
                     bot.map_state().catching = false;
                     bot.map_state().storage_full = true;
                     bot.map_state().bag_is_full = true;
                     bot.map_state().menu_check_last = 5.0;
                     bot.map_state().gift_last = 6.0;
+                    bot.map_state().gift_fails = 3;
                     bot.map_state().rotation.steps = 7;
                     bot.map_state().cooldown.push_back(PokemonGo::Map::Cool());
                     bot.run_done();
                     check(bot.daily_state().done, "the run is done with the app when the storage and the bag are full");
                     bot.reset_for_game();
                     check(bot.map_state().spin && bot.map_state().catching && !bot.map_state().storage_full && !bot.map_state().bag_is_full
-                          && bot.map_state().menu_check_last == 0.0 && bot.map_state().gift_last == 0.0 && bot.map_state().rotation.steps == 0
+                          && bot.map_state().menu_check_last == 0.0 && bot.map_state().gift_last == 0.0 && bot.map_state().gift_fails == 0 && bot.map_state().rotation.steps == 0
                           && bot.map_state().cooldown.empty() && !bot.daily_state().done, "a new game starts with spinning and catching on and nothing full");
                     bot.map_state().catching = false;                   //  (back to what this bot was asked for, for the checks below)
+                    check(bot.map_state().rocket_rest_until == 0.0, "a new game may battle Team GO Rocket again");
                     //  The time of the day, in the local time (hours and minutes that are too big or too small go to the next or the last day).
                     const QDateTime noon(QDate(2026, 11, 22), QTime(12, 0), QTimeZone::systemTimeZone());
                     const double now = (double)noon.toSecsSinceEpoch();
@@ -4266,6 +4274,13 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             report << "         it was asked: " + phone_line;
                         }
                     }
+                    //  The search in the list of a battle party (24 December 2026): the same keys, from the host of the battles.
+                    const QStringList typed_start = read_lines(adb_log);
+                    const bool typed = host.type_in("Doublade&cp1497", 0) && host.type_in("cp1395-1496,cp1500", 2);
+                    const QStringList typed_got = read_lines(adb_log).mid(typed_start.size());
+                    const QStringList typed_want{"shell input text 'Doublade&cp1497'", "shell input keyevent 66", "shell input keyevent 123", "shell input keyevent 67",
+                                                 "shell input keyevent 67", "shell input text 'cp1395-1496,cp1500'", "shell input keyevent 66"};
+                    check(typed && typed_got == typed_want, "the search of a battle party is typed (" + typed_got.join(" / ") + ")");
                     //  A touch that lasts and several swipes in one command (the gifts and the bag).
                     const QStringList touch_start = read_lines(adb_log);
                     bot.tap_press(100, 200, 200);

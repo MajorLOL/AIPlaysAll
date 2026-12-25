@@ -1078,10 +1078,23 @@ void AgentHost::test_log_when_stuck(){
     }
 }
 
+bool AgentHost::keep_stuck_picture(){
+    //  (one try: a phone that does not answer must not hold up the start of the game)
+    QImage picture;
+    QString error;
+    if (!m_agent.screen(picture, &error)){
+        log("no picture of what the game showed (" + error + ")");
+        return false;
+    }
+    save_picture("g_stuck.png", canvas_of(mat_of(picture)));
+    return true;
+}
+
 void AgentHost::restart_game(){
     //  The first start of an app (the start of the run, the daily run going to the next app) is planned, not a sign of being stuck: only a
     //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
     if (m_options.package == m_started_package){
+        (void)keep_stuck_picture();                     //  (first: the test log takes the pictures along)
         test_log_when_stuck();
         //  For the warning in Discord when a run keeps going back (AIPlaysAll_StuckWatch.h).
         note_run_recovery("Pokemon GO had to be started again");
@@ -1121,6 +1134,32 @@ QString AgentHost::day_count(const QString& key){
 
 QStringList AgentHost::team_names(){
     return m_hooks.team_names ? m_hooks.team_names() : QStringList();
+}
+
+std::vector<std::pair<QString, int>> AgentHost::fighters(const Nav::Lines& party_screen){
+    return m_hooks.fighters ? m_hooks.fighters(party_screen) : std::vector<std::pair<QString, int>>();
+}
+
+bool AgentHost::type_in(const QString& text, int erase){
+    //  (the keys that PhoneBot::shell() gives for the search field of the storage: the end, so many times delete, the text, ENTER)
+    static const QRegularExpression not_taken("[^A-Za-z0-9 ._@:,/+&-]");
+    QString error;
+    bool sent = erase <= 0 || m_agent.keycode(123, &error);
+    for (int i = 0; sent && i < erase; i++){
+        sent = m_agent.keycode(67, &error);
+    }
+    if (sent && erase > 0){
+        sleep(0.4);
+    }
+    sent = sent && m_agent.text(QString(text).remove(not_taken).left(200), &error);
+    if (sent){
+        sleep(0.6);
+        sent = m_agent.keycode(66, &error);
+    }
+    if (!sent){
+        log(QString("the text '%1' did not reach the phone: %2").arg(text, error));
+    }
+    return sent;
 }
 
 bool AgentHost::no_more(){

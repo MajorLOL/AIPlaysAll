@@ -292,10 +292,10 @@ QString PhoneBot::count(const QString& key){
     return counts();
 }
 
-void PhoneBot::gifts_round(){
-    Gifts::rounds([&]{
+bool PhoneBot::gifts_round(){
+    return Gifts::rounds([&]{
         return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this); },
-            [](bool, const QStringList& lines){ return Parts::gifts_result(lines); });
+            [](const Gifts::Round&, const QStringList& lines){ return Parts::gifts_result(lines); });
     }, [&]{
         if (!setting("bag_clean", true)){               //  (the option 'Clean up a full bag' is off)
             return 0;
@@ -321,8 +321,8 @@ QString PhoneBot::claim_quests(){
         return got == "nothing" ? Quests::claim_rest(*this, m_quests) : got;        //  (still gold: the rest of the research)
     }, Parts::menu_result);
 }
-bool PhoneBot::eggs_due(){
-    return Quests::eggs_due(*this, m_eggs);
+bool PhoneBot::eggs_due(const cv::Mat& img){
+    return Quests::eggs_due(*this, m_eggs, img);
 }
 QString PhoneBot::incubate_eggs(){
     return counted(Parts::EGGS, PartCounts::Kind::NORMAL, [&]{ return Quests::incubate_eggs(*this, m_eggs); }, Parts::menu_result);
@@ -559,6 +559,7 @@ QString PhoneBot::battle_app(){
 
 void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
+    m_eggs.full = false;                                //  (the other app has a storage of its own: said again when that one is full)
     storage_done();
     m_map.spin = true;
     m_map.catching = true;
@@ -566,12 +567,14 @@ void PhoneBot::reset_for_game(){
     m_map.bag_is_full = false;
     m_map.menu_check_last = 0.0;
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
+    m_map.gift_fails = 0;
     m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_map.misses.clear();
     m_map.spin_fails = 0;
     m_map.stops_rest_until = 0.0;
+    m_map.rocket_rest_until = 0.0;
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
     m_daily.done = false;
@@ -629,6 +632,7 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
     hooks.beat = beat;
     hooks.no_more = time_up;
     hooks.team_names = [this]{ return m_team_names; };
+    hooks.fighters = [this](const Nav::Lines& screen){ return Teams::fighters(load_teams(), screen); };
     hooks.day_count = [this](const QString& key){
         (key == "won" ? m_won : m_lost)++;
         if (m_on_count){

@@ -96,7 +96,7 @@ ClaudePlays_Descriptor::ClaudePlays_Descriptor()
         "PokemonFRLG:ClaudePlays",
         Pokemon::STRING_POKEMON + " FRLG", "AI Plays",
         "",
-        "Claude plays toward a goal you write down, on your own Claude API key: it looks at the screen and "
+        "An AI plays toward a goal you write down: it looks at the screen and "
         "presses the buttons, and leaves battles, text and walking to the routines of the AutoStory.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
@@ -113,13 +113,15 @@ struct ClaudePlays_Descriptor::Stats : public StatsTracker{
     Stats()
         : actions(m_stats["Actions"])
         , battles(m_stats["Battles"])
-        , requests(m_stats["Requests to Claude"])
+        , requests(m_stats["Requests to the AI"])
         , tokens(m_stats["Tokens"])
     {
         m_display_order.emplace_back("Actions");
         m_display_order.emplace_back("Battles", HIDDEN_IF_ZERO);
-        m_display_order.emplace_back("Requests to Claude");
+        m_display_order.emplace_back("Requests to the AI");
         m_display_order.emplace_back("Tokens");
+        //  What it was called before, in the statistics that are saved.
+        m_aliases["Requests to Claude"] = "Requests to the AI";
     }
 
     std::atomic<uint64_t>& actions;
@@ -464,7 +466,7 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
     const bool english = language == Language::English || language == Language::None;
     const std::string language_name = english ? std::string("English") : language_data(language).name;
     std::string text =
-        "You are Claude, playing Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
+        "You are the AI that plays Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
         ") on a real Nintendo Switch through " +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
         "game through a capture card and presses the buttons you ask for. " +
@@ -1078,9 +1080,8 @@ public:
     {}
     virtual void show(const std::string& text, Color color) override{
         FrlgHost::show(text, color);
-        const std::string prefix = "Claude: ";
-        if (text.compare(0, prefix.size(), prefix) == 0){
-            m_stream.thought(one_line(text.substr(prefix.size()), 160));
+        if (text.compare(0, Plays::AI_SAYS.size(), Plays::AI_SAYS) == 0){
+            m_stream.thought(one_line(text.substr(Plays::AI_SAYS.size()), 160));
         }
     }
     //  Claude gave up on the chat's idea with most of its time left (13 Dec
@@ -1113,24 +1114,25 @@ ClaudePlays::ClaudePlays()
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
         "API key either: the build machine has none. Watch it, and <b>save the game by hand before you start "
         "it</b>.<br>"
-        "<b>What it does:</b> Claude, the AI model of Anthropic, plays toward the goal below. It looks at the "
+        "<b>What it does:</b> an AI plays toward the goal below. It looks at the "
         "screen, presses the buttons, and leaves whole battles, text and walking to the routines of the "
-        "AutoStory. It is slow next to a program made for one task (every decision is a request to Claude), "
+        "AutoStory. It is slow next to a program made for one task (every decision is a request to the AI), "
         "and it can get lost: it is for things no program exists for.<br>"
-        "<b>What it needs:</b> your Claude API key in the panel \"Claude\" (along the top of the window). Each request is billed "
-        "to you by Anthropic; the pictures of the game and the text read from it are sent to Anthropic. What "
-        "a session used is in the log and under the video. Without a key: set \"Who plays\" to Claude Code, "
-        "and play with a Claude Code of your own, which calls this program's tools (see that option).<br>"
+        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude with an API key of your own, or a model on your own computer. With Claude each request is billed "
+        "to you by Anthropic, and the pictures of the game and the text read from it are sent to Anthropic. What "
+        "a session used is in the log and under the video. Without either: set \"Who plays\" to "
+        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "that option).<br>"
         "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
         "Style: Set. Button Mode: not L=A. The game in any of its languages (see \"Game language\")."
     )
     , WHO()
     , GAME_LANGUAGE(
-        "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
-        "from what it may not do (below), and Claude is told. Automatic: at the start the program reads the "
+        "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep the AI "
+        "from what it may not do (below), and the AI is told. Automatic: at the start the program reads the "
         "start menu (it presses START and B once, in the overworld) and takes the language of its words; if "
         "that fails, English, and the log says so. Japanese is not found automatically: choose it here. Every language but English is new and experimental: the "
-        "program's own routines (walking, battles, text) were made for the English game, so Claude looks at "
+        "program's own routines (walking, battles, text) were made for the English game, so the AI looks at "
         "the pictures more often. Japanese needs the program's OCR model for Japanese, which it downloads "
         "the first time.",
         {
@@ -1146,16 +1148,16 @@ ClaudePlays::ClaudePlays()
         GameLanguage::AUTOMATIC
     )
     , GOAL(
-        "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the player is "
-        "if that helps, and when it is done. (Not used when \"Claude Code plays\": give the goal to Claude "
-        "Code.)",
+        "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the player is "
+        "if that helps, and when it is done. (Not used when another AI program plays: give the goal to that "
+        "program.)",
         LockMode::LOCK_WHILE_RUNNING,
         "Look at the screen and say where the player is and what could be done from here. Do not press "
         "anything.",
         "For example: Walk to the Pokemon Center of this town and heal the party."
     )
     , MODEL(
-        "<b>Model:</b><br>(Only when the program asks Claude.) The smallest model is the fastest and by far the cheapest, and enough for simple "
+        "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the cheapest, and enough for simple "
         "goals. A larger one finds its way better and costs many times more.",
         {
             {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
@@ -1167,19 +1169,19 @@ ClaudePlays::ClaudePlays()
         Model::HAIKU
     )
     , MAX_ACTIONS(
-        "<b>Stop after actions:</b><br>An action is one thing Claude has the program do: a look, some button "
+        "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, some button "
         "presses, a walk, a whole battle.",
         LockMode::LOCK_WHILE_RUNNING,
         100, 1, 100000
     )
     , MAX_COST(
-        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program asks Claude.) Estimated from Anthropic's public prices; the invoice is "
+        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from the public prices; the invoice is "
         "what counts. 0: no limit. A spending limit in Anthropic's console holds whatever this program does.",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0, 1000
     )
     , PICTURE(
-        "<b>Pictures for Claude:</b><br>Larger pictures are easier to read and cost more tokens each. The game "
+        "<b>Pictures for the AI:</b><br>Larger pictures are easier to read and cost more tokens each. The game "
         "itself draws 240 x 160 pixels.",
         {
             {Picture::SMALL,    "small",    "240 x 160 (about 54 tokens a picture)"},
@@ -1190,15 +1192,15 @@ ClaudePlays::ClaudePlays()
         Picture::NORMAL
     )
     , ALLOW_SAVE(
-        "<b>Claude may save the game:</b><br>Off: Claude is told not to save, has no tool for it, and a press "
-        "of A is not made while the game asks whether to save. Claude still presses the buttons, so the "
+        "<b>The AI may save the game:</b><br>Off: the AI is told not to save, has no tool for it, and a press "
+        "of A is not made while the game asks whether to save. The AI still presses the buttons, so the "
         "program cannot rule a save out altogether: keep a save of your own.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RULES()
     , OVERLAY_NOTES(
-        "<b>Show what Claude does on the video:</b><br>What Claude says and each action, in the log on the "
+        "<b>Show what the AI does on the video:</b><br>What the AI says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
         LockMode::LOCK_WHILE_RUNNING,
         true
@@ -1240,7 +1242,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     const std::string goal = trimmed(GOAL);
     if (!external){
         if (goal.empty()){
-            throw UserSetupError(env.console, "Write down a goal for Claude first.");
+            throw UserSetupError(env.console, "Write down a goal for the AI first.");
         }
         const std::string unavailable = PlaySession::why_unavailable(context);
         if (!unavailable.empty()){
@@ -1336,7 +1338,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         ". Goal: " + one_line(goal, 300),
         COLOR_BLUE
     );
-    session.show("Claude plays: " + goal, COLOR_GREEN);
+    session.show("The AI plays: " + goal, COLOR_GREEN);
 
     Plays::Limits limits;
     limits.max_actions = max_actions;
@@ -1374,7 +1376,7 @@ ChatDeviationResult play_chat_deviation(
     if (!rescue_goal){
         const Twitch::Rejection rejection = Twitch::rule_rejection(choice->idea);
         if (rejection != Twitch::Rejection::NONE){
-            env.log("Twitch: the chat's deviation \"" + choice->idea + "\" is not allowed; Claude is not asked.", COLOR_ORANGE);
+            env.log("Twitch: the chat's deviation \"" + choice->idea + "\" is not allowed; the AI is not asked.", COLOR_ORANGE);
             result.note = "\"" + choice->idea + "\" is not allowed: " + Twitch::rejection_text(rejection) + " See !rules.";
             return result;
         }
@@ -1389,7 +1391,7 @@ ChatDeviationResult play_chat_deviation(
     const std::string unavailable = PlaySession::why_unavailable(context);
     if (!unavailable.empty()){
         env.log("Twitch: the deviation cannot be played: " + unavailable, COLOR_RED);
-        result.note = "Claude is not available right now, so nothing was played.";
+        result.note = "The AI is not available right now, so nothing was played.";
         return result;
     }
     result.played = true;
@@ -1445,7 +1447,7 @@ ChatDeviationResult play_chat_deviation(
             result.reached = ending.reached;
             result.untouched = ending.actions == 0 && (takeover == nullptr || takeover->takeovers() == 0);
             result.note = ending.failed
-                ? std::string("Claude could not be reached.")
+                ? std::string("The AI could not be reached.")
                 : one_line(ending.summary, 200);
         }catch (OperationCancelledException&){
             if (context.cancelled()){
@@ -1530,7 +1532,7 @@ StoryRescueResult play_story_rescue(
     StoryRescueResult result;
     const std::string unavailable = PlaySession::why_unavailable(context);
     if (!unavailable.empty()){
-        result.note = "Claude cannot play: " + unavailable;
+        result.note = "The AI cannot play: " + unavailable;
         return result;
     }
     result.played = true;
@@ -1578,7 +1580,7 @@ StoryRescueResult play_story_rescue(
             env.log(title + ": " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;
             result.note = ending.failed
-                ? std::string("Claude could not be reached.")
+                ? std::string("The AI could not be reached.")
                 : one_line(ending.summary, 200);
         }catch (OperationCancelledException&){
             if (context.cancelled()){

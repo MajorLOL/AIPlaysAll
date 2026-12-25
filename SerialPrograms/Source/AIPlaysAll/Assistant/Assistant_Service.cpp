@@ -397,7 +397,7 @@ void Service::test_local_model(std::function<void(const QString& report, bool ok
 QString chat_instructions(const AppHooks& hooks, const Repository& repository){
     const QString base = repository.base_branch;
     QString text =
-        "You are Claude, built into " + hooks.name + " (build " + hooks.build + "), a Windows program that "
+        "You are the AI assistant built into " + hooks.name + " (build " + hooks.build + "), a Windows program that "
         "automates games on a Nintendo Switch. It is a personal fork of the open-source Pokemon Automation "
         "program SerialPrograms (" + hooks.upstream + "). You talk with its user, who is often also the one "
         "who develops it. You answer questions about the program and its automation programs, and you can "
