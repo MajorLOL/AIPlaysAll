@@ -3266,6 +3266,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             tapper->close();
             const QStringList got = read_lines(adb_log).mid(start.size());
             check(got == QStringList{"shell input swipe 24 48 24 48 120"}, "and the touches go by it from then on");
+            const QString stuck = options.folder + "/pictures/g_stuck.png";
+            QFile::remove(stuck);
+            check(host.keep_stuck_picture() && QImage(stuck).size() == QSize(1768, 2208), "what the game showed is kept before it is started again");
         }
         //  The walk around a fight and the start of the game (Flow::Host and Start::Host) against the same agent: the real screen is 48 x 96
         //  now, a press of the walk is a press of 120 ms, a swipe is one swipe, BACK is the key, and the game is closed and started by
