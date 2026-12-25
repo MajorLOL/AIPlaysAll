@@ -59,13 +59,17 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
                     "If nothing happened at all, then your controller is not connected. "
                     "Please disconnect all other controllers and try again.\n\n"
                     "We recommend changing the controller to \"NS1: Wired Pro Controller\" "
-                    "as that will be able self-diagnose controller connection issues."
+                    "as that will be able self-diagnose controller connection issues.\n\n"
+                    "If the game runs in the built-in mGBA or another emulator, set the Device in this game's "
+                    "Game Settings to GBA Emulator."
                 );
             }else{
                 throw UserSetupError(
                     console,
                     "Unable to find Home menu.\n\n"
-                    "It is likely your screen size to not set to 100% in the TV Settings on your Nintendo Switch."
+                    "It is likely your screen size to not set to 100% in the TV Settings on your Nintendo Switch.\n\n"
+                    "If the game runs in the built-in mGBA or another emulator, set the Device in this game's "
+                    "Game Settings to GBA Emulator."
                 );
             }
         }
