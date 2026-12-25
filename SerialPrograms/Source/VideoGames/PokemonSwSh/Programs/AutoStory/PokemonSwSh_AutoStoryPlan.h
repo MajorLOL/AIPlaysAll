@@ -1,0 +1,54 @@
+/*  PokemonSwSh AutoStory: the checkpoints of the story
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The files in StoryData/ are GamePilot's checkpoints
+ *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine), in
+ *  the format of Pokemon/AutoStory/Data/Pokemon_StoryCheckpointJson.h.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonSwSh_AutoStoryPlan_H
+#define PokemonAutomation_PokemonSwSh_AutoStoryPlan_H
+
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Pokemon/AutoStory/Types/Pokemon_StoryCheckpoint.h"
+#include "PokemonSwSh_AutoStoryBackend.h"
+#include "PokemonSwSh_AutoStoryWalks.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSwSh{
+
+
+//  (name, text) by name, embedded by cmake/EmbedTextFiles.cmake.
+const std::vector<std::pair<std::string, std::string>>& swsh_autostory_checkpoint_json();
+
+//  What the steps play on. They keep a reference to it.
+struct SwShStoryHooks{
+    //  Not needed to only list the checkpoints.
+    SwShStoryBackend* backend = nullptr;
+    //  From HOME to the opening scene of a new game.
+    std::function<StoryResult(SwShStoryBackend& backend)> new_game = {};
+};
+
+//  All checkpoints in order. Throws ParseException if a file is wrong.
+std::vector<Pokemon::StoryCheckpoint> load_swsh_story(const SwShStoryHooks& hooks);
+
+//  The checkpoint makes a new game, so there is no save before it.
+bool starts_new_game(const Pokemon::StoryCheckpoint& checkpoint);
+
+//  The args of a step "walk". Throws ParseException if they are wrong.
+StoryWalk read_story_walk(const JsonObject& args, bool clear_battles);
+
+
+
+}
+}
+}
+#endif

@@ -9,6 +9,7 @@
 #include "Common/Cpp/PrettyPrint.h"
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/AudioPipeline/AudioFeed.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "SpectrogramMatcher.h"
 #include "AudioPerSpectrumDetectorBase.h"
 
@@ -56,7 +57,8 @@ void AudioPerSpectrumDetectorBase::throw_if_no_sound(std::chrono::milliseconds m
     if (m_spectrums_processed > 0){
         return;
     }
-    throw UserSetupError(m_logger, "No sound detected.");
+    //  AIPlaysAll: with what to do about it.
+    throw UserSetupError(m_logger, no_audio_message());
 }
 
 void AudioPerSpectrumDetectorBase::log_results(){

@@ -48,6 +48,7 @@
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Takeover.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
@@ -1037,6 +1038,99 @@ EnumDropdownDatabase<GameId> other_games_database(){
 }
 
 }   //  namespace
+
+
+
+namespace{
+
+//  A rescue in another program, whose own numbers stay under the video.
+class RescueHost : public Host{
+public:
+    RescueHost(SingleSwitchProgramEnvironment& env, CancellableScope& scope)
+        : m_env(env)
+        , m_scope(scope)
+    {}
+    virtual void log(const std::string& text, Color color) override{
+        m_env.log(text, color);
+    }
+    virtual void show(const std::string& text, Color color) override{
+        m_env.console.overlay().add_log(one_line(text, 110), color);
+    }
+    virtual void count(uint64_t, const PlayUsage&) override{}
+    virtual CancellableScope& scope() override{
+        return m_scope;
+    }
+
+private:
+    SingleSwitchProgramEnvironment& m_env;
+    CancellableScope& m_scope;
+};
+
+}   //  namespace
+
+std::string why_no_game_rescue(CancellableScope& scope){
+    return PlaySession::why_unavailable(scope);
+}
+
+GameRescueResult play_game_rescue(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    GameId game_id, Language text_language, const std::string& goal,
+    double max_cost, uint64_t max_actions, int64_t limit_ms,
+    const std::string& title
+){
+    GameRescueResult result;
+    const std::string unavailable = why_no_game_rescue(context);
+    if (!unavailable.empty()){
+        result.note = unavailable;
+        env.log(title + ": not possible: " + unavailable, COLOR_ORANGE);
+        return result;
+    }
+
+    const GameProfile& profile = game_profile(game_id);
+    GameFacts facts;
+    facts.name = profile.name;
+    facts.notes = profile.notes;
+    if (text_language != Language::English){
+        facts.text_language = language_data(text_language).name;
+    }
+    AnyGameOptions options;
+    options.readers = game_has_readers(game_id);
+    const ConsoleTraits& traits = console_traits(profile.console);
+    options.picture_aspects = traits.picture_aspects;
+    options.timing = saved_timing(traits.code, traits.timing, [&](const std::string& text){
+        env.log(text, COLOR_BLUE);
+    });
+
+    Limits limits;
+    limits.max_actions = max_actions;
+    limits.max_cost = max_cost;
+
+    //  A scope of its own, that ends with its time.
+    ProControllerContext sub(context);
+    ProConsole console(env, sub, game_id, text_language, nullptr);
+    AnyGame game(console, facts, options);
+    RescueHost host(env, sub);
+    PlaySession claude(make_setup(game, Model::HAIKU));
+    host.show(title, COLOR_GREEN);
+    {
+        Twitch::DeviationWatch watch(sub, limit_ms, []{ return false; }, limit_ms);
+        try{
+            const Ending ending = play(host, game, claude, goal, limits);
+            result.reached = ending.reached;
+            result.actions = ending.actions;
+            result.note = one_line(ending.summary, 300);
+        }catch (OperationCancelledException&){
+            if (context.cancelled()){
+                throw;
+            }
+            result.note = "The time of the rescue is up.";
+        }
+    }
+    result.cost_usd = claude.usage().cost_usd;
+    env.log(title + ": " + result.note, result.reached ? COLOR_BLUE : COLOR_ORANGE);
+    context.wait_for_all_requests();
+    return result;
+}
 
 
 

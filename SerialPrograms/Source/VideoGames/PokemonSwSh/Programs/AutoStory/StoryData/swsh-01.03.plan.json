@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.03",
+    "title": "Hop's house",
+    "metadata": {
+      "notes": "Starts outside Postwick Home. Clears Hop's greeting if active, walks right to Hop's house, enters, clears Hop's house scene, exits, and saves.",
+      "source": "GamePilot 01.03-hops-house"
+    },
+    "events": [
+      {
+        "id": "walk_to_hop",
+        "action": "walk",
+        "why": "Walk down the front steps of Postwick Home to trigger Hop's greeting.",
+        "args": {
+          "legs": [[150, 7000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "clear_outdoor_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Hop's greeting outside Postwick Home.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "walk_to_hops_house",
+        "action": "walk",
+        "why": "Walk right across Postwick to the fence past Hop's house, step back left, and enter Hop's front door.",
+        "args": {
+          "legs": [[90, 6000], [65, 10000], [270, 950], [0, 5000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "hops_house_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear the cutscene inside Hop's house.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "exit_hops_house",
+        "action": "walk",
+        "why": "Walk down-right to the front door of Hop's house and exit.",
+        "args": {
+          "legs": [[107, 2000], [180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside_hops",
+        "action": "mash_until_overworld",
+        "why": "Wait for control outside Hop's house.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

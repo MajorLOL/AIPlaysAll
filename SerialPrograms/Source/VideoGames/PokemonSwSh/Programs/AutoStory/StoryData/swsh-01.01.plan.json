@@ -1,0 +1,20 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.01",
+    "title": "The options of the game",
+    "metadata": {
+      "notes": "Starts at first free control in the Postwick living room after Rose's introduction. Sets fast text, battle effects off, set style, automatic boxes, no nicknames, and autosave off, then saves manually.",
+      "source": "GamePilot 01.01-options-and-save"
+    },
+    "events": [
+      {
+        "id": "set_options",
+        "action": "set_options",
+        "why": "Set Text Speed Fast, Battle Effects Off, Battle Style Set, Send to Boxes Automatic, Give Nicknames Don't give, Autosave Off, and Skip Movies On."
+      }
+    ]
+  },
+  "execution": {}
+}

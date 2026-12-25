@@ -393,7 +393,11 @@ void say_in_program_chat(const std::string& text);
 //  as "stop_asked" says so (asked four times a second).
 class DeviationWatch{
 public:
-    DeviationWatch(CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked);
+    //  "max_ms": a longer or missing limit becomes this.
+    DeviationWatch(
+        CancellableScope& scope, int64_t limit_ms, std::function<bool()> stop_asked,
+        int64_t max_ms = MAX_DEVIATION_MS
+    );
     ~DeviationWatch();
     DeviationWatch(const DeviationWatch&) = delete;
     void operator=(const DeviationWatch&) = delete;

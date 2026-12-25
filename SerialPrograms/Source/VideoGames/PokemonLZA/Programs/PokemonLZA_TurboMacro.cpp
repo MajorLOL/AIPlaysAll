@@ -9,6 +9,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonTools/StartupChecks/AudioInputCheck.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonLA/Inference/Sounds/PokemonLA_ShinySoundDetector.h"
@@ -149,6 +150,13 @@ void LZA_TurboMacro::run_table(SingleSwitchProgramEnvironment& env, CancellableS
 void LZA_TurboMacro::run_table_stop_when_shiny_sound(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
     LZA_TurboMacro_Descriptor::Stats& stats =
         env.current_stats<LZA_TurboMacro_Descriptor::Stats>();
+
+    //  AIPlaysAll: without sound the trigger to stop never comes.
+    assert_audio_input(
+        env.console, env.console, scope,
+        "To run without sound, set \"Trigger to stop program\" to \"None\"."
+    );
+
     ShinySoundDetectedActionOption shiny_detected_option("Shiny Detected", "", "1000 ms", ShinySoundDetectedAction::NOTIFY_ON_FIRST_ONLY);
     ShinySoundHandler shiny_sound_handler(shiny_detected_option);
     PokemonLA::ShinySoundDetector shiny_detector(env.console, [&](float error_coefficient) -> bool {

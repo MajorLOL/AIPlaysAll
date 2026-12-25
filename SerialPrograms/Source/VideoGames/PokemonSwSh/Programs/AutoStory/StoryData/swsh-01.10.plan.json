@@ -1,0 +1,77 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.10",
+    "title": "Route 1 to the lab, the Pokedex",
+    "metadata": {
+      "notes": "Starts on Route 1 after Leon's catch tutorial. Bypasses the sleeping Wooloo via the east tall grass and hill, crosses into Wedgehurst, enters Magnolia's Lab, clears the Pokedex scene, and saves.",
+      "source": "GamePilot 01.10-route1-to-lab"
+    },
+    "events": [
+      {
+        "id": "walk_to_route1_grass",
+        "action": "walk",
+        "why": "Align on Route 1's east stone wall and walk north to the tall-grass bypass opening.",
+        "args": {
+          "legs": [[90, 1400], [0, 3800]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_east_through_grass",
+        "action": "walk_clearing_battles",
+        "why": "Cross east through the Route 1 tall grass to the bypass path wall, clearing any wild encounters.",
+        "args": {
+          "legs": [[90, 8000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "walk_north_around_hill",
+        "action": "walk_clearing_battles",
+        "why": "Walk north around the east side of the Route 1 hill past the sleeping Wooloo.",
+        "args": {
+          "legs": [[0, 4500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_west_to_road",
+        "action": "walk_clearing_battles",
+        "why": "Walk west back onto the main Route 1 road north of the sleeping Wooloo until hitting the west wall.",
+        "args": {
+          "legs": [[270, 8000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "walk_into_wedgehurst",
+        "action": "walk_clearing_battles",
+        "why": "Step off the west wall and cross the Route 1 bridge into the Wedgehurst plaza.",
+        "args": {
+          "legs": [[90, 400], [5, 6000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "walk_up_wedgehurst_road",
+        "action": "walk",
+        "why": "Walk straight east from the Wedgehurst plaza along Wedgehurst street into Sonia and Hop's cutscene in front of Magnolia's Lab.",
+        "args": {
+          "legs": [[90, 15500]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "lab_pokedex_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Leon's exterior cutscene and Sonia's interior Lab scene to receive the Pokedex.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

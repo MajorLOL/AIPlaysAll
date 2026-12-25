@@ -800,6 +800,14 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
 
+## The AutoStory of Sword and Shield (experimental, 24 December 2026)
+
+Not counted in the table above. Written anew from dayfine's [GamePilot](https://github.com/dayfine/GamePilot) (MIT); see [CREDITS.md](CREDITS.md).
+
+- A `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/`
+- M `SerialPrograms/Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp`, `PokemonSwSh_Tests.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
+
 ## Follow the Story of Legends: Z-A (experimental, 23 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Pilot/`, `Inference/Map/PokemonLZA_MinimapReader.*`, `PokemonLZA_MissionMarkerReader.*`, `PokemonLZA_TrackedMissionReader.*`, `PokemonLZA_PilotReaders_Tests.cpp`
@@ -900,7 +908,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 
 ## No graphics device for a window that does not need one (23 December 2026)
 
-- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/UI/VideoDisplayWidget.h`, `VideoDisplayWidget.cpp` (the display is made when it is shown; the mouse is measured on the video, 24 December 2026)
 - M `SerialPrograms/Source/CommonFramework/Main.cpp` (no hidden `QQuickWidget` in the main window any more)
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h`, `VideoFrameConversion.cpp` (the colors that matched are kept for the next start)
 
@@ -989,3 +997,20 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
+## Raids with every Herba Mystica, and the backup save of Legends: Z-A (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
+
+## A program that listens for a shiny stops when no sound comes in (24 December 2026)
+
+- A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/CommonTools/Audio/AudioPerSpectrumDetectorBase.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_ShinyDetectedAction.cpp`, `PokemonLZA_ShinyDetectedAction.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_TurboMacro.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_InPlaceCatcher.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/ShinyHunting/PokemonLZA_SewerHunter.cpp`, `PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceLegendary.cpp`, `PokemonLZA_ShinyHunt_OverworldReset.cpp`, `PokemonLZA_ShinyHunt_BenchSit.cpp`, `PokemonLZA_ShinyHunt_FlySpotReset.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`, `PokemonLZA_WildZoneCafe.cpp`, `PokemonLZA_WildZoneEntrance.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
