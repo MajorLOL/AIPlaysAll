@@ -444,6 +444,26 @@ void resume_game_from_home(
 //  move_to_user()
 //
 
+uint8_t user_slot_to_use(ConsoleHandle& console, uint8_t user_slot){
+    if (user_slot != 0){
+        return user_slot;
+    }
+    user_slot = ConsoleSettings::instance().USER_PROFILE_POSITION;
+    if (user_slot != 0){
+        console.log(
+            "Starting the game with user " + std::to_string(user_slot) +
+            " (\"User Profile Position\" in Nintendo Switch > Nintendo Switch Settings)."
+        );
+    }else if (is_switch2(console.state().console_type())){
+        console.log(
+            "A Switch 2 starts a game with the first user. If another user plays, "
+            "set \"User Profile Position\" in Nintendo Switch > Nintendo Switch Settings.",
+            COLOR_BLUE
+        );
+    }
+    return user_slot;
+}
+
 void move_to_user(ProControllerContext& context, uint8_t user_slot){
     if (user_slot != 0){
         //  Move to correct user.
@@ -623,7 +643,7 @@ void start_game_from_home_with_inference(
                     break;
                 case 1:
                     console.log("Detected user-select screen.");
-                    move_to_user(context, user_slot);
+                    move_to_user(context, user_slot_to_use(console, user_slot));
                     pbf_press_button(context, BUTTON_A, 160ms, 40ms);
                     break;
                 case 2:
@@ -725,7 +745,7 @@ void start_game_from_home(
         start_game_from_home_blind(
             console, context,
             tolerate_update_menu,
-            game_slot, user_slot
+            game_slot, user_slot_to_use(console, user_slot)
         );
     }
 }
@@ -753,9 +773,11 @@ void from_home_close_and_reopen_game(
 ){
 #if 1
     bool video_available = (bool)console.video().snapshot();
+    //  AIPlaysAll: the fastest way below mashes A, so it cannot choose a user.
     if (video_available ||
         ConsoleSettings::instance().START_GAME_REQUIRES_INTERNET ||
-        tolerate_update_menu
+        tolerate_update_menu ||
+        ConsoleSettings::instance().USER_PROFILE_POSITION != 0
     ){
         close_game_from_home(console, context);
         start_game_from_home(
@@ -769,6 +791,8 @@ void from_home_close_and_reopen_game(
 #endif
 
     //  Fastest setting. No internet needed and no update menu.
+    //  AIPlaysAll: nobody chose a user here; this only logs what a Switch 2 does.
+    user_slot_to_use(console, 0);
     ssf_mash1_button(context, BUTTON_X, 400ms);
 
     Milliseconds start_game_mash = ConsoleSettings::instance().BLIND_START_GAME_MASH;

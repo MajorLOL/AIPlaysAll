@@ -1221,12 +1221,22 @@ QString mobile_advice(const QString& error){
         return tr_ui("Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).") + "\n"
              + tr_ui("Plug it straight into a USB port of the computer, not into a charger or the charging port of a dock: those only give power.") + "\n"
              + tr_ui("On the phone, turn on USB debugging in the Developer options.") + "\n"
+             + tr_ui("Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.") + "\n"
              + tr_ui("Does the phone ask what the USB connection is for? Pick 'Transferring files'.") + "\n"
              + tr_ui("Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.") + "\n"
              + tr_ui("Press Test the connection again.");
     }
+    if (phone_refuses_touches(error)){
+        return tr_ui("On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.") + "\n"
+             + tr_ui("On an OPPO, realme or OnePlus: turn off 'Permission monitoring' in the Developer options.") + "\n"
+             + tr_ui("Start the phone again, then press Test the connection again.");
+    }
     return tr_ui("Unplug the phone and plug it in again.") + "\n"
          + tr_ui("Unlock its screen, then press Test the connection again.");
+}
+
+bool phone_refuses_touches(const QString& error){
+    return error.contains("refuses touches from this computer");
 }
 
 //  What went wrong, in one line of plain words: adb's own talk ("$ADB_VENDOR_KEYS is not set ...") is left out.
@@ -1243,6 +1253,9 @@ QString mobile_problem(const QString& error){
     }
     if (e.contains("offline")){
         return tr_ui("the phone does not answer");
+    }
+    if (phone_refuses_touches(error)){
+        return tr_ui("the phone refuses touches from this computer");
     }
     for (const QString& line : error.split('\n')){
         QString one = line.trimmed();
@@ -1284,6 +1297,12 @@ bool check_usb_phone(const QString& token, QString& message){
     if (info.width > 0 && info.height > 0){
         phone += QString(", %1 x %2").arg(info.width).arg(info.height);
     }
+    //  A key that means nothing: does its Android take touches from this computer? (Any other answer says nothing about that.)
+    if (!agent.keycode(0, &error) && phone_refuses_touches(error)){
+        message = tr_ui("Connected to %1 over USB, but it refuses touches from this computer.").arg(phone);
+        message += "\n" + mobile_advice(error);
+        return false;
+    }
     message = tr_ui("Connected to %1 over USB.").arg(phone);
     return true;
 }
@@ -1324,6 +1343,15 @@ bool asks_the_phone(const QString& path){
     }
     return true;
 }
+//  Touches, keys and text: what Android can refuse.
+bool touches_the_phone(const QString& path){
+    for (const char* own : {"/v1/tap", "/v1/swipe", "/v1/key", "/v1/text", "/v1/touch", "/v1/wake"}){
+        if (path.startsWith(QLatin1String(own))){
+            return true;
+        }
+    }
+    return false;
+}
 }
 
 void MobileContact::answered(double now){
@@ -1361,6 +1389,28 @@ QString MobileContact::why() const{
     return m_why;
 }
 
+void MobileContact::touched(){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_refusals = 0;
+    m_refused_why.clear();
+}
+
+void MobileContact::refused(const QString& why){
+    std::lock_guard<std::mutex> lock(m_lock);
+    m_refusals++;
+    m_refused_why = why;
+}
+
+int MobileContact::refusals() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_refusals;
+}
+
+QString MobileContact::refused_why() const{
+    std::lock_guard<std::mutex> lock(m_lock);
+    return m_refused_why;
+}
+
 bool MobileAgent::request(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString* error) const{
     QString why;
     const bool ok = ask(method, path, body, reply, why);
@@ -1369,6 +1419,12 @@ bool MobileAgent::request(const char* method, const QString& path, const QByteAr
             if (asks_the_phone(path)){
                 m_contact->answered(contact_now());
             }
+            if (touches_the_phone(path)){
+                m_contact->touched();
+            }
+        }else if (reply.status == 403){
+            m_contact->answered(contact_now());
+            m_contact->refused(why);
         }else if (reply.status == 0 || reply.status == 502){
             //  (no answer at all, or adb could not do it; any other answer is about the question, not about the phone)
             m_contact->failed(contact_now(), why);
@@ -2842,6 +2898,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert("FAKE_ADB_LOG", adb_log);
     environment.insert("FAKE_ADB_FAIL_FILE", off_file);
+    //  While this file is there, the Android of the fake phone takes no touches from a computer.
+    const QString refuse_file = scratch.path() + "/refuse";
+    environment.insert("FAKE_INPUT_FAIL_FILE", refuse_file);
     //  What the fake phone says of its power and its lock screen when these files are there (see fake_adb.py).
     const QString power_file = scratch.path() + "/power";
     const QString window_file = scratch.path() + "/window";
@@ -3149,6 +3208,46 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                   "a touch that did not reach the phone is told in the log (" + (told.isEmpty() ? QString() : told.last()) + ")");
         }
         {
+            //  A phone that is there and refuses every touch: a run ends after three of them, and says why.
+            QFile refuse(refuse_file);
+            check(refuse.open(QIODevice::WriteOnly), "the phone refuses touches");
+            refuse.close();
+            host.give_up_after(600);
+            std::unique_ptr<PokemonGo::Loop::Tapper> tapper = host.make_tapper(PokemonGo::Loop::Point{884, 1104}, 70);
+            tapper->tap(10, 10, 120);
+            tapper->tap(10, 10, 120);
+            tapper->close();
+            check(!host.stop() && !host.gone().has_value(), "two touches that are refused do not end the run");
+            tapper = host.make_tapper(PokemonGo::Loop::Point{884, 1104}, 70);
+            tapper->tap(10, 10, 120);
+            tapper->close();
+            const QString why = host.gone().value_or(QString());
+            check(host.stop() && host.touches_refused() && phone_refuses_touches(why) && why.contains("INJECT_EVENTS"), "three do (" + why + ")");
+            {
+                //  (the program tells the switch of the phone by the words of this error)
+                QString ended = "it went on";
+                AgentHost refusing("127.0.0.1", port, token, options, [](const QString&){});
+                for (int i = 0; i < 3; i++){
+                    (void)refusing.agent().tap(10, 10);
+                }
+                PokemonGo::Bot::PhoneBot refused(refusing, PokemonGo::Bot::Switches{}, {});
+                try{
+                    PokemonGo::Bot::run(refused, {}, 600);
+                }catch (const PokemonGo::Bot::PhoneGone& e){
+                    ended = QString::fromUtf8(e.what());
+                }catch (const std::exception& e){
+                    ended = "another error: " + QString::fromUtf8(e.what());
+                }
+                check(phone_refuses_touches(ended), "and the run ends with those words (" + ended + ")");
+            }
+            QFile::remove(refuse_file);
+            tapper = host.make_tapper(PokemonGo::Loop::Point{884, 1104}, 70);
+            tapper->tap(10, 10, 120);
+            tapper->close();
+            check(!host.stop() && !host.touches_refused(), "and a touch that is taken ends that");
+            host.give_up_after(-1);
+        }
+        {
             error.clear();
             cv::Mat canvas;
             try{
@@ -3167,6 +3266,9 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             tapper->close();
             const QStringList got = read_lines(adb_log).mid(start.size());
             check(got == QStringList{"shell input swipe 24 48 24 48 120"}, "and the touches go by it from then on");
+            const QString stuck = options.folder + "/pictures/g_stuck.png";
+            QFile::remove(stuck);
+            check(host.keep_stuck_picture() && QImage(stuck).size() == QSize(1768, 2208), "what the game showed is kept before it is started again");
         }
         //  The walk around a fight and the start of the game (Flow::Host and Start::Host) against the same agent: the real screen is 48 x 96
         //  now, a press of the walk is a press of 120 ms, a swipe is one swipe, BACK is the key, and the game is closed and started by
@@ -3427,16 +3529,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile::remove(options.folder + "/battle_done.json");
 
             //  What only the program knows.
-            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && !host.no_more(), "without a program nothing is known of the day, the team or the time");
+            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && host.fighters({}).empty() && !host.no_more(),
+                  "without a program nothing is known of the day, the team or the time");
             host.beat();
             int beats = 0;
             PokemonGo::Phone::Hooks hooks;
             hooks.day_count = [](const QString& key){ return "(today: 3 " + key + ")"; };
             hooks.team_names = []{ return QStringList{"Medicham", "Azumarill"}; };
+            hooks.fighters = [](const PokemonGo::Nav::Lines&){ return std::vector<std::pair<QString, int>>{{"Medicham", 1490}}; };
             hooks.no_more = []{ return true; };
             hooks.beat = [&]{ beats++; };
             host.set_hooks(hooks);
-            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.no_more(),
+            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.fighters({}).size() == 1 && host.no_more(),
                   "the program tells the count of the day, the team and the time");
             host.beat();
             check(beats == 1, "and is told that the bot is alive");
@@ -4033,21 +4137,24 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     }
                     QFile::remove(options.folder + "/gamebot_daily.json");
                     //  The game is played from the start: the flags of the last one are reset.
+                    bot.map_state().rocket_rest_until = 4.0;
                     bot.map_state().spin = false;
                     bot.map_state().catching = false;
                     bot.map_state().storage_full = true;
                     bot.map_state().bag_is_full = true;
                     bot.map_state().menu_check_last = 5.0;
                     bot.map_state().gift_last = 6.0;
+                    bot.map_state().gift_fails = 3;
                     bot.map_state().rotation.steps = 7;
                     bot.map_state().cooldown.push_back(PokemonGo::Map::Cool());
                     bot.run_done();
                     check(bot.daily_state().done, "the run is done with the app when the storage and the bag are full");
                     bot.reset_for_game();
                     check(bot.map_state().spin && bot.map_state().catching && !bot.map_state().storage_full && !bot.map_state().bag_is_full
-                          && bot.map_state().menu_check_last == 0.0 && bot.map_state().gift_last == 0.0 && bot.map_state().rotation.steps == 0
+                          && bot.map_state().menu_check_last == 0.0 && bot.map_state().gift_last == 0.0 && bot.map_state().gift_fails == 0 && bot.map_state().rotation.steps == 0
                           && bot.map_state().cooldown.empty() && !bot.daily_state().done, "a new game starts with spinning and catching on and nothing full");
                     bot.map_state().catching = false;                   //  (back to what this bot was asked for, for the checks below)
+                    check(bot.map_state().rocket_rest_until == 0.0, "a new game may battle Team GO Rocket again");
                     //  The time of the day, in the local time (hours and minutes that are too big or too small go to the next or the last day).
                     const QDateTime noon(QDate(2026, 11, 22), QTime(12, 0), QTimeZone::systemTimeZone());
                     const double now = (double)noon.toSecsSinceEpoch();
@@ -4167,6 +4274,13 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             report << "         it was asked: " + phone_line;
                         }
                     }
+                    //  The search in the list of a battle party (24 December 2026): the same keys, from the host of the battles.
+                    const QStringList typed_start = read_lines(adb_log);
+                    const bool typed = host.type_in("Doublade&cp1497", 0) && host.type_in("cp1395-1496,cp1500", 2);
+                    const QStringList typed_got = read_lines(adb_log).mid(typed_start.size());
+                    const QStringList typed_want{"shell input text 'Doublade&cp1497'", "shell input keyevent 66", "shell input keyevent 123", "shell input keyevent 67",
+                                                 "shell input keyevent 67", "shell input text 'cp1395-1496,cp1500'", "shell input keyevent 66"};
+                    check(typed && typed_got == typed_want, "the search of a battle party is typed (" + typed_got.join(" / ") + ")");
                     //  A touch that lasts and several swipes in one command (the gifts and the bag).
                     const QStringList touch_start = read_lines(adb_log);
                     bot.tap_press(100, 200, 200);
@@ -4522,6 +4636,34 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 QFile::remove(cable);
                 check(copy.power_awake(awake) && !contact->gone_for().has_value(), "and it is there again when the cable is in");
                 qunsetenv("FAKE_ADB_FAIL_FILE");
+                //  A phone whose Android takes no touches from a computer (FAKE_INPUT_FAIL_FILE: `input` says so, scrcpy's server does
+                //  not): it is told, and no touch counts as done, not even through the server that was open already.
+                const QString refusing = scratch.path() + "/refusing";
+                qputenv("FAKE_INPUT_FAIL_FILE", QDir::toNativeSeparators(refusing).toUtf8());
+                {
+                    QFile refuse_now(refusing);
+                    check(refuse_now.open(QIODevice::WriteOnly), "the phone refuses touches for the test");
+                }
+                usb_error.clear();
+                check(!copy.wake(&usb_error) && phone_refuses_touches(usb_error) && contact->refusals() == 1 && !contact->gone_for().has_value(),
+                    "a phone that refuses touches is told apart from one that is gone (" + usb_error + ")");
+                usb_error.clear();
+                check(!copy.tap(120, 220, 120, &usb_error) && phone_refuses_touches(usb_error) && contact->refusals() == 2,
+                    "and a tap is no success because scrcpy's server took it (" + usb_error + ")");
+                usb_error.clear();
+                QString out;
+                check(!copy.touch({MobileTouch{"DOWN", 1, 1}, MobileTouch{"UP", 1, 1}}, out, &usb_error) && phone_refuses_touches(usb_error),
+                    "nor are the touches of a throw (" + usb_error + ")");
+                QString setup_says;
+                check(!check_mobile("usb", 0, tools.token, setup_says) && setup_says.startsWith(
+                          tr_ui("Connected to %1 over USB, but it refuses touches from this computer.").arg("FakePhone, Android 14, 1000 x 2200"))
+                      && setup_says.contains("\n" + mobile_advice(usb_error)),
+                    "the test of the connection says what to do about it (" + setup_says + ")");
+                QFile::remove(refusing);
+                usb_error.clear();
+                check(copy.tap(120, 220, 120, &usb_error) && contact->refusals() == 0, "a phone that takes touches again is fine: " + usb_error);
+                check(check_mobile("usb", 0, tools.token, setup_says), "and so is the test of the connection (" + setup_says + ")");
+                qunsetenv("FAKE_INPUT_FAIL_FILE");
             }
             const MobileAgent usb_stranger(PhoneUsb::USB_HOST, 0, "not-the-token", 5000);
             usb_error.clear();

@@ -1015,7 +1015,7 @@ private:
             return;
         }
         global_logger_tagged().log(
-            std::string("Commentary (") + event_name(next.event) + (from_claude ? ", Claude" : ", the program's own") + "): " + line,
+            std::string("Commentary (") + event_name(next.event) + (from_claude ? ", the AI" : ", the program's own") + "): " + line,
             COLOR_BLUE
         );
 
@@ -1136,7 +1136,8 @@ private:
                     problem = "Claude took too long.";
                 }
                 const Assistant::PlayUsage usage = session.usage();
-                cost = usage.cost_usd > 0 ? usage.cost_usd : (usage.requests > 0 ? LINE_ESTIMATE_USD : 0);
+                //  (Free with a model on the user's own computer.)
+                cost = usage.cost_known ? usage.cost_usd : (usage.requests > 0 ? LINE_ESTIMATE_USD : 0);
             }
         }catch (...){
             problem = "Claude took too long.";

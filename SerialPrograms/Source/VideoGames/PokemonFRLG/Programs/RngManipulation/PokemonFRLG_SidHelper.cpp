@@ -4,6 +4,7 @@
  *
  */
 
+#include <optional>
 #include <vector>
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -211,20 +212,45 @@ void navigate_to_trainer_card(SingleSwitchProgramEnvironment& env, ProController
     }
 }
 
+// Read the Trainer ID until two new pictures in a row give the same one. The SIDs follow from the
+// ID, and wrong ones look just as good as the right ones, so this throws when the ID stays unsure.
 uint16_t read_tid(SingleSwitchProgramEnvironment& env, ProControllerContext& context, Language lang){
+    const size_t MAX_PICTURES = 20;
+
     TrainerIdReader reader;
     VideoOverlaySet overlays(env.console.overlay());
     reader.make_overlays(overlays);
 
-    VideoSnapshot screen = env.console.video().snapshot();
+    context.wait_for_all_requests();
     env.log("Trainer Card detected.");
     env.log("Reading TID...");
-    uint16_t tid = reader.read_tid(env.logger(), lang, screen);
-    env.log("TID: " + std::to_string(tid));
 
-    context.wait_for_all_requests();
+    std::optional<uint16_t> last_tid;
+    WallClock last_picture = WallClock::min();
+    for (size_t c = 0; c < MAX_PICTURES; c++){
+        VideoSnapshot screen = env.console.video().snapshot();
+        // Reading the same picture again proves nothing.
+        if (screen && screen.timestamp > last_picture){
+            last_picture = screen.timestamp;
+            const std::optional<uint16_t> tid = reader.read_tid(env.logger(), lang, screen);
+            if (tid){
+                env.log("TID: " + std::to_string(*tid));
+                if (tid == last_tid){
+                    return *tid;
+                }
+            }
+            last_tid = tid;
+        }
+        context.wait_for(250ms);
+    }
 
-    return tid;
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "SidHelper(): could not read the Trainer ID on the Trainer Card. No SIDs are given, because a wrong "
+        "Trainer ID gives wrong SIDs. Check that Game Language is the language of the game, and that the "
+        "picture is sharp.",
+        env.console
+    );
 }
 
 std::vector<std::pair<std::string, std::string>> get_sid_messages(
@@ -307,6 +333,10 @@ void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     const uint64_t SID_DELAY = uint64_t((TARGET_ADVANCES - 2*FINAL_TEXT_FRAMES + FIXED_ADVANCES_OFFSET) * FRLG_FRAME_DURATION / 2); // advances pass 2 by 2
     env.log("Delay: " + std::to_string(SID_DELAY) + "ms");
+
+    // The results of an earlier run belong to another new game, with another Trainer ID: don't leave
+    // them on the page if this run stops with an error.
+    SIDS_DISPLAY.reset();
 
     set_sid_from_name_screen(env, context, SID_DELAY, extra_press_at_end);
     finish_intro_animations(env, context);

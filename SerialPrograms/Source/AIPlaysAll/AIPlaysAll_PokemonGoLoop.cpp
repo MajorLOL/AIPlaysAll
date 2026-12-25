@@ -55,6 +55,15 @@ static const int MAP_PICTURES = 3;
 static const double MAP_SECONDS = 2.0;
 static const int SWITCH_TAP_MS = 220;
 static const double SWITCH_TAP_Y[4] = {0.74, 0.78, 0.71, 0.81};
+//  A touch that the loop asks for (the button of a charged attack, a shield, a tile) has this pause before it and after it.  The fast
+//  attacks are ten taps of 70 ms a second: the finger came down on the button at the very moment that it had gone up in the middle, and down
+//  in the middle again right after it.  Presses without a pause between them are one long press for this game (its bag, see PRESS_GAP_MS of
+//  the phone's agent: 40 presses counted for 3).  82 of 246 throws (33%) needed a second tap, 114 taps again in all (6 to 24 December 2026).
+//  This is a likely reason, not a proven one: on 6 December, when the phone's own `input` left about 0.1 s between two touches, it was 8 of 24.
+//  Compare the next run with 33% of the throws ("the tap did not count" after "throwing" in the log).
+static const int OWN_TOUCH_PAUSE_MS = 100;
+//  A charged attack that is ready this long and is not thrown: the log says why.
+static const double HELD_BACK_SAY = 3.0;
 static const char* const SWITCH_TOUCH_NAMES[4] = {"quick tap", "finger down and up", "press 60 ms", "press 220 ms"};
 static const int SWITCH_RETAPS = 13;
 static const double RESULT_SETTLE = 0.7;
@@ -239,7 +248,12 @@ void ThreadedTapper::run(){
                         same = (bool)m_sweep;       //  (the little game was not ended meanwhile)
                     }
                     if (same && !m_hold){
+                        if (m_own){
+                            between_touches();
+                        }
                         m_fingers.swipes(strokes);
+                        m_own = false;
+                        m_up = std::chrono::steady_clock::now();
                         m_swipes += (int)strokes.size();
                     }
                 }catch (...){
@@ -267,13 +281,22 @@ void ThreadedTapper::run(){
                         xy = *m_aim;
                     }
                 }
+                if (m_own){
+                    between_touches();
+                }
                 m_fingers.tap(xy.x, xy.y, m_ms);
+                m_own = false;
+                m_up = std::chrono::steady_clock::now();
                 m_taps++;
             }
         }catch (...){
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
     }
+}
+//  Waits until the last finger has been up for the pause (see OWN_TOUCH_PAUSE_MS).
+void ThreadedTapper::between_touches(){
+    std::this_thread::sleep_until(m_up + std::chrono::milliseconds(OWN_TOUCH_PAUSE_MS));
 }
 void ThreadedTapper::go(){
     m_on = true;
@@ -294,7 +317,10 @@ void ThreadedTapper::tap(int x, int y, int ms){
     m_hold = true;
     try{
         std::lock_guard<std::mutex> lock(m_lock);
+        between_touches();
         m_fingers.tap(x, y, ms);
+        m_own = true;
+        m_up = std::chrono::steady_clock::now();
     }catch (...){
         m_hold = false;
         throw;
@@ -305,12 +331,15 @@ void ThreadedTapper::touch(int how, int x, int y){
     m_hold = true;
     try{
         std::lock_guard<std::mutex> lock(m_lock);
+        between_touches();
         switch (how){
         case 0: m_fingers.quick(x, y); break;
         case 1: m_fingers.motion(x, y); break;
         case 2: m_fingers.tap(x, y, 60); break;
         default: m_fingers.tap(x, y, 220); break;
         }
+        m_own = true;
+        m_up = std::chrono::steady_clock::now();
     }catch (...){
         m_hold = false;
         throw;
@@ -405,17 +434,48 @@ void Eyes::close(){
 
 //  ---- reading text
 
+//  The button is a ball: red above, white below, a grey disc in the middle (y 1991, some 170 px wide).  Its red and its white are looked at in the
+//  middle, and then the ball around them: red and white left and right of the disc, close to the line between the two, and the disc itself.  Until
+//  24 December 2026 only the two in the middle were: in a fight with one charged attack its button stands in that place, the red that fills the
+//  button of Power-Up Punch lay on the one and a white letter of its name on the other, and the loop let go of three fights for "the map".  Between
+//  that button and its name there is only the ground of the arena, so what is beside the middle does not fit there.  One of the five may be wrong
+//  (something small of the game over the button).
 bool map_visible(const cv::Mat& canvas){
-    if (canvas.rows <= 2030 || canvas.cols <= 883){
+    const int x = 883;
+    const int reach = 100;
+    if (canvas.rows <= 2030 || canvas.cols <= x + 2 * reach){
         return false;
     }
-    const cv::Vec3b top = canvas.at<cv::Vec3b>(1930, 883);
-    const cv::Vec3b bottom = canvas.at<cv::Vec3b>(2030, 883);
-    const int r1 = top[2], g1 = top[1], b1 = top[0];
-    const int r2 = bottom[2], g2 = bottom[1], b2 = bottom[0];
-    const bool red_top = r1 > 35 && r1 > 2.5 * std::max({g1, b1, 1});
-    const bool white_bottom = std::max({r2, g2, b2}) - std::min({r2, g2, b2}) < 20 && r2 > 0.8 * r1;
-    return red_top && white_bottom;
+    const auto red = [&](int px, int py){
+        const cv::Vec3b& p = canvas.at<cv::Vec3b>(py, px);
+        return p[2] > 35 && p[2] > 2.5 * std::max({(int)p[1], (int)p[0], 1});
+    };
+    const auto spread = [](const cv::Vec3b& p){
+        return std::max({p[2], p[1], p[0]}) - std::min({p[2], p[1], p[0]});
+    };
+    const int bright = canvas.at<cv::Vec3b>(1930, x)[2];        //  (the map can be dimmed: the white is held to the red)
+    const auto white = [&](int px, int py, int most){
+        const cv::Vec3b& p = canvas.at<cv::Vec3b>(py, px);
+        return spread(p) < most && p[2] > 0.8 * bright;
+    };
+    if (!red(x, 1930) || !white(x, 2030, 20)){
+        return false;
+    }
+    int left = x;                                               //  the middle of this ball (a phone can draw it a little more to the side)
+    int right = x;
+    while (left > x - reach && red(left - 1, 1930)){
+        left--;
+    }
+    while (right < x + reach && red(right + 1, 1930)){
+        right++;
+    }
+    const int middle = (left + right) / 2;
+    const int beside = std::max(48, (int)(0.85 * (right - left) / 2));      //  (a tall phone is drawn wider on the canvas: its ball is an egg)
+    const cv::Vec3b& disc = canvas.at<cv::Vec3b>(1991, middle);
+    const int light = canvas.at<cv::Vec3b>(2030, x)[1];
+    const bool grey = spread(disc) < 40 && disc[1] > 0.4 * light && disc[1] < 0.85 * light;
+    return (int)red(middle - beside, 1965) + (int)red(middle + beside, 1965)
+        + (int)white(middle - beside, 2015, 40) + (int)white(middle + beside, 2015, 40) + (int)grey >= 4;
 }
 
 QString white_words(Host& host, const cv::Mat& pic, double x0, double y0, double x1, double y1, int lines, double wide){
@@ -1036,6 +1096,7 @@ private:
     std::pair<bool, bool> lit_prev{false, false};
     struct{ double t = -100.0; int n = 0; } fight_pics;     //  the last picture of the fight that was kept (FIGHT_PICTURE_EVERY)
     std::optional<double> lit_t[2];
+    std::optional<double> held_said;            //  since when the button was lit of which the log said why it is held back
     std::optional<int> last_lit_b;
     double last_lit_t = 0.0;
     ArmState arm;
@@ -1217,7 +1278,7 @@ Result Battle_Loop::run(){
                 break;
             }
             if (started.has_value() && now - *started > FIGHT_SECONDS){
-                out.why = "the fight takes too long";
+                out.why = TOO_LONG;
                 break;
             }
             Look seen;
@@ -1227,7 +1288,7 @@ Result Battle_Loop::run(){
                 errors++;
                 log(QString("battle: screenshot failed (%1)").arg(e.what()));
                 if (errors > 8){
-                    out.why = "the phone does not answer";
+                    out.why = NO_ANSWER;
                     break;
                 }
                 host.sleep(1.0);
@@ -1239,8 +1300,9 @@ Result Battle_Loop::run(){
             host.beat();
             now = now_();
             //  Back on the map: only when the map is on every picture for a while.  One picture of the loading screens before a
-            //  fight was once taken for the map, the loop ended and the bot did not fight at all.
-            if (host.on_map(shot)){
+            //  fight was once taken for the map, the loop ended and the bot did not fight at all.  And never while the picture shows
+            //  the fight itself: the name boxes at the top say more than a button at the bottom (24 December 2026, see map_visible()).
+            if (host.on_map(shot) && !fight_on_picture(host, small)){
                 if (!on_map.t.has_value()){
                     on_map.t = now;
                     host.save_picture("g_battle_map.png", shot);    //  (to see afterwards what was taken for the map)
@@ -1278,9 +1340,10 @@ Result Battle_Loop::run(){
                 if (!started.has_value() || bars.on){
                     //  A net under the name boxes.  They are known by their Poké Balls; should those ever not be recognised (another
                     //  arena, other colours on the video), no picture would count as the fight and the bot would stand still.  Two HP
-                    //  bars for two seconds are the fight as well.
+                    //  bars for two seconds are the fight as well.  (Not after a question: the game takes the name boxes away while the
+                    //  attack hits our shield, and a fight that is taken up again in the middle can begin with just that.)
                     const bool both = (st == "other" && feat.hp.me.has_value() && feat.hp.foe.has_value()
-                                       && !feat.versus && !feat.white && !feat.result);
+                                       && !feat.versus && !feat.white && !feat.result && now - ask.seen > THEIR_ATTACK);
                     bars.n = both ? bars.n + 1 : 0;
                     if (!bars.on && !started.has_value() && bars.n >= BARS_ONLY[eyes.video ? 0 : 1]){
                         bars.on = true;
@@ -1584,6 +1647,16 @@ Result Battle_Loop::run(){
                         {
                             std::lock_guard<std::recursive_mutex> g(flock);
                             throw_ = fight.throw_now();
+                            if (!throw_.has_value() && !fight.held_back.isEmpty()){
+                                const std::optional<double>& lit_since = lit_t[ready.first ? 0 : 1];
+                                if (lit_since.has_value() && t_seen - *lit_since >= HELD_BACK_SAY && held_said != lit_since){
+                                    held_said = lit_since;
+                                    log(QString("battle: a charged attack of %1 is ready for %2 s and is held back - %3 (HP %4, read from its bar %5 "
+                                                "time(s); the foe %6, %7 shield(s))")
+                                        .arg(fight.me_mon().label(), fixed(t_seen - *lit_since, 1), fight.held_back, fixed(100 * fight.my_hp, 0) + "%")
+                                        .arg(fight.my_reads).arg(fixed(100 * fight.foe_hp, 0) + "%").arg(fight.foe_shields));
+                                }
+                            }
                         }
                         if (throw_.has_value()){
                             end_minigame();             //  (one that was given up: this throw takes its place)
@@ -1960,7 +2033,7 @@ Result Battle_Loop::run(){
                 errors++;
                 log(QString("battle: error in the fight loop: %1").arg(e.what()));
                 if (errors > 8){
-                    out.why = "too many errors";
+                    out.why = TOO_MANY_ERRORS;
                     break;
                 }
             }
@@ -1976,13 +2049,22 @@ Result Battle_Loop::run(){
 }
 
 
+bool fight_on_picture(Host& host, const cv::Mat& shot){
+    try{
+        cv::Mat small = shot;
+        if (shot.cols != VIEW_W){
+            cv::resize(shot, small, cv::Size(VIEW_W, (int)std::nearbyint(shot.rows * 704.0 / shot.cols)), 0, 0, cv::INTER_AREA);
+        }
+        const QString state = fight_state(host, small);
+        return state == "fight" || state == "prompt";
+    }catch (const cv::Exception&){
+        return false;                                   //  (a picture that cannot be read says nothing: no reason to end the battles)
+    }
+}
+
 bool fight_on_screen(Host& host){
     try{
-        const cv::Mat shot = host.screenshot();
-        cv::Mat small;
-        cv::resize(shot, small, cv::Size(VIEW_W, (int)std::nearbyint(shot.rows * 704.0 / shot.cols)), 0, 0, cv::INTER_AREA);
-        const QString state = Fight::state(fight_features(host.features(small)));
-        return state == "fight" || state == "prompt";
+        return fight_on_picture(host, host.screenshot());
     }catch (const std::exception&){
         return false;                                   //  (gamebot: any error is "no")
     }

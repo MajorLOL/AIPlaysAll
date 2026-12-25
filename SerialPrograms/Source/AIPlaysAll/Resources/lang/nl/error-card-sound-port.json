@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: extra regels voor de foutkaart op de programmapagina (geluid, poort van het board, zwart beeld), in deze taal.",
+ "No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.": "Er kwam geen geluid van het spel binnen, en dit programma luistert daarnaar. Kijk of het geluid van de capture card gekozen is en of de console het geluid via HDMI stuurt. Is het lampje Geluid groen, druk dan weer op Start.",
+ "Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.": "Een ander programma gebruikt de poort van het board. Sluit het (bijvoorbeeld de Arduino IDE, een slicer voor een 3D-printer of een andere AIPlaysAll) en druk dan weer op Start.",
+ "Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.": "Je gebruiker mag de poort van het board nog niet gebruiken. Voeg hem op Linux één keer toe aan de groep die dat mag (vaak \"dialout\"), log uit en weer in, en druk dan op Start.",
+ "The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.": "Het beeld is zwart. Kijk of de console aan en wakker is en of de HDMI-kabel naar de capture card gaat, en druk dan weer op Start."
+}

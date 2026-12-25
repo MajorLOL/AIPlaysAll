@@ -104,6 +104,9 @@ bool ask_board(const QString& console, const QString& port, QString& device){
         }
     }else if (brownouts_seen() != brownouts){
         device = "the board on " + port + " restarted from too little power (brownout)";
+    }else if (connection->port_refused()){
+        //  (Another program has it, say: the connection wrote it in the log.)
+        device = "the port " + port + " does not open";
     }else{
         device = "no answer from the board on " + port;
     }

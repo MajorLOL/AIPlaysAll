@@ -20,10 +20,20 @@ namespace NintendoSwitch{
 namespace PokemonRSE{
 
 // Press A+B+Select+Start at the same time to soft reset, then re-enter the game.
-// This is intended for R/S (E's RNG is broken) and assumes that there is no dry battery.
+// This is intended for R/S (E's RNG is broken).
+// AIPlaysAll: The message of a dry battery is closed, see enter_load_menu(). But the clock stands still then, so
+// R/S start with the same seed each time (as E does): only the randomized wait below makes a difference.
 // For R/S, the initial seed is based on the real time clock and changes every minute
 // A randomized wait is used after loading in to avoid hitting the same frame
 uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context);
+
+// AIPlaysAll: From "PRESS START" to the menu after it, with the cursor on its first row: CONTINUE, or NEW GAME
+// without a save. Closes the message of a dry battery (PokemonRSE_BatteryDryDetector.h) that comes before the menu.
+// Returns false if the menu was not seen.
+bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context);
+
+// AIPlaysAll: The same after closing the option menu, which shows that message again: back to the first row.
+bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context);
 
 // Run from battle. Cursor must start on the FIGHT button. Assumes fleeing will always work. (Smoke Ball)
 void flee_battle(VideoStream& stream, ProControllerContext& context);

@@ -68,6 +68,11 @@ public:
     //  e.g. "PABotBase2-Pico1W (UART) (2026062701)"
     std::string raw_status_text() const;
 
+    //  AIPlaysAll: the port of the board did not open (another program or
+    //  installation has it, say). The board was never asked anything, and the
+    //  status says what to do.
+    bool port_refused() const noexcept{ return m_port_refused.load(std::memory_order_acquire); }
+
     //  It is not safe to call this until "is_ready()" is true.
     const std::vector<ControllerType>& controller_list() noexcept{
         return m_controller_list;
@@ -97,6 +102,7 @@ protected:
 
     std::atomic<ControllerType> m_current_controller;
     std::atomic<Status> m_status;
+    std::atomic<bool> m_port_refused{false};
 
 
 private:

@@ -7,6 +7,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h"
+#include "VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h"
 #include "PokemonRSE_Tests.h"
 
 namespace PokemonAutomation{
@@ -19,6 +20,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_ConfirmSlotDetector(database);
     add_tests_StartMenuDetector(database);
     add_tests_StartMenuSlotDetector(database);
+    //  AIPlaysAll: fishing, and the message of a dry battery.
+    add_tests_drawn_screens(database);
 }
 
 

@@ -1427,13 +1427,30 @@ class ShellSessionTest(unittest.TestCase):
 
     def tearDown(self):
         self.adb.session.close()
-        for name in ("FAKE_ADB_LOG", "FAKE_ADB_FAIL_FILE", "FAKE_SHELL_FAIL"):
+        for name in ("FAKE_ADB_LOG", "FAKE_ADB_FAIL_FILE", "FAKE_SHELL_FAIL", "FAKE_INPUT_FAIL_FILE"):
             os.environ.pop(name, None)
         self.folder.cleanup()
 
     def calls(self):
         with open(self.log, encoding="utf-8") as handle:
             return [line.rstrip("\n") for line in handle]
+
+    def test_a_phone_that_refuses_touches(self):
+        os.environ["FAKE_INPUT_FAIL_FILE"] = refuse = os.path.join(self.folder.name, "refuse")
+        open(refuse, "w").close()
+        phone = agent.Phone(self.adb)
+        session = self.adb.session
+        for kept in (session, None):                               # through the shell that stays open, and the old way
+            self.adb.session = kept
+            for touch in (lambda: phone.key({"keycode": 0}), lambda: phone.touch({"events": [["DOWN", 1, 2], ["UP", 1, 2]]})):
+                with self.assertRaises(agent.AgentError) as caught:
+                    touch()
+                self.assertEqual(caught.exception.status, 403)
+                self.assertIn("refuses touches from this computer", caught.exception.message)
+                self.assertIn("INJECT_EVENTS", caught.exception.message)
+        self.adb.session = session
+        os.remove(refuse)
+        phone.key({"keycode": 0})
 
     def test_one_shell_for_many_commands(self):
         self.adb.quick("input", "keyevent", 4)

@@ -59,6 +59,11 @@ bool near_to(const Detection& a, const Detection& b){
     return std::abs(a.cx - b.cx) < 100 && std::abs(a.cy - b.cy) < 100;
 }
 
+//  A PokéStop, of whatever kind (blue, purple, Team GO Rocket)?
+bool is_stop(const Detection& o){
+    return o.label.find("pokestop") != std::string::npos;
+}
+
 bool pokemon_near(const std::vector<Detection>& res, const Detection& o){
     for (const Detection& r : res){
         if (r.label == "pokemon" && near_to(r, o)){
@@ -75,22 +80,37 @@ cv::Rect Eyes::inside(const cv::Mat& img, const Box& box){
     return cv::Rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0) & cv::Rect(0, 0, img.cols, img.rows);
 }
 
-//  What an enlarged look (a part of the screen) found: every Pokémon goes to `raw`, the ones that are sure enough are the hits.
+//  What an enlarged look (a part of the screen) found: every Pokémon and PokéStop goes to `raw`, the Pokémon that are sure enough are the hits.
+//  (The PokéStops since 24 December 2026: the disc of a stop turns round, and seen from the side the look at the whole screen misses it.)
 std::vector<Eyes::Hit> Eyes::hits_of(const std::vector<Detection>& found, const Box& box, char source){
     std::vector<Hit> hits;
     for (const Detection& o : found){
-        if (o.label != "pokemon"){
+        const bool pokemon = o.label == "pokemon";
+        if (!pokemon && !is_stop(o)){
             continue;
         }
         Detection moved = o;
         moved.cx += box.x0;
         moved.cy += box.y0;
         raw.push_back(RawHit{moved, source});
-        if (o.score >= th.weak){
+        if (pokemon && o.score >= th.weak){
             hits.push_back(Hit{moved, box});
         }
     }
     return hits;
+}
+
+
+//  The PokéStops that a look at a new picture found go to `raw` too: the camera stands still between the pictures, the disc of a stop does not.
+void Eyes::keep_stops(const std::vector<Detection>& found, const Box& box){
+    for (const Detection& o : found){
+        if (o.score >= 0.2 && is_stop(o)){
+            Detection moved = o;
+            moved.cx += box.x0;
+            moved.cy += box.y0;
+            raw.push_back(RawHit{moved, 'n'});
+        }
+    }
 }
 
 
@@ -189,6 +209,7 @@ std::optional<Seen> Eyes::vote_look(const cv::Mat& img, int x, int y, double thr
     std::optional<Seen> best;
     for (size_t c = 0; c < boxes.size(); c++){
         const Box& b = boxes[c];
+        keep_stops(looks[c], b);
         for (const Detection& o : looks[c]){
             const int ox = o.cx + b.x0;
             const int oy = o.cy + b.y0;
@@ -219,7 +240,9 @@ std::optional<Seen> Eyes::second_look(const cv::Mat& img, int x, int y){
         const Box& b = one.first;
         const double bar = one.second;
         std::vector<Seen> near;
-        for (const Detection& o : m_detector.map(img, inside(img, b), 0.15, 10)){
+        const std::vector<Detection> look = m_detector.map(img, inside(img, b), 0.15, 10);
+        keep_stops(look, b);
+        for (const Detection& o : look){
             if (o.label == "pokemon" && std::abs(o.cx + b.x0 - x) < 150 && std::abs(o.cy + b.y0 - y) < 150){
                 near.push_back(Seen{o.score, o.cx + b.x0, o.cy + b.y0, o.w, o.h});
             }

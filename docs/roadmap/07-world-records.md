@@ -90,4 +90,4 @@ More waits by the clock where the screen tells, part of "Faster battles":
 
 The tool `frlg_storygen log-time SerialPrograms.log` counts battles, heals, saves and scenes from the log (count, total, mean, median) and the pauses after each kind of line: the numbers to compare before and after. On the reports of December 2026: a battle 49.5 s on average, a heal 16.7 s, a save 17.7 s, a scene 7.0 s.
 
-**Only the lead trains (section 2, point 2) does not hold up.** `frlg_storygen team-sim --gauntlet` with Charmander's line alone: 0% through the League at level 74, 80 or 85 (Lorelei, Lance and the Champion stop it), against 90% for the team of the plan. The team's training stays.
+**Only the lead trains (section 2, point 2) does not hold up.** `frlg_storygen team-sim --gauntlet` with Charmander's line alone: 0% through the League at level 74, 80 or 85 (Lorelei, Lance and the Champion stop it), against 90% for the team of the plan (still 0%, against 100%, since the simulation was corrected on 24 December 2026). The team's training stays.

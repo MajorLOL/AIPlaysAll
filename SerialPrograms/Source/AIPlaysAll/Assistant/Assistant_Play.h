@@ -84,10 +84,16 @@ struct PlayUsage{
     uint64_t tokens = 0;
     //  Of the requests: the pictures are most of them.
     uint64_t sent_bytes = 0;
-    //  At Anthropic's public prices: an estimate. Not known for a model
-    //  whose price this build does not have.
+    //  At Anthropic's public prices, or at the price that the user filled in
+    //  for another model: an estimate. cost_known is false when some of the
+    //  requests went to a model without a price: those are not in cost_usd.
     double cost_usd = 0;
     bool cost_known = true;
+    //  What it counts for in a budget: with an unknown price, the most that it
+    //  was allowed to cost, or a budget would never end.
+    double for_budget(double most) const{
+        return cost_known || requests == 0 || cost_usd > most ? cost_usd : most;
+    }
     //  How large the conversation that goes on is: the tokens its last
     //  request sent.
     uint64_t conversation_tokens = 0;

@@ -30,6 +30,14 @@ private:
 };
 
 
+//  AIPlaysAll: the whole picture is black, not only its edges: there is no
+//  picture at all (the console is asleep, a game fades to black, ...). The
+//  detector above says "black border" to that too. False for a dark scene, and
+//  for a black screen with a line of text or a small icon on it. False for an
+//  empty image.
+bool is_black_all_over(const ImageViewRGB32& screen);
+
+
 void add_tests_BlackBorderDetector(UnitTestDatabase& database);
 
 

@@ -5,6 +5,7 @@
  */
 
 #include <chrono>
+#include <optional>
 #include <string>
 #include "Common/Cpp/Color.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -74,11 +75,14 @@ void ReadTrainerId::program(
         env.log("Trainer Card not detected!", COLOR_RED);
     }
     env.log("Reading TID...");
-    uint16_t tid = reader.read_tid(env.logger(), LANGUAGE, screen);
-    env.log("TID: " + std::to_string(tid));
-
-    env.log("Finished Reading TID. Verification boxes are on overlay.",
-                    COLOR_BLUE);
+    const std::optional<uint16_t> tid = reader.read_tid(env.logger(), LANGUAGE, screen);
+    if (tid){
+        env.log("TID: " + std::to_string(*tid));
+        env.log("Finished Reading TID. Verification boxes are on overlay.",
+                        COLOR_BLUE);
+    }else{
+        env.log("Failed to read the TID. Verification boxes are on overlay.", COLOR_RED);
+    }
     scope.wait_for(10s);
 }
 
