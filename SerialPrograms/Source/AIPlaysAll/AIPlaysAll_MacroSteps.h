@@ -75,6 +75,7 @@ public:
     explicit MacroStepRow(EditableTableOption& parent_table);
     virtual std::unique_ptr<EditableTableRow> clone() const override;
     MacroStep snapshot() const;
+    void set(const MacroStep& step);
     //  Only the cells that the choice uses show.
     virtual void on_config_value_changed(void* object) override;
 
@@ -91,6 +92,8 @@ public:
     virtual std::vector<std::string> make_header() const override;
 
     std::vector<MacroStep> steps() const;
+    //  These rows in place of the ones that are there.
+    void set_steps(const std::vector<MacroStep>& steps);
 
 private:
     std::vector<std::unique_ptr<EditableTableRow>> make_defaults();
