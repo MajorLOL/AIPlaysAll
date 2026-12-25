@@ -409,6 +409,17 @@ bool is_letter(char c){
     return c >= 'a' && c <= 'z';
 }
 
+std::string only_letters(const std::string& text){
+    std::string ret;
+    ret.reserve(text.size());
+    for (char c : text){
+        if (is_letter(c)){
+            ret += c;
+        }
+    }
+    return ret;
+}
+
 //  "u.sable" as "usable": without the full stops and commas that stand right
 //  between two letters. The game has them there only in "S.S. ANNE" and the
 //  like.
@@ -545,13 +556,7 @@ bool story_says_lost(const std::string& text){
         {"whitedout", 1},
         {"youshouldrestoreyourpokemontofullhealth", 4},
     };
-    std::string letters;
-    letters.reserve(text.size());
-    for (char c : text){
-        if (is_letter(c)){
-            letters += c;
-        }
-    }
+    const std::string letters = only_letters(text);
     for (const Line& line : LINES){
         if (letters_wrong(letters, line.letters) <= line.wrong){
             return true;
@@ -561,7 +566,17 @@ bool story_says_lost(const std::string& text){
 }
 
 bool story_says_cannot_leave(const std::string& text){
-    return story_says(text, "switched") || story_says(text, "switching") || story_says(text, "prevents");
+    if (story_says(text, "switched") || story_says(text, "switching") || story_says(text, "prevents")){
+        return true;
+    }
+    if (story_language() != Language::English){
+        return false;
+    }
+    //  One letter read wrong must not write a healthy member off: by the
+    //  letters, as in story_says_lost(). (pokefirered: every other text of
+    //  the party menu is at least 6 letters away from both.)
+    const std::string letters = only_letters(text);
+    return letters_wrong(letters, "cantbeswitchedout") <= 4 || letters_wrong(letters, "preventsswitching") <= 4;
 }
 
 std::vector<std::string> story_words_missing(){
@@ -701,9 +716,12 @@ std::string story_words_test_failures(){
     check(story_says_cannot_leave("venusaur can't be switched out!"), "English: can't be switched out");
     check(story_says_cannot_leave("wobbuffet's shadow tag prevents switching!"), "English: prevents switching");
     check(story_says_cannot_leave("trapinch's arena trap prevents swltching!"), "English: prevents swltching");
+    check(story_says_cannot_leave("venusaur can't be swltched 0ut!"), "English: can't be swltched 0ut");
+    check(story_says_cannot_leave("wobbuffet's shadow tag prevente swltching!"), "English: prevente swltching");
     for (const char* text : {
         "",
         "electrode has no energy left to battle!",
+        "electrode ha5 no enerqy lefl to baffle!",
         "electrode is already in battle!",
         "electrode has already been selected.",
         "an egg can't battle!",

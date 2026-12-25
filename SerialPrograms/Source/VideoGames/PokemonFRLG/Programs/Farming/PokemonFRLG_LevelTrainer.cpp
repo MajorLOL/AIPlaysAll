@@ -383,8 +383,8 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
                 " battles. The player is in front of the nurse, healed.";
         }
     }catch (const StoryShinyLeft& left){
-        //  The battle is still on, at its battle menu: nothing is pressed any
-        //  more, and nothing is saved.
+        //  The battle is still on, at its battle menu: nothing in the game is
+        //  pressed any more, and nothing is saved.
         rt.wild_battles++;
         rt.shinies++;
         show();

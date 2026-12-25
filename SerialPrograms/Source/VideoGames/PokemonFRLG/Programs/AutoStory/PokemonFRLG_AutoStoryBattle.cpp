@@ -3208,7 +3208,8 @@ StoryBattleResult run_story_battle(
                         memory.shiny_species,
                         balls_thrown == 0
                             ? std::string("No ball could be thrown at it.")
-                            : std::to_string(balls_thrown) + " balls did not catch it, and no more are thrown."
+                            : std::to_string(balls_thrown) + (balls_thrown == 1 ? " ball" : " balls") +
+                                " did not catch it, and no more are thrown."
                     };
                 }
                 if (!run){
@@ -3423,7 +3424,10 @@ StoryBattleResult run_story_battle(
                 safari = menu_is_safari(console);
                 //  A wanted species: in a catch step, and also when met on
                 //  the way in a wild battle.
-                bool catching = !safari && (kind == StoryBattleKind::CATCH ||
+                //  (Not a shiny that is run from: no balls for it, or the
+                //  chat said no. auto_catch() takes the first ball of the
+                //  bag, and that can be the MASTER BALL.)
+                bool catching = !safari && !run && (kind == StoryBattleKind::CATCH ||
                     (kind == StoryBattleKind::WILD && !settings.catch_species.empty()));
                 bool wanted = false;
                 if (catching){
