@@ -196,14 +196,24 @@ AiService chosen_service(const Settings& settings, AiUse use){
 OtherModel model_of(const Settings& settings, const SecretStore& secrets, AiService service, AiUse use){
     OtherModel model;
     model.service = service;
+    const bool apart = use == AiUse::PLAY && settings.play_apart && settings.play_service == service;
     switch (service){
     case AiService::CLAUDE:
         break;
+    case AiService::OPENAI:{
+        const ModelChoice chosen = openai_model((
+            apart && !settings.openai_play_model.id.isEmpty() ? settings.openai_play_model : settings.openai_model
+        ).id);
+        static_cast<ModelFacts&>(model) = chosen.facts;
+        model.base_url = OPENAI_URL;
+        model.model = chosen.id;
+        model.name = chosen.name;
+        model.key = secrets.get(Secret::OPENAI_KEY).trimmed();
+        break;
+    }
     case AiService::OPENROUTER:{
-        const bool apart =
-            use == AiUse::PLAY && settings.play_apart && settings.play_service == AiService::OPENROUTER &&
-            !settings.openrouter_play_model.id.isEmpty();
-        const ChosenModel& chosen = apart ? settings.openrouter_play_model : settings.openrouter_model;
+        const ChosenModel& chosen =
+            apart && !settings.openrouter_play_model.id.isEmpty() ? settings.openrouter_play_model : settings.openrouter_model;
         static_cast<ModelFacts&>(model) = chosen.facts;
         model.base_url = OPENROUTER_URL;
         model.model = chosen.id;
@@ -239,17 +249,42 @@ void Service::refresh_models(std::function<void(const QString& error)> done){
     });
 }
 
-void Service::refresh_openrouter_models(std::function<void(const QString& error)> done){
+const std::vector<ModelChoice>& Service::service_models(AiService service) const{
+    static const std::vector<ModelChoice> NONE;
+    const auto found = m_service_models.find(service);
+    return
+        found != m_service_models.end() ? found->second :
+        service == AiService::OPENAI ? openai_models() : NONE;
+}
+
+void Service::forget_service_models(AiService service){
+    m_service_models.erase(service);
+    if (service == AiService::OPENAI){
+        m_openai_ids.clear();
+    }
+}
+
+bool Service::lacks_model(AiService service, const QString& id) const{
+    if (service == AiService::OPENAI){
+        return !m_openai_ids.isEmpty() && !m_openai_ids.contains(id);
+    }
+    const std::vector<ModelChoice>& models = service_models(service);
+    return has_service_models(service) && std::none_of(models.begin(), models.end(), [&](const ModelChoice& model){
+        return model.id == id;
+    });
+}
+
+void Service::refresh_service_models(AiService service, std::function<void(const QString& error)> done){
     const std::shared_ptr<bool> alive = m_alive;
-    list_openrouter_models(*m_transport, [this, alive, done](const std::vector<ModelChoice>& models, const QString& error){
+    const auto listed = [this, alive, service, done](const std::vector<ModelChoice>& models, const QString& error){
         if (!*alive){
             return;
         }
         if (error.isEmpty()){
-            m_openrouter_models = models;
+            m_service_models[service] = models;
             for (ChosenModel* chosen : {&m_settings.openrouter_model, &m_settings.openrouter_play_model}){
                 for (const ModelChoice& model : models){
-                    if (model.id == chosen->id){
+                    if (service == AiService::OPENROUTER && model.id == chosen->id){
                         chosen->name = model.name;
                         chosen->facts = model.facts;
                     }
@@ -260,7 +295,33 @@ void Service::refresh_openrouter_models(std::function<void(const QString& error)
         if (done){
             done(error);
         }
-    });
+    };
+    if (service == AiService::OPENAI){
+        const QString key = m_secrets->get(Secret::OPENAI_KEY).trimmed();
+        list_openai_models(*m_transport, key, [this, alive, key, listed, done](const OpenAiList& list){
+            if (!*alive){
+                return;
+            }
+            const QString now = m_secrets->get(Secret::OPENAI_KEY).trimmed();
+            if (now != key && !now.isEmpty()){
+                //  Another key since then: this is not its list.
+                refresh_service_models(AiService::OPENAI, done);
+                return;
+            }
+            if (now != key){
+                if (done){
+                    done(QString());
+                }
+                return;
+            }
+            if (list.error.isEmpty()){
+                m_openai_ids = list.ids;
+            }
+            listed(list.models, list.error);
+        });
+    }else{
+        list_openrouter_models(*m_transport, listed);
+    }
 }
 
 QUrl Service::sign_in_openrouter(std::function<void(const QString& error)> done){
@@ -489,6 +550,23 @@ void Service::test_ai(const OtherModel& model, std::function<void(const QString&
     const std::shared_ptr<bool> alive = m_alive;
     const std::shared_ptr<AiTest> test = std::make_shared<AiTest>(*m_claude, m_alive, model, std::move(done));
 
+    if (model.service == AiService::OPENAI){
+        refresh_service_models(model.service, [this, test, model](const QString& error){
+            if (!error.isEmpty()){
+                test->tell(error, false);
+                test->end();
+                return;
+            }
+            if (!m_openai_ids.isEmpty()){
+                test->tell(tr_ui("Key: OpenAI takes it."));
+            }
+            if (lacks_model(model.service, model.model)){
+                test->tell(tr_ui("OpenAI does not list the model %1 for this key. Trying it anyway.").arg(model.model));
+            }
+            test->try_tool();
+        });
+        return;
+    }
     if (model.service == AiService::OPENROUTER){
         check_openrouter_key(*m_transport, model.key, [this, alive, test, model](const OpenRouterKey& key){
             if (!*alive){
@@ -507,11 +585,8 @@ void Service::test_ai(const OtherModel& model, std::function<void(const QString&
             if (key.free_only && model.price() != OtherModel::Price::FREE){
                 test->tell(tr_ui("You did not buy credit at OpenRouter yet: until then only its free models answer."));
             }
-            refresh_openrouter_models([this, test, model](const QString& error){
-                const bool listed = std::any_of(m_openrouter_models.begin(), m_openrouter_models.end(), [&](const ModelChoice& entry){
-                    return entry.id == model.model;
-                });
-                if (error.isEmpty() && !listed){
+            refresh_service_models(model.service, [this, test, model](const QString& error){
+                if (error.isEmpty() && lacks_model(model.service, model.model)){
                     test->tell(
                         tr_ui("OpenRouter does not list the model %1 among the ones that can use tools. Trying it anyway.")
                             .arg(model.model)

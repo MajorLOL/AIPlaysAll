@@ -58,6 +58,9 @@ const char* const BILLING_URL = "https://platform.claude.com/settings/billing";
 const char* const KEYS_URL = "https://platform.claude.com/settings/keys";
 const char* const SPEND_LIMITS_URL = "https://platform.claude.com/settings/spend-limits";
 const char* const OLLAMA_ANTHROPIC_URL = "https://docs.ollama.com/api/anthropic-compatibility";
+const char* const OPENAI_BILLING_URL = "https://platform.openai.com/settings/organization/billing/overview";
+const char* const OPENAI_KEYS_URL = "https://platform.openai.com/api-keys";
+const char* const OPENAI_DATA_URL = "https://developers.openai.com/api/docs/guides/your-data";
 const char* const OPENROUTER_CREDITS_URL = "https://openrouter.ai/settings/credits";
 const char* const OPENROUTER_KEYS_URL = "https://openrouter.ai/settings/keys";
 const char* const OPENROUTER_PRIVACY_URL = "https://openrouter.ai/settings/privacy";
@@ -912,15 +915,23 @@ QWidget* Panel::make_connect_page(){
     other_title("Or use another AI, such as GPT or Gemini");
     layout->addWidget(make_label(
         page, "ppCardText",
-        "OpenRouter sells nearly every AI with one account. Sign in there and choose a model: the chat and AI "
-        "Plays then work with that one."
+        "OpenAI makes GPT, the AI of ChatGPT: you need a key of OpenAI for it. OpenRouter sells nearly every AI with "
+        "one account: sign in there and choose a model. The chat and AI Plays then work with that one."
     ));
     {
-        QPushButton* other = make_button(page, "ppSecondary", "Use OpenRouter instead");
-        layout->addWidget(other, 0, Qt::AlignLeft);
-        connect(other, &QPushButton::clicked, this, [use_service](bool){
-            use_service(AiService::OPENROUTER);
-        });
+        QHBoxLayout* others = new QHBoxLayout();
+        others->setSpacing(8);
+        const auto add_other = [&](const char* text, AiService service){
+            QPushButton* other = make_button(page, "ppSecondary", text);
+            others->addWidget(other);
+            connect(other, &QPushButton::clicked, this, [use_service, service](bool){
+                use_service(service);
+            });
+        };
+        add_other("Use OpenAI instead", AiService::OPENAI);
+        add_other("Use OpenRouter instead", AiService::OPENROUTER);
+        others->addStretch(1);
+        layout->addLayout(others);
     }
 
     //  Or no key at all: a model of the user's own.
@@ -1004,8 +1015,8 @@ QWidget* Panel::make_settings_page(){
         "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the "
         "stream's commentary and the look at a running program."
     );
-    m_openrouter_box = make_openrouter_box(page);
-    layout->addWidget(m_openrouter_box);
+    layout->addWidget(make_service_box(page, m_openai));
+    layout->addWidget(make_service_box(page, m_openrouter));
     m_local_box = new QWidget(page);
     m_local_box->setAutoFillBackground(false);
     {
@@ -1616,6 +1627,10 @@ void Panel::refresh_where_it_goes(){
         ));
     }else if (!other.ready()){
         m_where_it_goes->setText(not_ready_text(other));
+    }else if (other.service == AiService::OPENAI){
+        m_where_it_goes->setText(tr_ui(
+            "Runs on %1, with your key of OpenAI. What you write, and what it looks up with its tools, goes to OpenAI."
+        ).arg(other.shown_name()));
     }else if (other.service == AiService::OPENROUTER){
         m_where_it_goes->setText(tr_ui(
             "Runs on %1, through your account at OpenRouter. What you write, and what it looks up with its tools, "
@@ -1683,17 +1698,19 @@ void Panel::refresh_models(){
     }
 }
 
-QWidget* Panel::make_openrouter_box(QWidget* parent){
+QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
+    const bool openai = box.service == AiService::OPENAI;
     QWidget* outer = new QWidget(parent);
+    box.outer = outer;
     outer->setAutoFillBackground(false);
-    QVBoxLayout* box = new QVBoxLayout(outer);
-    box->setContentsMargins(0, 8, 0, 0);
-    box->setSpacing(6);
+    QVBoxLayout* layout = new QVBoxLayout(outer);
+    layout->setContentsMargins(0, 8, 0, 0);
+    layout->setSpacing(6);
     const auto model_box = [&](QWidget* owner, const char* name){
         QComboBox* combo = new QComboBox(owner);
         combo->setObjectName("ppAssistantChoice");
         combo->setAccessibleName(name);
-        //  A few hundred names: typing a part of one finds it.
+        //  (OpenRouter has a few hundred names: typing a part of one finds it.)
         combo->setEditable(true);
         combo->setInsertPolicy(QComboBox::NoInsert);
         combo->setMaxVisibleItems(16);
@@ -1707,67 +1724,36 @@ QWidget* Panel::make_openrouter_box(QWidget* parent){
     };
 
     {
-        QLabel* title = make_label(outer, "ppCardTitle", "OpenRouter (experimental)");
+        QLabel* title = make_label(outer, "ppCardTitle", openai ? "OpenAI (experimental)" : "OpenRouter (experimental)");
         QFont bold = title->font();
         bold.setBold(true);
         title->setFont(bold);
-        box->addWidget(title);
+        layout->addWidget(title);
     }
-    box->addWidget(make_label(
-        outer, "ppCardText",
-        "OpenRouter sells nearly every AI with one account: GPT, Gemini, Grok, Claude and many open models. You pay "
-        "OpenRouter: buy credit there first, on which it charges a small fee. Some models are free, for a limited "
-        "number of requests a day."
+    layout->addWidget(make_label(outer, "ppCardText", openai
+        ? "GPT, straight from its maker. You pay OpenAI for what you use: buy credit there first (at least $5). A "
+          "ChatGPT plan is something else, and does not pay for this."
+        : "OpenRouter sells nearly every AI with one account: GPT, Gemini, Grok, Claude and many open models. You pay "
+          "OpenRouter: buy credit there first, on which it charges a small fee. Some models are free, for a limited "
+          "number of requests a day."
     ));
-    box->addWidget(make_label(
-        outer, "ppCardText",
-        "You have to be 18 or older for it. What you send, with the pictures of the game, goes to OpenRouter and on "
-        "to who runs the model. What they may keep of it is a setting of your account there."
+    layout->addWidget(make_label(outer, "ppCardText", openai
+        ? "What you send, with the pictures of the game, goes to OpenAI. OpenAI says that it does not train its models "
+          "with it unless you allow that there, and that it keeps it for up to 30 days to look for abuse."
+        : "You have to be 18 or older for it. What you send, with the pictures of the game, goes to OpenRouter and on "
+          "to who runs the model. What they may keep of it is a setting of your account there."
     ));
-    m_openrouter_key_state = make_label(outer, "ppCardText", QString());
-    box->addWidget(m_openrouter_key_state);
-    {
-        QPushButton* sign_in = make_button(outer, "ppPrimary", "Sign in with OpenRouter");
-        sign_in->setToolTip(
-            "Opens OpenRouter in your browser. Say yes there, and AIPlaysAll gets a key of its own, which you can "
-            "take back at OpenRouter at any time."
-        );
-        box->addWidget(sign_in, 0, Qt::AlignLeft);
-        connect(sign_in, &QPushButton::clicked, this, [this](bool){
-            if (m_service.secrets().locked()){
-                //  The new key could not be kept.
-                m_openrouter_key_result->setText(key_state_text(Secret::OPENROUTER_KEY));
-                m_openrouter_key_result->setVisible(true);
-                return;
-            }
-            const std::shared_ptr<bool> alive = m_alive;
-            const QUrl page = m_service.sign_in_openrouter([this, alive](const QString& error){
-                if (!*alive){
-                    return;
-                }
-                m_openrouter_key_result->setText(error.isEmpty() ? tr_ui("Signed in. Now choose a model below.") : error);
-                m_openrouter_key_result->setVisible(true);
-                hide_openrouter_result();
-                services_changed();
-            });
-            if (page.isEmpty()){
-                m_openrouter_key_result->setText(tr_ui(
-                    "AIPlaysAll could not wait for your browser on this computer. Make a key at OpenRouter and paste "
-                    "it here instead."
-                ));
-            }else{
-                m_openrouter_key_result->setText(tr_ui("Say yes in your browser: AIPlaysAll waits for it."));
-                QDesktopServices::openUrl(page);
-            }
-            m_openrouter_key_result->setVisible(true);
-        });
+    box.key_state = make_label(outer, "ppCardText", QString());
+    layout->addWidget(box.key_state);
+    if (!openai){
+        layout->addWidget(make_sign_in(box), 0, Qt::AlignLeft);
     }
-    m_openrouter_key = new QLineEdit(outer);
-    m_openrouter_key->setObjectName("ppAssistantField");
-    m_openrouter_key->setPlaceholderText("Or paste a key: sk-or-...");
-    m_openrouter_key->setAccessibleName("Key of OpenRouter");
-    m_openrouter_key->setEchoMode(QLineEdit::Password);
-    box->addWidget(m_openrouter_key);
+    box.key = new QLineEdit(outer);
+    box.key->setObjectName("ppAssistantField");
+    box.key->setPlaceholderText(openai ? "Paste a key: sk-..." : "Or paste a key: sk-or-...");
+    box.key->setAccessibleName(openai ? "Key of OpenAI" : "Key of OpenRouter");
+    box.key->setEchoMode(QLineEdit::Password);
+    layout->addWidget(box.key);
     {
         QHBoxLayout* buttons = new QHBoxLayout();
         buttons->setSpacing(8);
@@ -1776,93 +1762,135 @@ QWidget* Panel::make_openrouter_box(QWidget* parent){
         buttons->addWidget(save);
         buttons->addWidget(forget);
         buttons->addStretch(1);
-        box->addLayout(buttons);
-        connect(save, &QPushButton::clicked, this, [this](bool){
-            save_openrouter_key();
+        layout->addLayout(buttons);
+        connect(save, &QPushButton::clicked, this, [this, &box](bool){
+            save_key_of(box);
         });
-        connect(m_openrouter_key, &QLineEdit::returnPressed, this, [this]{
-            save_openrouter_key();
+        connect(box.key, &QLineEdit::returnPressed, this, [this, &box]{
+            save_key_of(box);
         });
-        connect(forget, &QPushButton::clicked, this, [this](bool){
+        connect(forget, &QPushButton::clicked, this, [this, &box, openai](bool){
             QString error;
-            m_service.secrets().set(Secret::OPENROUTER_KEY, QString(), error);
-            m_service.stop_signing_in();
-            m_openrouter_key_result->setText(error.isEmpty()
-                ? tr_ui("The key is forgotten here. At OpenRouter it still exists, until you delete it there.")
-                : error
+            m_service.secrets().set(box.secret, QString(), error);
+            key_changed(
+                box,
+                !error.isEmpty() ? error :
+                openai
+                    ? tr_ui("The key is forgotten here. At OpenAI it still exists, until you delete it there.")
+                    : tr_ui("The key is forgotten here. At OpenRouter it still exists, until you delete it there.")
             );
-            m_openrouter_key_result->setVisible(true);
-            hide_openrouter_result();
-            services_changed();
         });
     }
-    m_openrouter_key_result = make_label(outer, "ppCardText", QString());
-    m_openrouter_key_result->setVisible(false);
-    box->addWidget(m_openrouter_key_result);
+    box.key_result = make_label(outer, "ppCardText", QString());
+    box.key_result->setVisible(false);
+    layout->addWidget(box.key_result);
 
-    m_openrouter_model_label = make_label(outer, "ppCardText", "Model");
-    box->addWidget(m_openrouter_model_label);
-    m_openrouter_model = model_box(outer, "Model at OpenRouter");
-    box->addWidget(m_openrouter_model);
-    m_openrouter_facts = make_label(outer, "ppAssistantSmall", QString());
-    box->addWidget(m_openrouter_facts);
-    m_openrouter_play_row = new QWidget(outer);
-    m_openrouter_play_row->setAutoFillBackground(false);
+    box.model_label = make_label(outer, "ppCardText", "Model");
+    layout->addWidget(box.model_label);
+    box.model_choice = model_box(outer, openai ? "Model at OpenAI" : "Model at OpenRouter");
+    layout->addWidget(box.model_choice);
+    box.model_facts = make_label(outer, "ppAssistantSmall", QString());
+    layout->addWidget(box.model_facts);
+    box.play_row = new QWidget(outer);
+    box.play_row->setAutoFillBackground(false);
     {
-        QVBoxLayout* row = new QVBoxLayout(m_openrouter_play_row);
+        QVBoxLayout* row = new QVBoxLayout(box.play_row);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(6);
-        row->addWidget(make_label(m_openrouter_play_row, "ppCardText", "Model that plays"));
-        m_openrouter_play_model = model_box(m_openrouter_play_row, "Model at OpenRouter that plays");
-        row->addWidget(m_openrouter_play_model);
-        m_openrouter_play_facts = make_label(m_openrouter_play_row, "ppAssistantSmall", QString());
-        row->addWidget(m_openrouter_play_facts);
+        row->addWidget(make_label(box.play_row, "ppCardText", "Model that plays"));
+        box.play_choice = model_box(box.play_row, openai ? "Model at OpenAI that plays" : "Model at OpenRouter that plays");
+        row->addWidget(box.play_choice);
+        box.play_facts = make_label(box.play_row, "ppAssistantSmall", QString());
+        row->addWidget(box.play_facts);
     }
-    box->addWidget(m_openrouter_play_row);
-    m_openrouter_pictures = new QCheckBox("List only models that see pictures", outer);
-    m_openrouter_pictures->setObjectName("ppAssistantCheck");
-    m_openrouter_pictures->setToolTip("AI Plays and \"look at the game\" need a model that sees pictures. The chat alone does not.");
-    m_openrouter_pictures->setChecked(true);
-    box->addWidget(m_openrouter_pictures);
-    m_openrouter_list_note = make_label(outer, "ppAssistantProblem", QString());
-    m_openrouter_list_note->setVisible(false);
-    box->addWidget(m_openrouter_list_note);
-
-    connect(m_openrouter_pictures, &QCheckBox::toggled, this, [this](bool){
-        refresh_openrouter();
-    });
-    const auto take = [this](QComboBox* combo, ChosenModel Settings::* chosen){
-        connect(combo, &QComboBox::activated, this, [this, combo, chosen](int index){
-            take_openrouter_model(combo, m_service.settings().*chosen, combo->itemData(index).toString());
+    layout->addWidget(box.play_row);
+    if (!openai){
+        box.pictures = new QCheckBox("List only models that see pictures", outer);
+        box.pictures->setObjectName("ppAssistantCheck");
+        box.pictures->setToolTip("AI Plays and \"look at the game\" need a model that sees pictures. The chat alone does not.");
+        box.pictures->setChecked(true);
+        layout->addWidget(box.pictures);
+        connect(box.pictures, &QCheckBox::toggled, this, [this, &box](bool){
+            refresh_service(box);
         });
-        connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, combo, chosen]{
-            take_openrouter_model(combo, m_service.settings().*chosen);
+    }
+    box.list_note = make_label(outer, "ppAssistantProblem", QString());
+    box.list_note->setVisible(false);
+    layout->addWidget(box.list_note);
+
+    const auto take = [this, &box](QComboBox* combo, ChosenModel Settings::* chosen){
+        connect(combo, &QComboBox::activated, this, [this, &box, combo, chosen](int index){
+            take_model(box, combo, m_service.settings().*chosen, combo->itemData(index).toString());
+        });
+        connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, &box, combo, chosen]{
+            take_model(box, combo, m_service.settings().*chosen);
         });
     };
-    take(m_openrouter_model, &Settings::openrouter_model);
-    take(m_openrouter_play_model, &Settings::openrouter_play_model);
+    take(box.model_choice, box.model);
+    take(box.play_choice, box.play_model);
 
-    m_openrouter_test = make_button(outer, "ppPrimary", "Test this AI");
-    m_openrouter_test->setToolTip(
-        "Asks OpenRouter whether the key works, then gives the model a tool to call and a picture to look at, as AI "
-        "Plays does. A few short requests, at the price of the model: less than a cent for most."
+    box.test = make_button(outer, "ppPrimary", "Test this AI");
+    box.test->setToolTip(openai
+        ? "Asks OpenAI whether the key works, then gives the model a tool to call and a picture to look at, as AI "
+          "Plays does. A few short requests, at the price of the model: less than a cent for most."
+        : "Asks OpenRouter whether the key works, then gives the model a tool to call and a picture to look at, as AI "
+          "Plays does. A few short requests, at the price of the model: less than a cent for most."
     );
-    box->addWidget(m_openrouter_test, 0, Qt::AlignLeft);
-    connect(m_openrouter_test, &QPushButton::clicked, this, [this](bool){
-        test_openrouter();
+    layout->addWidget(box.test, 0, Qt::AlignLeft);
+    connect(box.test, &QPushButton::clicked, this, [this, &box](bool){
+        test_service(box);
     });
-    m_openrouter_result = make_label(outer, "ppCardText", QString());
-    m_openrouter_result->setVisible(false);
-    box->addWidget(m_openrouter_result);
-    box->addWidget(make_label(
-        outer, "ppAssistantSmall",
-        "With OpenRouter the model choices of the chat and of the AI Plays programs are not used: this model answers. "
-        "The cost limits below count it."
+    box.result = make_label(outer, "ppCardText", QString());
+    box.result->setVisible(false);
+    layout->addWidget(box.result);
+    layout->addWidget(make_label(outer, "ppAssistantSmall", openai
+        ? "With OpenAI the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+          "The cost limits below count it, at the prices of December 2026."
+        : "With OpenRouter the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+          "The cost limits below count it."
     ));
-    box->addWidget(make_link(outer, "Buy credit, at OpenRouter", OPENROUTER_CREDITS_URL));
-    box->addWidget(make_link(outer, "Your keys, at OpenRouter", OPENROUTER_KEYS_URL));
-    box->addWidget(make_link(outer, "What may be kept of what you send, at OpenRouter", OPENROUTER_PRIVACY_URL));
+    if (openai){
+        layout->addWidget(make_link(outer, "Buy credit, at OpenAI", OPENAI_BILLING_URL));
+        layout->addWidget(make_link(outer, "Make a key, at OpenAI", OPENAI_KEYS_URL));
+        layout->addWidget(make_link(outer, "What OpenAI does with what you send", OPENAI_DATA_URL));
+    }else{
+        layout->addWidget(make_link(outer, "Buy credit, at OpenRouter", OPENROUTER_CREDITS_URL));
+        layout->addWidget(make_link(outer, "Your keys, at OpenRouter", OPENROUTER_KEYS_URL));
+        layout->addWidget(make_link(outer, "What may be kept of what you send, at OpenRouter", OPENROUTER_PRIVACY_URL));
+    }
     return outer;
+}
+
+QPushButton* Panel::make_sign_in(ServiceBox& box){
+    QPushButton* sign_in = make_button(box.outer, "ppPrimary", "Sign in with OpenRouter");
+    sign_in->setToolTip(
+        "Opens OpenRouter in your browser. Say yes there, and AIPlaysAll gets a key of its own, which you can "
+        "take back at OpenRouter at any time."
+    );
+    connect(sign_in, &QPushButton::clicked, this, [this, &box](bool){
+        box.key_result->setVisible(true);
+        if (m_service.secrets().locked()){
+            //  The new key could not be kept.
+            box.key_result->setText(key_state_text(box.secret));
+            return;
+        }
+        const std::shared_ptr<bool> alive = m_alive;
+        const QUrl page = m_service.sign_in_openrouter([this, alive, &box](const QString& error){
+            if (*alive){
+                key_changed(box, error.isEmpty() ? tr_ui("Signed in. Now choose a model below.") : error);
+            }
+        });
+        if (page.isEmpty()){
+            box.key_result->setText(tr_ui(
+                "AIPlaysAll could not wait for your browser on this computer. Make a key at OpenRouter and paste "
+                "it here instead."
+            ));
+            return;
+        }
+        box.key_result->setText(tr_ui("Say yes in your browser: AIPlaysAll waits for it."));
+        QDesktopServices::openUrl(page);
+    });
+    return sign_in;
 }
 
 void Panel::choose_services(){
@@ -1877,12 +1905,14 @@ void Panel::choose_services(){
     settings.service = service;
     settings.play_apart = apart;
     settings.play_service = play_service;
-    if (
-        apart && play_service == AiService::OPENROUTER && service != AiService::OPENROUTER &&
-        settings.openrouter_play_model.id.isEmpty()
-    ){
-        //  Until now the model above played: its choice is out of sight now.
-        settings.openrouter_play_model = settings.openrouter_model;
+    for (const ServiceBox* box : {&m_openai, &m_openrouter}){
+        if (
+            apart && play_service == box->service && service != box->service &&
+            (settings.*(box->play_model)).id.isEmpty()
+        ){
+            //  Until now the model above played: its choice is out of sight now.
+            settings.*(box->play_model) = settings.*(box->model);
+        }
     }
     m_service.save_settings();
     services_changed();
@@ -1905,6 +1935,7 @@ void Panel::refresh_services(){
             box->addItem(tr_ui("The same one"), -1);
         }
         box->addItem(tr_ui("Claude, through Anthropic's API (the default)"), (int)AiService::CLAUDE);
+        box->addItem(tr_ui("OpenAI: GPT, with a key of OpenAI"), (int)AiService::OPENAI);
         box->addItem(tr_ui("OpenRouter: GPT, Gemini and nearly every other AI"), (int)AiService::OPENROUTER);
         box->addItem(tr_ui("A local model (Ollama, LM Studio, llama.cpp...)"), (int)AiService::LOCAL);
         if (current == (int)AiService::NOT_KNOWN){
@@ -1919,61 +1950,68 @@ void Panel::refresh_services(){
     const auto in_use = [&](AiService service){
         return settings.service == service || (settings.play_apart && settings.play_service == service);
     };
-    m_openrouter_box->setVisible(in_use(AiService::OPENROUTER));
     m_local_box->setVisible(in_use(AiService::LOCAL));
-    refresh_openrouter();
     refresh_local_model();
-    if (in_use(AiService::OPENROUTER) && page() == Page::SETTINGS){
-        load_openrouter_models();
+    for (ServiceBox* box : {&m_openai, &m_openrouter}){
+        box->outer->setVisible(in_use(box->service));
+        refresh_service(*box);
+        if (in_use(box->service) && page() == Page::SETTINGS){
+            load_models(*box);
+        }
     }
 }
 
-void Panel::refresh_openrouter(){
+void Panel::refresh_service(ServiceBox& box){
     const Settings& settings = m_service.settings();
-    m_openrouter_key_state->setText(key_state_text(Secret::OPENROUTER_KEY));
-    const bool answers = settings.service == AiService::OPENROUTER;
-    const bool plays = settings.play_apart && settings.play_service == AiService::OPENROUTER;
-    //  (Only what plays asks OpenRouter: then only its model is chosen here.)
-    m_openrouter_model_label->setVisible(answers || !plays);
-    m_openrouter_model->setVisible(answers || !plays);
-    m_openrouter_play_row->setVisible(plays);
-    fill_openrouter_models(m_openrouter_model, settings.openrouter_model);
-    fill_openrouter_models(m_openrouter_play_model, settings.openrouter_play_model);
-    const auto show_facts = [](QLabel* label, const ChosenModel& chosen, const QString& without){
-        label->setText(chosen.id.isEmpty() ? without : model_facts_text(chosen.facts));
+    const ChosenModel& chosen = settings.*box.model;
+    const ChosenModel& play_chosen = settings.*box.play_model;
+    box.key_state->setText(key_state_text(box.secret));
+    const bool answers = settings.service == box.service;
+    const bool plays = settings.play_apart && settings.play_service == box.service;
+    //  (Only what plays asks this service: then only its model is chosen here.)
+    box.model_label->setVisible(answers || !plays);
+    box.model_choice->setVisible(answers || !plays);
+    box.play_row->setVisible(plays);
+    fill_models(box, box.model_choice, chosen);
+    fill_models(box, box.play_choice, play_chosen);
+    const auto show_facts = [&](QLabel* label, bool has_model, AiUse use, const QString& without){
+        label->setText(has_model ? model_facts_text(m_service.model_of(box.service, use)) : without);
         label->setVisible(!label->text().isEmpty());
     };
-    show_facts(m_openrouter_facts, answers || !plays ? settings.openrouter_model : ChosenModel(), QString());
+    show_facts(box.model_facts, (answers || !plays) && !chosen.id.isEmpty(), AiUse::CHAT, QString());
     show_facts(
-        m_openrouter_play_facts, settings.openrouter_play_model,
+        box.play_facts, !play_chosen.id.isEmpty(), AiUse::PLAY,
         answers ? tr_ui("No model is chosen here: the one above plays.") : QString()
     );
 }
 
-void Panel::fill_openrouter_models(QComboBox* box, const ChosenModel& chosen){
+void Panel::fill_models(const ServiceBox& box, QComboBox* combo, const ChosenModel& chosen){
     //  Not under the hands of who is typing in it.
-    if (box->lineEdit()->hasFocus() && box->lineEdit()->isModified()){
+    if (combo->lineEdit()->hasFocus() && combo->lineEdit()->isModified()){
         return;
     }
-    box->blockSignals(true);
-    box->clear();
-    for (const ModelChoice& model : m_service.openrouter_models()){
-        if (!model.facts.pictures && m_openrouter_pictures->isChecked() && model.id != chosen.id){
+    combo->blockSignals(true);
+    combo->clear();
+    for (const ModelChoice& model : m_service.service_models(box.service)){
+        if (!model.facts.pictures && box.pictures != nullptr && box.pictures->isChecked() && model.id != chosen.id){
             continue;
         }
-        box->addItem(model.name, model.id);
-        box->setItemData(box->count() - 1, model_facts_text(model.facts), Qt::ToolTipRole);
+        combo->addItem(model.name, model.id);
+        combo->setItemData(combo->count() - 1, model_facts_text(model.facts), Qt::ToolTipRole);
     }
-    box->setCurrentIndex(chosen.id.isEmpty() ? -1 : box->findData(chosen.id));
-    box->setEditText(chosen.name.isEmpty() ? chosen.id : chosen.name);
-    box->blockSignals(false);
+    const int index = chosen.id.isEmpty() ? -1 : combo->findData(chosen.id);
+    combo->setCurrentIndex(index);
+    combo->setEditText(index >= 0 ? combo->itemText(index) : chosen.name.isEmpty() ? chosen.id : chosen.name);
+    combo->blockSignals(false);
 }
 
-void Panel::take_openrouter_model(QComboBox* box, ChosenModel& chosen, const QString& picked){
-    const QString text = picked.isEmpty() ? box->currentText().trimmed() : picked;
+void Panel::take_model(ServiceBox& box, QComboBox* combo, ChosenModel& chosen, const QString& picked){
+    const QString text = picked.isEmpty() ? combo->currentText().trimmed() : picked;
+    const Settings& settings = m_service.settings();
     ChosenModel next;
+    bool strange = false;
     if (!text.isEmpty()){
-        const std::vector<ModelChoice>& models = m_service.openrouter_models();
+        const std::vector<ModelChoice>& models = m_service.service_models(box.service);
         const auto found = std::find_if(models.begin(), models.end(), [&](const ModelChoice& model){
             return model.id.compare(text, Qt::CaseInsensitive) == 0 || model.name.compare(text, Qt::CaseInsensitive) == 0;
         });
@@ -1981,88 +2019,121 @@ void Panel::take_openrouter_model(QComboBox* box, ChosenModel& chosen, const QSt
             next = ChosenModel{found->id, found->name, found->facts};
         }else if (text == chosen.name || text == chosen.id){
             next = chosen;
-        }else if (text.contains('/') && !text.contains(' ')){
-            //  A name as OpenRouter wants it, of a model that its list does not
-            //  have for us.
-            next.id = text;
+        }else if (
+            box.service == AiService::OPENAI
+                ? is_openai_model_id(text) && !m_service.lacks_model(box.service, text.toLower())
+                : text.contains('/') && !text.contains(' ')
+        ){
+            //  A name as the service wants it ("gpt-6-luna-2026-10-01",
+            //  "openai/gpt-6.2-sol"), of a model that its list does not have for
+            //  us.
+            next.id = box.service == AiService::OPENAI ? text.toLower() : text;
         }else{
-            //  Half a name: what was chosen stays.
+            //  Half a name, or something else (a key that was pasted here): what
+            //  was chosen stays.
             next = chosen;
+            strange = true;
         }
+    }else if (box.service == AiService::OPENAI && (combo == box.model_choice || settings.service != box.service)){
+        //  Emptied. (What plays may have none: then it is the one above.)
+        next = Settings().openai_model;
     }
-    box->lineEdit()->setModified(false);
+    const bool chose = strange || !picked.isEmpty() || combo->lineEdit()->isModified();
+    combo->lineEdit()->setModified(false);
     if (next.id != chosen.id){
         chosen = next;
         m_service.save_settings();
-        hide_openrouter_result();
+        hide_result(box);
         services_changed();
     }else{
         //  (Also what came in while the user was typing.)
-        fill_openrouter_models(box, chosen);
+        fill_models(box, combo, chosen);
+    }
+    if (chose){
+        box.list_note->setText(strange ? tr_ui("There is no such model in the list: your choice stays as it was.") : QString());
+        box.list_note->setVisible(strange);
     }
 }
 
 //  A result is about the key and the model of then. (Not while a test runs: it
 //  says there that it is asking.)
-void Panel::hide_openrouter_result(){
-    if (m_openrouter_test->isEnabled()){
-        m_openrouter_result->setVisible(false);
+void Panel::hide_result(ServiceBox& box){
+    if (box.test->isEnabled()){
+        box.result->setVisible(false);
     }
 }
 
-void Panel::load_openrouter_models(){
-    if (m_openrouter_asking || !m_service.openrouter_models().empty()){
+void Panel::load_models(ServiceBox& box){
+    if (box.asking){
         return;
     }
-    m_openrouter_asking = true;
+    if (m_service.has_service_models(box.service)){
+        box.list_note->setVisible(false);
+        return;
+    }
+    if (box.service == AiService::OPENAI && !m_service.secrets().has(box.secret)){
+        //  It gives its list only to who has a key.
+        box.list_note->setVisible(false);
+        return;
+    }
+    box.asking = true;
     const std::shared_ptr<bool> alive = m_alive;
-    m_service.refresh_openrouter_models([this, alive](const QString& error){
+    m_service.refresh_service_models(box.service, [this, alive, &box](const QString& error){
         if (!*alive){
             return;
         }
         //  After an error it is asked again when the page is opened again, not
         //  by what refreshes the page now.
-        m_openrouter_list_note->setText(
+        box.list_note->setText(
             error.isEmpty() ? QString() : tr_ui("The list of models did not come in. %1").arg(error)
         );
-        m_openrouter_list_note->setVisible(!error.isEmpty());
-        refresh_openrouter();
+        box.list_note->setVisible(!error.isEmpty());
+        refresh_service(box);
         refresh_models();
-        m_openrouter_asking = false;
+        box.asking = false;
     });
 }
 
-void Panel::save_openrouter_key(){
-    const QString key = m_openrouter_key->text().trimmed();
+void Panel::save_key_of(ServiceBox& box){
+    const QString key = box.key->text().trimmed();
     if (key.isEmpty()){
         return;
     }
     QString error;
-    m_service.secrets().set(Secret::OPENROUTER_KEY, key, error);
-    m_service.stop_signing_in();
-    m_openrouter_key->clear();
-    hide_openrouter_result();
-    m_openrouter_key_result->setText(
+    m_service.secrets().set(box.secret, key, error);
+    box.key->clear();
+    key_changed(
+        box,
         !error.isEmpty() ? error :
         m_service.secrets().remembers() ? tr_ui("Saved.") : tr_ui("Kept until you close the program.")
     );
-    m_openrouter_key_result->setVisible(true);
+}
+
+void Panel::key_changed(ServiceBox& box, const QString& what){
+    if (box.service == AiService::OPENAI){
+        m_service.forget_service_models(box.service);
+    }else{
+        m_service.stop_signing_in();
+    }
+    box.key_result->setText(what);
+    box.key_result->setVisible(true);
+    hide_result(box);
     services_changed();
 }
 
-void Panel::test_openrouter(){
-    save_openrouter_key();
-    const bool answers = m_service.settings().service == AiService::OPENROUTER;
-    const OtherModel first = m_service.model_of(AiService::OPENROUTER, answers ? AiUse::CHAT : AiUse::PLAY);
-    const OtherModel second = m_service.model_of(AiService::OPENROUTER, AiUse::PLAY);
-    m_openrouter_result->setText(tr_ui("Asking the model... (it may take a minute)"));
-    m_openrouter_result->setVisible(true);
-    m_openrouter_test->setEnabled(false);
+void Panel::test_service(ServiceBox& box){
+    save_key_of(box);
+    const bool answers = m_service.settings().service == box.service;
+    const OtherModel first = m_service.model_of(box.service, answers ? AiUse::CHAT : AiUse::PLAY);
+    const OtherModel second = m_service.model_of(box.service, AiUse::PLAY);
+    box.result->setText(tr_ui("Asking the model... (it may take a minute)"));
+    box.result->setVisible(true);
+    box.test->setEnabled(false);
     const std::shared_ptr<bool> alive = m_alive;
-    const auto show = [this](const QString& text){
-        m_openrouter_result->setText(text);
-        m_openrouter_result->setVisible(true);
-        m_openrouter_test->setEnabled(true);
+    const auto show = [this, &box](const QString& text){
+        box.result->setText(text);
+        box.result->setVisible(true);
+        box.test->setEnabled(true);
         services_changed();
     };
     //  With its name: another one may be chosen by the time that it answers.
@@ -2309,6 +2380,16 @@ void Panel::refresh_meter(){
     }
     m_meter->setText(usage_text(agent.usage()));
     const OtherModel other = m_service.other_model(AiUse::CHAT);
+    if (other.service == AiService::OPENAI){
+        m_meter->setToolTip(
+            tr_ui(
+                "What this conversation used so far, and what that costs at OpenAI's prices of December 2026 (an "
+                "estimate: the bill is OpenAI's). Each message sends the conversation along again, now about %1 "
+                "tokens: a new chat starts small."
+            ).arg(QString::number(agent.conversation_tokens()))
+        );
+        return;
+    }
     if (other.service == AiService::OPENROUTER){
         m_meter->setToolTip(
             tr_ui(
@@ -2373,10 +2454,12 @@ void Panel::show_page(Page target){
         break;
     case Page::SETTINGS:
         m_key_result->setVisible(false);
-        if (!m_service.signing_in()){
-            m_openrouter_key_result->setVisible(false);
+        for (ServiceBox* box : {&m_openai, &m_openrouter}){
+            if (box->service != AiService::OPENROUTER || !m_service.signing_in()){
+                box->key_result->setVisible(false);
+            }
+            hide_result(*box);
         }
-        hide_openrouter_result();
         //  (First the page: what it shows is only loaded for an open page.)
         m_pages->setCurrentIndex(2);
         refresh_settings_page();

@@ -31,6 +31,7 @@
 #include "Assistant_Claude.h"
 #include "Assistant_GitHub.h"
 #include "Assistant_Http.h"
+#include "Assistant_OpenAi.h"
 #include "Assistant_OpenRouter.h"
 #include "Assistant_Settings.h"
 #include "Assistant_Tools.h"
@@ -118,8 +119,8 @@ public:
     Agent& agent(){ return *m_agent; }
     const ToolSet& tools() const{ return m_tools; }
 
-    //  The AI that the user chose for that is set up: Claude with its key, a
-    //  model at OpenRouter, or a local one.
+    //  The AI that the user chose for that is set up: Claude, a model at OpenAI
+    //  or OpenRouter with its key, or a local one.
     bool has_ai(AiUse use) const;
 
     //  Who answers when it is not Claude (not active: Claude does), as the
@@ -127,7 +128,7 @@ public:
     //  then, and no other AI takes its place (Assistant_Claude.h).
     OtherModel other_model(AiUse use) const;
     //  That service's model as the settings have it, whether the user chose the
-    //  service now or not. "use": OpenRouter can have one for each.
+    //  service now or not. "use": OpenAI and OpenRouter can have one for each.
     OtherModel model_of(AiService service, AiUse use) const{
         return Assistant::model_of(m_settings, *m_secrets, service, use);
     }
@@ -135,12 +136,17 @@ public:
     //  The models of the local model's server, once a test asked it (their
     //  names).
     const std::vector<ModelChoice>& local_models() const{ return m_local_models; }
-    //  The models of OpenRouter, once refresh_openrouter_models() asked for
-    //  them.
-    const std::vector<ModelChoice>& openrouter_models() const{ return m_openrouter_models; }
+    //  The models of OpenAI or OpenRouter, once refresh_service_models() asked
+    //  for them. (Before that, of OpenAI: the ones that this version knows.)
+    const std::vector<ModelChoice>& service_models(AiService service) const;
+    bool has_service_models(AiService service) const{ return m_service_models.count(service) != 0; }
     //  Also brings the prices of the models in the settings up to date. An
     //  empty error: it worked.
-    void refresh_openrouter_models(std::function<void(const QString& error)> done);
+    void refresh_service_models(AiService service, std::function<void(const QString& error)> done);
+    //  Another key: OpenAI's list depends on it.
+    void forget_service_models(AiService service);
+    //  Whether its list came in, and does not have this model.
+    bool lacks_model(AiService service, const QString& id) const;
     //  Signs in at OpenRouter with the browser and keeps the key. Returns the
     //  page to open (empty: it cannot be done here). An empty error: there is a
     //  key now.
@@ -212,7 +218,9 @@ private:
     std::unique_ptr<Agent> m_agent;
     std::vector<ModelChoice> m_models;
     std::vector<ModelChoice> m_local_models;
-    std::vector<ModelChoice> m_openrouter_models;
+    std::map<AiService, std::vector<ModelChoice>> m_service_models;
+    //  All that OpenAI listed for the key: see OpenAiList.
+    QStringList m_openai_ids;
     std::unique_ptr<OpenRouterLogin> m_openrouter_login;
     //  After the client: it goes first.
     std::unique_ptr<Watcher> m_watcher;

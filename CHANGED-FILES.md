@@ -324,6 +324,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ASSISTANT.md`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_AiService.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.h`
@@ -332,6 +333,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Http.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Http.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Models.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenAi.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenAi.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenRouter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenRouter.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Panel.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Panel.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Play.cpp`

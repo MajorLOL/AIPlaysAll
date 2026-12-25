@@ -771,6 +771,51 @@ CheckResult check_openrouter(const CheckupInputs& inputs, const Assistant::Other
     );
 }
 
+CheckResult check_openai(const CheckupInputs& inputs, const Assistant::OtherModel& model){
+    if (!inputs.network){
+        return result("claude_api", "OpenAI", CheckState::SKIPPED, say("A key is saved; the network was not asked."));
+    }
+    std::unique_ptr<Assistant::HttpTransport> transport = Assistant::make_network_transport();
+    Assistant::OpenAiList list;
+    std::shared_ptr<Assistant::HttpCall> call;
+    const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
+        call = Assistant::list_openai_models(*transport, model.key, [&list, finished](const Assistant::OpenAiList& came){
+            list = came;
+            finished();
+        });
+    });
+    const Said connection =
+        say("Check the internet connection (and a firewall or proxy for api.openai.com), then run the self-test again.");
+    if (!answered){
+        call->abort();
+        return result("claude_api", "OpenAI", CheckState::FAILED,
+            say("OpenAI did not answer in %1 seconds.", {QString::number(NETWORK_LIMIT_MS / 1000)}), connection
+        );
+    }
+    if (!list.error.isEmpty()){
+        const bool about_key = list.error_type == "authentication_error" || list.error_type == "permission_error";
+        return result("claude_api", "OpenAI", CheckState::FAILED, plain(list.error),
+            about_key ? say("AI Assistant, Settings, AI services: check the key of OpenAI, or make a new one there.") :
+            list.error_type == "network" ? connection : Said()
+        );
+    }
+    if (list.ids.isEmpty()){
+        return result("claude_api", "OpenAI", CheckState::WARNING,
+            say("OpenAI does not show its models to this key, so it is not known whether the key can use the model %1.", {model.model}),
+            say("AI Assistant, Settings, AI services: press \"Test this AI\" there, which asks the model something.")
+        );
+    }
+    if (list.lacks(model.model)){
+        return result("claude_api", "OpenAI", CheckState::WARNING,
+            say("The key works, but OpenAI does not list the model %1 for it.", {model.model}),
+            say("AI Assistant, Settings, AI services: choose another model from the list.")
+        );
+    }
+    return result("claude_api", "OpenAI", CheckState::OK,
+        say("The key works, and OpenAI has the model %1. (Asking costs nothing.)", {model.model})
+    );
+}
+
 CheckResult check_local_model(const CheckupInputs& inputs, const Assistant::OtherModel& local){
     if (!inputs.network){
         return result("claude_api", "Local AI model", CheckState::SKIPPED, say("A local model is set up; the network was not asked."));
@@ -879,9 +924,10 @@ CheckResult check_ai(const CheckupInputs& inputs, const Assistant::OtherModel& o
             say("AI Assistant, Settings, AI services: fill in what is missing.")
         );
     }
-    return other.service == Assistant::AiService::OPENROUTER
-        ? check_openrouter(inputs, other)
-        : check_local_model(inputs, other);
+    return
+        other.service == Assistant::AiService::OPENAI ? check_openai(inputs, other) :
+        other.service == Assistant::AiService::OPENROUTER ? check_openrouter(inputs, other) :
+        check_local_model(inputs, other);
 }
 
 CheckResult check_phone(const CheckupInputs& inputs){

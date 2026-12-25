@@ -291,6 +291,12 @@ QString model_facts_text(const ModelFacts& facts){
     QStringList parts;
     if (facts.input_usd == 0 && facts.output_usd == 0){
         parts.append(tr_ui("Free, for a limited number of requests a day."));
+    }else if (!facts.counted_like.isEmpty()){
+        parts.append(
+            tr_ui(
+                "AIPlaysAll does not know its price: it is counted like %1, per million tokens $%2 read and $%3 written."
+            ).arg(facts.counted_like, dollars(facts.input_usd), dollars(facts.output_usd))
+        );
     }else if (facts.input_usd >= 0 && facts.output_usd >= 0){
         parts.append(
             tr_ui("Per million tokens: $%1 read, $%2 written.").arg(dollars(facts.input_usd), dollars(facts.output_usd))

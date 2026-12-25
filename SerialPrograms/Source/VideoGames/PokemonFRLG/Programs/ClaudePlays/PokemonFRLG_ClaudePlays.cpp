@@ -1184,7 +1184,7 @@ ClaudePlays::ClaudePlays()
         "AutoStory. It is slow next to a program made for one task (every decision is a request to the AI), "
         "and it can get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
