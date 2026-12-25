@@ -39,6 +39,12 @@ public:
         ShinySoundDetectedAction default_action
     );
 
+    //  AIPlaysAll: call this once at the start of a program that finds its
+    //  shinies by their sound. When no audio comes in at all, it stops the
+    //  program (UserSetupError). With NO_NOTIFICATIONS nobody waits for that
+    //  sound: then there is only a line in the log.
+    void check_audio_input(Logger& logger, AudioFeed& audio, CancellableScope& scope);
+
     // Handle shiny sighting according to ACTION.
     // May log the sighting, take a video on Switch and send notification.
     // Return whether to stop the program according to ACTION.

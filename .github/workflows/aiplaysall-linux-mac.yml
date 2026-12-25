@@ -452,6 +452,28 @@ jobs:
             done
           done
 
+      #  And of the AutoStory of Sword and Shield: frames of GamePilot, by dayfine too.
+      - name: Checkout dayfine's Sword and Shield test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/GamePilot'
+          ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # the same as the Windows build
+          path: 'dayfine-GamePilot'
+          sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/y_comm
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's Sword and Shield test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        shell: bash
+        run: |
+          to="CommandLineTests/PokemonSwSh/AutoStoryScreens"
+          if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
+          mkdir -p "$to"
+          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$to/"
+
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'
         shell: bash
