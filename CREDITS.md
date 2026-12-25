@@ -50,6 +50,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
 
+- **sunbreak-augment-automation**: how Qurious Crafting for Monster Hunter Rise: Sunbreak reads the results and goes through the questions
+
+  From [pace-menggoyang/sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), MIT, Copyright (c) 2026 pace-menggoyang (`sunbreak-augment-automation-MIT.txt`), made for the game on a PC. Written anew in C++ from its `state_machine.py`, `ocr.py`, `decision.py`, `configs/regions.yaml` and the names in `data/skills.json`, in `AIPlaysAll_Qurious*`. Its pictures are not here.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -57,6 +61,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | **Source** | **What for** |
 | --- | --- |
 | [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands |
+| [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |

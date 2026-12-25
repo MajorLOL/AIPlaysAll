@@ -1989,6 +1989,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.cpp
     Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.h
     Source/AIPlaysAll/AIPlaysAll_VirtualPad_Tests.cpp
+    Source/AIPlaysAll/AIPlaysAll_MonsterHunter.cpp
+    Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h
+    Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp
+    Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.h
+    Source/AIPlaysAll/AIPlaysAll_QuriousScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp

@@ -92,6 +92,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
     //  AIPlaysAll_ZeldaBotW.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ZELDA_BOTW));
+    //  AIPlaysAll: Monster Hunter Rise and Monster Hunter XX (GU outside
+    //  Japan), the same (AIPlaysAll_MonsterHunter.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_RISE));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_XX));
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the

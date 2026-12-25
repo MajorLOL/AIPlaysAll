@@ -410,10 +410,16 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Scrub.cpp`

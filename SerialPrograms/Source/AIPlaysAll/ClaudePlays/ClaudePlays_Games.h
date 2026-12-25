@@ -95,6 +95,11 @@ enum class GameId{
     //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
     //  and PC"), with Drive on its own (AIPlaysAll_Forza.h).
     FORZA_HORIZON,
+    //  Monster Hunter Rise (with Sunbreak) and Monster Hunter XX, outside
+    //  Japan Generations Ultimate: a tile each on the Switch, with programs of
+    //  their own (AIPlaysAll_MonsterHunter.h).
+    MONSTER_HUNTER_RISE,
+    MONSTER_HUNTER_XX,
 };
 
 //  The controller the game's programs use.
