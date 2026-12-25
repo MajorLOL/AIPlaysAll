@@ -15,6 +15,7 @@
 #include "CommonTools/VisualDetectors/BlackBorderDetector.h"
 #include "Controllers/ControllerTypes.h"
 #include "Controllers/Controller.h"
+#include "AIPlaysAll/AIPlaysAll_CaptureCards.h"
 #include "AIPlaysAll/AIPlaysAll_CardClaim.h"
 #include "AudioInputCheck.h"
 #include "StartProgramChecks.h"
@@ -51,6 +52,12 @@ void check_feedback(VideoStream& stream, FeedbackType feedback){
         return;
     }
     if (feedback == FeedbackType::REQUIRED || feedback == FeedbackType::VIDEO_AUDIO){
+        //  AIPlaysAll: the card of this installation is not connected (the
+        //  program took no other one, VideoSession.cpp): say which.
+        const std::string missing = AIPlaysAll::missing_card_text(stream.video());
+        if (!missing.empty()){
+            throw UserSetupError(stream.logger(), missing);
+        }
         //  AIPlaysAll: the card is open in another installation (the program
         //  did not open it): say where, not only that there is no video.
         const QString in_use = AIPlaysAll::CardClaim::recently_refused();

@@ -221,7 +221,15 @@ private:
         Resolution resolution;
         VideoFormat format;
         size_t fps;
+        bool setup_page = false;    //  AIPlaysAll: "device" is the setup page's card.
     };
+    void queue_source(
+        const std::shared_ptr<const VideoSourceDescriptor>& device,
+        Resolution resolution,
+        VideoFormat format,
+        size_t fps,
+        bool setup_page
+    );
     void run_commands();
 
     void internal_reset();
@@ -229,7 +237,8 @@ private:
         const std::shared_ptr<const VideoSourceDescriptor>& device,
         Resolution resolution,
         VideoFormat format,
-        FramesPerSecond fps
+        FramesPerSecond fps,
+        bool setup_page
     );
     void internal_set_resolution(Resolution resolution);
     void internal_set_format(VideoFormat format, FramesPerSecond fps);
@@ -252,9 +261,9 @@ private:
     EventRateTracker m_fps_tracker_rendered;
 
     std::shared_ptr<const VideoSourceDescriptor> m_descriptor;
-    //  AIPlaysAll: what was chosen (and is saved). "m_descriptor" is another one
-    //  while the capture card has another id than the saved one. Only the
-    //  internal_...() functions use it, one at a time (m_reset_lock).
+    //  AIPlaysAll: what was chosen (here, or on the setup page). "m_descriptor" is
+    //  another one while the capture card has another id than the chosen one. Only
+    //  the internal_...() functions use it, one at a time (m_reset_lock).
     std::shared_ptr<const VideoSourceDescriptor> m_chosen;
     std::unique_ptr<VideoSource> m_video_source;
 

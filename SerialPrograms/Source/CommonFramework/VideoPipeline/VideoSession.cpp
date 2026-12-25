@@ -72,33 +72,68 @@ static std::shared_ptr<const VideoSourceDescriptor> source_to_open(
     return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
 }
 
+//  AIPlaysAll: does this program have the capture card that was chosen on the
+//  setup page? Yes when its own video input was never chosen. Its settings then
+//  name no card: it takes another one as soon as that is picked on the page.
+//  Until 24 December 2026 a program saved that card as its own at its first
+//  start, and kept to it: is_setup_card(). Not in a program for more consoles
+//  than one: there each console keeps its own.
+static bool follows_setup_page(const VideoSourceOption& option){
+    if (!option.m_find_moved_card || option.m_none_chosen || option.m_camera_chosen){
+        return false;
+    }
+    const std::shared_ptr<const VideoSourceDescriptor> saved = option.descriptor();
+    if (saved->type == VideoSourceType::Camera){
+        return AIPlaysAll::is_setup_card(static_cast<const VideoSourceDescriptor_Camera&>(*saved).info().device_name());
+    }
+    return saved->type == VideoSourceType::None && !AIPlaysAll::setup_card_name().isEmpty();
+}
+
 //  AIPlaysAll: a program whose video input was never chosen (none, and no
 //  camera in its saved settings, as on a new computer) takes the capture card
 //  of the setup page. Before, it started with no video input at all: no
 //  picture, and "Unable to find entry for this resolution" in the log.
-static std::shared_ptr<const VideoSourceDescriptor> source_or_setup_card(Logger& logger, const VideoSourceOption& option){
+//  While that card is not connected it takes no other one, which can be that of
+//  another console.
+static std::shared_ptr<const VideoSourceDescriptor> source_or_setup_card(
+    Logger& logger, const VideoSourceOption& option, bool setup_page
+){
     std::shared_ptr<const VideoSourceDescriptor> descriptor = option.descriptor();
-    if (descriptor && descriptor->type != VideoSourceType::None){
-        return descriptor;
-    }
-    if (option.m_none_chosen){
-        //  "None" was picked by hand: keep that.
-        return descriptor;
-    }
-    const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
-    if (card.id.empty()){
-        //  A page made only for its options (SetupChoicesOff) takes no card on
-        //  purpose: that is no warning (12 December 2026). Without a card of the
-        //  setup page the program has no picture: that stays one.
-        if (AIPlaysAll::setup_choices_off()){
-            logger.log("Video input: none is chosen (options only, no capture card taken).");
+    if (!setup_page){
+        if (descriptor && descriptor->type != VideoSourceType::None){
             return descriptor;
         }
+        if (option.m_none_chosen){
+            //  "None" was picked by hand: keep that.
+            return descriptor;
+        }
+    }
+    const AIPlaysAll::SetupCard card = AIPlaysAll::setup_capture_card();
+    if (!card.id.empty()){
+        logger.log("Video input: this program takes the card of the setup page: " + card.name, COLOR_BLUE);
+        return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
+    }
+    //  A page made only for its options (SetupChoicesOff) takes no card on
+    //  purpose: that is no warning (12 December 2026). Without a card of the
+    //  setup page the program has no picture: that stays one.
+    if (AIPlaysAll::setup_choices_off()){
+        logger.log("Video input: none is chosen (options only, no capture card taken).");
+        return descriptor;
+    }
+    const AIPlaysAll::SetupCard missing = AIPlaysAll::missing_setup_card();
+    if (missing.name.empty()){
         logger.log("Video input: none is chosen and there is no capture card.", COLOR_ORANGE);
         return descriptor;
     }
-    logger.log("Video input: none was chosen for this program, so it takes the card of the setup page: " + card.name, COLOR_BLUE);
-    return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(card.id));
+    logger.log(
+        "Video input: " + missing.name + ", the capture card of this installation, is not found. The program takes no other one.",
+        COLOR_ORANGE
+    );
+    if (!setup_page || missing.id.empty()){
+        return std::make_shared<const VideoSourceDescriptor_Null>();
+    }
+    //  Its picture comes as soon as it is connected (on_watchdog_timeout()).
+    return std::make_shared<const VideoSourceDescriptor_Camera>(CameraInfo(missing.id));
 }
 
 VideoSnapshot latest_video_snapshot(WallClock::duration max_age){
@@ -163,7 +198,7 @@ VideoSession::VideoSession(Logger& logger, VideoSourceOption& option)
     if (watchdog_timeout != 0){
         global_watchdog().add(*this, std::chrono::seconds(watchdog_timeout));
     }
-    set_source(source_or_setup_card(m_logger, option), option.m_resolution, option.m_format, option.m_fps);
+    load(option);
 
     //  Only now it is whole enough to be asked for a picture.
     LockGuard<Mutex> lg(session_list_lock());
@@ -241,11 +276,13 @@ void VideoSession::save(VideoSourceOption& option) const{
 }
 void VideoSession::load(const VideoSourceOption& option){
     auto scope = m_sanitizer.check_scope();
-    set_source(
-        source_or_setup_card(m_logger, option),
+    const bool setup_page = follows_setup_page(option);
+    queue_source(
+        source_or_setup_card(m_logger, option, setup_page),
         option.m_resolution,
         option.m_format,
-        option.m_fps
+        option.m_fps,
+        setup_page
     );
 }
 
@@ -272,6 +309,15 @@ void VideoSession::set_source(
     VideoFormat format,
     size_t fps
 ){
+    queue_source(device, resolution, format, fps, false);
+}
+void VideoSession::queue_source(
+    const std::shared_ptr<const VideoSourceDescriptor>& device,
+    Resolution resolution,
+    VideoFormat format,
+    size_t fps,
+    bool setup_page
+){
     auto scope = m_sanitizer.check_scope();
     {
         WriteSpinLock lg(m_queue_lock, PA_CURRENT_FUNCTION);
@@ -282,7 +328,8 @@ void VideoSession::set_source(
                 device,
                 resolution,
                 format,
-                fps
+                fps,
+                setup_page
             }
         );
     }
@@ -293,6 +340,7 @@ void VideoSession::choose_source(const std::shared_ptr<const VideoSourceDescript
     {
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
         m_option.m_none_chosen = device->type == VideoSourceType::None;
+        m_option.m_camera_chosen = device->type == VideoSourceType::Camera;
     }
     if (device->type == VideoSourceType::Camera){
         AIPlaysAll::capture_card_chosen(static_cast<const VideoSourceDescriptor_Camera&>(*device).info().device_name());
@@ -391,14 +439,19 @@ void VideoSession::internal_set_source(
     const std::shared_ptr<const VideoSourceDescriptor>& device,
     Resolution resolution,
     VideoFormat format,
-    FramesPerSecond fps
+    FramesPerSecond fps,
+    bool setup_page
 ){
     auto scope = m_sanitizer.check_scope();
     m_logger.log("Changing video...", COLOR_GREEN);
     m_watchdog_misses.store(0, std::memory_order_relaxed);
-    //  AIPlaysAll: "device" is what is saved, "now" is what is opened for it.
+    //  AIPlaysAll: "device" is what was chosen, "now" is what is opened for it.
+    //  "save": the card of the setup page is not saved as the program's own.
     const std::shared_ptr<const VideoSourceDescriptor> now = m_option.m_find_moved_card
         ? source_to_open(m_logger, device, VideoSourceDescriptor_Null())
+        : device;
+    const std::shared_ptr<const VideoSourceDescriptor> save = setup_page
+        ? std::make_shared<const VideoSourceDescriptor_Null>()
         : device;
     m_chosen = device;
     if (*m_descriptor == *now && !m_descriptor->should_reload() &&
@@ -407,12 +460,10 @@ void VideoSession::internal_set_source(
         m_option.m_fps == fps
     ){
         //  AIPlaysAll: the card that is shown is now chosen by hand, under the id
-        //  that it has now: save that one. (Not when the settings name no card:
-        //  such a program keeps following the setup page.)
+        //  that it has now: save that one.
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
-        const std::shared_ptr<const VideoSourceDescriptor> saved = m_option.descriptor();
-        if (saved->type == VideoSourceType::Camera && !(*saved == *device)){
-            m_option.set_descriptor(device);
+        if (!(*m_option.descriptor() == *save)){
+            m_option.set_descriptor(save);
         }
         return;
     }
@@ -431,7 +482,7 @@ void VideoSession::internal_set_source(
     }
     {
         WriteSpinLock lg(m_state_lock, PA_CURRENT_FUNCTION);
-        m_option.set_descriptor(device);
+        m_option.set_descriptor(save);
         m_descriptor = now;
     }
 
@@ -575,7 +626,7 @@ void VideoSession::run_commands(){
                 break;
 
             case CommandType::SET_SOURCE:
-                internal_set_source(command.device, command.resolution, command.format, command.fps);
+                internal_set_source(command.device, command.resolution, command.format, command.fps, command.setup_page);
                 break;
 
             case CommandType::SET_RESOLUTION:

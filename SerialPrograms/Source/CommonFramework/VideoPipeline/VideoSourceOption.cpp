@@ -87,6 +87,7 @@ std::shared_ptr<const VideoSourceDescriptor> VideoSourceOption::get_descriptor_f
 void VideoSourceOption::load_json(const JsonValue& json){
     std::shared_ptr<const VideoSourceDescriptor> descriptor;
     m_none_chosen = false;
+    m_camera_chosen = false;
     do{
         if (json.is_null()){
             break;
@@ -123,6 +124,7 @@ void VideoSourceOption::load_json(const JsonValue& json){
 
         obj->read_integer(m_fps, "Fps");
         obj->read_boolean(m_none_chosen, "NoneChosen");
+        obj->read_boolean(m_camera_chosen, "CameraChosen");
 
         const std::string* type = obj->get_string("SourceType");
         if (type == nullptr){
@@ -198,6 +200,9 @@ JsonValue VideoSourceOption::to_json() const{
     obj["SourceType"] = VIDEO_TYPE_STRINGS.get_string(m_descriptor->type);
     if (m_none_chosen){
         obj["NoneChosen"] = true;
+    }
+    if (m_camera_chosen){
+        obj["CameraChosen"] = true;
     }
 
     for (const auto& item : m_descriptor_cache){

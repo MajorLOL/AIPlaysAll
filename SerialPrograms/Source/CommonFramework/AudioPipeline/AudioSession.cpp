@@ -90,13 +90,36 @@ static std::shared_ptr<const AudioSourceDescriptor> setup_card_audio(Logger& log
 }
 
 
+//  AIPlaysAll: the saved input is the sound of the setup page's card, or was
+//  until another card was picked there. Then it is dropped, and setup_card_audio()
+//  gives the sound of that other card: the picture is of that one too
+//  (follows_setup_page() in VideoSession.cpp).
+static void follow_setup_card(AudioOption& option){
+    const std::shared_ptr<const AudioSourceDescriptor> source = option.input_source();
+    if (!option.m_one_console || !source || source->type != AudioSourceType::Device || AIPlaysAll::setup_choices_off()){
+        return;
+    }
+    const AudioDeviceInfo& saved = static_cast<const AudioSourceDescriptor_Device&>(*source).device_info();
+    if (!saved){
+        return;
+    }
+    if (saved.device_name() == AIPlaysAll::setup_card_audio_id()){
+        option.m_setup_card = true;
+    }else if (option.m_setup_card || AIPlaysAll::is_earlier_card_audio(saved.device_name())){
+        option.set_input(std::make_shared<const AudioSourceDescriptor_Null>());
+    }
+}
+
+
 AudioSession::AudioSession(Logger& logger, AudioOption& option)
      : m_logger(logger)
      , m_option(option)
      , m_devices(new AudioPassthroughPairQtThread(logger))
 {
+    follow_setup_card(m_option);
     if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(logger, m_option)){
         m_option.set_input(device);
+        m_option.m_setup_card = true;
         m_option.m_input_choice = AudioInputChoice();
         device->sanitize_desired_format(m_logger, m_option.m_input_choice);
     }
@@ -129,8 +152,10 @@ void AudioSession::load(const AudioOption& option){
         signal_pre_input_change();
 
         m_option = option;
+        follow_setup_card(m_option);
         if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
             m_option.set_input(device);
+            m_option.m_setup_card = true;
             m_option.m_input_choice = AudioInputChoice();
         }
 
@@ -196,6 +221,7 @@ void AudioSession::set_audio_input(const std::shared_ptr<const AudioSourceDescri
     m_option.m_input_source = source;
     //  AIPlaysAll: only the dropdown comes here, so this is a choice by hand.
     m_option.m_none_chosen = source->type == AudioSourceType::None;
+    m_option.m_setup_card = false;
     m_option.m_input_choice = AudioInputChoice();
 
     if (source->sanitize_desired_format(m_logger, m_option.m_input_choice)){
@@ -304,6 +330,7 @@ void AudioSession::reset(){
     //  AIPlaysAll: still not there, while the setup page's card has sound.
     if (std::shared_ptr<const AudioSourceDescriptor> device = setup_card_audio(m_logger, m_option)){
         m_option.set_input(device);
+        m_option.m_setup_card = true;
         m_option.m_input_choice = AudioInputChoice();
         device->sanitize_desired_format(m_logger, m_option.m_input_choice);
     }

@@ -970,6 +970,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/QCameraWorker.h` (reads the card with `AIPlaysAll_CardReader`; `QCamera` when that gives nothing)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The capture card of an installation is not connected (24 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.cpp`, `VideoSourceOption.h`
+- M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
 ## Wake the Switch 2 (22 December 2026)
 
 - A `.github/workflows/switch-wake.yml`
