@@ -124,6 +124,9 @@ enum class StepType : uint8_t{
                         //  byte); 0x100: first the Rare Candies in the bag,
                         //  bits 16-23: the level with the option "X items instead of
                         //  training" (0: the same),
+                        //  with the option "Short story" (story_training()): 0x200: not at
+                        //  all, 0x400: without the Rare Candies, bits 24-30: the level (0:
+                        //  the same),
                         //  legs_a = to grass, legs_b = to nurse, legs_c = back to grass
                         //  (STORY_LEG_SURF in them: Surf from where the leg before ends);
                         //  a team member: p2 = its party slot, text = its evolution

@@ -239,7 +239,7 @@ std::map<GameId, GameProfile> make_profiles(){
         "Mario Kart 8 Deluxe",
         "The left stick steers. A accelerates, B brakes and, held, reverses. L or ZL uses the item, R or ZR "
         "hops and, held while steering, drifts. X looks behind, PLUS pauses. The game has assists for "
-        "steering and acceleration: whether they are on shows in its options. A race goes on while Claude "
+        "steering and acceleration: whether they are on shows in its options. A race goes on while the AI "
         "thinks, so one decision is a long time on the track: prefer holding a button for a moment over "
         "many short presses.",
         PadKind::PRO_CONTROLLER,
@@ -438,7 +438,7 @@ std::map<GameId, GameProfile> make_profiles(){
             "Gran Turismo 7", "Gran Turismo 7",
             "This is a racing game on a PlayStation 4 or 5: the left stick steers, R2 accelerates, L2 brakes. In "
             "the menus the d-pad moves, CROSS usually picks and CIRCLE goes back (on a Japanese PS4 the other way "
-            "round). The race goes on while Claude thinks: prefer holding a button for a while over many short "
+            "round). The race goes on while the AI thinks: prefer holding a button for a while over many short "
             "presses. To drive the same race again and again (for credits), record one lap with the program Macro "
             "and play it back. The pad is played through a bought adapter (a Brook Wingman, which takes a Switch "
             "pad and plays a PlayStation controller): a PlayStation 5 takes the Wingman XE in PS4 games only, and "
@@ -456,7 +456,7 @@ std::map<GameId, GameProfile> make_profiles(){
             "Forza Horizon", "Forza Horizon",
             "This is Forza Horizon (4, 5 or later), a racing game on a PC with Steam: the left stick steers, RT "
             "accelerates, LT brakes, A is the handbrake in a race and picks in the menus, B goes back, MENU opens "
-            "the pause menu and VIEW the map. The race goes on while Claude thinks: prefer holding RT for a while "
+            "the pause menu and VIEW the map. The race goes on while the AI thinks: prefer holding RT for a while "
             "over many short presses. For a track that is driven unattended, the program Drive on its own holds "
             "the throttle by itself. The pad is the wired board, a plain USB gamepad that Steam passes on as an "
             "Xbox pad: LT and RT are only pressed fully.",

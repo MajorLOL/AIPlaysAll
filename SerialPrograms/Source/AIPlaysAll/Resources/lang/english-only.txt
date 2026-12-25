@@ -23,7 +23,7 @@ Text that no language has
 AIPlaysAll embedding test: another program
 Notifications
    Night   shift  
-Claude's panel
+The panel of the AI Assistant
 The settings
 zq7x
 zq7x no such text

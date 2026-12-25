@@ -34,6 +34,7 @@
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
@@ -78,6 +79,7 @@
 #include "CommonTools/ScreenEvents/ScreenEvents_Tests.h"
 #include "Controllers/ControllerSession_Tests.h"
 #include "Controllers/JoystickTools_Tests.h"
+#include "Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h"
 #include "ML/Models/ML_ModelCache.h"
 #if __APPLE__
 #include "ML/Models/ML_ONNXModelEditing.h"
@@ -150,6 +152,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_StreamHistoryTracker(ret);
     add_tests_SystemSleep(ret);
     add_tests_ControllerSession(ret);
+    PABotBase2::add_tests_DeviceHandle(ret);
     add_tests_JoystickTools(ret);
     ML::add_tests_ModelCache(ret);
 #if __APPLE__
@@ -167,6 +170,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);
     AIPlaysAll::SwitchBoxes::add_tests_SwitchBoxes(ret);
+    AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);

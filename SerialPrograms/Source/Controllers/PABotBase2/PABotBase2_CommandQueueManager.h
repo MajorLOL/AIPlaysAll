@@ -66,6 +66,18 @@ public:
     uint8_t send_command(Cancellable* cancellable, MessageHeader& command);
     void report_command_finished(const MessageHeader& finished_message);
 
+    //  AIPlaysAll: how far the device is with its commands. A device whose
+    //  console does not listen (the cable between them is out, the console
+    //  sleeps) still answers everything, but it carries out nothing.
+    struct Progress{
+        //  How many commands the device has carried out.
+        uint64_t finished = 0;
+        //  How long the command it should be busy with is past its time.
+        //  Zero: it is in time, or it has nothing to do.
+        WallDuration overdue = WallDuration::zero();
+    };
+    Progress progress() const;
+
 
 private:
     bool try_push_pending_specials() noexcept;
@@ -94,8 +106,13 @@ private:
     struct CommandHandle{
         bool finished = false;
         uint32_t device_timestamp = 0;
+        uint16_t milliseconds = 0;  //  AIPlaysAll: how long it takes.
     };
     std::map<uint8_t, std::shared_ptr<CommandHandle>> m_pending_commands;
+
+    //  AIPlaysAll: for progress().
+    uint64_t m_finished_commands = 0;
+    WallClock m_busy_since;         //  since when the device is busy with the first pending one
 };
 
 

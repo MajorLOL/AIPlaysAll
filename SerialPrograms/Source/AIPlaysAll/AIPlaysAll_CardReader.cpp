@@ -193,9 +193,10 @@ std::unique_ptr<CardReader> CardReader::open(
         said
     );
     if (!said.empty()){
+        const std::string name = device.description().toStdString();
         global_logger_tagged().log(reader->m_stream
-            ? "Capture card: read directly from Windows: " + said + "."
-            : "Capture card: not read directly from Windows, but with Qt's camera: " + said + ".",
+            ? "Capture card: " + name + ", read directly from Windows: " + said + "."
+            : "Capture card: " + name + ", not read directly from Windows, but with Qt's camera: " + said + ".",
             reader->m_stream ? COLOR_BLUE : COLOR_ORANGE
         );
     }

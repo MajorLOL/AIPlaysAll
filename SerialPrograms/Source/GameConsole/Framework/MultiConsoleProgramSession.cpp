@@ -6,6 +6,8 @@
 
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Json/JsonObject.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "MultiConsoleProgramSession.h"
 
@@ -148,10 +150,27 @@ void MultiConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
         total_consoles > 0 ? &lenv.console(0).video() : nullptr
     );
 
+    //  AIPlaysAll: says so when a console does not take the buttons of a
+    //  board that does answer, and ends a program that waits for its first.
+    std::vector<const ControllerSession*> boards;
+    for (size_t console = 0; console < total_consoles; console++){
+        for (size_t c = 0; c < lenv.console(console).controllers(); c++){
+            boards.emplace_back(&m_system[console].controller(c));
+        }
+    }
+    AIPlaysAll::ButtonWatch button_watch(
+        logger(), *m_scope, boards,
+        [&](const std::string& message){
+            send_program_recoverable_error_notification(env, instance.NOTIFICATION_ERROR_RECOVERABLE, message);
+        }
+    );
+
     instance.program(lenv, *m_scope);
     for (size_t c = 0; c < total_consoles; c++){
         lenv.console(c).wait_for_all_controllers();
     }
+    //  AIPlaysAll: as in ConsoleProgramSession.
+    m_scope->throw_if_cancelled();
 }
 
 

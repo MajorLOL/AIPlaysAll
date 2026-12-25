@@ -277,7 +277,7 @@ std::string phone_rules_test_failures(){
 
 PhoneRulesOption::PhoneRulesOption(bool pokemon_go)
     : GroupOption(
-        "What Claude may not do",
+        "What the AI may not do",
         LockMode::LOCK_WHILE_RUNNING,
         GroupOption::EnableMode::ALWAYS_ENABLED,
         false,

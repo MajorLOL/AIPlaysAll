@@ -79,7 +79,7 @@ body:
     attributes:
       label: Proof
       description: |
-        A link to a video, a stream or a clip, or the debug report (**Copy for Claude** under the log; a long one becomes a file: drag it in). Look it over first: no key or password.
+        A link to a video, a stream or a clip, or the debug report (**Copy for AI** under the log; a long one becomes a file: drag it in). Look it over first: no key or password.
     validations:
       required: true
 

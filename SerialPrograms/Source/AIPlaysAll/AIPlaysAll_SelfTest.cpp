@@ -115,6 +115,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
@@ -1129,28 +1130,28 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             for (const std::string& line : host.lines){
                 if (line.rfind("AI Plays:   ", 0) == 0){
                     timed_actions++;
-                    timed_lines = timed_lines && line.find(" (Claude ") != std::string::npos &&
+                    timed_lines = timed_lines && line.find(" (the AI ") != std::string::npos &&
                         line.find(" s, the console ") != std::string::npos;
                 }
             }
             const bool timed =
                 ending.timing.turns == 5 && ending.timing.actions == 3 && timed_lines && timed_actions == 3 &&
-                ending.summary.find("Reaction time: Claude ") != std::string::npos &&
+                ending.summary.find("Reaction time: the AI ") != std::string::npos &&
                 ClaudePlays::seconds_line(1.96) == "2.0 s";
             ClaudePlays::Timing made_up;
             made_up.thought(1.0);
             made_up.thought(3.0);
             made_up.acted(0.5);
             const bool timing_reads =
-                ClaudePlays::timing_line(made_up, "Claude") ==
-                    "Reaction time: Claude 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
-                ClaudePlays::timing_line(ClaudePlays::Timing(), "Claude").empty();
+                ClaudePlays::timing_line(made_up, "the AI") ==
+                    "Reaction time: the AI 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
+                ClaudePlays::timing_line(ClaudePlays::Timing(), "the AI").empty();
             if (!timed || !timing_reads){
                 failed++;
                 logger.log(
                     "Assistant test: the reaction time of a session is not told as it should be: " +
                     std::to_string(ending.timing.turns) + " turns, " + std::to_string(ending.timing.actions) +
-                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "Claude"),
+                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "the AI"),
                     COLOR_RED
                 );
             }
@@ -1478,12 +1479,12 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
-                    gate_ending.summary.rfind("Claude says the goal is reached. Played through the server.", 0) == 0,
+                    gate_ending.summary.rfind("The AI says the goal is reached. Played through the server.", 0) == 0,
                     "the session ended as Claude Code said: " + gate_ending.summary
                 );
                 gate(
                     gate_ending.timing.actions == 3 && gate_ending.timing.turns == 3 &&
-                    gate_ending.summary.find("Reaction time: Claude Code ") != std::string::npos,
+                    gate_ending.summary.find("Reaction time: the AI program ") != std::string::npos,
                     "Claude Code's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
                     " turns, " + std::to_string(gate_ending.timing.actions) + " actions)"
                 );
@@ -6018,6 +6019,96 @@ int check_place(Logger& logger){
 }
 
 
+//  The FRLG AutoStory's option "Short story": what each training of the three
+//  stories asks for with it and without it, the tries in the League, and the
+//  healing items of the League again.
+int check_short_story(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory short story: " + what, COLOR_RED);
+        }
+    };
+
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        const bool charmander = script == &AutoStoryData::story_CHARMANDER();
+        check(story_short_has(*script) == charmander, "a short story for Charmander only");
+        int trainings = 0;
+        int skipped = 0;
+        int members = 0;
+        std::string changed;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type != StepType::GRIND && step.type != StepType::RAISE){
+                    continue;
+                }
+                const StoryTraining plain = story_training(step, false, false);
+                check(
+                    !plain.skip && plain.level == step.p0 && plain.candies == ((step.p4 & 0x100) != 0),
+                    std::string("without the option a training is as it was: ") + step.label
+                );
+                const StoryTraining with = story_training(step, true, false);
+                if (step.type == StepType::RAISE){
+                    check(!with.skip && with.level == plain.level, "the option is not for the Pokemon of the boxes");
+                    continue;
+                }
+                trainings++;
+                members += step.p2 > 1 ? 1 : 0;
+                skipped += with.skip ? 1 : 0;
+                //  The lead is trained at each place.
+                check(!with.skip || step.p2 > 1, std::string("the lead is not trained: ") + step.label);
+                if (!with.skip && (with.level != plain.level || with.candies != plain.candies)){
+                    changed += std::string(step.label) + " " + std::to_string(plain.level) + ">" +
+                        std::to_string(with.level) + (with.candies ? " with" : " without") + " candies;";
+                }
+                //  With both options the level of the short story counts.
+                const StoryTraining both = story_training(step, true, true);
+                const StoryTraining x_items = story_training(step, false, true);
+                check(
+                    both.skip == with.skip &&
+                    (both.skip || both.level == (with.level != plain.level ? with.level : x_items.level)),
+                    std::string("both options together: ") + step.label
+                );
+            }
+        }
+        check(trainings > 10 && members > 10, "the trainings of a story");
+        check(skipped == (charmander ? members - 1 : 0), "the trainings that are left out: " + std::to_string(skipped));
+        check(
+            changed == (charmander
+                ? "GrindRoute21 52>59 without candies;GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;"
+                : ""),
+            "the trainings that change: " + changed
+        );
+    }
+
+    //  A room of the first League: three fights from one save, not with half
+    //  of the fighters down when the battle began.
+    check(story_short_room_again(1, 2, 0) && story_short_room_again(2, 2, 0), "a lost room is tried again twice");
+    check(!story_short_room_again(3, 2, 0), "after the third loss the team trains");
+    check(!story_short_room_again(1, 2, 1), "not with one of the two down");
+    check(story_short_room_again(1, 0, 0), "a team that was not counted");
+    check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
+
+    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
+    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
+
+    logger.log(
+        "AutoStory test: the short story: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's video tracker (AutoStoryScroll) and the flash of a
 //  poisoned Pokemon: every five steps the map is drawn as a mosaic for 10
 //  frames, and the player walks on through it (FldEffPoison_Start()). The
@@ -9733,6 +9824,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_poison_flash(logger);
         failed += check_look_after_stop(logger);
         failed += check_place(logger);
+        failed += check_short_story(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);
@@ -9927,11 +10019,11 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Claude.
     logger.log("App interface test: Claude.");
-    check(!view->claude_shown(), "Claude is not shown at first");
+    check(!view->claude_shown(), "the AI Assistant is not shown at first");
     view->click("app:claude");
     view->wait(0.3);
-    check(view->claude_shown(), "the button shows Claude");
-    check(has_content(save("program-claude", true)), "Claude's panel is drawn");
+    check(view->claude_shown(), "the button shows the AI Assistant");
+    check(has_content(save("program-claude", true)), "the AI Assistant is drawn");
     view->click("app:claude");
     view->wait(0.2);
     check(!view->claude_shown(), "and hides it again");

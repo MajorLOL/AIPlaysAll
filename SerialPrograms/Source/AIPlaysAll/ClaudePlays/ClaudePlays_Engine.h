@@ -153,9 +153,13 @@ struct Timing{
 };
 //  "1.4 s"
 std::string seconds_line(double seconds);
-//  "Reaction time: Claude 2.3 s a turn (slowest 4.1 s), the console 0.6 s
+//  "Reaction time: the AI 2.3 s a turn (slowest 4.1 s), the console 0.6 s
 //  an action." Empty before anything was timed.
 std::string timing_line(const Timing& timing, const std::string& who);
+
+//  In front of what the AI says, in show(). A host that shows only that (the
+//  Twitch stream) goes by it.
+extern const std::string AI_SAYS;
 
 
 struct Ending{
