@@ -106,7 +106,8 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
     * Required to fight, so have to do the SR method instead of run away
     * Soft reset programs are only for Ruby/Sapphire, as Emerald always has the same starting seed.
     * 
-    * This also assumes no dry battery.
+    * A dry battery is bad for this: soft_reset() closes its message, but Ruby and Sapphire then
+    * have the same starting seed after every reset too.
     */
 
     bool shiny_starter = false;
