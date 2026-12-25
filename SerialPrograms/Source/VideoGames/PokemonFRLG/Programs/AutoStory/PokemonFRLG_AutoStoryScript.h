@@ -786,6 +786,9 @@ inline int story_legacy_step(const std::string& segment_id, int step){
 //  Cave it walked into walls for 6 minutes and gave up. The program does
 //  know: the generator's legs carry their map and tile, from pret's map
 //  files. "index": the step that comes next (the detour plays before it).
+//  How the place starts in what the AI is told. story_detour_return_goal()
+//  has other words for it: the way back is to that place, not from it.
+inline constexpr const char* STORY_WHERE_NOW = "Where you are now";
 inline const char* story_dpad_word(DpadPosition dir){
     switch (dir){
     case DPAD_UP: return "up";
@@ -798,8 +801,10 @@ inline const char* story_dpad_word(DpadPosition dir){
 inline bool story_pokemon_center(const std::string& map){
     return map.find("Pokemon Center") != std::string::npos;
 }
-//  The moves of a leg, as "down 4, left 1, jump down, surf up 6".
-inline std::string story_leg_moves(const StoryScript& script, const StoryLeg& leg){
+//  The moves of a leg, as "down 4, left 1, jump down, surf up 6". "press":
+//  with the A at the end of a walk up to someone (the program presses it in
+//  the step after the walk).
+inline std::string story_leg_moves(const StoryScript& script, const StoryLeg& leg, bool press = true){
     std::string out;
     const StoryRun* runs = script.leg_runs(leg);
     //  Runs in the same direction (a CHECKED part after a WALK part) are one
@@ -848,7 +853,7 @@ inline std::string story_leg_moves(const StoryScript& script, const StoryLeg& le
         out += out.empty() ? "onto the warp where you stand" : ", the last step onto a warp (ladder, hole or entrance)";
         break;
     case LegEnd::INTERACT:
-        out += std::string(out.empty() ? "" : ", ") + "then face " + story_dpad_word(leg.face) + " and press A";
+        out += std::string(out.empty() ? "" : ", ") + "then face " + story_dpad_word(leg.face) + (press ? " and press A" : "");
         break;
     default:
         break;
@@ -962,7 +967,7 @@ inline std::string story_where_for_claude(
     for (size_t k = index; k < segment.step_count && k < index + 4; k++){
         const StoryStep& step = script.step(segment, k);
         if (step.type == StepType::WALK && step.leg >= 0 && (size_t)step.leg < script.leg_count){
-            out += std::string("Where you are now, from the game's own map data (exact; trust it over your memory of the game): ") +
+            out += std::string(STORY_WHERE_NOW) + ", from the game's own map data (exact; trust it over your memory of the game): " +
                 (k == index ? "" : "about ") + script.leg_start(script.leg(step.leg)) +
                 " (x, y: tiles from the top left corner of that map).\n";
             break;
@@ -1018,28 +1023,6 @@ inline std::string story_where_for_claude(
             (then[k].empty() ? "" : " (then the program: " + then[k] + ")") + "\n";
     }
     out += story_way_notes(script, legs, then);
-    return out;
-}
-
-//  For a rescue: a part fails again and again from the save at step "from",
-//  and Claude is to get the game past it. Its next steps, 30 at most, in the
-//  program's own notes. Not the saves: Claude may not save (the program does
-//  once Claude is done), and gave a rescue up at once over them (23 December
-//  2026). "until": the step the path goes on with after these; the step count
-//  of the part: with the next part.
-inline std::string story_steps_for_rescue(
-    const StoryScript& script, const StorySegment& segment, size_t from, size_t& until
-){
-    until = segment.step_count < from + 30 ? segment.step_count : from + 30;
-    std::string out;
-    for (size_t k = from; k < until; k++){
-        const StoryStep& step = script.step(segment, k);
-        if (step.type == StepType::SAVE){
-            continue;
-        }
-        out += std::to_string(k + 1) + ". " + (step.label != nullptr ? step.label : "") +
-            (step.text != nullptr && step.text[0] != 0 ? std::string(": ") + step.text : std::string()) + "\n";
-    }
     return out;
 }
 
