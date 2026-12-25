@@ -778,6 +778,66 @@ inline int story_legacy_step(const std::string& segment_id, int step){
     return step;
 }
 
+//  The same for Charmander's training for Blaine and Giovanni, which went from
+//  the Pokemon Mansion (Cinnabar) to Route 21 (Viridian) on 21 December 2026:
+//  C8_03 got 10 steps more, C8_05 5 more, C9_01 lost the flight to Viridian. A
+//  save made in between stands in front of the nurse of Cinnabar, and its step
+//  was one in Viridian now, or one that is not there any more.
+//  "data_id": the story data the save was written with (the fourth word of the
+//  program's save file; empty in one of build 61 or before). "segment_id" and
+//  "step" (1-based) are changed to where to go on. Returns false when they stay.
+//  The training that is done already is passed over: it goes by the levels.
+inline bool story_save_from_mansion(
+    const std::string& data_id, const std::string& starter, std::string& segment_id, int& step
+){
+    //  Every story data of AIPlaysAll before that change.
+    static const char* const MANSION_DATA[] = {
+        "", "a728f65db8", "ac31eb576e", "d85a618653", "72bf970e40", "b4b442c0a7", "5dbf06c909", "e07145c16f",
+        "2eff5c9f46", "f313115905", "cc00c0d382", "dfd25a1c54",
+    };
+    if (starter != "Charmander"){
+        return false;
+    }
+    bool mansion = false;
+    for (const char* id : MANSION_DATA){
+        mansion = mansion || data_id == id;
+    }
+    if (!mansion){
+        return false;
+    }
+    if (segment_id == "C8_03_GRIND_BLAINE"){
+        //  Step 6: after its last step, the save. That is C8_04, as it was.
+        if (step > 5){
+            segment_id = "C8_04_BLAINE";
+        }else if (step == 1){
+            return false;
+        }
+        step = 1;
+        return true;
+    }
+    if (segment_id == "C8_05_GRIND_GIOVANNI"){
+        if (step == 1){
+            return false;
+        }
+        step = 1;
+        return true;
+    }
+    if (segment_id == "C9_01_TO_VIRIDIAN"){
+        //  Step 6: healed in Viridian. (Step 7 is after its save: C9_02.)
+        if (step > 6){
+            segment_id = "C9_02_GIOVANNI";
+            step = 1;
+        }else if (step == 6){
+            step = 2;
+        }else{
+            segment_id = "C8_05_GRIND_GIOVANNI";
+            step = 1;
+        }
+        return true;
+    }
+    return false;
+}
+
 
 //  Where the player is between two steps, and the way the program walked
 //  since the last Pokemon Center, for Claude in a detour of the Twitch chat
