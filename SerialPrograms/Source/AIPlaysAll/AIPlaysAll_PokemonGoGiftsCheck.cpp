@@ -430,7 +430,7 @@ private:
 
 //  The friend list with ANNA and BERT on it, and the screens behind it.  The list shows a gift from both of them, and ANNA got one from you already (the
 //  arrow).  BACK closes a gift, then the profile, then the list; on the map it asks 'Do you want to exit Pokémon GO?'.  A swipe goes one friend further
-//  down the list, when there are more.
+//  down the list, when there are more.  The memory of the day stays from one round to the next.
 class GiftList : public FriendGame{
 public:
     enum class Gift{ THERE, SLOW, NONE };
@@ -439,6 +439,19 @@ public:
     //  visit, and the map is on the screen.  `below`: the friends further down, who have a gift as well (no name: it cannot be read).
     GiftList(Gift anna, int closes, const QStringList& below = {}) : m_anna(anna), m_closes(closes), m_below(below){ map = true; }
 
+    int start = 0;                                      //  the first round starts so many scrolls down the list
+    QStringList closers;                                //  a tap on one of these friends closes the list, every time
+    bool dead_swipes = false;                           //  the first swipe after every visit does nothing
+
+    //  So many rounds after each other: how each of them went and where the next one starts, and whose gifts were opened.
+    QString play(int rounds){
+        QStringList out;
+        for (int c = 0; c < rounds; c++){
+            const Round round = Gifts::gifts_round(*this);
+            out << QString("%1 -> %2").arg(round.failed ? "did not come off" : "came off").arg(load_gift_state(*this).scrolled);
+        }
+        return out.join(", ") + ", opened: " + m_opened.join(" ");
+    }
     //  How the round went, whose gifts were opened, and the screen that it ended on.
     QString play(){
         const Round round = Gifts::gifts_round(*this);
@@ -461,22 +474,25 @@ public:
             cv::rectangle(img, cv::Rect(330, 900, 80, 90), cv::Scalar(140, 140, 140), cv::FILLED);
         }
         if (m_screen == Screen::LIST){                  //  the texts of a friend, at another place for every swipe
-            cv::rectangle(img, cv::Rect(500, 500 + m_page * 50, 600, 40), cv::Scalar(20, 20, 20), cv::FILLED);
+            cv::rectangle(img, cv::Rect(500, 500 + (int)m_page * 50, 600, 40), cv::Scalar(20, 20, 20), cv::FILLED);
         }
         return img;
     }
     Nav::Lines lines() override{
         switch (m_screen){
         case Screen::LIST:
-            if (m_page > 0){
-                Nav::Lines out{line("SOCIAL FRIENDS PARTY", 230)};
-                if (!here().isEmpty()){
-                    out.push_back(line(here() + " TODAY", 800));
-                    out.push_back(line(here() + " SENT YOU A GIFT!", 870));
+        {
+            Nav::Lines out{line("SOCIAL FRIENDS PARTY", 230)};
+            const auto row = [&](const QString& name, int y){
+                if (!name.isEmpty()){
+                    out.push_back(line(name + " TODAY", y));
+                    out.push_back(line(name + (m_opened.contains(name) ? " CAUGHT PIKACHU!" : " SENT YOU A GIFT!"), y + 70));
                 }
-                return out;
-            }
-            return {line("SOCIAL FRIENDS PARTY", 230), line("ANNA TODAY", 800), line("ANNA SENT YOU A GIFT!", 870), line("BERT TODAY", 1300), line("BERT SENT YOU A GIFT!", 1370)};
+            };
+            row(m_page > 0 ? here() : "ANNA", 800);
+            row(m_page > 0 ? "" : "BERT", 1300);
+            return out;
+        }
         case Screen::PROFILE:
             return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
         case Screen::EXIT:
@@ -491,6 +507,10 @@ public:
             show(Screen::LIST);
         }else if (m_screen == Screen::LIST && y > 700){
             m_friend = m_page > 0 ? here() : y < 1100 ? "ANNA" : "BERT";
+            m_dead = dead_swipes;
+            if (closers.contains(m_friend)){
+                return show(Screen::MAP);
+            }
             const Gift gift = m_opened.contains(m_friend) ? Gift::NONE : m_friend == "ANNA" ? m_anna : Gift::THERE;
             m_gift_at = gift == Gift::SLOW ? t + 5 : 0;
             show(gift == Gift::THERE ? Screen::GIFT : Screen::PROFILE);
@@ -503,7 +523,10 @@ public:
     void drag(int, int, int, int) override{
         if (m_screen == Screen::LIST){
             m_swipes++;
-            m_page = std::min(m_page + 1, m_below.size());
+            if (!m_dead){
+                m_page = std::min(m_page + 1, m_below.size());
+            }
+            m_dead = false;
         }
     }
     void go_back() override{
@@ -521,6 +544,10 @@ public:
         }
     }
     bool wanted(const QString& key) override{ return key != "gifts_send"; }
+    std::optional<QByteArray> gift_state_read(const QString&) override{
+        return m_memory.isEmpty() ? QString(R"({"day": "%1", "scrolled": %2})").arg(today()).arg(start).toUtf8() : m_memory;
+    }
+    void gift_state_write(const QString&, const QByteArray& state) override{ m_memory = state; }
 
 private:
     enum class Screen{ MAP, LIST, PROFILE, GIFT, EXIT };
@@ -541,6 +568,8 @@ private:
     QString m_friend;
     double m_gift_at = 0;                               //  the moment at which a slow gift opens
     QStringList m_opened;
+    bool m_dead = false;                                //  the next swipe does nothing
+    QByteArray m_memory;
 };
 
 }
@@ -617,8 +646,9 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_list("no picture on the way back to the map", false, FriendList::After::NO_ANSWER, "came off");
     check_list("no friend read, and no picture on the way back", true, FriendList::After::NO_ANSWER, "did not come off");
     check_list("Stop on the way back to the map", false, FriendList::After::STOP, "stopped");
-    const auto check_gifts = [&](const char* what, GiftList::Gift anna, int closes, const char* wanted, const QStringList& pictures, const QStringList& below = {}){
+    const auto check_gifts = [&](const char* what, GiftList::Gift anna, int closes, const char* wanted, const QStringList& pictures, const QStringList& below = {}, bool dead_swipes = false){
         GiftList list(anna, closes, below);
+        list.dead_swipes = dead_swipes;
         const QString went = list.play();
         QStringList kept = list.kept;
         kept.removeAll("g_gifts_start.png");
@@ -628,20 +658,39 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
             failed++;
         }
     };
-    check_gifts("two gifts", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 1, at the map", {});
+    check_gifts("two gifts", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 2, at the map", {});
     //  (Until 24 December 2026 BACK was pressed twice on the profile: the list closed, and the gift of BERT stayed where it was.)
-    check_gifts("the list shows a gift that is not there", GiftList::Gift::NONE, 0, "came off, opened: BERT, swipes: 1, at the map", {"g_gift_none.png"});
-    check_gifts("a gift that is slow to open", GiftList::Gift::SLOW, 0, "came off, opened: ANNA BERT, swipes: 1, at the map", {});
-    check_gifts("the list closes once", GiftList::Gift::THERE, 1, "came off, opened: ANNA BERT, swipes: 1, at the map", {"g_gifts_lost.png"});
+    check_gifts("the list shows a gift that is not there", GiftList::Gift::NONE, 0, "came off, opened: BERT, swipes: 2, at the map", {"g_gift_none.png"});
+    check_gifts("a gift that is slow to open", GiftList::Gift::SLOW, 0, "came off, opened: ANNA BERT, swipes: 2, at the map", {});
+    check_gifts("the list closes once", GiftList::Gift::THERE, 1, "came off, opened: ANNA BERT, swipes: 2, at the map", {"g_gifts_lost.png"});
     check_gifts("the list closes twice", GiftList::Gift::THERE, 2, "did not come off, opened: ANNA BERT, swipes: 0, at the map", {"g_gifts_lost.png", "g_gifts_lost.png"});
     //  The run of 24 December 2026 at 18:18: a visit, and one screen after it without a new name.  The round before it had read more
-    //  than 30 friends below that one.
+    //  than 30 friends below that one.  (Names that could not be read are the probable cause: there is no picture of it.)
     const QStringList no_name{"g_gifts_no_name.png"};
-    check_gifts("a name that cannot be read, right after a visit", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA, swipes: 3, at the map", no_name, {"", "DORA"});
-    check_gifts("three names in a row that cannot be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 6, at the map", no_name, {"DORA", "", "", "", "EMMA"});
-    check_gifts("every name can be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 3, at the map", {}, {"DORA", "EMMA"});
-    check_gifts("the last swipe moves the list a little", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 2, at the map", {}, {"BERT"});
+    check_gifts("a name that cannot be read, right after a visit", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA, swipes: 4, at the map", no_name, {"", "DORA"});
+    check_gifts("three names in a row that cannot be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 7, at the map", no_name, {"DORA", "", "", "", "EMMA"});
+    check_gifts("every name can be read", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 4, at the map", {}, {"DORA", "EMMA"});
+    check_gifts("the last swipe moves the list a little", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 3, at the map", {}, {"BERT"});
     check_gifts("a list that moves and gives no name any more", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT, swipes: 8, at the map", no_name, QStringList(20, ""));
+    //  13 December 2026 at 21:41: a round ended right after a visit, after 5 friends of a long list.
+    check_gifts("the first swipe after a visit does nothing", GiftList::Gift::THERE, 0, "came off, opened: ANNA BERT DORA EMMA, swipes: 6, at the map", {}, {"DORA", "EMMA"}, true);
+    const auto check_places = [&](const char* what, int start, const QStringList& below, const QStringList& closers, int rounds, const char* wanted){
+        GiftList list(GiftList::Gift::THERE, 0, below);
+        list.start = start;
+        list.closers = closers;
+        const QString went = list.play(rounds);
+        if (went != wanted){
+            report << QString("FAILED: gifts, %1: the rounds '%2' and not '%3'").arg(what, went, wanted);
+            failed++;
+        }
+    };
+    //  (A list that closes is opened again once in a round: two such friends are needed to lose it.)
+    const QStringList below{"DORA", "EMMA", "FRED", "GINA", "HUGO", "IVAN"};
+    check_places("a friend who closes the list every time", 3, below, {"FRED"}, 2, "came off -> 0, came off -> 0, opened: EMMA GINA HUGO IVAN ANNA BERT DORA");
+    check_places("the list is lost further down than the round started", 3, below, {"FRED", "HUGO"}, 3,
+        "did not come off -> 5, came off -> 0, did not come off -> 5, opened: EMMA GINA IVAN ANNA BERT DORA");
+    check_places("the list is lost where the round started", 3, below, {"EMMA", "FRED"}, 1, "did not come off -> 0, opened: DORA");
+    check_places("no friend can be read where the round starts", 12, QStringList(30, ""), {}, 3, "did not come off -> 4, did not come off -> 0, came off -> 0, opened: ANNA BERT");
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);

@@ -780,7 +780,8 @@ Round gifts_round(Host& host){
     cv::Mat img = open_friend_list(host);
     host.save_picture("g_gifts_start.png", img);
     if (!is_friend_list(host, img)){
-        host.log("gifts: friend list not found - aborting (see debug/g_gifts_start.png)");
+        host.save_picture("g_gifts_not_found.png", img);        //  (a name of its own: the next try writes g_gifts_start.png again)
+        host.log("gifts: friend list not found - aborting (see debug/g_gifts_not_found.png)");
         for (int k = 0; k < 3; k++){
             host.back();
             host.sleep(2);
@@ -804,7 +805,8 @@ Round gifts_round(Host& host){
     std::optional<int> full_at;                         //  how far down the bag got full
     bool ended = false;
     std::set<QString> seen;
-    int idle_scrolls = 0;
+    int idle_scrolls = 0;                               //  so many looks in a row gave no new name
+    int still = 0;                                      //  so many swipes in a row did not move the list
     cv::Mat before;                                     //  the list before the scroll that was just made (nothing: a visit came after it)
     cv::Mat no_name;                                    //  the list after a scroll that gave no new name (nothing: no such list, or it is kept already)
     bool no_name_kept = false;
@@ -826,7 +828,7 @@ Round gifts_round(Host& host){
                 }
                 if (!back){
                     host.log("gifts: lost the friend list - aborting");
-                    ended = true;                       //  (the next round starts at the top)
+                    ended = scrolled <= state.scrolled; //  the next round goes on where it was lost; at the top when it got no further than its start
                     out.failed = true;
                     break;
                 }
@@ -864,6 +866,7 @@ Round gifts_round(Host& host){
         }
         if (todo.has_value()){
             idle_scrolls = 0;
+            still = 0;
             const cv::Mat list = img;
             if (!visit_friend(host, *todo, todo_open, todo_send, state)){
                 host.save_picture("g_gift_none.png", list);     //  (the list that showed a gift: which icon or line was it?)
@@ -875,11 +878,12 @@ Round gifts_round(Host& host){
             }
             continue;
         }
-        //  only stop when scrolling does not move the list any more (the end of it)
+        //  only stop when scrolling does not move the list any more (the end of it): twice, because one swipe can do nothing halfway down the list too
         const bool moved = !same_list(before, img);
         idle_scrolls = new_names ? 0 : idle_scrolls + 1;
-        if (idle_scrolls > 1 && (!moved || idle_scrolls > NO_NAME_LOOKS)){
-            if (moved){
+        still = moved || new_names ? 0 : still + 1;
+        if (still > 1 || idle_scrolls > NO_NAME_LOOKS){
+            if (still <= 1){
                 host.log(QString("gifts: no new name in %1 looks at the friend list - stopping here").arg(idle_scrolls));
             }
             ended = true;                               //  (the next round starts at the top)
@@ -900,8 +904,11 @@ Round gifts_round(Host& host){
         scrolled++;
         last = "a scroll";
     }
-    if (seen.empty()){                                  //  the list opened, but not one friend was read on it: 5 of the 92 rounds in the logs
-        out.failed = true;                              //  until 24 December 2026, and other rounds of those days read plenty
+    if (seen.empty() && !out.failed){                   //  the list opened, but not one friend was read on it: 5 of the 92 rounds in the logs
+        host.log("gifts: not one friend was read on the list (see debug/g_gifts_start.png)");  //  until 24 December 2026, and other rounds of those days read plenty
+        out.failed = true;
+        ended = false;                                  //  the next round starts a little higher: names that cannot be read do not hold it here for good
+        scrolled = std::max(state.scrolled - NO_NAME_LOOKS, 0);
     }
     const int next = next_start(state.scrolled, scrolled, ended, full_at, state.opened.size() > opened_before);
     if (next != state.scrolled){

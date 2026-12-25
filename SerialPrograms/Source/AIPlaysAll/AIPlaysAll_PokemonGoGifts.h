@@ -202,9 +202,10 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
 int next_start(int start, int scrolled, bool ended, const std::optional<int>& full_at, bool opened);
 //  The whole round: map, avatar, FRIENDS, the list from the place where the last round stopped, and back to the map.  (When there is nothing to do for
 //  today the list is not opened: that is no round that failed.)  A list that is lost on the way is opened again, once in a round.
-//  The list is at its end when a swipe does not move it any more.  (Until 24 December 2026 two looks without a new name were the end, and the look right
-//  after a visit was one of them: one screen after it whose names could not be read was enough.  In the run of that day the second round of the gifts ended
-//  that way after two visits, and three other rounds of the logs did so halfway down the list for certain.)
+//  The list is at its end when two swipes in a row do not move it any more.  (Until 24 December 2026 two looks without a new name were the end, and the
+//  look right after a visit was one of them: one screen after it whose names could not be read was enough, or one swipe that did nothing.  In the run of
+//  that day the second round of the gifts ended after two visits, probably at names that could not be read: there is no picture of it.  Three other rounds
+//  of the logs ended halfway down the list for certain.)  A list that is lost for good is gone on with in the next round, where it was lost.
 Round gifts_round(Host& host);
 //  A round, and when the bag got full in it: the clean-up, and another round for the gifts that are left.  Not when nothing could go (`clean_bag`
 //  returns how many items went).  Returns whether the last round came off.  (Until 23 December 2026 the bag was cleaned up at the next PokéStop, and the
