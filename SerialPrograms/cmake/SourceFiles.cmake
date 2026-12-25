@@ -653,6 +653,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/Environment/SystemSleep.h
     Source/CommonFramework/Environment/SystemSleep_Apple.tpp
     Source/CommonFramework/Environment/SystemSleep_Linux.tpp
+    Source/CommonFramework/Environment/SystemSleep_Tests.cpp
+    Source/CommonFramework/Environment/SystemSleep_Tests.h
     Source/CommonFramework/Environment/SystemSleep_Windows.tpp
     Source/CommonFramework/ErrorReports/CrashBacktrace.cpp
     Source/CommonFramework/ErrorReports/CrashBacktrace.h
