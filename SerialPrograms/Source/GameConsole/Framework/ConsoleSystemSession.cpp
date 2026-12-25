@@ -237,12 +237,18 @@ void ConsoleSystemSession::on_focus_out(){
         global_input_clear_state();
         global_input_remove_listener(*this);
 
-        for (ControllerEntry& controller : m_controllers){
-            std::string error = controller.session.try_run<AbstractController>([](AbstractController& controller){
-                controller.cancel_all_commands();
-            });
-            if (!error.empty()){
-                controller.session.logger().log(error, COLOR_RED);
+        //  AIPlaysAll: only to let go of what the user still holds. Cancelling
+        //  also drops the commands of a program that runs with the keyboard on
+        //  (Macro, AI Plays): a click elsewhere made it lose steps.
+        if (m_input_held){
+            m_input_held = false;
+            for (ControllerEntry& controller : m_controllers){
+                std::string error = controller.session.try_run<AbstractController>([](AbstractController& controller){
+                    controller.cancel_all_commands();
+                });
+                if (!error.empty()){
+                    controller.session.logger().log(error, COLOR_RED);
+                }
             }
         }
 
@@ -278,6 +284,7 @@ void ConsoleSystemSession::run_controller_input(ControllerInputState& state){
     std::lock_guard<Mutex> lg(m_lock);
 
 //    cout << "ConsoleSystemSession::run_controller_input()" << endl;
+    m_input_held = !state.is_neutral();
     for (ControllerEntry& controller : m_controllers){
         std::string error = controller.session.try_run<AbstractController>([&](AbstractController& controller){
             controller.run_controller_input(state);

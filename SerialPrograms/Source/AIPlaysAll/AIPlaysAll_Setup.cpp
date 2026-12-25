@@ -180,6 +180,7 @@ constexpr double ROW_H = 62;
 constexpr double HEADER_H = 44;
 
 const char* const URL_GUIDE = "https://pokemonautomation.github.io/SetupGuide/index.html";
+const char* const URL_GUIDE_SYSBOT = "https://pokemonautomation.github.io/SetupGuide/Controllers/Controller-sys-botbase.html";
 
 
 double clamp01(double x){
@@ -4887,7 +4888,7 @@ public:
             {"pico2", "pico2", "Raspberry Pi Pico 2 W", 1, nullptr},
             {"esp32", "esp32", "ESP32", 3, nullptr},
             {"esp32s3", "esp32s3", "ESP32-S3", 3, nullptr},
-            {"sysbot", "code:S3", "sys-botbase 3", 2, URL_GUIDE},
+            {"sysbot", "code:S3", "sys-botbase 3", 2, URL_GUIDE_SYSBOT},
             {"uart", "pico", "Pico W, UART mode", 5, URL_GUIDE_UART},
             {"uart2", "pico", "Pico W, advanced UART", 10, URL_GUIDE},
         };
@@ -14100,20 +14101,20 @@ const NetSpec& net_spec(const QString& route, const QString& console){
     //  buttons over Wi-Fi. Picked on the page of the boards of the Switch.
     static const NetSpec SYSBOT{
         "Connect a modded Switch",
-        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it: the boxes of Scarlet/Violet and Legends: Z-A (Box Reader) and the seed finder of Legends: Arceus.",
+        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it (Box Reader, Seed Finder, RNG Monitor).",
         "Address of the Switch, with :6000", "192.168.1.90:6000",
         "On the Switch",
         {
             {"This needs a Switch that runs custom firmware (Atmosphere). AIPlaysAll does not do the modding: follow Atmosphere's own documentation.", nullptr},
-            {"Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.", nullptr},
+            {"Install ldn_mitm and sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch. Without ldn_mitm the connection drops when a game uses local communication.", nullptr},
             {"System Settings, Internet on the Switch shows its address. Type it here with :6000 at the end and test the connection.", nullptr},
-            {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. The picture still comes through the capture card.", nullptr},
+            {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. Turn off other controllers, so that AIPlaysAll is player 1. The picture still comes through the capture card.", nullptr},
         },
-        "For buttons the wired ESP32-S3 stays the quickest: sys-botbase goes over Wi-Fi, with more variation. Use it without a board, or for reading memory.",
+        "For buttons the wired ESP32-S3 stays the quickest. sys-botbase 3 keeps the timing of a row of presses, but every reaction goes over Wi-Fi. Use it without a board, or for reading memory.",
         false,
         "Custom firmware can get the Switch and its account banned from Nintendo's online services. Keep a modded Switch offline, and use it at your own risk.",
         {
-            {"The Setup Guide (sys-botbase)", URL_GUIDE},
+            {"The Setup Guide (sys-botbase)", URL_GUIDE_SYSBOT},
             {"Atmosphere's documentation", "https://github.com/Atmosphere-NX/Atmosphere"},
         },
     };
@@ -14262,7 +14263,7 @@ public:
         //  The steps at the right, or what to try when the test found something wrong.
         const int cut = (int)m_message.indexOf('\n');
         if (m_stage == 3 && cut >= 0){
-            paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
+            m_lowest = paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
         }else{
             QStringList texts;
             std::vector<const char*> commands;
@@ -14270,7 +14271,7 @@ public:
                 texts << T(one.text);
                 commands.push_back(one.command);
             }
-            paint_list(painter, QRectF(1000, top, 780, 0), T(m_spec.panel_title), texts, commands, shown, false);
+            m_lowest = paint_list(painter, QRectF(1000, top, 780, 0), T(m_spec.panel_title), texts, commands, shown, false);
         }
 
         //  The quickest way, as everywhere in the setup: under the test.
@@ -14288,10 +14289,12 @@ public:
                 draw_text(painter, one, note.left() + 24, ny, note_font, white(0.88 * shown));
                 ny += note_line;
             }
+            m_lowest = std::max(m_lowest, note.bottom());
             //  The risk, under it.
             if (m_spec.warning != nullptr){
                 const QStringList warning_lines = wrap_text(note_font, T(m_spec.warning), 780 - 112);
                 const QRectF warning(140, note.bottom() + 14, 780, 40 + (double)warning_lines.size() * note_line);
+                m_lowest = std::max(m_lowest, warning.bottom());
                 panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(WARN_AMBER, 0.7 * shown), 1.6);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(with_alpha(WARN_AMBER, shown));
@@ -14347,8 +14350,9 @@ public:
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
         const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : m_canvas->request().vita_token_kept ? "kept" : "none";
-        return QString("console=%1;host=%2;token=%3;steps=%4;test=%5;message=%6")
-            .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString(test), m_message);
+        //  "lowest": where the lowest panel ends; the buttons begin at 950.
+        return QString("console=%1;host=%2;token=%3;steps=%4;lowest=%5;test=%6;message=%7")
+            .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString::number((int)std::ceil(m_lowest)), QString(test), m_message);
     }
 
 private:
@@ -14473,8 +14477,8 @@ private:
     }
 
     //  A panel with numbered lines (the steps, or what to try), as tall as
-    //  its lines; a line may have a command under it.
-    void paint_list(
+    //  its lines; a line may have a command under it. Returns where it ends.
+    double paint_list(
         QPainter& painter, const QRectF& place_rect, const QString& title,
         const QStringList& texts, const std::vector<const char*>& commands, double shown, bool warning
     ) const{
@@ -14529,6 +14533,7 @@ private:
             }
             y += 16;
         }
+        return box.bottom();
     }
 
 private:
@@ -14544,6 +14549,7 @@ private:
     int m_stage = 0;
     QString m_message;
     bool m_focused = false;
+    double m_lowest = 0;
     std::shared_ptr<PiCheck> m_check;
 };
 
@@ -20998,6 +21004,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(2.8);
         checker.check(sb_canvas.page_name() == "net" && sb_canvas.page_state().startsWith("console=sysbot;host=192.168.7.30:6000;token=no"), "which is the page of sys-botbase, with what was kept (" + sb_canvas.page_state().left(80) + ")");
         checker.check(sb_canvas.has_hit("net-link:0") && sb_canvas.has_hit("net-link:1") && !sb_canvas.has_hit("net-guide"), "with the Setup Guide and Atmosphere's documentation");
+        sb_canvas.click("net-link:0");
+        checker.check(sb_canvas.last_url().endsWith("Controllers/Controller-sys-botbase.html"), "the link to the guide's page of sys-botbase");
         sb_canvas.click("net-link:1");
         checker.check(sb_canvas.last_url().contains("Atmosphere"), "the link to Atmosphere's documentation");
         sb_canvas.click("net-test");
@@ -21009,6 +21017,26 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(0.3);
         save(sb_canvas, folder, "setup-67-net-sysbot");
         save_preview(sb_canvas, folder, "preview-net-sysbot");
+        //  The fullest page of this kind: it has to end above its buttons (and
+        //  the frame around the one with the focus) in every language.
+        {
+            const QString before = current_language_code();
+            for (const char* code : {"en", "nl", "de", "fr", "es"}){
+                preview_language(code);
+                sb_canvas.wait(0.2);
+                (void)sb_canvas.picture();
+                const int lowest = sb_canvas.page_state().section(";lowest=", 1).section(';', 0, 0).toInt();
+                checker.check(
+                    current_language_code() == code && lowest > 0 && lowest <= 944,
+                    QString("the page of sys-botbase ends above its buttons in \"") + code + "\" (" + QString::number(lowest) + ")"
+                );
+                if (QString(code) == "de"){
+                    save(sb_canvas, folder, "setup-67-net-sysbot-de");
+                }
+            }
+            preview_language(before);
+            sb_canvas.wait(0.2);
+        }
         sb_canvas.click("back");
         sb_canvas.wait(2.8);
         checker.check(sb_canvas.page_name() == "board", "Back leads to the boards");
@@ -21060,7 +21088,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         pad.click(VIRTUAL_PAD_CODE);
         pad.wait(2.8);
         checker.check(
-            pad.page_name() == "net" && pad.page_state() == "console=virtualpad;host=" + code + ";token=no;steps=4;test=idle;message=",
+            pad.page_name() == "net" && pad.page_state().startsWith("console=virtualpad;host=" + code + ";token=no;steps=4;") && pad.page_state().endsWith(";test=idle;message="),
             "which is its page (" + pad.page_state().left(80) + ")"
         );
         checker.check(pad.has_hit("net-link:0") && pad.has_hit("net-link:1") && !pad.has_hit("net-guide"), "with VIIPER and its driver");

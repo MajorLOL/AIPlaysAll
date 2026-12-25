@@ -38,7 +38,8 @@ public:
         }
         m_cv.notify_all();
         m_thread.wait_and_ignore_exceptions();
-        m_inhibit_fd.reset();
+        m_no_sleep_fd.reset();
+        m_screen_on_fd.reset();
         if (m_state.load(std::memory_order_relaxed) != SleepSuppress::NONE){
             try{
                 global_logger_tagged().log(
@@ -91,43 +92,16 @@ private:
             SleepSuppress before_state = m_state.load(std::memory_order_relaxed);
             SleepSuppress after_state = SleepSuppress::NONE;
 
-            bool need_inhibit = false;
-            std::string what;
-            if (m_no_sleep_requests > 0)
+            //  Two locks: one lock for both kinds kept the kind it was made for.
+            //  To keep the screen on takes "sleep" too: "idle" alone does not stop
+            //  the automatic suspend of every desktop (GNOME asks logind for it).
+            if (update_inhibitor(*proxy, m_no_sleep_fd, "sleep", m_no_sleep_requests + m_screen_on_requests > 0))
             {
-                need_inhibit = true;
-                what = "sleep";
                 after_state = SleepSuppress::NO_SLEEP;
             }
-            else if (m_screen_on_requests > 0)
+            if (update_inhibitor(*proxy, m_screen_on_fd, "idle", m_screen_on_requests > 0))
             {
-                need_inhibit = true;
-                what = "idle";
                 after_state = SleepSuppress::SCREEN_ON;
-            }
-            if (need_inhibit && !m_inhibit_fd)
-            {
-                try
-                {
-                    sdbus::UnixFd fd;
-                    proxy->callMethod("Inhibit")
-                        .onInterface("org.freedesktop.login1.Manager")
-                        .withArguments(what, "PokemonAutomation", "Keeping system awake", "block")
-                        .storeResultsTo(fd);
-                    m_inhibit_fd = std::make_unique<sdbus::UnixFd>(std::move(fd));
-
-                    global_logger_tagged().log("Acquired sleep inhibitor", COLOR_BLUE);
-                }
-
-                catch (const sdbus::Error &e)
-                {
-                    global_logger_tagged().log(std::string("DBus error: ") + e.what(), COLOR_RED);
-                }
-            }
-            else if (!need_inhibit && m_inhibit_fd)
-            {
-                m_inhibit_fd.reset();
-                global_logger_tagged().log("Released sleep inhibitor", COLOR_BLUE);
             }
 
             if (before_state != after_state)
@@ -140,15 +114,52 @@ private:
         }
     }
 
+    //  Takes or releases the lock "what" as needed. Returns true if it is held.
+    bool update_inhibitor(
+        sdbus::IProxy& proxy, std::unique_ptr<sdbus::UnixFd>& inhibit_fd,
+        const std::string& what, bool need_inhibit
+    )
+    {
+        if (need_inhibit && !inhibit_fd)
+        {
+            try
+            {
+                sdbus::UnixFd fd;
+                proxy.callMethod("Inhibit")
+                    .onInterface("org.freedesktop.login1.Manager")
+                    .withArguments(what, "PokemonAutomation", "Keeping system awake", "block")
+                    .storeResultsTo(fd);
+                inhibit_fd = std::make_unique<sdbus::UnixFd>(std::move(fd));
+
+                global_logger_tagged().log("Acquired sleep inhibitor: " + what, COLOR_BLUE);
+            }
+            catch (const sdbus::Error &e)
+            {
+                //  A warning: the program that asked for it runs all the same.
+                global_logger_tagged().warning(
+                    "Unable to acquire sleep inhibitor: " + what + ". DBus error: " + e.what()
+                );
+            }
+        }
+        else if (!need_inhibit && inhibit_fd)
+        {
+            inhibit_fd.reset();
+            global_logger_tagged().log("Released sleep inhibitor: " + what, COLOR_BLUE);
+        }
+        return inhibit_fd != nullptr;
+    }
+
 private:
     size_t m_screen_on_requests = 0;
     size_t m_no_sleep_requests = 0;
 
+    //  Before the thread that uses them.
+    std::unique_ptr<sdbus::UnixFd> m_no_sleep_fd;
+    std::unique_ptr<sdbus::UnixFd> m_screen_on_fd;
+
     bool m_stopping;
     ConditionVariable m_cv;
     AsyncTask m_thread;
-
-    std::unique_ptr<sdbus::UnixFd> m_inhibit_fd;
 };
 
 

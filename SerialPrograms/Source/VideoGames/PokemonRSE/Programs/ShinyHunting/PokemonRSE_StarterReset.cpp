@@ -91,6 +91,8 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
     StarterReset_Descriptor::Stats& stats = env.current_stats<StarterReset_Descriptor::Stats>();
 
+    home_black_border_check(env.console, context);
+
     /*
     * Settings: Text Speed fast.
     * Full screen, no filter? The device I'm using to test has similar looking output, but I don't have switch online+.

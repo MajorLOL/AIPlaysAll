@@ -420,6 +420,19 @@ bool InstanceRegistry::rename(const QString& id, const QString& name) const{
     return write_object(folder(id) + "installation.json", made);
 }
 
+QStringList others_to_open(
+    const std::vector<InstanceInfo>& list, const QString& first,
+    const std::function<bool(const QString& id)>& resume
+){
+    QStringList out;
+    for (const InstanceInfo& info : list){
+        if (info.id != first && !info.running && (info.at_start || resume(info.id))){
+            out << info.id;
+        }
+    }
+    return out;
+}
+
 bool InstanceRegistry::set_at_start(const QString& id, bool at_start) const{
     if (!valid_instance_id(id)){
         return false;
@@ -1357,6 +1370,20 @@ int run_instances_checks(Logger& logger){
         check(registry.set_at_start("2", true) && registry.read("2", NOW, false).at_start, "another one can open at start too");
         check(registry.set_at_start("2", false) && !registry.read("2", NOW, false).at_start, "and not again");
         check(!registry.set_at_start("../3", true), "only an installation is set, nothing else");
+
+        //  Which ones open next to the first, when the main window starts.
+        auto next_to = [&](const QString& first){
+            return others_to_open(registry.list(NOW, false), first, [](const QString&){ return false; });
+        };
+        check(next_to("1").isEmpty(), "the main window starts with installation 1, and with no other that was not asked for");
+        check(next_to("2") == QStringList({"1"}), "after an update in installation 2, installation 1 opens again too");
+        registry.set_at_start("3", true);
+        check(next_to("1") == QStringList({"3"}) && next_to("2") == QStringList({"1", "3"}) && next_to("3") == QStringList({"1"}), "one that is set to open at start opens too, whichever comes first");
+        registry.set_at_start("1", false);
+        check(next_to("2") == QStringList({"3"}), "installation 1 does not when it is kept from opening at start");
+        check(others_to_open(registry.list(NOW, false), "2", [](const QString& id){ return id == "1"; }) == QStringList({"1", "3"}), "unless its program is to start again");
+        registry.set_at_start("1", true);
+        registry.set_at_start("3", false);
         registry.rename("1", QString());
     }
 
@@ -1377,6 +1404,7 @@ int run_instances_checks(Logger& logger){
         check(!info.starting && !info.picture.isNull() && info.picture.width() == MINIATURE_WIDTH, "it has its miniature");
         check(close_to(info.picture.pixelColor(60, 135), QColor(220, 30, 30), 40), "the miniature is the picture (as a JPEG)");
         check(registry.read("2", NOW + INSTANCE_ALIVE_MSEC - 500, false).running, "a few seconds later it runs");
+        check(!others_to_open(registry.list(NOW + 1000, false), "1", [](const QString& id){ return id == "2"; }).contains("2"), "and it is not opened a second time");
         info = registry.read("2", NOW + INSTANCE_ALIVE_MSEC + 1000, true);
         check(!info.running && info.state.isEmpty() && info.pid == 0, "after that it does not run");
         check(!info.picture.isNull(), "and its last miniature stays");

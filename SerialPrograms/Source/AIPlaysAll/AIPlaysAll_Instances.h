@@ -264,6 +264,17 @@ private:
     QString m_scratch;
 };
 
+//  The main window starts with installation "first" on the screen. These open
+//  too, a moment later and out of sight: the ones that are set to "Open at
+//  start", and the ones whose program is to start again ("resume",
+//  AIPlaysAll_Resume.h). Installation 1 is one like the others here: after an
+//  update in another installation that one comes first (until 24 December 2026
+//  number 1 stayed closed then, with the program that had run in it).
+QStringList others_to_open(
+    const std::vector<InstanceInfo>& list, const QString& first,
+    const std::function<bool(const QString& id)>& resume
+);
+
 
 //  What this process tells the overview: the status and, when "picture" is not
 //  null, the miniature (it is kept as it was otherwise). Does nothing in a run
