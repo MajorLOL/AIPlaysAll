@@ -274,7 +274,10 @@ void ControllerSelectorWidget::descriptor_changed(
 //    cout << "descriptor_changed()" << endl;
     QMetaObject::invokeMethod(this, [=, this]{
         refresh_selection();
-        refresh_controllers(ControllerType::None, {});
+        //  AIPlaysAll: not an empty list. A connection that is ready at once
+        //  (mGBA Link) has sent its controllers before this signal, and the
+        //  box of the controller type stayed empty (24 December 2026).
+        refresh_controllers(m_session.controller_type(), m_session.available_controllers());
     }, Qt::QueuedConnection);
 }
 void ControllerSelectorWidget::controller_changed(
