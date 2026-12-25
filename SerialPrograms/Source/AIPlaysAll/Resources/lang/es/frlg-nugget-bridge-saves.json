@@ -1,0 +1,3 @@
+{
+ "<b>Periodically Save:</b><br>Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never save: a failed round then stops the program.": "<b>Guardar periódicamente:</b><br>Guarda la partida al empezar y cada vez que se consigue este número de pepitas (antes si una vuelta ha fallado). Si una vuelta falla, el juego se reinicia y sigue desde la última partida guardada, sin las pepitas conseguidas después. Pon cero para no guardar nunca: una vuelta fallida detiene entonces el programa."
+}
