@@ -228,10 +228,14 @@ POINTS = [
         "when": "*Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.",
         "does": "Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a "
                 "slot is empty) and fights: fast attacks, charged attacks with their little game, shields. "
-                "Afterwards the Shadow Pokémon is caught by the normal play. With the option off, a Rocket "
-                "stop is left alone for 30 minutes.",
+                "Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take "
+                "is left by the round button with the door. With the option off, a Rocket stop is left alone for "
+                "30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, "
+                "and left alone for 30 minutes when the game says so instead of opening it. When the game says so at "
+                "BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.",
         "log": ["Team GO Rocket at the stop - battling", "rocket: USE THIS PARTY", "rocket: the fight has started",
-                "rocket: fight ended after ", "rocket: back on the map", "Team Rocket - not battling"],
+                "rocket: fight ended after ", "rocket: back on the map", "rocket: the party was not taken",
+                "no battles with Team GO Rocket for ", "Team Rocket - not battling"],
         "pictures": ["g_rocket", "g_rocket_sN"],
         "funcs": ["rocket_battle", "rocket_fight"],
         "stop": "Finish or leave the fight by hand, go back to the map and press Start. A stop that went wrong "
@@ -241,7 +245,9 @@ POINTS = [
         "part": "map", "key": "find-pokemon", "title": "A Pokémon on the map",
         "when": "*Catch wild Pokémon* is on and the map shows a Pokémon.",
         "does": "The Pokémon is looked at a second time on a new picture (an effect that flashes by is gone "
-                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. A "
+                "then) and tapped. What stands at the foot of a PokéStop (a decoration of an event) is not tapped. What "
+                "is far away, close to the horizon, is not tapped either: it does not open from there. Low in front of "
+                "your trainer a tap hardly ever opens anything: the camera is turned first. A "
                 "screen that is not known yet after the tap is looked at again, at most 3 times. When no catch screen "
                 "opens (your buddy, a Pokémon that left), that place is left alone for 5 minutes.",
         "log": ["Pokémon on map (", "gone at second look", "the screen after the tap is not known yet",
