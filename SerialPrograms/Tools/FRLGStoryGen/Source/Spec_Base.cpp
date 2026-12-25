@@ -229,6 +229,29 @@ Json teach(int hm_rank, int party_slot, const std::string& move, const std::stri
     });
 }
 
+//  Teach a TM, which the program finds in the TM Case by the name of its move
+//  (its place depends on what was picked up and used). "MOVE|A|B": in place of A,
+//  or of B when it does not know A; else of the weakest one. When the TM is
+//  not there, the story goes on without it.
+Json teach_tm(int party_slot, const std::string& move){
+    return obj({
+        {"teach", obj({{"hm_rank", 0}, {"party_slot", party_slot}, {"move", move}, {"forget", -1}, {"tm", true}})},
+        {"label", "Teach " + move.substr(0, move.find('|'))},
+    });
+}
+
+//  Steps for some starters that are only done with the option "Short story"
+//  (SKIP_UNLESS_SHORT). After the last save of a segment, ending with a save
+//  on the tile where they start: no other step gets another number, and a save
+//  from before goes on after them.
+Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label){
+    Json variants = arr();
+    for (const std::string& v : starters){
+        variants.push_back(v);
+    }
+    return only(variants, L(obj({{"short_story", obj({{"steps", steps + L(save())}})}, {"label", label}})));
+}
+
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls){
     return obj({
         {"catch", obj({{"map", map_id}, {"tiles", tiles}, {"species", species}, {"balls", balls}})},
@@ -564,33 +587,59 @@ const std::vector<std::pair<std::string, int>>& TEAM_TRAINING(const std::string&
 }
 //  The option "Short story": what it changes of a training. "member" is ""
 //  for the lead. Most of the story's hours are training, and some two thirds
-//  of those are the team's. The lead and LAPRAS alone win the
-//  League too when the lead is a little higher (team-sim --gauntlet with the
-//  rooms in a row, the moves the story gives them, 15 FULL RESTOREs and the
-//  lead at strength 3): Charizard 78 with Lapras 54 in one go 77 times in
-//  100, and 88 times in 100 with up to three tries at a room, each from the
-//  save in front of it. So the members are not trained before the League,
-//  and LAPRAS once, for the League. The Rare Candies are kept for the lead,
-//  whose levels cost the most.
-//  Before the League the lead fights alone, and who else is in the party comes
-//  in when it is down. Those are not trained now, and Blaine is the one fight
-//  that shows: Charizard 52 with them wins 51 times in 100 (all of them at 42:
-//  100 times), and at 59 99 times. It costs no time, since the next training is
-//  on the same grass and goes to 66. The other fights stay above 90.
-//  Only Charmander for now: Squirtle and Bulbasaur need better moves first
-//  (with their present ones the two alone win far less often).
+//  of those are the team's. The lead and LAPRAS alone win the League too when
+//  the lead has good moves or is a little higher. So the members are left out,
+//  but for where the lead cannot do it alone:
+//  - Before the League the lead fights alone, and who else is in the party
+//    comes in when it is down. Not trained, they are no help any more: Charizard
+//    52 beats Blaine 51 times in 100 (100 times with all of them at 42), at 59
+//    99 times. Its next training is on the same grass, so that costs no time.
+//    Squirtle's and Bulbasaur's EEVEE is trained for Koga and the Silph Co.,
+//    Bulbasaur's LAPRAS for Blaine, Squirtle's for Giovanni and the rival after
+//    him.
+//  - The League: LAPRAS, without the Rare Candies, which are kept for the lead
+//    (its levels cost the most).
+//  Won, of 100 fights, with these levels: Squirtle 90 or more everywhere;
+//  Charmander 90 or more; Bulbasaur 92 or more, the rival of Route 22 80. The
+//  League without a loss (its rooms in a row, 15 FULL RESTOREs, the MAX ELIXIR
+//  after Bruno): Charmander 81, Squirtle 76, Bulbasaur 77; with up to three
+//  tries at a room, each from the save in front of it: 90, 97, 96. Squirtle
+//  and Bulbasaur with the moves of short_story() in the chapters 5, 6 and 9;
+//  with the story's own moves far less often. (battle-sim and team-sim
+//  --gauntlet, the reserves and the rooms' saves added; not on a console.)
+struct ShortLevel{
+    const char* key;
+    const char* starter;
+    const char* member;
+    int level;
+};
+const ShortLevel SHORT_LEVELS[] = {
+    {"BLAINE",      "CHARMANDER",   "",         59},
+    {"LEAGUE",      "CHARMANDER",   "",         78},
+    {"LEAGUE",      "CHARMANDER",   "LAPRAS",   54},
+
+    {"ERIKA",       "SQUIRTLE",     "",         45},
+    {"KOGA",        "SQUIRTLE",     "EEVEE",    35},
+    {"GIOVANNI",    "SQUIRTLE",     "LAPRAS",   50},
+    {"LEAGUE",      "SQUIRTLE",     "LAPRAS",   50},
+
+    {"ERIKA",       "BULBASAUR",    "",         42},
+    {"KOGA",        "BULBASAUR",    "EEVEE",    42},
+    {"BLAINE",      "BULBASAUR",    "LAPRAS",   45},
+    {"GIOVANNI",    "BULBASAUR",    "",         66},
+    {"LEAGUE",      "BULBASAUR",    "",         78},
+    {"LEAGUE",      "BULBASAUR",    "LAPRAS",   50},
+};
 void SHORT_TRAINING(const std::string& key, const std::string& starter, const std::string& member, GrindOpt& o){
-    if (starter != "CHARMANDER"){
-        return;
+    for (const ShortLevel& x : SHORT_LEVELS){
+        if (key == x.key && starter == x.starter && member == x.member){
+            o.short_level = x.level;
+            o.short_no_candies = !member.empty();
+            return;
+        }
     }
-    if (member.empty()){
-        o.short_level = key == "LEAGUE" ? 78 : key == "BLAINE" ? 59 : 0;
-    }else if (member == "LAPRAS" && key == "LEAGUE"){
-        o.short_level = 54;
-        o.short_no_candies = true;
-    }else{
-        o.short_skip = true;
-    }
+    //  The lead: as always. The team: not at all.
+    o.short_skip = !member.empty();
 }
 }
 

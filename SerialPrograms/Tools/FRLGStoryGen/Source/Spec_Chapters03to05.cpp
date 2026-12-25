@@ -314,6 +314,19 @@ Json CHAPTER5(){
                 setst({{"flags", {"FLAG_GOT_POKE_FLUTE"}}}),
                 heal(PC("LAVENDER"), "FujiToLavenderPC"),
                 save(),
+                //  Venusaur's one good move besides RAZOR LEAF until Giovanni's
+                //  EARTHQUAKE: RETURN, from the girl upstairs in the gate of Route
+                //  12 (Route12_NorthEntrance_2F_EventScript_Lass). She walks around
+                //  (7, 5), one tile each way: (7, 6) is one of her tiles, talked to
+                //  from (7, 7), outside them, as with the woman with HM02.
+                short_story({"BULBASAUR"}, Json{
+                    talk("MAP_ROUTE12_NORTH_ENTRANCE_2F", {
+                        .xy = {7, 6}, .mode = "talk", .label = "ToTM27Girl", .dirs = {"up"}, .patience = 180
+                    }),
+                    cutscene(2000, 30000, "TM27 Return"),
+                    teach_tm(1, "RETURN"),
+                    heal(PC("LAVENDER"), "Route12GateToLavenderPC"),
+                }, "TM27 for Venusaur?"),
             }},
         }),
     };
