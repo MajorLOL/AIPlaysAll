@@ -36,10 +36,18 @@ public:
         ReliableStreamConnectionPushing& connection
     );
     virtual ~DeviceHandle();
+
+    //  AIPlaysAll: the handlers run one at a time, on the thread that receives.
+    //  Both functions below wait for a handler that is running. So a handler
+    //  must not call them, and must not wait for an answer of the board either
+    //  (it is on the thread that brings the answer).
     void add_message_handler(
         uint8_t opcode,
         std::function<void(const MessageHeader*)> handler
     );
+    //  When this returns, no handler is running and none will run any more.
+    //  Whoever a handler uses calls this before it goes away.
+    void clear_message_handlers() noexcept;
 
     virtual bool cancel(std::exception_ptr exception) noexcept override;
 
@@ -196,6 +204,10 @@ private:
     std::deque<char> m_buffer;
 
     MessageLogger m_message_loggers;
+
+    //  AIPlaysAll: held while a handler runs. Nothing else is locked under it
+    //  than what the handler itself locks.
+    Mutex m_message_handlers_lock;
     std::map<uint8_t, std::function<void(const MessageHeader*)>> m_message_handlers;
 };
 

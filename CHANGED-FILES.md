@@ -1014,10 +1014,25 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Messages of the board (24 December 2026)
+
+- A `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `PABotBase2_DeviceHandle_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`
+- M `Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_Controller.cpp`, `NintendoSwitch_PABotBase2_Controller.h`, `NintendoSwitch_PABotBase2_OemController.cpp`, `NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.cpp`
+- M `SerialPrograms/Source/Controllers/SerialPort/SerialPABotBase.cpp`, `ControllerSession.cpp`, `RumbleListener.h`
+- M `SerialPrograms/Source/Integrations/PybindSwitchController.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A capture card in another USB port keeps its picture (24 December 2026)
 
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
+
+## FRLG RNG programs: the calibration in ms, the Teachy TV, and the game options (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RngHelper.h`, `PokemonFRLG_RngCalibration.cpp`, `PokemonFRLG_RngCalibration.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`, `PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_SidHelper.h`, and `.cpp` and `.h` of `PokemonFRLG_StarterRng`, `StaticRng`, `GiftRng`, `WildRng`, `RoamingLegendaryRng` and `EggRng` (the game options on the page)
 
 ## Raids with every Herba Mystica, and the backup save of Legends: Z-A (24 December 2026)
 

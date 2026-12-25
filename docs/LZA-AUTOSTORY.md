@@ -102,7 +102,7 @@ A file with the id of a built-in checkpoint takes its place. That is how to try 
 
 A file with a mistake is not played: Start says which file, which step and what is wrong with it.
 
-**Let Claude do it.** With *MCP server for AI agents* on in the settings, Claude Code on the same computer sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
+**Let an AI do it.** With *MCP server for AI agents* on in the settings, Claude Code on the same computer sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
 
 ### The file
 

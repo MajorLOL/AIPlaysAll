@@ -66,7 +66,7 @@ struct GameRescueResult{
     std::string note;
 };
 //  For a program that is stuck in a Switch game with a Pro Controller: the AI
-//  of the Claude panel (Haiku, or the local model) plays toward "goal" with
+//  of the AI Assistant (Haiku, or the local model) plays toward "goal" with
 //  the tools of AI Plays. It does not save and does not press HOME, and is
 //  stopped wherever it is after "limit_ms".
 GameRescueResult play_game_rescue(

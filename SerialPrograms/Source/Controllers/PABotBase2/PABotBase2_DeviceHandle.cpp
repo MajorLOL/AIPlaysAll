@@ -37,7 +37,14 @@ DeviceHandle::DeviceHandle(
 {
     connection.add_listener(*this);
     if (parent){
-        attach(*parent);
+        try{
+            attach(*parent);
+        }catch (...){
+            //  AIPlaysAll: the parent was cancelled just now. The destructor
+            //  does not run.
+            connection.remove_listener(*this);
+            throw;
+        }
     }
 }
 DeviceHandle::~DeviceHandle(){
@@ -81,6 +88,7 @@ void DeviceHandle::add_message_handler(
     uint8_t opcode,
     std::function<void(const MessageHeader*)> handler
 ){
+    std::lock_guard<Mutex> lg(m_message_handlers_lock);
     auto ret = m_message_handlers.emplace(opcode, std::move(handler));
     if (!ret.second){
         throw InternalProgramError(
@@ -88,6 +96,10 @@ void DeviceHandle::add_message_handler(
             "Duplicate Message Opcode: 0x" + tostr_hex(opcode)
         );
     }
+}
+void DeviceHandle::clear_message_handlers() noexcept{
+    std::lock_guard<Mutex> lg(m_message_handlers_lock);
+    m_message_handlers.clear();
 }
 bool DeviceHandle::cancel(std::exception_ptr exception) noexcept{
     if (CancellableScope::cancel(std::move(exception))){
@@ -528,9 +540,12 @@ void DeviceHandle::on_recv(const void* data, size_t bytes){
         }
         }
 
+        std::lock_guard<Mutex> lg(m_message_handlers_lock);
         auto iter = m_message_handlers.find(header->opcode);
         if (iter == m_message_handlers.end()){
-            return;
+            //  AIPlaysAll: this was "return": the messages behind this one
+            //  waited until the board sent something again.
+            continue;
         }
 
 //        MessageHandler& handler = *iter->second;

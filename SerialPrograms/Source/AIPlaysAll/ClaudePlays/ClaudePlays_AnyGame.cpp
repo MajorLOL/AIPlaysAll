@@ -1208,13 +1208,13 @@ std::string any_game_instructions(
     const PadLayout& layout, const AnyGameOptions& options, const GameFacts& facts, bool save_routine
 ){
     std::string text = options.external
-        ? "You are Claude, playing a game on " + layout.console + " through the tools of the program " + PROGRAM_NAME +
+        ? "You are the AI that plays a game on " + layout.console + " through the tools of the program " + PROGRAM_NAME +
           ". The program sees the console's screen through a capture card and works " + layout.name +
           " for you. The user who runs it gave you the goal in this conversation and reads along in the "
           "program's log.\n"
           "\n"
           "The game\n"
-        : "You are Claude, playing a game on " + layout.console + " through the program " + PROGRAM_NAME +
+        : "You are the AI that plays a game on " + layout.console + " through the program " + PROGRAM_NAME +
           ". The program sees the console's screen through a capture card and works " + layout.name +
           " for you. The user who started it gave you a goal and reads along in the program's log.\n"
           "\n"

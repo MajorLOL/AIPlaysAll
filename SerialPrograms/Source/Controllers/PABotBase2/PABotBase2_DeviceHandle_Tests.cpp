@@ -1,0 +1,684 @@
+/*  PABotBase2 Device Handle Tests
+ *
+ *  AIPlaysAll: the messages of a board and the controllers that take them,
+ *  with a board that is not there: what the program sends is answered here,
+ *  from another thread, as the thread of the serial port does.
+ *
+ */
+
+#include <string.h>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+#include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Concurrency/ConditionVariable.h"
+#include "Common/Cpp/Concurrency/Mutex.h"
+#include "Common/Cpp/PrettyPrint.h"
+#include "Common/Cpp/StreamConnections/PushingStreamConnections.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "Common/PABotBase2/Controllers/PABotBase2_Controller_NS1_OemController.h"
+#include "Common/PABotBase2/Controllers/PABotBase2_Controller_NS2_OemController.h"
+#include "Common/PABotBase2/PABotBase2_MessageProtocol.h"
+#include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.h"
+#include "Common/SerialPABotBase/SerialPABotBase_Protocol_IDs.h"
+#include "CommonFramework/StaticGlobals.h"
+#include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "Controllers/ControllerSession.h"
+#include "Controllers/PABotBase2/PABotBase2_Connection.h"
+#include "Controllers/PABotBase2/PABotBase2_DeviceHandle.h"
+#include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
+#include "Controllers/RumbleListener.h"
+#include "Controllers/SerialPort/SerialPABotBase.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h"
+#include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_ProController.h"
+#include "PABotBase2_DeviceHandle_Tests.h"
+
+namespace PokemonAutomation{
+namespace PABotBase2{
+
+
+namespace{
+
+
+//  An opcode that nobody knows.
+constexpr uint8_t UNKNOWN_OPCODE = 0xe7;
+
+
+std::string make_message(uint8_t opcode, const std::string& body = "", uint8_t id = 0){
+    MessageHeader header;
+    header.message_bytes = (uint16_t)(sizeof(MessageHeader) + body.size());
+    header.opcode = opcode;
+    header.id = id;
+    return std::string((const char*)&header, sizeof(header)) + body;
+}
+std::string make_message_u32(uint8_t opcode, uint32_t data, const std::string& body = "", uint8_t id = 0){
+    return make_message(opcode, std::string((const char*)&data, sizeof(data)) + body, id);
+}
+
+template <typename Condition>
+bool wait_until_true(Condition&& condition){
+    for (int c = 0; c < 2000; c++){
+        if (condition()){
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return false;
+}
+
+
+
+class FakeBoard final : public ReliableStreamConnectionPushing{
+public:
+    FakeBoard()
+        : m_thread([this]{ thread_loop(); })
+    {}
+    ~FakeBoard(){
+        {
+            std::lock_guard<Mutex> lg(m_lock);
+            m_stopping = true;
+        }
+        m_cv.notify_all();
+        m_thread.join();
+    }
+
+    //  What it says when it is asked for its status.
+    void set_status(uint32_t controller_id, bool ready, uint8_t player_lights){
+        std::lock_guard<Mutex> lg(m_lock);
+        m_controller_id = controller_id;
+        m_ready = ready;
+        m_player_lights = player_lights;
+    }
+    //  Once: the next status says ready, but in front of it, in the same
+    //  block, is this message. From then on the board is not ready.
+    void set_message_before_ready(std::string message){
+        std::lock_guard<Mutex> lg(m_lock);
+        m_message_before_ready = std::move(message);
+    }
+
+    size_t listeners() const{
+        return m_listeners.count_unique();
+    }
+
+    //  Something the board says by itself.
+    void say(std::string messages){
+        {
+            std::lock_guard<Mutex> lg(m_lock);
+            m_say.emplace_back(std::move(messages));
+        }
+        m_cv.notify_all();
+    }
+
+    size_t sent(uint8_t opcode) const{
+        std::lock_guard<Mutex> lg(m_lock);
+        size_t count = 0;
+        for (uint8_t item : m_sent){
+            count += item == opcode ? 1 : 0;
+        }
+        return count;
+    }
+
+
+public:
+    virtual void reliable_send_all_or_nothing(
+        Cancellable*, const void* data, size_t bytes
+    ) override{
+        receive(data, bytes);
+    }
+    virtual bool reliable_send_all_or_nothing(
+        Cancellable*, const void* data, size_t bytes, WallClock
+    ) override{
+        receive(data, bytes);
+        return true;
+    }
+    virtual bool wait_for_pending(WallDuration) override{
+        return true;
+    }
+
+
+private:
+    void receive(const void* data, size_t bytes){
+        MessageHeader header;
+        if (bytes < sizeof(header)){
+            return;
+        }
+        memcpy(&header, data, sizeof(header));
+        {
+            std::lock_guard<Mutex> lg(m_lock);
+            m_sent.emplace_back(header.opcode);
+            if (header.opcode == PABB2_MESSAGE_OPCODE_REQUEST_STATUS){
+                m_say.emplace_back(status_answer(header.id));
+            }else if (header.opcode == PABB2_MESSAGE_REQ_NS1_OEM_CONTROLLER_READ_SPI){
+                m_say.emplace_back(make_message(
+                    PABB2_MESSAGE_OPCODE_RET_DATA,
+                    std::string(sizeof(PABB_NintendoSwitch_ControllerColors), 0x20),
+                    header.id
+                ));
+            }
+        }
+        m_cv.notify_all();
+    }
+    std::string status_answer(uint8_t id){
+        const bool once = !m_message_before_ready.empty();
+        const bool ready = m_ready || once;
+        //  Connected, ready, paired; the lights; the paired address.
+        std::string status;
+        status += (char)(ready ? 7 : 4);
+        status += (char)(once ? 1 : m_player_lights);
+        status += std::string(6, 0x11);
+        std::string ret = m_message_before_ready + make_message_u32(
+            PABB2_MESSAGE_OPCODE_RET_U32_DATA, m_controller_id,
+            m_controller_id == PABB_CID_NONE ? "" : status,
+            id
+        );
+        if (once){
+            m_message_before_ready.clear();
+            m_ready = false;
+            m_player_lights = 0;
+        }
+        return ret;
+    }
+    void thread_loop(){
+        std::unique_lock<Mutex> lg(m_lock);
+        while (!m_stopping){
+            if (m_say.empty()){
+                m_cv.wait(lg);
+                continue;
+            }
+            std::string messages = std::move(m_say.front());
+            m_say.pop_front();
+            lg.unlock();
+            on_reliable_recv(messages.data(), messages.size());
+            lg.lock();
+        }
+    }
+
+
+private:
+    mutable Mutex m_lock;
+    ConditionVariable m_cv;
+    bool m_stopping = false;
+    uint32_t m_controller_id = PABB_CID_NONE;
+    bool m_ready = false;
+    uint8_t m_player_lights = 0;
+    std::string m_message_before_ready;
+    std::deque<std::string> m_say;
+    std::vector<uint8_t> m_sent;
+    std::thread m_thread;
+};
+
+
+class FakeConnection final : public Connection{
+public:
+    FakeConnection(Logger& logger, FakeBoard& board, ControllerType type){
+        set_status_line0("Fake board");
+        m_device = std::make_unique<DeviceHandle>(this, logger, board);
+        m_current_controller.store(type);
+        declare_ready();
+    }
+    ~FakeConnection(){
+        FakeConnection::cancel(nullptr);
+        m_device.reset();
+    }
+    virtual bool cancel(std::exception_ptr exception = nullptr) noexcept override{
+        if (Connection::cancel(std::move(exception))){
+            return true;
+        }
+        m_status.store(Status::NOT_CONNECTED);
+        return false;
+    }
+};
+
+
+
+
+class Test_DeviceHandle_Messages : public UnitTest{
+public:
+    Test_DeviceHandle_Messages()
+        : UnitTest("PABotBase2::DeviceHandle: messages and their handlers")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const uint8_t FIRST = PABB2_MESSAGE_OPCODE_CONSOLE_DISCONNECT;
+        const uint8_t THIRD = PABB2_MESSAGE_INFO_NS1_OEM_CONTROLLER_USB_DISALLOWED;
+
+        FakeBoard board;
+        DeviceHandle device(&scope, logger, board);
+
+        size_t first = 0;
+        uint32_t first_data = 0;
+        size_t third = 0;
+        device.add_message_handler(FIRST, [&](const MessageHeader* header){
+            first++;
+            first_data = ((const Message_u32*)header)->data;
+        });
+        device.add_message_handler(THIRD, [&](const MessageHeader*){
+            third++;
+            //  A handler may send (not wait for the answer).
+            MessageHeader request;
+            request.message_bytes = sizeof(request);
+            request.opcode = UNKNOWN_OPCODE;
+            device.send_request_with_no_response(request);
+        });
+
+        //  Three messages in one block. Nobody takes the one in the middle.
+        const std::string block =
+            make_message_u32(FIRST, 1234) +
+            make_message(UNKNOWN_OPCODE, "who knows") +
+            make_message(THIRD);
+        device.on_recv(block.data(), block.size());
+        if (first != 1 || first_data != 1234){
+            return "The first message of the block was not handled.";
+        }
+        if (third != 1){
+            return "The message behind an unknown one was not handled.";
+        }
+        if (board.sent(UNKNOWN_OPCODE) != 1){
+            return "A handler could not send.";
+        }
+
+        //  The same block, cut in the middle of the unknown message.
+        const size_t cut = sizeof(Message_u32) + 6;
+        device.on_recv(block.data(), cut);
+        if (first != 2 || third != 1){
+            return "A block with a part of a message was not handled well.";
+        }
+        device.on_recv(block.data() + cut, block.size() - cut);
+        if (first != 2 || third != 2){
+            return "The second part of a message was not handled well.";
+        }
+
+        //  Without handlers the messages go by, and new ones can be added.
+        device.clear_message_handlers();
+        device.on_recv(block.data(), block.size());
+        if (first != 2 || third != 2){
+            return "A handler ran after it was cleared.";
+        }
+
+        //  Clearing waits for the handler that is running.
+        std::atomic<bool> inside{false};
+        std::atomic<bool> go_on{false};
+        std::atomic<bool> done{false};
+        std::atomic<bool> cleared{false};
+        device.add_message_handler(FIRST, [&](const MessageHeader*){
+            inside.store(true);
+            wait_until_true([&]{ return go_on.load(); });
+            done.store(true);
+        });
+        std::thread receiver([&]{ device.on_recv(block.data(), block.size()); });
+        const bool entered = wait_until_true([&]{ return inside.load(); });
+        bool done_when_cleared = false;
+        std::thread closer([&]{
+            device.clear_message_handlers();
+            done_when_cleared = done.load();
+            cleared.store(true);
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        const bool too_early = cleared.load();
+        go_on.store(true);
+        receiver.join();
+        closer.join();
+        if (!entered){
+            return "The new handler did not run.";
+        }
+        if (too_early || !done_when_cleared){
+            return "Clearing the handlers did not wait for the one that was running.";
+        }
+        return true;
+    }
+};
+
+
+
+//  A connection is cancelled first and then taken apart, from the top: nothing
+//  may stay a listener of the part below it, which still receives.
+class Test_DeviceHandle_Closing : public UnitTest{
+public:
+    Test_DeviceHandle_Closing()
+        : UnitTest("PABotBase2::DeviceHandle: closing leaves no listener behind")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        struct FakePort : public UnreliableStreamConnectionPushing{
+            virtual size_t unreliable_send(const void*, size_t bytes) noexcept override{
+                return bytes;
+            }
+            size_t listeners() const{
+                return m_listeners.count_unique();
+            }
+        };
+
+        CancellableHolder<CancellableScope> parent;
+        FakePort port;
+        FakeBoard board;
+        {
+            ReliableStreamConnection stream(
+                &parent, logger, false,
+                GlobalThreadPools::unlimited_realtime(), port
+            );
+            DeviceHandle device(&parent, logger, board);
+            if (port.listeners() != 1 || board.listeners() != 1){
+                return "Nothing listens to the connection.";
+            }
+            parent.cancel(nullptr);
+        }
+        if (port.listeners() != 0){
+            return "The stream is gone, but the port still calls it.";
+        }
+        if (board.listeners() != 0){
+            return "The device handle is gone, but the stream still calls it.";
+        }
+
+        //  Closed while it was being opened.
+        try{
+            DeviceHandle device(&parent, logger, board);
+            return "A device handle in a scope that was cancelled.";
+        }catch (OperationCancelledException&){}
+        if (board.listeners() != 0){
+            return "The device handle was never made, but the stream calls it.";
+        }
+        return true;
+    }
+};
+
+
+
+//  The red line of a controller: it comes with the message of the board, and
+//  goes when the console has taken the controller again.
+template <typename ControllerClassType>
+std::string check_error_line(
+    Logger& logger, CancellableScope& scope,
+    ControllerType type, uint32_t controller_id,
+    const std::string& error_message, const std::string& error_text
+){
+    FakeBoard board;
+    board.set_status(controller_id, false, 0);
+    FakeConnection connection(logger, board, type);
+    auto controller = std::make_unique<ControllerClassType>(logger, connection, type);
+
+    auto line = [&]{
+        controller->get_player_number(scope);
+        return connection.raw_status_text();
+    };
+    auto has = [](const std::string& text, const std::string& what){
+        return text.find(what) != std::string::npos;
+    };
+
+    if (has(line(), error_text)){
+        return "An error before there was one.";
+    }
+
+    board.say(error_message);
+    if (!wait_until_true([&]{ return controller->error_string() == error_text; })){
+        return "The error did not arrive: " + error_text;
+    }
+    std::string text = line();
+    if (!has(text, error_text)){
+        return "The line does not say the error: " + text;
+    }
+
+    //  Ready, but the console gave it no player: not solved.
+    board.set_status(controller_id, true, 0);
+    text = line();
+    if (!has(text, error_text)){
+        return "The error went away before the console took the controller: " + text;
+    }
+
+    //  Solved.
+    board.set_status(controller_id, true, 1);
+    text = line();
+    if (has(text, error_text) || !has(text, "Connected") || !controller->error_string().empty()){
+        return "The error is still there after it was solved: " + text;
+    }
+    if (controller->get_player_number(scope) != NintendoSwitch::ControllerPlayerNumber::PLAYER1){
+        return "The wrong player number.";
+    }
+
+    //  The error arrives after the question and before the answer. The answer
+    //  says ready, but it is not about this error.
+    board.set_message_before_ready(error_message);
+    text = line();
+    if (!has(text, error_text) || controller->error_string() != error_text){
+        return "An error that is newer than the question was cleared: " + text;
+    }
+    text = line();
+    if (!has(text, error_text)){
+        return "A new error did not stay: " + text;
+    }
+
+    //  Solved again, and the controller goes while the board keeps talking.
+    //  The connection is still there: nothing may reach the controller.
+    board.set_status(controller_id, true, 1);
+    text = line();
+    if (has(text, error_text)){
+        return "The second error is still there after it was solved: " + text;
+    }
+    for (int c = 0; c < 200; c++){
+        board.say(error_message + make_message(UNKNOWN_OPCODE) + error_message);
+    }
+    controller.reset();
+    std::atomic<size_t> arrived{0};
+    try{
+        connection.device().add_message_handler(
+            ((const MessageHeader*)error_message.data())->opcode,
+            [&](const MessageHeader*){ arrived++; }
+        );
+    }catch (InternalProgramError& e){
+        return "The controller is gone, but its handlers are not: " + e.message();
+    }
+    board.say(error_message);
+    if (!wait_until_true([&]{ return arrived.load() > 0; })){
+        return "The connection received nothing after the controller was gone.";
+    }
+    connection.device().clear_message_handlers();
+    return "";
+}
+
+class Test_OemController_ErrorLine : public UnitTest{
+public:
+    Test_OemController_ErrorLine()
+        : UnitTest("PABotBase2: the error of a controller goes away when it is solved")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const std::string rejected = make_message_u32(PABB2_MESSAGE_OPCODE_CONSOLE_DISCONNECT, 1);
+        const std::string rejected_text = "Rejected by console. Please re-pair the controller.";
+        std::string error = check_error_line<NintendoSwitch::PABotBase2_ProController>(
+            logger, scope,
+            ControllerType::NintendoSwitch_WiredProController, PABB_CID_NintendoSwitch_WiredProController,
+            make_message(PABB2_MESSAGE_INFO_NS1_OEM_CONTROLLER_USB_DISALLOWED),
+            "Please enable \"Pro Controller Wired Communication\" in the Switch settings."
+        );
+        if (!error.empty()){
+            return "Wired not allowed: " + error;
+        }
+        error = check_error_line<NintendoSwitch::PABotBase2_ProController>(
+            logger, scope,
+            ControllerType::NintendoSwitch_WirelessProController, PABB_CID_NintendoSwitch_WirelessProController,
+            rejected, rejected_text
+        );
+        if (!error.empty()){
+            return "Rejected (NS1): " + error;
+        }
+        error = check_error_line<NintendoSwitch2::PABotBase2_ProController>(
+            logger, scope,
+            ControllerType::NintendoSwitch2_WiredProController, PABB_CID_NintendoSwitch2_WiredProController,
+            rejected, rejected_text
+        );
+        if (!error.empty()){
+            return "Rejected (NS2): " + error;
+        }
+        return true;
+    }
+};
+
+
+
+class Test_OemController_Rumble : public UnitTest{
+public:
+    Test_OemController_Rumble()
+        : UnitTest("PABotBase2: the rumble of the console")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        struct Listener : public RumbleListener{
+            std::atomic<size_t> count{0};
+            std::atomic<double> last{-1};
+            virtual void on_rumble(double magnitude) override{
+                last.store(magnitude);
+                count++;
+            }
+        };
+
+        FakeBoard board;
+        FakeConnection connection(logger, board, ControllerType::NintendoSwitch_WiredProController);
+        NintendoSwitch::PABotBase2_ProController controller(
+            logger, connection, ControllerType::NintendoSwitch_WiredProController
+        );
+        Listener listener;
+        controller.add_listener(listener);
+
+        //  The magnitude for the same packet on both sides. -1: no answer.
+        auto magnitude = [&](uint32_t bits){
+            const size_t before = listener.count.load();
+            std::string side;
+            for (int c = 0; c < 4; c++){
+                side += (char)(uint8_t)(bits >> (8 * c));
+            }
+            board.say(make_message(PABB2_MESSAGE_INFO_NS1_OEM_CONTROLLER_RUMBLE, side + side));
+            if (!wait_until_true([&]{ return listener.count.load() > before; })){
+                return -1.;
+            }
+            return listener.last.load();
+        };
+
+        std::string error;
+        auto expect = [&](const char* name, uint32_t bits, double expected){
+            const double actual = magnitude(bits);
+            if (error.empty() && std::abs(actual - expected) > 0.01){
+                error = std::string(name) + ": " + tostr_fixed(actual, 3) + " instead of " + tostr_fixed(expected, 3);
+            }
+        };
+        //  One sample of 7-bit values: neutral (00 01 40 40), the full strength
+        //  at 320Hz and 160Hz (00 c9 40 72), and the smallest that there is.
+        expect("neutral", 0x40400100, 0);
+        expect("320Hz and 160Hz", 0x7240c900, std::log10(2 * 1.00276 * (320. * 320 + 160. * 160) + 1));
+        expect("81.75Hz only", 0x40400204, std::log10(2 * 0.007843 * 81.75 * 81.75 + 1));
+        //  The other forms: one sample of 5-bit values, two samples (silent),
+        //  one with the bits of three samples, three samples, and nothing.
+        expect("one sample, 5 bits", 0x40000000 | (24u << 25) | (24u << 20), 0);
+        expect("two samples", 0x80000000, 0);
+        expect("two samples, not silent", 0x80000000 | 0x32640c90, 0);
+        expect("three samples in the first form", 0x40000002 | 0x32640c90, 0);
+        expect("three samples", 0xc0000000 | 0x32640c90, 0);
+        expect("no samples", 0, 0);
+        controller.remove_listener(listener);
+        if (!error.empty()){
+            return error;
+        }
+
+        //  The rumble of a Switch 2 is a known message, that is not logged.
+        MessageLogger messages;
+        NintendoSwitch2::PABotBase2_OemController::add_message_loggers(messages);
+        const std::string rumble = make_message(
+            PABB2_MESSAGE_INFO_NS2_OEM_CONTROLLER_RUMBLE,
+            std::string(sizeof(NintendoSwitch2::OemController_RumbleState), 0)
+        );
+        const MessageHeader* header = (const MessageHeader*)rumble.data();
+        if (messages.to_str(header).find("Unknown Opcode") != std::string::npos){
+            return "The rumble of a Switch 2 is an unknown message.";
+        }
+        struct CountingLogger : public Logger{
+            size_t lines = 0;
+            virtual void log(const std::string&, Color, LogLevel) override{ lines++; }
+        };
+        CountingLogger counter;
+        messages.log_recv(counter, false, header);
+        if (counter.lines != 0){
+            return "The rumble of a Switch 2 is in the log.";
+        }
+        return true;
+    }
+};
+
+
+
+//  A type that is offered to everyone can be made.
+class Test_OfferedControllers : public UnitTest{
+public:
+    Test_OfferedControllers()
+        : UnitTest("PABotBase2: the controllers that are offered can be made")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const uint32_t MADE[] = {
+            PABB_CID_NintendoSwitch_WiredController,
+            PABB_CID_NintendoSwitch_WiredProController,
+            PABB_CID_NintendoSwitch_WiredLeftJoycon,
+            PABB_CID_NintendoSwitch_WiredRightJoycon,
+            PABB_CID_NintendoSwitch_WirelessProController,
+            PABB_CID_NintendoSwitch_WirelessLeftJoycon,
+            PABB_CID_NintendoSwitch_WirelessRightJoycon,
+            PABB_CID_NintendoSwitch2_WiredController,
+            PABB_CID_NintendoSwitch2_WiredProController,
+            PABB_CID_NintendoSwitch2_WirelessProController,
+        };
+        const uint32_t NOT_MADE[] = {
+            PABB_CID_NintendoSwitch2_WiredLeftJoycon,
+            PABB_CID_NintendoSwitch2_WiredRightJoycon,
+            PABB_CID_NintendoSwitch2_WirelessLeftJoycon,
+            PABB_CID_NintendoSwitch2_WirelessRightJoycon,
+        };
+        const SerialPABotBase::SerialPABotBase2_Descriptor descriptor("Fake board");
+        for (uint32_t id : MADE){
+            const ControllerType type = SerialPABotBase::id_to_controller_type(id);
+            if (!SerialPABotBase::controller_is_valid(id) ||
+                ControllerSession::filter_controllers_for_display({type}).empty()
+            ){
+                return "Not offered: 0x" + tostr_hex(id);
+            }
+            FakeBoard board;
+            FakeConnection connection(logger, board, type);
+            if (descriptor.make_controller(logger, connection, type) == nullptr){
+                return "Offered, but it cannot be made: 0x" + tostr_hex(id);
+            }
+        }
+        for (uint32_t id : NOT_MADE){
+            const ControllerType type = SerialPABotBase::id_to_controller_type(id);
+            const bool shown = !ControllerSession::filter_controllers_for_display({type}).empty();
+            if (SerialPABotBase::controller_is_valid(id) != STATIC_GLOBALS.DEVELOPER_MODE ||
+                shown != STATIC_GLOBALS.DEVELOPER_MODE
+            ){
+                return "Offered without developer mode, but it cannot be made: 0x" + tostr_hex(id);
+            }
+        }
+        return true;
+    }
+};
+
+
+}
+
+
+
+void add_tests_DeviceHandle(UnitTestDatabase& database){
+    database.add<Test_DeviceHandle_Messages>();
+    database.add<Test_DeviceHandle_Closing>();
+    database.add<Test_OemController_ErrorLine>();
+    database.add<Test_OemController_Rumble>();
+    database.add<Test_OfferedControllers>();
+}
+
+
+
+}
+}

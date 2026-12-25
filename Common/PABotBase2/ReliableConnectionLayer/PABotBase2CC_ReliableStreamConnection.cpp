@@ -60,9 +60,10 @@ ReliableStreamConnection::~ReliableStreamConnection(){
     stop();
 }
 void ReliableStreamConnection::stop() noexcept{
-    if (cancel(nullptr)){
-        return;
-    }
+    //  AIPlaysAll: no "return" when it was cancelled already. The connection
+    //  that owns this cancels it first, and then this stayed a listener of the
+    //  serial port after it was gone.
+    cancel(nullptr);
     detach();
     m_unreliable_connection.remove_listener(*this);
     m_retransmit_thread.wait_and_ignore_exceptions();

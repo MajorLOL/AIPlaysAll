@@ -26,7 +26,8 @@
  *    the orange dot beside GO PASS (pass_dot), the orange bar CLAIM REWARD of a research that is done (claim_bars, read in the darkest of the three
  *    colours: darkest), the green button VIEW REWARDS under 'Claimable rewards', the orange button CLAIM ALL (claim_all_button) and the green button
  *    START ENCOUNTER under 'A Pokémon has appeared!'.  A picture without those colours (those of the stories) is looked at as before.
- *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).
+ *  - two passes that run at the same time stand side by side under the tabs (TROPICAL PARADISE | DECEMBER): each of them is looked at (row_names).  That
+ *    row is read in its darkest colours as well: in grey a name with a dot beside it is missed, and in the top of the page alone all of them are.
  *  - claim_rest(): nothing in the GO PASS while the button stays gold: the rest of the research (further down TODAY, EVENTS, SPECIAL).
  *  - the eggs: the row INCUBATORS slides up after INCUBATE (white letters on green too: 'no free incubator' 54 of 54 times, without a look at the row), and
  *    the infinite incubator is found by its colours, because its sign is not read (free_incubators).
@@ -74,6 +75,7 @@ inline constexpr double REST = 3 * 60 * 60;             //  s: after a look at a
 inline constexpr int REST_LOOKS = 3;                    //  claim_rest(): the pictures looked at going down TODAY, EVENTS or SPECIAL
 inline constexpr double ROW_FROM = 0.225;               //  the row of names under the two tabs (TODAY | EVENTS | SPECIAL, or the passes)
 inline constexpr double ROW_TO = 0.27;
+inline constexpr double ROW_ROOM = 0.02;                //  the text reader gets this much more of the page above and below that row
 inline constexpr double LETTER = 0.0161;                //  the width of a letter in that row, a fraction of the width
 inline constexpr double NAMES_APART = 0.07;             //  two words further apart than this are two names
 inline constexpr double DOT_TO_NAME = 0.06;             //  the name GO PASS is this far right of its orange dot
@@ -128,11 +130,15 @@ QString claim_rest(Map::Host& host, State& state);
 //  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
 //  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
 //  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> INCUBATE -> an incubator of the row INCUBATORS -> the map.
+//  An egg that is in an incubator already is known by the colour of its km and is not tapped (24 December); its page says it too, for when that is not seen.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.
+//  With a full Pokémon storage the game puts no egg in an incubator (25 December 2026: 'Your Pokémon storage is full.' came instead of the row): the eggs
+//  wait while the ball of the main menu is gold, and that is no failure.  Eggs that are in an incubator walk on and hatch as before.
 
 inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
-inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator, the next one waits this long
+inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator (or the notice of the full storage), the next one waits this long
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
+inline constexpr double EGG_KM_HEIGHT = 0.02;           //  the words of one km label are at most this far (a fraction of the height) above each other
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
 inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
 inline constexpr int EGG_OPEN_TRIES = 2;                //  still the main menu after tapping POKÉMON: wait once more, then tap it once more (INCUBATE too)
@@ -143,16 +149,19 @@ inline constexpr double EGG_TABS_BAND = 0.15;           //  the tabs TAGS / POK�
 //  gamebot.egg_state: when the eggs were looked at last (the wall clock).
 struct EggState{
     double t = 0.0;
+    bool full = false;                                  //  the eggs wait for room in the Pokémon storage, and the log has said so
 };
 
 //  The km labels of the eggs of the tab EGGS above Bonus Storage.
 struct EggLabel{
     QString walked;                                     //  '0', '9,5'
-    int km = 0;
+    double km = 0;                                      //  (an egg in an incubator can have half the distance: 2,5)
     int x = 0;
     int y = 0;
 };
-std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h);
+std::vector<EggLabel> egg_labels(const Nav::Lines& read, int h);
+//  Whether the egg of that label (one that walked '0') is in an incubator: the km that it walked are turquoise then, and dark grey without one.
+bool egg_incubated(const cv::Mat& img, const EggLabel& egg);
 //  The incubators of the page of an egg that may be used: the infinite one first, then those with 'N USE', left to right.
 struct Incubator{
     QString name;
@@ -174,8 +183,9 @@ std::optional<std::pair<int, int>> egg_tab(const Nav::Lines& lines, int h);
 
 //  still_main_menu(): whether the main menu is still open (SETTINGS and ITEMS are both read; the Pokémon storage has neither).
 bool still_main_menu(const Nav::Lines& lines);
-bool eggs_due(Map::Host& host, const EggState& state);
-//  Returns 'incubated', 'nothing' (no egg without an incubator, or no free incubator that costs nothing) or 'failed'.
+//  `img`: the map, where a gold ball says that the Pokémon storage is full.
+bool eggs_due(Map::Host& host, EggState& state, const cv::Mat& img);
+//  Returns 'incubated', 'nothing' (no egg without an incubator, no free incubator that costs nothing, or a full Pokémon storage) or 'failed'.
 QString incubate_eggs(Map::Host& host, EggState& state);
 
 

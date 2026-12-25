@@ -713,7 +713,7 @@ public:
             "AIPlaysAll:VitaClaudePlays",
             VITA_LIST_NAME, "AI Plays",
             "",
-            "Claude plays the game on the Vita toward a goal you give it: it looks at the Vita's screen and works "
+            "An AI plays the game on the Vita toward a goal you give it: it looks at the Vita's screen and works "
             "its buttons, sticks and touch screen, over the network.",
             PanelQualityStanding::EXPERIMENTAL
         )
@@ -725,39 +725,39 @@ class PlayProgram : public ComputerProgramInstance{
 public:
     PlayProgram()
         : SETUP_TEXT(
-            EXPERIMENTAL + "<b>Many games save by themselves:</b> what Claude does in the game can be final. Where "
+            EXPERIMENTAL + "<b>Many games save by themselves:</b> what the AI does in the game can be final. Where "
             "that matters, make a save or a backup of your own first.<br>"
-            "<b>What it does:</b> Claude, the AI model of Anthropic, plays the game toward the goal below. It gets "
+            "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
             "pictures of the Vita's screen and the text the program reads from it, and works the Vita: buttons "
             "pressed, buttons and sticks held, a button mashed, the touch screen touched. A picture takes a "
             "moment over Wi-Fi (the bridge sends about 2 MB a second), so this is for menus and games that wait, "
             "not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program asks Claude\", your Claude API key in the panel \"Claude\" (each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic). Without a key: let Claude "
-            "Code play (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the Vita\" once first."
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
+            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
+            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the Vita\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("vita")), LockMode::LOCK_WHILE_RUNNING, 0
         )
         , WHO()
         , GOAL(
-            "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the game is at, if "
-            "that helps, and when the goal is reached. (Not used when Claude Code plays: give the goal to Claude Code.)",
+            "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is at, if "
+            "that helps, and when the goal is reached. (Not used when another AI program plays: give the goal to that program.)",
             LockMode::LOCK_WHILE_RUNNING,
             "Look at the screen and say which game it shows, where it is at and what could be done from here. "
             "Do not press anything.",
             "For example: Open the game's menu and tell me how much money the player has."
         )
         , ABOUT(
-            "<b>About the game (optional):</b><br>Which game it is and what Claude should know about it: its "
-            "controls, where the save is, what to stay away from. Without it Claude finds out from the screen.",
+            "<b>About the game (optional):</b><br>Which game it is and what the AI should know about it: its "
+            "controls, where the save is, what to stay away from. Without it the AI finds out from the screen.",
             LockMode::LOCK_WHILE_RUNNING,
             "",
             "For example: Persona 4 Golden. CROSS confirms, the menu is TRIANGLE."
         )
         , TEXT_LANGUAGE(
             "<b>Language of the text:</b><br>The language of the text in the game. The program reads text from the "
-            "screen (the tool \"read_text\") in this language, and Claude is told which it is.",
+            "screen (the tool \"read_text\") in this language, and the AI is told which it is.",
             LanguageSet{
                 Language::English, Language::Japanese, Language::Spanish, Language::French, Language::German,
                 Language::Italian, Language::Korean, Language::ChineseSimplified, Language::ChineseTraditional,
@@ -766,7 +766,7 @@ public:
             true
         )
         , MODEL(
-            "<b>Model:</b><br>(Only when the program asks Claude.) The smallest model is the fastest and by far the "
+            "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the "
             "cheapest, and enough for simple goals. A larger one finds its way better, and costs many times more.",
             {
                 {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
@@ -778,19 +778,19 @@ public:
             Model::HAIKU
         )
         , MAX_ACTIONS(
-            "<b>Stop after actions:</b><br>An action is one thing Claude has the program do: a look, a reading, "
+            "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, a reading, "
             "some button presses, a touch, a wait.",
             LockMode::LOCK_WHILE_RUNNING,
             100, 1, 100000
         )
         , MAX_COST(
-            "<b>Stop at a cost of (US dollars):</b><br>(Only when the program asks Claude.) Estimated from "
-            "Anthropic's public prices; the invoice is what counts. 0: no limit.",
+            "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from "
+            "the public prices; the invoice is what counts. 0: no limit.",
             LockMode::LOCK_WHILE_RUNNING,
             0.50, 0, 1000
         )
         , PICTURE(
-            "<b>Pictures for Claude:</b><br>Of the whole screen. The full one shows small text better, costs more "
+            "<b>Pictures for the AI:</b><br>Of the whole screen. The full one shows small text better, costs more "
             "tokens and takes about four times as long over Wi-Fi.",
             {
                 {Picture::HALF, "half", "480 x 272 (about 174 tokens a picture, quickest)"},
@@ -800,8 +800,8 @@ public:
             Picture::HALF
         )
         , ALLOW_HOME(
-            "<b>Claude may press PS:</b><br>PS leaves the game for the Vita's LiveArea. Off: the program does not "
-            "press it, whatever Claude asks for.",
+            "<b>The AI may press PS:</b><br>PS leaves the game for the Vita's LiveArea. Off: the program does not "
+            "press it, whatever the AI asks for.",
             LockMode::LOCK_WHILE_RUNNING,
             false
         )
@@ -834,7 +834,7 @@ public:
         const std::string goal = trimmed(GOAL);
         if (!external){
             if (goal.empty()){
-                throw UserSetupError(env.logger(), "Write down a goal for Claude first.");
+                throw UserSetupError(env.logger(), "Write down a goal for the AI first.");
             }
             const std::string unavailable = PlaySession::why_unavailable(scope);
             if (!unavailable.empty()){

@@ -47,7 +47,7 @@ std::vector<KnownGame> make_known_games(){
     add(
         GameId::PLAYSTATION_1, "gran-turismo", "Gran Turismo",
         "This is a racing game: the d-pad steers, CROSS accelerates, SQUARE brakes. In the menus CROSS picks and "
-        "TRIANGLE goes back. The race goes on while Claude thinks: prefer holding a button for a while over "
+        "TRIANGLE goes back. The race goes on while the AI thinks: prefer holding a button for a while over "
         "many short presses.",
         "", 0
     );
@@ -97,7 +97,7 @@ std::vector<KnownGame> make_known_games(){
     add(
         GameId::NINTENDO_64, "mario-kart-64", "Mario Kart 64",
         "This is a racing game: the stick steers, A accelerates, B brakes, Z uses the item, R hops and, held "
-        "while steering, drifts. START pauses. The race goes on while Claude thinks: prefer holding a "
+        "while steering, drifts. START pauses. The race goes on while the AI thinks: prefer holding a "
         "button for a while over many short presses.",
         "", 0
     );
@@ -243,9 +243,9 @@ std::vector<KnownGame> make_known_games(){
         add(
             list, "ps4-gt7", "Gran Turismo 7",
             "This is a racing game: the left stick steers, R2 accelerates, L2 brakes. In the menus the d-pad moves and "
-            "the console's yes button picks. The race goes on while Claude thinks: prefer holding a button for a while "
+            "the console's yes button picks. The race goes on while the AI thinks: prefer holding a button for a while "
             "over many short presses. To drive the same race again and again (for credits), record one lap with the "
-            "program Macro and play it back, which is quicker than Claude deciding every turn.",
+            "program Macro and play it back, which is quicker than the AI deciding every turn.",
             "", 0
         );
     }
@@ -283,7 +283,7 @@ std::vector<KnownGame> make_known_games(){
     add_on(
         "wiiu", "wiiu-mario-kart-8", "Mario Kart 8",
         "This is a racing game: the left stick steers, A accelerates, B brakes, R hops and, held while "
-        "steering, drifts, L or ZL uses the item. PLUS pauses. The race goes on while Claude thinks: prefer "
+        "steering, drifts, L or ZL uses the item. PLUS pauses. The race goes on while the AI thinks: prefer "
         "holding a button for a while over many short presses.",
         ""
     );
@@ -340,7 +340,7 @@ std::vector<KnownGame> make_known_games(){
     add_on(
         "3ds", "3ds-mario-kart-7", "Mario Kart 7",
         "This is a racing game: the circle pad (the left stick here) steers, A accelerates, B brakes, R hops "
-        "and, held while steering, drifts, L uses the item. START pauses. The race goes on while Claude thinks: "
+        "and, held while steering, drifts, L uses the item. START pauses. The race goes on while the AI thinks: "
         "prefer holding a button for a while over many short presses.",
         ""
     );

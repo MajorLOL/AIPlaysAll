@@ -28,7 +28,6 @@
  "Where the AI runs": "Wo die KI läuft",
  "Claude, through Anthropic's API (the default)": "Claude, über die API von Anthropic (Standard)",
  "A local model (Ollama, LM Studio, llama.cpp...)": "Ein lokales Modell (Ollama, LM Studio, llama.cpp...)",
- "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes to Anthropic. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "Lass die KI auf deinem eigenen Computer laufen (oder auf einem anderen in deinem Netzwerk) statt Claude. Der Chat, AI Plays, Claudes Beobachtung und der Kommentar im Stream gehen dann alle an dieses eine Modell, und nichts geht an Anthropic. Es kostet nichts pro Nachricht, ist aber nur so gut wie das Modell: Ein kleines Modell spielt und antwortet viel schlechter als Claude.",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "Der Server muss die Messages API sprechen (unter /v1/messages): Ollama 0.14 oder neuer, LM Studio 0.4.1 oder neuer und llama-server von llama.cpp ab Dezember 2025 tun das. Das Modell muss Tools unterstützen (die ganze KI von AIPlaysAll arbeitet damit), und für AI Plays und \"look at the game\" muss es Bilder sehen können (ein Vision-Modell wie Qwen3-VL oder Gemma 3). Gib ihm einen Kontext von 32.768 Tokens oder mehr: Allein die Anweisungen von AI Plays sind lang.",
  "Server": "Server",
  "Another address": "Andere Adresse",
@@ -41,8 +40,6 @@
  "Local AI model": "Lokales KI-Modell",
  "A local model is set up; the network was not asked.": "Ein lokales Modell ist eingerichtet; das Netzwerk wurde nicht gefragt.",
  "The local model's server at %1 did not answer in %2 seconds.": "Der Server des lokalen Modells unter %1 hat nicht innerhalb von %2 Sekunden geantwortet.",
- "Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.": "Starte den Server (Ollama, LM Studio, llama.cpp) oder prüfe seine Adresse in Claudes Panel, Einstellungen, Wo die KI läuft.",
  "The server at %1 answers, but does not list the model %2.": "Der Server unter %1 antwortet, führt das Modell %2 aber nicht auf.",
- "Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.": "Claudes Panel, Einstellungen, Wo die KI läuft: Drücke \"Verbindung testen\" und wähle das Modell aus der Liste.",
  "The server at %1 answers and has the model %2. (Asking costs nothing.)": "Der Server unter %1 antwortet und hat das Modell %2. (Fragen kostet nichts.)"
 }
