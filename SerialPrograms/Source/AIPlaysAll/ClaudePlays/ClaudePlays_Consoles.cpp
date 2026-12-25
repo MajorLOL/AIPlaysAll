@@ -22,6 +22,10 @@ namespace{
 //  of their day. An iPhone upright: 19.5:9 (the iPhone X and later) or 16:9
 //  (the iPhone 8 and earlier, and the SE); lying down it fills the capture.
 const double ASPECT_4_3 = 4.0 / 3.0;
+//  The screens of the Game Boy (160 x 144) and the Game Boy Advance (240 x
+//  160): the built-in mGBA puts them in the middle of a black 16:9 picture.
+const double ASPECT_GAME_BOY = 160.0 / 144.0;
+const double ASPECT_GAME_BOY_ADVANCE = 240.0 / 160.0;
 const double IPHONE_UPRIGHT = 9.0 / 19.5;
 const double IPHONE_UPRIGHT_OLD = 9.0 / 16.0;
 
@@ -39,6 +43,11 @@ std::vector<ConsoleTraits> make_traits(){
     //  it): the timing the Switch programs were made with.
     const InputTiming direct;
     add("switch", direct, {}, "The board is the console's controller: the usual timing.");
+    //  No console: the emulator takes the buttons and gives the picture itself.
+    add(
+        "mgba", direct, {ASPECT_GAME_BOY, ASPECT_GAME_BOY_ADVANCE},
+        "The emulator mGBA, built into the program: the usual timing. The black beside the game is left out."
+    );
     add("ps3", direct, {ASPECT_4_3}, "A USB pad of the console: the usual timing. Older games are 4:3.");
     //  Through a Pico with OGX-Mini: one more USB hop of a millisecond or
     //  two, well inside a frame.
@@ -156,6 +165,10 @@ const ConsoleTraits& console_traits(const std::string& code){
         }
     }
     return traits[0];
+}
+
+std::string traits_code(const GameProfile& profile){
+    return profile.built_in_mgba ? "mgba" : profile.console;
 }
 
 std::string japanese_yes_no(PadKind pad){
@@ -362,6 +375,9 @@ int console_traits_tests(std::string& report){
     }
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
+        if (console_traits(traits_code(profile)).code != traits_code(profile)){
+            fail("no traits for the emulator of " + profile.identifier);
+        }
         if (console_traits(profile.console).code != profile.console){
             fail("no traits for the console " + profile.console + " of " + profile.identifier);
         }
@@ -458,6 +474,17 @@ int console_traits_tests(std::string& report){
         frame.lit = PictureBox{(1 - w) / 2, 0, w, 1};
         if (!near(content_box(1920, 1080, std::cref(frame), iphone, PictureBox()), frame.lit)){
             fail("an upright iPhone is not found");
+        }
+    }
+
+    //  The built-in mGBA: a Game Boy's picture and a Game Boy Advance's, in
+    //  the middle of its black 16:9 one.
+    const std::vector<double> mgba = console_traits("mgba").picture_aspects;
+    for (double aspect : {160.0 / 144.0, 240.0 / 160.0}){
+        const double part = aspect / (16.0 / 9.0);
+        frame.lit = PictureBox{(1 - part) / 2, 0, part, 1};
+        if (!near(content_box(1920, 1080, std::cref(frame), mgba, PictureBox()), frame.lit)){
+            fail("the picture of the built-in mGBA is not found");
         }
     }
 

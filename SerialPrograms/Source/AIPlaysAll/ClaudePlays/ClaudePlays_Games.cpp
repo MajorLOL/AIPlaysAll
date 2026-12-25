@@ -149,11 +149,9 @@ std::map<GameId, GameProfile> make_profiles(){
     auto game_boy = [&](GameId id, const char* identifier, const char* category, const char* name, const char* title, const char* notes){
         GameProfile profile{
             id, identifier, POKEMON + category, name, POKEMON + title,
-            std::string(notes) + " The picture is in the middle of the screen, with black beside it. The d-pad "
-            "walks and moves the cursor, A confirms and talks, B cancels. The overworld is a grid of tiles, and "
-            "the player cannot run. The game saves from its menu. Leave the sticks and the other buttons "
-            "alone: they are not the game's.",
-            PadKind::PRO_CONTROLLER, false,
+            std::string(notes) + " The d-pad walks and moves the cursor, A confirms and talks, B cancels. The "
+            "overworld is a grid of tiles, and the player cannot run. The game saves from its menu.",
+            PadKind::GAME_BOY, false,
         };
         profile.built_in_mgba = true;
         add(std::move(profile));
@@ -161,14 +159,16 @@ std::map<GameId, GameProfile> make_profiles(){
     game_boy(
         GameId::RED_BLUE_YELLOW, "PokemonRBY:ClaudePlays", " RBY",
         "Pokemon Red, Blue or Yellow", " Red, Blue, and Yellow",
-        "A Game Boy game. START is PLUS on this controller and opens the menu, SELECT is MINUS and swaps two "
-        "moves or items of a list."
+        "A Game Boy game. START opens the menu, SELECT swaps two moves or items of a list. CUT, SURF, "
+        "STRENGTH, FLASH and FLY are used from the menu: START, POKEMON, the member that knows the move, the "
+        "move, for CUT and SURF with the player facing the tree or the water. A in front of a tree or water "
+        "does nothing, and the game never says so."
     );
     game_boy(
         GameId::GOLD_SILVER_CRYSTAL, "PokemonGSC:ClaudePlays", " GSC",
         "Pokemon Gold, Silver or Crystal", " Gold, Silver, and Crystal",
-        "A Game Boy Color game with a clock: day and night differ. START is PLUS on this controller and opens "
-        "the menu, SELECT is MINUS and uses the item that is registered to it."
+        "A Game Boy Color game with a clock: day and night differ. START opens the menu, SELECT uses the item "
+        "that is registered to it."
     );
     add(GameProfile{
         GameId::ZELDA_TOTK,
@@ -244,6 +244,24 @@ std::map<GameId, GameProfile> make_profiles(){
         "A life simulation that runs on the Switch's clock, and saves by itself now and then. The left stick "
         "walks, and B held runs. A talks, picks up, uses the tool in hand and enters houses, B cancels, X "
         "opens the pockets, Y picks up an item that lies on the ground, ZL opens the NookPhone.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    //  (From guides and players, December 2026: not seen on a Switch here.)
+    add(GameProfile{
+        GameId::DRAGON_QUEST_MONSTERS_4,
+        "DragonQuestMonsters4:ClaudePlays",
+        "DQ Monsters 4",
+        "Dragon Quest Monsters: The Withered World",
+        "Dragon Quest Monsters 4",
+        "A role-playing game about raising monsters, which fight in turns. The left stick walks, and with L or R "
+        "held it dashes; the right stick turns the camera. A confirms, B cancels and jumps, X opens the menu, "
+        "MINUS the map. Wild monsters walk about in the open and a battle begins at a touch. In a battle ZR turns "
+        "Auto-Battle on and off, and ZL changes the speed. Scout, in a battle, tries to win a wild monster over. "
+        "Coming close to the Roots of Creation heals the team; when the whole team faints, half of the gold is "
+        "lost. There is one save, and with Autosave on the game saves over it by itself. A Synthesis makes a new "
+        "monster out of two, which are gone afterwards: do that, or say goodbye to a monster, only when the goal "
+        "asks for it.",
         PadKind::PRO_CONTROLLER,
         false,
     });
@@ -461,7 +479,7 @@ bool has_only_claude_plays(GameId id){
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
-    //  bulk.)
+    //  bulk, and Dragon Quest Monsters 4 with Reload Until Found.)
     case GameId::RED_BLUE_YELLOW:
     case GameId::GOLD_SILVER_CRYSTAL:
     case GameId::PLAYSTATION_3:
@@ -522,6 +540,7 @@ const std::vector<GameId>& all_games(){
         GameId::MARIO_KART_8_DELUXE,
         GameId::SPLATOON_3,
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
+        GameId::DRAGON_QUEST_MONSTERS_4,
         GameId::OTHER_GAMES,
         GameId::PLAYSTATION_3,
         GameId::ORIGINAL_XBOX,

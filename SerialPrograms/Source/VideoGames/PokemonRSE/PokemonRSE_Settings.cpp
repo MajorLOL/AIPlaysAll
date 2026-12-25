@@ -36,6 +36,7 @@ GameSettings::GameSettings()
         "Refer to the documentation for specific setups.",
         {
             {Device::switch_1_2,            "switch_1_2",           "Nintendo Switch 1 and 2"},
+            {Device::GbaEmulator,           "gba_emulator",         "GBA Emulator (mGBA, experimental)"},
             {Device::rg35xx,                "rg35xx",               "RG35XX"},
             {Device::tablet,                "tablet",               "tablet"},
             {Device::gameboyplayer,         "gameboyplayer",        "GameBoyPlayer"},
@@ -96,6 +97,7 @@ GameSettings::GameSettings()
 void GameSettings::on_config_value_changed(void* object){
     switch (DEVICE){
     case Device::switch_1_2:
+    case Device::GbaEmulator:
         GAME_BOX.X.set(0.09375);
         GAME_BOX.Y.set(0.00462963);
         GAME_BOX.WIDTH.set(0.8125);

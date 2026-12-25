@@ -116,9 +116,11 @@ using ReadMemory = std::function<std::vector<uint8_t>(uint32_t address, size_t b
 
 //  The party addresses known for FireRed and LeafGreen.
 const std::vector<uint32_t>& party_address_candidates();
-//  Where the save block pointers are (IWRAM).
-constexpr uint32_t SAVE_BLOCK_1_POINTER = 0x03005008;
-constexpr uint32_t SAVE_BLOCK_2_POINTER = 0x0300500C;
+//  Where the pointer to SaveBlock1 is (IWRAM), per language of the game. The
+//  pointer to SaveBlock2 comes right after it.
+constexpr uint32_t SAVE_BLOCK_POINTERS_ENGLISH = 0x03005008;
+constexpr uint32_t SAVE_BLOCK_POINTERS_EUROPEAN = 0x03004F58;   //  French, German, Italian, Spanish.
+constexpr uint32_t SAVE_BLOCK_POINTERS_JAPANESE = 0x03005048;
 
 //  Everything the program reads of a game at one time.
 struct Snapshot{

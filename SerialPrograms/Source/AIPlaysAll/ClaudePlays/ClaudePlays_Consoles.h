@@ -81,6 +81,9 @@ struct ConsoleTraits{
 //  The traits of a console by its code. An unknown code: those of the
 //  Switch.
 const ConsoleTraits& console_traits(const std::string& code);
+//  The code of the traits a game is played with: its console's, or "mgba"
+//  for the games of the mGBA built into the program.
+std::string traits_code(const GameProfile& profile);
 //  All of them, the Switch first.
 const std::vector<ConsoleTraits>& all_console_traits();
 

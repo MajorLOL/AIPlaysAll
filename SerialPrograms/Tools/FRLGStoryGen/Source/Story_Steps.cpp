@@ -322,6 +322,44 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         extend(out, sub);
         return true;
     }
+    if (const Json* u = step.get("short_story")){
+        //  Only with the option "Short story". The story after it is made as
+        //  if it was not there: it ends on the tile where it starts, and what
+        //  it picks up is still there for the walks that follow.
+        const Pos start = pos;
+        const WorldState saved_state = state;
+        const bool saved_surf = surfing;
+        const auto saved_came = maybe_came;
+        const auto saved_at = maybe_at;
+        const bool saved_has_strength = has_strength_used;
+        const std::string saved_strength_map = strength_map;
+        const size_t saved_strength_legs = strength_legs;
+        const bool saved_has_saved = has_saved_consumables;
+        const auto saved_saved_items = saved_items;
+        const int64_t saved_saved_repel = saved_repel;
+        Steps sub = run_all(run, at(*u, "steps"));
+        if (pos != start || surfing != saved_surf){
+            throw StoryError("short_story: the steps end at " + pos_repr(pos) + ", not " + pos_repr(start));
+        }
+        if (state.defeated != saved_state.defeated || state.items != saved_state.items
+            || state.repel_left != saved_state.repel_left
+        ){
+            throw StoryError("short_story: the steps change more than the bag (trainers, bought items, REPEL)");
+        }
+        state = saved_state;
+        maybe_came = saved_came;
+        maybe_at = saved_at;
+        has_strength_used = saved_has_strength;
+        strength_map = saved_strength_map;
+        strength_legs = saved_strength_legs;
+        has_saved_consumables = saved_has_saved;
+        saved_items = saved_saved_items;
+        saved_repel = saved_saved_repel;
+        engine.invalidate();
+        out.push_back(obj({{"type", "SKIP_UNLESS_SHORT"}, {"label", label_or(step, "Short story?")}, {"p0", (int)sub.size()}}));
+        extend(out, sub);
+        return true;
+    }
     if (const Json* u = step.get("unless_owned")){
         Pos start = pos;
         Steps sub = run_all(run, at(*u, "steps"));
@@ -1069,10 +1107,15 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
     }
     if (const Json* t = step.get("teach")){
         const std::string& move = at(*t, "move").as_string();
-        out.push_back(obj({
-            {"type", "TEACH_HM"}, {"label", "Teach " + move}, {"p0", at(*t, "hm_rank")},
+        const bool tm = truthy(*t, "tm");
+        Json taught = obj({
+            {"type", "TEACH_HM"}, {"label", "Teach " + (tm ? move.substr(0, move.find('|')) : move)}, {"p0", at(*t, "hm_rank")},
             {"p1", at(*t, "party_slot")}, {"p2", int_or(*t, "forget", -1)}, {"text", move},
-        }));
+        });
+        if (tm){
+            taught["p3"] = 1;
+        }
+        out.push_back(taught);
         return true;
     }
     if (has(step, "catch")){
@@ -1179,10 +1222,14 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
     if (const Json* h = step.get("heal_items")){
         static const std::map<std::string, int> modes{{"after_legendary", 1}, {"league_again", 2}, {"league_again_last", 3}};
         auto it = h->is_string() ? modes.find(h->as_string()) : modes.end();
-        out.push_back(obj({
+        Json healed = obj({
             {"type", "HEAL_ITEMS"}, {"label", label_or(step, "Heal with items")},
             {"p0", it == modes.end() ? 0 : it->second},
-        }));
+        });
+        if (truthy(step, "short_pp")){
+            healed["p1"] = 1;
+        }
+        out.push_back(healed);
         return true;
     }
     if (has(step, "boulder")){

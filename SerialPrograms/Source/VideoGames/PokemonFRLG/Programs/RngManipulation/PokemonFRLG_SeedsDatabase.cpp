@@ -114,7 +114,7 @@ SeedsDatabase::SeedsDatabase(const std::string& json_path){
 }
 
 
-SeedMatch SeedsDatabase::find_seed(uint16_t target_seed, SoundSetting sound, int radius) const{
+SeedMatch SeedsDatabase::find_seed(uint16_t target_seed, SoundSetting sound, int radius, bool allow_blackout) const{
     struct Variant{
         BlackoutButton extra_button;
         uint16_t search_value;
@@ -137,6 +137,9 @@ SeedMatch SeedsDatabase::find_seed(uint16_t target_seed, SoundSetting sound, int
             continue;
         }
         for (const Variant& variant : variants){
+            if (variant.extra_button != BlackoutButton::None && !allow_blackout){
+                continue;
+            }
             for (size_t i = 0; i < column.seeds.size() && i < m_delays.size(); i++){
                 if (column.seeds[i] != variant.search_value){
                     continue;
