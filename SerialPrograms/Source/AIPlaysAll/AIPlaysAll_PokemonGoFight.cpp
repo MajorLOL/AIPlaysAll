@@ -256,6 +256,7 @@ void Fight::see(const Features& feat){
 //  The Poké Balls of our name box: `red` of our three can still fight. A Pokémon that faints from a
 //  charged attack is gone without its HP bar ever being seen empty; its ball turning grey is the sign.
 void Fight::see_balls(int red){
+    balls_seen = seen;
     if (red != balls_red){
         balls_red = red;
         balls_rows = 1;
@@ -690,6 +691,25 @@ void Fight::set_active(std::optional<int> cp_in){
             return;
         }
     }
+    if (ask_balls && dead.count(m_before) != 0 && std::abs(team[(size_t)m_before].cp - cp) <= 1 && balls_rows >= 2
+        && 3 - balls_red < (int)dead.size() && seen - balls_seen <= foe_every){
+        //  The name box shows the one that was taken for fainted last, and fewer balls are grey than we count: it did not faint, and the
+        //  one that we took to have come in for it never did (see came_in()).
+        Mon& m = team[(size_t)m_before];
+        log("fight: " + m.label() + " is on the field - it had not fainted, " + me_mon().label() + " did not come in");
+        if (m_came_mon == me){
+            me_mon().hp = m_came_hp;
+            me_mon().hp_float = m_came_hp_float;
+        }
+        dead.erase(m.pos);
+        const int reads = my_reads;
+        enter(m.pos, true);                         //  (the bar that was read is the bar of this one)
+        my_reads = reads;
+        m.hp = round_half_even(my_hp * m.max_hp);
+        m.hp_float = false;
+        named_at = seen;
+        return;
+    }
 }
 
 //  Our HP bar was nearly empty and is full now: our Pokémon fainted and the next one came in.
@@ -705,6 +725,12 @@ void Fight::came_in(){
     }
     if (seen - m_entered_at < JUST_CAME_IN && clock - m_entered_clock < JUST_CAME_IN_S){
         return;                                     //  (it came in a moment ago: the empty bar was its entrance)
+    }
+    if (ask_balls && balls_rows >= 2 && !fainted_more() && seen - balls_seen <= foe_every){
+        //  Nobody fainted: the nearly empty bar was the misread (24 December 2026, 16:35:12: Zeraora stood there with 74% and one grey
+        //  ball, Snorlax was taken to be on the field for the 40 seconds that followed, its attack and its HP were counted with).
+        log("fight: our HP bar is full again, but no other Pok\u00e9 Ball of ours is grey - " + me_mon().label() + " is still on the field");
+        return;
     }
     log("fight: our HP bar is full again - " + team[(size_t)others[0]].label() + " is on the field (not "
         + me_mon().label() + ", which fainted)");
@@ -977,10 +1003,12 @@ Thrown Fight::thrown(int button, const Move& move, const QString& why){
 
 //  (button, Move, why) of the charged attack to throw now, none to go on with the fast attack.
 std::optional<Thrown> Fight::throw_now(){
+    held_back.clear();
     if (!lit[0] && !lit[1]){
         return {};
     }
     if (one && need_labels){                        //  one button in the middle and its name not read yet: PvPoke's guess may be another move
+        held_back = "the name under its button is not read yet";
         return {};                                  //  (Night Slash thrown, Dig it was: its little game swiped for the wrong type, build 0.3.0.25)
     }
     std::vector<std::pair<int, Move>> lit_moves;
@@ -991,6 +1019,7 @@ std::optional<Thrown> Fight::throw_now(){
         }
     }
     if (lit_moves.empty()){
+        held_back = "it is not known which attack is on the button";
         return {};
     }
     if (!foe.has_value()){                          //  (foe unknown) the move with the most damage per energy
@@ -1013,6 +1042,7 @@ std::optional<Thrown> Fight::throw_now(){
             //  same turn and both faint (13 December, build 0.3.8.6: Toxtricity at 10% with Power-Up Punch ready farmed a Ninetales
             //  at 5% for 6 s, and fainted with it).  A charged attack finishes it at once and nothing hits back meanwhile.
             if (!low_hp() || foe_shields > 0){
+                held_back = choice.reason;
                 return {};
             }
             std::optional<size_t> finisher;
@@ -1024,6 +1054,7 @@ std::optional<Thrown> Fight::throw_now(){
                 }
             }
             if (!finisher.has_value()){
+                held_back = choice.reason;
                 return {};
             }
             const Move& m = lit_moves[*finisher].second;
@@ -1547,6 +1578,7 @@ Switched Fight::switch_in(const std::vector<std::pair<int, int>>& tiles, std::op
 
 void Fight::enter(int mon, bool keep_hp){
     Mon& m = team[(size_t)mon];
+    m_before = me;
     m_came_mon = mon;
     m_came_hp = m.hp;
     m_came_hp_float = m.hp_float;
@@ -2111,6 +2143,52 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
         f.lit[0] = true;
         const std::optional<Thrown> t = f.throw_now();
         own(t.has_value(), "both nearly down, the foe without shields: no charged attack is thrown (the energy is lost when we faint)");
+        own(f.held_back.isEmpty(), "an attack that is thrown was held back: " + f.held_back);
+    }
+    //  ---- 24 December 2026, 16:35: who is on the field when our HP bar is misread.  Toxtricity has fainted, Weezing is on the field.
+    if (party.has_value() && party->size() == 3){
+        const auto pictures = [](Fight& f, int n, double hp, int red){
+            for (int i = 0; i < n; i++){
+                Features feat;
+                feat.hud = true;
+                feat.hp_me = hp;
+                feat.hp_foe = 0.5;
+                feat.has_balls = true;
+                feat.balls[0] = red;
+                feat.balls[1] = 3 - red;
+                f.see(feat);
+            }
+        };
+        const auto second = [&](Fight& f){
+            f.ask_balls = true;
+            f.foe_every = 50;
+            f.dead = {0};
+            f.team[0].hp = 0;
+            f.me = 1;
+            pictures(f, 60, 0.75, 2);
+        };
+        Fight f(*party);
+        second(f);
+        pictures(f, 3, 0.1, 2);                     //  (a misread, on picture after picture)
+        pictures(f, 3, 0.75, 2);
+        own(f.me == 1 && f.dead == std::set<int>{0} && std::abs(f.my_hp - 0.75) < 0.01,
+            "our HP bar is full again and no other ball is grey: another one is taken to be on the field");
+        Fight g(*party);
+        second(g);
+        pictures(g, 3, 0.1, 2);
+        pictures(g, 1, 1.0, 1);                     //  (its ball is grey now: this one did faint)
+        pictures(g, 2, 1.0, 1);
+        own(g.me == 2 && g.dead == std::set<int>{0, 1}, "ours fainted and its ball is grey: the next one is not on the field");
+        Fight h(*party);                            //  taken for fainted all the same: the name box and the balls say that it is there
+        second(h);
+        h.ask_balls = false;
+        pictures(h, 3, 0.1, 2);
+        pictures(h, 60, 0.75, 2);
+        own(h.me == 2 && h.dead == std::set<int>{0, 1}, "the story of a Pok\u00e9mon that is taken for fainted and is not does not hold any more");
+        h.ask_balls = true;
+        h.set_active((*party)[1].cp);
+        own(h.me == 1 && h.dead == std::set<int>{0} && h.team[1].hp > 0.7 * h.team[1].max_hp && h.team[2].hp > 0,
+            "the name box shows Weezing and one ball is grey: it is still taken for fainted");
     }
     report << QString("%1 fights of battle_fight.py (%2 calls): %3 differ").arg(fights.size()).arg(steps_done).arg(wrong);
     return wrong;

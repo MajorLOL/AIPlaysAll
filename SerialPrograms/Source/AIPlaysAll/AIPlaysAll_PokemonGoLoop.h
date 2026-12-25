@@ -19,6 +19,7 @@
 #define PokemonAutomation_AIPlaysAll_PokemonGoLoop_H
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <map>
@@ -150,6 +151,9 @@ private:
     std::atomic<bool> m_quit{false};
     Planner m_sweep;
     std::optional<Point> m_aim;
+    void between_touches();
+    std::chrono::steady_clock::time_point m_up;     //  when the last finger went up ...
+    bool m_own = false;                     //  ... and whether that was a touch the loop asked for (both: only with m_lock)
     std::atomic<int> m_taps{0};
     std::atomic<int> m_swipes{0};
     std::thread m_thread;

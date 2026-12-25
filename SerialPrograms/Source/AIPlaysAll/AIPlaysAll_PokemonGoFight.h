@@ -159,6 +159,9 @@ public:
     int label_tries = 0;
     std::set<int> dead;
     int throws = 0;
+    bool ask_balls = false;                                 //  nobody of ours is taken for fainted while the balls say otherwise (the loop turns it
+                                                            //  on; the stories of the Python fight were told without it)
+    QString held_back;                                      //  why the last throw_now() did not throw what is ready ("" when it did, or nothing is)
     int shields_back = 6;
     std::pair<int, int> tile = {0, 1};
     QHash<QString, QStringList> foe_seen;
@@ -176,6 +179,7 @@ public:
     int balls_rows = 0;
     long long seen = 0;
     long long balls_at = 0;
+    long long balls_seen = -1000000;                        //  the last picture on which all three were seen
     long long named_at = -1;
     int my_reads = 0;
     double my_read = 1.0;
@@ -229,6 +233,7 @@ private:
     std::optional<int> m_shield_more_n;
     std::optional<double> m_rise_reading;
     int m_rise_rows = 0;
+    int m_before = -1;                      //  who was on the field before the one that came in last
     int m_came_mon = 0;                     //  who came in last, and the HP it had before that
     double m_came_hp = 0.0;
     bool m_came_hp_float = false;
