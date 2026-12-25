@@ -1833,12 +1833,12 @@ std::string deviation_goal(const Choice& choice, int64_t limit_ms, const std::st
         "words) what you see or plan, plainly and in English.";
 }
 
-std::string rescue_goal(const std::string& where, const std::string& path, const Choice& tip, int64_t limit_ms){
+std::string rescue_goal(const std::string& where, const std::string& task, const Choice& tip, int64_t limit_ms){
     std::string goal =
-        "The program that plays this game by itself is stuck: it failed twice at " + where + ". Get the game "
-        "past that point for it. What the program does there, step by step (its own notes):\n" + path + "\n"
-        "Call done with reached=true only when the last of those steps is done, so the program can go on from "
-        "there; if it cannot be done, call done with reached=false.\n";
+        "The program that plays this game by itself is stuck at " + where + ": one step fails again and again. It "
+        "has played up to that step again. Do that one step for it, from where the player is now.\n" + task +
+        "Call done with reached=true when that is done and the player is free to walk; if it cannot be done, call "
+        "done with reached=false.\n";
     if (!tip.idea.empty()){
         goal +=
             "A viewer of the stream (" + quoted_words(tip.by) + ") gave this tip, and the chat voted for it. It is "
@@ -1848,7 +1848,7 @@ std::string rescue_goal(const std::string& where, const std::string& path, const
     goal +=
         "You have at most " + clock_text(limit_ms) + " (minutes:seconds); after that you are stopped wherever "
         "you are. Do not save the game, do not reset it, and do not open the console's menus (the program saves "
-        "when you are done).\n"
+        "by itself).\n"
         "The viewers see what you say on the stream: before each action, say in one short sentence (at most 15 "
         "words) what you see or plan, plainly and in English.";
     return goal;

@@ -1072,6 +1072,7 @@ StoryBattleResult story_battle(
         for (double& hp : rt.memory.team_hp){
             hp = -1;
         }
+        story_flee_over(rt);
         rt.facing = DPAD_UP;
         rt.whited_out = true;
         if (rt.battle.catch_legendary){
@@ -2786,8 +2787,8 @@ void walk_leg(StoryRuntime& rt, const StoryScript& script, int32_t leg_index){
                 const std::string map = leg.start_map < script.map_name_count
                     ? script.map_names[leg.start_map]
                     : std::string("?");
-                const std::string place =
-                    "Where you are now, from the game's own map data (trust it over your memory of the game): about " +
+                const std::string place = std::string(STORY_WHERE_NOW) +
+                    ", from the game's own map data (trust it over your memory of the game): about " +
                     map + " (" + std::to_string(at_x) + ", " + std::to_string(at_y) +
                     ") (x, y: tiles from the top left corner of that map), in the middle of the walk from " +
                     script.leg_start(leg) + ": " + story_leg_moves(script, leg) + ".\n";
@@ -3587,6 +3588,15 @@ int story_heal_quick(StoryRuntime& rt, const std::string& where){
 }
 }
 
+void story_flee_over(StoryRuntime& rt){
+    //  Also where the flag is off already: a visit for the POKeDEX puts the
+    //  battle settings back that it started with, and the fleeing of then with
+    //  them.
+    rt.flee_until_heal = false;
+    rt.battle.wild_run = rt.laps.on || rt.always_wild_run;
+    rt.laps.saved.wild_run = rt.always_wild_run;
+}
+
 void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     StoryMemoryScope memory_scope("healing");
     rt.console.log("Healing: " + where);
@@ -3607,6 +3617,7 @@ void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step){
     for (double& hp : rt.memory.team_hp){
         hp = -1;
     }
+    story_flee_over(rt);
     rt.facing = DPAD_UP;
     if (!rt.save_after_heal || (!mid_step && rt.next_is_save)){
         return;
@@ -3685,6 +3696,10 @@ StoryPlaceWanted story_place_wanted(const StoryRuntime& rt, const StoryStep& ste
 void story_saved(StoryRuntime& rt, size_t resume_at){
     rt.save_unnoted = false;
     rt.resume_at = resume_at;
+    //  No reset comes back any more to the steps before this save.
+    std::erase_if(rt.rescue_steps, [&](const std::pair<std::string, size_t>& step){
+        return step.first != rt.segment_id || step.second < resume_at;
+    });
     rt.caught_at_save = rt.caught;
     if (rt.collection != nullptr){
         rt.collection_at_save = rt.collection->snapshot();

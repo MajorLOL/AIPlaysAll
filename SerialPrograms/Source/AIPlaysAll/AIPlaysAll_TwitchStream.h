@@ -420,10 +420,9 @@ private:
 //  "where": what the program knows of where the player is and how it came
 //  there (the FRLG AutoStory's map data), or empty.
 std::string deviation_goal(const Choice& choice, int64_t limit_ms, const std::string& where = "");
-//  What Claude is asked in a rescue mission: get past "where", where the
-//  program does "path" (its steps), with the chat's tip as words of a
-//  viewer.
-std::string rescue_goal(const std::string& where, const std::string& path, const Choice& tip, int64_t limit_ms);
+//  What the AI is asked in a rescue mission: "task", the one step of "where"
+//  that fails, with the chat's tip as words of a viewer.
+std::string rescue_goal(const std::string& where, const std::string& task, const Choice& tip, int64_t limit_ms);
 
 //  The line in the chat for a badge the story won: "Thunder Badge won! 3/8
 //  badges, 2h 5m into the run." ("badge": its place in story.badges, "had":
