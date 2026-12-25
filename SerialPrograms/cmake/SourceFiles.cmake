@@ -1003,6 +1003,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonTools/Options/TrainOCRModeOption.h
     Source/CommonTools/Resources/SpriteDatabase.cpp
     Source/CommonTools/Resources/SpriteDatabase.h
+    Source/CommonTools/StartupChecks/AudioInputCheck.cpp
+    Source/CommonTools/StartupChecks/AudioInputCheck.h
     Source/CommonTools/StartupChecks/StartProgramChecks.cpp
     Source/CommonTools/StartupChecks/StartProgramChecks.h
     Source/CommonTools/StartupChecks/VideoResolutionCheck.cpp
@@ -3852,6 +3854,25 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Settings.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Tests.cpp
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWalks.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWalks.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.cpp
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp

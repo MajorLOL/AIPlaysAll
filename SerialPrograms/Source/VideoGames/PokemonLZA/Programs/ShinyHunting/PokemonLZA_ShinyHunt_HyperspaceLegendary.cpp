@@ -680,6 +680,10 @@ void hunt_virizion_rooftop(
 
 void ShinyHunt_HyperspaceLegendary::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     assert_16_9_720p_min(env.logger(), env.console);
+    //  AIPlaysAll: the other way to hunt Latias looks at the picture.
+    if (LEGENDARY != Legendary::LATIAS_ALT){
+        SHINY_DETECTED.check_audio_input(env.console, env.console, context);
+    }
     HyperspaceCalorieDetector::warm_ocr();
 
     //  Connect the controller.

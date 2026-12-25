@@ -1,0 +1,32 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.13",
+    "title": "Leon's 20 Poke Balls",
+    "metadata": {
+      "notes": "Walk out of Wedgehurst onto Route 2, clear Leon's 20 Poke Balls cutscene, and save at the start of Route 2.",
+      "source": "GamePilot 01.13-leon-pokeballs"
+    },
+    "events": [
+      {
+        "id": "walk_to_leon_pokeballs",
+        "action": "walk",
+        "why": "Walk north-northeast out of Wedgehurst onto Route 2 into Leon's 20 Poke Balls cutscene.",
+        "args": {
+          "legs": [[45, 2200], [95, 4200], [82, 18000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "leon_pokeballs_scene",
+        "action": "mash_until_overworld",
+        "why": "Clear Leon's 20 Poke Balls cutscene on Route 2.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

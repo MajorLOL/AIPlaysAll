@@ -424,20 +424,27 @@ void load_backup_save(
 
     env.log_info("Loading backup save.");
 
-    while (true){
+    //  AIPlaysAll: not for ever. Without a backup save, or when its question is
+    //  not recognized, every next attempt would fail too.
+    for (int attempt = 0; attempt < 5; attempt++){
         go_home(env.console, context);
         if (reset_game_from_home(env, env.console, context, true)){
-            break;
+            return;
         }
         stats.errors++;
         env.update_stats();
         send_program_recoverable_error_notification(
             env,
             recoverable_error,
-            "Failed to reset game from home.",
+            "Unable to load the backup save. Trying again.",
             env.console.video().snapshot_latest_blocking()
         );
     }
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "donut_maker(): Unable to load the backup save after 5 tries. Make sure that the game has one: press Up + B + X on the title screen.",
+        env.console
+    );
 }
 
 void exit_menu_to_overworld(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
