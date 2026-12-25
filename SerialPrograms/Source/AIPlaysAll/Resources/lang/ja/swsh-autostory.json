@@ -7,5 +7,5 @@
  "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices. A local model costs nothing.": "<b>レスキュー：料金の上限（米ドル）：</b><br>1回のレスキューあたりの上限で、Anthropicの公開料金から見積もります。ローカルモデルの場合、料金はかかりません。",
  "<b>Rescue: minutes at most:</b><br>For each rescue. A local model on a slow computer needs more.": "<b>レスキュー：時間の上限（分）：</b><br>1回のレスキューあたりの上限です。遅いPCでローカルモデルを使う場合は、もっと長い時間が必要です。",
  "<b>Rescues in a run at most:</b>": "<b>1回の実行でのレスキューの上限回数：</b>",
- "<b>Player Name:</b><br>For a new game. At most 12 letters without accents, digits and - / : ' , . ? !": "<b>主人公の名前：</b><br>新しいゲーム用です。アクセント記号のない英字、数字、- / : ' , . ? !を使い、最大12文字までです。"
+ "<b>Player Name:</b><br>For a new game. At most 12 letters (6 in Japanese and Chinese) without accents, digits and - / : ' , . ? !": "<b>プレイヤー名：</b><br>新しいゲーム用。12文字まで（日本語と中国語では6文字まで）。使えるのはアクセント記号のないアルファベット、数字、- / : ' , . ? ! です。"
 }

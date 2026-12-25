@@ -666,6 +666,27 @@ UnitTestResult check_new_game(CancellableScope& scope){
             return std::format("the name \"{}\" was taken", name);
         }
     }
+    //  The right column of the list, and its shorter names.
+    for (const StoryLanguage language : {
+        StoryLanguage::JAPANESE_KANA, StoryLanguage::JAPANESE_KANJI,
+        StoryLanguage::CHINESE_SIMPLIFIED, StoryLanguage::CHINESE_TRADITIONAL,
+    }){
+        MadeUpNewGame asian(scope);
+        const StoryResult played = make_story_new_game(
+            asian, {.language = language, .look = 1, .name = "Shield"},
+            [&]() -> StoryResult{ asian.page = MadeUpNewGame::Page::LANGUAGE; return std::nullopt; },
+            [&](const std::string& name) -> StoryResult{ asian.name = name; return std::nullopt; }
+        );
+        if (played){
+            return text_of(played);
+        }
+        if (asian.language != (size_t)language || asian.name != "Shield" || asian.page != MadeUpNewGame::Page::STARTED){
+            return std::format("language {} instead of {}, name {}", asian.language, (size_t)language, asian.name);
+        }
+        if (!new_game_problem({.language = language, .name = "Shields"})){
+            return std::format("7 letters were taken in language {}", (size_t)language);
+        }
+    }
     return true;
 }
 
