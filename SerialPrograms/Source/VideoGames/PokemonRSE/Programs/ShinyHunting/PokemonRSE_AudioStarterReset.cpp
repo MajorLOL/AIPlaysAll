@@ -241,11 +241,23 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
                 NOTIFICATION_SHINY_POOCH,
                 COLOR_YELLOW,
                 "Shiny Poochyena found",
-                //  AIPlaysAll: which Pokemon it is.
-                {{"Species:", "Poochyena"}}, "",
+                //  AIPlaysAll: which Pokemon it is, and why the program goes on.
+                {
+                    {"Species:", "Poochyena"},
+                    {"Note:", "It cannot be caught, there are no Poké Balls yet. Going on with the starter."},
+                }, "",
                 env.console.video().snapshot(),
                 true
             );
+            env.log_info("It cannot be caught in this battle. Going on with the starter.");
+
+            //  AIPlaysAll: The sparkles come before the text "Wild POOCHYENA appeared!", and their sound ended the
+            //  wait for its arrow. An A before the arrow does nothing: the starter was never sent out.
+            context.wait_for_all_requests();
+            AdvanceBattleDialogWatcher text_done(COLOR_YELLOW);
+            if (wait_until(env.console, context, std::chrono::seconds(20), {{text_done}}) != 0){
+                env.log_warning("Battle Advance arrow was not detected. Trying to send out the starter.");
+            }
         }else{
             env.log_info("Poochyena is not shiny.");
         }

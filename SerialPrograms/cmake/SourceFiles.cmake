@@ -3189,6 +3189,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.h
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h
+    Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp
+    Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp

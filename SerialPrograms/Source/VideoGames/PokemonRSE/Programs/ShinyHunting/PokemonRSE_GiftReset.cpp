@@ -4,6 +4,7 @@
  *
  */
 
+#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
@@ -55,7 +56,11 @@ std::unique_ptr<StatsTracker> GiftReset_Descriptor::make_stats() const{
 }
 
 GiftReset::GiftReset()
-    : TARGET(
+    : HOW_TO(
+        "<b>Before you start:</b> text speed Fast, exactly five Pokémon in the party (the program looks for the "
+        "gift in the sixth place), and the game saved in front of the gift."
+    )
+    , TARGET(
         "<b>Target:</b><br>",
         {
             {Target::fossils,   "fossils",  "Lileep / Anorith"},
@@ -80,6 +85,7 @@ GiftReset::GiftReset()
         &NOTIFICATION_ERROR_RECOVERABLE,
     })
 {
+    PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
@@ -194,7 +200,7 @@ void GiftReset::obtain_fossils(SingleSwitchProgramEnvironment& env, ProControlle
     context.wait_for_all_requests();
 }
 
-bool GiftReset::try_open_summary(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+bool GiftReset::try_open_party(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     StartMenuWatcher start_menu(COLOR_RED);
 
     int ret = run_until<ProControllerContext>(
@@ -263,6 +269,66 @@ bool GiftReset::try_open_summary(SingleSwitchProgramEnvironment& env, ProControl
         );
         return false;
     }
+    return true;
+}
+
+//  AIPlaysAll: With six Pokemon the gift goes to the PC (Emerald), or is not
+//  given (Ruby and Sapphire). The program then looks at the old sixth Pokemon
+//  after each reset, for ever.
+void GiftReset::check_free_slot(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    env.log_info("Checking that the party has a free place.");
+    for (int tries = 0; tries < 2; tries++){
+        const bool opened = try_open_party(env, context);
+        bool full = false;
+        if (opened){
+            pbf_wait(context, 500ms);
+            context.wait_for_all_requests();
+            //  From the first Pokemon, up is CANCEL, and up again the last one.
+            //  Looked at first without the cursor there: the color of an empty
+            //  place is not far from that of the cursor.
+            PartySlotDetector slot_six(COLOR_RED, PartySlot::SIX);
+            VideoSnapshot screen = env.console.video().snapshot();
+            if (!screen || slot_six.detect(screen)){
+                env.log_warning("Unable to tell whether the party is full.");
+            }else{
+                PartySlotWatcher last_slot(COLOR_RED, PartySlot::SIX);
+                full = run_until<ProControllerContext>(
+                    env.console, context,
+                    [](ProControllerContext& context){
+                        for (int i = 0; i < 4; i++){    //  Two, and two that may get lost.
+                            pbf_press_dpad(context, DPAD_UP, 320ms, 320ms);
+                            pbf_wait(context, 320ms);
+                            context.wait_for_all_requests();
+                        }
+                    },
+                    { last_slot }
+                ) == 0;
+            }
+        }
+        pbf_mash_button(context, BUTTON_B, 3000ms);
+        context.wait_for_all_requests();
+        if (full){
+            throw UserSetupError(
+                env.console,
+                "The party is full, so the gift cannot come in its sixth place, where the program looks for it.\n\n"
+                "Put one Pokemon in the PC, save in front of the gift and start again."
+            );
+        }
+
+        //  The start menu remembers where its cursor was, and the program
+        //  counts from the top: a reset puts it back there.
+        env.current_stats<GiftReset_Descriptor::Stats>().errors += soft_reset(env.console, context);
+        if (opened){
+            return;
+        }
+    }
+    env.log_warning("Unable to look at the party. Going on: it has to have exactly five Pokemon.");
+}
+
+bool GiftReset::try_open_summary(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    if (!try_open_party(env, context)){
+        return false;
+    }
 
     //Press up twice to get to the last slot
     PartySlotWatcher last_slot(COLOR_RED, PartySlot::SIX);
@@ -281,10 +347,10 @@ bool GiftReset::try_open_summary(SingleSwitchProgramEnvironment& env, ProControl
     if (ps == 0){
         env.log_info("Moved selection to slot six.");
     }else{
-        env.log_warning("open_summary(): Unable to move selection to slot six.");
+        env.log_warning("open_summary(): Unable to move selection to slot six. Were there five Pokemon before the gift?");
         send_program_recoverable_error_notification(
             env, NOTIFICATION_ERROR_RECOVERABLE,
-            "open_summary(): Unable to move selection to slot six."
+            "open_summary(): Unable to move selection to slot six. Were there five Pokemon before the gift?"
         );
         return false;
     }
@@ -385,6 +451,8 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         );
         break;
     }
+
+    check_free_slot(env, context);
 
     bool shiny_found = false;
 
