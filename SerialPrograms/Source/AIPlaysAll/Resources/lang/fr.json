@@ -1017,7 +1017,7 @@
  "Trigger Method": "Méthode de déclenchement",
  "<b>Sweet Scent Pokemon Location:</b><br>Which Pokemon in the party knows Sweet Scent.": "<b>Position du Pokémon avec Sweet Scent :</b><br>Quel Pokémon de l'équipe connaît Sweet Scent.",
  "Recover the RNG seed by watching the player character's blinks in their bedroom.": "Retrouve la graine RNG en observant les clignements du personnage dans sa chambre.",
- "Recover the RNG seed from the intro cutscene by watching Munchlax blink, so that the secret ID can be worked out from the trainer card afterwards.": "Retrouve la graine RNG depuis la cinématique d'intro en observant les clignements de Munchlax, pour déduire ensuite l'ID secret à partir de la carte dresseur.",
+ "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. This program does not find the secret ID: work that out with such a tool, from the seed and the ID on your trainer card.": "Retrouve la graine RNG depuis la cinématique d'intro en observant les clignements de Munchlax. La graine est affichée et écrite dans le journal, sous la forme qu'utilisent des outils comme PokeFinder. Ce programme ne trouve pas l'ID secret : calcule-le avec un tel outil, à partir de la graine et de l'ID de ta carte dresseur.",
  "RNG State": "État du RNG",
  "Blink Collection": "Clignements collectés",
  "Target": "Cible",

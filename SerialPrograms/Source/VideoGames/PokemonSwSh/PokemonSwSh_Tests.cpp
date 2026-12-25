@@ -16,6 +16,7 @@
 #include "VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_BattleMenu.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_EnterLobby.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h"
+#include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
 
 namespace PokemonAutomation{
@@ -36,6 +37,7 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);
     NintendoSwitch::PokemonSwSh::add_tests_AutoStory(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BasicRNG(database);
 }
 
 

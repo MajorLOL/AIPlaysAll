@@ -4,6 +4,11 @@
  *
  */
 
+#ifndef PokemonAutomation_PokemonSwSh_BasicRNG_H
+#define PokemonAutomation_PokemonSwSh_BasicRNG_H
+
+#include <functional>
+#include <vector>
 #include "CommonFramework/Tools/VideoStream.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Xoroshiro128Plus.h"
@@ -22,8 +27,31 @@ Xoroshiro128PlusState find_rng_state(
     bool save_screenshots, bool log_values
 );
 
-// Performs Orbeetle attack animations until only one possible state is left.
+// Where the attack animations started in a sequence of last bits.
+struct AnimationMatch{
+    bool found;
+    size_t start;
+    size_t animations;  // How many were needed.
+};
+
+// Asks for attack animations (true = special) until they fit only one of the first
+// "start_positions" places in the sequence, and then for "confirmations" more that have to
+// fit there too. Never asks for more than the sequence has after those places.
+AnimationMatch match_animations(
+    const std::vector<bool>& last_bit_sequence,
+    size_t start_positions,
+    size_t confirmations,
+    const std::function<bool()>& next_animation
+);
+
+// A state outside the range fits somewhere by chance in 7 of 10 cases.
+// Every animation (about 3 seconds) that has to fit after that halves this.
+const size_t DEFAULT_CONFIRMATIONS = 5;
+
+// Performs Orbeetle attack animations until only one possible state is left,
+// and "confirmations" more that have to fit it.
 // Returns the state after those animations.
+// The first animation has to be min_advances to max_advances (min <= max) after the last known state.
 Xoroshiro128PlusState refind_rng_state(
     VideoStream& stream,
     ProControllerContext& context,
@@ -31,10 +59,12 @@ Xoroshiro128PlusState refind_rng_state(
     size_t min_advances,
     size_t max_advances,
     bool save_screenshots,
-    bool log_values
+    bool log_values,
+    size_t confirmations = DEFAULT_CONFIRMATIONS
 );
 
-// Performs Orbeetle attack animations until only one possible state is left.
+// Performs Orbeetle attack animations until only one possible state is left,
+// and "confirmations" more that have to fit it.
 // Returns a pair:
 // first: current RNG state
 // second: the number of animations required to find the state
@@ -45,7 +75,8 @@ std::pair<Xoroshiro128PlusState, uint64_t> refind_rng_state_and_animations(
     size_t min_advances,
     size_t max_advances,
     bool save_screenshots,
-    bool log_values
+    bool log_values,
+    size_t confirmations = DEFAULT_CONFIRMATIONS
 );
 
 void do_rng_advances(
@@ -58,8 +89,18 @@ void do_rng_advances(
 
 Xoroshiro128PlusState predict_state_after_menu_close(Xoroshiro128PlusState current_state, uint8_t num_npcs);
 
+// Returns every NPC count up to max_npcs that explains current_state: the state after the menu
+// was closed and that many animations were played.
+std::vector<uint8_t> possible_npc_counts(
+    Xoroshiro128PlusState state_before_menu_close,
+    Xoroshiro128PlusState current_state,
+    uint64_t animations,
+    uint8_t max_npcs
+);
 
 
+
 }
 }
 }
+#endif
