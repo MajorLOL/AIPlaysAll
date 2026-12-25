@@ -4,6 +4,8 @@
  *
  */
 
+#include <algorithm>
+#include <utility>
 #include <QApplication>
 #include <QVBoxLayout>
 #include <QLabel>
@@ -245,24 +247,31 @@ void VideoDisplayWidget::resizeEvent(QResizeEvent* event){
     m_height_box->setText(QString::number(m_last_height));
 }
 
+//  Where the mouse is on the video, 0 to 1. The video does not fill a window of
+//  another shape, such as one that is maximized: the overlay has its place.
+static std::pair<double, double> position_on_video(const QWidget& widget, const QWidget& video, const QPoint& position){
+    const QPoint point = video.mapFrom(&widget, position);
+    return {
+        (double)point.x() / std::max(video.width(), 1),
+        (double)point.y() / std::max(video.height(), 1)
+    };
+}
 void VideoDisplayWidget::mousePressEvent(QMouseEvent* event){
 //    cout << "VideoDisplayWidget::mousePressEvent()" << endl;
     WidgetStackFixedAspectRatio::mousePressEvent(event);
-    double x = (double)event->pos().x() / this->width();
-    double y = (double)event->pos().y() / this->height();
-    m_overlay_session.report_mouse_press(x, y);
+    const auto [x, y] = position_on_video(*this, *m_overlay, event->pos());
+    //  (A press beside the video counts for its edge.)
+    m_overlay_session.report_mouse_press(std::clamp(x, 0.0, 1.0), std::clamp(y, 0.0, 1.0));
 }
 void VideoDisplayWidget::mouseReleaseEvent(QMouseEvent* event){
 //    cout << "VideoDisplayWidget::mouseReleaseEvent()" << endl;
     WidgetStackFixedAspectRatio::mouseReleaseEvent(event);
-    double x = (double)event->pos().x() / this->width();
-    double y = (double)event->pos().y() / this->height();
+    const auto [x, y] = position_on_video(*this, *m_overlay, event->pos());
     m_overlay_session.report_mouse_release(x, y);
 }
 void VideoDisplayWidget::mouseMoveEvent(QMouseEvent* event){
     WidgetStackFixedAspectRatio::mouseMoveEvent(event);
-    double x = (double)event->pos().x() / this->width();
-    double y = (double)event->pos().y() / this->height();
+    const auto [x, y] = position_on_video(*this, *m_overlay, event->pos());
     m_overlay_session.report_mouse_move(x, y);
 }
 

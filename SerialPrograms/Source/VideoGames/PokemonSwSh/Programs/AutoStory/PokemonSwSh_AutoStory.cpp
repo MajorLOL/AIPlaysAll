@@ -1,0 +1,521 @@
+/*  PokemonSwSh AutoStory
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ */
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <format>
+#include <set>
+#include <span>
+#include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/PersistentSettings.h"
+#include "CommonFramework/ProgramStats/StatsTracking.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "AIPlaysAll/AIPlaysAll_AutoRestart.h"
+#include "AIPlaysAll/AIPlaysAll_StoryProgress.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Program.h"
+#include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
+#include "Pokemon/AutoStory/Engine/Pokemon_StoryEngine.h"
+#include "Pokemon/Pokemon_Strings.h"
+#include "PokemonSwSh_AutoStory.h"
+#include "PokemonSwSh_AutoStoryConsoleBackend.h"
+#include "PokemonSwSh_AutoStoryMenus.h"
+#include "PokemonSwSh_AutoStoryPlan.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonSwSh{
+
+using namespace Pokemon;
+
+
+AutoStory_Descriptor::AutoStory_Descriptor()
+    : SingleSwitchProgramDescriptor(
+        "PokemonSwSh:AutoStory",
+        STRING_POKEMON + " SwSh", "Auto Story",
+        "Programs/PokemonSwSh/AutoStory.html",
+        "Play the start of the story of Pokemon Sword or Shield, from a new game to the Wild Area (checkpoints 00.00 through 01.16), with Sobble. "
+        "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
+        "Checkpoint 00.00 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
+        "A game that is running gets closed without saving. "
+        "More in docs/SWSH-AUTOSTORY.md.",
+        PanelQualityStanding::EXPERIMENTAL,
+        ProgramControllerClass::StandardController_NoRestrictions,
+        FeedbackType::REQUIRED,
+        AllowCommandsWhenRunning::DISABLE_COMMANDS
+    )
+{}
+
+struct AutoStory_Descriptor::Stats : public StatsTracker{
+    Stats()
+        : checkpoints(m_stats["Checkpoints"])
+        , saves(m_stats["Saves"])
+        , resets(m_stats["Resets"])
+        , rescues(m_stats["Rescues"])
+        , errors(m_stats["Errors"])
+    {
+        m_display_order.emplace_back("Checkpoints");
+        m_display_order.emplace_back("Saves");
+        m_display_order.emplace_back("Resets", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Rescues", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
+    }
+    std::atomic<uint64_t>& checkpoints;
+    std::atomic<uint64_t>& saves;
+    std::atomic<uint64_t>& resets;
+    std::atomic<uint64_t>& rescues;
+    std::atomic<uint64_t>& errors;
+};
+std::unique_ptr<StatsTracker> AutoStory_Descriptor::make_stats() const{
+    return std::make_unique<Stats>();
+}
+
+
+namespace{
+
+std::shared_ptr<const StringSelectDatabase> checkpoint_database(){
+    const SwShStoryHooks hooks;
+    StringSelectDatabase entries;
+    for (const StoryCheckpoint& checkpoint : load_swsh_story(hooks)){
+        entries.add_entry(StringSelectEntry(checkpoint.id, std::format("{} {}", checkpoint.id, checkpoint.title)));
+    }
+    return std::make_shared<const StringSelectDatabase>(std::move(entries));
+}
+
+const EnumDropdownDatabase<StoryLanguage>& language_database(){
+    static const EnumDropdownDatabase<StoryLanguage> database{
+        {StoryLanguage::ENGLISH, "en", "English"},
+        {StoryLanguage::SPANISH, "es", "Espa\xc3\xb1ol"},
+        {StoryLanguage::FRENCH,  "fr", "Fran\xc3\xa7" "ais"},
+        {StoryLanguage::GERMAN,  "de", "Deutsch"},
+        {StoryLanguage::ITALIAN, "it", "Italiano"},
+    };
+    return database;
+}
+
+Language ocr_language(StoryLanguage language){
+    switch (language){
+    case StoryLanguage::ENGLISH:    return Language::English;
+    case StoryLanguage::SPANISH:    return Language::Spanish;
+    case StoryLanguage::FRENCH:     return Language::French;
+    case StoryLanguage::GERMAN:     return Language::German;
+    case StoryLanguage::ITALIAN:    return Language::Italian;
+    }
+    return Language::English;
+}
+
+//  "walk_to_bag" -> "Walk to bag", for the viewers of a stream.
+std::string step_for_viewers(std::string name){
+    std::replace(name.begin(), name.end(), '_', ' ');
+    if (!name.empty()){
+        name[0] = (char)std::toupper((unsigned char)name[0]);
+    }
+    return name;
+}
+
+//  The overlay of a stream shows the checkpoint and its step. The last step that
+//  failed goes to "failed_step", for when the save cannot be loaded after it.
+void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_step){
+    for (size_t index = 0; index < checkpoints.size(); index++){
+        StoryCheckpoint& checkpoint = checkpoints[index];
+        for (size_t c = 0; c < checkpoint.steps.size(); c++){
+            StoryStep& step = checkpoint.steps[c];
+            step.run = [
+                id = checkpoint.id, title = checkpoint.title, number = index + 1, total = checkpoints.size(),
+                c, steps = checkpoint.steps.size(), doing = step_for_viewers(step.name),
+                &failed_step, run = std::move(step.run)
+            ](StoryBackend& backend, RunState& state) mutable -> std::optional<StoryFailure>{
+                if (c == 0){
+                    AIPlaysAll::story_progress_part(id.starts_with("00") ? 0 : 1, id, title, number, total, 0);
+                }
+                AIPlaysAll::story_progress_step(c + 1, steps, doing);
+                std::optional<StoryFailure> failure = run(backend, state);
+                if (failure){
+                    failed_step = std::format("{}, step {} {}: {}", id, c + 1, doing, *failure);
+                }
+                return failure;
+            };
+        }
+    }
+}
+
+std::string failure_for_people(const CheckpointFailure& failure, const StoryCheckpoint& checkpoint){
+    if (failure.event_index && *failure.event_index < checkpoint.steps.size()){
+        return std::format(
+            "{}, step {} {}: {}",
+            failure.checkpoint_id, *failure.event_index + 1, checkpoint.steps[*failure.event_index].name, failure.failure
+        );
+    }
+    return std::format("{}: {}", failure.checkpoint_id, failure.failure);
+}
+
+//  With a picture of where it went wrong, and then to HOME.
+[[noreturn]] void stop_with_error(ConsoleHandle& console, ProControllerContext& context, std::string message){
+    context.wait_for_all_requests();
+    const VideoSnapshot frame = console.video().snapshot();
+    go_home(console, context);
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT, std::move(message), console, frame.frame
+    );
+}
+
+}   //  namespace
+
+
+std::string story_rescue_goal(const StoryCheckpoint& checkpoint, const std::string& failure, uint16_t minutes){
+    std::string goal = std::format(
+        "The program that plays the story of this game by itself (the AutoStory) is stuck in the part \"{}\". "
+        "The game is at the start of that part now. Play the part for it. These are its steps, in order:\n",
+        checkpoint.title
+    );
+    for (size_t c = 0; c < checkpoint.steps.size(); c++){
+        goal += std::format("{}. {}\n", c + 1, checkpoint.steps[c].why);
+    }
+    goal += std::format("What went wrong for the program: \"{}\"\n", failure);
+    goal += std::format(
+        "The player walks with the left stick; up is up on the screen. When the last scene of these steps is "
+        "over and the player can walk again, call done with reached=true at once, without another step: the "
+        "program goes on from exactly that place. If it cannot be done, call done with reached=false.\n"
+        "You have at most {} minutes. Do not save the game, do not reset it, and do not open the menus of the "
+        "console (the program saves when you are done).",
+        minutes
+    );
+    return goal;
+}
+
+
+AutoStory::AutoStory()
+    : RANGE("Checkpoints", checkpoint_database())
+    , GAME_LANGUAGE(
+        "<b>Game Language:</b><br>For a new game, and for the AI when it rescues. The story was only played in English so far.",
+        language_database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        StoryLanguage::ENGLISH
+    )
+    , PLAYER_LOOK(
+        "<b>Player Look:</b><br>For a new game: 1 to 4 along the top row of the game's choices, 5 to 8 along the bottom.",
+        LockMode::LOCK_WHILE_RUNNING,
+        1, 1, 8
+    )
+    , PLAYER_NAME(
+        false,
+        "<b>Player Name:</b><br>For a new game. At most 12 letters without accents, digits and - / : ' , . ? !",
+        LockMode::LOCK_WHILE_RUNNING,
+        "Shield", "Shield"
+    )
+    , ATTEMPTS_PER_CHECKPOINT(
+        "<b>Attempts per Checkpoint:</b><br>A checkpoint that fails loads the save before it and tries again, up to this many times in all.",
+        LockMode::LOCK_WHILE_RUNNING,
+        3, 1, 10
+    )
+    , LOAD_SAVE_FIRST(
+        "<b>Load the save first:</b><br>A run from a checkpoint after 00.00 loads the save before it starts. "
+        "Off: it starts from wherever the game is, which must be the start of that checkpoint.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , RESTART_AFTER_ERROR(
+        "<b>Start again by itself after an error:</b><br>When the program stops because something in the game "
+        "went wrong, the programs page presses Start again after a minute and the story goes on from the save. "
+        "At most 3 times an hour. Never after Stop, or in a new game before its first save.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , AI_RESCUE(
+        "<b>The AI rescues when stuck (experimental):</b><br>When a checkpoint fails as often as set above, AI Plays "
+        "gets the game at the save before it, with the steps of that checkpoint as its goal. When it says that "
+        "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It plays with what is set in the "
+        "Claude panel: Claude (Haiku, billed to you by Anthropic) or a local model that sees pictures and uses tools.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , RESCUE_MAX_COST(
+        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices. A local model costs nothing.",
+        LockMode::LOCK_WHILE_RUNNING,
+        0.50, 0.01, 10
+    )
+    , RESCUE_MINUTES(
+        "<b>Rescue: minutes at most:</b><br>For each rescue. A local model on a slow computer needs more.",
+        LockMode::LOCK_WHILE_RUNNING,
+        15, 1, 120
+    )
+    , RESCUE_COUNT(
+        "<b>Rescues in a run at most:</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        3, 1, 20
+    )
+    , GO_HOME_WHEN_DONE(false)
+    , NOTIFICATIONS({
+        &NOTIFICATION_PROGRAM_FINISH,
+        &NOTIFICATION_ERROR_RECOVERABLE,
+        &NOTIFICATION_ERROR_FATAL,
+    })
+{
+    PA_ADD_OPTION(RANGE);
+    PA_ADD_OPTION(GAME_LANGUAGE);
+    PA_ADD_OPTION(PLAYER_LOOK);
+    PA_ADD_OPTION(PLAYER_NAME);
+    PA_ADD_OPTION(ATTEMPTS_PER_CHECKPOINT);
+    PA_ADD_OPTION(LOAD_SAVE_FIRST);
+    PA_ADD_OPTION(RESTART_AFTER_ERROR);
+    PA_ADD_OPTION(AI_RESCUE);
+    PA_ADD_OPTION(RESCUE_MAX_COST);
+    PA_ADD_OPTION(RESCUE_MINUTES);
+    PA_ADD_OPTION(RESCUE_COUNT);
+    PA_ADD_OPTION(GO_HOME_WHEN_DONE);
+    PA_ADD_OPTION(NOTIFICATIONS);
+}
+
+void AutoStory::tell_restart(bool saved) const{
+    std::string why_not;
+    if (RESTART_AFTER_ERROR){
+        if (!saved){
+            why_not = "The new game had not saved yet, so there is no save to go on from.";
+        }else if (!LOAD_SAVE_FIRST){
+            why_not = "\"Load the save first\" is off, so a restart would not know where the game is.";
+        }
+    }
+    AIPlaysAll::allow_restart(RESTART_AFTER_ERROR && why_not.empty(), why_not);
+}
+
+
+void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    AutoStory_Descriptor::Stats& stats = env.current_stats<AutoStory_Descriptor::Stats>();
+    ConsoleHandle& console = env.console;
+    const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
+    AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
+
+    SwShConsoleBackend backend(console, context);
+    const StoryNewGameChoices choices{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
+    const SwShStoryHooks hooks{
+        .backend = &backend,
+        .new_game = [&](SwShStoryBackend& story){
+            return make_story_new_game_on_console(console, context, story, choices);
+        },
+    };
+    std::string failed_step;
+    std::vector<StoryCheckpoint> checkpoints = load_swsh_story(hooks);
+    tell_steps(checkpoints, failed_step);
+
+    if (const std::string missing = RANGE.missing_checkpoint(); !missing.empty()){
+        throw UserSetupError(console, std::format("There is no checkpoint {}. Choose the start and end checkpoints again.", missing));
+    }
+    const size_t first = RANGE.start_index();
+    const size_t last = RANGE.end_index();
+    if (last >= checkpoints.size() || first > last){
+        throw UserSetupError(console, "The start checkpoint must not come after the end checkpoint.");
+    }
+    const bool new_game = starts_new_game(checkpoints[first]);
+    if (new_game){
+        if (const std::optional<std::string> problem = new_game_problem(choices)){
+            throw UserSetupError(console, *problem);
+        }
+        //  Before any other press: this shows that nobody is in a game.
+        if (!story_on_switch_home(console, context)){
+            throw UserSetupError(
+                console,
+                "A new game starts from the HOME screen of the console, with the game on the first tile and a user without a save of it. "
+                "The HOME screen does not show."
+            );
+        }
+    }
+    require_player(console, context, BUTTON_L);
+
+    bool ai_rescue = AI_RESCUE;
+    if (ai_rescue){
+        const std::string why_not = AIPlaysAll::ClaudePlays::why_no_game_rescue(context);
+        if (!why_not.empty()){
+            ai_rescue = false;
+            env.log("The AI cannot rescue in this run: " + why_not, COLOR_ORANGE);
+        }
+    }
+
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Sword and Shield: AutoStory", {});
+
+    //  The checkpoint whose start the save is at. None: there is no save of
+    //  this run, and none was loaded.
+    std::optional<size_t> save_at;
+    if (!new_game && LOAD_SAVE_FIRST){
+        save_at = first;
+    }
+    tell_restart(!new_game);
+
+    auto index_of = [&](const std::string& id){
+        size_t index = 0;
+        while (index + 1 < checkpoints.size() && checkpoints[index].id != id){
+            index++;
+        }
+        return index;
+    };
+    auto save_after = [&](size_t index) -> std::optional<StoryFailure>{
+        std::optional<StoryFailure> failure = save_story(backend);
+        if (failure){
+            backend.log_detail(std::format("The save failed: {}. Trying once more.", *failure));
+            //  Out of whatever menu it is in.
+            if (!mash_story(backend, StoryMash{.with_b = true, .timeout = Milliseconds(30000)})){
+                failure = save_story(backend);
+            }
+        }
+        if (failure){
+            return failure;
+        }
+        save_at = index + 1;
+        stats.saves++;
+        env.update_stats();
+        if (index + 1 < checkpoints.size()){
+            RANGE.START_CHECKPOINT.set_by_index(index + 1);
+            request_panel_settings_save();
+        }else{
+            env.log("This was the last checkpoint there is. Choose another start before you press Start again.", COLOR_ORANGE);
+        }
+        AIPlaysAll::story_progress_saved(std::format("{} {}", checkpoints[index].id, checkpoints[index].title));
+        AIPlaysAll::story_progress_note("");
+        tell_restart(true);
+        return std::nullopt;
+    };
+    //  Back to the save, or to HOME for another new game. Returns the
+    //  checkpoint that the game is at.
+    auto reload = [&]() -> std::optional<size_t>{
+        stats.resets++;
+        env.update_stats();
+        AIPlaysAll::run_resets_count();
+        if (save_at){
+            if (const std::optional<StoryFailure> failure = load_story_save(console, context, backend)){
+                backend.log(std::format("The save could not be loaded: {}", *failure));
+                return std::nullopt;
+            }
+            return save_at;
+        }
+        if (new_game){
+            go_home(console, context);
+            return first;
+        }
+        return std::nullopt;
+    };
+
+    StoryGame game;
+    game.attempts_per_checkpoint = attempts;
+    game.save = [&](StoryBackend&, const StoryCheckpoint& passed){
+        stats.checkpoints++;
+        env.update_stats();
+        return save_after(index_of(passed.id));
+    };
+    game.reload = [&](StoryBackend&, const StoryCheckpoint& failed) -> std::optional<std::string>{
+        if (!save_at && !new_game){
+            //  "Load the save first" is off: the save is not known.
+            return std::nullopt;
+        }
+        AIPlaysAll::story_progress_note(std::format("Something went wrong in {}: back to the last save", failed.id));
+        const VideoSnapshot frame = console.video().snapshot();
+        send_program_recoverable_error_notification(
+            env, NOTIFICATION_ERROR_RECOVERABLE,
+            std::format("Checkpoint {} failed. Going back to the last save.", failed.id),
+            frame ? ImageViewRGB32(frame) : ImageViewRGB32()
+        );
+        const std::optional<size_t> start = reload();
+        return start ? std::optional<std::string>(checkpoints[*start].id) : std::nullopt;
+    };
+
+    //  Why the end of this run is not in the save. Empty: it is.
+    std::string not_saved;
+    try{
+        if (save_at){
+            if (const std::optional<StoryFailure> failure = load_story_save(console, context, backend)){
+                stop_with_error(console, context, std::format("AutoStory: the save could not be loaded: {}", *failure));
+            }
+        }
+
+        std::set<size_t> rescued;
+        //  Runs the checkpoints from "from" through "to". Returns the failure.
+        auto play = [&](size_t from, size_t to, StoryGame& with){
+            RunState state;
+            failed_step.clear();
+            return run_checkpoints(
+                backend, std::span<StoryCheckpoint>(checkpoints).subspan(from, to - from + 1), with, state
+            );
+        };
+        size_t next = first;
+        while (next <= last){
+            const std::optional<CheckpointFailure> failure = play(next, last, game);
+            if (!failure){
+                break;
+            }
+            const size_t failed = index_of(failure->checkpoint_id);
+            std::string what = failure_for_people(*failure, checkpoints[failed]);
+            if (!failure->event_index && !failed_step.empty()){
+                //  The step matters more than that there was no way back.
+                what = failed_step + " (and there was no save to go back to)";
+            }
+            env.log("AutoStory: " + what, COLOR_RED);
+
+            //  Only from a save right before it, and a step that failed.
+            const bool can_rescue =
+                ai_rescue && save_at == failed && failure->event_index && !failure->failure.repeats &&
+                rescued.size() < RESCUE_COUNT && !rescued.contains(failed);
+            if (!can_rescue){
+                stop_with_error(console, context, "AutoStory stopped at " + what);
+            }
+            rescued.insert(failed);
+            stats.rescues++;
+            AIPlaysAll::story_progress_note(std::format("Stuck in {}: the AI tries to get past it", checkpoints[failed].id));
+            if (!reload()){
+                stop_with_error(console, context, "AutoStory stopped at " + what);
+            }
+            const AIPlaysAll::ClaudePlays::GameRescueResult rescue = AIPlaysAll::ClaudePlays::play_game_rescue(
+                env, context, AIPlaysAll::ClaudePlays::GameId::SWORD_SHIELD, ocr_language(GAME_LANGUAGE),
+                story_rescue_goal(checkpoints[failed], what, RESCUE_MINUTES),
+                RESCUE_MAX_COST, 300, (int64_t)RESCUE_MINUTES * 60000,
+                "AI rescue of " + checkpoints[failed].id
+            );
+            if (!rescue.reached || rescue.actions == 0 || confirm_story_control(backend)){
+                backend.log(std::format("The AI did not get past {}: {}", checkpoints[failed].id, rescue.note));
+                stop_with_error(console, context, "AutoStory stopped at " + what);
+            }
+
+            //  The AI can be wrong, and a save in the wrong place would lose
+            //  the good one. So nothing is saved until the checkpoint after it
+            //  passes from there.
+            if (failed == last){
+                not_saved = std::format("The AI says that it got past {}, but nothing is saved: look where the game is, and save it yourself.", checkpoints[failed].id);
+                break;
+            }
+            backend.log(std::format("The AI says that it got past {}. Saving after the next checkpoint.", checkpoints[failed].id));
+            StoryGame once;
+            once.attempts_per_checkpoint = 1;
+            once.save = [&](StoryBackend& story, const StoryCheckpoint& passed){ return game.save(story, passed); };
+            if (const std::optional<CheckpointFailure> wrong = play(failed + 1, failed + 1, once)){
+                stop_with_error(console, context, std::format(
+                    "AutoStory stopped at {}. The AI said that it got past it, but then it stopped at {}. The save is still the one before {}.",
+                    what, failure_for_people(*wrong, checkpoints[failed + 1]), checkpoints[failed].id
+                ));
+            }
+            next = failed + 2;
+        }
+        if (not_saved.empty() && save_at != last + 1){
+            not_saved = std::format("The save after {} failed: save the game yourself.", checkpoints[last].id);
+        }
+    }catch (OperationFailedException&){
+        stats.errors++;
+        env.update_stats();
+        throw;
+    }
+
+    env.log(std::format("AutoStory: done through {}.", checkpoints[last].id), COLOR_BLUE);
+    if (!not_saved.empty()){
+        env.log("AutoStory: " + not_saved, COLOR_ORANGE);
+    }
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, not_saved);
+    GO_HOME_WHEN_DONE.run_end_of_program(context);
+}
+
+
+
+}
+}
+}

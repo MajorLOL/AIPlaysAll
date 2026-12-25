@@ -17,7 +17,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSaveFile>
-#include "miniz-3.1.1/miniz.h"
+#include "miniz-3.1.2/miniz.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_RunHealth.h"

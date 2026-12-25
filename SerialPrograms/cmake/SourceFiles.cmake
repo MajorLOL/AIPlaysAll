@@ -26,8 +26,8 @@ endif()
 # Note: Command-line executable sources are defined in Source/CommandLine/CommandLineExecutable.cmake
 
 file(GLOB CORE_LIBRARY_SOURCES
-    ../3rdParty-Core/miniz-3.1.1/miniz.c
-    ../3rdParty-Core/miniz-3.1.1/miniz.h
+    ../3rdParty-Core/miniz-3.1.2/miniz.c
+    ../3rdParty-Core/miniz-3.1.2/miniz.h
     ../Common/Compiler.h
     ../Common/ControllerStates/NintendoSwitch2_OemController_State.cpp
     ../Common/ControllerStates/NintendoSwitch2_OemController_State.h
@@ -653,6 +653,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonFramework/Environment/SystemSleep.h
     Source/CommonFramework/Environment/SystemSleep_Apple.tpp
     Source/CommonFramework/Environment/SystemSleep_Linux.tpp
+    Source/CommonFramework/Environment/SystemSleep_Tests.cpp
+    Source/CommonFramework/Environment/SystemSleep_Tests.h
     Source/CommonFramework/Environment/SystemSleep_Windows.tpp
     Source/CommonFramework/ErrorReports/CrashBacktrace.cpp
     Source/CommonFramework/ErrorReports/CrashBacktrace.h
@@ -1003,6 +1005,8 @@ file(GLOB LIBRARY_SOURCES
     Source/CommonTools/Options/TrainOCRModeOption.h
     Source/CommonTools/Resources/SpriteDatabase.cpp
     Source/CommonTools/Resources/SpriteDatabase.h
+    Source/CommonTools/StartupChecks/AudioInputCheck.cpp
+    Source/CommonTools/StartupChecks/AudioInputCheck.h
     Source/CommonTools/StartupChecks/StartProgramChecks.cpp
     Source/CommonTools/StartupChecks/StartProgramChecks.h
     Source/CommonTools/StartupChecks/VideoResolutionCheck.cpp
@@ -2333,6 +2337,8 @@ file(GLOB LIBRARY_SOURCES
     Source/PokemonBDSP/Rng/PokemonBDSP_StateReidentifier.h
     Source/PokemonBDSP/Rng/PokemonBDSP_StateSolver.cpp
     Source/PokemonBDSP/Rng/PokemonBDSP_StateSolver.h
+    Source/VideoGames/PokemonChampions/Inference/PokemonChampions_BattleFormatReader.cpp
+    Source/VideoGames/PokemonChampions/Inference/PokemonChampions_BattleFormatReader.h
     Source/VideoGames/PokemonChampions/Inference/PokemonChampions_TeamPreviewReader.cpp
     Source/VideoGames/PokemonChampions/Inference/PokemonChampions_TeamPreviewReader.h
     Source/VideoGames/PokemonChampions/PokemonChampions_Panels.cpp
@@ -3850,6 +3856,25 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Settings.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Tests.cpp
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryConsoleBackend.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMenus.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryMotion.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryNewGame.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryPlan.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryScreens.h
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWalks.cpp
+    Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWalks.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.cpp
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp

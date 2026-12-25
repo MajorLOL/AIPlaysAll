@@ -27,6 +27,7 @@
 #include <QProcess>
 #include <QResizeEvent>
 #include <QScreen>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 #include <QWidget>
@@ -337,6 +338,7 @@ public:
     void open_first(const QString& id, bool asked){
         //  The others that were set to "Open at start" start too, a moment
         //  later and out of sight (they run on; their miniature opens them).
+        //  Number 1 as well, when an update was started in another one.
         QTimer::singleShot(3000, this, [this, id]{
             start_others_at_start(id);
         });
@@ -357,21 +359,20 @@ public:
         if (m_closing){
             return;
         }
-        for (const InstanceInfo& info : m_registry->list(QDateTime::currentMSecsSinceEpoch(), false)){
-            //  One whose program ran when the program was ended (a crash, a
-            //  restart of the computer) opens too: it starts that program again.
-            const bool resume = resume_pending(info.id);
-            if (info.main || info.id == first || (!info.at_start && !resume) || info.running || has(info.id)){
+        //  One whose program ran when the program was ended (a crash, a
+        //  restart of the computer) opens too: it starts that program again.
+        for (const QString& id : others_to_open(m_registry->list(QDateTime::currentMSecsSinceEpoch(), false), first, resume_pending)){
+            if (has(id)){
                 continue;
             }
             global_logger_tagged().log(
-                "Installations: installation " + info.id.toStdString() +
-                (resume ? " opens at start: its program is to start again." : " opens at start."),
+                "Installations: installation " + id.toStdString() +
+                (resume_pending(id) ? " opens at start: its program is to start again." : " opens at start."),
                 COLOR_BLUE
             );
-            start(info.id);
+            start(id);
             //  Out of sight: it does not come in front of the one that is shown.
-            m_embedded[info.id].waiting = false;
+            m_embedded[id].waiting = false;
         }
     }
     //  A program of installation "id" ran when it was ended, and is to start
@@ -1324,6 +1325,49 @@ int run_host_test(QApplication& application, const QString& folder){
         check(asked_at >= 0 && !taken && commands.isEmpty(), "G: a main window that closes takes no commands, so the next one waits for it");
         check(!window.running(slow) && !window.running(quick), "G: both installations have ended");
         check(took >= 4000 && took < CLOSE_MSEC - 1000, "G: the slow one was waited for, and not longer (" + QString::number(took) + " ms)");
+    }
+
+    //  ---- H. An update in installation 2: the main window starts again with that one in it, and installation 1 opens
+    //  again too, out of sight. On 24 December 2026 it stayed closed, with the program that had run in it.
+    {
+        //  Two installations of the test's own. What runs in them has a name of the test, not theirs.
+        QTemporaryDir temp;
+        check(temp.isValid(), "H: there is a folder to test in");
+        const auto two = std::make_shared<InstanceRegistry>((QDir(temp.path()).absolutePath() + "/").toStdString());
+        const QString number_1 = QString::fromStdString(MAIN_INSTANCE);
+        const QString updated = two->create(QDateTime::currentMSecsSinceEpoch());
+        HostWindow window(two, true);
+        window.set_arguments([](const QString& installation, quintptr place){
+            return QStringList{
+                EMBED_PROBE_OPTION, INSTANCE_OPTION, "ci-host-h-" + installation,
+                EMBED_IN_OPTION, QString::number((qulonglong)place),
+            };
+        });
+        window.resize(900, 560);
+        window.show();
+        window.raise();
+        window.activateWindow();
+        window.open_first(updated, true);
+        for (int tries = 0; tries < 300 && window.current() != updated; tries++){
+            wait_for(200);
+        }
+        check(window.current() == updated, "H: the installation with the update is shown");
+        for (int tries = 0; tries < 150 && !window.running(number_1); tries++){
+            wait_for(200);
+        }
+        check(window.running(number_1), "H: installation 1 opens again too");
+        wait_for(3000);
+        check(window.running(number_1) && window.current() == updated, "H: and stays out of sight, behind the one that is shown");
+
+        //  (They listen under the names of the test: the main window's own request would not reach them.)
+        for (const QString& id : {number_1, updated}){
+            check(send_instance_command(instance_link_name(scratch, "ici-host-h-" + id), "close"), "H: installation " + id + " is asked to close");
+        }
+        for (int tries = 0; tries < 50 && (window.running(number_1) || window.running(updated)); tries++){
+            wait_for(200);
+        }
+        check(!window.running(number_1) && !window.running(updated), "H: both have ended");
+        window.close();
     }
 
     return finish();

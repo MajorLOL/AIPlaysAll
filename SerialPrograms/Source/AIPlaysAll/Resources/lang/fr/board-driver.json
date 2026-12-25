@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll : une carte dont le pilote manque dans Windows (configuration et autotest), dans cette langue.",
+ "A board is plugged in, but Windows has no driver for it.": "Une carte est branchée, mais Windows n'a pas de pilote pour elle.",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "Sa puce USB est une %1. Installez le pilote %2, puis débranchez la carte et rebranchez-la.",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "Aucun port COM n'est vu : aucune carte pour une console n'est branchée, son câble USB ne fait que charger, ou son pilote manque.",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "Toujours pas de port COM ? Installez le pilote de sa puce USB (CP210x ou CH340) : la configuration a un bouton pour chacun.",
+ "CH343 driver": "Pilote CH343"
+}

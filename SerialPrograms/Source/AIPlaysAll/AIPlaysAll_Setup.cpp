@@ -180,6 +180,7 @@ constexpr double ROW_H = 62;
 constexpr double HEADER_H = 44;
 
 const char* const URL_GUIDE = "https://pokemonautomation.github.io/SetupGuide/index.html";
+const char* const URL_GUIDE_SYSBOT = "https://pokemonautomation.github.io/SetupGuide/Controllers/Controller-sys-botbase.html";
 
 
 double clamp01(double x){
@@ -3571,8 +3572,6 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     return PICO_SPEC;
 }
 
-const char* const URL_DRIVER_CP210X = "https://www.silabs.com/documents/public/software/CP210x_Windows_Drivers.zip";
-const char* const URL_DRIVER_CH340 = "https://www.arduined.eu/ch340-windows-10-driver-download/";
 const char* const URL_ESPTOOL = "https://docs.espressif.com/projects/esptool/en/latest/esp32/installation.html";
 
 //  What the firmware part of a page is doing.
@@ -3594,7 +3593,7 @@ public:
         , m_console(canvas.console_code())
         , m_spec(spec_for(board, m_console))
         , m_kind(firmware_kind(board))
-        , m_probe(canvas.app_folder(), canvas.scan_override())
+        , m_probe(canvas.app_folder(), canvas.scan_override(), board.startsWith("esp32"))
         , m_versions("version")
         , m_ports("port")
     {
@@ -3755,9 +3754,11 @@ public:
         }else if (id == "devmgr"){
             canvas.open_device_manager();
         }else if (id == "driver_cp210x"){
-            canvas.open_url(URL_DRIVER_CP210X);
+            canvas.open_url(driver_url("CP210x"));
         }else if (id == "driver_ch340"){
-            canvas.open_url(URL_DRIVER_CH340);
+            canvas.open_url(driver_url("CH340"));
+        }else if (id == "driver_ch343"){
+            canvas.open_url(driver_url("CH343"));
         }else if (id == "get_tool"){
             canvas.open_url(URL_ESPTOOL);
         }else if (id == "rescan"){
@@ -4417,9 +4418,11 @@ private:
     double card_height(Action action) const{
         switch (action){
         case Action::DEVICE:
-            //  (Room for two rows of buttons; more when the words are long.)
+            //  (Room for two rows of buttons; more when the words are long, or
+            //  when two boards have no driver.)
             return 420 + (double)std::min<size_t>(4, std::max<size_t>(1, m_hw.ports.size())) * 66 +
-                (double)std::max(0, device_button_rows(m_canvas) - 2) * 76;
+                (double)std::max(0, device_button_rows(m_canvas, m_hw.no_driver) - 2) * 76 +
+                (m_hw.no_driver.size() > 1 ? 66 : 0);
         case Action::BOOTSEL:
             return 380;
         case Action::FIRMWARE:
@@ -4469,12 +4472,16 @@ private:
         card_title(painter, card, T("Serial ports on this computer"), a);
         double y = card.top() + 96;
         const size_t count = m_hw.ports.size();
-        if (count == 0){
+        const bool no_driver = !m_hw.no_driver.empty();
+        if (no_driver){
+            draw_status(painter, x, y + 17, 2, T("A board is plugged in, but Windows has no driver for it."), a);
+        }else if (count == 0){
             draw_status(painter, x, y + 17, 0, T("Looking for your board... Nothing found yet."), a);
-            y += 70;
         }else{
             draw_status(painter, x, y + 17, 1, count == 1 ? T("Found 1 serial port.") : T("Found %1 serial ports.").arg((int)count), a);
-            y += 70;
+        }
+        y += 70;
+        if (count > 0){
             const size_t shown = std::min<size_t>(4, count);
             for (size_t c = 0; c < shown; c++){
                 const PortInfo& port = m_hw.ports[c];
@@ -4509,9 +4516,16 @@ private:
                 y += 66;
             }
         }
-        const QString hint = count == 0
+        QString hint = count == 0
             ? T("No port yet? Try another USB port or another cable (some cables only charge), and install the driver of your board.")
             : T("No port in the list? Install the driver of your board: CP210x or CH340. If you do not know which, install both.");
+        if (no_driver){
+            QStringList boards;
+            for (const MissingDriver& board : m_hw.no_driver){
+                boards << T("Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.").arg(board.chip, board.driver);
+            }
+            hint = boards.join(" ");
+        }
         const QFont hint_font = ui_font(23, 500);
         const QStringList lines = wrap_text(hint_font, hint, card.width() - 72);
         for (int c = 0; c < lines.size(); c++){
@@ -4521,7 +4535,7 @@ private:
         //  The buttons in rows: one that does not fit goes to the next row
         //  (the words are longer in other languages).
         double bx = x;
-        for (const auto& button : device_buttons(canvas)){
+        for (const auto& button : device_buttons(canvas, m_hw.no_driver)){
             const double w = button_width(T(button.second), ButtonKind::SECONDARY);
             if (bx > x && bx + w > card.right() - 34){
                 bx = x;
@@ -4530,22 +4544,34 @@ private:
             bx += draw_button(canvas, painter, button.first, T(button.second), bx, y, ButtonKind::SECONDARY, a) + 16;
         }
     }
-    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas){
+    //  A board that has no driver: the button of that driver only. Else the
+    //  drivers of the two chips that most boards have.
+    static std::vector<std::pair<QString, const char*>> device_buttons(const Canvas& canvas, const std::vector<MissingDriver>& no_driver){
         std::vector<std::pair<QString, const char*>> buttons;
         if (canvas.test_mode() || windows_host()){
             buttons.emplace_back("devmgr", "Open Device Manager");
         }
-        buttons.emplace_back("driver_cp210x", "CP210x driver");
-        buttons.emplace_back("driver_ch340", "CH340 driver");
+        auto wanted = [&](const char* driver){
+            return std::any_of(no_driver.begin(), no_driver.end(), [&](const MissingDriver& board){ return board.driver == driver; });
+        };
+        if (no_driver.empty() || wanted("CP210x")){
+            buttons.emplace_back("driver_cp210x", "CP210x driver");
+        }
+        if (no_driver.empty() || wanted("CH340")){
+            buttons.emplace_back("driver_ch340", "CH340 driver");
+        }
+        if (wanted("CH343")){
+            buttons.emplace_back("driver_ch343", "CH343 driver");
+        }
         return buttons;
     }
     //  How many rows those buttons take in the card (780 wide, 34 inside on
     //  each side).
-    static int device_button_rows(const Canvas& canvas){
+    static int device_button_rows(const Canvas& canvas, const std::vector<MissingDriver>& no_driver){
         const double room = 780 - 2 * 34;
         int rows = 1;
         double used = 0;
-        for (const auto& button : device_buttons(canvas)){
+        for (const auto& button : device_buttons(canvas, no_driver)){
             const double w = button_width(T(button.second), ButtonKind::SECONDARY);
             if (used > 0 && used + w > room){
                 rows++;
@@ -4862,7 +4888,7 @@ public:
             {"pico2", "pico2", "Raspberry Pi Pico 2 W", 1, nullptr},
             {"esp32", "esp32", "ESP32", 3, nullptr},
             {"esp32s3", "esp32s3", "ESP32-S3", 3, nullptr},
-            {"sysbot", "code:S3", "sys-botbase 3", 2, URL_GUIDE},
+            {"sysbot", "code:S3", "sys-botbase 3", 2, URL_GUIDE_SYSBOT},
             {"uart", "pico", "Pico W, UART mode", 5, URL_GUIDE_UART},
             {"uart2", "pico", "Pico W, advanced UART", 10, URL_GUIDE},
         };
@@ -5928,7 +5954,7 @@ public:
             return m_notice;
         }
         if (m_bars){
-            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch.");
+            return T("Colour bars: the capture card gets no picture from the console. Is the console on, and is the HDMI cable in the HDMI OUT of its dock? A Switch dock only gives a picture with Nintendo's own power adapter (15 V): a phone charger, such as Samsung's fast charger, only charges the Switch. On a Switch 2, a dock of another brand may first need an update from its maker.");
         }
         return QString();
     }
@@ -14075,20 +14101,20 @@ const NetSpec& net_spec(const QString& route, const QString& console){
     //  buttons over Wi-Fi. Picked on the page of the boards of the Switch.
     static const NetSpec SYSBOT{
         "Connect a modded Switch",
-        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it: the boxes of Scarlet/Violet and Legends: Z-A (Box Reader) and the seed finder of Legends: Arceus.",
+        "A Switch with custom firmware runs sys-botbase 3: it takes the buttons over Wi-Fi, so no board is needed. AIPlaysAll can also read the game's memory through it (Box Reader, Seed Finder, RNG Monitor).",
         "Address of the Switch, with :6000", "192.168.1.90:6000",
         "On the Switch",
         {
             {"This needs a Switch that runs custom firmware (Atmosphere). AIPlaysAll does not do the modding: follow Atmosphere's own documentation.", nullptr},
-            {"Install sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch.", nullptr},
+            {"Install ldn_mitm and sys-botbase 3 as the Setup Guide of Pokemon Automation says, and restart the Switch. Without ldn_mitm the connection drops when a game uses local communication.", nullptr},
             {"System Settings, Internet on the Switch shows its address. Type it here with :6000 at the end and test the connection.", nullptr},
-            {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. The picture still comes through the capture card.", nullptr},
+            {"In a program, pick TCP: sys-botbase in the first dropdown and type the same address. Turn off other controllers, so that AIPlaysAll is player 1. The picture still comes through the capture card.", nullptr},
         },
-        "For buttons the wired ESP32-S3 stays the quickest: sys-botbase goes over Wi-Fi, with more variation. Use it without a board, or for reading memory.",
+        "For buttons the wired ESP32-S3 stays the quickest. sys-botbase 3 keeps the timing of a row of presses, but every reaction goes over Wi-Fi. Use it without a board, or for reading memory.",
         false,
         "Custom firmware can get the Switch and its account banned from Nintendo's online services. Keep a modded Switch offline, and use it at your own risk.",
         {
-            {"The Setup Guide (sys-botbase)", URL_GUIDE},
+            {"The Setup Guide (sys-botbase)", URL_GUIDE_SYSBOT},
             {"Atmosphere's documentation", "https://github.com/Atmosphere-NX/Atmosphere"},
         },
     };
@@ -14237,7 +14263,7 @@ public:
         //  The steps at the right, or what to try when the test found something wrong.
         const int cut = (int)m_message.indexOf('\n');
         if (m_stage == 3 && cut >= 0){
-            paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
+            m_lowest = paint_list(painter, QRectF(1000, top, 780, 0), T("What to do"), m_message.mid(cut + 1).split('\n', Qt::SkipEmptyParts), {}, shown, true);
         }else{
             QStringList texts;
             std::vector<const char*> commands;
@@ -14245,7 +14271,7 @@ public:
                 texts << T(one.text);
                 commands.push_back(one.command);
             }
-            paint_list(painter, QRectF(1000, top, 780, 0), T(m_spec.panel_title), texts, commands, shown, false);
+            m_lowest = paint_list(painter, QRectF(1000, top, 780, 0), T(m_spec.panel_title), texts, commands, shown, false);
         }
 
         //  The quickest way, as everywhere in the setup: under the test.
@@ -14263,10 +14289,12 @@ public:
                 draw_text(painter, one, note.left() + 24, ny, note_font, white(0.88 * shown));
                 ny += note_line;
             }
+            m_lowest = std::max(m_lowest, note.bottom());
             //  The risk, under it.
             if (m_spec.warning != nullptr){
                 const QStringList warning_lines = wrap_text(note_font, T(m_spec.warning), 780 - 112);
                 const QRectF warning(140, note.bottom() + 14, 780, 40 + (double)warning_lines.size() * note_line);
+                m_lowest = std::max(m_lowest, warning.bottom());
                 panel(painter, warning, 22, with_alpha(QColor(52, 38, 16), 0.9 * shown), with_alpha(WARN_AMBER, 0.7 * shown), 1.6);
                 painter.setPen(Qt::NoPen);
                 painter.setBrush(with_alpha(WARN_AMBER, shown));
@@ -14322,8 +14350,9 @@ public:
     virtual QString state() const override{
         const char* test = m_stage == 1 ? "running" : m_stage == 2 ? "ok" : m_stage == 3 ? "failed" : "idle";
         const QString token = m_token == nullptr ? "no" : !m_token->text().isEmpty() ? "set" : m_canvas->request().vita_token_kept ? "kept" : "none";
-        return QString("console=%1;host=%2;token=%3;steps=%4;test=%5;message=%6")
-            .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString(test), m_message);
+        //  "lowest": where the lowest panel ends; the buttons begin at 950.
+        return QString("console=%1;host=%2;token=%3;steps=%4;lowest=%5;test=%6;message=%7")
+            .arg(m_console, host(), token, QString::number(m_spec.steps.size()), QString::number((int)std::ceil(m_lowest)), QString(test), m_message);
     }
 
 private:
@@ -14448,8 +14477,8 @@ private:
     }
 
     //  A panel with numbered lines (the steps, or what to try), as tall as
-    //  its lines; a line may have a command under it.
-    void paint_list(
+    //  its lines; a line may have a command under it. Returns where it ends.
+    double paint_list(
         QPainter& painter, const QRectF& place_rect, const QString& title,
         const QStringList& texts, const std::vector<const char*>& commands, double shown, bool warning
     ) const{
@@ -14504,6 +14533,7 @@ private:
             }
             y += 16;
         }
+        return box.bottom();
     }
 
 private:
@@ -14519,6 +14549,7 @@ private:
     int m_stage = 0;
     QString m_message;
     bool m_focused = false;
+    double m_lowest = 0;
     std::shared_ptr<PiCheck> m_check;
 };
 
@@ -19526,6 +19557,56 @@ int run_setup_test(QApplication& application, const QString& folder){
     canvas.click("devmgr");
     checker.check(canvas.device_manager_opened(), "the Device Manager button");
     {
+        //  Which devices are a board without its driver, from lists as Windows
+        //  gives them.
+        auto drivers = [](const std::vector<UsbDevice>& devices){
+            QStringList list;
+            for (const MissingDriver& board : missing_drivers(devices)){
+                list << board.chip + ":" + board.driver;
+            }
+            return list.join(" ");
+        };
+        checker.check(drivers({}).isEmpty(), "no devices: no board without a driver");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\0001", 28, ""}}) == "CP210x:CP210x", "a CP210x without a driver (code 28)");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\0001", 0, "silabser"}}).isEmpty(), "a CP210x that works");
+        checker.check(drivers({{"usb\\vid_1a86&pid_7523\\5&2c&0&3", 0, ""}}) == "CH340:CH340", "a CH340 without a problem code, but with no driver");
+        checker.check(drivers({{"USB\\VID_1A86&PID_55D4\\5B", 28, ""}}) == "CH9102:CH343" && drivers({{"USB\\VID_1A86&PID_55D3\\5B", 28, ""}}) == "CH343:CH343",
+            "the CH9102 and the CH343 have another driver than the CH340");
+        checker.check(drivers({{"USB\\VID_10C4&PID_EA60\\1", 1, ""}, {"USB\\VID_10C4&PID_EA60\\2", 22, "silabser"}, {"USB\\VID_10C4&PID_EA60\\3", 10, "silabser"}}).isEmpty(),
+            "still being set up, switched off, does not start: not a missing driver");
+        checker.check(drivers({{"USB\\VID_303A&PID_1001&MI_02\\6", 28, ""}, {"USB\\VID_1A86&PID_5512\\6", 28, ""}, {"USB\\VID_0BDA&PID_8153\\6", 28, ""}, {"USB\\ROOT_HUB30\\4", 28, ""}}).isEmpty(),
+            "the debug part of an ESP32-S3, a CH341A programmer, a network adapter and a hub are no such board");
+        checker.check(drivers({
+            {"USB\\VID_0BDA&PID_8153\\1", 0, "rtux64w10"}, {"USB\\VID_1A86&PID_7523\\1", 28, ""},
+            {"USB\\VID_1A86&PID_7523\\2", 28, ""}, {"USB\\VID_10C4&PID_EA70&MI_00\\3", 28, ""}
+        }) == "CH340:CH340 CP210x:CP210x", "two kinds of boards: each driver once");
+        for (const char* driver : {"CP210x", "CH340", "CH343"}){
+            checker.check(driver_url(driver).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+        }
+    }
+    {
+        //  The step says so, with the button of that driver only.
+        auto plug_in = [&](const std::vector<UsbDevice>& devices){
+            {
+                std::lock_guard<std::mutex> guard(computer.lock);
+                computer.state.no_driver = missing_drivers(devices);
+            }
+            canvas.wait(1.2);
+        };
+        plug_in({{"USB\\VID_1A86&PID_7523\\5", 28, ""}});
+        save(canvas, folder, "setup-13b-s3-no-driver");
+        checker.check(canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x") && !canvas.has_hit("driver_ch343") && canvas.has_hit("devmgr"),
+            "a CH340 without a driver: only its driver is offered");
+        plug_in({{"USB\\VID_10C4&PID_EA60\\0001", 28, ""}});
+        checker.check(canvas.has_hit("driver_cp210x") && !canvas.has_hit("driver_ch340"), "a CP210x without a driver: only its driver is offered");
+        plug_in({{"USB\\VID_1A86&PID_55D4\\5", 28, ""}});
+        checker.check(canvas.has_hit("driver_ch343") && !canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x"), "a CH9102 without a driver: the CH343 driver");
+        canvas.click("driver_ch343");
+        checker.check(canvas.last_url().contains("CH343SER"), "the CH343 driver link");
+        plug_in({});
+        checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_ch343"), "nothing found: both drivers again");
+    }
+    {
         std::lock_guard<std::mutex> guard(computer.lock);
         PortInfo port;
         port.name = "COM7";
@@ -20923,6 +21004,8 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(2.8);
         checker.check(sb_canvas.page_name() == "net" && sb_canvas.page_state().startsWith("console=sysbot;host=192.168.7.30:6000;token=no"), "which is the page of sys-botbase, with what was kept (" + sb_canvas.page_state().left(80) + ")");
         checker.check(sb_canvas.has_hit("net-link:0") && sb_canvas.has_hit("net-link:1") && !sb_canvas.has_hit("net-guide"), "with the Setup Guide and Atmosphere's documentation");
+        sb_canvas.click("net-link:0");
+        checker.check(sb_canvas.last_url().endsWith("Controllers/Controller-sys-botbase.html"), "the link to the guide's page of sys-botbase");
         sb_canvas.click("net-link:1");
         checker.check(sb_canvas.last_url().contains("Atmosphere"), "the link to Atmosphere's documentation");
         sb_canvas.click("net-test");
@@ -20934,6 +21017,26 @@ int run_setup_test(QApplication& application, const QString& folder){
         sb_canvas.wait(0.3);
         save(sb_canvas, folder, "setup-67-net-sysbot");
         save_preview(sb_canvas, folder, "preview-net-sysbot");
+        //  The fullest page of this kind: it has to end above its buttons (and
+        //  the frame around the one with the focus) in every language.
+        {
+            const QString before = current_language_code();
+            for (const char* code : {"en", "nl", "de", "fr", "es"}){
+                preview_language(code);
+                sb_canvas.wait(0.2);
+                (void)sb_canvas.picture();
+                const int lowest = sb_canvas.page_state().section(";lowest=", 1).section(';', 0, 0).toInt();
+                checker.check(
+                    current_language_code() == code && lowest > 0 && lowest <= 944,
+                    QString("the page of sys-botbase ends above its buttons in \"") + code + "\" (" + QString::number(lowest) + ")"
+                );
+                if (QString(code) == "de"){
+                    save(sb_canvas, folder, "setup-67-net-sysbot-de");
+                }
+            }
+            preview_language(before);
+            sb_canvas.wait(0.2);
+        }
         sb_canvas.click("back");
         sb_canvas.wait(2.8);
         checker.check(sb_canvas.page_name() == "board", "Back leads to the boards");
@@ -20985,7 +21088,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         pad.click(VIRTUAL_PAD_CODE);
         pad.wait(2.8);
         checker.check(
-            pad.page_name() == "net" && pad.page_state() == "console=virtualpad;host=" + code + ";token=no;steps=4;test=idle;message=",
+            pad.page_name() == "net" && pad.page_state().startsWith("console=virtualpad;host=" + code + ";token=no;steps=4;") && pad.page_state().endsWith(";test=idle;message="),
             "which is its page (" + pad.page_state().left(80) + ")"
         );
         checker.check(pad.has_hit("net-link:0") && pad.has_hit("net-link:1") && !pad.has_hit("net-guide"), "with VIIPER and its driver");

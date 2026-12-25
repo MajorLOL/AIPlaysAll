@@ -45,7 +45,7 @@ namespace Assistant{
 //  The settings of the updates (QSettings "AIPlaysAll/Updates", for every copy).
 bool update_check_at_start();               //  On unless turned off.
 void set_update_check_at_start(bool on);
-UpdateChannel update_channel();             //  The betas, unless set to every build.
+UpdateChannel update_channel();             //  As chosen; else the stable builds (a new copy) or the betas (a copy updated before).
 void set_update_channel(UpdateChannel channel);
 QString skipped_update();                   //  "0.2.0.12": not offered at the start.
 void set_skipped_update(const QString& build);

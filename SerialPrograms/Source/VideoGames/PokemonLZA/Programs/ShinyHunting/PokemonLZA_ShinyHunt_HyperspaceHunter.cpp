@@ -353,6 +353,7 @@ void ShinyHunt_HyperspaceHunter::program(SingleSwitchProgramEnvironment& env, Pr
         }
     }
     assert_16_9_720p_min(env.logger(), env.console);
+    SHINY_DETECTED.check_audio_input(env.console, env.console, context);
     HyperspaceCalorieDetector::warm_ocr();
 
     //  Connect the controller.

@@ -3,16 +3,20 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Only for a Switch with custom firmware that runs sys-botbase
- *  (https://github.com/olliz0r/sys-botbase, a separate project, GPL-3.0).
+ *  Only for a Switch with custom firmware that runs sys-botbase 3
+ *  (https://github.com/PokemonAutomation/sys-botbase-cpp, a separate project,
+ *  GPL-3.0).
  *  Without one, nothing here is used: every program still works from the
  *  picture of the capture card.
  *
  *  sys-botbase listens on TCP port 6000: one command per line, one line
- *  back. This is the short connection the programs that read the game's
- *  memory share (the Legends: Arceus seed finder, the box readers of Scarlet
- *  and Violet and of Legends: Z-A, the RNG monitor of Sword/Shield). Only
- *  memory is read: nothing is written and nothing is pressed.
+ *  back. Version 3 serves one connection at a time: a second one is taken by
+ *  the network but gets no answer until the first one is gone.
+ *
+ *  This is the short connection the programs that read the game's memory share
+ *  (the Legends: Arceus seed finder, the box readers of Scarlet and Violet and
+ *  of Legends: Z-A, the RNG monitor of Sword/Shield). Only memory is read:
+ *  nothing is written and nothing is pressed.
  *
  */
 
