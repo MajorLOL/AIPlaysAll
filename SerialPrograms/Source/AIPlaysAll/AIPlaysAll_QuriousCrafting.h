@@ -106,38 +106,44 @@ struct QuriousStep{
 };
 
 //  From what is on the screen to the presses. Times are in seconds.
+//
+//  The picture is behind the game: a capture card takes a while, and so does
+//  reading it. So a press that seems to do nothing is only given again when a
+//  picture from long after it still shows the same.
 class QuriousLoop{
 public:
-    //  "check_cursor": press A on "Keep the previous results?" only after the
-    //  picture shows that "Yes" is chosen.
-    QuriousLoop(QuriousWishes wishes, uint32_t max_rolls, bool check_cursor)
+    QuriousLoop(QuriousWishes wishes, uint32_t max_rolls)
         : m_wishes(std::move(wishes))
         , m_max_rolls(max_rolls)
-        , m_check_cursor(check_cursor)
     {}
 
-    QuriousStep look(const QuriousView& view, double now);
+    //  "shown" is when the picture was taken. Never the same picture twice.
+    QuriousStep look(const QuriousView& view, double shown);
+    //  The presses of the last step are done.
+    void pressed(double now);
 
     //  Rolls that were read, and how many of them had no skills.
     uint32_t rolls() const{ return m_rolls; }
     uint32_t empty_rolls() const{ return m_empty_rolls; }
 
 private:
+    QuriousStep send(QuriousDo what, double now);
     QuriousStep press(QuriousDo what, double now, double again_after, int times);
     void new_roll();
     QuriousStep materials(double now);
     QuriousStep results(const QuriousView& view, double now);
-    QuriousStep reject(double now);
+    QuriousStep reject(const QuriousView& view, double now);
+    QuriousStep rejected(const QuriousView& view, double now);
     QuriousStep keep_previous(const QuriousView& view, double now);
 
 private:
     QuriousWishes m_wishes;
     uint32_t m_max_rolls;
-    bool m_check_cursor;
 
     uint32_t m_rolls = 0;
     uint32_t m_empty_rolls = 0;
     uint32_t m_empty_in_a_row = 0;
+    //  Since the last roll that was read.
     int m_errors = 0;
 
     //  The same screen this many looks in a row.
@@ -145,17 +151,24 @@ private:
     int m_looks = 0;
     double m_since = 0;
 
-    //  The last screen that something was pressed on, how often, and from
-    //  when it may be pressed again.
-    std::optional<QuriousScreen> m_pressed_on;
+    //  The last press, and the screen that it was for.
+    double m_last_press = -1000;
+    std::optional<QuriousScreen> m_last_screen;
+    //  How often something was pressed on this screen. A look that failed in
+    //  between does not count as another screen.
+    std::optional<QuriousScreen> m_counted;
     int m_presses = 0;
-    double m_next_press = 0;
 
     //  A new roll was paid for, and its results are not there yet.
     bool m_paid = false;
-    //  This roll is not good, and what the page said.
-    bool m_rejected = false;
+
+    //  This roll is not good: how often B was pressed, and what the page was
+    //  like. Then the answers to the two questions.
+    int m_rejects = 0;
     std::string m_rejected_text;
+    std::vector<QuriousColour> m_rejected_middle;
+    int m_answers = 0;
+    bool m_continued = false;
 
     //  The results: the page to read, and what it said so far.
     int m_page = 1;
@@ -165,11 +178,10 @@ private:
     int m_same = 0;
 
     //  "Keep the previous results?": the answers before the cursor moved, and
-    //  how often the d-pad and A were pressed.
+    //  how often the d-pad was pressed.
     std::optional<QuriousColour> m_yes;
     std::optional<QuriousColour> m_no;
     int m_lefts = 0;
-    int m_answers = 0;
 };
 
 
@@ -230,7 +242,6 @@ private:
     SimpleIntegerOption<uint16_t> MAX_ROLLS;
     EnumDropdownOption<AutoSelect> AUTO_SELECT;
     SimpleIntegerOption<uint16_t> WAIT_MS;
-    BooleanCheckBoxOption CHECK_CURSOR;
 
     EventNotificationOption NOTIFICATION_FOUND;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

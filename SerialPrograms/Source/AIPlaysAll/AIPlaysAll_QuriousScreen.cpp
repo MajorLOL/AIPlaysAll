@@ -65,6 +65,9 @@ constexpr double VALUE_HEIGHT = 0.036;
 
 //  The questions are in the middle of the picture.
 constexpr double QUESTION_TOP = 0.30;
+const ImageFloatBox MIDDLE(0.38, 0.46, 0.24, 0.16);
+constexpr int MIDDLE_COLUMNS = 8;
+constexpr int MIDDLE_ROWS = 6;
 
 std::u32string plain(const std::string& text){
     std::u32string out;
@@ -400,6 +403,27 @@ QuriousColour colour_around(const ImageViewRGB32& picture, const QuriousLine& wo
 
 }
 
+double colour_change(const QuriousColour& x, const QuriousColour& y){
+    double most = 0;
+    for (size_t c = 0; c < x.size(); c++){
+        most = std::max(most, std::abs(x[c] - y[c]));
+    }
+    return most;
+}
+
+bool same_middle(const std::vector<QuriousColour>& x, const std::vector<QuriousColour>& y){
+    constexpr double OTHER_COLOUR = 12;
+    constexpr int SPARKLES = 3;
+    if (x.size() != y.size()){
+        return false;
+    }
+    int others = 0;
+    for (size_t c = 0; c < x.size(); c++){
+        others += colour_change(x[c], y[c]) > OTHER_COLOUR ? 1 : 0;
+    }
+    return others <= SPARKLES;
+}
+
 QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<QuriousLine>& lines){
     QuriousView view;
 
@@ -452,6 +476,15 @@ QuriousView look_at_qurious(const ImageViewRGB32& picture, const std::vector<Qur
         return view;
     }
     view.screen = QuriousScreen::RESULTS;
+    for (int row = 0; row < MIDDLE_ROWS; row++){
+        for (int column = 0; column < MIDDLE_COLUMNS; column++){
+            const FloatPixel colour = image_average(extract_box_reference(picture, ImageFloatBox(
+                MIDDLE.x + MIDDLE.width * column / MIDDLE_COLUMNS, MIDDLE.y + MIDDLE.height * row / MIDDLE_ROWS,
+                MIDDLE.width / MIDDLE_COLUMNS, MIDDLE.height / MIDDLE_ROWS
+            )));
+            view.middle.push_back({colour.r, colour.g, colour.b});
+        }
+    }
 
     //  The page, and the word above the skills.
     double head = 0;
@@ -537,7 +570,7 @@ std::vector<QuriousLine> read_qurious_lines(const ImageViewRGB32& picture){
         return lines;
     }
     for (const ML::PaddleOCRTextResult& found
-        : OCR::ensure_paddle_ocr_instance(Language::English).detect_and_recognize(part)
+        : OCR::ensure_paddle_ocr_instance(Language::English).detect_and_recognize(Language::English, part)
     ){
         const Rectangle<float> box = found.box.extent();
         lines.push_back({
@@ -558,7 +591,7 @@ QuriousView read_qurious(const ImageViewRGB32& picture){
     //  The search for text can miss a name. Its place is known, so read there.
     bool more = false;
     for (double y : view.unread){
-        const std::string name = OCR::ensure_paddle_ocr_instance(Language::English).recognize(extract_box_reference(
+        const std::string name = OCR::paddle_ocr_read(Language::English, extract_box_reference(
             picture, ImageFloatBox(NAME_LEFT - NAME_MARGIN, y - NAME_HEIGHT / 2, NAME_WIDTH, NAME_HEIGHT)
         ));
         if (find_qurious_skill(name).empty()){

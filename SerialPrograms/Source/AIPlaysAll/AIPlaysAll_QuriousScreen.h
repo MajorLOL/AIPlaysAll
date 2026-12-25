@@ -109,12 +109,21 @@ struct QuriousView{
     //  skill that the program knows.
     std::vector<double> unread;
 
+    //  The colours of the middle of the page, where the questions come.
+    std::vector<QuriousColour> middle;
+
     //  A question: the colour behind its two answers. The one that is chosen
     //  is lit.
     std::optional<QuriousColour> yes;
     std::optional<QuriousColour> no;
 };
 
+
+//  The most that a red, green or blue differs, of 255.
+double colour_change(const QuriousColour& x, const QuriousColour& y);
+
+//  Nothing came over the middle of the page. A sparkle may.
+bool same_middle(const std::vector<QuriousColour>& x, const std::vector<QuriousColour>& y);
 
 //  "phrase" is somewhere in "text", give or take a letter in five. Only
 //  letters and digits count.

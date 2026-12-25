@@ -45,10 +45,11 @@ constexpr int LOOKS = 2;
 //  Seconds.
 constexpr double RESULTS_SHOWN = 0.6;       //  they fade in
 constexpr double MATERIALS_SHOWN = 0.7;
-constexpr double PRESS_AGAIN = 2.0;         //  the same screen is still there
+constexpr double PRESS_AGAIN = 2.5;         //  the same screen is still there
 constexpr double RESULTS_AGAIN = 3.0;
 constexpr double MATERIALS_AGAIN = 4.0;
-constexpr double CURSOR_AGAIN = 1.2;
+constexpr double CURSOR_AGAIN = 2.5;
+constexpr double CURSOR_GLOWS = 2.0;        //  an answer that never stands still
 constexpr double MAX_RESULTS_WAIT = 30;
 constexpr double MAX_UNCLEAR = 8;
 constexpr double MAX_NO_ANSWERS = 6;
@@ -60,20 +61,14 @@ constexpr int MAX_ERRORS = 5;
 //  program does not see them.
 constexpr uint32_t MAX_EMPTY = 40;
 
+constexpr std::chrono::seconds NO_PICTURE(30);
+
 //  Of 255: an answer that is lit, and one that stands still.
 constexpr double LIT = 12;
 constexpr double STILL = 4;
 
-double colour_change(const QuriousColour& x, const QuriousColour& y){
-    double most = 0;
-    for (size_t c = 0; c < x.size(); c++){
-        most = std::max(most, std::abs(x[c] - y[c]));
-    }
-    return most;
-}
-
-double seconds_now(){
-    return std::chrono::duration<double>(current_time().time_since_epoch()).count();
+double seconds_of(WallClock time){
+    return std::chrono::duration<double>(time.time_since_epoch()).count();
 }
 
 }
@@ -134,23 +129,38 @@ bool qurious_row_matters(const QuriousWishes& wishes, const QuriousRow& row){
 
 
 
+void QuriousLoop::pressed(double now){
+    m_last_press = std::max(m_last_press, now);
+}
+
+QuriousStep QuriousLoop::send(QuriousDo what, double now){
+    m_last_press = now;
+    m_last_screen = m_screen;
+    return {what, ""};
+}
+
 //  Press this on the screen that is there now, and again after a while if it
 //  does not go away.
 QuriousStep QuriousLoop::press(QuriousDo what, double now, double again_after, int times){
+    if (m_last_screen == m_screen && now < m_last_press + again_after){
+        return {};
+    }
     if (m_presses >= times){
         return {
             QuriousDo::STOP_STUCK,
             std::string("\"") + qurious_screen_name(m_screen) + "\" does not go away"
         };
     }
-    m_pressed_on = m_screen;
     m_presses++;
-    m_next_press = now + again_after;
-    return {what, m_presses == 1 ? "" : std::string("Again: ") + qurious_screen_name(m_screen)};
+    QuriousStep step = send(what, now);
+    step.why = m_presses == 1 ? "" : std::string("Again: ") + qurious_screen_name(m_screen);
+    return step;
 }
 
 void QuriousLoop::new_roll(){
-    m_rejected = false;
+    m_rejects = 0;
+    m_answers = 0;
+    m_continued = false;
     m_page = 1;
     m_page_presses = 0;
     m_page_since = 0;
@@ -163,22 +173,30 @@ QuriousStep QuriousLoop::materials(double now){
             ? QuriousStep{}
             : QuriousStep{QuriousDo::STOP_STUCK, "the materials were paid, and the results did not come"};
     }
-    //  "Keep the previous results?" has to come first. It could be there and not
-    //  be read, and an A would take the roll.
-    if (m_rejected && m_answers == 0){
-        return now - m_since < MAX_NO_ANSWERS
-            ? QuriousStep{}
-            : QuriousStep{
+    if (m_rejects > 0){
+        const bool waiting = now - std::max(m_since, m_last_press) < MAX_NO_ANSWERS;
+        //  "Keep the previous results?" has to come first. It could be there
+        //  and not be read, and an A would take the roll.
+        if (m_answers == 0){
+            return waiting ? QuriousStep{} : QuriousStep{
                 QuriousDo::STOP_STUCK,
                 "\"Keep the previous results?\" did not come, or cannot be read. If it is there, choose \"Yes\" "
                 "yourself to keep the armor as it was"
             };
+        }
+        //  Then "Continue Augmenting?".
+        if (!m_continued && waiting){
+            return {};
+        }
     }
     if (now - m_since < MATERIALS_SHOWN){
         return {};
     }
     if (m_max_rolls != 0 && m_rolls >= m_max_rolls){
         return {QuriousDo::STOP_LIMIT, std::to_string(m_rolls) + " rolls without what you asked for"};
+    }
+    if (m_last_screen == m_screen && now < m_last_press + MATERIALS_AGAIN){
+        return {};
     }
     if (m_presses >= MAX_MATERIALS){
         return {
@@ -193,31 +211,43 @@ QuriousStep QuriousLoop::materials(double now){
 }
 
 //  To "Keep the previous results?", with the cursor on "No".
-QuriousStep QuriousLoop::reject(double now){
-    m_rejected = true;
-    m_rejected_text = m_text;
+QuriousStep QuriousLoop::reject(const QuriousView& view, double now){
+    if (m_rejects >= MAX_PRESSES){
+        return {QuriousDo::STOP_STUCK, "the results do not go away"};
+    }
+    m_rejects++;
+    m_rejected_text = describe_qurious(view.rows);
+    m_rejected_middle = view.middle;
     m_yes.reset();
     m_no.reset();
     m_lefts = 0;
-    m_answers = 0;
-    return press(QuriousDo::PRESS_B, now, RESULTS_AGAIN, MAX_PRESSES);
+    QuriousStep step = send(QuriousDo::PRESS_B, now);
+    step.why = m_rejects == 1 ? "" : "Again: away from the results";
+    return step;
+}
+
+//  The results are still there after the B. Another one only if nothing lies
+//  over the page: on "Keep the previous results?" B is "No", and that takes the
+//  roll.
+QuriousStep QuriousLoop::rejected(const QuriousView& view, double now){
+    const bool uncovered = !view.gap && describe_qurious(view.rows) == m_rejected_text
+        && same_middle(view.middle, m_rejected_middle);
+    if (m_answers == 0 && uncovered){
+        return now < std::max(m_since + 1, m_last_press + RESULTS_AGAIN) ? QuriousStep{} : reject(view, now);
+    }
+    return now - std::max(m_since, m_last_press) < MAX_NO_ANSWERS
+        ? QuriousStep{}
+        : QuriousStep{
+            QuriousDo::STOP_STUCK,
+            "something is over the results that cannot be read. If it is \"Keep the previous results?\", choose "
+            "\"Yes\" yourself to keep the armor as it was"
+        };
 }
 
 QuriousStep QuriousLoop::results(const QuriousView& view, double now){
     m_paid = false;
-    if (m_rejected){
-        //  Again only if the question is not over the page: there B is "No",
-        //  and that takes the roll.
-        if (!view.gap && describe_qurious(view.rows) == m_rejected_text){
-            return reject(now);
-        }
-        return now - std::max(m_since, m_next_press) < MAX_NO_ANSWERS
-            ? QuriousStep{}
-            : QuriousStep{
-                QuriousDo::STOP_STUCK,
-                "something is over the results that cannot be read. If it is \"Keep the previous results?\", choose "
-                "\"Yes\" yourself to keep the armor as it was"
-            };
+    if (m_rejects > 0){
+        return rejected(view, now);
     }
     if (now - m_since < RESULTS_SHOWN){
         return {};
@@ -225,10 +255,14 @@ QuriousStep QuriousLoop::results(const QuriousView& view, double now){
 
     //  The page that was turned to.
     if (view.page != m_page){
+        if (now < m_last_press + PRESS_AGAIN){
+            return {};
+        }
         if (m_page_presses < MAX_PRESSES){
             m_page_presses++;
-            m_next_press = now + PRESS_AGAIN;
-            return {QuriousDo::PRESS_R, "Again: the next page"};
+            QuriousStep step = send(QuriousDo::PRESS_R, now);
+            step.why = "Again: the next page";
+            return step;
         }
         return {
             QuriousDo::STOP_FOUND,
@@ -256,6 +290,7 @@ QuriousStep QuriousLoop::results(const QuriousView& view, double now){
 
     QuriousVerdict verdict;
     if (m_page == 1){
+        m_errors = 0;
         m_rolls++;
         m_empty_rolls += view.rows.empty() ? 1 : 0;
         m_empty_in_a_row = view.rows.empty() ? m_empty_in_a_row + 1 : 0;
@@ -281,7 +316,7 @@ QuriousStep QuriousLoop::results(const QuriousView& view, double now){
         + ": " + text + ". ";
 
     if (!verdict.good){
-        QuriousStep step = reject(now);
+        QuriousStep step = reject(view, now);
         step.why = why + "Not taken: " + verdict.why + ".";
         return step;
     }
@@ -289,63 +324,70 @@ QuriousStep QuriousLoop::results(const QuriousView& view, double now){
         m_page++;
         m_page_presses = 1;
         m_page_since = now;
-        m_next_press = now + PRESS_AGAIN;
         m_text.clear();
         m_same = 0;
-        return {QuriousDo::PRESS_R, why + "Good so far, on to page " + std::to_string(m_page) + "."};
+        QuriousStep step = send(QuriousDo::PRESS_R, now);
+        step.why = why + "Good so far, on to page " + std::to_string(m_page) + ".";
+        return step;
     }
     return {QuriousDo::STOP_FOUND, why + "This is what you asked for"};
 }
 
 //  "No" would take the roll, so A only follows when the cursor is on "Yes".
 QuriousStep QuriousLoop::keep_previous(const QuriousView& view, double now){
-    if (!m_rejected){
+    if (m_rejects == 0){
         return {
             QuriousDo::STOP_STUCK,
             "the game asks whether to keep the previous results, but the program did not judge this roll. Answer it "
             "yourself"
         };
     }
-
-    bool on_yes = m_lefts > 0;
-    if (m_check_cursor){
-        if (!view.yes || !view.no){
-            return now - m_since < MAX_NO_ANSWERS
-                ? QuriousStep{}
-                : QuriousStep{
-                    QuriousDo::STOP_STUCK, "\"Yes\" and \"No\" cannot be read on \"Keep the previous results?\""
-                };
-        }
-        if (m_lefts == 0){
-            //  Only once the question has faded in.
-            const bool still = m_yes && m_no
-                && colour_change(*m_yes, *view.yes) < STILL && colour_change(*m_no, *view.no) < STILL;
-            m_yes = view.yes;
-            m_no = view.no;
-            if (!still){
-                return now - m_since < MAX_NO_ANSWERS
-                    ? QuriousStep{}
-                    : QuriousStep{QuriousDo::STOP_STUCK, "\"Keep the previous results?\" does not stand still"};
-            }
-        }else{
-            on_yes = colour_change(*m_yes, *view.yes) >= LIT && colour_change(*m_no, *view.no) >= LIT;
-        }
+    const bool waiting = now - std::max(m_since, m_last_press) < MAX_NO_ANSWERS;
+    if (!view.yes || !view.no){
+        return waiting ? QuriousStep{} : QuriousStep{
+            QuriousDo::STOP_STUCK, "\"Yes\" and \"No\" cannot be read on \"Keep the previous results?\""
+        };
     }
 
-    m_pressed_on = m_screen;
-    if (on_yes){
-        if (m_answers > 0 && now < m_next_press){
+    if (m_lefts == 0){
+        //  Only once the question has faded in. The answer that is chosen may
+        //  glow, the other one stands still.
+        const bool yes_still = m_yes && colour_change(*m_yes, *view.yes) < STILL;
+        const bool no_still = m_no && colour_change(*m_no, *view.no) < STILL;
+        m_yes = view.yes;
+        m_no = view.no;
+        if (!yes_still || (!no_still && now - m_since < CURSOR_GLOWS)){
+            return waiting ? QuriousStep{} : QuriousStep{
+                QuriousDo::STOP_STUCK, "\"Keep the previous results?\" does not stand still"
+            };
+        }
+        m_lefts++;
+        return send(QuriousDo::PRESS_LEFT, now);
+    }
+
+    //  After a second press the picture can still be that of the first.
+    const bool may_be_old = now < m_last_press + CURSOR_AGAIN;
+    if (m_lefts > 1 && m_answers == 0 && may_be_old){
+        return {};
+    }
+    if (colour_change(*m_yes, *view.yes) >= LIT && colour_change(*m_no, *view.no) >= LIT){
+        if (m_answers > 0 && now < m_last_press + PRESS_AGAIN){
             return {};
         }
         if (m_answers >= MAX_PRESSES){
             return {QuriousDo::STOP_STUCK, "\"Keep the previous results?\" does not go away"};
         }
         m_answers++;
-        m_next_press = now + PRESS_AGAIN;
-        return {QuriousDo::PRESS_A, m_answers == 1 ? "" : "Again: Keep the previous results?"};
+        QuriousStep step = send(QuriousDo::PRESS_A, now);
+        step.why = m_answers == 1 ? "" : "Again: Keep the previous results?";
+        return step;
     }
-    //  The picture is a bit behind the press.
-    if (m_lefts > 0 && now < m_next_press){
+    if (m_answers > 0){
+        return waiting ? QuriousStep{} : QuriousStep{
+            QuriousDo::STOP_STUCK, "\"Keep the previous results?\" does not go away"
+        };
+    }
+    if (may_be_old){
         return {};
     }
     if (m_lefts >= MAX_PRESSES){
@@ -356,61 +398,58 @@ QuriousStep QuriousLoop::keep_previous(const QuriousView& view, double now){
         };
     }
     m_lefts++;
-    m_next_press = now + CURSOR_AGAIN;
-    return {QuriousDo::PRESS_LEFT, m_lefts == 1 ? "" : "Again: to \"Yes\""};
+    QuriousStep step = send(QuriousDo::PRESS_LEFT, now);
+    step.why = "Again: to \"Yes\"";
+    return step;
 }
 
-QuriousStep QuriousLoop::look(const QuriousView& view, double now){
+QuriousStep QuriousLoop::look(const QuriousView& view, double shown){
     if (view.screen != m_screen || m_looks == 0){
         m_screen = view.screen;
         m_looks = 1;
-        m_since = now;
+        m_since = shown;
         m_same = 0;
-        //  Back on the screen of the last press, with nothing in between that
-        //  took one: that was a look that failed.
-        if (m_pressed_on != view.screen){
-            m_presses = 0;
-            m_next_press = 0;
-        }
         return {};
     }
     m_looks++;
     if (m_looks < LOOKS){
         return {};
     }
-    if (m_screen == QuriousScreen::ASK_KEEP){
-        return keep_previous(view, now);
-    }
-    if (now < m_next_press){
-        return {};
+    if (m_counted != m_screen && (m_screen != QuriousScreen::OTHER || shown - m_since >= MATERIALS_SHOWN)){
+        m_counted = m_screen;
+        m_presses = 0;
     }
     switch (m_screen){
     case QuriousScreen::OTHER:
-        return materials(now);
+        return materials(shown);
     case QuriousScreen::RESULTS:
-        return results(view, now);
+        return results(view, shown);
+    case QuriousScreen::ASK_KEEP:
+        return keep_previous(view, shown);
     case QuriousScreen::ASK_PROCEED:
         //  The cursor is on "Yes".
         new_roll();
         m_paid = true;
-        return press(QuriousDo::PRESS_A, now, PRESS_AGAIN, MAX_PRESSES);
+        return press(QuriousDo::PRESS_A, shown, PRESS_AGAIN, MAX_PRESSES);
     case QuriousScreen::ASK_APPLY:
         //  Never: B is "No".
-        return press(QuriousDo::PRESS_B, now, PRESS_AGAIN, MAX_PRESSES);
+        return press(QuriousDo::PRESS_B, shown, PRESS_AGAIN, MAX_PRESSES);
     case QuriousScreen::ASK_CONTINUE:
         //  The cursor is on "Yes".
-        return press(QuriousDo::PRESS_A, now, PRESS_AGAIN, MAX_PRESSES);
+        m_continued = true;
+        return press(QuriousDo::PRESS_A, shown, PRESS_AGAIN, MAX_PRESSES);
     case QuriousScreen::GAME_ERROR:{
         m_paid = false;
+        QuriousStep step = press(QuriousDo::PRESS_A, shown, PRESS_AGAIN, MAX_PRESSES);
+        if (step.what != QuriousDo::PRESS_A){
+            return step;
+        }
         if (++m_errors > MAX_ERRORS){
             return {QuriousDo::STOP_STUCK, "the game keeps saying that the communication failed"};
         }
-        QuriousStep step = press(QuriousDo::PRESS_A, now, PRESS_AGAIN, MAX_PRESSES);
         step.why = "The game says that the communication failed: closed with A.";
         return step;
     }
-    case QuriousScreen::ASK_KEEP:
-        break;
     }
     return {};
 }
@@ -566,12 +605,6 @@ QuriousCrafting::QuriousCrafting()
         LockMode::LOCK_WHILE_RUNNING,
         300, 100, 3000
     )
-    , CHECK_CURSOR(
-        "<b>Check the cursor on \"Keep the previous results?\":</b><br>Press A only when the picture shows that "
-        "the cursor went to \"Yes\". Turn this off only if the program says that the cursor does not go there "
-        "while it does.",
-        LockMode::LOCK_WHILE_RUNNING, true
-    )
     , NOTIFICATION_FOUND("Augment found", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATION_STATUS_UPDATE("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
@@ -588,7 +621,6 @@ QuriousCrafting::QuriousCrafting()
     PA_ADD_OPTION(MAX_ROLLS);
     PA_ADD_OPTION(AUTO_SELECT);
     PA_ADD_OPTION(WAIT_MS);
-    PA_ADD_OPTION(CHECK_CURSOR);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -666,18 +698,29 @@ void QuriousCrafting::program(SingleSwitchProgramEnvironment& env, ProController
     const Milliseconds hold(80);
     const Milliseconds wait((uint16_t)WAIT_MS);
 
-    QuriousLoop loop(wishes, (uint16_t)MAX_ROLLS, CHECK_CURSOR);
+    QuriousLoop loop(wishes, (uint16_t)MAX_ROLLS);
     uint32_t rolls = 0;
     uint32_t empty = 0;
+    //  Only pictures from after this count.
+    WallClock seen = WallClock::min();
+    WallClock last_picture = current_time();
     while (true){
-        context.wait_for_all_requests();
         context.wait_for(Milliseconds(50));
         const VideoSnapshot screen = env.console.video().snapshot();
-        if (!screen){
+        if (!screen || screen.timestamp <= seen){
+            //  A card that stands still gives its last picture again.
+            if (current_time() - last_picture > NO_PICTURE){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "Qurious Crafting stopped: no new picture came from the capture card.",
+                    env.console
+                );
+            }
             continue;
         }
-        const double now = seconds_now();
-        const QuriousStep step = loop.look(read_qurious(*screen.frame), now);
+        seen = screen.timestamp;
+        last_picture = current_time();
+        const QuriousStep step = loop.look(read_qurious(*screen.frame), seconds_of(screen.timestamp));
 
         stats.rolls += loop.rolls() - rolls;
         stats.empty += loop.empty_rolls() - empty;
@@ -730,6 +773,11 @@ void QuriousCrafting::program(SingleSwitchProgramEnvironment& env, ProController
                 env.console
             );
         }
+        if (step.what != QuriousDo::WAIT){
+            context.wait_for_all_requests();
+            seen = current_time();
+            loop.pressed(seconds_of(seen));
+        }
     }
 }
 
@@ -745,43 +793,45 @@ public:
         : m_rolls(std::move(rolls)), m_random(seed), m_lost(lost)
     {}
 
-    QuriousView look(double now) const{
-        if (now < m_moves_until){
+    //  What it looked like at that time, which can be a while ago.
+    QuriousView look(double when) const{
+        const State& state = at(when);
+        if (when < state.shown){
             return {};
         }
         QuriousView view;
-        if (m_not_read == m_screen){
+        if (m_not_read == state.screen){
             view.screen = m_read_as;
+            view.middle = {QuriousColour{90, 90, 90}, QuriousColour{90, 90, 90}, QuriousColour{90, 90, 90}, QuriousColour{90, 90, 90}};
             return view;
         }
         const QuriousColour lit{190, 170, 90};
         const QuriousColour dark{40, 38, 36};
-        view.screen = m_screen;
-        if (m_screen == QuriousScreen::RESULTS && m_roll > 0){
-            const double shown = now - m_moves_until;
-            const QuriousView& roll = m_rolls[m_roll - 1];
-            if (m_page == 1){
+        if (state.screen == QuriousScreen::RESULTS && state.roll > 0){
+            const QuriousView& roll = m_rolls[state.roll - 1];
+            if (state.page == 1){
                 view = roll;
             }else{
                 view.rows = m_later;
             }
-            view.screen = QuriousScreen::RESULTS;
-            view.page = m_page;
+            view.page = state.page;
+            view.middle = std::vector<QuriousColour>(4, dark);
             //  The skills come after the page.
-            if (shown < 0.4){
+            if (when - state.shown < 0.4){
                 view.rows.clear();
             }
         }
-        if (m_screen == QuriousScreen::ASK_KEEP){
-            view.yes = m_on_yes ? lit : dark;
-            view.no = m_on_yes ? dark : lit;
+        view.screen = state.screen;
+        if (state.screen == QuriousScreen::ASK_KEEP){
+            view.yes = state.on_yes ? lit : dark;
+            view.no = state.on_yes ? dark : lit;
         }
         return view;
     }
     void press(QuriousDo what, double now){
         if (what == QuriousDo::PRESS_MATERIALS){
             key('X', now);
-            key('A', now + 0.4);
+            key('A', now + 0.38);
             return;
         }
         key(
@@ -790,69 +840,117 @@ public:
             now
         );
     }
+    size_t roll() const{ return m_states.back().roll; }
+    QuriousScreen screen() const{ return m_states.back().screen; }
 
-    //  What a roll that was not wanted must never do.
+    //  What must never happen: a roll that was not wanted is taken, or the
+    //  good one is thrown away.
     bool m_took_a_roll = false;
-    size_t m_roll = 0;
+    size_t m_good = 0;
+    bool m_lost_good = false;
+
     std::vector<QuriousRow> m_later;
-    QuriousScreen m_screen = QuriousScreen::OTHER;
     //  A question that is never read, and what is seen in its place.
     std::optional<QuriousScreen> m_not_read;
     QuriousScreen m_read_as = QuriousScreen::OTHER;
+    //  The cursor goes around, and the page is there again for a while before
+    //  "Continue Augmenting?".
+    bool m_wraps = true;
+    double m_between = 0;
+    //  How often the communication fails.
+    double m_errors = 0;
 
 private:
-    void go(QuriousScreen screen, double now, double moves){
-        m_screen = screen;
-        m_moves_until = now + moves;
+    struct State{
+        double from = 0;
+        double shown = 0;
+        QuriousScreen screen = QuriousScreen::OTHER;
+        size_t roll = 0;
+        int page = 1;
+        bool on_yes = false;
+        bool takes_keys = true;
+    };
+    const State& at(double when) const{
+        for (size_t c = m_states.size(); c-- > 1;){
+            if (m_states[c].from <= when){
+                return m_states[c];
+            }
+        }
+        return m_states.front();
+    }
+    bool chance(double part){
+        return std::uniform_real_distribution<double>(0, 1)(m_random) < part;
+    }
+    void go(State state, QuriousScreen screen, double now, double moves){
+        state.screen = screen;
+        state.from = now;
+        state.shown = now + moves;
+        state.takes_keys = true;
+        m_states.push_back(state);
     }
     void key(char key, double now){
-        if (now < m_moves_until || std::uniform_real_distribution<double>(0, 1)(m_random) < m_lost){
+        State state = at(now);
+        if (now < state.shown || !state.takes_keys || m_left || chance(m_lost)){
             return;
         }
-        switch (m_screen){
+        switch (state.screen){
         case QuriousScreen::OTHER:
             if (key == 'X'){
                 m_materials = !m_materials;
             }
             if (key == 'A' && m_materials){
-                go(QuriousScreen::ASK_PROCEED, now, 0.2);
+                go(state, QuriousScreen::ASK_PROCEED, now, 0.2);
             }
             break;
         case QuriousScreen::ASK_PROCEED:
-            if (key == 'A' && m_roll < m_rolls.size()){
-                m_roll++;
-                m_page = 1;
+            if (key == 'A' && chance(m_errors)){
                 m_materials = false;
-                go(QuriousScreen::RESULTS, now, 1.1);
+                go(state, QuriousScreen::GAME_ERROR, now, 0.2);
+            }else if (key == 'A' && state.roll < m_rolls.size()){
+                state.roll++;
+                state.page = 1;
+                m_materials = false;
+                go(state, QuriousScreen::RESULTS, now, 1.1);
             }
             break;
         case QuriousScreen::RESULTS:
             if (key == 'B'){
-                m_on_yes = false;
-                go(QuriousScreen::ASK_KEEP, now, 0.2);
+                m_lost_good |= state.roll == m_good;
+                state.on_yes = false;
+                go(state, QuriousScreen::ASK_KEEP, now, 0.2);
             }else if (key == 'A'){
-                go(QuriousScreen::ASK_APPLY, now, 0.2);
-            }else if (key == 'R' && m_roll > 0 && m_page < m_rolls[m_roll - 1].pages){
-                m_page++;
-                m_moves_until = now + 0.2;
+                go(state, QuriousScreen::ASK_APPLY, now, 0.2);
+            }else if (key == 'R' && state.roll > 0 && state.page < m_rolls[state.roll - 1].pages){
+                state.page++;
+                go(state, QuriousScreen::RESULTS, now, 0.2);
             }
             break;
         case QuriousScreen::ASK_KEEP:
             if (key == '<'){
-                m_on_yes = !m_on_yes;
+                state.on_yes = m_wraps ? !state.on_yes : true;
+                go(state, QuriousScreen::ASK_KEEP, now, 0);
             }else if (key == 'A' || key == 'B'){
-                m_took_a_roll |= !m_on_yes || key == 'B';
-                go(QuriousScreen::ASK_CONTINUE, now, 0.2);
+                m_took_a_roll |= !state.on_yes || key == 'B';
+                if (m_between > 0){
+                    go(state, QuriousScreen::RESULTS, now, 0);
+                    m_states.back().shown -= 1;
+                    m_states.back().takes_keys = false;
+                }
+                go(state, QuriousScreen::ASK_CONTINUE, now + m_between, 0.2);
             }
             break;
         case QuriousScreen::ASK_APPLY:
             m_took_a_roll |= key == 'A';
-            go(QuriousScreen::RESULTS, now, 0.2);
+            go(state, QuriousScreen::RESULTS, now, 0.2);
             break;
         case QuriousScreen::ASK_CONTINUE:
+            //  B is "No", and leaves.
+            m_left |= key == 'B';
+            go(state, QuriousScreen::OTHER, now, 0.3);
+            break;
         case QuriousScreen::GAME_ERROR:
             if (key == 'A'){
-                go(QuriousScreen::OTHER, now, 0.3);
+                go(state, QuriousScreen::OTHER, now, 0.3);
             }
             break;
         }
@@ -861,10 +959,9 @@ private:
     std::vector<QuriousView> m_rolls;
     std::mt19937 m_random;
     double m_lost;
-    double m_moves_until = 0;
+    std::vector<State> m_states{State{}};
     bool m_materials = false;
-    bool m_on_yes = false;
-    int m_page = 1;
+    bool m_left = false;
 };
 
 QuriousRow made_up_row(const std::string& skill, int levels){
@@ -888,17 +985,23 @@ struct MadeUpRun{
     std::string why;
     double seconds = 0;
 };
-//  The loop with that smithy. The picture is a bit behind the game.
-MadeUpRun play_smithy(MadeUpSmithy& smithy, QuriousLoop& loop, double behind = 0.2, double max_seconds = 3600){
-    std::vector<std::pair<double, QuriousView>> pictures;
+//  The loop with that smithy, the way the program runs it.
+struct MadeUpCard{
+    double behind = 0.2;    //  how old a picture is
+    double read = 0.1;      //  how long reading one takes
+    double fails = 0;       //  how often a look sees nothing
+    double stalls = 0;      //  how often no picture comes for a few seconds
+};
+MadeUpRun play_smithy(MadeUpSmithy& smithy, QuriousLoop& loop, const MadeUpCard& card = {}, double max_seconds = 7200){
+    std::mt19937 random(5);
+    std::uniform_real_distribution<double> part(0, 1);
     double now = 0;
     while (now < max_seconds){
-        pictures.emplace_back(now, smithy.look(now));
-        const QuriousView* seen = &pictures.front().second;
-        for (const auto& picture : pictures){
-            seen = picture.first <= now - behind ? &picture.second : seen;
-        }
-        const QuriousStep step = loop.look(*seen, now);
+        now += 0.05 + (part(random) < card.stalls ? 4.5 : 0);
+        const double shown = now;
+        const QuriousView view = part(random) < card.fails ? QuriousView{} : smithy.look(shown - card.behind);
+        now += card.read;
+        const QuriousStep step = loop.look(view, shown);
         switch (step.what){
         case QuriousDo::WAIT:
             break;
@@ -909,10 +1012,7 @@ MadeUpRun play_smithy(MadeUpSmithy& smithy, QuriousLoop& loop, double behind = 0
         default:
             smithy.press(step.what, now);
             now += step.what == QuriousDo::PRESS_MATERIALS ? 0.76 : 0.38;
-        }
-        now += 0.1;
-        if (pictures.size() > 20){
-            pictures.erase(pictures.begin(), pictures.begin() + 10);
+            loop.pressed(now);
         }
     }
     return {QuriousDo::WAIT, "it did not end", now};
@@ -1131,7 +1231,7 @@ public:
         for (uint32_t seed = 0; seed < 40; seed++){
             //  From no press lost to one in five.
             MadeUpSmithy smithy(rolls, seed, 0.005 * seed);
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
             const std::string name = "run " + std::to_string(seed) + ": ";
             check(!smithy.m_took_a_roll, name + "it took a roll that is not good");
@@ -1139,24 +1239,52 @@ public:
                 check(run.end == QuriousDo::STOP_FOUND, name + run.why);
             }
             if (run.end == QuriousDo::STOP_FOUND){
-                check(smithy.m_roll == 31 && loop.rolls() == 31 && loop.empty_rolls() == 5,
-                    name + "stopped at roll " + std::to_string(smithy.m_roll) + ", counted " + std::to_string(loop.rolls()));
-                check(smithy.m_screen == QuriousScreen::RESULTS, name + "the results are not on the screen any more");
+                check(smithy.roll() == 31 && loop.rolls() == 31 && loop.empty_rolls() == 5,
+                    name + "stopped at roll " + std::to_string(smithy.roll()) + ", counted " + std::to_string(loop.rolls()));
+                check(smithy.screen() == QuriousScreen::RESULTS, name + "the results are not on the screen any more");
             }else{
                 check(run.end == QuriousDo::STOP_STUCK, name + run.why);
             }
         }
+        int found = 0;
+        int runs = 0;
+        double longest = 0;
+        for (double behind : {0.2, 0.8, 1.5}) for (double read : {0.1, 0.3, 1.0}) for (double fails : {0., 0.02, 0.1})
+        for (double lost : {0., 0.05}) for (double between : {0., 0.6, 4.}) for (bool wraps : {true, false})
+        for (double stalls : {0., 0.01}) for (double errors : {0., 0.2}){
+            //  A slow card, a slow computer, looks that fail, presses that are
+            //  lost, and a card that stands still now and then.
+            MadeUpSmithy smithy(rolls, (uint32_t)runs, lost);
+            smithy.m_good = rolls.size();
+            smithy.m_between = between;
+            smithy.m_wraps = wraps;
+            smithy.m_errors = errors;
+            QuriousLoop loop(wishes, 0);
+            const MadeUpRun run = play_smithy(smithy, loop, {behind, read, fails, stalls});
+            const std::string name = std::to_string(behind) + " s behind, " + std::to_string(read) + " s to read, "
+                + std::to_string(fails) + " fails, " + std::to_string(lost) + " lost, " + std::to_string(between)
+                + " s between, " + (wraps ? "around, " : "") + std::to_string(stalls) + " stalls, "
+                + std::to_string(errors) + " errors: ";
+            check(!smithy.m_took_a_roll, name + "it took a roll that is not good");
+            check(!smithy.m_lost_good, name + "it threw the good roll away");
+            check(run.end == QuriousDo::STOP_FOUND || (run.end == QuriousDo::STOP_STUCK && fails + lost > 0), name + run.why);
+            check(run.end != QuriousDo::STOP_FOUND || loop.rolls() == 31, name + std::to_string(loop.rolls()) + " rolls");
+            runs++;
+            found += run.end == QuriousDo::STOP_FOUND ? 1 : 0;
+            longest = std::max(longest, run.end == QuriousDo::STOP_FOUND ? run.seconds : 0);
+        }
+        check(found * 10 >= runs * 9, "only " + std::to_string(found) + " of " + std::to_string(runs) + " runs got to the end");
         {
             //  As many rolls as were asked for.
             MadeUpSmithy smithy(rolls, 1, 0);
-            QuriousLoop loop(wishes, 4, true);
+            QuriousLoop loop(wishes, 4);
             const MadeUpRun run = play_smithy(smithy, loop);
-            check(run.end == QuriousDo::STOP_LIMIT && smithy.m_roll == 4, "four rolls: " + run.why);
+            check(run.end == QuriousDo::STOP_LIMIT && smithy.roll() == 4, "four rolls: " + run.why);
         }
         {
             //  No materials left.
             MadeUpSmithy smithy({}, 1, 0);
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
             check(run.end == QuriousDo::STOP_STUCK && run.seconds < 60, "no materials: " + run.why);
         }
@@ -1164,53 +1292,54 @@ public:
             //  The second page: there a skill is gone that must not.
             MadeUpSmithy smithy({made_up_roll(yes_good, 2), made_up_roll(yes_good)}, 1, 0);
             smithy.m_later = {made_up_row("Burst", 0)};
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
-            check(run.end == QuriousDo::STOP_FOUND && smithy.m_roll == 2, "page 2: roll " + std::to_string(smithy.m_roll));
+            check(run.end == QuriousDo::STOP_FOUND && smithy.roll() == 2, "page 2: roll " + std::to_string(smithy.roll()));
             check(!smithy.m_took_a_roll, "page 2: it took the roll");
         }
         {
             //  A row that cannot be read is not guessed at.
             QuriousView dull = made_up_roll({dim});
             MadeUpSmithy smithy({dull}, 1, 0);
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
-            check(run.end == QuriousDo::STOP_STUCK && smithy.m_screen == QuriousScreen::RESULTS, "an unclear row: " + run.why);
+            check(run.end == QuriousDo::STOP_STUCK && smithy.screen() == QuriousScreen::RESULTS, "an unclear row: " + run.why);
         }
-        for (QuriousScreen as : {QuriousScreen::OTHER, QuriousScreen::RESULTS}){
+        for (QuriousScreen as : {QuriousScreen::OTHER, QuriousScreen::RESULTS}) for (bool empty : {false, true}){
             //  "Keep the previous results?" cannot be read: no A and no B there.
-            MadeUpSmithy smithy(rolls, 1, 0);
+            //  Also not after a roll without skills.
+            MadeUpSmithy smithy(empty ? std::vector<QuriousView>(9, made_up_roll({})) : rolls, 1, 0);
             smithy.m_not_read = QuriousScreen::ASK_KEEP;
             smithy.m_read_as = as;
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
             const std::string name = std::string("the question is read as ") + qurious_screen_name(as) + ": ";
             check(run.end == QuriousDo::STOP_STUCK && !smithy.m_took_a_roll, name + run.why);
-            check(smithy.m_screen == QuriousScreen::ASK_KEEP, name + "it is not on the screen any more");
+            check(smithy.screen() == QuriousScreen::ASK_KEEP, name + "it is not on the screen any more");
         }
         for (QuriousScreen not_read : {QuriousScreen::ASK_PROCEED, QuriousScreen::ASK_CONTINUE}){
             //  These start on "Yes": the program gets past them, and still
             //  judges every roll.
             MadeUpSmithy smithy(rolls, 1, 0);
             smithy.m_not_read = not_read;
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
             check(
-                run.end == QuriousDo::STOP_FOUND && smithy.m_roll == 31 && loop.rolls() == 31 && !smithy.m_took_a_roll,
-                std::string("without \"") + qurious_screen_name(not_read) + "\": roll " + std::to_string(smithy.m_roll)
+                run.end == QuriousDo::STOP_FOUND && smithy.roll() == 31 && loop.rolls() == 31 && !smithy.m_took_a_roll,
+                std::string("without \"") + qurious_screen_name(not_read) + "\": roll " + std::to_string(smithy.roll())
                     + ", " + run.why
             );
         }
         {
             //  Nothing but rolls without skills.
             MadeUpSmithy smithy(std::vector<QuriousView>(100, made_up_roll({})), 1, 0);
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             const MadeUpRun run = play_smithy(smithy, loop);
-            check(run.end == QuriousDo::STOP_STUCK && smithy.m_roll == MAX_EMPTY, "only empty rolls: " + run.why);
+            check(run.end == QuriousDo::STOP_STUCK && smithy.roll() == MAX_EMPTY, "only empty rolls: " + run.why);
         }
         {
             //  The question is there from the start: not the program's.
-            QuriousLoop loop(wishes, 0, true);
+            QuriousLoop loop(wishes, 0);
             QuriousView view;
             view.screen = QuriousScreen::ASK_KEEP;
             loop.look(view, 0);
