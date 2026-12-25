@@ -1000,6 +1000,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
 
+## A Trainer ID that is not sure gives no SIDs (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
@@ -1012,8 +1018,6 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
-## A Trainer ID that is not sure gives no SIDs (24 December 2026)
+## Choosing mGBA Link as the controller no longer freezes the window (24 December 2026)
 
-- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`
-- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
-- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSelectorWidget.cpp`, `ControllerSession_Tests.cpp`
