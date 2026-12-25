@@ -145,6 +145,15 @@ cv::Mat make_scene(const QJsonArray& ops){
             if (xa < xb && ya < yb){
                 img(cv::Range(ya, yb), cv::Range(xa, xb)).setTo(colour_of(op.at(5)));
             }
+            //  The stories mark the map with the two spots that gamebot.py looked at: the red and the white in the middle of the Poké Ball
+            //  button.  Loop::map_visible() looks at more of the ball since 24 December 2026, so the same colour is put beside its disc as well.
+            const bool in_the_middle = w <= 46 && h <= 30 && x <= 883 && 883 < x + w;
+            for (const auto& [spot, beside] : {std::pair<int, int>(1930, 1965), std::pair<int, int>(2030, 2015)}){
+                if (in_the_middle && y <= spot && spot < y + h){
+                    img(cv::Rect(883 - 48 - 4, beside - 4, 9, 9)).setTo(colour_of(op.at(5)));
+                    img(cv::Rect(883 + 48 - 4, beside - 4, 9, 9)).setTo(colour_of(op.at(5)));
+                }
+            }
         }else if (kind == "circle"){
             cv::circle(img, cv::Point(op.at(1).toInt(), op.at(2).toInt()), op.at(3).toInt(), colour_of(op.at(5)), op.at(4).toInt());
         }else if (kind == "ellipse"){

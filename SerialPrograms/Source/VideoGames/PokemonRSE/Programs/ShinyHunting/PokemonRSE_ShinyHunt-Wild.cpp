@@ -15,6 +15,7 @@
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
+#include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
 #include "PokemonRSE_ShinyHunt-Wild.h"
 
@@ -118,29 +119,61 @@ int ShinyHuntWild::spin(SingleSwitchProgramEnvironment& env, ProControllerContex
 }
 
 int ShinyHuntWild::fish(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const{
+    int not_fishing = 0;
     for (int cast = 0; cast < 60; cast++){
-        BlackScreenWatcher battle_entered(COLOR_RED);
-        AdvanceBattleDialogWatcher battle_dialog(COLOR_RED);
-        BattleMenuWatcher battle_menu(COLOR_RED);
-        DialogWatcher dialog(COLOR_YELLOW);
+        FishingWatcher fishing(COLOR_YELLOW);
 
         //  The registered rod.
-        pbf_press_button(context, BUTTON_MINUS, 200ms, 200ms);
+        pbf_press_button(context, BUTTON_MINUS, 200ms, 0ms);
         context.wait_for_all_requests();
-        int ret = wait_until(
-            env.console, context, 8000ms,
-            {battle_entered, battle_dialog, battle_menu, dialog}
-        );
-        if (ret >= 0 && ret <= 2){
-            return handle_encounter(env.console, context, true) ? 1 : 0;
-        }
-        if (ret == 3){
-            //  "Not even a nibble..." or "It got away...": closed by B, the
-            //  way Pokemon Automation's fishing in FireRed and LeafGreen
-            //  does it (fish_encounter()); a bite goes to the battle by
-            //  itself.
-            pbf_press_button(context, BUTTON_B, 200ms, 200ms);
+
+        //  One cast: A at each "Oh! A bite!", B at the messages, until the
+        //  battle or the text box is gone. What the game does is in
+        //  PokemonRSE_FishingDetector.h. The longest cast (six rounds with
+        //  the Super Rod) takes half a minute.
+        const WallClock deadline = current_time() + std::chrono::seconds(60);
+        bool closed = false;
+        while (current_time() < deadline){
+            BlackScreenWatcher battle_entered(COLOR_RED);
+            AdvanceBattleDialogWatcher battle_dialog(COLOR_RED);
+            BattleMenuWatcher battle_menu(COLOR_RED);
+
+            //  At most 4 seconds of dots go by without something to press.
+            //  After a message that was closed: the battle, if there was a
+            //  bite ("A POKeMON's on the hook!"), or nothing.
+            const Milliseconds timeout = !closed ? 8000ms : fishing.reactions().bites() > 0 ? 6000ms : 500ms;
+            int ret = wait_until(
+                env.console, context, timeout,
+                {battle_entered, battle_dialog, battle_menu, {fishing, 16ms}}
+            );
+            if (ret >= 0 && ret <= 2){
+                return handle_encounter(env.console, context, true) ? 1 : 0;
+            }
+            const FishingReactions::Action action = fishing.take_action();
+            if (action == FishingReactions::Action::NONE){
+                break;
+            }
+            if (action == FishingReactions::Action::PULL){
+                env.log("A bite: A.");
+                pbf_press_button(context, BUTTON_A, 100ms, 0ms);
+                closed = false;
+            }else{
+                pbf_press_button(context, BUTTON_B, 100ms, 100ms);
+                closed = true;
+            }
             context.wait_for_all_requests();
+        }
+
+        if (closed && fishing.reactions().bites() > 0){
+            env.log("No battle after the bite: the A came too late, or the fish got away.", COLOR_ORANGE);
+        }
+
+        //  The rod never was in the water: no rod registered, or no water.
+        if (fishing.reactions().fishing()){
+            not_fishing = 0;
+        }else if (++not_fishing >= 5){
+            env.log("No fishing after 5 presses of the - button.", COLOR_RED);
+            return -1;
         }
     }
     return -1;

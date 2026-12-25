@@ -16,6 +16,7 @@
 #include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include <QSaveFile>
+#include "AIPlaysAll/AIPlaysAll_Scrub.h"
 #include "Assistant_Settings.h"
 
 #ifdef _WIN32
@@ -132,6 +133,27 @@ QByteArray derive(const QString& passphrase, const QByteArray& salt){
     );
 }
 
+//  No text that leaves the program has this key in it from now on.
+void hide_key(Secret secret, const QString& value){
+    //  (This one is JSON, with things that are not secret next to it.)
+    scrub_secret(
+        secret == Secret::TWITCH_REFRESH
+            ? QJsonDocument::fromJson(value.toUtf8()).object().value("refresh_token").toString()
+            : value
+    );
+}
+
+}
+
+
+void hide_kept_keys(const QString& settings_folder){
+    const QDir folder(settings_folder);
+    for (const QString& name : folder.entryList(
+        {"AIPlaysAll-*Key.json", "AIPlaysAll-*Keys.json", "AIPlaysAll-*Token.json"}, QDir::Files
+    )){
+        //  (Reading them is enough: see the constructor.)
+        const SecretStore store(folder.filePath(name));
+    }
 }
 
 
@@ -187,6 +209,7 @@ SecretStore::SecretStore(const QString& file_path)
         QByteArray plain;
         if (same_protection && unprotect(QByteArray::fromBase64(text.toLatin1()), plain, entropy) && !plain.isEmpty()){
             m_values[index] = QString::fromUtf8(plain);
+            hide_key((Secret)index, m_values[index]);
         }else{
             m_unreadable[index] = true;
         }
@@ -207,6 +230,7 @@ bool SecretStore::set(Secret secret, const QString& value, QString& error){
         return false;
     }
     m_values[(int)secret] = value.trimmed();
+    hide_key(secret, m_values[(int)secret]);
     m_unreadable[(int)secret] = false;
     return write(error);
 }
@@ -259,11 +283,14 @@ bool SecretStore::unlock(const QString& passphrase, QString& error){
         QByteArray value;
         if (unprotect(QByteArray::fromBase64(m_sealed[index].toLatin1()), value, entropy) && !value.isEmpty()){
             m_values[index] = QString::fromUtf8(value);
+            hide_key((Secret)index, m_values[index]);
         }else{
             m_unreadable[index] = true;
         }
         m_sealed[index].clear();
     }
+    //  The other files that the same passphrase opens.
+    hide_kept_keys(QFileInfo(m_path).path());
     error.clear();
     return true;
 }
@@ -403,6 +430,12 @@ void Settings::load(const QString& file_path){
     if (object.value("use_local_model").isBool()){
         use_local_model = object.value("use_local_model").toBool();
     }
+    if (object.value("local_input_usd").isDouble()){
+        local_input_usd = std::clamp(object.value("local_input_usd").toDouble(), -1.0, 10000.0);
+    }
+    if (object.value("local_output_usd").isDouble()){
+        local_output_usd = std::clamp(object.value("local_output_usd").toDouble(), -1.0, 10000.0);
+    }
     if (object.value("ask_at_usd").isDouble()){
         ask_at_usd = std::clamp(object.value("ask_at_usd").toDouble(), 0.0, 1000.0);
     }
@@ -452,6 +485,8 @@ bool Settings::save(const QString& file_path) const{
         {"use_local_model", use_local_model},
         {"local_url", local_url},
         {"local_model", local_model},
+        {"local_input_usd", local_input_usd},
+        {"local_output_usd", local_output_usd},
         {"repository_owner", repository_owner},
         {"repository_name", repository_name},
         {"base_branch", base_branch},

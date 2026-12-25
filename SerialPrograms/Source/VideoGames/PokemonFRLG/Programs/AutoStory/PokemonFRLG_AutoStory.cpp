@@ -4257,7 +4257,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env, context, goal, AIPlaysAll::Twitch::global_twitch_settings().MAX_COST, 80, limit_ms,
                 &TAKEOVER, "Claude walks back"
             );
-            twitch->add_cost(way_back.cost_usd);
+            twitch->add_cost(way_back.for_budget);
             back = story_back_to_spot(rt, spot, facing, where);
         }
         if (!back){
@@ -5159,8 +5159,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         );
                         claude_rescue_cost += rescue.cost_usd;
                         env.log(
-                            "Claude rescue cost $" + tostr_fixed(rescue.cost_usd, 2) + " (in this run: $" +
-                            tostr_fixed(claude_rescue_cost, 2) + ").",
+                            rescue.cost_known
+                                ? "Claude rescue cost $" + tostr_fixed(rescue.cost_usd, 2) + " (in this run: $" +
+                                    tostr_fixed(claude_rescue_cost, 2) + ")."
+                                : std::string("Claude rescue: what it cost is not known, the model has no price."),
                             COLOR_BLUE
                         );
                         if (rescue.played && rescue.reached){

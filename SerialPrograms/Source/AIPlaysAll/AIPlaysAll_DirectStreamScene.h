@@ -106,7 +106,7 @@ QImage draw_pause_card(
 QImage draw_no_picture(const QSize& size, double scale, bool phone);
 //  A line of the commentator (AIPlaysAll_Commentary.h), as a card of its
 //  own at most "most_width" wide: laid at the bottom of the game, in the
-//  middle. "from_claude": Claude wrote it (the pill says so).
+//  middle. "from_claude": the AI wrote it (the pill says so).
 QImage draw_commentary(const QString& text, bool from_claude, int most_width, double scale);
 
 

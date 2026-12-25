@@ -1115,6 +1115,14 @@ private:
             //  That is the end of the run, not an error.
             return;
         }catch (const PokemonGo::Bot::PhoneGone& e){
+            if (phone_refuses_touches(QString::fromUtf8(e.what()))){
+                throw UserSetupError(
+                    env.logger(),
+                    std::string("The run stopped: ") + e.what() + ". In the Developer options of the phone, turn on 'USB debugging (Security settings)' "
+                    "(Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again. "
+                    "Stopped " + bot.counts().toStdString() + "."
+                );
+            }
             //  (the game is not closed: the phone that would close it is what is gone)
             throw UserSetupError(
                 env.logger(),
@@ -1396,6 +1404,8 @@ private:
             return QString("(this run: %1 won, %2 lost)").arg(won).arg(lost);
         };
         hooks.team_names = [names]{ return names; };
+        const QString teams = PokemonGo::Teams::teams_file(folder, app());
+        hooks.fighters = [teams](const PokemonGo::Nav::Lines& screen){ return PokemonGo::Teams::fighters(PokemonGo::Teams::read_object(teams), screen); };
         phone.set_hooks(hooks);
         if (!part.isEmpty()){
             run_battle_part(env, scope, phone, part, team);

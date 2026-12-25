@@ -43,6 +43,8 @@ const double SHOT_LAG = 0.25;                       //  s: from asking for a scr
 const double ROTATE_JITTER[2] = {0.0, 0.4};
 const double IDLE_RANGE[2] = {6.0, 11.0};           //  s: the wait when a round is done
 const double GIFT_INTERVAL = 3600;                  //  s
+const int GIFT_TRIES = 3;                           //  the daily run: a round of the gifts that did not come off comes again, up to this many rounds ...
+const double GIFT_AGAIN = 600;                      //  ... and this many s after the last one ended (only in C++)
 const double MENU_CHECK_INTERVAL = 600;             //  s
 const double STOP_LOAD = 0.5;                       //  s: let the stop screen finish loading
 const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until the first look at the ring ...
@@ -352,6 +354,48 @@ void bag_before_battles(Host& host, State& state){
     }
 }
 
+namespace{
+
+//  Is it time for the gifts?  Once an hour; the daily run has one round for each app.  (Until 24 December 2026 that was its only try: in the logs of
+//  three weeks 30 of the 92 rounds did not find the friend list (2), lost it on the way (19), read no friend on it (5) or ended in an error (4).
+//  None of them came back, and after 28 of them the app was played for more than ten minutes more.)
+bool gifts_due(Host& host, const State& state){
+    if (!host.wanted("daily_cycle")){
+        return host.wall() - state.gift_last > GIFT_INTERVAL;
+    }
+    return state.gift_last == 0.0 || (state.gift_fails > 0 && state.gift_fails < GIFT_TRIES && host.wall() - state.gift_failed > GIFT_AGAIN);
+}
+
+void gifts(Host& host, State& state){
+    const auto failed = [&]{
+        if (!host.wanted("daily_cycle")){
+            return;                                     //  (the next round comes within the hour anyway)
+        }
+        state.gift_fails++;
+        state.gift_failed = host.wall();
+        host.log(state.gift_fails < GIFT_TRIES
+            ? QString("gifts: this round did not come off - trying again in %1 min").arg((int)(GIFT_AGAIN / 60))
+            : QString("gifts: %1 rounds did not come off - no more gifts for this app in this run").arg(state.gift_fails));
+    };
+    state.gift_last = host.wall();
+    bool done;
+    try{
+        done = host.gifts_round();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception&){                     //  (no picture of the phone, for example: that ends this step)
+        failed();
+        throw;
+    }
+    if (done){
+        state.gift_fails = 0;
+    }else{
+        failed();
+    }
+}
+
+}
+
 double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
     if (state.enc.caught && state.enc.t_throw != 0.0 && state.enc.t_result != 0.0){     //  how long did the catch take, start to finish?
         const double now = host.wall();
@@ -366,10 +410,8 @@ double do_map(Host& host, State& state, Brain::Eyes& eyes, const cv::Mat& img){
         bag_first(host, state);
         return 3;
     }
-    const bool gifts_due = host.wanted("daily_cycle") ? state.gift_last == 0.0 : host.wall() - state.gift_last > GIFT_INTERVAL;
-    if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due){
-        state.gift_last = host.wall();
-        host.gifts_round();
+    if ((host.wanted("gifts_open") || host.wanted("gifts_send")) && gifts_due(host, state)){
+        gifts(host, state);
         return 3;
     }
     //  the trainer itself (head and body) is never tapped.  A Pokémon at the trainer's feet is: it is a real wild one when the tap

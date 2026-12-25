@@ -324,23 +324,35 @@ void SwitchWake::program(ProgramEnvironment& env, CancellableScope& scope){
     );
 
     if (task == Task::WAKE){
-        link.send("wake");
-        while (true){
-            const std::optional<SwitchWakeAnswer> answer = link.wait(scope, std::chrono::seconds(6));
-            if (!answer){
-                throw UserSetupError(env.logger(), "The board stopped answering.");
+        //  The board sends for 2 seconds each time, about as long as a
+        //  controller does after a press of HOME. The console can miss that,
+        //  so the board is asked three times. Never without an end: as long
+        //  as this is sent, the console wakes up each time it goes to sleep.
+        const int TIMES = 3;
+        for (int c = 1; c <= TIMES; c++){
+            link.send("wake");
+            bool sent = false;
+            while (!sent){
+                const std::optional<SwitchWakeAnswer> answer = link.wait(scope, std::chrono::seconds(6));
+                if (!answer){
+                    throw UserSetupError(env.logger(), "The board stopped answering.");
+                }
+                if (answer->word == "error"){
+                    fail(answer->error);
+                }
+                if (answer->word == "empty"){
+                    throw UserSetupError(env.logger(), "The board has nothing to send yet. Let it learn from the controller first.");
+                }
+                sent = answer->word == "sent";
             }
-            if (answer->word == "error"){
-                fail(answer->error);
-            }
-            if (answer->word == "empty"){
-                throw UserSetupError(env.logger(), "The board has nothing to send yet. Let it learn from the controller first.");
-            }
-            if (answer->word == "sent"){
-                env.log("Sent. The Switch 2 should wake up now.", COLOR_GREEN);
-                return;
-            }
+            env.log("Sent " + std::to_string(c) + " of " + std::to_string(TIMES) + ".", COLOR_BLUE);
         }
+        env.log(
+            "The Switch 2 should be awake now. If nothing happened: move the board closer to it. The console must have been "
+            "asleep, not switched off, and still be paired with the controller that the board learned from.",
+            COLOR_GREEN
+        );
+        return;
     }
 
     link.send("learn");
@@ -357,15 +369,16 @@ void SwitchWake::program(ProgramEnvironment& env, CancellableScope& scope){
         }
         if (answer->word == "seen"){
             env.log(
-                "A controller is near (" + answer->address + "), but it does not wake a console. "
-                "Is the Switch 2 asleep, and is this one of its controllers?",
+                "A controller is near (" + answer->address + "), but the board cannot learn from this. While the "
+                "Switch 2 sleeps, press HOME, not the pairing button, on a controller that is paired with it.",
                 COLOR_ORANGE
             );
         }
         if (answer->word == "nothing"){
             throw UserSetupError(
                 env.logger(),
-                "Nothing was heard. Put the Switch 2 to sleep, hold the controller close to the board and press HOME."
+                "Nothing was heard that can wake a Switch 2. Put the Switch 2 to sleep, hold the controller close to the board and press HOME. "
+                "It must be a Joy-Con 2 or another controller made for the Switch 2: those of the first Switch do not wake it."
             );
         }
         if (answer->word == "learned"){
@@ -415,11 +428,27 @@ public:
         check(read_wake_advert(advert.data(), advert.size() - 1) == WAKE_ADVERT_OTHER, "cut off");
         advert[16] = 0;
         check(read_wake_advert(advert.data(), advert.size()) == WAKE_ADVERT_CONTROLLER, "this one only looks for its console");
+        //  Another button than HOME: the board makes it the one that wakes.
+        const std::vector<uint8_t> reconnect = advert;
+        check(make_wake_advert(advert.data(), advert.size()), "learned from another button");
+        check(read_wake_advert(advert.data(), advert.size()) == WAKE_ADVERT_WAKE && advert[16] == 0x81, "and it wakes");
+        advert[16] = 0;
+        check(advert == reconnect, "nothing else of it changed");
         advert[16] = 0x81;
         std::fill(advert.begin() + 17, advert.begin() + 23, (uint8_t)0);
         check(read_wake_advert(advert.data(), advert.size()) == WAKE_ADVERT_CONTROLLER, "not paired with a console");
+        advert[16] = 0;
+        check(!make_wake_advert(advert.data(), advert.size()) && advert[16] == 0, "nothing to learn from the pairing button");
         advert[5] = 0x4c;
         check(read_wake_advert(advert.data(), advert.size()) == WAKE_ADVERT_OTHER, "of another maker");
+        check(!make_wake_advert(advert.data(), advert.size()), "nothing to learn from another maker");
+        //  Made up: a console that looks for the controller 02:00:00:00:00:02.
+        std::vector<uint8_t> search{
+            0x02, 0x01, 0x18,
+            0x0f, 0xff, 0x53, 0x05, 0x03, 0x00, 0x01, 0x00, 0x80, 0x02, 0x00, 0x00, 0x00, 0x00, 0x02, 0x01,
+        };
+        check(read_wake_advert(search.data(), search.size()) == WAKE_ADVERT_OTHER, "of a console");
+        check(!make_wake_advert(search.data(), search.size()), "nothing to learn from a console");
 
         //  The firmware is in the program (the command line version has none
         //  of these files). An image starts with 0xe9: at 0x1000 on the

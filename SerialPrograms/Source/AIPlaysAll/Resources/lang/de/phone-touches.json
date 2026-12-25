@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: ein Handy, das keine Berührungen von einem Computer annimmt (Setup und Selbsttest), in dieser Sprache.",
+ "the phone refuses touches from this computer": "das Handy lehnt Berührungen von diesem Computer ab",
+ "Connected to %1 over USB, but it refuses touches from this computer.": "Über USB mit %1 verbunden, aber es lehnt Berührungen von diesem Computer ab.",
+ "On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.": "Auf einem Xiaomi, Redmi oder POCO: Schalte in den Entwickleroptionen auch 'USB-Debugging (Sicherheitseinstellungen)' ein.",
+ "On an OPPO, realme or OnePlus: turn off 'Permission monitoring' in the Developer options.": "Auf einem OPPO, realme oder OnePlus: Schalte in den Entwickleroptionen 'Permission monitoring' (die Überwachung der Berechtigungen) aus.",
+ "Start the phone again, then press Test the connection again.": "Starte das Handy neu und drücke dann noch einmal auf Verbindung testen.",
+ "Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.": "Ist USB-Debugging auf einem Samsung ausgegraut? Schalte zuerst Auto Blocker unter Einstellungen > Sicherheit und Datenschutz aus.",
+ "The phone %1 is there, but it refuses touches from this computer.": "Das Handy %1 ist da, aber es lehnt Berührungen von diesem Computer ab.",
+ "In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again.": "Schalte in den Entwickleroptionen des Handys 'USB-Debugging (Sicherheitseinstellungen)' ein (Xiaomi, Redmi, POCO) oder 'Permission monitoring' aus (OPPO, realme, OnePlus) und starte das Handy dann neu."
+}

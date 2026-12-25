@@ -98,7 +98,7 @@ void rng_reset_and_return_home(
         switch (ret2){
         case 0:
             console.log("Detected user-select screen.");
-            move_to_user(context, user_slot);
+            move_to_user(context, user_slot_to_use(console, user_slot));
             break;
         case 1:
             console.log("Detected Home screen.", COLOR_BLUE);
@@ -186,7 +186,7 @@ void rng_reset_and_return_home(
                 return;
             case 1:
                 console.log("Detected user-select screen. Trying again...", COLOR_BLUE);
-                move_to_user(context, user_slot);
+                move_to_user(context, user_slot_to_use(console, user_slot));
                 black_screen_detected = start_game_and_wait(console, context, launch_delay);
                 pbf_press_button(context, BUTTON_HOME, 200ms, 2800ms);
                 continue;
@@ -259,6 +259,8 @@ void reset_and_perform_blind_sequence(
         case 1:
             attempts++;
             console.log("Detected the user selection screen. Reattempting to start the game");
+            //  AIPlaysAll: this A chooses a user too.
+            move_to_user(context, user_slot_to_use(console, profile));
             pbf_press_button(context, BUTTON_A, 160ms, 1040ms);
             go_home(console, context);
             continue;

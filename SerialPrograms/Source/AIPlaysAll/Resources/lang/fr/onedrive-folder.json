@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : l'avertissement que le programme est dans un dossier d'OneDrive, dans cette langue.",
+ "AIPlaysAll is in a folder of OneDrive (%1). It writes settings, logs and pictures there all the time, and OneDrive can lock or move them: settings get lost, and a long run can stop.": "AIPlaysAll est dans un dossier d'OneDrive (%1). Il y écrit sans cesse des réglages, des journaux et des images, et OneDrive peut les verrouiller ou les déplacer : des réglages se perdent, et une longue session peut s'arrêter.",
+ "Close AIPlaysAll and move its whole folder to a place outside OneDrive, such as C:\\AIPlaysAll. Your settings are in that folder and move with it.": "Fermez AIPlaysAll et déplacez tout son dossier hors d'OneDrive, par exemple dans C:\\AIPlaysAll. Vos réglages sont dans ce dossier et le suivent."
+}

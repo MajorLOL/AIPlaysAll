@@ -47,7 +47,6 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWalkTracker.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
-#include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Navigation.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
@@ -789,7 +788,9 @@ void battle_step(Story& story, const StoryStep& step){
 //  "answers": the answers to YES/NO questions in order ("NO,YES"), the last
 //  one for the rest; empty: NO (B). A battle in the scene is fought, unless
 //  "stop_at_battle".
-void cutscene(
+//  Returns the questions that were answered, or -1 if the scene did not end
+//  in time.
+int cutscene(
     Story& story, const std::string& what,
     Milliseconds min_time, Milliseconds max_time,
     const std::string& answers, bool stop_at_battle, bool a_when_idle = false
@@ -828,7 +829,7 @@ void cutscene(
         AdvanceBattleDialogDetector battle_arrow(COLOR_RED);
         if (menu.detect(image) || battle_arrow.detect(image) || battle_box_shown(image)){
             if (stop_at_battle){
-                return;
+                return (int)answered;
             }
             fight(story, what);
             last_activity = current_time();
@@ -870,19 +871,30 @@ void cutscene(
             continue;
         }
         if (t - start >= min_time && t - last_activity >= 2000ms){
-            return;
+            return (int)answered;
         }
         story.wait(200ms);
     }
     story.log("The scene did not end in time (going on): " + what, COLOR_ORANGE);
+    return -1;
 }
 
 
 //  Talk to the nurse in front of the player: YES, healed.
+//  Only her "Would you like to rest your POKeMON?" says that she was talked
+//  to. An A that got lost, or a player who does not stand in front of her,
+//  must not count as healed: the story saves after this.
 void heal(Story& story, const char* label){
     story.log(std::string("Heal: ") + label);
-    story.press(BUTTON_A, 100ms, 500ms);
-    cutscene(story, label, 4000ms, 30000ms, "YES", true);
+    for (int attempt = 0; attempt < 4; attempt++){
+        story.press(BUTTON_A, 100ms, 500ms);
+        if (cutscene(story, label, 4000ms, 30000ms, "YES", true) > 0){
+            return;
+        }
+        story.log("The nurse was not seen to heal the party, trying again.", COLOR_ORANGE);
+    }
+    story.fail(std::string("The nurse did not heal the party: ") + label +
+        " (the player is probably not in front of her).");
 }
 
 
@@ -1003,6 +1015,7 @@ bool set_options(Story& story){
                 const size_t mid = red_pixels(*frame.frame, gba_box(150, rows[r].y + 2, 32, 12));
                 if (mid == 0){
                     story.log("The option menu was not read (no red choice).", COLOR_ORANGE);
+                    story.press(BUTTON_B, 100ms, 1500ms);
                     return false;
                 }
             }
@@ -1034,37 +1047,29 @@ void to_title(Story& story){
 void load_save(Story& story, bool options){
     for (int attempt = 0; attempt < 5; attempt++){
         to_title(story);
-        LoadMenuWatcher load_menu(COLOR_RED);
-        int ret = run_until<ProControllerContext>(
-            story.console, story.context,
-            [](ProControllerContext& context){
-                for (int i = 0; i < 6; i++){
-                    pbf_press_button(context, BUTTON_PLUS, 100ms, 1500ms);
-                }
-            },
-            {load_menu}
-        );
-        if (ret < 0){
+        if (!enter_load_menu(story.console, story.context)){
             story.log("No load menu after the reset, trying again.", COLOR_ORANGE);
             continue;
         }
-        story.wait(800ms);
+        story.wait(300ms);
         if (options){
             story.dpad(DPAD_DOWN, 80ms, 300ms);
             story.dpad(DPAD_DOWN, 80ms, 300ms);
             story.press(BUTTON_A, 100ms, 1500ms);
             if (!set_options(story)){
-                //  Not the option menu after all: back to the load menu.
-                story.press(BUTTON_B, 100ms, 1500ms);
                 story.log(
                     "Could not set the options: set TEXT SPEED FAST, BATTLE SCENE OFF and BATTLE STYLE SET "
                     "in the game's OPTION menu yourself.",
                     COLOR_RED
                 );
+                //  Not again after another reset.
+                options = false;
             }
-            //  Back to CONTINUE (the cursor does not wrap at the top).
-            for (int i = 0; i < 3; i++){
-                story.dpad(DPAD_UP, 80ms, 250ms);
+            //  Back to CONTINUE, past the message of a dry battery, which
+            //  comes again here.
+            if (!return_to_load_menu(story.console, story.context)){
+                story.log("No load menu after the options, trying again.", COLOR_ORANGE);
+                continue;
             }
         }
         story.press(BUTTON_A, 100ms, 300ms);
@@ -1098,19 +1103,23 @@ void new_game(Story& story){
 
     to_title(story);
     //  Without a save the menu is NEW GAME, OPTION.
-    story.press(BUTTON_PLUS, 100ms, 2500ms);
+    if (!enter_load_menu(story.console, story.context)){
+        story.log("The menu with NEW GAME was not seen (going on).", COLOR_ORANGE);
+    }
     story.dpad(DPAD_DOWN, 80ms, 300ms);
     story.press(BUTTON_A, 100ms, 1500ms);
     if (!set_options(story)){
-        story.press(BUTTON_B, 100ms, 1500ms);
         story.log(
             "Could not set the options: set TEXT SPEED FAST, BATTLE SCENE OFF and BATTLE STYLE SET "
             "in the game's OPTION menu yourself.",
             COLOR_RED
         );
     }
-    story.dpad(DPAD_UP, 80ms, 300ms);
-    story.dpad(DPAD_UP, 80ms, 300ms);
+    //  Back to NEW GAME, past the message of a dry battery, which comes
+    //  again here.
+    if (!return_to_load_menu(story.console, story.context)){
+        story.log("The menu with NEW GAME was not seen after the options (going on).", COLOR_ORANGE);
+    }
     story.press(BUTTON_A, 100ms, 2000ms);
 
     //  PROF. BIRCH's speech.

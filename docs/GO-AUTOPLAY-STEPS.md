@@ -98,11 +98,11 @@ The bot checks that the game is drawn where it expects it (the main menu opens w
 
 **When:** A team of a league (made by *Your Pokémon and teams*) is not yet in a saved battle party: before the battles, on each app.
 
-The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
+The game fights with the saved party of a league; without one it makes a "Recommended Battle Party" of its own. So the bot opens the main menu, BATTLE, the tab PARTY and, for Great, Ultra and Master League, fills its own party named AIPlaysAll (or makes one with the green + of the section) with the best three of your Pokémon that can fight now, without a power-up: each Pokémon is searched by name and CP, in the order lead, switch, closer, then DONE and the name. Your own parties are left alone here; in the battles a Pokémon of the party can be changed, see *GO Battle League*. This is tried once per run and app. Without three that can fight now there is no party: the battles are fought with the party of the game.
 
 **In the log:** `party:`, `a new party (the + of the section) for`, `the card is named`, `holds the team of`, `party: no party for`
 
-**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`
+**Picture:** `g_party_menu.png`, `g_party_tab.png`, `g_party_plus.png`, `g_party_picker.png`, `g_party_search.png`, `g_party_name.png`, `g_party_name_ok.png`, `g_party_name_after.png`
 
 **Then:** The battles (only when chosen), then the GO Pass, the bag and the gifts.
 
@@ -114,9 +114,9 @@ The game fights with the saved party of a league; without one it makes a "Recomm
 
 **When:** *GO Battle League: fight the battles first* is on: before anything else, on each app (the app under *Pokémon GO app* is played first).
 
-From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot chooses another one from the list. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
+From the map to the party screen of the league (rewards of a finished set and a new rank are collected on the way), then the fights, as many as *Battles*. When the BATTLE button is grey the battles of today are done. When the league does not take a Pokémon of the party (a cup with only some types: it is faded and USE THIS PARTY is pale), the bot searches the list for another one: first the best ones of its own team for that league, else the highest CP under the limit. In a cup (a league with CUP in its name) a Pokémon under 80 % of the limit is changed the same way, when there is a better one; when the cup does not take the party after that, one other is tried and then the first one goes back. In the Great, Ultra and Master League a weak Pokémon stays: that party can be your own. A Pokémon as a reward is caught by the normal play, then the battles go on. When the reward does not fit (*Your Item Bag is full!*) that pop-up is closed with its X and there are no battles until the bag has room.
 
-**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
+**In the log:** `battle: the battles of today are done`, `battle: party screen '`, `battle: USE THIS PARTY is pale:`, `battle: the list with '`, `battle: taking`, `battle: putting back`, `battle: it stays in the party:`, `battle: battle`, `battle: done -`, `battle: the party screen was not reached:`, `battle: 'Your Item Bag is full!'`, `battle: could not get back to the map - restarting the game`
 
 **Picture:** `g_battle_map.png`, `g_battle_menu.png`, `g_battle_home.png`, `g_battle_home_top.png`, `g_battle_welcome.png`, `g_battle_leagues.png`, `g_battle_claim.png`, `g_battle_claim_<n>.png`, `g_battle_collect_<n>.png`, `g_battle_bag_full.png`, `g_battle_storage_full.png`, `g_battle_popup_<n>.png`, `g_battle_s<n>.png`, `g_battle_party.png`, `g_battle_swap.png`, `g_battle_wait.png`, `g_battle_bars.png`, `g_battle_fight_<n>.png`, `g_battle_question_<n>.png`, `g_battle_minigame.png`, `g_battle_giveup.png`, `g_battle_result.png`, `g_battle_reward_catch.png`
 
@@ -186,11 +186,11 @@ Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator g
 
 **When:** Right after the bag, once per app in a daily run (otherwise once an hour), when *Open gifts* or *Send gifts* is on.
 
-Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. What was opened and sent today is remembered, so a new start does not visit the same friends again.
+Goes through the friend list: opens the gifts that friends sent and sends one to friends who have none from you yet (an arrow by the name). It stops opening at the daily limit. When the bag gets full, the bag is cleaned up (*Clean up a full bag*, down to what you keep) and the rest of the gifts are opened in another round, at most twice. A round looks at the list 60 times: in a long list the next round goes on where it stopped, and after the last friend at the top again. The list is at its end when two swipes in a row do not move it any more; names that cannot be read are passed by. When the list closes on the way, it is opened again, once in a round; the next round goes on where it was lost. What was opened and sent today is remembered, so a new start does not visit the same friends again. A round of the daily run that did not come off (the friend list did not open or was lost, no friend could be read on it, or there was an error) comes again 10 minutes later, at most 3 rounds.
 
-**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`
+**In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`, `gifts: not one friend was read on the list`, `gifts: the list showed a gift from`, `gifts: a part of the friend list gave no new name`, `gifts: the friend list is gone after`, `gifts: this round did not come off`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`, `g_gift_none.png`, `g_gifts_no_name.png`, `g_gifts_lost.png`, `g_gifts_not_found.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 

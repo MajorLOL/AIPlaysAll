@@ -918,10 +918,24 @@ const char* const RULES_TEXT =
     "tossing items, the Master Ball, nicknames, the game options, the PC boxes, teaching or forgetting moves, Rare Candy, "
     "Mystery Gift, cheats and glitches, and anything outside the game (the chat, Claude, the program, money).";
 //  What !privacy puts in the chat.
-const char* const PRIVACY_TEXT =
-    "This stream keeps your Twitch name with your chaos coins (gone after 180 days without a visit) and with "
-    "the detours you proposed (the Hall of Fame). Your ideas go to Anthropic's Claude, the AI that plays them. "
-    "Type !forgetme to remove your coins and your name.";
+std::string privacy_text(Assistant::AiPlace place){
+    const char* ideas = "";
+    switch (place){
+    case Assistant::AiPlace::ANTHROPIC:
+        ideas = "Your ideas go to Anthropic's Claude, the AI that plays them. ";
+        break;
+    case Assistant::AiPlace::OWN_NETWORK:
+        ideas = "Your ideas go to the AI that plays them, which runs on the streamer's own computer or network. ";
+        break;
+    case Assistant::AiPlace::ELSEWHERE:
+        ideas = "Your ideas go to the AI that plays them, at an online service that the streamer chose. ";
+        break;
+    }
+    return
+        std::string("This stream keeps your Twitch name with your chaos coins (gone after 180 days without a visit) and with ") +
+        "the detours you proposed (the Hall of Fame). " + ideas +
+        "Type !forgetme to remove your coins and your name.";
+}
 
 const char* phase_name(Phase phase){
     switch (phase){
@@ -1240,7 +1254,7 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         event.reply = RULES_TEXT;
         return event;
     case CommandKind::PRIVACY:
-        event.reply = PRIVACY_TEXT;
+        event.reply = privacy_text(Assistant::ai_place());
         return event;
     case CommandKind::FORGET:
         //  (The stream takes the name out of the Hall of Fame.)
@@ -2354,7 +2368,22 @@ std::string twitch_test_failures(){
         bank.forget("b");
         check(bank.balance("b") == 0 && bank.balances().count("b") == 0, "!forgetme takes the viewer out of the bank");
         check(parse_command("!forgetme").kind == CommandKind::FORGET && parse_command("!vergeetmij").kind == CommandKind::FORGET, "!forgetme");
-        check(parse_command("!privacy").kind == CommandKind::PRIVACY && std::string(PRIVACY_TEXT).size() <= 500, "!privacy");
+        {
+            const std::string claude = privacy_text(Assistant::AiPlace::ANTHROPIC);
+            const std::string own = privacy_text(Assistant::AiPlace::OWN_NETWORK);
+            const std::string elsewhere = privacy_text(Assistant::AiPlace::ELSEWHERE);
+            check(
+                parse_command("!privacy").kind == CommandKind::PRIVACY &&
+                claude.size() <= 500 && own.size() <= 500 && elsewhere.size() <= 500,
+                "!privacy"
+            );
+            check(
+                claude.find("Anthropic") != std::string::npos && own.find("Anthropic") == std::string::npos &&
+                own.find("own computer") != std::string::npos && elsewhere.find("Anthropic") == std::string::npos &&
+                elsewhere.find("online service") != std::string::npos,
+                "!privacy says where the ideas go"
+            );
+        }
         check(parse_command("!rules").kind == CommandKind::RULES && parse_command("!regels").kind == CommandKind::RULES, "!rules");
         check(std::string(RULES_TEXT).size() <= 500 && std::string(HELP_TEXT).size() <= 500, "!rules and !help fit in a chat line");
         {

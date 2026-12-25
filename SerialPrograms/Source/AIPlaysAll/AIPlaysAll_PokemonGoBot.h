@@ -172,7 +172,7 @@ public:
     bool setting(const QString& key, bool fallback) override;
     bool wanted(const QString& key) override;
     QString count(const QString& key) override;
-    void gifts_round() override;
+    bool gifts_round() override;
     void check_menu_full() override;
     void check_all_full() override;
     int clean_bag() override;

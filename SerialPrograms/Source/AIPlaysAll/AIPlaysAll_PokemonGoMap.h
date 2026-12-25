@@ -163,6 +163,8 @@ struct State{
     std::optional<double> bag_start;    //  bag_state['start']: the bag was looked at at the start of the run (or of this app)
     double menu_check_last = 0.0;
     double gift_last = 0.0;
+    int gift_fails = 0;                 //  the rounds of the gifts in a row that did not come off, and when the last of them ended (only in
+    double gift_failed = 0.0;           //  C++: the daily run has one round for each app, and one that did not come off comes again)
     int spin_fails = 0;                 //  the stops in a row that took no spin ("sight_filters"), and until when the stops are left alone for it
     double stops_rest_until = 0.0;
     double rocket_rest_until = 0.0;     //  no battle with Team GO Rocket until then: the game said that the storage is full
@@ -187,7 +189,7 @@ public:
     //  The count of the day after counting one more of "caught", "fled" or "stops": "(today: 3 caught, ...)".
     virtual QString count(const QString& key) = 0;
     //  The parts that are not here yet.
-    virtual void gifts_round() = 0;                 //  open the gifts of the friends and send them
+    virtual bool gifts_round() = 0;                 //  open the gifts of the friends and send them; false: it did not come off (Gifts::Round)
     virtual void check_menu_full() = 0;             //  is the bag full as well (through the main menu)?
     virtual void check_all_full() = 0;
     virtual int clean_bag() = 0;                    //  throw away what is too much; how many kinds were thrown away (throws std::runtime_error)

@@ -77,6 +77,7 @@ struct Options{
 struct Hooks{
     std::function<QString(const QString&)> day_count;   //  the count of the day after a fight ("(today: 3 won)"), key "won" or "lost"
     std::function<QStringList()> team_names;            //  the names of the Pokémon of the team
+    std::function<std::vector<std::pair<QString, int>>(const Nav::Lines&)> fighters;    //  the best Pokémon for the league of a party screen (Teams::fighters())
     std::function<bool()> no_more;                      //  the time of the run is up: no new battle
     std::function<void()> beat;                         //  the bot is alive: called every now and then
 };
@@ -190,16 +191,20 @@ public:
     void save_seen(const Fight::Known& known) override;
     std::map<QString, Minigame::Learned> load_minigames() override;
     void save_minigames(const std::map<QString, Minigame::Learned>& learned) override;
+    //  The screen as it is now as g_stuck.png: what the game showed when it had to be started again. False when there is no picture.
+    bool keep_stuck_picture();
     void save_picture(const QString& name, const cv::Mat& img) override;
     //  Does the person want it to stop, or is the phone gone (give_up_after())?
     bool stop() override;
     void beat() override;
     //  A phone that has not answered for so many seconds ends the run: stop() says yes from then on, so that every wait in every part of
     //  the bot ends, and gone() says why. Below 0 (as it begins): never.
+    //  So does a phone that refuses touches (three in a row): touches_refused().
     void give_up_after(double seconds){ m_give_up_after = seconds; }
     //  Is there something to play now?  Between two daily runs there is not: the phone may be away then, and that ends nothing. When it is needed
     //  again it gets the whole time once more.
     void needed(bool on);
+    bool touches_refused() const;
     //  "the phone on USB has not answered for 10 min (...)": the phone is given up; nothing while it is not, or when the person stopped the run.
     std::optional<QString> gone();
 
@@ -237,6 +242,8 @@ public:
     void mark_battles_done() override;
     QString day_count(const QString& key) override;
     QStringList team_names() override;
+    std::vector<std::pair<QString, int>> fighters(const Nav::Lines& party_screen) override;
+    bool type_in(const QString& text, int erase) override;
     bool no_more() override;
 
     //  Closing and starting the game (Start::Host): /v1/app of the agent.
