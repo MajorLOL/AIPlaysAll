@@ -11022,7 +11022,9 @@ private:
         y += 42;
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = no_buttons_advice(m_error_card).isEmpty() ? m_error_card : m_error_card.section('\n', 0, 0);
+        const QString error = no_buttons_advice(m_error_card).isEmpty()
+            ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
+            : m_error_card.section('\n', 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
