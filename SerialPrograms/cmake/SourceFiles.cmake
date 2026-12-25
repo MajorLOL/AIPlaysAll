@@ -1649,6 +1649,13 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.h
     Source/AIPlaysAll/AIPlaysAll_Android.cpp
     Source/AIPlaysAll/AIPlaysAll_Android.h
+    Source/AIPlaysAll/AIPlaysAll_Arknights.cpp
+    Source/AIPlaysAll/AIPlaysAll_Arknights.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h
+    Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp
+    Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
@@ -1785,6 +1792,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Panel.h
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.cpp
     Source/AIPlaysAll/AIPlaysAll_PaMcpServer.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneGame.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.cpp
     Source/AIPlaysAll/AIPlaysAll_PhoneH264.h
     Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp

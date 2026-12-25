@@ -143,7 +143,7 @@ class AgentTest(unittest.TestCase):
             status, body = self.json("GET", path)
             self.assertEqual(status, 200)
             self.assertEqual(body["version"], agent.VERSION)
-            for feature in ("tap_kind", "app", "touch", "app_list", "heat", "power", "display"):
+            for feature in ("tap_kind", "app", "touch", "app_list", "heat", "power", "display", "app_games"):
                 self.assertIn(feature, body["features"], "AIPlaysAll asks for %s before it plays itself" % feature)
 
     def test_the_token_is_needed(self):
@@ -290,6 +290,22 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(self.agent.calls(), ["shell pm list packages pokemongo"])
         #  (the same with a package in the body, and an app that /v1/app could not close is not in the list)
         self.assertEqual(self.json("POST", "/v1/app", {"action": "list", "package": "whatever"})[1]["packages"], [GAME, GAME + ".ares"])
+
+    def test_the_other_games_are_listed_closed_and_started(self):
+        os.environ["FAKE_PACKAGES"] = ("package:com.YoStarEN.Arknights|package:com.android.settings|package:com.nianticlabs.pokemongo|"
+                                       "package:com.aniplex.fategrandorder.en|package:com.YoStarEN.AzurLane|package:com.example.AzurLane")
+        self.addCleanup(os.environ.pop, "FAKE_PACKAGES", None)
+        status, body = self.json("POST", "/v1/app", {"action": "games"})
+        self.assertEqual((status, body), (200, {"ok": True, "packages": [
+            GAME, "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane", "com.aniplex.fategrandorder.en"]}))
+        self.assertEqual(self.agent.calls(), ["shell pm list packages"])
+        #  ("list" stays what it was: the Pokemon GO apps)
+        self.assertEqual(self.json("POST", "/v1/app", {"action": "list"})[1]["packages"], [GAME])
+        self.assertEqual(self.json("POST", "/v1/app", {"action": "start", "package": "com.YoStarEN.Arknights"})[0], 200)
+        self.assertEqual(self.wait_for_state(False)["code"], 0)
+        self.assertEqual(self.json("POST", "/v1/app", {"action": "stop", "package": "com.YoStarEN.AzurLane"})[0], 200)
+        self.assertEqual(self.agent.calls()[-2:], ["shell monkey -p com.YoStarEN.Arknights -c android.intent.category.LAUNCHER 1",
+                                                   "shell am force-stop com.YoStarEN.AzurLane"])
 
     def test_the_list_of_apps_in_other_cases(self):
         for answer, expected in (("package:com.nianticlabs.pokemongo.ares", [GAME + ".ares"]),
@@ -564,9 +580,11 @@ class AgentTest(unittest.TestCase):
     def test_nothing_was_started(self):
         self.assertEqual(self.json("POST", "/v1/app", {"action": "state", "package": GAME})[0], 409)
 
-    def test_only_pokemon_go_can_be_closed_and_started(self):
+    def test_only_the_games_with_a_program_can_be_closed_and_started(self):
         for body in ({"action": "stop", "package": "com.android.settings"}, {"action": "stop", "package": "com.nianticlabs.pokemongo; reboot"},
                      {"action": "stop", "package": "com.nianticlabs.pokemongo$(id)"}, {"action": "stop", "package": "com.nianticlabs.pokemon"},
+                     {"action": "start", "package": "com.YoStarEN.Arknights; reboot"}, {"action": "stop", "package": "com.YoStarEN.AzurLane2"},
+                     {"action": "stop", "package": "com.aniplex.fategrandorder.en$(id)"}, {"action": "stop", "package": "com.bilibili.other"},
                      {"action": "stop", "package": ""}, {"action": "stop", "package": 5}, {"action": "stop"},
                      {"action": "start", "package": "-p"}, {"action": "start", "package": "x" * 100},
                      {"action": "reboot", "package": GAME}, {"package": GAME}, {"action": 1, "package": GAME}):
@@ -1535,8 +1553,9 @@ class ChecksTest(unittest.TestCase):
     """The checks of what a request sends."""
 
     def test_checks_take_no_newline_at_the_end(self):
-        for check in (agent.TEXT_ALLOWED, agent.APP_PACKAGE, agent.SCRCPY_VERSION):
-            good = {agent.TEXT_ALLOWED: "abc", agent.APP_PACKAGE: GAME, agent.SCRCPY_VERSION: "3.3.3"}[check]
+        for check in (agent.TEXT_ALLOWED, agent.APP_PACKAGE, agent.OTHER_GAMES, agent.SCRCPY_VERSION):
+            good = {agent.TEXT_ALLOWED: "abc", agent.APP_PACKAGE: GAME, agent.OTHER_GAMES: "com.YoStarEN.AzurLane",
+                    agent.SCRCPY_VERSION: "3.3.3"}[check]
             self.assertTrue(check.match(good), good)
             self.assertFalse(check.match(good + "\n"), check.pattern)
 

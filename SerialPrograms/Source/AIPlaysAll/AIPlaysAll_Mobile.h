@@ -210,6 +210,9 @@ public:
     bool app_end(const QString& package, QString* error = nullptr) const;
     //  The Pokémon GO apps that are installed (/v1/app "list", the feature "app_list" of agent 0.2.3), the Play Store one first.
     bool app_list(QStringList& packages, QString* error = nullptr) const;
+    //  Every installed app that these calls take (/v1/app "games", the feature "app_games"): Pokémon GO and the other games that have
+    //  programs of their own.
+    bool app_games(QStringList& packages, QString* error = nullptr) const;
 
 private:
     struct Reply{
@@ -217,6 +220,7 @@ private:
         QByteArray body;
     };
     bool app(const char* action, const QString& package, Reply& reply, QString* error) const;
+    bool app_packages(const char* action, QStringList& packages, QString* error) const;
     bool request(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString* error) const;
     bool ask(const char* method, const QString& path, const QByteArray& body, Reply& reply, QString& error) const;
     bool post(const QString& path, const QByteArray& body, QString* error) const;

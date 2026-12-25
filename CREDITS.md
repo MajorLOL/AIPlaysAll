@@ -50,6 +50,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
 
+- **ArknightsAutoHelper and arknights-macro**: where the buttons without words are in Arknights
+
+  From [ninthDevilHAUNSTER/ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), MIT, Copyright (c) 2019 ShaoBaoBaoEr (`ArknightsAutoHelper-MIT.txt`), and [aynh/arknights-macro](https://github.com/aynh/arknights-macro), MIT, Copyright (c) 2024 Ahmad Yasser (`arknights-macro-MIT.txt`). A few places on the screen in `AIPlaysAll_ArknightsPlay.cpp` follow theirs (the tick of a recruitment, the arrows of its hours, the first friend's base); the program itself is AIPlaysAll's own. Their pictures are not here.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -61,6 +65,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
+| [ArknightsAssets/ArknightsGamedata](https://github.com/ArknightsAssets/ArknightsGamedata) | What the English version of Arknights writes on its screens, and which operators can come from a recruitment with which tags (no file taken) |
 | [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events, read while the program runs |
 
 Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
