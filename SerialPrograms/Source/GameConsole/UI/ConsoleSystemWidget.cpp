@@ -68,7 +68,12 @@ ConsoleSystemWidget::ConsoleSystemWidget(
         m_group_layout->addWidget(dynamic_cast<QWidget*>(wrapper.release()));
     }
 
-    m_video_selector = new VideoSourceSelectorWidget(m_session.logger(), m_session.video());
+    m_video_selector = new VideoSourceSelectorWidget(
+        m_session.logger(), m_session.video(),
+        //  AIPlaysAll: the sound of a capture card that is plugged in again
+        //  comes back with its picture, not up to a minute later.
+        [this]{ m_session.audio().restart_watchdog_backoff(); }
+    );
     m_group_layout->addWidget(m_video_selector);
 
     m_audio_widget = new AudioSelectorWidget(*m_group_box->widget(), m_session.audio());
