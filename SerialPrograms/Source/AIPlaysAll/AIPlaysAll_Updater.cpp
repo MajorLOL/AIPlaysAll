@@ -620,8 +620,28 @@ bool wait_for_process(qint64 pid, int timeout_ms){
 #endif
 }
 
-//  Is the process "pid" this program? Windows soon gives the number of a process
-//  that ended to a new one, and that may be anything: it is not ended.
+//  Did the process "pid" start after this one? The program that started the
+//  update cannot have: it ended, and Windows gave its number to a new process.
+bool started_after_this(qint64 pid){
+#ifdef _WIN32
+    HANDLE process = pid > 0 ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid) : nullptr;
+    if (process == nullptr){
+        return false;
+    }
+    FILETIME started, own, ended, kernel, user;
+    const bool known =
+        GetProcessTimes(process, &started, &ended, &kernel, &user) != 0 &&
+        GetProcessTimes(GetCurrentProcess(), &own, &ended, &kernel, &user) != 0;
+    CloseHandle(process);
+    return known && CompareFileTime(&started, &own) > 0;
+#else
+    (void)pid;
+    return false;
+#endif
+}
+
+//  Is the process "pid" this program, by the name of its file? Nothing else is
+//  ended.
 bool is_this_program(qint64 pid){
 #ifdef _WIN32
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
@@ -757,7 +777,7 @@ int run_apply_update(int argc, char* argv[]){
     //  can wait for ever for the answer to its last message on Discord. Nothing
     //  was changed then, and nothing was started again. (A main window that
     //  closes well takes a minute at most.)
-    bool closed = wait_for_process(pid, 75000);
+    bool closed = started_after_this(pid) || wait_for_process(pid, 75000);
     if (!closed && is_this_program(pid)){
         log.line("The program (process " + QString::number(pid) + ") did not close within 75 seconds: it is ended.");
         InstanceProcess(pid).end();
