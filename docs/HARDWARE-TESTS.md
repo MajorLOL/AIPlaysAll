@@ -98,10 +98,10 @@ You never need all of this: pick the rows for the consoles you have. "Board" bel
 
 ## 4. Nintendo 3DS (Luma3DS with InputRedirection and NTR-HR)
 
-- [ ] **4.1 Connect the 3DS.** Do: run *Connect the 3DS* with the 3DS's address. Expect: a picture of both screens saved, and the test button pressed on the 3DS.
+- [ ] **4.1 Connect the 3DS.** Do: run *Connect the 3DS* with the 3DS's address. Expect: a picture of both screens saved, the HOME menu opens and goes away again (have a game open), and the log says *The 3DS works*.
 - [ ] **4.2 Touch screen.** Do: run 3DS *AI Plays* with a goal that needs a touch (for example, open the map in Ultra Sun). Expect: the touch lands where the AI aimed on the lower screen.
 - [ ] **4.3 Ultra Sun and Ultra Moon, Shiny Hunt - Soft Reset.** Do: save in front of a standing Pokémon (a legendary or an Ultra Beast) and run it. Expect: the game soft-resets each round, the battle starts, and the log gives the time each battle takes to start; a shiny takes about 1.5 s longer and stops the program.
-- [ ] **4.4 The same hunt when something goes wrong.** Do: while 4.3 runs, turn InputRedirection off in the Rosalina menu; in another run, turn NTR-HR's stream off (or restart the 3DS). Expect: the first one stops with *the buttons do not arrive*; in the second one the log says that nothing is pressed, and it stops with an error after a minute without a picture. Also look at the pictures in the folder *3DS*: the first one it keeps must show the menu of the battle on the lower screen.
+- [ ] **4.4 The same hunt when something goes wrong.** Do: while 4.3 waits for the title, turn InputRedirection off in the Rosalina menu; in another run, turn the 3DS off. Expect: the first one stops with an error that names InputRedirection, after 6 battles that could not be judged at the latest; in the second one the log says that nothing is pressed, and it stops with an error after a minute without a picture. Also look at the pictures in the folder *3DS*: the first one it keeps must show the menu of the battle on the lower screen.
 
 ## 5. Phone on this computer's USB
 

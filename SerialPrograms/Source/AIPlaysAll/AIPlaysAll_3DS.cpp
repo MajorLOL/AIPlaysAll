@@ -1207,14 +1207,14 @@ public:
             "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
             "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
             "takes longer: it sparkles first. The first battle gives the picture of the menu, the second one checks "
-            "it, and the first few times are the normal time. When a battle takes the margin longer, the program "
+            "it, and the next few give the normal time. When a battle takes the margin longer, the program "
             "stops there, saves a picture and sends it (Discord): see for yourself, and catch it.<br>"
             "<b>Not for a gift</b> (there is no battle to time), <b>and not for a Pokémon that is never shiny in "
             "these games:</b> Tapu Koko, Tapu Lele, Tapu Bulu, Tapu Fini, Zygarde, Cosmog, Solgaleo, Lunala and "
             "Necrozma. The legendaries of the Ultra Wormholes and the Ultra Beasts can be.<br>"
             "<b>Look at the first pictures it saves</b> (the log says where): the lower screen must show the menu of "
             "the battle. When a battle cannot be judged the log says why; after 3 in a row the program learns the "
-            "menu again, and after 6 it stops. Without a new picture from the 3DS nothing is pressed.<br>"
+            "menu again, and after 6 it stops. Without a new picture from the 3DS it does not reset, but waits.<br>"
             "The idea of ShinyHunterUSUM (no code of it). The 3DS gives no sound over the network, so the time "
             "is the sign."
         )
@@ -1352,11 +1352,12 @@ public:
                 miss("the picture taken for the battle's menu is there before the battle too (are the waits before it too short?).", world);
                 continue;
             }
+            //  From here on always at the same pace, also when the picture stalls:
+            //  the battle can start at an A before the last one, and a wait in
+            //  between would take the time of the sparkle off a shiny.
             for (uint32_t c = 0; c + 1 < (uint32_t)TRIGGER_PRESSES; c++){
-                (void)new_picture(env, scope, stream, -1, paused);
                 press(pad, scope, {"A"}, 100, (int)(uint32_t)TRIGGER_MS);
             }
-            (void)new_picture(env, scope, stream, -1, paused);
             press(pad, scope, {"A"}, 100, 0);
             const int64_t started = clock_ms();
             paused = false;
@@ -1404,8 +1405,13 @@ public:
                 continue;
             }
             if (!confirmed){
+                //  Its time is not a normal one. After the longer waits the last A
+                //  "to the game" can already have been one at the Pokémon: then the
+                //  battle started an A earlier, and next to its time every normal
+                //  battle would be a shiny.
                 confirmed = true;
                 env.log(name + "the menu came back in this battle: it is confirmed.", COLOR_BLUE);
+                continue;
             }
 
             const std::string times = std::to_string(elapsed) + " ms" +
@@ -1422,7 +1428,8 @@ public:
                 shiny_found(env, stats, seen, times, paused);
                 return;
             }
-            const bool learning = normal.size() < (size_t)(uint32_t)CALIBRATE;
+            //  (Not from a menu that was seen late.)
+            const bool learning = !paused && normal.size() < (size_t)(uint32_t)CALIBRATE;
             if (learning){
                 normal.push_back(elapsed);
             }
@@ -1435,9 +1442,9 @@ public:
 
 private:
     //  The pictures, once the lower screen's came after "after_ms" and is not
-    //  old. Nothing is pressed until then: a reset while nothing is seen could
-    //  throw a shiny away. "paused": set when it was waited for. Throws when it
-    //  stays away.
+    //  old. The caller presses nothing until then: a reset while nothing is
+    //  seen could throw a shiny away. "paused": set when it was waited for.
+    //  Throws when it stays away.
     static Pictures new_picture(
         ProgramEnvironment& env, CancellableScope& scope, const Stream& stream, int64_t after_ms, bool& paused
     ){
