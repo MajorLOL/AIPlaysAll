@@ -7,7 +7,9 @@
 #ifndef PokemonAutomation_Controllers_ControllerConnection_H
 #define PokemonAutomation_Controllers_ControllerConnection_H
 
+#include <stdint.h>
 #include <vector>
+#include "Common/Cpp/Time.h"
 #include "Common/Cpp/ListenerSet.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "ControllerDescriptor.h"
@@ -55,6 +57,19 @@ public:
 
 
 public:
+    //  AIPlaysAll: how far the board is with the buttons it was given
+    //  (AIPlaysAll_ButtonWatch.h). A connection without a board that can say
+    //  so never "answers".
+    struct ButtonProgress{
+        //  The board said something in the last seconds (it is asked every second).
+        bool answers = false;
+        //  How many commands it has carried out since it was connected.
+        uint64_t finished = 0;
+        //  How long the command it should be busy with is past its time.
+        WallDuration overdue = WallDuration::zero();
+    };
+    virtual ButtonProgress button_progress() const{ return ButtonProgress(); }
+
     ControllerType current_controller() const noexcept{
         return m_current_controller.load(std::memory_order_acquire);
     }

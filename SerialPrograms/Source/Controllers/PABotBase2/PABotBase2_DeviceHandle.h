@@ -8,6 +8,7 @@
 #define PokemonAutomation_Controllers_PABotBase2_DeviceHandle_H
 
 #include <string.h>
+#include <atomic>
 #include <deque>
 #include <map>
 #include "Common/Cpp/Exceptions.h"
@@ -81,6 +82,11 @@ public:
 
     CommandQueueManager& command_queue(){
         return m_command_queue;
+    }
+
+    //  AIPlaysAll: when the last message of the device came in.
+    WallClock last_message() const{
+        return m_last_message.load(std::memory_order_relaxed);
     }
 
 
@@ -188,6 +194,7 @@ private:
 
     uint8_t m_request_seqnum = 0;
     bool m_stream_corrupted = false;
+    std::atomic<WallClock> m_last_message{WallClock()};     //  AIPlaysAll: see last_message().
 
     mutable Mutex m_lock;
     ConditionVariable m_cv;

@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll : le message quand la carte répond mais que la console n'accepte pas ses boutons, dans cette langue.",
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "La console n'accepte pas les boutons de la carte. Vérifie que la console est allumée et que la carte est jumelée avec elle, puis appuie de nouveau sur Start.",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "La console n'accepte pas les boutons de la carte. Vérifie que la console est allumée. Débranche le câble USB entre la carte et la console, attends 10 secondes, rebranche-le et appuie sur Start. Sur une Switch, la communication filaire de la manette Pro doit être activée.",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "Carte : elle répond, mais la console n'accepte pas ses boutons. Vérifie que la console est allumée, et le câble entre les deux."
+}

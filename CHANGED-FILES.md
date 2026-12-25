@@ -965,6 +965,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
 
+## The console does not take the buttons of a board that answers (25 December 2026)
+
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_CommandQueueManager.cpp`, `PABotBase2_CommandQueueManager.h`, `PABotBase2_DeviceHandle.cpp`, `PABotBase2_DeviceHandle.h`, `PABotBase2_Connection.cpp`, `PABotBase2_Connection.h` (`progress()`, `last_message()`, `button_progress()`)
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h`, `ControllerSession.cpp`, `ControllerSession.h`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::ButtonWatch`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A faster conversion of the capture card's frames (23 December 2026)
 
 - A `SerialPrograms/Source/CommonFramework/VideoPipeline/Backends/VideoFrameConversion_x64_AVX2.cpp`, `VideoFrameConversion_x64_AVX2.h`

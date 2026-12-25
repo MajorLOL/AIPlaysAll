@@ -204,6 +204,13 @@ ControllerConnection::Status ControllerSession::connection_status() const{
     }
     return m_connection->status();
 }
+ControllerConnection::ButtonProgress ControllerSession::button_progress() const{
+    ReadSpinLock lg(m_state_lock);
+    if (!m_connection){
+        return ControllerConnection::ButtonProgress();
+    }
+    return m_connection->button_progress();
+}
 
 //  AIPlaysAll: see the header.
 bool ControllerSession::still_connecting() const{
