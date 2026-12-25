@@ -130,11 +130,13 @@ QString claim_rest(Map::Host& host, State& state);
 //  ---- the eggs (6 December, MajorLOL): the egg with the fewest km that has no incubator goes into one that costs nothing (only one with 'N USE'
 //  under it, or the infinite one; never one with a price in PokéCoins, and a screen that sells something is never touched).  map -> main menu ->
 //  POKÉMON -> tab EGGS -> the egg -> its page ('Use an Incubator to hatch this Egg.') -> INCUBATE -> an incubator of the row INCUBATORS -> the map.
+//  An egg that is in an incubator already is known by the colour of its km and is not tapped (24 December); its page says it too, for when that is not seen.
 //  The eggs of Bonus Storage cannot be incubated and are left alone.
 
 inline constexpr double EGG_EVERY = 30 * 60;            //  s: the eggs are looked at at most this often
 inline constexpr double EGG_NONE = 2 * 60 * 60;         //  s: after a look that found no free incubator, the next one waits this long
 inline constexpr int EGG_TRIES = 4;                     //  eggs tapped at most in one look
+inline constexpr double EGG_KM_HEIGHT = 0.02;           //  the words of one km label are at most this far (a fraction of the height) above each other
 inline constexpr double EGG_TAP_UP = 0.10;              //  an egg is tapped this far (a fraction of the WIDTH) above its km label
 inline constexpr double EGG_TILE_UP = 0.10;             //  an incubator is tapped this far above its label
 inline constexpr int EGG_OPEN_TRIES = 2;                //  still the main menu after tapping POKÉMON: wait once more, then tap it once more (INCUBATE too)
@@ -150,11 +152,13 @@ struct EggState{
 //  The km labels of the eggs of the tab EGGS above Bonus Storage.
 struct EggLabel{
     QString walked;                                     //  '0', '9,5'
-    int km = 0;
+    double km = 0;                                      //  (an egg in an incubator can have half the distance: 2,5)
     int x = 0;
     int y = 0;
 };
-std::vector<EggLabel> egg_labels(const Nav::Lines& lines, int h);
+std::vector<EggLabel> egg_labels(const Nav::Lines& read, int h);
+//  Whether the egg of that label (one that walked '0') is in an incubator: the km that it walked are turquoise then, and dark grey without one.
+bool egg_incubated(const cv::Mat& img, const EggLabel& egg);
 //  The incubators of the page of an egg that may be used: the infinite one first, then those with 'N USE', left to right.
 struct Incubator{
     QString name;
