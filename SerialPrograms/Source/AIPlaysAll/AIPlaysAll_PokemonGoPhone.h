@@ -109,12 +109,15 @@ public:
     QString describe() override;
     void close() override;
     bool closed() const{ return m_closed; }
+    //  Is a picture one of the screen that the touches are made for (AgentHost::fits_screen())?  wait_new() gives none that is not.
+    void set_fits(std::function<bool(const cv::Mat&)> fits){ m_fits = std::move(fits); }
     //  Seconds since it was made (its first pictures come when it starts, whether the screen changed or not).
     double age() const{ return now_seconds() - m_started; }
 
 private:
     MobileVideo m_video;
     std::function<bool()> m_stop;
+    std::function<bool(const cv::Mat&)> m_fits;
     double m_started = 0;
     std::atomic<bool> m_closed{false};
     std::atomic<long long> m_frames{0};
@@ -149,6 +152,10 @@ private:
 
 
 //  The Host of the loop, the walk and the start of the game for the phone of the agent.
+//  Do two pictures have the same shape (width / height)? Up to 6 % apart is the same: the video is rounded to whole blocks, and its black
+//  bars are cut off by the line. The two screens of a foldable phone are much further apart (Galaxy Z Fold3: 0.80 and 0.37).
+bool same_shape(int width_a, int height_a, int width_b, int height_b);
+
 class AgentHost : public Start::Host{
 public:
     //  `log`: the lines of the log (from any thread); `stop`: true ends the fight (asked often).
@@ -268,6 +275,8 @@ public:
     void watch_size(bool on){ m_watch_size = on; }
     //  Told of every line after it went to the log (the bot counts how its parts go by them: AIPlaysAll_PokemonGoParts.h).
     void set_on_line(std::function<void(const QString&)> on_line){ m_on_line = std::move(on_line); }
+    //  The display was given another size (`wm size`): the next look at the phone is a screenshot, which says how big it is now.
+    void screen_changed(){ m_size_changed = true; }
     //  The size of the real screen the agent told (0: not known).
     int screen_width() const{ return m_width; }
     int screen_height() const{ return m_height; }
@@ -312,6 +321,13 @@ private:
     std::atomic<bool> m_aim;
     std::atomic<int> m_width{0};
     std::atomic<int> m_height{0};
+    std::atomic<bool> m_size_changed{false};        //  screen_changed(), until the next screenshot
+    //  A picture of the live video that has another shape than the screen, and how often the size of the screen had changed by then (fits_screen()).
+    std::mutex m_odd_lock;
+    cv::Size m_odd_video;
+    int m_odd_sizes = 0;
+    std::atomic<int> m_sizes{0};
+    bool fits_screen(const cv::Mat& frame);
     std::atomic<bool> m_reads_heat{false};
     std::atomic<bool> m_reads_power{false};
     std::atomic<bool> m_reads_display{false};

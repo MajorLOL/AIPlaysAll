@@ -3270,6 +3270,51 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile::remove(stuck);
             check(host.keep_stuck_picture() && QImage(stuck).size() == QSize(1768, 2208), "what the game showed is kept before it is started again");
         }
+        //  A foldable phone that is unfolded: the live video (432 x 540) has another shape than the screen of the last screenshot. That picture
+        //  is not used until a screenshot said how big the screen is; when it says the same as before, the video is used after all.
+        //  (Without FFmpeg the video is the JPEG picture of the test, which has the shape of the screen.)
+        if (ffmpeg_library().ok){
+            std::mutex seen_lock;
+            QStringList seen;
+            AgentHost looker("127.0.0.1", port, token, options, [&](const QString& line){
+                std::lock_guard<std::mutex> lock(seen_lock);
+                seen << line;
+            });
+            (void)looker.screenshot();
+            const auto told_shape = [&]{
+                std::lock_guard<std::mutex> lock(seen_lock);
+                return (int)seen.filter("another shape than the screen of 48x96").size();
+            };
+            bool used = false;
+            for (int i = 0; i < 200 && told_shape() == 0; i++){             //  (the video needs a moment to start)
+                used = used || looker.live_picture().has_value();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            check(told_shape() == 1 && !used, "a live picture of another shape than the screen is not used, and the log says so");
+            for (int i = 0; i < 3; i++){
+                used = used || looker.live_picture().has_value();
+            }
+            {
+                long long serial = -1;
+                double when = 0;
+                cv::Mat small;
+                PokemonGo::Loop::Stream* fight = looker.stream();
+                check(!used && looker.live_frames(0.3, 0.05).empty() && fight != nullptr && !fight->wait_new(-1, 2.0, 0.0, serial, when, small),
+                      "nor one after it, also not in a fight, as long as there was no screenshot");
+            }
+            (void)looker.screenshot();
+            std::optional<std::pair<cv::Mat, double>> live;
+            for (int i = 0; i < 200 && !live.has_value(); i++){
+                live = looker.live_picture();
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
+            check(live.has_value() && live->first.cols == 1768 && live->first.rows == 2208 && told_shape() == 1,
+                  "after a screenshot that says the same size it is");
+            looker.screen_changed();
+            check(!looker.live_picture().has_value(), "a display that was given another size is looked at with a screenshot first");
+            (void)looker.screenshot();
+            check(looker.live_picture().has_value(), "and then with the live video again");
+        }
         //  The walk around a fight and the start of the game (Flow::Host and Start::Host) against the same agent: the real screen is 48 x 96
         //  now, a press of the walk is a press of 120 ms, a swipe is one swipe, BACK is the key, and the game is closed and started by
         //  /v1/app.
@@ -4317,7 +4362,12 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 double when = 0;
                 cv::Mat small;
                 const double asked = now_seconds();
-                const bool came = stream->wait_new(0, 10.0, 0.0, serial, when, small);
+                //  (As a fight does it: a video of another shape than the screen is used after a screenshot that says the same size again.)
+                bool came = false;
+                for (int i = 0; i < 3 && !came; i++){
+                    (void)host.screenshot();
+                    came = stream->wait_new(0, 10.0, 0.0, serial, when, small);
+                }
                 check(came, "a picture of the live video comes");
                 check(came && small.cols == 704 && small.rows == 880 && serial >= 1, "on the size of the video of gamebot.py");
                 check(came && when >= asked && when <= now_seconds(), "stamped with the moment it came in");

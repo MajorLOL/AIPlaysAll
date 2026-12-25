@@ -1066,6 +1066,7 @@ void PhoneBot::wm_size_set(const QString& size){
     if (!m_phone.agent().display_size(size, &error)){
         throw std::runtime_error(error.toStdString());
     }
+    m_phone.screen_changed();
 }
 
 void PhoneBot::wm_size_reset(){
@@ -1073,6 +1074,7 @@ void PhoneBot::wm_size_reset(){
     if (!m_phone.agent().display_reset(&error)){
         throw std::runtime_error(error.toStdString());
     }
+    m_phone.screen_changed();
 }
 
 std::optional<QString> PhoneBot::record_text(){
@@ -1203,7 +1205,7 @@ cv::Mat PhoneBot::quick_screenshot_grab(const std::function<void()>& on_grab){
     }else{
         m_quick_live = false;
         m_quick_t = monotonic();
-        img = m_phone.screenshot();
+        img = screenshot();                             //  (also the layout check hears of a new size of the screen)
     }
     if (on_grab){
         try{

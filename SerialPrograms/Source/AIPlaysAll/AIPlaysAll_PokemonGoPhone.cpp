@@ -135,6 +135,9 @@ bool AgentStream::wait_new(long long seq, double timeout, double not_before, lon
         if (bgr.empty()){
             continue;
         }
+        if (m_fits && !m_fits(bgr)){
+            return false;                       //  (the look becomes a screenshot, which says the new size of the screen)
+        }
         if (bgr.cols != VIEW_W || bgr.rows != VIEW_H){
             cv::resize(bgr, bgr, cv::Size(VIEW_W, VIEW_H), 0, 0, cv::INTER_AREA);
         }
@@ -613,11 +616,13 @@ cv::Mat AgentHost::screenshot(){
         //  (as spin_stop._normalize: the real size is what the screenshot has)
         m_width = screen.cols;
         m_height = screen.rows;
+        m_sizes++;
         m_fingers->set_screen(m_width, m_height);
         if (!m_watch_size){
             log(QString("screen size is %1x%2").arg(m_width.load()).arg(m_height.load()));
         }
     }
+    m_size_changed = false;                             //  (after the new size is known: another thread may look at the live video)
     return canvas_of(screen);
 }
 
@@ -627,6 +632,7 @@ Stream* AgentHost::stream(){
     }
     if (!m_stream || m_stream->closed()){
         m_stream = std::make_unique<AgentStream>(m_address, m_port, m_token, LIVE_FPS, [this]{ return stop(); });
+        m_stream->set_fits([this](const cv::Mat& frame){ return fits_screen(frame); });
     }
     return m_stream.get();
 }
@@ -707,7 +713,49 @@ cv::Mat live_on_canvas(const cv::Mat& frame, int width, int height){
 }
 }
 
+bool same_shape(int width_a, int height_a, int width_b, int height_b){
+    if (width_a <= 0 || height_a <= 0 || width_b <= 0 || height_b <= 0){
+        return false;
+    }
+    const double a = (double)width_a / height_a;
+    const double b = (double)width_b / height_b;
+    return std::max(a, b) / std::min(a, b) <= 1.06;
+}
+
+//  The live video follows a phone that is folded or unfolded, but the size of the screen, by which the touches are made, came from the last
+//  screenshot: a picture of the other screen was stretched to the old size, and every tap landed beside its button until some step took a
+//  screenshot. A picture of another shape is not used, and none after it, until a screenshot came through: that says the new size. A video that
+//  has another shape all the same (the screenshot said the same size again) is used as it was before.
+bool AgentHost::fits_screen(const cv::Mat& frame){
+    if (m_size_changed){
+        return false;
+    }
+    const cv::Size video(frame.cols, frame.rows);
+    const cv::Size screen(m_width, m_height);
+    if (screen.width <= 0 || screen.height <= 0){
+        return true;                                    //  (no screenshot yet, and an agent that did not say the size)
+    }
+    std::lock_guard<std::mutex> lock(m_odd_lock);
+    const cv::Mat inside = same_shape(video.width, video.height, screen.width, screen.height) || frame.channels() != 3 ? frame : without_bars(frame);
+    if (same_shape(inside.cols, inside.rows, screen.width, screen.height)){
+        m_odd_video = cv::Size();
+        return true;
+    }
+    if (video == m_odd_video && m_sizes == m_odd_sizes){
+        return true;
+    }
+    m_odd_video = video;
+    m_odd_sizes = m_sizes;
+    m_size_changed = true;                              //  (the next screenshot takes it away)
+    log(QString("the live video is %1x%2, another shape than the screen of %3x%4 (folded or unfolded?): looking at the real screen")
+        .arg(video.width).arg(video.height).arg(screen.width).arg(screen.height));
+    return false;
+}
+
 std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
+    if (m_size_changed){
+        return std::nullopt;
+    }
     AgentStream* st = live_stream();
     if (st == nullptr){
         return std::nullopt;
@@ -731,6 +779,9 @@ std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
         return std::nullopt;
     }
     m_live_seq = seq;
+    if (!fits_screen(frame)){
+        return std::nullopt;
+    }
     return std::make_pair(live_on_canvas(frame, m_width, m_height), when);
 }
 
@@ -752,6 +803,9 @@ std::vector<std::pair<double, cv::Mat>> AgentHost::live_frames(double seconds, d
             break;
         }
         seq = next;
+        if (!fits_screen(frame)){
+            break;
+        }
         if (when - last >= every){
             out.emplace_back(when, live_on_canvas(frame, m_width, m_height));
             last = when;
@@ -1208,6 +1262,11 @@ int run_phone_checks(QStringList& report){
         (void)restarted_too_often(spread, 1000);
         check(!restarted_too_often(spread, 1801) && spread.size() == 2, "one of more than 30 minutes ago does not count");
     }
+    //  The shape of the live video says whether a foldable phone was folded or unfolded.
+    check(same_shape(704, 904, 1768, 2208) && same_shape(540, 1168, 1080, 2340) && same_shape(48, 96, 1000, 2000), "a video of the screen has its shape");
+    check(!same_shape(704, 904, 832, 2268) && !same_shape(416, 1136, 1768, 2208) && !same_shape(904, 704, 1768, 2208) && !same_shape(1, 1, 0, 0),
+          "the other screen of a foldable phone, or one on its side, has not");
+
     //  How long the phone does not answer: from the first request that failed to the last one.
     {
         MobileContact contact;
