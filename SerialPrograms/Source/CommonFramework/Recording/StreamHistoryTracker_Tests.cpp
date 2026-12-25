@@ -93,12 +93,13 @@ class Test_StreamHistoryTracker_ClipRate : public UnitTest{
         AIPlaysAll::HistoryRate rate;
         std::deque<Frame> frames;
         uint64_t played = 0;
+        WallClock start = WallClock(std::chrono::hours(1));
 
         explicit Player(size_t fps) : rate(fps) {}
 
         void play(std::chrono::seconds time){
             for (const uint64_t end = played + 60 * (uint64_t)time.count(); played < end; played++){
-                const WallClock timestamp = WallClock(std::chrono::hours(1)) + std::chrono::microseconds(played * 1000000 / 60);
+                const WallClock timestamp = start + std::chrono::microseconds(played * 1000000 / 60);
                 const AIPlaysAll::HistoryRate::Take take = rate.take(timestamp);
                 if (take == AIPlaysAll::HistoryRate::Take::NO){
                     continue;
@@ -171,6 +172,17 @@ public:
         high.play(seconds(60));
         if (high.for_clip_only() != 0 || high.in_clip() < 360 || high.in_clip() > 361){
             return std::string("The user's own 30 frames a second changed.");
+        }
+
+        //  The computer's clock is set back an hour, as Windows does when it
+        //  gets the time from the internet.
+        Player back(2);
+        back.play(seconds(60));
+        back.start -= std::chrono::hours(1);
+        back.rate.set_clip(true);
+        back.play(seconds(60));
+        if (back.in_clip() < 180 || back.in_clip() > 181 || back.frames.size() > 220 || !back.error_video_fine()){
+            return "With the clock set back " + std::to_string(back.frames.size()) + " frames are kept.";
         }
         return true;
     }

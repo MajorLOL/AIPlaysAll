@@ -81,13 +81,18 @@ private:
 
 //  Drops what the history no longer keeps, after a new frame: everything
 //  before the "window", and the frames that were only for a clip once they are
-//  older than that. "frames": the oldest first.
+//  older than that. "frames": the oldest first. Frames that are later than the
+//  new one are from before the computer's clock was set back. They go too: they
+//  would keep everything until it is that late again.
 template <typename Frames>
 void drop_old_frames(Frames& frames, std::chrono::seconds window){
     if (frames.empty()){
         return;
     }
     const WallClock latest = frames.back().timestamp;
+    while (frames.size() > 1 && std::prev(frames.end(), 2)->timestamp > latest){
+        frames.erase(std::prev(frames.end(), 2));
+    }
     while (frames.front().timestamp < latest - window){
         frames.pop_front();
     }

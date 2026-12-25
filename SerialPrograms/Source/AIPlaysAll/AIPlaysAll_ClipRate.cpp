@@ -46,7 +46,9 @@ HistoryRate::Take HistoryRate::take(WallClock timestamp){
 }
 
 bool HistoryRate::Steps::due(WallClock timestamp){
-    if (next == WallClock::min()){
+    //  More than one interval ahead: the computer's clock was set back.
+    //  Without a new start nothing is due until it is that late again.
+    if (next == WallClock::min() || next - timestamp > interval){
         next = timestamp;
     }
     if (timestamp < next){

@@ -18,11 +18,11 @@
 // #include <QScopeGuard>
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <iterator>
 #include <system_error>
 #include <opencv2/opencv.hpp>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
@@ -360,7 +360,7 @@ bool StreamHistoryTracker::save_clip(const std::string& filename, uint64_t max_b
     //  An encoder may write more than it was asked for, when much moves in the
     //  picture. Then once more, smaller by as much as it went over.
     std::error_code error;
-    const uint64_t size = (uint64_t)std::filesystem::file_size(std::filesystem::path(filename), error);
+    const uint64_t size = (uint64_t)Filesystem::file_size(Filesystem::Path(filename), error);
     if (error || max_bytes == 0 || size <= max_bytes){
         return true;
     }
