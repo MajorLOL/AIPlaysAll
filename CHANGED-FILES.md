@@ -1029,6 +1029,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSession.cpp`, `VideoSession.h`, `VideoSourceOption.h`, `Backends/MediaServicesQt6.cpp`, `Sources/VideoSource_Camera.h`
 - M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp`
 
+## FRLG RNG programs: the calibration in ms, the Teachy TV, and the game options (24 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.cpp`, `PokemonFRLG_RngHelper.h`, `PokemonFRLG_RngCalibration.cpp`, `PokemonFRLG_RngCalibration.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`, `PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_SidHelper.h`, and `.cpp` and `.h` of `PokemonFRLG_StarterRng`, `StaticRng`, `GiftRng`, `WildRng`, `RoamingLegendaryRng` and `EggRng` (the game options on the page)
+
 ## Raids with every Herba Mystica, and the backup save of Legends: Z-A (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
