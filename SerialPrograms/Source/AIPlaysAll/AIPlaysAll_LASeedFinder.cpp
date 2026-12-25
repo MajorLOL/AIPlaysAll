@@ -455,8 +455,8 @@ public:
             "<b>Not a shiny:</b> the game changes the PID of a shiny, so a shiny cannot be found this way.<br>"
             "<b>The numbers:</b> the EC, PID and IVs are not shown in the game. Type them in from PKHeX, or let "
             "the program read them from a box of a modded Switch with "
-            "<a href=\"https://github.com/olliz0r/sys-botbase\">sys-botbase</a> (a separate project, GPL-3.0): the "
-            "Switch and this computer on the same network, the game running, and the " + Pokemon::STRING_POKEMON +
+            "<a href=\"https://github.com/PokemonAutomation/sys-botbase-cpp\">sys-botbase 3</a> "
+            "(a separate project, GPL-3.0): the Switch and this computer on the same network, the game running, and the " + Pokemon::STRING_POKEMON +
             " in the box and slot below. Versions 1.0.0, 1.0.1, 1.0.2 and 1.1.1 of the game. Only memory is "
             "read; nothing is written or pressed."
         )
