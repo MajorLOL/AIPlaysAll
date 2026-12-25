@@ -47,6 +47,7 @@
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokedexRegisteredDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattleSelectionArrowDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_OcrPreprocessing.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_WildEncounterReader.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
@@ -2801,9 +2802,15 @@ StoryBattleResult run_story_battle(
             }
             if (!shiny_checked){
                 shiny_checked = true;
-                if (wild && settings.shiny_watch != nullptr &&
-                    settings.shiny_watch->heard(entered - 6s, intro_seen + 3s)
-                ){
+                bool is_shiny = false;
+                if (wild && settings.shiny_watch != nullptr){
+                    is_shiny = settings.shiny_watch->heard(entered - 6s, intro_seen + 3s);
+                    if (!is_shiny && look_at_shiny_colors(console, context, 2).answer == ShinyColors::Answer::SHINY){
+                        console.log("The shiny sound was not heard, but the colors are those of a shiny.", COLOR_BLUE);
+                        is_shiny = true;
+                    }
+                }
+                if (is_shiny){
                     memory.shiny = true;
                     shiny_safari = menu_is_safari(console);
                     std::string slug;

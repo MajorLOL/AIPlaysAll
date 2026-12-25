@@ -2448,6 +2448,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokemonSpriteReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotMachineData.h
