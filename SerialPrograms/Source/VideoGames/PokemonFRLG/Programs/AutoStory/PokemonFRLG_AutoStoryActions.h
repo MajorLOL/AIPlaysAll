@@ -32,10 +32,12 @@ int story_read_lead_level(StoryRuntime& rt);
 //  the TM Case (HMs come first), "party_slot" is 1-6. "forget_slot" is the
 //  move (0-3) to replace if the Pokemon already knows 4 moves, -1 to pick
 //  the weakest move of the lead.
+//  "tm": a TM, looked for in the TM Case by the name of its move (hm_rank is not
+//  used); one that is not there is left out.
 void story_teach_hm(
     StoryRuntime& rt,
     int hm_rank, int party_slot, int forget_slot,
-    const std::string& move
+    const std::string& move, bool tm = false
 );
 
 //  Facing a Poke Mart clerk: buy "quantity" of the item at "index" of the
@@ -58,6 +60,11 @@ void story_buy(
 //  Without team play: a Full Restore on the first Pokemon (a Revive first
 //  if it fainted) and on the second one.
 void story_heal_with_items(StoryRuntime& rt, int mode = 0);
+
+//  The option "Short story", in the League: a MAX ELIXIR (or ELIXIR) from the
+//  bag for the lead, which fights nearly all of it with the PP of one visit
+//  to the nurse. None in the bag: the story goes on without it.
+void story_restore_lead_pp(StoryRuntime& rt);
 
 //  After a legendary Pokemon (the save right after it): REVIVE on party
 //  slots 1 and 2, then FULL RESTORE on both, as far as the bag has them.
