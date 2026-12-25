@@ -55,6 +55,11 @@ const double EXIT_YES_Y[2] = {0.42, 0.64};
 
 namespace{
 
+//  How low the middle of an HP bar can be, and how far down is looked for it.  Ours hangs over our Pokémon, lower over a smaller one: at
+//  0.575 (Zeraora), 0.590 (Dubwool) and 0.605 (Indeedee) on the inner screen of a Fold, all below the 0.55 of before.  Their HP was not
+//  known while they stood still, and a charged attack was saved up until its Pokémon fainted (24 December 2026, 16:34).
+const double BAR_LOWEST = 0.65;
+const double BAR_ZONE[2] = {0.20, 0.68};
 const double LABEL_Y[2] = {0.895, 0.935};   //  the name of the move under a button (bright white when it is ready)
 const double LABEL_HALF = 0.11;             //  ... the zone that is looked at reaches this far to both sides
 const int LABEL_RUNS = 4;                   //  ... a row of text: this many short white stretches or more
@@ -708,7 +713,7 @@ std::vector<HpBar> hp_bars(const cv::Mat& img){
         return out;
     }
     const int h = img.rows, w = img.cols;
-    const int top = pyint(0.20 * h), bot = std::min(pyint(0.62 * h), h);
+    const int top = pyint(BAR_ZONE[0] * h), bot = std::min(pyint(BAR_ZONE[1] * h), h);
     if (top >= bot){
         return out;
     }
@@ -739,7 +744,7 @@ std::vector<HpBar> hp_bars(const cv::Mat& img){
             continue;
         }
         const int yc = y + bh / 2;
-        if (top + yc > 0.55 * h){
+        if (top + yc > BAR_LOWEST * h){
             continue;                                   //  (small coloured things lower down are no bars)
         }
         //  the mean of the five rows round the middle of the bar
@@ -1545,6 +1550,17 @@ private:
     QHash<QString, cv::Mat> m_loaded;
 };
 
+//  A picture with our HP bar at `y` (its middle, a part of the height): the white frame, the dark rest and the fill, drawn.
+cv::Mat drawn_bar(int w, int h, double y, double frac){
+    cv::Mat img(h, w, CV_8UC3, cv::Scalar(215, 90, 35));
+    const int x0 = pyint(0.186 * w), x1 = x0 + pyint(BAR_FULL * w), yc = pyint(y * h), half = pyint(0.0085 * h);
+    const int line = std::max(pyint(0.0027 * w), 2);
+    cv::rectangle(img, cv::Point(x0 - line, yc - half - line), cv::Point(x1 + line, yc + half + line), cv::Scalar(250, 250, 250), cv::FILLED);
+    cv::rectangle(img, cv::Point(x0, yc - half), cv::Point(x1, yc + half), cv::Scalar(35, 28, 30), cv::FILLED);
+    cv::rectangle(img, cv::Point(x0, yc - half), cv::Point(x0 + pyint(frac * BAR_FULL * w), yc + half), cv::Scalar(115, 250, 252), cv::FILLED);
+    return img;
+}
+
 }
 
 int run_vision_checks(const QString& golden, const QString& fixtures, QStringList& report){
@@ -1594,6 +1610,17 @@ int run_vision_checks(const QString& golden, const QString& fixtures, QStringLis
                     .arg(where)
                     .arg(compact(at_path(want, where)).left(300))
                     .arg(compact(at_path(got, where)).left(300));
+            }
+        }
+    }
+    //  Our HP bar where it was on the pictures of 24 December 2026 (0.54 to 0.605), on the live video and on a screenshot
+    for (const cv::Size size : {cv::Size(704, 880), cv::Size(1768, 2208)}){
+        for (const double y : {0.40, 0.536, 0.575, 0.590, 0.605}){
+            const Hp hp = hp_of_sides(drawn_bar(size.width, size.height, y, 0.28));
+            if (!hp.me.has_value() || std::abs(*hp.me - 0.28) > 0.02 || hp.foe.has_value()){
+                wrong++;
+                report << QString("FAILED: our HP bar at %1 of the height of a picture %2 wide says 28%, read was %3").arg(y).arg(size.width)
+                    .arg(hp.me.has_value() ? QString::number(*hp.me) : QString("nothing"));
             }
         }
     }

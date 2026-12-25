@@ -3529,16 +3529,18 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             QFile::remove(options.folder + "/battle_done.json");
 
             //  What only the program knows.
-            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && !host.no_more(), "without a program nothing is known of the day, the team or the time");
+            check(host.day_count("won").isEmpty() && host.team_names().isEmpty() && host.fighters({}).empty() && !host.no_more(),
+                  "without a program nothing is known of the day, the team or the time");
             host.beat();
             int beats = 0;
             PokemonGo::Phone::Hooks hooks;
             hooks.day_count = [](const QString& key){ return "(today: 3 " + key + ")"; };
             hooks.team_names = []{ return QStringList{"Medicham", "Azumarill"}; };
+            hooks.fighters = [](const PokemonGo::Nav::Lines&){ return std::vector<std::pair<QString, int>>{{"Medicham", 1490}}; };
             hooks.no_more = []{ return true; };
             hooks.beat = [&]{ beats++; };
             host.set_hooks(hooks);
-            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.no_more(),
+            check(host.day_count("lost") == "(today: 3 lost)" && host.team_names() == QStringList{"Medicham", "Azumarill"} && host.fighters({}).size() == 1 && host.no_more(),
                   "the program tells the count of the day, the team and the time");
             host.beat();
             check(beats == 1, "and is told that the bot is alive");
@@ -4272,6 +4274,13 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                             report << "         it was asked: " + phone_line;
                         }
                     }
+                    //  The search in the list of a battle party (24 December 2026): the same keys, from the host of the battles.
+                    const QStringList typed_start = read_lines(adb_log);
+                    const bool typed = host.type_in("Doublade&cp1497", 0) && host.type_in("cp1395-1496,cp1500", 2);
+                    const QStringList typed_got = read_lines(adb_log).mid(typed_start.size());
+                    const QStringList typed_want{"shell input text 'Doublade&cp1497'", "shell input keyevent 66", "shell input keyevent 123", "shell input keyevent 67",
+                                                 "shell input keyevent 67", "shell input text 'cp1395-1496,cp1500'", "shell input keyevent 66"};
+                    check(typed && typed_got == typed_want, "the search of a battle party is typed (" + typed_got.join(" / ") + ")");
                     //  A touch that lasts and several swipes in one command (the gifts and the bag).
                     const QStringList touch_start = read_lines(adb_log);
                     bot.tap_press(100, 200, 200);
