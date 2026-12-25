@@ -76,6 +76,7 @@
 #include "CommonTools/ScreenEvents/ScreenEvents_Tests.h"
 #include "Controllers/ControllerSession_Tests.h"
 #include "Controllers/JoystickTools_Tests.h"
+#include "Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h"
 #include "ML/Models/ML_ModelCache.h"
 #if __APPLE__
 #include "ML/Models/ML_ONNXModelEditing.h"
@@ -148,6 +149,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     add_tests_StreamHistoryTracker(ret);
     add_tests_SystemSleep(ret);
     add_tests_ControllerSession(ret);
+    PABotBase2::add_tests_DeviceHandle(ret);
     add_tests_JoystickTools(ret);
     ML::add_tests_ModelCache(ret);
 #if __APPLE__
