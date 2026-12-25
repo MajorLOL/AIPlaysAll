@@ -16,8 +16,10 @@
 #include "Common/Cpp/Sockets/ServerSocket.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "miniz-3.1.2/miniz.h"
+#include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/MgbaLink/MgbaLink_Connection.h"
+#include "Controllers/MgbaLink/MgbaLink_KeySender.h"
 #include "Controllers/MgbaLink/MgbaLink_Protocol.h"
 #include "AIPlaysAll_MgbaCore.h"
 #include "AIPlaysAll_MgbaBuiltIn.h"
@@ -383,7 +385,15 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
         if (!f){
             return "ERR usage GRANT <frame>";
         }
-        m_grant = *f;
+        if (*f >= KeySender::RUN_ON_GRANT){
+            //  The goodbye of the controller: run on by itself. As a grant it
+            //  is never reached, and the loop would run flat out without ever
+            //  letting go of the lock.
+            m_grant.reset();
+            m_reset_clock = true;
+        }else{
+            m_grant = *f;
+        }
         m_cv.notify_all();
         return std::format("OK {}", cur);
     }
@@ -561,7 +571,7 @@ BuiltInHolder& holder(){
 
 }  // namespace
 
-std::shared_ptr<MgbaBuiltIn> builtin_mgba(Logger& logger, const std::string& rom_path){
+std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path){
     BuiltInHolder& h = holder();
     std::lock_guard<Mutex> lg(h.lock);
     if (h.running && h.running->ok() && h.running->rom_path() == rom_path){
@@ -571,7 +581,9 @@ std::shared_ptr<MgbaBuiltIn> builtin_mgba(Logger& logger, const std::string& rom
     h.running.reset();
     MgbaBuiltIn::Options options;
     options.rom_path = rom_path;
-    auto emulator = std::make_shared<MgbaBuiltIn>(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+    //  It outlives the program page that asked for it, so it does not log with
+    //  the logger of that page.
+    auto emulator = std::make_shared<MgbaBuiltIn>(global_logger_tagged(), GlobalThreadPools::unlimited_normal(), std::move(options));
     if (emulator->ok()){
         h.running = emulator;
     }
@@ -862,6 +874,14 @@ public:
             check(counter_loaded == counter_saved, std::format("LOAD: the game's memory as saved ({} = {})", counter_loaded, counter_saved));
             std::error_code ec;
             std::filesystem::remove(state, ec);
+
+            //  The goodbye of the controller: the game runs on at its own
+            //  speed, and the emulator still answers.
+            connection.command(std::format("GRANT {}", KeySender::RUN_ON_GRANT));
+            const uint64_t run_on = emulator.frames_run();
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            const uint64_t ran = emulator.frames_run() - run_on;
+            check(ran > 0 && ran < 200, std::format("runs on after the last grant: {} frames in 200 ms", ran));
 
             connection.close();
         }catch (Exception& e){

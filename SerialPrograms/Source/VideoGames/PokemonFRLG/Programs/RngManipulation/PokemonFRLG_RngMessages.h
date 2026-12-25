@@ -1,0 +1,37 @@
+/*  RNG Messages
+ *
+ *  From: https://github.com/PokemonAutomation/
+ *
+ *  What the RNG programs say when they stop without a shiny.
+ *
+ */
+
+#ifndef PokemonAutomation_PokemonFRLG_RngMessages_H
+#define PokemonAutomation_PokemonFRLG_RngMessages_H
+
+#include <cstdint>
+#include <string>
+#include "Pokemon/Pokemon_AdvRng.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonFRLG{
+
+
+//  The target was hit and was not shiny. The programs do not know the TID and SID that the
+//  user searched the target with, so they cannot tell whether that was the plan.
+std::string nonshiny_hit_message();
+
+//  "Find the target myself" has ruled out every possible SID.
+std::string no_sid_left_message(uint16_t tid);
+
+//  Egg RNG: every IV of both parents is still 31, what the table starts with.
+bool parent_ivs_not_set(const Pokemon::AdvIVs& parent_a, const Pokemon::AdvIVs& parent_b);
+//  Egg RNG: the wild Pokemon matched, but the eggs did not.
+std::string no_egg_matches_message(bool pickup_frame, bool parents_not_set);
+
+
+}
+}
+}
+#endif

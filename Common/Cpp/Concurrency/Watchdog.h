@@ -14,6 +14,7 @@
 #ifndef PokemonAutomation_Watchdog_H
 #define PokemonAutomation_Watchdog_H
 
+#include <stdint.h>
 #include <map>
 #include "Common/Cpp/Time.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
@@ -29,6 +30,29 @@ namespace PokemonAutomation{
 struct WatchdogCallback{
     virtual void on_watchdog_timeout() = 0;
 };
+
+
+//  AIPlaysAll: Which timeout in a row resets a source that gives nothing (the
+//  video and the audio use it): the 1st, 2nd, 4th and 8th, then every 12th.
+//  With the default of 5 seconds: after 5, 10, 20 and 40 seconds, then once a
+//  minute. "misses" counts from 1. The next frame or sound starts over.
+//
+//  A console that went to sleep, or a capture card that lost its signal or
+//  its USB device, gives no video and no sound for hours. Every video reset
+//  tears the camera down and builds it again on the GUI thread, and with a
+//  device that is going away the camera driver can take seconds to answer or
+//  not answer at all. Resetting every 5 seconds for hours (seen: 1,809 resets
+//  in 3 hours) gives such a hang many chances and fills the log. An audio
+//  reset also clears the stream history.
+inline bool watchdog_should_reset(uint32_t misses){
+    if (misses <= 2){
+        return true;
+    }
+    if (misses < 12){
+        return (misses & (misses - 1)) == 0;
+    }
+    return misses % 12 == 0;
+}
 
 
 class Watchdog{

@@ -71,10 +71,19 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
 // Mash A to keep using the first move until a Pokemon faints (either the player's or the opponent)
 // Flees the battle if out of PP.
 // Returns a BattleResult indicating how the battle ended
+// After playerfainted, flee_battle() leaves the battle.
 BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& context);
 
-// Run from battle. Cursor must start on the FIGHT button. Assumes fleeing will always work. (Smoke Ball)
+// Leave a wild battle: run, and try again after "Can't escape!" or a lost press. Returns in the overworld.
+// AIPlaysAll: also for a battle in which the player's Pokemon has just fainted. When the game asks for the next
+// Pokemon, it is sent in. When the game refuses to let the player run (Arena Trap, Shadow Tag, Wrap), the first
+// move is used until the wild Pokemon faints: never call this for a Pokemon that has to stay alive (a shiny).
 void flee_battle(ConsoleHandle& console, ProControllerContext& context);
+
+// AIPlaysAll: the party menu is open in a wild battle. After a faint it cannot be closed: send in the next Pokemon
+// that can fight. If a lost press opened it: close it.
+// Returns true at the battle menu, false if it did not come back.
+bool send_in_next_pokemon(ConsoleHandle& console, ProControllerContext& context);
 
 // Exit a wild battle after winning. Checks if a Pokemon is learning a new move.
 // If stop_on_move_learn is true, this exits early when a move is being learned without declining it. Otherwise, this returns to the overworld. 
@@ -134,6 +143,7 @@ int fish_encounter(ConsoleHandle& console, ProControllerContext& context, Second
 bool in_overworld(ConsoleHandle& console, ProControllerContext& context);
 
 // Automatically catch a Pokemon.
+// AIPlaysAll: when the player's Pokemon faints, the next one that can fight is sent in.
 // Returns -1 if there are detection issues, 0 if the Pokemon was not caught, and the number of balls thrown if it was caught.
 int auto_catch(
     ConsoleHandle& console,

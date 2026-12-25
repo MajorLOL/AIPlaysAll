@@ -98,6 +98,7 @@
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -113,6 +114,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h"
@@ -144,6 +146,7 @@
 #include "AIPlaysAll_SettingsSearch.h"
 #include "AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
@@ -1220,6 +1223,95 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
             }
 
+            //  Several calls in one answer where the session ends: at the last
+            //  action and at the cost, a "done" behind another call counts, and
+            //  nothing more is run. A last turn that does not come does not make
+            //  the session a failed one.
+            {
+                const QJsonObject press{{"buttons", QJsonArray{"A"}}};
+                const QJsonObject note{{"text", "There."}};
+                const QJsonObject done{{"reached", true}, {"summary", "There."}};
+                using Calls = std::vector<std::pair<QString, QJsonObject>>;
+                struct Case{
+                    const char* name;
+                    std::vector<Calls> answers;
+                    uint64_t max_actions;
+                    double max_cost;
+                    bool reached;
+                    size_t presses;
+                    int requests;       //  0: not counted (one that fails is tried again).
+                    const char* summary;
+                };
+                const std::vector<Case> cases{
+                    {"done behind a note, with the last action", {{{"press", press}, {"note", note}, {"done", done}}},
+                        1, 0, true, 1, 1, "The AI says the goal is reached."},
+                    {"done behind a note, in the turn after the last action", {{{"press", press}, {"press", press}}, {{"note", note}, {"done", done}}},
+                        1, 0, true, 1, 2, "The AI says the goal is reached."},
+                    {"one more press instead of done", {{{"press", press}}, {{"press", press}}},
+                        1, 0, false, 1, 2, "Stopped after 1 actions"},
+                    {"a tool that does not exist behind the last action", {{{"press", press}, {"no_such_tool", note}}, {{"press", press}}},
+                        1, 0, false, 1, 2, "Stopped after 1 actions"},
+                    {"done behind a press, over the cost", {{{"press", press}, {"done", done}}},
+                        10, 0.000001, true, 0, 1, "The AI says the goal is reached."},
+                    {"two presses, over the cost", {{{"press", press}, {"press", press}}},
+                        10, 0.000001, false, 0, 1, "Stopped at a cost of about"},
+                    {"no answer after the last action", {{{"press", press}}},
+                        1, 0, false, 1, 0, "Stopped after 1 actions, the most this session may take. 1 action, "},
+                };
+                size_t ended_well = 0;
+                for (const Case& item : cases){
+                    for (const Calls& calls : item.answers){
+                        backend.claude_calls_at_once(calls);
+                    }
+                    const int before = backend.requests_to_claude();
+                    MadeUpConsole last_console;
+                    TestHost last_host;
+                    ClaudePlays::Ending last;
+                    AsyncTask last_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                        try{
+                            ClaudePlays::GameFacts facts;
+                            facts.name = "a game made up for the test";
+                            ClaudePlays::AnyGame game(last_console, facts, ClaudePlays::AnyGameOptions());
+                            Assistant::PlaySession session(ClaudePlays::make_setup(game, ClaudePlays::Model::HAIKU));
+                            ClaudePlays::Limits limits;
+                            limits.max_actions = item.max_actions;
+                            limits.max_cost = item.max_cost;
+                            last = ClaudePlays::play(last_host, game, session, "A test of the interface.", limits);
+                        }catch (...){
+                            //  Stopped by the scope: what was done so far tells.
+                        }
+                    });
+                    for (int waited = 0; waited < 60000 && !last_task.is_finished(); waited += 20){
+                        let_run(20);
+                    }
+                    if (!last_task.is_finished()){
+                        last_host.cancel.cancel(nullptr);
+                    }
+                    last_task.wait_and_ignore_exceptions();
+                    let_run(100);
+                    const int requests = backend.requests_to_claude() - before;
+                    if (last.reached != item.reached || last.failed || last_console.did.size() != item.presses ||
+                        last.actions != item.presses || (item.requests > 0 && requests != item.requests) ||
+                        last.summary.rfind(item.summary, 0) != 0
+                    ){
+                        failed++;
+                        logger.log(
+                            std::string("Assistant test: failed: the end of a session with ") + item.name + ": " +
+                            std::to_string(last_console.did.size()) + " presses, " + std::to_string(requests) +
+                            " requests; " + last.summary,
+                            COLOR_RED
+                        );
+                    }else{
+                        ended_well++;
+                    }
+                }
+                logger.log(
+                    "Assistant test: the end of a session with several calls in one answer: " +
+                    std::to_string(ended_well) + " of " + std::to_string(cases.size()) + " as they should be.",
+                    ended_well == cases.size() ? COLOR_BLUE : COLOR_RED
+                );
+            }
+
             //  The same game, played by Claude Code: through the program's
             //  server, on a real socket of this computer, with a client that
             //  is made up here and speaks as one does. The program's thread
@@ -1917,65 +2009,61 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: what Claude is told about FireRed and LeafGreen itself", COLOR_RED);
         }
     }
-    //  Claude as the AutoStory's rescuer: the part, its steps, the failure
-    //  and the time are in its goal, and it does not save.
+    //  The AI as the AutoStory's rescuer: the part, its step, the failure and
+    //  the time are in its goal, and it does not save.
     {
+        const std::string task = "The step:\n- walk: up 4 [the program's name for it: Out of the cave]\n";
         const std::string goal = NintendoSwitch::PokemonFRLG::story_rescue_goal(
-            "C2_02 Mt. Moon", "1. Walk: up 4\n2. Trainer\n", "The player does not move UP: in front of a rock.", 5 * 60 * 1000
+            "C2_02 Mt. Moon", task, "The player does not move UP: in front of a rock.", 5 * 60 * 1000
         );
+        const std::string chat = Twitch::rescue_goal("C2_02 Mt. Moon", task, Twitch::Choice{"go left", "viewer", 2}, 5 * 60 * 1000);
         if (goal.find("C2_02 Mt. Moon") == std::string::npos ||
-            goal.find("2. Trainer") == std::string::npos ||
+            goal.find(task) == std::string::npos ||
             goal.find("does not move UP") == std::string::npos ||
             goal.find("5:00") == std::string::npos ||
             goal.find("Do not save the game") == std::string::npos ||
-            goal.find("reached=true") == std::string::npos
+            goal.find("reached=true") == std::string::npos ||
+            chat.find("C2_02 Mt. Moon") == std::string::npos ||
+            chat.find(task) == std::string::npos ||
+            chat.find("go left") == std::string::npos ||
+            chat.find("5:00") == std::string::npos ||
+            chat.find("Do not save the game") == std::string::npos ||
+            chat.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's rescue in the AutoStory", COLOR_RED);
         }
     }
-    //  ... and the steps in it, from every save of the story: none of them a
-    //  save, and the path goes on right after the last one.
+    //  ... and that step, for every step of the three stories.
     {
-        using namespace NintendoSwitch::PokemonFRLG;
-        const StoryScript& script = AutoStoryData::story_CHARMANDER();
-        std::string failed;
-        for (size_t s = 0; s < script.segment_count; s++){
-            const StorySegment& segment = script.segments[s];
-            for (size_t from = 0; from < segment.step_count; from++){
-                if (from > 0 && script.step(segment, from - 1).type != StepType::SAVE){
-                    continue;
-                }
-                size_t until = 0;
-                const std::string steps = story_steps_for_rescue(script, segment, from, until);
-                size_t expected = 0;
-                size_t at = 0;
-                for (size_t k = from; k < until && at != std::string::npos; k++){
-                    if (script.step(segment, k).type != StepType::SAVE){
-                        at = steps.find(std::to_string(k + 1) + ". ", at);
-                        expected++;
-                    }
-                }
-                if (until != std::min<size_t>(segment.step_count, from + 30) || at == std::string::npos ||
-                    (size_t)std::count(steps.begin(), steps.end(), '\n') != expected
-                ){
-                    failed = std::string(segment.id) + " from step " + std::to_string(from + 1) + ":\n" + steps;
-                }
-            }
-        }
-        if (!failed.empty()){
+        size_t plans = 0;
+        const std::vector<std::string> failed = NintendoSwitch::PokemonFRLG::test_story_rescue(plans);
+        for (const std::string& line : failed){
             wrong++;
-            logger.log("Assistant test: failed: the steps for Claude's rescue in the AutoStory: " + failed, COLOR_RED);
+            logger.log("Assistant test: failed: the step for the AI's rescue in the AutoStory: " + line, COLOR_RED);
         }
+        logger.log("Assistant test: " + std::to_string(plans) + " steps of the AutoStory that the AI can be given.");
     }
     //  The way back after a chat's detour that paused the AutoStory in the
     //  middle of a step: the spot, the facing, what the detour did, the
-    //  time, and no saving.
+    //  time, and no saving. The lines about the spot were written for the
+    //  start of the detour: the AI must not take them for where it is now.
     {
-        const std::string goal = NintendoSwitch::PokemonFRLG::story_detour_return_goal(
-            "Where you are now: about Five Island (12, 8).\n", "down", "walk up 3; press A", 3 * 60 * 1000
-        );
-        if (goal.find("Five Island (12, 8)") == std::string::npos ||
+        using namespace NintendoSwitch::PokemonFRLG;
+        const StoryScript& script = AutoStoryData::story_CHARMANDER();
+        //  The first spot whose tile is known.
+        const std::string now = STORY_WHERE_NOW;
+        std::string place;
+        for (size_t s = 0; s < script.segment_count && place.compare(0, now.size(), now) != 0; s++){
+            for (size_t k = 3; k < script.segments[s].step_count && place.compare(0, now.size(), now) != 0; k++){
+                place = story_where_for_claude(script, script.segments[s], k);
+            }
+        }
+        const std::string goal = story_detour_return_goal(place, "down", "walk up 3; press A", 3 * 60 * 1000);
+        if (place.compare(0, now.size(), now) != 0 ||
+            goal.find(STORY_WHERE_NOW) != std::string::npos ||
+            goal.find("About that tile") == std::string::npos ||
+            goal.find(place.substr(now.size())) == std::string::npos ||
             goal.find("face down") == std::string::npos ||
             goal.find("walk up 3; press A") == std::string::npos ||
             goal.find("3:00") == std::string::npos ||
@@ -1983,7 +2071,21 @@ int check_assistant(const QString& out, Logger& logger){
             goal.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of Claude's way back after a detour in the AutoStory", COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's way back after a detour in the AutoStory:\n" + goal, COLOR_RED);
+        }
+        //  Of a long detour the newest calls are in that goal.
+        std::vector<std::string> calls(30, "press " + std::string(70, 'A'));
+        calls.emplace_back("walk up 9");
+        calls.emplace_back("walk left (not known how far, 5 asked)");
+        const std::string words = story_trail_words(calls);
+        const std::vector<std::string> many(50, "walk up 1");
+        if (story_trail_words({}) != "" || story_trail_words({"walk up 3", "press A"}) != "walk up 3; press A" ||
+            words.compare(0, 12, "(...) press ") != 0 || words.size() > 1500 ||
+            story_detour_return_goal(place, "", words, 60000).find("; walk up 9; walk left (not known how far, 5 asked)\n") == std::string::npos ||
+            story_trail_words(many).size() != 6 + 40 * 9 + 39 * 2
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: what is told of a long detour: " + words, COLOR_RED);
         }
     }
     //  The same for the AI Plays of the other games: for each game its
@@ -6020,8 +6122,9 @@ int check_place(Logger& logger){
 
 
 //  The FRLG AutoStory's option "Short story": what each training of the three
-//  stories asks for with it and without it, the tries in the League, and the
-//  healing items of the League again.
+//  stories asks for with it and without it, the steps that are only for it, the
+//  moves the lead keeps, the tries in the League, and the healing items of the
+//  League again.
 int check_short_story(Logger& logger){
     using namespace NintendoSwitch::PokemonFRLG;
     int checks = 0;
@@ -6034,11 +6137,23 @@ int check_short_story(Logger& logger){
         }
     };
 
+    static const char* const CHANGED_CHARMANDER =
+        "GrindRoute21 52>59 without candies;"
+        "GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;";
+    static const char* const CHANGED_SQUIRTLE =
+        "GrindRoute7 44>45 without candies;GrindMansion2_Lapras 47>50 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;";
+    static const char* const CHANGED_BULBASAUR =
+        "GrindRoute7 40>42 without candies;GrindRoute15_Eevee 35>42 without candies;"
+        "GrindMansion_Lapras 42>45 without candies;GrindMansion2 62>66 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;GrindVictoryRoad 70>78 with candies;";
     for (const StoryScript* script : {
         &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
     }){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
-        check(story_short_has(*script) == charmander, "a short story for Charmander only");
+        const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
+        std::string only_short;
+        int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
         int members = 0;
@@ -6047,6 +6162,30 @@ int check_short_story(Logger& logger){
             const StorySegment& segment = script->segments[s];
             for (size_t k = 0; k < segment.step_count; k++){
                 const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
+                    elixirs++;
+                }
+                if (step.type == StepType::SKIP_UNLESS_SHORT){
+                    //  After the segment's last save, to its end, and with a
+                    //  save of its own: no other step gets another number.
+                    const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                    check(
+                        k > 0 && script->step(segment, k - 1).type == StepType::SAVE &&
+                        last > k && last + 1 == segment.step_count &&
+                        script->step(segment, last).type == StepType::SAVE,
+                        std::string("the steps of the short story stand at the end: ") + segment.id
+                    );
+                    only_short += std::string(segment.id) + ":";
+                    for (size_t j = k + 1; j <= last && j < segment.step_count; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        check(inner.type != StepType::BATTLE && inner.type != StepType::GRIND, "no battle in them");
+                        if (inner.type == StepType::TEACH_HM){
+                            only_short += std::string(" ") + inner.text;
+                        }
+                    }
+                    only_short += ";";
+                    break;
+                }
                 if (step.type != StepType::GRIND && step.type != StepType::RAISE){
                     continue;
                 }
@@ -6080,12 +6219,60 @@ int check_short_story(Logger& logger){
             }
         }
         check(trainings > 10 && members > 10, "the trainings of a story");
-        check(skipped == (charmander ? members - 1 : 0), "the trainings that are left out: " + std::to_string(skipped));
+        check(skipped == members - (charmander ? 1 : 3), "the trainings that are left out: " + std::to_string(skipped));
         check(
-            changed == (charmander
-                ? "GrindRoute21 52>59 without candies;GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;"
-                : ""),
+            changed == (charmander ? CHANGED_CHARMANDER : squirtle ? CHANGED_SQUIRTLE : CHANGED_BULBASAUR),
             "the trainings that change: " + changed
+        );
+        check(
+            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
+                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            "the steps that are only for it: " + only_short
+        );
+        check(elixirs == 1, "the MAX ELIXIR once, in the first League");
+    }
+
+    //  The moves the lead ends with (level-up moves of pokefirered; the names
+    //  are the program's own).
+    {
+        auto move = [](const std::string& name){
+            const std::vector<AutoStoryDex::MoveInfo>& moves = AutoStoryDex::moves();
+            for (size_t i = 0; i < moves.size(); i++){
+                if (name == moves[i].name){
+                    return (int)i;
+                }
+            }
+            return -1;
+        };
+        auto forgets = [&](const std::vector<std::string>& known, const std::string& learned, const StoryBattleSettings& settings){
+            int moves[4] = {-1, -1, -1, -1};
+            for (size_t i = 0; i < 4 && i < known.size(); i++){
+                moves[i] = move(known[i]);
+            }
+            const int slot = choose_move_to_forget(moves, move(learned), settings);
+            return slot < 0 ? std::string() : known[(size_t)slot];
+        };
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        venusaur.keep_return = true;
+        const std::vector<std::string> grass{"RETURN", "VINE WHIP", "RAZOR LEAF", "CUT"};
+        check(forgets(grass, "SOLARBEAM", venusaur) == "VINE WHIP", "Venusaur keeps RETURN when it learns SOLARBEAM");
+        check(
+            forgets({"SWEET SCENT", "VINE WHIP", "RAZOR LEAF", "CUT"}, "RETURN", venusaur) == "SWEET SCENT",
+            "SWEET SCENT makes room for RETURN"
+        );
+        venusaur.keep_return = false;
+        check(forgets(grass, "SOLARBEAM", venusaur) == "RETURN", "without the option RETURN is a move as any other");
+        StoryBattleSettings blastoise;
+        blastoise.lead_type1 = AutoStoryDex::Type::WATER;
+        blastoise.lead_type2 = AutoStoryDex::Type::WATER;
+        check(forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "SKULL BASH", blastoise) == "TACKLE", "SKULL BASH for TACKLE");
+        check(
+            forgets({"SKULL BASH", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "SKULL BASH" &&
+            forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "TACKLE",
+            "Blastoise ends with SURF, HYDRO PUMP, WATER PULSE and BITE"
         );
     }
 
@@ -7944,6 +8131,31 @@ int check_leave_out(Logger& logger){
             story_legacy_step("C20_88_DEOXYS", 99) == 106 && story_legacy_step("C20_88_DEOXYS", 72) == 72 &&
             story_legacy_step("C20_01B_MONEY", 90) == 90,
             "a save of build 61 (three words in the save file) is carried over to the step numbers of build 62"
+        );
+        //  A save of Charmander's training in the Mansion, carried over to Route 21.
+        auto from_mansion = [](const char* data, const char* starter, const char* id, int step){
+            std::string segment = id;
+            const bool moved = story_save_from_mansion(data, starter, segment, step);
+            return (moved ? "" : "= ") + segment + " " + std::to_string(step);
+        };
+        check(
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 4) == "C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 1) == "= C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 6) == "C8_04_BLAINE 1" &&
+            from_mansion("2eff5c9f46", "Charmander", "C8_05_GRIND_GIOVANNI", 2) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("dfd25a1c54", "Charmander", "C8_05_GRIND_GIOVANNI", 6) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 1) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 6) == "C9_01_TO_VIRIDIAN 2" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 7) == "C9_02_GIOVANNI 1" &&
+            from_mansion("", "Charmander", "C8_03_GRIND_BLAINE", 3) == "C8_03_GRIND_BLAINE 1",
+            "a save of Charmander's training in the Pokemon Mansion goes on with the way to Route 21"
+        );
+        check(
+            from_mansion("f313115905", "Squirtle", "C8_03_GRIND_BLAINE", 4) == "= C8_03_GRIND_BLAINE 4" &&
+            from_mansion("aafc2b0b98", "Charmander", "C8_03_GRIND_BLAINE", 9) == "= C8_03_GRIND_BLAINE 9" &&
+            from_mansion(AutoStoryData::DATA_ID, "Charmander", "C9_01_TO_VIRIDIAN", 1) == "= C9_01_TO_VIRIDIAN 1" &&
+            from_mansion("f313115905", "Charmander", "C8_04_BLAINE", 7) == "= C8_04_BLAINE 7",
+            "a save of another starter, of this story data or elsewhere stays where it is"
         );
         check(
             lugia_talks == 0 && lugia_battles == 1 && lugia_press_before,
