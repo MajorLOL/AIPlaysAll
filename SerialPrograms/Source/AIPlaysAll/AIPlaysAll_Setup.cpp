@@ -10972,6 +10972,9 @@ public:
         if (e.contains("cannot reach the phone")){
             return T("The phone on USB could not be reached. Check that it is plugged into this computer, unlocked, and with USB debugging on.");
         }
+        if (e.contains("built-in mgba gives no sound")){
+            return T("The built-in mGBA has no sound, and this program listens for the shiny sound. Play on a console, or in mGBA itself with its sound as the Audio Input.");
+        }
         //  Before the words "board" and "capture" below: these errors have
         //  them too, but nothing is wrong with the board or the picture.
         if (e.contains("no sound comes in")){
