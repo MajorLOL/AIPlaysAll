@@ -995,13 +995,13 @@ std::string setup_text(const GameProfile& profile){
                 "that the d-pad moves in Steam's menu")
             : console == "psdirect" || console == "xboxdirect"
             ? std::string(console == "psdirect"
-                ? "a PlayStation 4 or 5 with a game on the screen (on a PlayStation 5 a PS4 game), and the wired board "
-                  "(the ESP32-S3) with NS1: Wired Controller as the type, plugged into a Brook Wingman XE, which is "
-                  "plugged into the console"
+                ? "a PlayStation 4 or 5 with a game on the screen, and the wired board (the ESP32-S3) with NS1: Wired "
+                  "Controller as the type, plugged into a Brook Wingman XE (on a PlayStation 5 it plays PS4 games "
+                  "only) or P5, which is plugged into the console"
                 : "an Xbox One or Series with a game on the screen, and the wired board (the ESP32-S3) with NS1: "
                   "Wired Controller as the type, plugged into a Brook Wingman XB 3, which is plugged into the console") +
-              ". The adapter is bought: it answers the console's check of a pad, which no open adapter does. Not "
-              "tried yet: first check that the d-pad moves in the console's menu"
+              ". The adapter is bought: it answers the console's check of a pad. Not tried yet: first check that the "
+              "d-pad moves in the console's menu"
             : console == "psclassic"
             ? std::string(
                 "a PlayStation Classic with a game on the screen, and the wired board (the ESP32-S3) with NS1: "
