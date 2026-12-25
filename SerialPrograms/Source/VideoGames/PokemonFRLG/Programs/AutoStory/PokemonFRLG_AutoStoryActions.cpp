@@ -30,10 +30,13 @@
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_MapDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_ItemListReader.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_MoneyBoxReader.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_PartyMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.h"
+#include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_StatsReader.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
@@ -184,24 +187,27 @@ int move_in_text(const std::string& text){
 }
 
 //  On the summary's move list: the weakest of the 4 moves that is not an
-//  HM, by the names on the screen ("prefer": that move if it is there).
-//  -1: not all read. "lead": the moves are the lead's (remembered).
-int weakest_move_on_summary(StoryRuntime& rt, int prefer, bool lead){
+//  HM, by the names on the screen ("prefer": the first of those moves that is
+//  there). -1: not all read. "lead": the moves are the lead's (remembered).
+int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bool lead){
     int worst = -1;
     double worst_value = 1e9;
     int preferred = -1;
+    size_t preferred_rank = prefer.size();
     bool all_read = true;
     for (int i = 0; i < 4; i++){
         const std::string text = read_story_text(rt.console, summary_move_box(i), false);
         const int move = move_in_text(text);
         rt.console.log("Move " + std::to_string(i + 1) + ": " + text +
                        (move < 0 ? std::string(" (not known)") : " = " + std::string(AutoStoryDex::moves()[(size_t)move].name)));
-        if (move >= 0 && move == prefer){
-            preferred = i;
-        }
         if (move < 0){
             all_read = false;
             continue;
+        }
+        const size_t rank = (size_t)(std::find(prefer.begin(), prefer.end(), move) - prefer.begin());
+        if (rank < preferred_rank){
+            preferred_rank = rank;
+            preferred = i;
         }
         if (lead){
             rt.memory.moves[i] = move;
@@ -221,6 +227,61 @@ int weakest_move_on_summary(StoryRuntime& rt, int prefer, bool lead){
     return all_read ? worst : -1;
 }
 
+//  In the TM CASE, the cursor on its first row: down the list to the TM of
+//  "move" (its English name), by the names on the screen. False: not there, or
+//  not read. (An HM's place in the list is always the same at one point of the
+//  story; a TM's depends on which others were picked up and used.)
+bool find_in_tm_case(StoryRuntime& rt, const std::string& move){
+    //  The name of the move, right of "No03 ", in the game's 240x160 pixels
+    //  (PokemonFRLG_TeachScreenReader.cpp reads the same place).
+    constexpr double NAME_LEFT = 110;
+    constexpr double NAME_WIDTH = 90;
+    std::string want = lower(move);
+    std::replace(want.begin(), want.end(), ' ', '-');
+
+    std::string last;
+    std::string seen;
+    int same = 0;
+    for (int i = 0; i < 60; i++){
+        rt.context.wait_for_all_requests();
+        const VideoSnapshot screen = rt.console.video().snapshot();
+        std::string at = "?";
+        if (screen){
+            const std::optional<size_t> row = read_teach_cursor(TeachScreen::TM_CASE, screen);
+            if (row){
+                const ImageViewRGB32 game = extract_box_reference(screen, GameSettings::instance().GAME_BOX);
+                const ImageFloatBox line = item_list_name_box((int)*row);
+                const std::string name = read_move_name(
+                    rt.console.logger(), story_language(),
+                    extract_box_reference(game, ImageFloatBox(NAME_LEFT / 240, line.y, NAME_WIDTH / 240, line.height))
+                );
+                if (name == want){
+                    rt.console.log("In the TM CASE, row " + std::to_string(*row + 1) + " of the screen: " + move);
+                    return true;
+                }
+                at = std::to_string(*row) + " " + name;
+                seen += (seen.empty() ? "" : ", ") + (name.empty() ? "?" : name);
+            }
+        }
+        //  The end of the list (CLOSE, which reads as no move): DOWN changes
+        //  nothing any more. A few HMs in a row may not be read either, while
+        //  the list moves under a cursor that stays where it is.
+        same = at == last ? same + 1 : 0;
+        if (same >= 7){
+            break;
+        }
+        last = at;
+        dpad(rt.context, DPAD_DOWN, 300ms);
+    }
+    rt.console.log("Not found in the TM CASE: " + move + " (read: " + seen + ").", COLOR_ORANGE);
+    return false;
+}
+
+
+//  What the descriptions of FULL RESTORE and MAX POTION do not have, of the
+//  others that restore something "fully": REVIVEs, and the MAX ELIXIR and MAX
+//  ETHER ("Fully restores the PP of all moves", "a selected move's PP").
+const std::vector<const char*> NOT_A_POTION{"revive", "all moves", "of all", "selected move"};
 
 //  Text of the bag's item description, both text colors tried.
 std::string read_bag_description(StoryRuntime& rt){
@@ -832,20 +893,29 @@ void story_swap_party(StoryRuntime& rt, int a, int b){
 void story_teach_hm(
     StoryRuntime& rt,
     int hm_rank, int party_slot, int forget_slot,
-    const std::string& move_and_forget
+    const std::string& move_and_forget, bool tm
 ){
-    //  "MOVE|FORGET": the move to replace if the Pokemon knows it.
-    std::string move = move_and_forget;
-    std::string prefer_name;
-    const size_t bar = move_and_forget.find('|');
-    if (bar != std::string::npos){
-        move = move_and_forget.substr(0, bar);
-        prefer_name = move_and_forget.substr(bar + 1);
+    //  "MOVE|A|B": the move to replace if the Pokemon knows it: A, or else B.
+    std::string move;
+    std::vector<int> prefer;
+    for (size_t start = 0; start <= move_and_forget.size();){
+        const size_t bar = std::min(move_and_forget.find('|', start), move_and_forget.size());
+        const std::string name = move_and_forget.substr(start, bar - start);
+        if (start == 0){
+            move = name;
+        }else if (const int index = find_move(name); index >= 0){
+            prefer.push_back(index);
+        }
+        start = bar + 1;
     }
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     console.log("Teaching " + move + " to party slot " + std::to_string(party_slot) + ".");
     story_fix_party_order(rt, false);
+    if (tm && party_slot == 1){
+        //  A TM is used up: only on the starter.
+        story_check_lead(rt);
+    }
 
     open_bag_from_overworld(console, context);
     if (!select_bag_item(rt, BagPocket::KEY_ITEMS, {"tms and", "holds tm", "and hms", "case that"}, {}, "TM CASE")){
@@ -860,11 +930,28 @@ void story_teach_hm(
     press(context, BUTTON_A, 800ms);
     press(context, BUTTON_A, 2500ms);
     //  HMs are listed first. To the top, then down to the HM.
-    for (int i = 0; i < 30; i++){
-        pbf_press_dpad(context, DPAD_UP, 80ms, 80ms);
+    auto to_the_top = [&]{
+        for (int i = 0; i < 30; i++){
+            pbf_press_dpad(context, DPAD_UP, 80ms, 80ms);
+        }
+        pbf_wait(context, 300ms);
+    };
+    to_the_top();
+    if (tm){
+        bool found = find_in_tm_case(rt, move);
+        if (!found){
+            to_the_top();
+            found = find_in_tm_case(rt, move);
+        }
+        if (!found){
+            console.log("No TM for " + move + ": the story goes on without it.", COLOR_ORANGE);
+            pbf_mash_button(context, BUTTON_B, 4000ms);
+            context.wait_for_all_requests();
+            story_back_to_overworld(rt, "TM Case");
+            return;
+        }
     }
-    pbf_wait(context, 300ms);
-    for (int i = 1; i < hm_rank; i++){
+    for (int i = 1; !tm && i < hm_rank; i++){
         dpad(context, DPAD_DOWN);
     }
     //  A: USE / GIVE / EXIT, cursor on USE. A: the party menu (fades).
@@ -922,7 +1009,7 @@ void story_teach_hm(
         if (slot < 0){
             //  The moves as the screen shows them (for the lead, the ones
             //  last seen in a battle may be another team member's).
-            slot = weakest_move_on_summary(rt, prefer_name.empty() ? -1 : find_move(prefer_name), party_slot == 1);
+            slot = weakest_move_on_summary(rt, prefer, party_slot == 1);
         }
         if (slot < 0 && party_slot == 1){
             slot = forget_for_hm(rt);
@@ -932,7 +1019,7 @@ void story_teach_hm(
             //  moment (the summary may still have been sliding in).
             pbf_wait(context, 1000ms);
             context.wait_for_all_requests();
-            slot = weakest_move_on_summary(rt, prefer_name.empty() ? -1 : find_move(prefer_name), false);
+            slot = weakest_move_on_summary(rt, prefer, false);
         }
         if (slot < 0){
             //  Still not read. Lapras got Surf in place of move 1 and
@@ -964,6 +1051,9 @@ void story_teach_hm(
                 }
             }
         }
+    }else if (tm && contains(text, "already")){
+        //  "X already knows Y.": the TM stays in the case.
+        console.log("It knows " + move + " already.", COLOR_BLUE);
     }else{
         console.log("Unexpected answer while teaching " + move + ": " + text, COLOR_RED);
         press(context, BUTTON_A, 1500ms);
@@ -994,7 +1084,7 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
             open_bag_from_overworld(console, context);
             const bool found = kind == 1
                 ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {"fully"}, "REVIVE")
-                : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE");
+                : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, NOT_A_POTION, "FULL RESTORE");
             pbf_mash_button(context, BUTTON_B, 3000ms);
             context.wait_for_all_requests();
             story_back_to_overworld(rt, "bag");
@@ -1568,7 +1658,7 @@ void story_heal_with_items(StoryRuntime& rt, int mode){
             open_bag_from_overworld(console, context);
             const bool found = revive
                 ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {"fully"}, "REVIVE")
-                : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE");
+                : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, NOT_A_POTION, "FULL RESTORE");
             bool used = false;
             if (found){
                 used = use_item_on(rt, slot, revive ? "REVIVE" : "FULL RESTORE");
@@ -1669,7 +1759,7 @@ void story_heal_with_items(StoryRuntime& rt, int mode){
         open_bag_from_overworld(console, context);
         bool found = use.revive
             ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {"fully"}, "REVIVE", false, false, true)
-            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE", false, false, true);
+            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, NOT_A_POTION, "FULL RESTORE", false, false, true);
         if (found){
             if (use_item_on(rt, use.slot, use.revive ? "REVIVE" : "FULL RESTORE") && have > 0){
                 have--;
@@ -1683,6 +1773,25 @@ void story_heal_with_items(StoryRuntime& rt, int mode){
         story_back_to_overworld(rt, "bag");
     }
     rt.lead_fainted = false;
+}
+
+
+
+void story_restore_lead_pp(StoryRuntime& rt){
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    console.log("All PP back for the lead (MAX ELIXIR), if there is one.");
+    open_bag_from_overworld(console, context);
+    //  "Fully restores the PP of all moves for one POKeMON.", "Restores the PP
+    //  of all moves for one POKeMON by 10 points each."
+    if (select_bag_item(rt, BagPocket::ITEMS, {"all moves", "pp of all"}, {}, "MAX ELIXIR", false, false, true) &&
+        use_item_on(rt, 1, "MAX ELIXIR")
+    ){
+        rt.memory.pp_restored();
+    }
+    pbf_mash_button(context, BUTTON_B, 3000ms);
+    context.wait_for_all_requests();
+    story_back_to_overworld(rt, "bag");
 }
 
 
@@ -1715,7 +1824,7 @@ void story_heal_after_legendary(StoryRuntime& rt){
         //  RESTORE or MAX POTION ("Fully restores the HP...").
         const bool found = use.revive
             ? select_bag_item(rt, BagPocket::ITEMS, {"revives a", "revive"}, {}, "REVIVE", false, false, true)
-            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, {"revive"}, "FULL RESTORE", false, false, true);
+            : select_bag_item(rt, BagPocket::ITEMS, {"fully restores", "fully restore"}, NOT_A_POTION, "FULL RESTORE", false, false, true);
         if (found){
             const bool used = use_item_on(rt, use.slot, use.revive ? "REVIVE" : "FULL RESTORE");
             if (use.revive){

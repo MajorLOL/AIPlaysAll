@@ -98,6 +98,7 @@
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -6121,8 +6122,9 @@ int check_place(Logger& logger){
 
 
 //  The FRLG AutoStory's option "Short story": what each training of the three
-//  stories asks for with it and without it, the tries in the League, and the
-//  healing items of the League again.
+//  stories asks for with it and without it, the steps that are only for it, the
+//  moves the lead keeps, the tries in the League, and the healing items of the
+//  League again.
 int check_short_story(Logger& logger){
     using namespace NintendoSwitch::PokemonFRLG;
     int checks = 0;
@@ -6135,11 +6137,23 @@ int check_short_story(Logger& logger){
         }
     };
 
+    static const char* const CHANGED_CHARMANDER =
+        "GrindRoute21 52>59 without candies;"
+        "GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;";
+    static const char* const CHANGED_SQUIRTLE =
+        "GrindRoute7 44>45 without candies;GrindMansion2_Lapras 47>50 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;";
+    static const char* const CHANGED_BULBASAUR =
+        "GrindRoute7 40>42 without candies;GrindRoute15_Eevee 35>42 without candies;"
+        "GrindMansion_Lapras 42>45 without candies;GrindMansion2 62>66 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;GrindVictoryRoad 70>78 with candies;";
     for (const StoryScript* script : {
         &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
     }){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
-        check(story_short_has(*script) == charmander, "a short story for Charmander only");
+        const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
+        std::string only_short;
+        int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
         int members = 0;
@@ -6148,6 +6162,30 @@ int check_short_story(Logger& logger){
             const StorySegment& segment = script->segments[s];
             for (size_t k = 0; k < segment.step_count; k++){
                 const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
+                    elixirs++;
+                }
+                if (step.type == StepType::SKIP_UNLESS_SHORT){
+                    //  After the segment's last save, to its end, and with a
+                    //  save of its own: no other step gets another number.
+                    const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                    check(
+                        k > 0 && script->step(segment, k - 1).type == StepType::SAVE &&
+                        last > k && last + 1 == segment.step_count &&
+                        script->step(segment, last).type == StepType::SAVE,
+                        std::string("the steps of the short story stand at the end: ") + segment.id
+                    );
+                    only_short += std::string(segment.id) + ":";
+                    for (size_t j = k + 1; j <= last && j < segment.step_count; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        check(inner.type != StepType::BATTLE && inner.type != StepType::GRIND, "no battle in them");
+                        if (inner.type == StepType::TEACH_HM){
+                            only_short += std::string(" ") + inner.text;
+                        }
+                    }
+                    only_short += ";";
+                    break;
+                }
                 if (step.type != StepType::GRIND && step.type != StepType::RAISE){
                     continue;
                 }
@@ -6181,12 +6219,60 @@ int check_short_story(Logger& logger){
             }
         }
         check(trainings > 10 && members > 10, "the trainings of a story");
-        check(skipped == (charmander ? members - 1 : 0), "the trainings that are left out: " + std::to_string(skipped));
+        check(skipped == members - (charmander ? 1 : 3), "the trainings that are left out: " + std::to_string(skipped));
         check(
-            changed == (charmander
-                ? "GrindRoute21 52>59 without candies;GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;"
-                : ""),
+            changed == (charmander ? CHANGED_CHARMANDER : squirtle ? CHANGED_SQUIRTLE : CHANGED_BULBASAUR),
             "the trainings that change: " + changed
+        );
+        check(
+            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
+                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            "the steps that are only for it: " + only_short
+        );
+        check(elixirs == 1, "the MAX ELIXIR once, in the first League");
+    }
+
+    //  The moves the lead ends with (level-up moves of pokefirered; the names
+    //  are the program's own).
+    {
+        auto move = [](const std::string& name){
+            const std::vector<AutoStoryDex::MoveInfo>& moves = AutoStoryDex::moves();
+            for (size_t i = 0; i < moves.size(); i++){
+                if (name == moves[i].name){
+                    return (int)i;
+                }
+            }
+            return -1;
+        };
+        auto forgets = [&](const std::vector<std::string>& known, const std::string& learned, const StoryBattleSettings& settings){
+            int moves[4] = {-1, -1, -1, -1};
+            for (size_t i = 0; i < 4 && i < known.size(); i++){
+                moves[i] = move(known[i]);
+            }
+            const int slot = choose_move_to_forget(moves, move(learned), settings);
+            return slot < 0 ? std::string() : known[(size_t)slot];
+        };
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        venusaur.keep_return = true;
+        const std::vector<std::string> grass{"RETURN", "VINE WHIP", "RAZOR LEAF", "CUT"};
+        check(forgets(grass, "SOLARBEAM", venusaur) == "VINE WHIP", "Venusaur keeps RETURN when it learns SOLARBEAM");
+        check(
+            forgets({"SWEET SCENT", "VINE WHIP", "RAZOR LEAF", "CUT"}, "RETURN", venusaur) == "SWEET SCENT",
+            "SWEET SCENT makes room for RETURN"
+        );
+        venusaur.keep_return = false;
+        check(forgets(grass, "SOLARBEAM", venusaur) == "RETURN", "without the option RETURN is a move as any other");
+        StoryBattleSettings blastoise;
+        blastoise.lead_type1 = AutoStoryDex::Type::WATER;
+        blastoise.lead_type2 = AutoStoryDex::Type::WATER;
+        check(forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "SKULL BASH", blastoise) == "TACKLE", "SKULL BASH for TACKLE");
+        check(
+            forgets({"SKULL BASH", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "SKULL BASH" &&
+            forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "TACKLE",
+            "Blastoise ends with SURF, HYDRO PUMP, WATER PULSE and BITE"
         );
     }
 

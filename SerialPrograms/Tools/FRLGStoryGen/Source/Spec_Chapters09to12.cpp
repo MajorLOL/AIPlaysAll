@@ -55,6 +55,8 @@ Json CHAPTER9(){
                        {"vars", obj({{"VAR_MAP_SCENE_ROUTE22", 3}})}}),
                 heal(PC("VIRIDIAN"), "GiovanniToViridianPC"),
                 save(),
+                //  Giovanni's TM26, for the POISON types of the rival and Agatha.
+                short_story({"BULBASAUR"}, L(teach_tm(1, "EARTHQUAKE|SOLARBEAM|VINE WHIP")), "TM26 for Venusaur?"),
             }},
         }),
         obj({
@@ -112,6 +114,13 @@ Json CHAPTER9(){
                        {"script_tiles", {{"MAP_VICTORY_ROAD_2F", "VictoryRoad_2F_EventScript_FloorSwitch2"}}}}),
                 heal(PC("INDIGO"), "VictoryRoadToIndigoPC"),
                 save(),
+                //  Hidden on Route 23, for the lead's PP after Bruno.
+                short_story(
+                    STARTERS,
+                    candy("MAP_ROUTE23", {9, 8}, "FLAG_HIDDEN_ITEM_ROUTE23_MAX_ELIXIR", "Pick up item: Max Elixir (Route 23)")
+                        + L(heal(PC("INDIGO"), "Route23ToIndigoPC")),
+                    "Max Elixir for the Elite Four?"
+                ),
             }},
         }),
     };
@@ -120,6 +129,7 @@ Json CHAPTER9(){
 
 //  ---------------------------------------------------------------- chapter 10
 //  Training, items, Elite Four, Champion, Hall of Fame.
+//  In league_room_steps() the lead gets the MAX ELIXIR after Bruno (short_pp).
 struct LeagueRoom{
     const char* room;
     const char* name;
@@ -155,7 +165,11 @@ Json league_room_steps(bool again){
         out.push_back(cutscene(3000, 60000, fmt("%s: the door opens", r.name)));
         out.push_back(setst({{"flags", {r.flag}}, {"script_tiles", {{r.room, "@" + std::string(r.door_label)}}}}));
         Json mode = !again ? Json(true) : lance ? Json("league_again_last") : Json("league_again");
-        out.push_back(obj({{"heal_items", mode}, {"label", "Heal with items after " + name}}));
+        Json healing = obj({{"heal_items", mode}, {"label", "Heal with items after " + name}});
+        if (!again && name == "Bruno"){
+            healing["short_pp"] = true;
+        }
+        out.push_back(healing);
         out.push_back(save());
         i++;
     }
