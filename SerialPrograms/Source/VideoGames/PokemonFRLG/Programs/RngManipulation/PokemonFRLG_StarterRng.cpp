@@ -24,6 +24,7 @@
 #include "PokemonFRLG_SeedsDatabase.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngPlan.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_StarterRng.h"
 
 namespace PokemonAutomation{
@@ -741,6 +742,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     bool wildshiny_found = false;
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
 
     //  "Find the target myself" rules out SIDs for good, so a starter that looks like the
     //  target first levels up until no other state around the target looks like it too.
@@ -765,6 +767,8 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 env.log("Target Hit!");
                 stats.nonshiny++;
                 if (!FIND_TARGET){
+                    finish_message = nonshiny_hit_message();
+                    env.log(finish_message, COLOR_ORANGE);
                     break;
                 }
 
@@ -780,11 +784,8 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 }
                 env.log("Not shiny, so the SID is none of those the target was shiny for. SIDs left: " + (left.empty() ? "none" : left));
                 if (sid_candidates.empty()){
-                    send_program_status_notification(
-                        env, NOTIFICATION_STATUS_UPDATE,
-                        "None of the possible SIDs is right. Run SID Helper again, or give more SIDs."
-                    );
-                    env.log("None of the possible SIDs is right. Run SID Helper again, or give more SIDs.", COLOR_RED);
+                    finish_message = no_sid_left_message(TID);
+                    env.log(finish_message, COLOR_RED);
                     break;
                 }
                 find_target();
@@ -1019,7 +1020,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

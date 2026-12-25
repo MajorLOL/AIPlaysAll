@@ -6,6 +6,7 @@
 
 #include <optional>
 #include "Common/Cpp/Strings/StringTools.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -18,6 +19,7 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_StaticRng.h"
@@ -459,6 +461,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     RngCalibrationHistory calibration_history; 
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
 
     while (true){
         if (calibration_history.results.size() > 0){
@@ -467,6 +470,8 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env.log("Target Hit!");
                 stats.nonshiny++;
                 if (!FIND_TARGET){
+                    finish_message = nonshiny_hit_message();
+                    env.log(finish_message, COLOR_ORANGE);
                     break;
                 }
 
@@ -482,11 +487,8 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 }
                 env.log("Not shiny, so the SID is none of those the target was shiny for. SIDs left: " + (left.empty() ? "none" : left));
                 if (sid_candidates.empty()){
-                    send_program_status_notification(
-                        env, NOTIFICATION_STATUS_UPDATE,
-                        "None of the possible SIDs is right. Run SID Helper again, or give more SIDs."
-                    );
-                    env.log("None of the possible SIDs is right. Run SID Helper again, or give more SIDs.", COLOR_RED);
+                    finish_message = no_sid_left_message(TID);
+                    env.log(finish_message, COLOR_RED);
                     break;
                 }
                 find_target();
@@ -507,7 +509,13 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
 
         if (failed_searches >= 5){
-            throw UserSetupError(env.console, "The target Seed is missing from the list of nearby seeds.");
+            env.log("Failed to find any matches 5 times in a row");
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                no_matches_message(RNG_CALIBRATION.seed_calibration),
+                env.console
+            ); 
+            break;
         }
 
         if (stats.resets > MAX_RESETS){
@@ -619,7 +627,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <sstream>
 #include "CommonFramework/Language.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngTargetSearch_Tests.h"
@@ -528,6 +529,51 @@ public:
     }
 };
 
+
+//  What the RNG programs say when they stop without a shiny names what to check.
+class Test_RngMessages : public UnitTest{
+public:
+    Test_RngMessages()
+        : UnitTest("PokemonFRLG::RngMessages - What to check")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const AdvIVs unset{31, 31, 31, 31, 31, 31};
+        const AdvIVs parent{31, 31, 31, 31, 31, 30};
+        if (!parent_ivs_not_set(unset, unset) || parent_ivs_not_set(unset, parent) || parent_ivs_not_set(parent, unset)){
+            return "Wrong check for Parent IVs that were not filled in";
+        }
+
+        const std::string default_ivs = "still 31";
+        const std::string setup = "Parents Dropped Off";
+        struct Case{
+            std::string message;
+            std::vector<std::string> wanted;
+            std::vector<std::string> unwanted;
+        };
+        const std::vector<Case> cases{
+            {nonshiny_hit_message(), {"not shiny for this save", "If you expected a shiny", "Trainer Card", "Secret ID is wrong"}, {}},
+            {no_sid_left_message(12345), {"Trainer ID 12345", "Trainer Card", "mistyped", "SID Helper"}, {}},
+            {no_egg_matches_message(false, false), {"Parent IVs", "Egg Species", "Parent Compatibility"}, {default_ivs, setup}},
+            {no_egg_matches_message(false, true), {"Parent IVs", default_ivs}, {setup}},
+            {no_egg_matches_message(true, false), {"Parent IVs", "Held Seed", setup}, {default_ivs}},
+        };
+        for (const Case& item : cases){
+            for (const std::string& text : item.wanted){
+                if (item.message.find(text) == std::string::npos){
+                    return "\"" + text + "\" is missing in: " + item.message;
+                }
+            }
+            for (const std::string& text : item.unwanted){
+                if (item.message.find(text) != std::string::npos){
+                    return "\"" + text + "\" does not belong in: " + item.message;
+                }
+            }
+        }
+        return true;
+    }
+};
+
 }
 
 
@@ -591,6 +637,7 @@ void add_tests_RngTargetSearch(UnitTestDatabase& database){
     database.add<Test_RngTargetRanking>();
     database.add<Test_RngTargetEarlySeeds>();
     database.add<Test_RngTargetProof>();
+    database.add<Test_RngMessages>();
     database.add<Test_RngTargetSidList>();
 }
 
