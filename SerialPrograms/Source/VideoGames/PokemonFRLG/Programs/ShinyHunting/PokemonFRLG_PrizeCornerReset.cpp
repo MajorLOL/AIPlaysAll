@@ -207,6 +207,11 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
     * Make sure you can afford the prize.
     */
 
+    //  AIPlaysAll: the last prize has to come in the sixth place, where the
+    //  program starts to look. With a full party the prizes go to the PC, and
+    //  it would look at the same old Pokemon after every reset.
+    require_party_size(env.console, context, 6 - NUM_REDEEM);
+
     bool shiny_found = false;
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.

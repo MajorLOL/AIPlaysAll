@@ -92,6 +92,11 @@ void open_party_menu_from_overworld(ConsoleHandle& console, ProControllerContext
 // Starting from the party menu, detect the last occupied party slot
 PartySlot detect_last_occupied_party_slot(ConsoleHandle& console);
 
+// AIPlaysAll: Starting from the overworld, stop with a UserSetupError unless the party has exactly "needed" Pokemon.
+// For the resets that look at the sixth slot only: with a full party the gift goes to the PC, so they would look at the
+// same old Pokemon and reset forever. Returns to the overworld.
+void require_party_size(ConsoleHandle& console, ProControllerContext& context, size_t needed);
+
 // Starting from the start menu, a sub-screen of the start menu, or the overworld, navigate to the bag
 void open_bag_from_overworld(ConsoleHandle& console, ProControllerContext& context, StartMenuContext menu_context = StartMenuContext::STANDARD);
 

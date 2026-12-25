@@ -69,6 +69,10 @@ GiftReset::GiftReset()
         LockMode::LOCK_WHILE_RUNNING,
         Target::starters
     )
+    , PARTY_SETUP(
+        "<b>Your party:</b> for the starters, none. For every other target exactly 5 Pokémon, so that the gift comes "
+        "in the sixth place, the one the program looks at. With 6, the gift goes to the PC. The program checks this when it starts."
+    )
     , TAKE_VIDEO("<b>Take Video:</b><br>Record a video when the shiny is found.", LockMode::UNLOCK_WHILE_RUNNING, true)
     , GO_HOME_WHEN_DONE(true)
     , NOTIFICATION_SHINY(
@@ -85,6 +89,7 @@ GiftReset::GiftReset()
     })
 {
     PA_ADD_OPTION(TARGET);
+    PA_ADD_STATIC(PARTY_SETUP);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -450,6 +455,12 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.console
         );
         break;
+    }
+
+    //  AIPlaysAll: with a full party the gift goes to the PC, and the program
+    //  would look at the same old Pokemon in the sixth place after every reset.
+    if (TARGET != Target::starters){
+        require_party_size(env.console, context, 5);
     }
 
     bool shiny_starter = false;
