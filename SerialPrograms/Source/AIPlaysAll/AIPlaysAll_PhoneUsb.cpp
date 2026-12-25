@@ -118,6 +118,13 @@ QString megabytes(qint64 bytes){
     return QString::number((double)bytes / (1024.0 * 1024.0), 'f', 1) + " MB";
 }
 
+//  `dumpsys window` of Android 10 to 14 starts for two hours with the state of the moment that an app did not answer: windows that are not there any more.
+QString without_last_anr(const QString& text){
+    const qsizetype start = text.indexOf("WINDOW MANAGER LAST ANR");
+    const qsizetype end = start < 0 ? -1 : text.indexOf("WINDOW MANAGER POLICY STATE", start);
+    return end < 0 ? text : text.left(start) + text.mid(end);
+}
+
 bool good_sha256(const QByteArray& data, const char* sha256){
     return QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex() == QByteArray(sha256);
 }
@@ -1288,12 +1295,29 @@ private:
                 answer["awake"] = adb_shell({"dumpsys", "power"}).contains("mWakefulness=Awake");
             }
             if (only.isEmpty() || only == "locked"){
-                const QString window = adb_shell({"dumpsys", "window"});
+                const QString window = without_last_anr(adb_shell({"dumpsys", "window"}));
                 bool locked = false;
-                for (const char* word : {"mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true"}){
+                for (const char* word : {"mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true", "isStatusBarKeyguard=true"}){
                     locked = locked || window.contains(word);
                 }
                 answer["locked"] = locked;
+            }
+            if (only == "front"){
+                //  The windows that have the focus and the apps in front (one of each per display; "null" is left out).
+                const QString window = without_last_anr(adb_shell({"dumpsys", "window"}));
+                const auto all = [&](const QRegularExpression& re){
+                    QStringList found;
+                    QRegularExpressionMatchIterator it = re.globalMatch(window);
+                    while (it.hasNext()){
+                        found.append(it.next().captured(1).trimmed());
+                    }
+                    found.removeDuplicates();
+                    return QJsonArray::fromStringList(found);
+                };
+                static const QRegularExpression focus_re("mCurrentFocus=Window\\{\\S+ (?:u\\d+ )?([^}\\r\\n]+)\\}");
+                static const QRegularExpression app_re("mFocusedApp=[^\\r\\n]*?ActivityRecord\\{\\S+ (?:u\\d+ )?([^} \\r\\n]+)");
+                answer["focus"] = all(focus_re);
+                answer["app"] = all(app_re);
             }
             send_json(socket, 200, answer);
             return;
