@@ -1036,6 +1036,45 @@ PartySlot detect_last_occupied_party_slot(ConsoleHandle& console){
     return PartySlot::ONE;
 }
 
+// What to tell the user. Empty: the party is right.
+static std::string party_size_problem(size_t party_size, size_t needed){
+    if (party_size == needed){
+        return "";
+    }
+    const std::string have = "Your party has " + std::to_string(party_size) + " Pokemon, and this program needs exactly " +
+        std::to_string(needed) + ". ";
+    if (party_size > needed){
+        return have + "With more, a new Pokemon goes to the PC, and the program looks at the sixth place in the party. "
+            "Put " + std::to_string(party_size - needed) + " in the PC, save where the program starts, and start again.";
+    }
+    return have + "The program looks at the sixth place in the party, so the new Pokemon has to come there. "
+        "Take " + std::to_string(needed - party_size) + " more with you, save where the program starts, and start again.";
+}
+
+void require_party_size(ConsoleHandle& console, ProControllerContext& context, size_t needed){
+    console.log("Checking the size of the party...");
+    try{
+        open_party_menu_from_overworld(console, context);
+    }catch (OperationFailedException&){
+        console.log("Unable to open the party menu. Skipping the check of the party.", COLOR_RED);
+        pbf_mash_button(context, BUTTON_B, 2000ms);
+        context.wait_for_all_requests();
+        return;
+    }
+    // One picture decides, and a wrong count stops a good run: let the menu come up completely first.
+    pbf_wait(context, 800ms);
+    context.wait_for_all_requests();
+    const size_t party_size = static_cast<size_t>(detect_last_occupied_party_slot(console)) + 1;
+    console.log("Pokemon in the party: " + std::to_string(party_size));
+    const std::string problem = party_size_problem(party_size, needed);
+    // Exit the party menu and the start menu, also before an error.
+    pbf_mash_button(context, BUTTON_B, 2000ms);
+    context.wait_for_all_requests();
+    if (!problem.empty()){
+        throw UserSetupError(console.logger(), problem);
+    }
+}
+
 void open_bag_from_overworld(ConsoleHandle& console, ProControllerContext& context, StartMenuContext menu_context){
     uint16_t errors = 0;
     bool start_menu_is_open = false;

@@ -643,6 +643,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.cpp`
@@ -1183,6 +1187,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## Inazuma Eleven: Victory Road (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp`, `AIPlaysAll_InazumaEleven.h` (with their test), `Licenses/ievr-automatch-MIT.txt`, `Resources/lang/*/inazuma-eleven.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (a tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## A serial port that does not open says why (24 December 2026)
 

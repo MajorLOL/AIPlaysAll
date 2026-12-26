@@ -1,0 +1,4 @@
+{
+ "<font size=4><b>Shiny Color Settings:</b></font>": "<font size=4><b>异色配色设置：</b></font>",
+ "<b>Look at the Colors Too (experimental):</b><br>A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. Turn this off if a program stops for Pokemon that are not shiny.": "<b>同时查看颜色（实验性）：</b><br>野生宝可梦呈现其种类的异色配色时，就算作异色，即使没有听到异色音效也一样。如果程序因为并非异色的宝可梦而停止，请关闭此选项。"
+}

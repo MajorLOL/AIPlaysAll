@@ -1,0 +1,4 @@
+{
+ "<b>History (seconds):</b><br>Keep this many seconds of video (without sound) for video capture and debugging purposes.<br><br><font color=\"orange\">Do not set this too large as it will consume a lot of memory and may exceed the attachment size limit for Discord notifications.</font>": "<b>履歴（秒）：</b><br>動画の保存とデバッグのために、この秒数分の映像（音声なし）を保持します。<br><br><font color=\"orange\">大きくしすぎないでください。メモリを大量に消費し、Discord通知の添付ファイルのサイズ上限を超えることがあります。</font>",
+ "<b>Video Frames per second:</b><br>Lower = choppier video, smaller file size.<br>Higher = smoother video, larger file size.<br>A program that saves a clip of a shiny keeps the last 12 seconds at 15 FPS or more while it runs.": "<b>動画の1秒あたりのフレーム数：</b><br>低い値：動きがカクカクし、ファイルサイズは小さくなります。<br>高い値：動きが滑らかになり、ファイルサイズは大きくなります。<br>色違いのクリップを保存するプログラムは、実行中、直近の12秒間を15 FPS以上で保持します。"
+}

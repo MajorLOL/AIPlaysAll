@@ -1245,7 +1245,7 @@ private:
     }
 
     //  A phone can be there and still take no touches of a computer: Android then says that INJECT_EVENTS is not allowed (Xiaomi,
-    //  Redmi and POCO without 'USB debugging (Security settings)', OPPO and OnePlus with permission monitoring). A status of its own,
+    //  Redmi and POCO without 'USB debugging (Security settings)', OPPO and OnePlus without 'Disable permission monitoring'). A status of its own,
     //  so that nobody takes it for a phone that is gone.
     void throw_if_refused(const QString& text){
         for (const QString& line : text.split('\n')){

@@ -18,6 +18,7 @@ namespace NintendoSwitch{
     using ProControllerContext = ControllerContext<ProController>;
 namespace PokemonFRLG{
 
+    class FishingTextWatcher;
 
     enum class PokemonFRLG_RngTarget{
         starters,
@@ -107,6 +108,7 @@ namespace PokemonFRLG{
     );
 
     // performs the blind sequence between launching the game and arriving at the RNG manipulation target
+    // fishing_text_watcher has to be running to cast the rod again when nothing bites. Null to cast it only once.
     void perform_blind_sequence(
         ProControllerContext& context,
         Language language,
@@ -115,7 +117,8 @@ namespace PokemonFRLG{
         BlackoutButton extra_button,
         const RngTimings& timings,
         bool safari_zone,
-        ConsoleType console_type
+        ConsoleType console_type,
+        FishingTextWatcher* fishing_text_watcher
     );
 
 }
