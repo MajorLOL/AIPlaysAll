@@ -1600,6 +1600,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Mcp.h
     Source/AIPlaysAll/Assistant/Assistant_McpServer.cpp
     Source/AIPlaysAll/Assistant/Assistant_McpServer.h
+    Source/AIPlaysAll/Assistant/Assistant_OpenAi.cpp
+    Source/AIPlaysAll/Assistant/Assistant_OpenAi.h
     Source/AIPlaysAll/Assistant/Assistant_OpenRouter.cpp
     Source/AIPlaysAll/Assistant/Assistant_OpenRouter.h
     Source/AIPlaysAll/Assistant/Assistant_Panel.cpp
