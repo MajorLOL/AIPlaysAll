@@ -86,6 +86,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its
     //  own (Draw a post, AIPlaysAll_SplatoonPost.h), with AI Plays and Macro.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::SPLATOON_3));
+    //  AIPlaysAll: Mega Man Battle Network 5 and Mega Man Star Force, the same
+    //  (AIPlaysAll_BattleNetwork5.h and AIPlaysAll_StarForce.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MEGA_MAN_BATTLE_NETWORK_5));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MEGA_MAN_STAR_FORCE));
     //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
     //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
@@ -95,10 +99,6 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Dragon Quest Monsters 4, the same (Reload Until Found, Monster
     //  Marathons and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::DRAGON_QUEST_MONSTERS_4));
-    //  AIPlaysAll: Mega Man Battle Network 5 and Mega Man Star Force, the same
-    //  (AIPlaysAll_BattleNetwork5.h and AIPlaysAll_StarForce.h).
-    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MEGA_MAN_BATTLE_NETWORK_5));
-    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MEGA_MAN_STAR_FORCE));
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the

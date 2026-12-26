@@ -39,11 +39,11 @@
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
-#include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
-#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_MegaMan.h"
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
+#include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
@@ -178,11 +178,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
-    AIPlaysAll::add_tests_AnimalCrossing(ret);
-    AIPlaysAll::add_tests_DragonQuestMonsters(ret);
     AIPlaysAll::add_tests_MegaMan(ret);
     AIPlaysAll::add_tests_BattleNetwork5(ret);
     AIPlaysAll::add_tests_StarForce(ret);
+    AIPlaysAll::add_tests_AnimalCrossing(ret);
+    AIPlaysAll::add_tests_DragonQuestMonsters(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);

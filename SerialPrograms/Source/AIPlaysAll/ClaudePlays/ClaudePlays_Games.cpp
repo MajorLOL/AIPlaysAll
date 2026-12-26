@@ -196,35 +196,6 @@ std::map<GameId, GameProfile> make_profiles(){
         false,
     });
     add(GameProfile{
-        GameId::MEGA_MAN_BATTLE_NETWORK_5,
-        "MegaManBN5:ClaudePlays",
-        "Mega Man BN5",
-        "Mega Man Battle Network 5 (in the Legacy Collection)",
-        "Mega Man Battle Network 5",
-        "A Game Boy Advance game: the d-pad walks and moves the cursor, B held runs. A talks, examines and "
-        "confirms, B cancels, L talks to MegaMan (or to Lan), R jacks in and out, PLUS opens the menu. In the "
-        "Custom Screen of a battle A picks a chip, B takes it back, R explains it, L tries to run away and PLUS "
-        "goes to OK. Chips go together when they have the same name or the same letter; * goes with any "
-        "letter. In the battle the d-pad moves over the 3 by 3 panels, A uses the next chip, B shoots (held: a "
-        "charged shot), L or R opens the Custom Screen when the gauge at the top is full, PLUS pauses.",
-        PadKind::PRO_CONTROLLER,
-        false,
-    });
-    add(GameProfile{
-        GameId::MEGA_MAN_STAR_FORCE,
-        "MegaManSF:ClaudePlays",
-        "Mega Man SF",
-        "Mega Man Star Force 1, 2 or 3 (in the Legacy Collection)",
-        "Mega Man Star Force",
-        "A Nintendo DS game with two screens side by side: the upper screen of the DS is the big one at the "
-        "left, its lower screen is the small one at the upper right. The left stick or the d-pad walks, A talks "
-        "and confirms, B cancels, X opens the menu, ZL switches which screen is the big one. In the Custom "
-        "Screen of a battle A picks a card and PLUS goes to OK. In the battle the player moves left and right "
-        "over three columns, A uses the next card, B shoots.",
-        PadKind::PRO_CONTROLLER,
-        false,
-    });
-    add(GameProfile{
         GameId::OCTOPATH_TRAVELER_0,
         "OctopathTraveler0:ClaudePlays",
         "Octopath Traveler 0",
@@ -261,6 +232,35 @@ std::map<GameId, GameProfile> make_profiles(){
         "it), pressing the right stick in uses the special weapon when it is charged. Y resets the camera, X "
         "opens the menu. The game can also aim by the motion of the controller, which the program cannot "
         "make: aim with the right stick.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::MEGA_MAN_BATTLE_NETWORK_5,
+        "MegaManBN5:ClaudePlays",
+        "Mega Man BN5",
+        "Mega Man Battle Network 5 (in the Legacy Collection)",
+        "Mega Man Battle Network 5",
+        "A Game Boy Advance game: the d-pad walks and moves the cursor, B held runs. A talks, examines and "
+        "confirms, B cancels, L talks to MegaMan (or to Lan), R jacks in and out, PLUS opens the menu. In the "
+        "Custom Screen of a battle A picks a chip, B takes it back, R explains it, L tries to run away and PLUS "
+        "goes to OK. Chips go together when they have the same name or the same letter; * goes with any "
+        "letter. In the battle the d-pad moves over the 3 by 3 panels, A uses the next chip, B shoots (held: a "
+        "charged shot), L or R opens the Custom Screen when the gauge at the top is full, PLUS pauses.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::MEGA_MAN_STAR_FORCE,
+        "MegaManSF:ClaudePlays",
+        "Mega Man SF",
+        "Mega Man Star Force 1, 2 or 3 (in the Legacy Collection)",
+        "Mega Man Star Force",
+        "A Nintendo DS game with two screens side by side: the upper screen of the DS is the big one at the "
+        "left, its lower screen is the small one at the upper right. The left stick or the d-pad walks, A talks "
+        "and confirms, B cancels, X opens the menu, ZL switches which screen is the big one. In the Custom "
+        "Screen of a battle A picks a card and PLUS goes to OK. In the battle the player moves left and right "
+        "over three columns, A uses the next card, B shoots.",
         PadKind::PRO_CONTROLLER,
         false,
     });
@@ -568,10 +568,10 @@ const std::vector<GameId>& all_games(){
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::SPLATOON_3,
-        GameId::ANIMAL_CROSSING_NEW_HORIZONS,
-        GameId::DRAGON_QUEST_MONSTERS_4,
         GameId::MEGA_MAN_BATTLE_NETWORK_5,
         GameId::MEGA_MAN_STAR_FORCE,
+        GameId::ANIMAL_CROSSING_NEW_HORIZONS,
+        GameId::DRAGON_QUEST_MONSTERS_4,
         GameId::OTHER_GAMES,
         GameId::PLAYSTATION_3,
         GameId::ORIGINAL_XBOX,
