@@ -22,7 +22,9 @@ TrainerCardDetector::TrainerCardDetector(Color color)
     , m_box_tid_right(0.914904, 0.117067, 0.005769, 0.064904) 
     , m_box_stripe_top(0.038942, 0.090384, 0.918269, 0.002885) // blue  (94, 177, 255)
     , m_box_stripe_right(0.954808, 0.095432, 0.002885, 0.109615)
-    , m_box_border_top(0.051442, 0.040625, 0.895192, 0.003606) // gray (100, 100, 120)
+    //  AIPlaysAll: in the middle of the border (rows 6 and 7 of the game's 160). At its upper half, 0.040625, a 720p
+    //  picture has the soft edge in the box and the card was never seen.
+    , m_box_border_top(0.051442, 0.042800, 0.895192, 0.003606) // gray (100, 100, 120)
     , m_box_border_right(0.968750, 0.075961, 0.002885, 0.848077)
 {}
 void TrainerCardDetector::make_overlays(VideoOverlaySet& items) const{

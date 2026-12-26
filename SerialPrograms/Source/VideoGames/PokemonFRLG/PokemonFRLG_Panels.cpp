@@ -38,6 +38,7 @@
 #include "Programs/RngManipulation/PokemonFRLG_StarterRng.h"
 #include "Programs/RngManipulation/PokemonFRLG_GiftRng.h"
 #include "Programs/RngManipulation/PokemonFRLG_StaticRng.h"
+#include "Programs/RngManipulation/PokemonFRLG_TrainerIdFinder.h"
 #include "Programs/RngManipulation/PokemonFRLG_WildRng.h"
 #include "Programs/RngManipulation/PokemonFRLG_RoamingLegendaryRng.h"
 #include "Programs/RngManipulation/PokemonFRLG_EggRng.h"
@@ -110,6 +111,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
 
     ret.emplace_back("---- RNG Manipulation  ----");
+    //  AIPlaysAll: new games until the Trainer ID is the one you want.
+    ret.emplace_back(make_SingleSwitchProgram<TrainerIdFinder>());
     ret.emplace_back(make_SingleSwitchProgram<RngHelper>());
     ret.emplace_back(make_SingleSwitchProgram<SidHelper>());
     //  AIPlaysAll: the SID of a save that is already there, from one shiny.

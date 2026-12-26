@@ -1,0 +1,9 @@
+{
+ "@what": "AIPlaysAll: the Trainer ID Finder of FRLG, in Simplified Chinese.",
+ "Start new games until one gets the Trainer ID you want, such as 00000 or 55555, and list the secret IDs that can go with it.": "不断开始新游戏，直到出现你想要的表 ID（TID），例如 00000 或 55555，并列出可能与之对应的里 ID（SID）。",
+ "<b>Setup:</b><br>There has to be a save, with Text Speed: Fast and Button Mode: Help in the game options: a new game takes them over. Start the program in the game.<br>The program never saves, so that save stays until you save the new game yourself. When the ID is found, the program stops on the Trainer Card.<br>On average, one ID takes 70 to 350 new games of a minute and a half: 2 to 9 hours. One search in ten takes more than twice as long. That was calculated, not measured on a console. More IDs, or a ?, go faster. What the program learns is kept for the next time.": "<b>准备工作：</b><br>需要有一个存档，并且游戏选项设为 Text Speed：Fast 和 Button Mode：Help：新游戏会沿用这些选项。请在游戏中启动程序。<br>程序从不存档，所以在你自己为新游戏存档之前，原来的存档会一直保留。找到 ID 后，程序会停在训练家卡片画面。<br>找到一个 ID 平均需要 70 到 350 次新游戏，每次约一分半钟，也就是 2 到 9 个小时。每十次搜索中约有一次需要两倍以上的时间。这是计算得出的，并非在主机上实测。填写更多 ID 或使用 ? 会更快。程序学到的内容会保留到下一次。",
+ "<b>Trainer IDs:</b><br>Five digits, as on the Trainer Card, up to 65535, with commas between them. Any of them is good. A ? is any digit: ?7777 is 07777, 17777 and so on to 57777.": "<b>表 ID（Trainer ID）：</b><br>与训练家卡片上相同的五位数字，最大为 65535，多个 ID 之间用逗号（,）隔开。出现其中任意一个即可。? 代表任意数字：?7777 就是 07777、17777，一直到 57777。",
+ "<b>Boy or girl:</b>": "<b>男孩还是女孩：</b>",
+ "<b>Your name:</b><br>Up to 7 characters. Empty: the name that the game proposes. Typing a name needs the English game.": "<b>你的名字：</b><br>最多 7 个字符。留空：使用游戏提供的名字。只有英文版游戏才能输入名字。",
+ "Trainer ID found": "已找到想要的表 ID"
+}

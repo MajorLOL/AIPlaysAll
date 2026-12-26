@@ -19,6 +19,7 @@
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "Menus/PokemonFRLG_TrainerCardDetector.h"
 #include "PokemonFRLG_TrainerIdReader.h"
 #include "PokemonFRLG_DigitReader.h"
 namespace PokemonAutomation {
@@ -110,6 +111,7 @@ public:
         const std::optional<uint16_t> tid = reader.read_tid(logger, language, image);
 
         TEST_RESULT_COMPONENT_EQUAL_STR(tid ? int(*tid) : -1, target_tid, "trainer id");
+        TEST_RESULT_COMPONENT_EQUAL_STR(TrainerCardDetector(COLOR_RED).detect(image), true, "trainer card");
         return true;
     };
 };

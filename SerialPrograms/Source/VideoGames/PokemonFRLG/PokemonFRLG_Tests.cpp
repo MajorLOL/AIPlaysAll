@@ -43,6 +43,7 @@
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
 #include "Inference/Box/PokemonFRLG_PcScreenReader.h"
 #include "Inference/Menus/PokemonFRLG_ItemListReader.h"
@@ -102,6 +103,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_SummaryKindReader(database);
     add_tests_SummarySpriteReader(database);
     add_tests_TrainerIdReader(database);
+    add_tests_TrainerIdTiming(database);
     add_tests_TypeReader(database);
     add_tests_WildEncounterReader(database);
     //  AIPlaysAll: readers taken from dayfine's fork (MIT).
