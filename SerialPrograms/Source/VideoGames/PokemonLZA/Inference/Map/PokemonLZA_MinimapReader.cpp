@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "PokemonLZA_DirectionArrowDetector.h"
 #include "PokemonLZA_MinimapReader.h"
@@ -74,6 +75,19 @@ struct CardColors{
         }
         return std::sqrt(sum / 3);
     }
+    //  What this card makes of what `other` makes of a color.
+    CardColors after(const CardColors& other) const{
+        CardColors both{};
+        for (int row = 0; row < 3; row++){
+            for (int column = 0; column < 4; column++){
+                for (int c = 0; c < 3; c++){
+                    both.shown[row][column] += shown[row][c] * other.shown[c][column];
+                }
+            }
+            both.shown[row][3] += shown[row][3];
+        }
+        return both;
+    }
 };
 constexpr CardColors CARD_COLORS[] = {
     //  As the console sends them. Most cards.
@@ -93,6 +107,10 @@ constexpr CardColors CARD_COLORS[] = {
     {{{1.51067, -0.15809, -0.0213, -32.00621}, {-0.06806, 1.42838, -0.01734, -31.61054}, {-0.06685, -0.1788, 1.55569, -30.84256}}},
     {{{1.15071, -0.06863, -0.00054, -24.53846}, {0.05871, 0.96056, 0.00309, -13.11874}, {-0.01228, -0.06412, 1.15453, -26.52166}}},
 };
+//  The pictures that the colors of the map were measured on come from these two:
+//  the first by day, the second at night.
+constexpr size_t MIRABOX = 7;
+constexpr size_t MIRABOX_GREEN_SHIFT = 8;
 
 //  The way back from what a card shows.
 CardColors undoing(const CardColors& card){
@@ -143,7 +161,19 @@ public:
         return {(double)color.red(), (double)color.green(), (double)color.blue()};
     }
 
-    //  With the colors as the console sent them, but for what the card cut off.
+    //  A screen in 1080p with these pixels, for a detector that asks for a whole one.
+    //  Only the crop of it is filled.
+    ImageRGB32 as_screen() const{
+        ImageRGB32 screen(1920, 1080);
+        for (int y = 0; y < CROP_SIDE; y++){
+            for (int x = 0; x < CROP_SIDE; x++){
+                screen.pixel((size_t)(CROP_X + x), (size_t)(CROP_Y + y)) = m_pixels[(size_t)y * CROP_SIDE + (size_t)x];
+            }
+        }
+        return screen;
+    }
+
+    //  With the colors as they were measured, but for what the card cut off.
     MapPixels without(const CardColors& card) const{
         const CardColors back = undoing(card);
         MapPixels result(*this);
@@ -157,7 +187,7 @@ public:
         return result;
     }
 
-    //  What is left of a color of the console after without().
+    //  What is left of a measured color after without().
     Rgb left_of(const Rgb& color) const{
         if (m_card == nullptr){
             return color;
@@ -260,7 +290,9 @@ MapShows map_shows(const MapPixels& pixels){
     for (int y = CENTER_Y - REACH; y <= CENTER_Y + REACH; y++){
         for (int x = CENTER_X - REACH; x <= CENTER_X + REACH; x++){
             const Color color = pixels.at(x, y);
-            blue += color.red() < 70 && color.green() > 110 && color.green() < 230 && color.blue() > 225;
+            //  (0 to 45, 160 to 200, 250 to 255); (16 to 32, 137 to 144, 209 to 214) on a dark card.
+            blue += color.red() < 70 && color.green() > 100 && color.green() < 230 &&
+                color.blue() > 195 && color.blue() > color.green() + 25;
         }
     }
     //  260 to 340 pixels; the marker of a mission close by hides a part.
@@ -327,6 +359,7 @@ struct GroundColor{
     double max_view = 0.7;
 };
 
+//  As a MIRABOX shows them, and at night a MIRABOX_GREEN_SHIFT.
 constexpr GroundColor GROUND_COLORS[] = {
     {{255, 254, 231}, MinimapGround::STREET},
     {{237, 213, 183}, MinimapGround::BUILDING},
@@ -364,7 +397,10 @@ struct GroundRead{
 
 //  The colors of the ground as one card shows them, by day or at night.
 struct Palette{
-    const CardColors* card;
+    //  The card that the colors were measured on: they are as they stand above.
+    bool plain;
+    //  From the measured colors to those of this card.
+    CardColors card;
     bool night;
     double gain;
     std::vector<GroundColor> colors;
@@ -373,19 +409,21 @@ struct Palette{
     Rgb street;
     std::vector<Rgb> water;
 
-    Palette(const CardColors& card_colors, bool at_night)
-        : card(&card_colors)
+    //  `index`: of CARD_COLORS.
+    Palette(size_t index, bool at_night)
+        : plain(index == (at_night ? MIRABOX_GREEN_SHIFT : MIRABOX))
+        , card(plain ? CARD_COLORS[0] : CARD_COLORS[index].after(undoing(CARD_COLORS[at_night ? MIRABOX_GREEN_SHIFT : MIRABOX])))
         , night(at_night)
-        , gain(card_colors.gain())
-        , blue(card_colors.show(at_night ? VIEW_BLUE_AT_NIGHT : VIEW_BLUE))
-        , white(under_view(card_colors.show({255, 255, 255}), 0))
-        , street(under_view(card_colors.show(GROUND_COLORS[0].color), 0))
+        , gain(card.gain())
+        , blue(card.show(at_night ? VIEW_BLUE_AT_NIGHT : VIEW_BLUE))
+        , white(under_view(card.show({255, 255, 255}), 0))
+        , street(under_view(card.show(GROUND_COLORS[0].color), 0))
     {
         for (const GroundColor& ground : at_night ? std::span<const GroundColor>(GROUND_COLORS_AT_NIGHT) : std::span<const GroundColor>(GROUND_COLORS)){
-            colors.push_back({card_colors.show(ground.color), ground.ground, ground.max_view});
+            colors.push_back({card.show(ground.color), ground.ground, ground.max_view});
         }
         for (const Rgb& color : WATER_COLORS){
-            water.push_back(under_view(card_colors.show(color), 0));
+            water.push_back(under_view(card.show(color), 0));
         }
     }
 };
@@ -436,20 +474,25 @@ double misfit(const MapPixels& pixels, const Palette& palette){
 }
 
 //  The card that the picture seems to come from. `day`, `night`: which of them it may be.
-//  Null if this is no map: 0.96 to 0.99 with blue windows in the place of the
-//  arrow and the "N", 0.89 on the map of a lab, and 0.84 at most on a real one.
+//  Null if this is no map: 0.98 to 0.99 with blue windows in the place of the
+//  arrow and the "N", 0.83 on the large map through a card with a high contrast,
+//  and 0.65 at most on a real one, through every card above. (One was 0.82: a
+//  cheap card had cut off the greens of its zone, then a dark one.)
 const Palette* find_palette(const MapPixels& pixels, bool day, bool night){
     static const std::vector<Palette> PALETTES = []{
         std::vector<Palette> palettes;
-        for (const CardColors& card : CARD_COLORS){
+        for (size_t card = 0; card < std::size(CARD_COLORS); card++){
             palettes.emplace_back(card, false);
             palettes.emplace_back(card, true);
         }
         return palettes;
     }();
-    //  Another card than the plain one has to fit clearly better.
-    constexpr double CLEARLY = 0.75;
-    constexpr double MAX_MISFIT = 0.87;
+    //  Another card has to fit better than the plain one, which fits its own pictures at
+    //  least 2% better than any other. The right one fits 4 to 16% better on those with a
+    //  green shift, and at least 20% on a dark card and one with a high contrast.
+    constexpr double BETTER = 0.95;
+    //  The map of a lab has no "N" and is nearly black: 0.68 at least.
+    const double max_misfit = day && night ? 0.66 : 0.76;
     const Palette* best = nullptr;
     double best_misfit = 0;
     double best_as_measured = 0;
@@ -458,14 +501,14 @@ const Palette* find_palette(const MapPixels& pixels, bool day, bool night){
             continue;
         }
         const double as_measured = misfit(pixels, palette);
-        const double here = as_measured / (palette.card == &CARD_COLORS[0] ? 1 : CLEARLY);
+        const double here = as_measured / (palette.plain ? 1 : BETTER);
         if (best == nullptr || here < best_misfit){
             best = &palette;
             best_misfit = here;
             best_as_measured = as_measured;
         }
     }
-    return best_as_measured > MAX_MISFIT ? nullptr : best;
+    return best_as_measured > max_misfit ? nullptr : best;
 }
 
 
@@ -674,6 +717,12 @@ struct MarkerColors{
         return (color.r > white.r - 55 && color.g > white.g - 40 && color.b > white.b - 90) ||
             (night && off(white, color) < 30);
     }
+    //  At night the view's blue makes a pale blue of the "!", close enough to the
+    //  orange under it to be taken for it on a card that cuts off bright colors: the
+    //  nearest of the two counts (11 to 16 from white there, and 40 to 48 from orange).
+    bool is_white_not_orange(const Rgb& color) const{
+        return is_white(color) && (!is_orange(color) || off(white, color) < off(orange, color));
+    }
     bool is_flag(const Rgb& color) const{
         return (color.g > color.r + 6 && color.g > color.b + 60 && color.g > 165 && color.r > 120) ||
             (night && off(flag, color) < 25);
@@ -701,7 +750,7 @@ struct MarkerScore{
 
 //  What the marker is looked for in.
 struct MarkerPicture{
-    //  With the colors as the console sent them.
+    //  With the colors as they were measured.
     const MapPixels& pixels;
     const MapPixels& as_shown;
     const Palette& palette;
@@ -720,7 +769,7 @@ MarkerScore marker_score(const MarkerPicture& picture, const MarkerShape& shape,
     //  The "!" first: nearly every place fails here.
     int white = 0;
     for (const auto& point : WHITE_POINTS){
-        white += colors.is_white(at(point)) && !colors.is_orange(at(point));
+        white += colors.is_white_not_orange(at(point));
     }
     if (white < 4){
         return {};
@@ -753,13 +802,14 @@ MarkerScore marker_score(const MarkerPicture& picture, const MarkerShape& shape,
     }
     //  A card that cuts off the green of a wild zone leaves what looks like
     //  orange under the view. In the picture as it is, it is plainly ground.
+    //  (Not for the diamond: some of the hexagon's points lie outside it.)
     int ground = 0;
     for (const auto& point : ORANGE_POINTS){
         const auto [column, row] = place(point);
         const GroundRead read = read_ground(as_shown.rgb(column, row), palette);
         ground += read.ground != MinimapGround::UNKNOWN && read.error < 12;
     }
-    if (ground * 3 > (int)std::size(ORANGE_POINTS)){
+    if (orange >= hyperspace && ground * 3 > (int)std::size(ORANGE_POINTS)){
         return {};
     }
     return {
@@ -963,7 +1013,9 @@ std::vector<MinimapIcon> read_lifts(const MapPixels& pixels){
         const Rgb color = pixels.rgb(x, y);
         return color.r > 195 && color.g > 180 && color.b < 175 && color.r - color.b > 70 && color.r - color.g < 45 && color.g - color.r < 10;
     })){
-        const bool disc = blob.width >= 21 && blob.width <= 31 && blob.height >= 21 && blob.height <= 31 &&
+        //  27 to 35 pixels, 0.75 to 0.81 of them yellow. One that the rim cuts off is
+        //  22 wide, and the marker of a mission 42.
+        const bool disc = blob.width >= 25 && blob.width <= 38 && blob.height >= 25 && blob.height <= 38 &&
             blob.pixels * 10 >= blob.width * blob.height * 6;
         if (disc){
             lifts.push_back(icon_at(blob.x, blob.y));
@@ -1000,9 +1052,7 @@ std::optional<MinimapView> read_minimap(const ImageViewRGB32& screen){
     const Palette& palette = *found;
     //  The ground is read from the picture as it is, because a card cuts off its
     //  bright colors. For the lines and the icons there is nothing to cut off.
-    const bool plain = palette.card == &CARD_COLORS[0];
-    const MapPixels corrected = plain ? MapPixels(as_shown) : as_shown.without(*palette.card);
-    const MapPixels& pixels = corrected;
+    const MapPixels pixels = palette.plain ? MapPixels(as_shown) : as_shown.without(palette.card);
 
     std::optional<MinimapView> result(std::in_place);
     MinimapView& map = *result;
@@ -1086,8 +1136,10 @@ std::optional<MinimapView> read_minimap(const ImageViewRGB32& screen){
     }
     map.lifts = read_lifts(pixels);
 
+    //  On a dark card the edge of the arrow is too dark for its detector, which asks for
+    //  250 pixels: 217 to 284 are left. With the colors corrected it sees 269 to 341.
     DirectionArrowDetector arrow;
-    if (arrow.detect(screen)){
+    if ((!palette.plain && arrow.detect(pixels.as_screen())) || arrow.detect(screen)){
         map.player = arrow.detected_angle_deg();
     }
     return result;

@@ -94,17 +94,20 @@ std::string read_text(
     if (language == Language::None)
         return "";
 
-    std::string best_raw;
     for (auto& [image, pixel_count] : to_blackwhite_rgb32_range(extract_box_reference(screen, box), filters)){
         if (pixel_count == 0)
             continue;
-        std::string candidate = OCR::ocr_read(language, image, OCR::PageSegMode::SINGLE_LINE);
+        //  Normalize before the check: a reading without any letter or digit counts as
+        //  nothing, so the next filter gets its turn. On a dark capture card (MYPIN) the
+        //  first filter makes the trainer name "O" so bold that it reads as a bullet.
+        std::string candidate = utf32_to_str(OCR::normalize_utf32(
+            OCR::ocr_read(language, image, OCR::PageSegMode::SINGLE_LINE)
+        ));
         if (!candidate.empty()){
-            best_raw = candidate;
-            break;
+            return candidate;
         }
     }
-    return utf32_to_str(OCR::normalize_utf32(best_raw));
+    return "";
 }
 
 int read_number(

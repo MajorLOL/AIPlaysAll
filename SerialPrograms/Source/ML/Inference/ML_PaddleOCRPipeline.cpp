@@ -468,7 +468,10 @@ std::vector<PaddleOCRTextResult> PaddleOCRPipeline::detect_and_recognize(
             if (crop.empty()){
                 continue;
             }
-            crop = crop_empty_rows(crop);
+            crop = cut_off_page_arrow(crop_empty_rows(crop));
+            if (crop.empty()){
+                continue;
+            }
             // Same as `recognize()`: pad narrow crops (e.g. a lone "1") so the
             // recognition model does not stretch them.
             add_horizontal_padding(crop, debug_image_index);
@@ -774,6 +777,61 @@ cv::Mat crop_empty_rows(const cv::Mat& image){
     const int bottom = std::min(image.rows, text.y + text.height + margin);
     // A copy: a view would let copyMakeBorder() pad it with the rows that were cut off.
     return image.rowRange(top, bottom).clone();
+}
+
+cv::Mat cut_off_page_arrow(const cv::Mat& image){
+    // The last shape of the line: the columns with text up to the last empty one.
+    const cv::Mat binary = get_binary_image(image);
+    auto column_is_empty = [&](int x){
+        return cv::countNonZero(binary.col(x)) == 0;
+    };
+    int end = binary.cols;
+    while (end > 0 && column_is_empty(end - 1)){
+        end--;
+    }
+    int begin = end;
+    while (begin > 0 && !column_is_empty(begin - 1)){
+        begin--;
+    }
+    if (begin == end){
+        return image;
+    }
+
+    // A filled triangle that points down: every row is one piece, no wider than the row
+    // above. The arrows of FireRed are 55 to 64 pixels wide and 39 high in a line of 76 to
+    // 94, fill 66% to 71% of their box, and end 19% to 24% as wide as they begin. No letter
+    // is like that: a V or Y has two pieces in its top rows, a T or 7 fills less.
+    int first_row = -1;
+    int last_row = -1;
+    int row_width = end - begin;
+    int area = 0;
+    for (int y = 0; y < binary.rows; y++){
+        std::vector<cv::Point> pixels;
+        cv::findNonZero(binary(cv::Rect(begin, y, end - begin, 1)), pixels);
+        if (pixels.empty()){
+            continue;
+        }
+        const int width = (int)pixels.size();
+        const bool one_piece = pixels.back().x - pixels.front().x + 1 == width;
+        const bool below_the_last = last_row < 0 || last_row == y - 1;
+        if (!one_piece || !below_the_last || width > row_width + 1){
+            return image;
+        }
+        first_row = first_row < 0 ? y : first_row;
+        last_row = y;
+        row_width = width;
+        area += width;
+    }
+    const double shape_width = end - begin;
+    const double shape_height = last_row - first_row + 1;
+    const double filled = area / std::max(1.0, shape_width * shape_height);
+    if (shape_height < binary.rows / 4.0 || shape_width < 1.2 * shape_height ||
+        filled < 0.5 || filled > 0.8 || row_width > 0.35 * shape_width
+    ){
+        return image;
+    }
+    // A copy, as in `crop_empty_rows()`.
+    return image.colRange(0, begin).clone();
 }
 
 cv::Mat get_binary_image(const cv::Mat& image){

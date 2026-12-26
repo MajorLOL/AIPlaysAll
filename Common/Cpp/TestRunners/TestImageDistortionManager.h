@@ -24,6 +24,7 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -47,7 +48,14 @@ public:
     //  e.g. "PokemonLA/StatusInfoScreenDetector/WinMyPin/eng_geodude_NotShiny_NotAlpha_Male.png".
     //  Throws FileException if a file can't be read, and ParseException if a file isn't in the expected
     //  format, a label has no transform, or a test image's transform can't be inverted.
-    explicit TestImageDistortionManager(const std::string& test_repo_path);
+    //
+    //  AIPlaysAll: `more_image_labels` are labels of test images that the repo's own test_image_labels.json
+    //  doesn't have. A key is an image path like there, or a folder ("PokemonFRLG/PcScreenReader") for
+    //  every image under it. The repo's own label of an image goes first, then the closest folder's.
+    explicit TestImageDistortionManager(
+        const std::string& test_repo_path,
+        const std::map<std::string, std::string>& more_image_labels = {}
+    );
 
     //  The number of distortions to apply during testing
     size_t num_test_distortions() const{
@@ -87,6 +95,12 @@ private:
     //  Images labeled "Unknown" are left out.
     std::map<std::string, std::string> m_image_labels;
 
+    //  The images labeled "Unknown". No folder's label is taken for them.
+    std::set<std::string> m_unknown_images;
+
+    //  `more_image_labels`, see the constructor.
+    std::map<std::string, std::string> m_more_labels;
+
     //  distortion label -> a transform vector of size `m_test_distortion_labels`.
     //  For a key `distortion_label` , the vector of location `i` is the combined transform to transform pixels on an image captured
     //  under distortion, `m_test_distortion_labels[i]` into pixels under distortion `distortion_label`.
@@ -103,7 +117,10 @@ private:
 //  When first run, it initializes the global `TestImageDistortionManager` with distortion data
 //  from `test_repo_path`.
 //  Will throw if the constructor of `TestImageDistortionManager` throws.
-void enable_test_image_distortions(const std::string& test_repo_path);
+void enable_test_image_distortions(
+    const std::string& test_repo_path,
+    const std::map<std::string, std::string>& more_image_labels = {}
+);
 
 //  Turn off distortion augmentation on image tests.
 void disable_test_image_distortions();

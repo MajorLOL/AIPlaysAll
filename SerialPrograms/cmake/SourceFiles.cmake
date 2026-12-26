@@ -1744,6 +1744,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Tableturf.h
     Source/AIPlaysAll/AIPlaysAll_TasMovie.cpp
     Source/AIPlaysAll/AIPlaysAll_TasMovie.h
+    Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp
+    Source/AIPlaysAll/AIPlaysAll_TestImageColors.h
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.cpp
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
     Source/AIPlaysAll/AIPlaysAll_Testers.cpp

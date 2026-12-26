@@ -30,6 +30,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
+#include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
@@ -251,7 +252,7 @@ size_t add_tests_matching(const std::string& filter, AddTest&& add_test){
 
 
 void enable_and_log_test_image_distortions(Logger& logger){
-    enable_test_image_distortions(UNIT_TEST_RESOURCE_PATH());
+    enable_test_image_distortions(UNIT_TEST_RESOURCE_PATH(), AIPlaysAll::more_test_image_labels());
     const TestImageDistortionManager& manager = *test_image_distortion_manager();
     std::string labels;
     for (size_t c = 0; c < manager.num_test_distortions(); c++){
