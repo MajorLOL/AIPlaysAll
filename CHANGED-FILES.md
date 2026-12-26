@@ -786,6 +786,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`
 
+## FRLG: a shiny is known by its colors too (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp`, `PokemonFRLG_ShinyColorReader.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-colors.json`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Navigation.cpp` (`handle_encounter()`), `PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`, `PokemonFRLG_Tests.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## FRLG RNG: advice when nothing matches (after build 102)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`

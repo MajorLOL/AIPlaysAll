@@ -92,6 +92,14 @@ GameSettings::GameSettings()
         LockMode::LOCK_WHILE_RUNNING,
         1000, 0, 48000 //2000
     )
+    , m_shiny_color_settings("<font size=4><b>Shiny Color Settings:</b></font>")
+    , SHINY_COLORS(
+        "<b>Look at the Colors Too (experimental):</b><br>"
+        "A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. "
+        "Turn this off if a program stops for Pokemon that are not shiny.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true // default
+    )
     , m_catch_audio_settings("<font size=4><b>Catch Audio Settings:</b></font>")
     , CATCH_FANFARE_THRESHOLD(
         "<b>Shiny Sound Threshold:</b><br>Maximum error coefficient to trigger catch detection.",
@@ -112,6 +120,8 @@ GameSettings::GameSettings()
     PA_ADD_STATIC(m_shiny_audio_settings);
     PA_ADD_OPTION(SHINY_SOUND_THRESHOLD);
     PA_ADD_OPTION(SHINY_SOUND_LOW_FREQUENCY);
+    PA_ADD_STATIC(m_shiny_color_settings);
+    PA_ADD_OPTION(SHINY_COLORS);
     PA_ADD_OPTION(m_catch_audio_settings);
     PA_ADD_OPTION(CATCH_FANFARE_THRESHOLD);
 
