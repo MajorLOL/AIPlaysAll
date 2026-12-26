@@ -31,7 +31,8 @@ StreamHistoryOption::StreamHistoryOption()
     )
     , HISTORY_SECONDS(
         "<b>History (seconds):</b><br>"
-        "Keep this many seconds of video and audio feed for video capture and debugging purposes.<br><br>"
+        //  AIPlaysAll: "video and audio feed" before; the sound is not kept.
+        "Keep this many seconds of video (without sound) for video capture and debugging purposes.<br><br>"
         "<font color=\"orange\">Do not set this too large as it will consume a lot of memory and may exceed the "
         "attachment size limit for Discord notifications."
         "</font>",
@@ -84,7 +85,8 @@ StreamHistoryOption::StreamHistoryOption()
     , VIDEO_FPS(
         "<b>Video Frames per second:</b><br>"
         "Lower = choppier video, smaller file size.<br>"
-        "Higher = smoother video, larger file size.",
+        "Higher = smoother video, larger file size.<br>"
+        "A program that saves a clip of a shiny keeps the last 12 seconds at 15 FPS or more while it runs.",
         {
             // {VideoFPS::MATCH_INPUT,    "match",     "Match Input FPS"},
             {VideoFPS::FPS_30,         "fps-30",          "30 FPS"},
@@ -95,14 +97,16 @@ StreamHistoryOption::StreamHistoryOption()
             {VideoFPS::FPS_01,   "fps-01",    "1 FPS"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,
-        //  AIPlaysAll: 5, not 10. The history is only for error reports, and
+        //  AIPlaysAll: 5, not 10. The history is there for error reports, and
         //  each frame is converted and made a JPEG while the program, OCR
         //  and OBS need the processor too (build 0.2.0.143, streaming: 13
         //  to 60 frames dropped every 10 seconds at 10).
         //  AIPlaysAll (16 December 2026): 2, not 5. Still the largest part
         //  of an FRLG run after the video itself (3 to 5% of an i5-9500T,
         //  11% at its peaks); two pictures a second still show what the
-        //  program saw before an error.
+        //  program saw before an error. They do not show a shiny, whose clip
+        //  comes from the history too: a program that can meet one asks for
+        //  more while it runs (AIPlaysAll_ClipRate.h).
         VideoFPS::FPS_02
     )
     , JPEG_QUALITY(

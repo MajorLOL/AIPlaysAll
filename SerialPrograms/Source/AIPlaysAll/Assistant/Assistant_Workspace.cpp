@@ -1768,7 +1768,7 @@ void Workspace::commit_step(std::shared_ptr<CommitJob> job){
         m_github.call(
             "POST", api + "/git/commits",
             QJsonObject{
-                {"message", job->message + "\n\nCo-Authored-By: Claude <noreply@anthropic.com>"},
+                {"message", author_line ? job->message + "\n\n" + author_line() : job->message},
                 {"tree", job->tree},
                 {"parents", QJsonArray{job->parent}},
             },

@@ -115,6 +115,7 @@
 #include "AIPlaysAll_InstancePaths.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Logo.h"
+#include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_NetConsoles.h"
 #include "AIPlaysAll_Panel.h"
@@ -17417,7 +17418,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "AI Assistant",
-            "Ask the AI about a program or the log, or let AI Plays play a game. It needs an API key of your own, or a model on your own computer."},
+            "Ask the AI about a program or the log, or let AI Plays play a game. It works with Claude, with nearly every other AI through OpenRouter, or with a model on your own computer."},
         {"app:stream|app:twitch|app:discord", "Stream",
             "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",
@@ -22474,6 +22475,10 @@ int run_setup_test(QApplication& application, const QString& folder){
         QString runs_log;
         const int runs_failed = RunStats::run_runs_self_check(runs_log);
         checker.check(runs_failed == 0, "the list of the runs (the panel Runs):\n" + runs_log);
+
+        QString macro_share_log;
+        const int macro_share_failed = run_macro_share_panel_check(folder, macro_share_log);
+        checker.check(macro_share_failed == 0, "macros to a file and back (the panels of Macro):\n" + macro_share_log);
 
         QString player2_log;
         const int player2_failed = RemotePlay::run_remote_play_self_check(player2_log);

@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <sstream>
 #include "CommonFramework/Language.h"
+#include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_RngTargetSearch.h"
@@ -578,6 +579,25 @@ public:
             return "Wrong check for Parent IVs that were not filled in";
         }
 
+        //  Two methods on the target frame, one on another frame and one of another seed.
+        auto hit = [](uint16_t seed, uint64_t advance, AdvRngMethod method){
+            AdvRngState state{};
+            state.seed = seed;
+            state.advance = advance;
+            state.method = method;
+            return state;
+        };
+        const std::vector<AdvRngState> hits{
+            hit(0x1234, 3000, AdvRngMethod::Method4), hit(0x1234, 3000, AdvRngMethod::Method2),
+            hit(0x1234, 3000, AdvRngMethod::Method4), hit(0x1234, 3001, AdvRngMethod::Method1),
+            hit(0x1235, 3000, AdvRngMethod::Method1),
+        };
+        if (methods_on_target(0x1234, 3000, hits) != std::vector<AdvRngMethod>{AdvRngMethod::Method4, AdvRngMethod::Method2}
+            || !methods_on_target(0x1234, 2999, hits).empty()
+        ){
+            return "Wrong RNG methods for the target frame";
+        }
+
         const std::string default_ivs = "still 31";
         const std::string setup = "Parents Dropped Off";
         struct Case{
@@ -587,6 +607,11 @@ public:
         };
         const std::vector<Case> cases{
             {nonshiny_hit_message(), {"not shiny for this save", "If you expected a shiny", "Trainer Card", "Secret ID is wrong"}, {}},
+            {
+                other_method_message(AdvRngMethod::Method1, {AdvRngMethod::Method4}),
+                {"used Method4", "one of Method1", "search a new target for Method4", "Trainer Card"}, {"Method2"}
+            },
+            {other_method_message(AdvRngMethod::Method4, {AdvRngMethod::Method1, AdvRngMethod::Method2}), {"Method1 or Method2"}, {}},
             {no_sid_left_message(12345), {"Trainer ID 12345", "Trainer Card", "mistyped", "SID Helper"}, {}},
             {no_egg_matches_message(false, false), {"Parent IVs", "Egg Species", "Parent Compatibility"}, {default_ivs, setup}},
             {no_egg_matches_message(false, true), {"Parent IVs", default_ivs}, {setup}},

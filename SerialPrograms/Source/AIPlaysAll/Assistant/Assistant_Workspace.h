@@ -100,6 +100,9 @@ public:
     Workspace(GitHubClient& github, std::function<Repository()> repository);
     ~Workspace();
 
+    //  The line at the end of a commit's message that says which AI made it.
+    std::function<QString()> author_line;
+
     //  A new conversation: no branch, no changes.
     void reset();
 
