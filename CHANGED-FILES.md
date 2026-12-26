@@ -1120,6 +1120,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
 
+## SID Finder: the Secret ID of a save from one shiny (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.cpp`, `PokemonFRLG_SidFinder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.cpp`, `PokemonFRLG_SidSearch.h`, `PokemonFRLG_SidSearch_Tests.cpp`, `PokemonFRLG_SidSearch_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp`, `PokemonFRLG_SummaryNumberReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)

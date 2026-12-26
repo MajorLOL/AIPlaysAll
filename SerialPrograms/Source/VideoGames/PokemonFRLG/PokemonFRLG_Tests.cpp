@@ -30,6 +30,7 @@
 #include "Inference/PokemonFRLG_PokemonSpriteReader.h"
 #include "Inference/PokemonFRLG_ShinySymbolDetector.h"
 #include "Inference/PokemonFRLG_StatsReader.h"
+#include "Inference/PokemonFRLG_SummaryNumberReader.h"
 #include "Inference/PokemonFRLG_TrainerIdReader.h"
 #include "Inference/PokemonFRLG_TypeReader.h"
 #include "Inference/PokemonFRLG_WildEncounterReader.h"
@@ -39,6 +40,7 @@
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
 #include "Programs/ShinyHunting/PokemonFRLG_RepelSpots.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
@@ -90,7 +92,9 @@ void add_tests(UnitTestDatabase& database){
     add_tests_RngPlanTracker(database);
     add_tests_RngTargetSearch(database);
     add_tests_PartySlotDetector(database);
+    add_tests_SidSearch(database);
     add_tests_StatsReader(database);
+    add_tests_SummaryNumberReader(database);
     add_tests_SelectionDialogDetector(database);
     add_tests_ShinySymbolDetector(database);
     add_tests_SlotMachine(database);
