@@ -49,6 +49,11 @@ enum class GameId{
     ZELDA_TOTK,
     OCTOPATH_TRAVELER_0,
     MARIO_KART_8_DELUXE,
+    //  The two Mega Man collections of the Switch that have programs of
+    //  their own: Battle Network 5 (AIPlaysAll_BattleNetwork5.h) and the
+    //  three Star Force games (AIPlaysAll_StarForce.h).
+    MEGA_MAN_BATTLE_NETWORK_5,
+    MEGA_MAN_STAR_FORCE,
     SPLATOON_3,
     ANIMAL_CROSSING_NEW_HORIZONS,
     //  Inazuma Eleven: Victory Road, a tile of its own on the Switch
@@ -103,6 +108,11 @@ enum class GameId{
     //  Forza Horizon, a tile of its own on the PC (the console "Steam Deck
     //  and PC"), with Drive on its own (AIPlaysAll_Forza.h).
     FORZA_HORIZON,
+    //  Monster Hunter Rise (with Sunbreak) and Monster Hunter XX, outside
+    //  Japan Generations Ultimate: a tile each on the Switch, with programs of
+    //  their own (AIPlaysAll_MonsterHunter.h).
+    MONSTER_HUNTER_RISE,
+    MONSTER_HUNTER_XX,
 };
 
 //  The controller the game's programs use.

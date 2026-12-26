@@ -95,6 +95,7 @@ public:
     // text in `language`.
     // Results are in reading order: top to bottom, then left to right within a line.
     // Regions without text, or read with less than `MIN_CONFIDENCE`, are left out.
+    // AIPlaysAll: public, for programs that need the place of each text.
     std::vector<PaddleOCRTextResult> detect_and_recognize(
         Language language, const ImageViewRGB32& image
     );

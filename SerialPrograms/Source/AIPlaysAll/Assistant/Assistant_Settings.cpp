@@ -17,6 +17,7 @@
 #include <QRandomGenerator>
 #include <QSaveFile>
 #include "AIPlaysAll/AIPlaysAll_Scrub.h"
+#include "Assistant_ChatGpt.h"
 #include "Assistant_Settings.h"
 
 #ifdef _WIN32
@@ -37,7 +38,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key", "openrouter_key"};
+const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key", "openrouter_key", "openai_key", "chatgpt_account"};
 
 #ifdef _WIN32
 
@@ -135,16 +136,38 @@ QByteArray derive(const QString& passphrase, const QByteArray& salt){
 
 //  No text that leaves the program has this key in it from now on.
 void hide_key(Secret secret, const QString& value){
-    //  (This one is JSON, with things that are not secret next to it.)
-    scrub_secret(
-        secret == Secret::TWITCH_REFRESH
-            ? QJsonDocument::fromJson(value.toUtf8()).object().value("refresh_token").toString()
-            : value
-    );
+    //  (Two of them are JSON, with things that are not secret next to it.)
+    const QJsonObject object = QJsonDocument::fromJson(value.toUtf8()).object();
+    if (secret == Secret::TWITCH_REFRESH){
+        scrub_secret(object.value("refresh_token").toString());
+    }else if (secret == Secret::CHATGPT_ACCOUNT){
+        scrub_secret(object.value("access").toString());
+        scrub_secret(object.value("refresh").toString());
+    }else{
+        scrub_secret(value);
+    }
 }
 
 }
 
+
+bool forget_copied_sign_in(const QString& settings_folder, QString& error){
+    const QDir folder(settings_folder);
+    //  The copy gets a name of its own for OpenAI too.
+    const QString file = folder.filePath("AIPlaysAll-Assistant.json");
+    if (QFileInfo::exists(file)){
+        Settings settings;
+        settings.load(file);
+        if (!settings.chatgpt_host.isEmpty()){
+            settings.chatgpt_host.clear();
+            settings.save(file);
+        }
+    }
+    SecretStore store(folder.filePath("AIPlaysAll-Assistant-Keys.json"));
+    //  (Empty also when it cannot be read here: then there may have been one.)
+    const QString kept = store.get(Secret::CHATGPT_ACCOUNT);
+    return store.forget(Secret::CHATGPT_ACCOUNT, error) && (kept.isEmpty() || ChatGptAccount::read(kept).signed_in());
+}
 
 void hide_kept_keys(const QString& settings_folder){
     const QDir folder(settings_folder);
@@ -233,6 +256,21 @@ bool SecretStore::set(Secret secret, const QString& value, QString& error){
     hide_key(secret, m_values[(int)secret]);
     m_unreadable[(int)secret] = false;
     return write(error);
+}
+
+bool SecretStore::forget(Secret secret, QString& error){
+    if (m_values[(int)secret].isEmpty() && m_sealed[(int)secret].isEmpty() && !m_unreadable[(int)secret]){
+        return false;
+    }
+    m_values[(int)secret].clear();
+    m_sealed[(int)secret].clear();
+    m_unreadable[(int)secret] = false;
+    write(error);
+    return true;
+}
+
+QString SecretStore::in_file(Secret secret) const{
+    return m_remember && !m_locked ? SecretStore(m_path).get(secret) : QString();
 }
 
 bool SecretStore::set_remembers(bool remember, QString& error){
@@ -414,6 +452,8 @@ struct ServiceName{
 };
 const ServiceName SERVICE_NAMES[] = {
     {AiService::CLAUDE, "claude"},
+    {AiService::OPENAI, "openai"},
+    {AiService::CHATGPT, "chatgpt"},
     {AiService::OPENROUTER, "openrouter"},
     {AiService::LOCAL, "local"},
 };
@@ -497,6 +537,7 @@ void Settings::load(const QString& file_path){
     text("base_branch", base_branch);
     text("api_workspace_id", api_workspace_id);
     api_workspace_id = clean_workspace_id(api_workspace_id);
+    text("chatgpt_host", chatgpt_host);
     text("local_url", local_url);
     text("local_model", local_model);
     //  (A build from before OpenRouter only had "use_local_model", and asked
@@ -507,6 +548,13 @@ void Settings::load(const QString& file_path){
             : AiService::CLAUDE;
     }
     play_apart = read_service(object.value("play_service"), play_service, play_service_not_known);
+    text("openai_model", openai_model.id);
+    text("openai_play_model", openai_play_model.id);
+    if (openai_model.id.isEmpty()){
+        openai_model = Settings().openai_model;
+    }
+    chatgpt_model = read_model(object.value("chatgpt_model").toObject());
+    chatgpt_play_model = read_model(object.value("chatgpt_play_model").toObject());
     openrouter_model = read_model(object.value("openrouter_model").toObject());
     openrouter_play_model = read_model(object.value("openrouter_play_model").toObject());
     if (object.value("local_input_usd").isDouble()){
@@ -566,6 +614,11 @@ bool Settings::save(const QString& file_path) const{
             !play_apart ? QString() :
             play_service == AiService::NOT_KNOWN ? play_service_not_known : service_name(play_service)
         },
+        {"openai_model", openai_model.id},
+        {"openai_play_model", openai_play_model.id},
+        {"chatgpt_model", model_object(chatgpt_model)},
+        {"chatgpt_play_model", model_object(chatgpt_play_model)},
+        {"chatgpt_host", chatgpt_host},
         {"openrouter_model", model_object(openrouter_model)},
         {"openrouter_play_model", model_object(openrouter_play_model)},
         //  (For a build from before OpenRouter.)

@@ -981,7 +981,7 @@ private:
                 const std::string answer = ask_claude(
                     (me.empty() ? std::string() : "Your name on the stream: " + me + "\n") +
                     commentary_prompt(next.event, next.what, story_progress(), now, next.who),
-                    cost
+                    from_viewer(next.event), cost
                 );
                 if (cost > 0){
                     QDir().mkpath(QString::fromStdString(SETTINGS_PATH()));
@@ -1083,8 +1083,9 @@ private:
         }
     }
 
-    //  One line of Claude's, or empty. "cost": what it cost (estimated).
-    std::string ask_claude(const std::string& prompt, double& cost){
+    //  One line of Claude's, or empty. "viewers": a viewer started it. "cost":
+    //  what it cost (estimated).
+    std::string ask_claude(const std::string& prompt, bool viewers, double& cost){
         cost = 0;
         CancellableHolder<CancellableScope> scope;
         {
@@ -1108,7 +1109,7 @@ private:
         std::string problem;
         try{
             //  (Without pictures: it only gets words.)
-            problem = Assistant::PlaySession::why_unavailable(scope, false);
+            problem = Assistant::PlaySession::why_unavailable(scope, false, viewers);
             if (problem.empty()){
                 Assistant::PlaySession::Setup setup;
                 setup.model = Assistant::Models::HAIKU;
@@ -1124,6 +1125,7 @@ private:
                     ) + character;
                 }
                 setup.max_tokens = 200;
+                setup.viewers = viewers;
                 Assistant::PlaySession session(setup);
                 session.start(prompt);
                 try{

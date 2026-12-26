@@ -1124,7 +1124,8 @@ private:
                 throw UserSetupError(
                     env.logger(),
                     std::string("The run stopped: ") + e.what() + ". In the Developer options of the phone, turn on 'USB debugging (Security settings)' "
-                    "(Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again. "
+                    "(Xiaomi, Redmi, POCO) or 'Disable permission monitoring' (OPPO, realme, OnePlus; on newer phones 'Disable system optimization'), "
+                    "then start the phone again. "
                     "Stopped " + bot.counts().toStdString() + "."
                 );
             }

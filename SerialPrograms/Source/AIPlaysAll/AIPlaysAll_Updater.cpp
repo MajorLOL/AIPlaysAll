@@ -28,6 +28,7 @@
 #include "AIPlaysAll_Updater.h"
 #include "AIPlaysAll_UpdateSignature.h"
 #include "AIPlaysAll_Rollback.h"
+#include "Assistant/Assistant_Settings.h"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -511,7 +512,7 @@ static void copy_missing_files(const QString& from, const QString& to){
 
 bool install_side_by_side(
     const QString& package, const QString& folder, const QString& data, QString& error,
-    const QString& program
+    const QString& program, bool* sign_in_again
 ){
     const QString source = QDir::cleanPath(package);
     const QString destination = QDir::cleanPath(folder);
@@ -535,6 +536,10 @@ bool install_side_by_side(
             error = tr_ui("The new build is in %1, but the settings could not all be copied along.").arg(QDir::toNativeSeparators(destination));
             return false;
         }
+    }
+    QString not_taken_out;
+    if (Assistant::forget_copied_sign_in(destination + "/UserSettings", not_taken_out) && sign_in_again != nullptr){
+        *sign_in_again = true;
     }
     //  What this copy downloaded: Pokemon Automation's files (126 MB, a
     //  minute) and the resources of the programs (the OCR's model, half a
