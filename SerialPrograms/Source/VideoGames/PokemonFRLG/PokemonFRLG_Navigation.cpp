@@ -1805,6 +1805,9 @@ int grass_spin(ConsoleHandle& console, ProControllerContext& context, bool leftr
                     pbf_move_left_joystick(context, {0, -1}, 33ms, 150ms);
                 }
             }
+            // AIPlaysAll: The black screen comes about 1.5 seconds after the turn that starts the battle.
+            // Without this wait, a battle from the last turns is reported as "no encounter".
+            pbf_wait(context, 2500ms);
         },
         { battle_triggered, battle_entered }
     );

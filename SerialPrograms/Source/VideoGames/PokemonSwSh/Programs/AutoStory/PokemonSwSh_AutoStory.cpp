@@ -230,13 +230,13 @@ AutoStory::AutoStory()
     , AI_RESCUE(
         "<b>The AI rescues when stuck (experimental):</b><br>When a checkpoint fails as often as set above, AI Plays "
         "gets the game at the save before it, with the steps of that checkpoint as its goal. When it says that "
-        "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It plays with what is set in the "
-        "AI Assistant: Claude (Haiku, billed to you by Anthropic) or a local model that sees pictures and uses tools.",
+        "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It is the AI that "
+        "is set in the AI Assistant: Claude (Haiku, billed to you by Anthropic), or another one that sees pictures and uses tools.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RESCUE_MAX_COST(
-        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices. A local model costs nothing.",
+        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices. A model on your own computer costs nothing.",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0.01, 10
     )

@@ -8,6 +8,7 @@
 #define PokemonAutomation_PokemonRSE_GiftReset_H
 
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
@@ -38,6 +39,8 @@ public:
 private:
     void obtain_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     void obtain_fossils(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    bool try_open_party(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    void check_free_slot(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     bool try_open_summary(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     uint64_t open_summary(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
@@ -47,6 +50,7 @@ private:
         beldum,
         //gen_2_starters, //only if emerald rng is fixed
     };
+    StaticTextOption HOW_TO;
     EnumDropdownOption<Target> TARGET;
 
     BooleanCheckBoxOption TAKE_VIDEO;

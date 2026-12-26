@@ -116,9 +116,11 @@ struct CheckupInputs{
     QString claude_key;
     bool claude_key_unreadable = false;
     QString claude_workspace;
-    //  A local model instead of Claude (Assistant_Claude.h, LocalModel):
-    //  switched on and set up. Not active: Claude.
-    Assistant::LocalModel local_model;
+    //  Who answers (Assistant_Claude.h, OtherModel). Not active: Claude.
+    Assistant::OtherModel other_model;
+    //  And who plays, when that is at another service.
+    bool play_apart = false;
+    Assistant::OtherModel play_model;
     QString mobile_host;
     int mobile_port = 0;
     QString mobile_token;
