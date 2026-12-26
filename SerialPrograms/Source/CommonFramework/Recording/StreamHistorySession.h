@@ -3,6 +3,7 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  Capture the last X seconds of audio and video.
+ *  AIPlaysAll: of the video only (StreamHistoryTracker::on_samples()).
  *
  */
 
@@ -33,6 +34,18 @@ public:
     //  input, i.e. file input or no input at all).
     void start(const AudioInputChoice& choice, bool has_video);
     bool save(const std::string& filename) const;
+
+    //  AIPlaysAll: a program that can meet a shiny wants a clip of it. While
+    //  add_clip_user() was called more often than remove_clip_user(), the last
+    //  seconds are kept at a rate that is enough for one (AIPlaysAll_ClipRate.h).
+    //  Not to be called by itself: ShinyClipScope (AIPlaysAll_ShinyClip.h) does.
+    //  Const as save(): the programs only have the history that way. A history
+    //  that is switched off stays off.
+    void add_clip_user() const;
+    void remove_clip_user() const;
+    size_t clip_users() const;
+    //  AIPlaysAll: those last seconds as a video within "max_bytes".
+    bool save_clip(const std::string& filename, uint64_t max_bytes) const;
 
     //  The audio session this session's working-stream listener attaches to
     //  (set before start(); used to re-attach on input changes).

@@ -63,7 +63,7 @@ const PartText PART_TEXTS[PARTS] = {
     {"checks",          "The program's checks on the picture",      "picture checks"},
     {"text",            "Reading text (OCR)",                       "reading text"},
     {"text_phone",      "Reading text of the phone (tesseract, a process of its own)", "reading phone text"},
-    {"history",         "Video kept for error reports",             "error video"},
+    {"history",         "Video kept for error reports and shiny clips", "error video"},
     {"phone_pictures",  "Phone pictures unpacked",                  "phone pictures"},
     {"card_feed",       "The card's picture for another installation", "card picture shared"},
     {"status",          "Status and miniature for the installations", "status"},

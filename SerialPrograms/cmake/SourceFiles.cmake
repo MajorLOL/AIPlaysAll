@@ -1676,6 +1676,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardStream.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
+    Source/AIPlaysAll/AIPlaysAll_ClipRate.cpp
+    Source/AIPlaysAll/AIPlaysAll_ClipRate.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
     Source/AIPlaysAll/AIPlaysAll_Avatar.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp

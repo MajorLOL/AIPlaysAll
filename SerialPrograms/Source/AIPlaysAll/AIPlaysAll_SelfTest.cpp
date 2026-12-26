@@ -3471,6 +3471,16 @@ int check_history_frames(Logger& logger){
             logger.log("History frames test: no video can be written on this computer, so none was looked at.", COLOR_ORANGE);
         }else{
             check(is_finished_mp4(data), "the video of an error report is seen as finished once it is saved");
+
+            //  A clip of the same frames, in a size for a small file.
+            const QString clip_path = folder.filePath("Clip.mp4");
+            constexpr uint64_t CLIP_BYTES = 1024 * 1024;
+            QFile clip(clip_path);
+            const QByteArray clip_data =
+                tracker.save_clip(clip_path.toStdString(), CLIP_BYTES) && clip.open(QIODevice::ReadOnly)
+                    ? clip.readAll()
+                    : QByteArray();
+            check(is_finished_mp4(clip_data) && (uint64_t)clip_data.size() <= CLIP_BYTES, "a clip is written within its size");
         }
     }
 
