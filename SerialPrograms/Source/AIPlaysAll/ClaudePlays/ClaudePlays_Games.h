@@ -49,6 +49,11 @@ enum class GameId{
     ZELDA_TOTK,
     OCTOPATH_TRAVELER_0,
     MARIO_KART_8_DELUXE,
+    //  The two Mega Man collections of the Switch that have programs of
+    //  their own: Battle Network 5 (AIPlaysAll_BattleNetwork5.h) and the
+    //  three Star Force games (AIPlaysAll_StarForce.h).
+    MEGA_MAN_BATTLE_NETWORK_5,
+    MEGA_MAN_STAR_FORCE,
     SPLATOON_3,
     ANIMAL_CROSSING_NEW_HORIZONS,
     //  Inazuma Eleven: Victory Road, a tile of its own on the Switch
