@@ -1177,3 +1177,17 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Scarlet/Violet Egg Autonomous saves before it stops (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
+
+## The FRLG AutoStory on its own in the built-in mGBA (26 December 2026)
+
+- A `Common/Cpp/Concurrency/VirtualClock.cpp`, `VirtualClock.h`, `VirtualClock_Tests.cpp`, `VirtualClock_Tests.h`
+- M `Common/Cpp/Time.cpp`, `Time.h`
+- M `Common/Cpp/Concurrency/ConditionVariable.h`, `Backends/ThreadPool_Default.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StoryRun.cpp`, `AIPlaysAll_StoryRun.h` (`--play-story`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp`, `AIPlaysAll_StoryProgress.h` (`story_moment()`)
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h`, `AIPlaysAll_InstancePaths.cpp`, `AIPlaysAll_InstancePaths.h`
+- M `SerialPrograms/Source/Controllers/MgbaLink/MgbaLink_Connection.cpp`, `MgbaLink_Connection.h`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`

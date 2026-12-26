@@ -7,6 +7,7 @@
 #include <thread>
 #include "Common/Cpp/PanicDump.h"
 #include "Common/Cpp/Concurrency/ReverseLockGuard.h"
+#include "Common/Cpp/Concurrency/VirtualClock.h"
 #include "AsyncTask_Default.h"
 #include "ThreadPool_Default.h"
 
@@ -234,14 +235,20 @@ void ThreadPool_Default::run_in_parallel(
 void ThreadPool_Default::spawn_thread(){
     //  Must call under lock.
     ThreadData& handle = m_threads.emplace_back();
+    //  AIPlaysAll: with the virtual clock on, that waits for these threads.
+    VirtualClock* clock = ClockThread::expect();
     try{
-        handle.thread = Thread([&, this]{
+        handle.thread = Thread([&, this, clock]{
+            ClockThread clock_thread(clock);
             run_with_catch(
                 "ParallelTaskRunner::thread_loop()",
                 [&, this]{ thread_loop(handle); }
             );
         });
     }catch (...){
+        if (clock != nullptr){
+            clock->thread_failed();
+        }
         m_threads.pop_back();
         throw;
     }

@@ -68,6 +68,10 @@ public:
         //  Instead of a file: a game in memory, with a save in memory (tests).
         std::vector<uint8_t> rom_bytes;
 
+        //  Off: no socket, only the client in this program
+        //  (attach_local_client()).
+        bool listen = true;
+
         uint16_t first_port = FIRST_PORT;
         uint16_t port_tries = PORT_TRIES;
         //  Then this many random ports in 20000..31999 (in case Windows
@@ -108,7 +112,7 @@ public:
     bool ok() const{ return m_error.empty(); }
 
     uint16_t port() const{ return m_port; }
-    //  "127.0.0.1:<port>"
+    //  "127.0.0.1:<port>", or "this program" without a socket.
     std::string address() const;
 
     const std::string& rom_path() const{ return m_options.rom_path; }
@@ -125,6 +129,17 @@ public:
     //  Runs a command line as if a client had sent it and returns the reply
     //  (for the tests; the program goes through the socket).
     std::string command(std::string_view line);
+
+    //  A client in this program, without the socket: until it says "BYE",
+    //  command() is that client. The emulator has one client at a time: false
+    //  if there is one already.
+    bool attach_local_client();
+
+    //  The cartridge's save as it is now (see MgbaCore::save_data()).
+    std::vector<uint8_t> save_data() const;
+
+    //  The game's memory, without the side effects of a real read.
+    std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const;
 
     //  Changes the speed while no client paces it (see Options::speed).
     void set_speed(double speed);
@@ -165,6 +180,7 @@ private:
     std::unique_ptr<MgbaCore> m_core;
     std::optional<std::string> m_listen_result;
     AbstractServerSocket::ConnectionPtr m_client;
+    bool m_local_client = false;
     std::string m_inbuf;
     std::optional<uint64_t> m_grant;
     WallClock m_stall_start;
@@ -187,8 +203,9 @@ private:
 //  that started it is made again (Reset Video does not reset the game).
 //  Starts it for "rom_path" if none runs for that game; a game that is
 //  already running is returned as it is. Returns the error as the
-//  emulator's error() if the game cannot be loaded.
-std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path);
+//  emulator's error() if the game cannot be loaded. "save_path": where the
+//  save is, empty for next to the game.
+std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path, const std::string& save_path = "");
 
 //  The built-in mGBA that runs, if any.
 std::shared_ptr<MgbaBuiltIn> running_builtin_mgba();

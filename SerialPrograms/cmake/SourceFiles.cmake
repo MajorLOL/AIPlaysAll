@@ -63,6 +63,10 @@ file(GLOB CORE_LIBRARY_SOURCES
     ../Common/Cpp/Concurrency/Thread.cpp
     ../Common/Cpp/Concurrency/Thread.h
     ../Common/Cpp/Concurrency/ThreadPool.h
+    ../Common/Cpp/Concurrency/VirtualClock.cpp
+    ../Common/Cpp/Concurrency/VirtualClock.h
+    ../Common/Cpp/Concurrency/VirtualClock_Tests.cpp
+    ../Common/Cpp/Concurrency/VirtualClock_Tests.h
     ../Common/Cpp/Concurrency/Watchdog.cpp
     ../Common/Cpp/Concurrency/Watchdog.h
     ../Common/Cpp/Containers/AlignedMalloc.cpp
@@ -1764,6 +1768,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
+    Source/AIPlaysAll/AIPlaysAll_StoryRun.cpp
+    Source/AIPlaysAll/AIPlaysAll_StoryRun.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp

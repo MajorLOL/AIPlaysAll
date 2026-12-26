@@ -35,6 +35,49 @@ too. A Game Boy picture (160x144) is shown 7.5 times as large, over the whole he
 Super Game Boy has its colors, without the border. Experimental: tested with tiny games written for
 the tests, one for each of the three consoles, not yet with FireRed or Red itself.
 
+### The AutoStory on its own, to find what goes wrong
+
+`AIPlaysAll --play-story <folder>` plays the AutoStory of FireRed or LeafGreen in the built-in mGBA
+with nobody there: no window, no console. The program sees only the picture and presses only
+buttons, as on a Switch, but the time in which it only waits is skipped, so the hours of the game pass
+faster. It stops at the first place where the program cannot go on, and keeps what is needed to
+repair it. One file goes in the folder, `run.json`:
+
+```json
+{
+    "game": "my-firered.gba",
+    "start": "new",
+    "options": { "STARTER": "charmander", "END_SEGMENT": "c10_04_champion" }
+}
+```
+
+| Name | What |
+|---|---|
+| `game` | Your own game file (needed). English FireRed is what the AutoStory was made on. |
+| `start` | `"new"` for a new game, `"last"` (when left out) to go on from the newest checkpoint, or a checkpoint by its name or number |
+| `options` | Options of the AutoStory, by their names in the settings file. A wrong name is refused, with the list of the right ones. FireRed or LeafGreen comes from the game file |
+| `stop_after_minutes`, `stop_after_game_hours` | A limit, in real minutes or in hours of the game |
+| `stop_without_save_hours` | So many hours of the game without a save count as stuck (8 when left out, 0 for never) |
+| `real_time` | `true` plays as slowly as a console |
+| `work_rate` | How fast time goes while the program works (1 when left out). Below 1 makes a slow computer look faster to the program |
+
+What comes of it, in the same folder:
+
+- `report.md`: how far it came, how fast, and what failed, the same failures together.
+- `checkpoints/<number>-<part>-<step>/`: one for each save in the game. A run can start again from any
+  of them, for example after a repair.
+- `failures/<number>-<part>-<step>/`: the screen, the last minute before the failure as one picture
+  (`last-minute.png`), a save state for mGBA (`game.state`) and what the game itself says about the
+  team, the badges, the money and the place (`about.json`).
+- `AIPlaysAll.log`, and the save the game uses now, `game.sav`.
+
+Make a file named `stop` in the folder to stop it. On Linux without a screen, set
+`QT_QPA_PLATFORM=offscreen` first. The exit code is 0 when the story went as far as asked, 1 when it
+stopped with an error or before that, 2 when it could not start (`report.md` says why). Your own
+settings and saves are not touched, and a run can go on next to the program itself, or next to another
+run in another folder. The program's wait times are as written, not fitted to the computer, so what
+fails should fail again from its checkpoint.
+
 The rest of this page is about the separate mGBA with `bridge.lua`, which stays as a choice.
 
 ## What you need

@@ -20,7 +20,7 @@ std::string current_time_to_str(){
     using namespace std;
     using namespace std::chrono;
     typedef duration<int, ratio_multiply<hours::period, ratio<24> >::type> days;
-    system_clock::time_point now = system_clock::now();
+    system_clock::time_point now = current_time();
     system_clock::duration tp = now.time_since_epoch();
     days d = duration_cast<days>(tp);
     tp -= d;

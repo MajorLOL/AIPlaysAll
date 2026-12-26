@@ -18,6 +18,7 @@ const char* const MAIN_INSTANCE = "1";
 namespace{
 
 std::string g_instance = MAIN_INSTANCE;
+std::string g_data_folder;
 bool g_base_fixed = false;
 
 }
@@ -40,6 +41,13 @@ bool set_current_instance(const std::string& id){
 }
 bool instance_paths_fixed(){
     return g_base_fixed;
+}
+bool set_data_folder(const std::string& folder){
+    if (g_base_fixed){
+        return false;
+    }
+    g_data_folder = path_with_slash(folder);
+    return true;
 }
 
 
@@ -74,6 +82,9 @@ std::string instance_data_path(const std::string& scratch, const std::string& id
 
 std::string runtime_base_path(const std::string& scratch){
     g_base_fixed = true;
+    if (!g_data_folder.empty()){
+        return g_data_folder;
+    }
     if (is_main_instance()){
         //  As it always was.
         return scratch;
