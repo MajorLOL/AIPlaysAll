@@ -2,19 +2,19 @@
 
 > Experimental: this builds and passes its tests, and was not tried on a board or a console yet.
 
-Firmware for an ESP32-S3 that plays a Switch 2 over Bluetooth LE. The board needs the USB cable to the computer and nothing to the console. To AIPlaysAll it is a board like the others, with one controller: *NS2: Wireless Pro Controller*. So every program can use it.
+Firmware for an ESP32-S3 that plays a Switch 2 over Bluetooth LE. The board needs the USB cable to the computer and nothing to the console. To AIPlaysAll it is a board like the others, with one controller: *NS2: Wireless Pro Controller*. So every program for a Pro Controller can use it. Programs that need a Joy-Con (Pokémon Let's Go) or a USB keyboard (*Typewriter*) cannot.
 
 In AIPlaysAll: the list **Nintendo Switch**, program **Wireless Switch 2 Board**. It puts the firmware on the board and says what to do next, so you do not need anything from this folder.
 
-The wired ESP32-S3 is the steadiest: no radio in between. Which of the two reacts sooner was not measured yet. This is for when a cable to the console is in the way, or to start a program while the console sleeps: the first press wakes it, as with a real controller.
+The wired ESP32-S3 is the steadiest: no radio in between. Which of the two reacts sooner was not measured yet. This is for when a cable to the console is in the way, or to wake the console: press HOME in *Virtual Console* and wait for the picture. Start a program after that, because most programs look at the picture first and stop when it is black.
 
 ## What it does
 
 - **Pairing.** On the Switch 2: *Controllers* on the HOME Menu, then *Change Grip/Order*. The board is found by itself and presses L + R. It keeps the console in its flash memory, also without power. Forget it with Shift + click on *Reset Ctrl.* in a program, or put the firmware on it again.
-- **Buttons, sticks, GL, GR, C and motion.** The report is that of a real Pro Controller 2, one for each time that the console asks: every 5 ms after pairing. NFC, sound and rumble are left out.
+- **Buttons, sticks, GL, GR and C.** The report is that of a real Pro Controller 2, one for each time that the console asks: every 5 ms after pairing. Motion, NFC, sound and rumble are left out.
 - **Every press arrives.** A command of the program is over when its time is over *and* a report with it went out. The time of the next one counts from the moment that the last one had to end, so many short presses do not get later and later.
-- **No console, no hurry.** The time of the commands runs only while the console reads the reports. A press that waits calls the console: 20 seconds, then 10 seconds of silence, and again. A press that was made when the connection broke is not made twice.
-- **It leaves a console alone that goes to sleep.** For 5 seconds after that only HOME wakes it. After those, any button does.
+- **No console, no hurry.** The time of the commands runs only while the console reads the reports. A press that waits calls the console: 20 seconds, then 10 seconds of silence, and again. One short press is enough for the first 20 seconds. When the connection breaks, the board calls the console back by itself as long as a program has something to do. A press that was made at that moment is not made twice.
+- **It leaves a console alone that goes to sleep.** For 5 seconds after that only HOME wakes it. After those, any new button does. A program that was running does not wake it: it waits until the console is back, or until you stop it.
 
 ## How it is made
 

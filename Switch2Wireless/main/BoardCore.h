@@ -6,7 +6,7 @@
  *  What an ESP32-S3 with this firmware says to the computer and does with what
  *  the computer sends. It speaks the protocol of Pokemon Automation's own
  *  boards (Common/PABotBase2/PABotBase2_MessageProtocol.h), so every program
- *  can use it as "NS2: Wireless Pro Controller".
+ *  for a Pro Controller can use it as "NS2: Wireless Pro Controller".
  *
  *  Nothing in here knows the ESP32 or Bluetooth: the radio and the clock come
  *  from outside. The firmware (main.cpp) and the tests of the program
@@ -36,7 +36,7 @@ namespace Switch2Wireless{
 
 
 //  Raise this when the firmware changes. The program shows it next to the name.
-inline constexpr uint32_t FIRMWARE_VERSION = 2026122500;
+inline constexpr uint32_t FIRMWARE_VERSION = 2026122600;
 inline constexpr const char* DEVICE_NAME = "AIPlaysAll Switch 2 Wireless (ESP32-S3)";
 
 inline constexpr uint32_t CONTROLLER_ID = PABB_CID_NintendoSwitch2_WirelessProController;
@@ -175,7 +175,7 @@ public:
     static constexpr int64_t CONFIRM_US = 1'000'000;
 
     //  Calling costs nothing, but it wakes a console. So it stops when no
-    //  console answers, and tries again as long as a button waits.
+    //  console answers, and tries again as long as something waits for it.
     static constexpr int64_t CALL_US = 20'000'000;
     static constexpr int64_t CALL_PAUSE_US = 10'000'000;
 
@@ -210,7 +210,9 @@ public:
         m_queue.push_back(Command{id, milliseconds, state});
         m_confirm_wanted = false;
 
-        if (!m_radio.is_streaming() && is_pressed(state)){
+        //  A wait alone does not wake a console. But it does get back the one
+        //  that was lost: the clock of the wait runs only while it is there.
+        if (!m_radio.is_streaming() && (is_pressed(state) || m_link_lost)){
             const bool leave_alone = m_left_alone && now_us - m_left_alone_us < LEAVE_ALONE_US;
             if (!leave_alone || presses_home(state)){
                 m_want_console = true;
@@ -223,7 +225,7 @@ public:
     void cancel(){
         clear();
         if (!m_confirming){
-            show(neutral_state());
+            let_go();
         }
     }
 
@@ -243,9 +245,10 @@ public:
             m_streaming = false;
             on_streaming_stopped(now_us, finished);
         }
-        m_left_alone = reason != Goodbye::LINK_LOST;
+        m_link_lost = reason == Goodbye::LINK_LOST;
+        m_left_alone = !m_link_lost;
         m_left_alone_us = now_us;
-        m_want_console = reason == Goodbye::LINK_LOST && something_waits_to_press();
+        m_want_console = m_link_lost && (m_playing || !m_queue.empty());
     }
 
     //  Give the finished commands to "finished(id)". Call this often: at least
@@ -268,7 +271,7 @@ public:
 
         if (m_confirming && (now_us >= m_confirm_until_us || !m_queue.empty())){
             m_confirming = false;
-            show(neutral_state());
+            let_go();
         }
 
         while (true){
@@ -279,6 +282,12 @@ public:
                 m_playing = false;
                 finished(m_id);
             }else{
+                if (m_let_go){
+                    if (!was_sent()){
+                        return;
+                    }
+                    m_let_go = false;
+                }
                 //  Nothing to go on from: the next command starts now.
                 m_end_us = now_us;
             }
@@ -313,24 +322,22 @@ private:
         m_want_console = false;
     }
 
-    bool something_waits_to_press() const{
-        if (m_playing && is_pressed(m_now)){
-            return true;
-        }
-        for (const Command& command : m_queue){
-            if (is_pressed(command.state)){
-                return true;
-            }
-        }
-        return false;
-    }
-
     void show(const State& state){
         if (memcmp(&m_now, &state, sizeof(State)) != 0){
             m_now = state;
             m_radio.set_state(state);
         }
         m_shown_at_report = m_radio.reports_sent();
+    }
+
+    //  Let go of what is pressed, and do not press anything before the console
+    //  saw that. Without it, the same button again right away would be one long
+    //  press to the console.
+    void let_go(){
+        if (m_streaming && is_pressed(m_now)){
+            m_let_go = true;
+        }
+        show(neutral_state());
     }
 
     //  One report may be on its way with the state from before. The second one
@@ -348,6 +355,8 @@ private:
         stop_calling();
         m_want_console = false;
         m_left_alone = false;
+        m_link_lost = false;
+        m_let_go = false;
         m_shown_at_report = m_radio.reports_sent();
         if (m_playing){
             m_end_us = now_us + m_left_us;
@@ -387,7 +396,10 @@ private:
         if (!wanted){
             //  Not while it connects: a console that wakes can drop the
             //  connection a few times before it stays.
-            if (!m_radio.is_connected()){
+            //  And not when the button is let go: one short press of HOME has
+            //  to be enough to wake a console, as with a real controller.
+            const bool calling_still = m_calling && m_radio.is_paired() && now_us - m_call_changed_us < CALL_US;
+            if (!m_radio.is_connected() && !calling_still){
                 stop_calling();
             }
             return;
@@ -428,6 +440,8 @@ private:
 
     bool m_streaming = false;
 
+    bool m_let_go = false;
+
     bool m_playing = false;
     uint8_t m_id = 0;
     int64_t m_end_us = 0;
@@ -442,6 +456,7 @@ private:
     bool m_call_paused = false;
     int64_t m_call_changed_us = 0;
 
+    bool m_link_lost = false;
     bool m_left_alone = false;
     int64_t m_left_alone_us = 0;
 };

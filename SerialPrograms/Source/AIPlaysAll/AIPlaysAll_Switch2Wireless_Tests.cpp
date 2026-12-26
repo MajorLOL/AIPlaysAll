@@ -294,6 +294,18 @@ public:
             checks.same(bench.radio.seen(), "- A - A HOME -", "and then takes that one");
             checks.check(bench.finished == std::vector<uint8_t>{5}, "only the new one is reported");
         }
+        for (int late = 0; late < 5; late++){
+            //  The same button again right after a cancel, at any moment
+            //  between two reports.
+            Bench bench;
+            bench.press(1000, buttons(A));
+            bench.run_ms(100 + late);
+            bench.controller.cancel();
+            bench.press(100, buttons(A));
+            bench.run_ms(300);
+            checks.same(bench.radio.seen(), "- A - A -", "the same button after a cancel is a new press");
+            checks.check(bench.finished == std::vector<uint8_t>{2}, "and that one is reported");
+        }
         {
             //  The sticks: 2047 and 2048 are both the middle.
             State state = neutral_state();
@@ -355,10 +367,29 @@ public:
             bench.run_ms(10'000);
             checks.check(bench.radio.calling && bench.radio.calls == 2, "and it tries again after a while");
             bench.controller.cancel();
-            bench.run_ms(1);
-            checks.check(!bench.radio.calling, "it stops when the program stops");
+            bench.run_ms(20'000);
+            checks.check(!bench.radio.calling, "it ends when the program stops");
             bench.run_ms(60'000);
             checks.check(bench.radio.calls == 2, "and it stays silent");
+        }
+        {
+            //  A key of the keyboard: the program sends a long press, and a
+            //  cancel as soon as the key is up.
+            Bench bench(false);
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(100);
+            bench.controller.cancel();
+            bench.run_ms(10'000);
+            checks.check(bench.radio.calling && bench.radio.calls == 1, "a short tap calls as long as a long one");
+            bench.run_ms(60'000);
+            checks.check(!bench.radio.calling && bench.radio.calls == 1, "but only once");
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(100);
+            checks.check(bench.radio.calling && bench.radio.calls == 2, "the next tap calls again");
+            bench.controller.cancel();
+            bench.radio.forget_console();
+            bench.run_ms(1);
+            checks.check(!bench.radio.calling, "not after the console was forgotten");
         }
         {
             Bench bench(false);
@@ -396,6 +427,29 @@ public:
             checks.same(bench.radio.seen(), "-", "the rest of the wait");
             bench.run_ms(200);
             checks.same(bench.radio.seen(), "- A -", "and then the press");
+        }
+        {
+            //  Out of reach with nothing but a wait to go: the program waits
+            //  for its end, so nothing else will ever call the console.
+            Bench bench;
+            bench.press(50, buttons(A));
+            bench.press(5000, neutral_state());
+            bench.run_ms(1000);
+            bench.goodbye(Goodbye::LINK_LOST);
+            bench.run_ms(100);
+            checks.check(bench.radio.calling, "a wait calls back the console that was lost");
+            bench.radio.connect(true);
+            bench.run_ms(5000);
+            checks.check(bench.finished == std::vector<uint8_t>{1, 2}, "and goes on");
+        }
+        {
+            Bench bench;
+            bench.goodbye(Goodbye::LINK_LOST);
+            bench.run_ms(1000);
+            checks.check(bench.radio.calls == 0, "nobody is called for nothing");
+            bench.press(100, neutral_state());
+            bench.run_ms(100);
+            checks.check(bench.radio.calling, "a wait that comes later calls it too");
         }
         {
             //  A console that goes to sleep while a program plays.
@@ -443,7 +497,7 @@ public:
             bench.run_ms(100);
             bench.press(50, buttons(A));
             bench.run_ms(200);
-            checks.same(bench.radio.seen(), "L+R A -", "a program that starts does not wait for that");
+            checks.same(bench.radio.seen(), "L+R - A -", "a program that starts does not wait for that");
         }
         return checks.result();
     }
@@ -590,12 +644,12 @@ public:
             m_error = "no answer";
             return;
         }
-        for (uint8_t request : {
+        for (int request : {
             PABB2_CONNECTION_OPCODE_ASK_VERSION,
             PABB2_CONNECTION_OPCODE_ASK_PACKET_SIZE,
             PABB2_CONNECTION_OPCODE_ASK_BUFFER_SLOTS,
         }){
-            m_stream->send_request(request);
+            m_stream->send_request((uint8_t)request);
             m_stream->wait_for_pending();
         }
         if (!m_stream->remote_protocol_is_compatible()){

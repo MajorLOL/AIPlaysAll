@@ -24,3 +24,9 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     PABB2_StreamCoalescer_SLOT_CAPACITY=32
     PABB2_StreamCoalescer_BUFFER_SIZE=4096
 )
+
+# The files of Common/ are outside of this project. Without this the folder of
+# the repository would be in the debug information, and with it in the checksum
+# in the file: each folder would give another file.
+get_filename_component(REPOSITORY "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
+target_compile_options(${COMPONENT_LIB} PRIVATE "-ffile-prefix-map=${REPOSITORY}=/AIPLAYSALL")

@@ -9,6 +9,7 @@ CONFIG_APP_REPRODUCIBLE_BUILD=y
 CONFIG_LOG_DEFAULT_LEVEL_NONE=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
 # The loop that reads the cable and ends a press looks once per millisecond.
 CONFIG_FREERTOS_HZ=1000
@@ -35,6 +36,11 @@ CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=40
 CONFIG_BT_CTRL_BLE_STATIC_ACL_TX_BUF_NB=12
 CONFIG_BT_NIMBLE_MAX_BONDS=3
 CONFIG_BT_NIMBLE_MAX_CCCDS=128
+
+# When a connection does not come about, let the library advertise again. If
+# NimBLE does it by itself, it puts an empty packet on the air, because it does
+# not know the data that the library gave it. The console then finds nothing.
+CONFIG_BT_NIMBLE_ENABLE_CONN_REATTEMPT=n
 
 # After pairing the console talks every 5 ms, faster than Bluetooth allows.
 # ESP-IDF 6.1 and newer accept that.

@@ -11,8 +11,8 @@
  *  one does.
  *
  *  To the program it is a board like the others, with the controller "NS2:
- *  Wireless Pro Controller": every program can use it. So there is nothing
- *  else here than this one step.
+ *  Wireless Pro Controller": every program for a Pro Controller can use it. So
+ *  there is nothing else here than this one step.
  *
  *  Bluetooth and pairing are the work of espp (https://github.com/esp-cpp/espp),
  *  whose authors tried them with a real Switch 2.
