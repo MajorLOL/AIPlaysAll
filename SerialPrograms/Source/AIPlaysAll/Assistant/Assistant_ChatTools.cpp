@@ -308,6 +308,13 @@ void add_chat_tools(ToolSet& tools, Service& service){
                 done(ToolResult::error("The game cannot be looked at from here."));
                 return;
             }
+            if (!service.other_model(AiUse::CHAT).pictures){
+                done(ToolResult::error(
+                    "You are a model that does not see pictures, so you cannot look at the game. Tell the user: a model "
+                    "that sees them can be chosen in the settings of this panel, under \"AI services\"."
+                ));
+                return;
+            }
             const QString area_name = tool_string(input, "area", "full").trimmed();
             const QString name = area_name.isEmpty() ? QString("full") : area_name;
             if (find_look_area(name.toStdString()) == nullptr){

@@ -1,0 +1,5 @@
+{
+ "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices; the invoice is what counts. A rescue stops there wherever it is.": "<b>レスキュー：料金の上限（米ドル）：</b><br>レスキュー1回ごとの上限で、公開されている料金から計算した概算です。正確な金額は請求書で確認してください。上限に達すると、レスキューはどの場所でもそこで止まります。",
+ "<b>Rescue: minutes at most:</b><br>For each rescue. Then it is stopped wherever it is, and the save is loaded again.": "<b>レスキュー：最大時間（分）：</b><br>レスキュー1回ごとの上限です。この時間が過ぎると、どの場所でもレスキューを止め、セーブを読み込み直します。",
+ "<b>Rescues in a run at most:</b><br>Together with the cost above this is the most a run can spend on rescues (3 x 0.25 = 0.75 US dollars).": "<b>1回の実行でのレスキューの最大回数：</b><br>上の料金と合わせて、1回の実行でレスキューに使う最大の金額になります（3 x 0.25 = 0.75米ドル）。"
+}

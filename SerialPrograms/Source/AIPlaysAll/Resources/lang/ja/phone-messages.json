@@ -1,0 +1,9 @@
+{
+ "On your phone, without Discord": "スマホで（Discordなし）",
+ "ntfy is a free app that shows the same messages on your phone, with their picture. You need no account. Whoever knows the name of your topic can read along, so this button makes one that nobody can guess.": "ntfyは、同じメッセージを画像付きでスマホに表示する無料アプリです。アカウントは必要ありません。トピック名を知っている人は誰でもメッセージを読めるため、このボタンは誰にも推測できないトピック名を作ります。",
+ "Messages on my phone": "スマホへのメッセージ",
+ "1. Install the app ntfy on your phone (Google Play, the App Store or F-Droid).\n2. Press + in the app and type the name of your topic: %1\n3. Here: Send a test message.": "1. スマホにntfyアプリをインストールします（Google Play、App Store、F-Droid）。\n2. アプリで+を押し、トピック名を入力します：%1\n3. この画面で「テストメッセージを送信」を押します。",
+ "About ntfy": "ntfyについて",
+ "The table below takes other addresses too. A topic on an ntfy server of your own: ntfy://server/topic. Any other address (Home Assistant, n8n, a program of your own) gets the message as JSON, without the picture.": "下の表には、ほかのアドレスも入力できます。自分のntfyサーバーのトピックは「ntfy://server/topic」と入力します。それ以外のアドレス（Home Assistant、n8n、自作のプログラムなど）には、メッセージが画像なしのJSONで届きます。",
+ "Every address took the message: look in your channels and on your phone.": "すべての送信先でメッセージが受け付けられました。チャンネルとスマホを確認してください。"
+}

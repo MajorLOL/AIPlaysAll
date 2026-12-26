@@ -1,0 +1,4 @@
+{
+ "<b>Speak the commentary:</b><br>Windows' own voice says each line, in the sound of the stream without OBS (the game is quieter while it speaks). Windows only.": "<b>実況を読み上げる：</b><br>Windowsの音声が各セリフを読み上げ、OBSなしの配信の音声に入ります（読み上げている間はゲームの音が小さくなります）。Windowsのみ。",
+ "<b>Most lines of commentary an hour:</b><br>Events past this wait for the next hour without a line.": "<b>1時間あたりの実況の最大数：</b><br>これを超えると、次の1時間になるまで、出来事があっても実況は入りません。"
+}

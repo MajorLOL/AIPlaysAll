@@ -34,6 +34,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_MapDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokedexRegisteredDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
@@ -329,6 +330,8 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         return true;
     });
     AdvanceBattleDialogWatcher battle_dialog(COLOR_YELLOW);
+    //  AIPlaysAll: the second sign of a shiny, for when its sound is missed.
+    ShinyColors colors;
     
     int res = run_until<ProControllerContext>(
         console, context,
@@ -348,6 +351,8 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
                 );
             }
             pbf_wait(context, 1000ms);
+            //  AIPlaysAll: during this wait, so it takes no time of its own.
+            colors = look_at_shiny_colors(console, context);
             context.wait_for_all_requests();
 
             /* 
@@ -377,6 +382,10 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         },
         {{shiny_detector}}
     );
+    if (res != 0 && colors.answer == ShinyColors::Answer::SHINY){
+        console.log("Shiny detected by its colors! Its sound was not heard.", COLOR_BLUE);
+        return true;
+    }
     shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
     if (res == 0){
         console.log("Shiny detected!");
@@ -1805,6 +1814,9 @@ int grass_spin(ConsoleHandle& console, ProControllerContext& context, bool leftr
                     pbf_move_left_joystick(context, {0, -1}, 33ms, 150ms);
                 }
             }
+            // AIPlaysAll: The black screen comes about 1.5 seconds after the turn that starts the battle.
+            // Without this wait, a battle from the last turns is reported as "no encounter".
+            pbf_wait(context, 2500ms);
         },
         { battle_triggered, battle_entered }
     );

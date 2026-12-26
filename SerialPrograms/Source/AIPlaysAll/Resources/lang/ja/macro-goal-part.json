@@ -1,0 +1,6 @@
+{
+ "Save the goal with a box: only that part of the screen is compared (drag it on the video)": "枠を付けて目標を保存：画面のその部分だけを比較します（映像の上でドラッグして指定）",
+ "For a small thing that changes, such as an icon, while the rest of the screen moves: draw the box close around it. The box is red on the video. The numbers are parts of the screen: 0.5 is half of it. The box is saved together with the goal picture, and playing uses the saved one: draw it before you save the goal, and save the goal again when you want another box.": "アイコンのような小さなものが変化し、画面のほかの部分が動いている場合に使います。変化するものをぴったり囲むように枠を描いてください。枠は映像の上に赤で表示されます。数値は画面に対する割合で、0.5は画面の半分です。枠は目標の画像と一緒に保存され、再生時には保存された枠が使われます。枠は目標を保存する前に描き、別の枠にしたいときは目標を保存し直してください。",
+ "<b>X Coordinate:</b>": "<b>X座標：</b>",
+ "<b>Y Coordinate:</b>": "<b>Y座標：</b>"
+}

@@ -1,0 +1,16 @@
+{
+ "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.": "<b>プログラムの一部分が失敗し続けている（ほかの部分は続行中）：</b><br>ポケモンが見つからない、バトルを始められないなど。すべての実行を通して、下で設定した回数だけ続けて失敗すると通知し、その2倍の回数でもう一度通知します。また正常に動いたときにもメッセージを送ります。何がどれだけ失われたかと理由を伝え、メンションします。タグ：Programs、Stuck、Notifs。",
+ "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.": "<b>一部分が失敗し続けていると判断する回数（連続）：</b><br>0：通知せず、ログにも残しません。もともと失敗しやすいもの（ボール、珍しいポケモン）は、4倍の回数失敗し、それに10分かかった場合に通知します。",
+ "What failed": "失敗した部分",
+ "%1 of %2": "%1/%2",
+ "Of all these runs": "これらの実行すべて",
+ "What failed in the run that ended at %1": "%1に終了した実行で失敗した部分",
+ "Nothing failed here. (Runs of an older build did not count their parts.)": "ここで失敗した部分はありません。（古いビルドの実行では、部分ごとの回数を数えていません。）",
+ "The most time lost first. Pick a run above to see only that one. In a row: the failures since it last worked, over all runs; the Discord panel says after how many you get a message.": "失った時間が多い順に並んでいます。上で実行を選ぶと、その実行だけが表示されます。連続：最後に成功してから失敗した回数（すべての実行を通して）。何回でメッセージが届くかは、「Discord」パネルに表示されます。",
+ "Keeps failing: %1 (%2x)": "繰り返し失敗：%1（%2回）",
+ "Part": "部分",
+ "Failed": "失敗",
+ "In a row": "連続",
+ "Time lost": "失った時間",
+ "Why": "理由"
+}

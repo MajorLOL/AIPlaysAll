@@ -23,7 +23,9 @@
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontDatabase>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -87,6 +89,8 @@ const LanguageInfo LANGUAGES[] = {
     {"de", "Deutsch"},
     {"fr", "Français"},
     {"es", "Español"},
+    {"ja", "日本語"},
+    {"zh", "简体中文"},
 };
 constexpr size_t LANGUAGE_COUNT = sizeof(LANGUAGES) / sizeof(LANGUAGES[0]);
 
@@ -104,6 +108,8 @@ QString code_of(UiLanguage language){
     case UiLanguage::GERMAN:  return "de";
     case UiLanguage::FRENCH:  return "fr";
     case UiLanguage::SPANISH: return "es";
+    case UiLanguage::JAPANESE: return "ja";
+    case UiLanguage::CHINESE: return "zh";
     case UiLanguage::CUSTOM:  return CUSTOM_CODE;
     }
     return "en";
@@ -113,6 +119,8 @@ UiLanguage language_of(const QString& code){
     if (code == "de") return UiLanguage::GERMAN;
     if (code == "fr") return UiLanguage::FRENCH;
     if (code == "es") return UiLanguage::SPANISH;
+    if (code == "ja") return UiLanguage::JAPANESE;
+    if (code == "zh") return UiLanguage::CHINESE;
     if (code == CUSTOM_CODE) return UiLanguage::CUSTOM;
     return UiLanguage::ENGLISH;
 }
@@ -261,7 +269,7 @@ QString built_in_path(const QString& code){
 //  The files of a language in the program: lang/<code>.json, then every
 //  lang/<code>/*.json in the order of their names. A change that adds texts
 //  can put them in a small file of its own (lang/nl/<subject>.json, and the
-//  same name for de, fr and es), so that pull requests made at the same time
+//  same name for the other languages), so that pull requests made at the same time
 //  do not change the same lines. The build lists the files by itself.
 QStringList built_in_files(const QString& code){
     QStringList files;
@@ -698,9 +706,11 @@ void use_qt_translation(const QString& code){
         QCoreApplication::applicationDirPath() + "/translations",
         QLibraryInfo::path(QLibraryInfo::TranslationsPath),
     };
+    //  Qt has Chinese by country: Simplified is zh_CN.
+    const QString name = code == "zh" ? QString("zh_CN") : code;
     std::unique_ptr<QTranslator> translator = std::make_unique<QTranslator>();
     for (const QString& folder : folders){
-        if (translator->load("qt_" + code, folder) || translator->load("qtbase_" + code, folder)){
+        if (translator->load("qt_" + name, folder) || translator->load("qtbase_" + name, folder)){
             QCoreApplication::installTranslator(translator.get());
             global_logger_tagged().log("Language: Qt's own texts from " + translator->filePath().toStdString(), COLOR_BLUE);
             current = translator.release();
@@ -709,9 +719,55 @@ void use_qt_translation(const QString& code){
     }
 }
 
+//  The program's own typefaces have no Japanese or Chinese letters: the system
+//  gives them. The two share many of their letters but draw some of them
+//  differently, and which font comes first depends on the country of Windows.
+//  So the language in use says it: the fonts of that language first, whichever
+//  of them this computer has (Windows, macOS, Linux).
+void use_fallback_fonts(const QString& code){
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    if (QGuiApplication::instance() == nullptr){
+        return;
+    }
+    static const QStringList JAPANESE{
+        "Yu Gothic UI", "Meiryo UI", "Meiryo", "MS PGothic",
+        "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+        "Noto Sans CJK JP", "Noto Sans JP", "IPAexGothic", "TakaoPGothic", "VL PGothic",
+    };
+    static const QStringList CHINESE{
+        "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "SimSun",
+        "PingFang SC", "Hiragino Sans GB",
+        "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei", "WenQuanYi Zen Hei",
+    };
+    QStringList families;
+    for (const QString& family : code == "ja" ? JAPANESE : code == "zh" ? CHINESE : QStringList()){
+        if (QFontDatabase::hasFamily(family)){
+            families << family;
+        }
+    }
+    //  Common: the punctuation, which belongs to no script of its own.
+    for (QChar::Script script : {QChar::Script_Han, QChar::Script_Hiragana, QChar::Script_Katakana, QChar::Script_Common}){
+        if (QFontDatabase::applicationFallbackFontFamilies(script) != families){
+            QFontDatabase::setApplicationFallbackFontFamilies(script, families);
+        }
+    }
+    if (code == "ja" || code == "zh"){
+        global_logger_tagged().log(
+            "Language: " + (families.isEmpty()
+                ? std::string("none of the known fonts for it on this computer, the system picks one.")
+                : "its letters from the font " + families.first().toStdString() + "."),
+            families.isEmpty() ? COLOR_ORANGE : COLOR_BLUE
+        );
+    }
+#else
+    (void)code;
+#endif
+}
+
 //  Puts a language into use: its dictionary, and every window that is open.
 void use_language(const QString& code){
     use_qt_translation(code);
+    use_fallback_fonts(code);
     QHash<QString, QString> words = load_language(code);
     const size_t count = (size_t)words.size();
     QSet<QString> translated;
@@ -1373,7 +1429,24 @@ struct TestResult{
             global_logger_command_line().log("Language test: FAILED: " + what.toStdString(), COLOR_RED);
         }
     }
+    //  The same, but for a language that may lag behind the others only a line
+    //  in the log: its text stays English until somebody translates it.
+    void check_same(bool may_lag, bool ok, const QString& what){
+        if (!may_lag){
+            check(ok, what);
+        }else if (!ok){
+            global_logger_command_line().log("Language test: to do: " + what.toStdString(), COLOR_ORANGE);
+        }
+    }
 };
+
+//  Japanese and Chinese came later (25 December 2026), while many pull
+//  requests with texts in only the four others were open. What they do not
+//  have yet is listed and does not fail the test. Everything else about them
+//  is held to the same rules.
+bool may_lag_behind(const QString& code){
+    return code == "ja" || code == "zh";
+}
 
 
 //  Windows with some text on them, translated and brought back.
@@ -1470,6 +1543,7 @@ int run_language_test(QApplication& application){
     QHash<QString, QHash<QString, QString>> all;
     for (size_t c = 1; c < LANGUAGE_COUNT; c++){
         const QString code = LANGUAGES[c].code;
+        const bool may_lag = may_lag_behind(code);
         QHash<QString, QString> words;
         QHash<QString, QString> found_in;
         QSet<QString> parts;
@@ -1530,26 +1604,29 @@ int run_language_test(QApplication& application){
         }else{
             //  The small files have the same names in every language.
             for (const QString& name : reference_parts - parts){
-                result.check(false, code + ": lang/" + code + "/" + name + " is missing, but " + reference_code + " has it");
+                result.check_same(may_lag, false, code + ": lang/" + code + "/" + name + " is missing, but " + reference_code + " has it");
             }
             for (const QString& name : parts - reference_parts){
-                result.check(false, code + ": lang/" + code + "/" + name + " has no file of the same name in " + reference_code);
+                result.check_same(may_lag, false, code + ": lang/" + code + "/" + name + " has no file of the same name in " + reference_code);
             }
             const QSet<QString> missing = reference_keys - keys;
             const QSet<QString> extra = keys - reference_keys;
             int shown = 0;
             for (const QString& key : missing){
                 if (shown++ < 8){
-                    result.check(false, code + ": missing, but " + reference_code + " has it: \"" + key.left(70) + "\"");
+                    result.check_same(may_lag, false, code + ": missing, but " + reference_code + " has it: \"" + key.left(70) + "\"");
                 }
             }
             shown = 0;
             for (const QString& key : extra){
                 if (shown++ < 8){
-                    result.check(false, code + ": extra, " + reference_code + " does not have it: \"" + key.left(70) + "\"");
+                    result.check_same(may_lag, false, code + ": extra, " + reference_code + " does not have it: \"" + key.left(70) + "\"");
                 }
             }
-            result.check(missing.isEmpty() && extra.isEmpty(), code + ": the texts differ from " + reference_code);
+            result.check_same(may_lag, missing.isEmpty() && extra.isEmpty(),
+                code + ": the texts differ from " + reference_code + " (" + QString::number(missing.size()) +
+                " missing, " + QString::number(extra.size()) + " extra)"
+            );
         }
         //  The guide of the consoles is in every language, whole.
         {
@@ -1559,11 +1636,11 @@ int run_language_test(QApplication& application){
                 if (!words.contains(text)){
                     absent++;
                     if (shown++ < 8){
-                        result.check(false, code + ": the guide of the consoles: missing \"" + text.left(70) + "\"");
+                        result.check_same(may_lag, false, code + ": the guide of the consoles: missing \"" + text.left(70) + "\"");
                     }
                 }
             }
-            result.check(absent == 0, code + ": " + QString::number(absent) + " texts of the guide of the consoles missing");
+            result.check_same(may_lag, absent == 0, code + ": " + QString::number(absent) + " texts of the guide of the consoles missing");
         }
         global_logger_command_line().log(
             "Language test: " + code.toStdString() + ": " + std::to_string(words.size()) + " texts.",

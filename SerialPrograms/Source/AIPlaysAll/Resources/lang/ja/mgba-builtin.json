@@ -1,0 +1,7 @@
+{
+ "Built-in mGBA (experimental)": "内蔵mGBA（実験的）",
+ "Open a Game Boy game": "ゲームボーイのゲームを開く",
+ "Game Boy, Game Boy Color and Game Boy Advance games": "ゲームボーイ、ゲームボーイカラー、ゲームボーイアドバンスのゲーム",
+ "All files": "すべてのファイル",
+ "The built-in mGBA runs %1 (libmgba %2).": "内蔵mGBAで%1を実行しています（libmgba %2）。"
+}

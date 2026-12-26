@@ -1,0 +1,8 @@
+{
+ "%1 is starting": "%1を開始中",
+ "%1 is stopping": "%1を停止中",
+ "%1 is running": "%1を実行中",
+ "The keyboard plays the console": "キーボードでゲーム機を操作中",
+ "Start runs it on this page, with its picture and its log.": "「開始」を押すと、このページで映像とログを表示しながら実行します。",
+ "It runs on this page: its picture, its log and Stop are here.": "このページで実行中です。映像、ログ、「停止」はここにあります。"
+}

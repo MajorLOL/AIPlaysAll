@@ -56,6 +56,8 @@ enum class UiLanguage{
     GERMAN,
     FRENCH,
     SPANISH,
+    JAPANESE,
+    CHINESE,    //  Simplified.
     CUSTOM,     //  "Other": the file Languages/custom.json.
 };
 

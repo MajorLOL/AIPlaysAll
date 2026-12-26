@@ -1,0 +1,12 @@
+{
+ "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when there is one.": "<b>OBSなしで配信を開始：</b><br>上部バーの「配信を開始」ボタンで、ゲームをオーバーレイとチャットと一緒に直接Twitchに送ります。OBSは使いません。GPU（Intel QuickSync）がある場合は、GPUで映像をH.264に変換します。",
+ "Automatic (capture card, else the phone)": "自動（キャプチャーボード、なければスマホ）",
+ "The capture card": "キャプチャーボード",
+ "The phone": "スマホ",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page /overlay shows them in OBS, while a program reads the chat.": "<b>チャットのゲームのオーバーレイ：</b><br>プログラムがチャットを読み取っている間、投票、寄り道、そのタイマーを映像の上に表示します。OBSで/overlayページに表示されるものと同じです。",
+ "<b>Chat column:</b><br>The chat of the channel (tab Settings) as a column on the right, the game next to it. Read without an account; what a moderator deletes leaves the column too.": "<b>チャット欄：</b><br>チャンネル（「設定」タブ）のチャットを右側に縦長の欄で表示し、その隣にゲームを表示します。アカウントなしで読み取ります。モデレーターが削除したメッセージは、この欄からも消えます。",
+ "picture of the phone": "スマホの映像あり",
+ "no picture of the phone": "スマホの映像なし",
+ "overlay": "オーバーレイ",
+ "chat column": "チャット欄"
+}

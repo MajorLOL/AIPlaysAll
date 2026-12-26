@@ -1,0 +1,10 @@
+{
+ "Check the internet connection: the first time, AIPlaysAll downloads adb (about 7 MB) and scrcpy's server.": "请检查网络连接：首次使用时，AIPlaysAll 会下载 adb（约 7 MB）和 scrcpy 的服务端。",
+ "Or download adb yourself in the browser: %1": "或者自己在浏览器中下载 adb：%1",
+ "Then press 'Choose adb or its zip' and pick that zip (or leave it in the Downloads folder).": "然后点击“选择 adb 或其 zip”，选中那个 zip（也可以把它留在“下载”文件夹中）。",
+ "Choose adb or its zip": "选择 adb 或其 zip",
+ "adb or a zip with it": "adb 或包含它的 zip",
+ "That is not adb: %1.": "这不是 adb：%1。",
+ "Pick adb.exe, or the zip of the platform-tools or of scrcpy for Windows.": "选择 adb.exe，或者 platform-tools 的 zip，或者 Windows 版 scrcpy 的 zip。",
+ "Now: %1.": "现在：%1。"
+}

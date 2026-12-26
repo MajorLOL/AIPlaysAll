@@ -1,0 +1,7 @@
+{
+ "Stable builds: a beta that stood a week without a serious report, about one a month": "稳定版：发布一周后仍没有严重问题反馈的测试版，大约每月一个",
+ "No stable build or beta is published yet.": "尚未发布任何稳定版或测试版。",
+ "Up to date: build %1 is the newest stable build.": "已是最新：版本 %1 是最新的稳定版。",
+ "Up to date: build %1 is the newest beta; there is no stable build yet.": "已是最新：版本 %1 是最新的测试版；目前还没有稳定版。",
+ "This build (%1) is newer than the newest stable build (%2).": "此版本（%1）比最新的稳定版（%2）更新。"
+}

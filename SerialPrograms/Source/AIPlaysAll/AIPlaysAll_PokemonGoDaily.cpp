@@ -342,7 +342,7 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
     const bool event_run = turn_end.has_value();
 
     const Beat beat = [&]{                              //  book the time so far; also tells the watchdog that the bot lives
-        const double mono = host.monotonic();
+        const double mono = host.play_clock();
         played.add(package, mono - last);
         last = mono;
     };
@@ -350,10 +350,10 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
         return state.done || !host.wanted("daily_cycle");
     };
     const Ask run_up = [&]{                             //  the time of the whole run is up
-        return played.sum() + (host.monotonic() - last) > daily_limit(host) * 60 && !event_holds(host, daily);
+        return played.sum() + (host.play_clock() - last) > daily_limit(host) * 60 && !event_holds(host, daily);
     };
     const Ask app_up = [&]{                             //  the time of this app is up (the next app plays)
-        return budget.has_value() && played.get(package) + (host.monotonic() - last) > *budget && !event_holds(host, daily);
+        return budget.has_value() && played.get(package) + (host.play_clock() - last) > *budget && !event_holds(host, daily);
     };
     const Ask time_up = [&]{                            //  finish what is going on, start nothing new
         return run_up() || app_up();
@@ -417,7 +417,7 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
             save();
             return false;
         }
-        const double mono = host.monotonic();
+        const double mono = host.play_clock();
         const double now = host.wall();
         played.add(package, mono - last);               //  monotonic: a jump of the clock (NTP) does not count
         last = mono;
@@ -555,7 +555,7 @@ bool run_one_game(Host& host, State& state, const QString& package, QJsonObject&
         turn_end = (left > 1) ? now + (event_end - now) / (double)left : event_end;
         host.log(QString("daily run: %1 plays in the event until %2").arg(package, host.local_text(*turn_end)));
     }
-    double last = host.monotonic();                     //  all the time counts, also the start of the game and a long step
+    double last = host.play_clock();                     //  all the time counts, also the start of the game and a long step
     host.watchdog(package, true);
     //  (what Python does in try: ... finally: watchdog.set())
     bool carries_on = false;

@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Nintendo 3DS, de knoppentest en de shinyjacht.",
+ "<b>Test the buttons with HOME:</b><br>The program presses HOME, looks whether the picture changes, and presses HOME again to go back. Off: nothing is pressed, and the buttons are not tested.": "<b>De knoppen testen met HOME:</b><br>Het programma drukt op HOME, kijkt of het beeld verandert, en drukt weer op HOME om terug te gaan. Uit: er wordt niets gedrukt, en de knoppen worden niet getest.",
+ "Not judged": "Niet beoordeeld"
+}

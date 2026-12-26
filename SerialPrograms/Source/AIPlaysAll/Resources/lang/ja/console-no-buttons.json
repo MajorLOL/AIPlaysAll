@@ -1,0 +1,5 @@
+{
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "ゲーム機がマイコンボードのボタン入力を受け付けません。ゲーム機の電源が入っていることと、マイコンボードがゲーム機とペアリングされていることを確認して、もう一度「開始」を押してください。",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "ゲーム機がマイコンボードのボタン入力を受け付けません。ゲーム機の電源が入っていることを確認してください。マイコンボードとゲーム機をつなぐUSBケーブルを抜き、10秒待ってから接続し直して、「開始」を押してください。Switchでは「Proコントローラーの有線通信」をオンにしておく必要があります。",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "ボード：応答していますが、ゲーム機がボタン入力を受け付けません。ゲーム機の電源が入っていることと、両者をつなぐケーブルを確認してください。"
+}

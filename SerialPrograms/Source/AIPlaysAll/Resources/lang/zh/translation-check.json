@@ -1,0 +1,17 @@
+{
+ "<b>Force Full Color Range:</b><br>Treat YUV frames as full range (0-255) instead of whatever the capture device reports. Many capture cards deliver full range YUV but do not say so, which makes saturated colors come out over-saturated and breaks color-based detection. Symptom: detectors never recognize a state even though the video looks fine. Only affects the frames sent to detection, not the on-screen preview.": "<b>强制使用全范围色彩：</b><br>将 YUV 帧按全范围（0-255）处理，不管采集设备报告的是什么。许多采集卡输出的是全范围 YUV，却没有注明，导致饱和度高的颜色过度饱和，使基于颜色的检测失效。症状：视频看起来正常，但检测器始终识别不出状态。此选项只影响送去检测的帧，不影响屏幕上的预览。",
+ "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.": "<b>画面质量（10 到 100）：</b><br>NTR-HR 的 JPEG 图片的质量。数值越低，通过 Wi-Fi 传输越快。",
+ "<b>Press HOME as a test:</b><br>The program presses HOME once: the 3DS should show its HOME menu. Off: nothing is pressed.": "<b>按一下 HOME 作为测试：</b><br>程序会按一次 HOME：3DS 应显示 HOME 菜单。关闭时：不会按任何按键。",
+ "<b>Press HOME as a test:</b><br>When connected, the program presses HOME once: the Wii U's HOME menu should open on the GamePad's screen. Off: no button is pressed.": "<b>按一下 HOME 作为测试：</b><br>连接后，程序会按一次 HOME：GamePad 的屏幕上应打开 Wii U 的 HOME 菜单。关闭时：不会按任何按键。",
+ "<b>Press the PS button as a test:</b><br>The program presses PS once: the Vita should go to its home screen or the LiveArea. Off: nothing is pressed.": "<b>按一下 PS 键作为测试：</b><br>程序会按一次 PS：Vita 应回到主屏幕或 LiveArea。关闭时：不会按任何按键。",
+ "<b>Save a picture of both screens</b> in the folder 3DS of the program's user files.": "<b>保存两个屏幕的截图</b>到程序用户文件中的 3DS 文件夹。",
+ "<b>Save a picture of the GamePad's screen</b> in the folder WiiU of the program's user files.": "<b>保存 GamePad 屏幕的截图</b>到程序用户文件中的 WiiU 文件夹。",
+ "<b>Save a picture of the Vita's screen</b> in the folder Vita of the program's user files.": "<b>保存 Vita 屏幕的截图</b>到程序用户文件中的 Vita 文件夹。",
+ "<b>Save a picture of the phone's screen</b> in the folder Android of the program's user files.": "<b>保存手机屏幕的截图</b>到程序用户文件中的 Android 文件夹。",
+ "<b>Use Qt's YUV Conversion:</b><br>Use Qt to convert captured frames to RGB, in place of our own conversion. On Linux, Qt can ignore the color range the frame declares and assume limited range, which over-saturates full range sources and breaks color-based detection. Qt's conversion is also slower. Only turn this on if our conversion misbehaves on your hardware.": "<b>使用 Qt 的 YUV 转换：</b><br>使用 Qt 将采集到的帧转换为 RGB，代替我们自己的转换。在 Linux 上，Qt 可能会忽略帧所声明的色彩范围并假定为有限范围，这会使全范围的来源过度饱和，导致基于颜色的检测失效。Qt 的转换也更慢。只有当我们的转换在你的硬件上出现异常时，才需要开启此选项。",
+ "<b>Verify Sort:</b><br>Rescan the sorted boxes and report any misplaced Pokémon.": "<b>验证整理结果：</b><br>重新扫描整理好的盒子，并报告位置不对的宝可梦。",
+ "<b>Video Buffer Cache Half-Life:</b><br>How quickly an unused video buffer cache should shrink in size.": "<b>视频缓冲区缓存的半衰期：</b><br>未使用的视频缓冲区缓存应以多快的速度缩小。",
+ "Catch wild Pokémon": "捕捉野生宝可梦",
+ "GO Pass: claim the rewards when the quest button on the map turns gold": "GO Pass：地图上的任务按钮变成金色时领取奖励",
+ "Spin PokéStops": "转动宝可补给站"
+}

@@ -1,0 +1,18 @@
+{
+ "An address on the internet works too, when that service speaks the same API. What you send then goes to that service, and it can cost money: fill in its price below.": "インターネット上のアドレスも、そのサービスが同じAPIに対応していれば使えます。その場合、送信した内容はそのサービスに送られ、料金がかかることがあります。下に料金を入力してください。",
+ "Its price in US dollars for a million tokens. Empty: free on your own network. Filled in: the cost limits below count it.": "100万トークンあたりの料金（米ドル）。空欄：自分のネットワーク内で無料。入力した場合：下の料金の上限に計上されます。",
+ "Read, such as 0.10": "入力（例：0.10）",
+ "Written, such as 0.50": "出力（例：0.50）",
+ "Price of a million tokens read": "入力100万トークンの料金",
+ "Price of a million tokens written": "出力100万トークンの料金",
+ "The service's own page with prices has them, as input and output. For this address and this model: after a change of those, fill it in again.": "サービスの料金ページに、input（入力）とoutput（出力）として載っています。ここに入力するのは、このアドレスとこのモデルの料金です。アドレスかモデルを変更したら、もう一度入力してください。",
+ "Asks the server for its models, then gives the model a tool to call and a picture to look at. A big model may take a minute.": "サーバーにモデルの一覧を問い合わせ、続いてモデルに、呼び出すツールと見る画像を渡します。大きなモデルでは1分ほどかかることがあります。",
+ "With a local model the model choices of the chat and of the AI Plays programs and the effort are not used, and the cost limits only for a model with a price. The API key of Claude stays saved: switch back above at any time.": "ローカルモデルでは、チャットとAI Playsプログラムのモデルの選択、および「思考の深さ」は使われません。料金の上限は、料金を入力したモデルにだけ適用されます。ClaudeのAPIキーは保存されたままなので、上でいつでも元に戻せます。",
+ "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your own network.": "自分のモデル（%1）で動作しています。入力した内容と、モデルがツールで調べた内容は、自分のネットワーク内の%2に送られます。",
+ "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2.": "モデル%1で動作しています。入力した内容と、モデルがツールで調べた内容は、%2に送られます。",
+ "What this conversation used so far, and what that costs at the price in the settings (an estimate). Each message sends the conversation along again, now about %1 tokens: a new chat starts small.": "この会話でこれまでに使った量と、設定の料金で計算した費用（概算）です。メッセージを送るたびに会話全体も一緒に送られ、現在は約%1トークンです。新しいチャットなら少ない量から始まります。",
+ "Fill in both prices (0: free). Until then the cost limits do not count this model.": "両方の料金を入力してください（0：無料）。入力するまで、このモデルは料金の上限に計上されません。",
+ "This address is not on your own network, so it can cost money. Fill in both prices (0: free). Until then the cost limits do not count this model.": "このアドレスは自分のネットワーク内にないため、料金がかかることがあります。両方の料金を入力してください（0：無料）。入力するまで、このモデルは料金の上限に計上されません。",
+ "This address starts with http://, not https://: others can read what you send on its way, the key too.": "このアドレスはhttps://ではなくhttp://で始まっています。送信した内容は、キーも含めて、途中で他人に読まれるおそれがあります。",
+ "That is not a price: enter a number like 0.10.": "料金として正しくありません。0.10のような数字を入力してください。"
+}

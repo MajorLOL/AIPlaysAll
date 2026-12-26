@@ -33,6 +33,7 @@
 #include "Assistant_Claude.h"
 #include "Assistant_Mcp.h"
 #include "Assistant_Models.h"
+#include "Assistant_OpenRouter.h"
 #include "Assistant_McpServer.h"
 #include "Assistant_Play.h"
 #include "Assistant_Settings.h"
@@ -48,9 +49,40 @@ namespace Assistant{
 const char* const TestBackend::BASE_BRANCH = "main";
 const char* const TestBackend::SOURCE_FILE =
     "SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp";
+const char* const TestBackend::OPENROUTER_KEY = "sk-or-made-up-for-the-test";
 
 
 namespace{
+
+//  What OpenRouter lists, as its documentation shows it: cut down to what the
+//  program reads, with models that do not fit here among them.
+const char* const OPENROUTER_MODELS = R"json({"data":[
+{"id":"openai/gpt-6.2-sol","name":"OpenAI: GPT-6.2 Sol","context_length":400000,
+ "architecture":{"input_modalities":["text","image","file"],"output_modalities":["text"]},
+ "pricing":{"prompt":"0.000002","completion":"0.00001","input_cache_read":"0.0000001"},
+ "top_provider":{"context_length":400000,"max_completion_tokens":128000},
+ "supported_parameters":["max_tokens","reasoning","tools"],
+ "reasoning":{"supported_efforts":["low","medium","high"]},
+ "endpoints":["/api/v1/chat/completions","/api/v1/messages"]},
+{"id":"google/gemini-test","name":"Google: Gemini Test","context_length":1000000,
+ "architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"0.0000003","completion":"0.0000025"},
+ "top_provider":{"max_completion_tokens":null},"supported_parameters":["tools"]},
+{"id":"anthropic/claude-sonnet-5.6","name":"Anthropic: Claude Sonnet 5.6","context_length":1000000,
+ "architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"0.000003","completion":"0.000015","input_cache_read":"0.0000003","input_cache_write":"0.00000375"},
+ "top_provider":{"max_completion_tokens":64000},"supported_parameters":["tools","reasoning"]},
+{"id":"maker/blind:free","name":"Maker: Blind (free)","context_length":32768,
+ "architecture":{"input_modalities":["text"]},"pricing":{"prompt":"0","completion":"0"},"supported_parameters":["tools"]},
+{"id":"maker/no-tools","name":"Maker: No tools","architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"0.000001","completion":"0.000001"},"supported_parameters":["max_tokens"]},
+{"id":"maker/other-path","name":"Maker: Other path","architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"0.000001","completion":"0.000001"},"supported_parameters":["tools"],"endpoints":["/api/v1/responses"]},
+{"id":"maker/gone","name":"Maker: Gone","architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"0.000001","completion":"0.000001"},"supported_parameters":["tools"],"expiration_date":"2026-01-31"},
+{"id":"openrouter/auto","name":"Auto Router","architecture":{"input_modalities":["text","image"]},
+ "pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":["tools"]}
+]})json";
 
 const char* const TEST_REPOSITORY = "/repos/MajorLOL/AIPlaysAll";
 
@@ -136,6 +168,9 @@ struct TestBackend::Data{
     //  Claude: the answers to come.
     std::deque<QByteArray> answers;
     int claude_requests = 0;
+    //  What the page of signing in brought along, and what its models got.
+    QByteArray openrouter_challenge;
+    std::vector<QByteArray> openrouter_requests;
     int next_call = 1;
 
     //  GitHub: files by their id, the files of each tree, the commits, and
@@ -172,6 +207,43 @@ struct TestBackend::Data{
         return tree == trees.end() ? nullptr : &tree->second;
     }
 
+    //  OpenRouter, with the key that signing in gives.
+    HttpResponse answer_openrouter(const HttpRequest& request, const QString& path, QByteArray& stream){
+        HttpResponse response;
+        response.status = 200;
+        if (path == "/api/v1/models"){
+            response.body = OPENROUTER_MODELS;
+            return response;
+        }
+        if (path == "/api/v1/auth/keys"){
+            const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+            const QByteArray verifier = body.value("code_verifier").toString().toLatin1();
+            if (
+                body.value("code").toString() != "a+code" ||
+                openrouter_challenge.isEmpty() || OpenRouterLogin::challenge_of(verifier) != openrouter_challenge
+            ){
+                return json_response(403, QJsonObject{{"error", QJsonObject{{"message", "Invalid code"}, {"code", 403}}}});
+            }
+            return json_response(200, QJsonObject{{"key", TestBackend::OPENROUTER_KEY}});
+        }
+        const bool has_key = std::any_of(request.headers.begin(), request.headers.end(), [](const HttpHeader& header){
+            return header.name == "authorization" && header.value == QByteArray("Bearer ") + TestBackend::OPENROUTER_KEY;
+        });
+        if (!has_key){
+            return json_response(401, QJsonObject{{"error", QJsonObject{{"message", "User not found."}, {"code", 401}}}});
+        }
+        if (path == "/api/v1/key"){
+            return json_response(200, QJsonObject{{"data", QJsonObject{{"limit_remaining", 4.5}, {"is_free_tier", false}}}});
+        }
+        openrouter_requests.push_back(request.body);
+        if (path != "/api/v1/messages" || answers.empty()){
+            return json_response(400, QJsonObject{{"error", QJsonObject{{"message", "The test has no answer left."}}}});
+        }
+        stream = answers.front();
+        answers.pop_front();
+        return response;
+    }
+
     //  The answer to a request. For Claude's, "stream" gets the answer.
     HttpResponse answer(const HttpRequest& request, QByteArray& stream){
         const QString host = request.url.host();
@@ -191,6 +263,9 @@ struct TestBackend::Data{
             stream = answers.front();
             answers.pop_front();
             return response;
+        }
+        if (host == "openrouter.ai"){
+            return answer_openrouter(request, path, stream);
         }
         if (host == "raw.githubusercontent.com"){
             //  /owner/repository/commit/path
@@ -440,6 +515,14 @@ int TestBackend::requests_to_claude() const{
     return m_data->claude_requests;
 }
 
+void TestBackend::signs_in_with(const QUrl& page){
+    m_data->openrouter_challenge = QUrlQuery(page).queryItemValue("code_challenge", QUrl::FullyDecoded).toLatin1();
+}
+
+std::vector<QByteArray> TestBackend::requests_to_openrouter() const{
+    return m_data->openrouter_requests;
+}
+
 
 
 //  The checks.
@@ -583,6 +666,19 @@ event: message_stop
 data: {"type":"message_stop"}
 
 )sse";
+
+bool has_no_picture_inside(const QJsonArray& messages){
+    for (const QJsonValue& message : messages){
+        for (const QJsonValue& block : message.toObject().value("content").toArray()){
+            for (const QJsonValue& part : block.toObject().value("content").toArray()){
+                if (part.toObject().value("type").toString() == "image"){
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
 
 bool about_equal(double a, double b){
     const double difference = a - b;
@@ -1020,7 +1116,10 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             if (!api.broken_rule.isEmpty()){
                 return api.broken_rule;
             }
-            return api.conversation == agent.messages() ? api.asked.join(", ") : QString("another conversation");
+            //  (Another AI than Claude gets the pictures behind the results.)
+            return api.conversation == agent.messages() || api.conversation == pictures_after_results(agent.messages())
+                ? api.asked.join(", ")
+                : QString("another conversation");
         };
         const auto run = [&](ThreadApi& api, const std::function<void(ClaudeClient& client, Agent& agent)>& test){
             ClaudeClient client(api, []{
@@ -1078,10 +1177,11 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 turn(old, agent, 1), "create 1, all 1, all 3",
                 "an API that keeps no conversations gets them as before"
             );
-            LocalModel local;
+            OtherModel local;
+            local.service = AiService::LOCAL;
             local.base_url = "http://localhost:11434";
             local.model = "qwen3-vl:8b";
-            client.set_local_model([local]{
+            client.set_other_model([local](AiUse){
                 return local;
             });
             agent.clear();
@@ -1114,8 +1214,8 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         ClaudeClient client(transport, []{
             return QString("sk-ant-test-0123456789");
         });
-        LocalModel local;
-        client.set_local_model([&local]{
+        OtherModel local;
+        client.set_other_model([&local](AiUse){
             return local;
         });
         ToolSet tools;
@@ -1126,6 +1226,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             },
             [&local](const QJsonObject&, const ToolCallContext&, std::function<void(ToolResult result)> done){
                 //  The user switches while the tool runs.
+                local.service = AiService::LOCAL;
                 local.base_url = "http://localhost:11434";
                 local.model = "qwen3-vl:8b";
                 done(ToolResult::ok("Pressed."));
@@ -1172,7 +1273,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             ("the local model goes on without what Claude thought (" + sent(1) + ")").toLatin1().constData()
         );
         check(ask("And now?") && sent(2) == "localhost  5 +thinking", "its own thinking goes back to it");
-        local = LocalModel();
+        local = OtherModel();
         check(
             ask("Go on.") && sent(3) == "api.anthropic.com create 7",
             ("Claude goes on without what the local model thought (" + sent(3) + ")").toLatin1().constData()
@@ -1299,14 +1400,15 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         }
         check(elsewhere, "an address on the internet, also one that looks like the user's own");
         const auto price = [](const char* address, double input_usd, double output_usd){
-            LocalModel model;
+            OtherModel model;
+            model.service = AiService::LOCAL;
             model.base_url = address;
             model.model = "m";
             model.input_usd = input_usd;
             model.output_usd = output_usd;
             return model.price();
         };
-        using Price = LocalModel::Price;
+        using Price = OtherModel::Price;
         check(
             price("http://localhost:11434", -1, -1) == Price::FREE && price("https://models.example", -1, -1) == Price::UNKNOWN &&
             price("https://models.example", 0, 0) == Price::FREE && price("https://models.example", 0.1, 0.5) == Price::KNOWN &&
@@ -1363,10 +1465,11 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 spent += used.cost_usd;
             }
         );
-        LocalModel local;
+        OtherModel local;
+        local.service = AiService::LOCAL;
         local.base_url = "localhost:11434/v1";
         local.model = " qwen3-vl:8b ";
-        client.set_local_model([&local]{
+        client.set_other_model([&local](AiUse){
             return local;
         });
         ClaudeRequest request;
@@ -1414,11 +1517,11 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         {
             //  At an address on the internet: with its price it counts, and is
             //  held to the limits.
-            LocalModel paid = local;
+            OtherModel paid = local;
             paid.base_url = "models.example/api";
             paid.input_usd = 0.5;
             paid.output_usd = 2;
-            client.set_local_model([&paid]{
+            client.set_other_model([&paid](AiUse){
                 return paid;
             });
             QString refusal;
@@ -1463,7 +1566,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 ask().error_type == "budget" && transport.requests.size() == before,
                 "over the limit nothing goes to it"
             );
-            client.set_local_model([&local]{
+            client.set_other_model([&local](AiUse){
                 return local;
             });
         }
@@ -1490,10 +1593,10 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 R"({"type":"error","error":{"type":"invalid_request_error","message":"output_config.effort, cache_control: unknown"}})";
             transport.errors = {{400, REFUSED}};
             const bool refused = !ask(nullptr).ok;
-            const LocalModel kept = local;
+            const OtherModel kept = local;
             transport.errors = {{529, R"({"type":"error","error":{"type":"overloaded_error","message":"Busy"}})"}};
             transport.requests.clear();
-            const bool tried_again = ask([&local]{ local.model.clear(); }).ok;
+            const bool tried_again = ask([&local]{ local = OtherModel(); }).ok;
             check(
                 tried_again && transport.requests.size() == 2 &&
                 transport.requests[0].url == transport.requests[1].url && transport.requests[1].url.host() == "localhost" &&
@@ -1509,13 +1612,372 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             );
             local = kept;
         }
-        local.model.clear();
-        check(!client.local_model().active(), "without a model's name: Claude");
+        {
+            local.model.clear();
+            const size_t before = transport.requests.size();
+            QEventLoop wait;
+            ClaudeReply refused;
+            const std::shared_ptr<HttpCall> asked = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                refused = answer;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            check(
+                !refused.ok && refused.error_type == "no_key" && transport.requests.size() == before,
+                "without a model's name nothing is asked: Claude does not take its place"
+            );
+        }
         check(
             local_error_text("network", 0, "Connection refused", "http://localhost:11434").contains("Is the server running") &&
             local_error_text("api_error", 400, "registry.ollama.ai/library/gemma2:2b does not support tools", "x").contains("cannot use tools") &&
             local_error_text("not_found_error", 404, "model 'x' not found", "x").contains("does not know this model"),
             "words for the user when a local model fails"
+        );
+    }
+
+    //  OpenRouter: its list, a request as it goes there, what it costs, words
+    //  for the user when it fails, and signing in.
+    {
+        const std::vector<ModelChoice> models = read_openrouter_models(OPENROUTER_MODELS);
+        QStringList ids;
+        for (const ModelChoice& model : models){
+            ids.append(model.id);
+        }
+        check(
+            ids == QStringList({"anthropic/claude-sonnet-5.6", "google/gemini-test", "maker/blind:free", "openai/gpt-6.2-sol"}),
+            ("OpenRouter's models that fit here, by name: " + ids.join(' ')).toLatin1().constData()
+        );
+        if (models.size() == 4){
+            const ModelFacts& gpt = models[3].facts;
+            check(
+                models[3].name == "OpenAI: GPT-6.2 Sol" && about_equal(gpt.input_usd, 2) && about_equal(gpt.output_usd, 10) &&
+                about_equal(gpt.cache_read_usd, 0.1) && gpt.cache_write_usd < 0 && gpt.context == 400000 &&
+                gpt.max_output == 128000 && gpt.pictures && gpt.effort,
+                "what OpenRouter's list says of a model"
+            );
+            check(!models[1].facts.effort && models[1].facts.max_output == 0, "and what it does not say");
+            check(!models[2].facts.pictures && models[2].facts.input_usd == 0, "a free model that sees no pictures");
+        }
+        check(read_openrouter_models("<html>").empty() && read_openrouter_models("{}").empty(), "no list, no models");
+
+        class RouterTransport : public HttpTransport{
+        public:
+            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+                requests.push_back(request);
+                HttpResponse response;
+                response.status = 200;
+                QByteArray answer = stream;
+                if (!errors.empty()){
+                    response.status = errors.front().first;
+                    response.body = errors.front().second;
+                    errors.erase(errors.begin());
+                    answer.clear();
+                }
+                QTimer::singleShot(0, &m_context, [answer, response, on_data, on_done]{
+                    if (on_data && !answer.isEmpty()){
+                        on_data(answer);
+                    }
+                    on_done(response);
+                });
+                return std::make_shared<TestCall>();
+            }
+            QByteArray stream;
+            std::vector<HttpRequest> requests;
+            std::vector<std::pair<int, QByteArray>> errors;
+        private:
+            QObject m_context;
+        };
+        RouterTransport transport;
+        transport.stream = DOCUMENTED_STREAM;
+        transport.stream.replace("\r\n", "\n");
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-not-for-openrouter");
+        });
+        client.set_retry_scale(0);
+        double spent = 0;
+        QString refusal;
+        client.set_spending(
+            [&]{
+                return refusal;
+            },
+            [&](const Usage& used){
+                spent += used.cost_usd;
+            }
+        );
+        //  The chat asks Claude, what plays asks GPT.
+        OtherModel gpt;
+        gpt.service = AiService::OPENROUTER;
+        gpt.base_url = OPENROUTER_URL;
+        gpt.model = "openai/gpt-6.2-sol";
+        gpt.name = "OpenAI: GPT-6.2 Sol";
+        gpt.key = " sk-or-test\n";
+        gpt.input_usd = 2;
+        gpt.output_usd = 10;
+        gpt.max_output = 8000;
+        gpt.effort = true;
+        client.set_other_model([&gpt](AiUse use){
+            return use == AiUse::PLAY ? gpt : OtherModel();
+        });
+
+        const QJsonObject picture{{"type", "image"}, {"source", QJsonObject{{"type", "base64"}, {"data", "AAAA"}}}};
+        const auto result_of = [](const char* id, const QJsonArray& content){
+            return QJsonObject{{"type", "tool_result"}, {"tool_use_id", id}, {"content", content}};
+        };
+        const auto text_of = [](const char* text){
+            return QJsonObject{{"type", "text"}, {"text", text}};
+        };
+        ClaudeRequest request;
+        request.model = "claude-sonnet-5-6";
+        request.max_tokens = 32000;
+        request.effort = "low";
+        request.system = "You play.";
+        request.use = AiUse::PLAY;
+        request.thread = std::make_shared<MessageThread>();
+        request.messages = QJsonArray{
+            QJsonObject{{"role", "user"}, {"content", "Play."}},
+            QJsonObject{{"role", "assistant"}, {"content", QJsonArray{
+                QJsonObject{{"type", "thinking"}, {"thinking", "Hm."}, {"signature", "x"}},
+                QJsonObject{{"type", "tool_use"}, {"id", "a"}, {"name", "look"}, {"input", QJsonObject()}},
+                QJsonObject{{"type", "tool_use"}, {"id", "b"}, {"name", "look"}, {"input", QJsonObject()}},
+            }}},
+            QJsonObject{{"role", "user"}, {"content", QJsonArray{
+                result_of("a", QJsonArray{text_of("Seen."), picture}), result_of("b", QJsonArray{text_of("Too.")}),
+                text_of("Go on."),
+            }}},
+        };
+        const auto ask = [&]{
+            QEventLoop wait;
+            ClaudeReply answered;
+            answered.error_message = "no answer";
+            const std::shared_ptr<HttpCall> asked = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                answered = answer;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            return answered;
+        };
+        const auto body_of = [](const HttpRequest& sent){
+            return QJsonDocument::fromJson(sent.body).object();
+        };
+        const auto last_types = [&](const HttpRequest& sent){
+            QStringList types;
+            for (const QJsonValue& block : body_of(sent).value("messages").toArray().last().toObject().value("content").toArray()){
+                types.append(block.toObject().value("type").toString());
+            }
+            return types.join(' ');
+        };
+
+        ClaudeReply reply = ask();
+        check(
+            reply.ok && transport.requests.size() == 1 &&
+            transport.requests[0].url.toString() == "https://openrouter.ai/api/v1/messages",
+            ("OpenRouter is asked at its own address: " + reply.error_message).toLatin1().constData()
+        );
+        if (!transport.requests.empty()){
+            const HttpRequest& sent = transport.requests[0];
+            QStringList names;
+            bool bearer = false;
+            for (const HttpHeader& header : sent.headers){
+                names.append(QString::fromLatin1(header.name));
+                bearer = bearer || (header.name == "authorization" && header.value == "Bearer sk-or-test");
+            }
+            check(
+                bearer && names.size() == 3 && names.contains("anthropic-version") && names.contains("content-type"),
+                "OpenRouter gets its own key, and nothing that names the program or the user"
+            );
+            const QJsonObject body = body_of(sent);
+            check(
+                body.value("model").toString() == "openai/gpt-6.2-sol" && body.value("max_tokens").toInt() == 8000 &&
+                body.value("output_config").toObject().value("effort").toString() == "low" &&
+                !body.contains("cache_control") && !body.contains("thread") && !body.contains("thinking"),
+                "a request for a model at OpenRouter: no more than that model gives, and nothing that is only Claude's"
+            );
+            check(
+                last_types(sent) == "tool_result tool_result text image text",
+                ("a picture comes behind the results of the tools: " + last_types(sent)).toLatin1().constData()
+            );
+            check(
+                has_no_picture_inside(body.value("messages").toArray()),
+                "and is no longer inside a result"
+            );
+        }
+        const double at_price = (472.0 * 2 + 89.0 * 10) / 1000000;
+        check(
+            reply.usage.cost_known && about_equal(reply.usage.cost_usd, at_price) && about_equal(spent, at_price),
+            "what it cost, at the prices of OpenRouter's list"
+        );
+        spent = 0;
+        transport.stream.replace("\"usage\":{\"output_tokens\":89}", "\"usage\":{\"output_tokens\":89,\"cost\":0.0123}");
+        reply = ask();
+        check(
+            reply.ok && about_equal(reply.usage.cost_usd, 0.0123) && about_equal(spent, 0.0123),
+            "what it cost, as OpenRouter says it"
+        );
+
+        request.use = AiUse::CHAT;
+        request.thread.reset();
+        reply = ask();
+        check(
+            reply.ok && transport.requests.back().url.host() == "api.anthropic.com" &&
+            last_types(transport.requests.back()) == "tool_result tool_result text",
+            "the chat still asks Claude, with the picture where it was"
+        );
+        request.use = AiUse::PLAY;
+
+        //  Claude at OpenRouter takes what Claude takes.
+        const OtherModel before = gpt;
+        gpt.model = "anthropic/claude-sonnet-5.6";
+        reply = ask();
+        check(
+            reply.ok && body_of(transport.requests.back()).contains("cache_control") &&
+            last_types(transport.requests.back()) == "tool_result tool_result text",
+            "Claude at OpenRouter is told to cache, and gets its pictures as results"
+        );
+        gpt = before;
+
+        //  What a model does not take is left out, for that model alone.
+        transport.errors = {{400, R"({"type":"error","error":{"type":"invalid_request_error","message":"output_config.effort is not supported"}})"}};
+        reply = ask();
+        const bool without_effort = !body_of(transport.requests.back()).contains("output_config");
+        gpt.model = "openai/gpt-6-luna";
+        ask();
+        check(
+            reply.ok && without_effort && body_of(transport.requests.back()).contains("output_config"),
+            "an effort that one model does not take is still sent to another"
+        );
+        gpt = before;
+        transport.errors = {{400, R"({"error":{"message":"Invalid signature in thinking block","code":400}})"}};
+        reply = ask();
+        check(
+            reply.ok && !transport.requests.back().body.contains("\"thinking\"") && !transport.requests.back().body.contains("Hm."),
+            "thinking that a model does not take back is left out"
+        );
+
+        //  No credit, no key, over the limit: never Claude instead.
+        transport.errors = {{402, R"({"error":{"message":"Insufficient credits","code":402}})"}};
+        size_t asked = transport.requests.size();
+        reply = ask();
+        check(
+            !reply.ok && transport.requests.size() == asked + 1 && reply.error_message.contains("credit at OpenRouter"),
+            "without credit it is not asked again, and the user is told"
+        );
+        asked = transport.requests.size();
+        gpt.key.clear();
+        reply = ask();
+        check(
+            !reply.ok && reply.error_type == "no_key" && reply.error_message.contains("OpenRouter") && transport.requests.size() == asked,
+            "without a key of OpenRouter nothing is asked, also not Claude"
+        );
+        gpt = before;
+        refusal = "Over the limit.";
+        check(ask().error_type == "budget" && transport.requests.size() == asked, "over the cost limit nothing goes to OpenRouter");
+        gpt.input_usd = 0;
+        gpt.output_usd = 0;
+        check(ask().ok, "a free model is not held to the cost limits");
+        check(ask().error_type == "budget", "until OpenRouter says that an answer of it cost something");
+        gpt = before;
+        refusal.clear();
+
+        //  A short answer leaves room to think, and the answer fits with what is asked.
+        request.max_tokens = 200;
+        ask();
+        const int room = body_of(transport.requests.back()).value("max_tokens").toInt();
+        gpt.context = 8192;
+        ask();
+        check(
+            room == 4096 && body_of(transport.requests.back()).value("max_tokens").toInt() == 2048,
+            "a model that thinks has room for its answer, and no more than it can take"
+        );
+        gpt = before;
+
+        //  Nobody waits for the rest: what came in counts all the same.
+        {
+            spent = 0;
+            std::shared_ptr<HttpCall> stopped;
+            QEventLoop wait;
+            ClaudeEvents events;
+            events.text = [&](const QString&){
+                stopped->abort();
+                QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            };
+            bool answered = false;
+            stopped = client.send(request, events, [&](const ClaudeReply&){
+                answered = true;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            check(
+                !answered && spent >= 472.0 * 2 / 1000000 && spent < at_price,
+                "an answer that is stopped halfway counts for what came in"
+            );
+        }
+
+        //  A model that sees no pictures.
+        gpt.pictures = false;
+        asked = transport.requests.size();
+        reply = ask();
+        check(
+            !reply.ok && reply.error_message.contains("does not see pictures") && transport.requests.size() == asked,
+            "what plays does not go on with a model that sees nothing"
+        );
+        request.use = AiUse::CHAT;
+        request.ask = std::make_shared<const OtherModel>(gpt);
+        reply = ask();
+        check(
+            reply.ok && !transport.requests.back().body.contains("\"image\"") &&
+            transport.requests.back().body.contains("A picture that you cannot see"),
+            "a conversation with pictures goes on with such a model, without them"
+        );
+        request.use = AiUse::PLAY;
+        request.ask.reset();
+        gpt = before;
+
+        {
+            MessageStream stream;
+            stream.feed(
+                "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"functions.look:0\",\"name\":\"look\",\"input\":{}}}\n\n"
+                "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n"
+                "data: {\"type\":\"error\",\"error\":{\"code\":429,\"message\":\"Slow down\"}}\n\n"
+            );
+            stream.finish();
+            check(
+                stream.content().at(0).toObject().value("id").toString() == "functions_look_0" &&
+                stream.failed() && stream.error_status() == 429,
+                "a call of another AI has a name that Claude takes, and an error halfway has its number"
+            );
+        }
+
+        check(
+            openrouter_error_text("", 401, "User not found.").contains("did not accept the key") &&
+            openrouter_error_text("", 404, "No endpoints found that support tool use.").contains("cannot use tools") &&
+            openrouter_error_text("", 404, "No endpoints found that support image input").contains("cannot see pictures") &&
+            openrouter_error_text("", 404, "No endpoints found matching your data policy").contains("privacy settings") &&
+            openrouter_error_text("", 429, "Rate limit exceeded: free-models-per-day").contains("tomorrow") &&
+            openrouter_error_text("", 429, "Rate limit exceeded").contains("slow down") &&
+            openrouter_error_text("network", 0, "Host not found").contains("No answer from OpenRouter"),
+            "words for the user when OpenRouter fails"
+        );
+
+        //  (The example of RFC 7636, appendix B.)
+        check(
+            OpenRouterLogin::challenge_of("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") ==
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            "what goes along with the sign-in, as PKCE wants it"
+        );
+        QString code;
+        check(
+            OpenRouterLogin::read_answer("GET /openrouter/x?code=a%2Bcode HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", "/openrouter/x", code) &&
+            code == "a+code" &&
+            OpenRouterLogin::read_answer("GET /openrouter/x?error=access_denied HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
+            code.isEmpty() &&
+            !OpenRouterLogin::read_answer("GET /openrouter/y?code=a HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
+            !OpenRouterLogin::read_answer("GET /favicon.ico HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
+            !OpenRouterLogin::read_answer("POST /openrouter/x?code=a HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
+            !OpenRouterLogin::read_answer("", "/openrouter/x", code),
+            "the code of the browser is taken from its own page alone"
         );
     }
 
@@ -1755,6 +2217,15 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         settings.panel_width = 512;
         settings.api_workspace_id = "wrkspc_01SelfTest";
         settings.local_input_usd = 0.25;
+        settings.service = AiService::OPENROUTER;
+        settings.play_apart = true;
+        settings.play_service = AiService::LOCAL;
+        settings.openrouter_model.id = "openai/gpt-6.2-sol";
+        settings.openrouter_model.name = "OpenAI: GPT-6.2 Sol";
+        settings.openrouter_model.facts.input_usd = 2;
+        settings.openrouter_model.facts.output_usd = 10;
+        settings.openrouter_model.facts.max_output = 128000;
+        settings.openrouter_model.facts.effort = true;
         check(settings.save(settings_path), "the settings are saved");
         Settings again;
         again.load(settings_path);
@@ -1771,11 +2242,24 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             about_equal(again.local_input_usd, 0.25) && again.local_output_usd < 0 && Settings().local_input_usd < 0,
             "the price of a local model is back after a new start, and not filled in unless it was"
         );
+        check(
+            again.service == AiService::OPENROUTER && again.play_apart && again.play_service == AiService::LOCAL &&
+            Settings().service == AiService::CLAUDE && !Settings().play_apart,
+            "who answers and who plays is back after a new start, and Claude unless it was chosen"
+        );
+        check(
+            again.openrouter_model.id == "openai/gpt-6.2-sol" && again.openrouter_model.name == "OpenAI: GPT-6.2 Sol" &&
+            about_equal(again.openrouter_model.facts.input_usd, 2) && about_equal(again.openrouter_model.facts.output_usd, 10) &&
+            again.openrouter_model.facts.cache_read_usd < 0 && again.openrouter_model.facts.max_output == 128000 &&
+            again.openrouter_model.facts.effort && again.openrouter_model.facts.pictures &&
+            again.openrouter_play_model.id.isEmpty(),
+            "the model at OpenRouter is back after a new start, with its price"
+        );
         {
             //  As an earlier build saved it.
             QFile file(settings_path);
             if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)){
-                file.write("{\"chat_model\": \"claude-opus-5-5\", \"ask_at_usd\": 3}");
+                file.write("{\"chat_model\": \"claude-opus-5-5\", \"ask_at_usd\": 3, \"use_local_model\": true, \"local_model\": \"qwen3-vl:8b\"}");
             }
             file.close();
             Settings older;
@@ -1784,6 +2268,35 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 older.chat_model == Models::OPUS && about_equal(older.ask_at_usd, 3) && older.local_input_usd < 0,
                 "a model chosen in an earlier build goes on as its version of now"
             );
+            check(
+                older.service == AiService::LOCAL && !older.play_apart,
+                "a local model of an earlier build still answers"
+            );
+            if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                file.write("{\"use_local_model\": true, \"local_model\": \"\"}");
+            }
+            file.close();
+            Settings unfinished;
+            unfinished.load(settings_path);
+            check(unfinished.service == AiService::CLAUDE, "one without a name never answered: Claude still does");
+            //  And as a later build may save it.
+            if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)){
+                file.write("{\"service\": \"later\", \"play_service\": \"another\"}");
+            }
+            file.close();
+            Settings later;
+            later.load(settings_path);
+            const bool not_claude =
+                later.service == AiService::NOT_KNOWN && later.play_apart && later.play_service == AiService::NOT_KNOWN;
+            later.save(settings_path);
+            if (file.open(QIODevice::ReadOnly)){
+                const QJsonObject saved = QJsonDocument::fromJson(file.readAll()).object();
+                check(
+                    not_claude && saved.value("service").toString() == "later" && saved.value("play_service").toString() == "another",
+                    "an AI that only a later build knows is not taken for Claude, and stays chosen for that build"
+                );
+            }
+            file.close();
         }
         QFile::remove(settings_path);
     }

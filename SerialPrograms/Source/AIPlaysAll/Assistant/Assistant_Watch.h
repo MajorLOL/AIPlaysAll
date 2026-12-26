@@ -109,6 +109,9 @@ private:
     std::shared_ptr<HttpCall> m_call;
     //  A problem was reported and the game has not been seen since.
     bool m_reported = false;
+    //  Why the last look gave no verdict, as the log has it: said once.
+    QString m_problem;
+    void no_verdict(const QString& why);
     std::shared_ptr<bool> m_alive;
 };
 

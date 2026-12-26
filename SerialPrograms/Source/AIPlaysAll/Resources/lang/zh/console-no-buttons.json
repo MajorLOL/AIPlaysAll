@@ -1,0 +1,5 @@
+{
+ "The console does not take the buttons of the board. Check that the console is on and that the board is paired with it, and press Start again.": "主机不接受开发板的按键。请检查主机是否已开机、开发板是否已与它配对，然后再次点击“开始”。",
+ "The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.": "主机不接受开发板的按键。请检查主机是否已开机。拔下开发板与主机之间的 USB 线，等待 10 秒，重新插上，然后点击“开始”。在 Switch 上，必须开启“Pro 手柄的有线通信（Pro Controller Wired Communication）”。",
+ "Board: it answers, but the console does not take its buttons. Check that the console is on, and the cable between the two.": "开发板：有响应，但主机不接受它的按键。请检查主机是否已开机，以及两者之间的线。"
+}

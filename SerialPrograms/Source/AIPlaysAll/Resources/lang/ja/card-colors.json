@@ -1,0 +1,14 @@
+{
+ "Check colors": "色を確認",
+ "Check the colors of the card": "キャプチャーボードの色を確認",
+ "On the Switch, open your user page from HOME, then Edit Profile and the icon. Pick any character and stop on the page with the background colors.": "SwitchのHOMEメニューからユーザーのページを開き、「プロフィール編集（Edit Profile）」、アイコンの順に進みます。好きなキャラクターを選び、背景の色を選ぶページで止めてください。",
+ "Got the first colors": "最初の色を取得しました",
+ "Now scroll the colors on the Switch all the way down.": "次に、Switchで色の一覧を一番下までスクロールしてください。",
+ "Now scroll the colors on the Switch all the way up.": "次に、Switchで色の一覧を一番上までスクロールしてください。",
+ "The colors are right": "色は正常です",
+ "The card shows the colors as they are (%1). Programs that look at colors see what you see.": "キャプチャーボードは色をそのまま映しています（%1）。色を調べるプログラムにも、目に見えるとおりの色が届きます。",
+ "The card changes the colors": "キャプチャーボードで色が変わっています",
+ "It shows them like %1: brighter, with more contrast or more green. Most programs cope. If one misses things, turn off HDR and extra contrast or color in the card's settings.": "%1のような色で映ります。実際より明るい、コントラストが強い、または緑が強い色です。ほとんどのプログラムは問題なく動作します。見落としがある場合は、キャプチャーボードの設定で、HDRと、コントラストや色の強調をオフにしてください。",
+ "Colors of an unknown card": "未知のキャプチャーボードの色",
+ "Only one end of the list was read.": "読み取れたのは、一覧の片方の端だけです。"
+}

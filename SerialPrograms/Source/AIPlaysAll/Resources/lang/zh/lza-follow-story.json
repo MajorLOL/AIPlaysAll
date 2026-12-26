@@ -1,0 +1,5 @@
+{
+ "<b>Game Language:</b><br>For the names of the places to fly to.": "<b>游戏语言：</b><br>用于识别飞行目的地的地名。",
+ "<b>Z-A Royale:</b><br>When the minimap shows no mission, the story often waits for ticket points: battle in the Battle Zones by night until it goes on. By day the program waits for the night.": "<b>ZA 登峰战：</b><br>小地图上没有显示任务时，剧情往往在等你攒够券点：夜间在对战特区进行对战，直到剧情继续。白天时程序会等到夜晚。",
+ "<b>Loads of the save:</b><br>When it cannot go on, load the latest save and try again, up to this many times without a mission completed in between.": "<b>读取存档的次数：</b><br>无法继续时，读取最近一次存档并重试；期间没有完成任何任务的情况下，最多重试这么多次。"
+}

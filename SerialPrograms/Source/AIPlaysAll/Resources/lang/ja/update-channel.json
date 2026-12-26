@@ -1,0 +1,7 @@
+{
+ "Beta builds: tried by hand first, about one a week": "ベータ版：先に人の手で試したビルド、週に約1回",
+ "Every build: each change, several a day": "すべてのビルド：変更のたびに公開、1日に数回",
+ "No beta is published yet.": "公開されたベータ版はまだありません。",
+ "Up to date: build %1 is the newest beta.": "最新の状態です：ビルド%1は最新のベータ版です。",
+ "This build (%1) is newer than the newest beta (%2).": "このビルド（%1）は、最新のベータ版（%2）より新しいビルドです。"
+}
