@@ -153,6 +153,17 @@ public:
     //  the stream stands still and it was the one of before, so that nobody can
     //  tell what an action did. (Only where a console knows it.)
     virtual bool picture_is_new() const{ return true; }
+    //  For measuring (ClaudePlays_Measure.h), on a console that takes a press
+    //  ahead of time (a board): the picture as it is now, also while a press
+    //  still lasts, and "duration" passing here without a word to the
+    //  console. Elsewhere hold() returns once the press is over, and they are
+    //  screen() and wait().
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use){
+        return screen(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration){
+        wait(duration);
+    }
     //  The text in a picture as the program reads it, its lines from top to
     //  bottom.
     virtual std::string read_text(const ImageViewRGB32& picture) = 0;

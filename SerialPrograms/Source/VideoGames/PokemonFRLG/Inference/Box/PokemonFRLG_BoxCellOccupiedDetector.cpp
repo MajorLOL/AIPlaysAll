@@ -4,11 +4,11 @@
  *
  */
 
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonFRLG_BoxCellOccupiedDetector.h"
 
 namespace PokemonAutomation{
@@ -29,16 +29,18 @@ bool BoxCellOccupiedDetector::detect(const ImageViewRGB32& screen){
     return image_stats(extract_box_reference(game_screen, m_box)).stddev.sum() > 10.0;
 }
 
-class Test_BoxCellOccupiedDetector : public UnitTest{
+class Test_BoxCellOccupiedDetector : public ImageUnitTest{
 public:
     Test_BoxCellOccupiedDetector(const std::string& image, bool expected)
-        : UnitTest("PokemonFRLG::BoxCellOccupiedDetector - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        : ImageUnitTest("PokemonFRLG::BoxCellOccupiedDetector - " + image, {image})
         , m_expected(expected)
     {}
 
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        ImageRGB32 image(m_image);
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
         BoxCellOccupiedDetector detector;
         const bool result = detector.detect(image);
         if (result == m_expected){
@@ -48,7 +50,6 @@ public:
     }
 
 private:
-    std::string m_image;
     bool m_expected;
 };
 

@@ -33,6 +33,7 @@
 #include "ClaudePlays_Calibrate.h"
 #include "ClaudePlays_Consoles.h"
 #include "ClaudePlays_KnownGames.h"
+#include "ClaudePlays_Measure.h"
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Sees_Tests.h"
@@ -144,6 +145,7 @@ public:
         std::string failures;
         console_traits_tests(failures);
         calibration_tests(failures);
+        measure_tests(failures);
         known_games_tests(failures);
         //  The player takes the controller with the keyboard.
         {
