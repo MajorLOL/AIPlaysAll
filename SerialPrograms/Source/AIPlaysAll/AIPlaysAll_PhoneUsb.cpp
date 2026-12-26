@@ -1023,6 +1023,15 @@ const QRegularExpression& app_package(){
     static const QRegularExpression re("^com\\.nianticlabs\\.pokemongo[A-Za-z0-9._]{0,60}\\z");
     return re;
 }
+//  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read) and
+//  Fate/Grand Order (each region is an app of its own). The same list is in Mobile/agent (OTHER_GAMES).
+bool app_allowed(const QString& package){
+    static const QRegularExpression others(
+        "^com\\.(YoStarEN\\.(Arknights|AzurLane)"
+        "|(aniplex\\.fategrandorder|bilibili\\.fatego|komoe\\.fgomycard|netmarble\\.fgok)[A-Za-z0-9._]{0,40})\\z"
+    );
+    return app_package().match(package).hasMatch() || others.match(package).hasMatch();
+}
 const QRegularExpression& text_allowed(){
     static const QRegularExpression re("^[A-Za-z0-9 ._@:,/+&-]*$");
     return re;
@@ -1389,7 +1398,7 @@ private:
     static QJsonArray features(){
         QJsonArray list;
         for (const char* feature : {"tap_kind", "app", "touch", "app_list", "heat", "power", "display",
-                                     "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb"}){
+                                     "audio", "screen_jpeg", "video_h264", "scrcpy_touch", "usb", "app_games"}){
             list.append(feature);
         }
         return list;
@@ -1797,13 +1806,15 @@ private:
     QJsonObject app(const QJsonObject& body){
         const QString action = body.value("action").toString();
         const QString package = body.value("package").toString();
-        if (action == "list"){
-            const QString out = adb_shell({"pm", "list", "packages", "pokemongo"});
+        //  "list": the Pokemon GO apps. "games": every app that may be closed and started.
+        const bool games = action == "games";
+        if (games || action == "list"){
+            const QString out = adb_shell(games ? QStringList{"pm", "list", "packages"} : QStringList{"pm", "list", "packages", "pokemongo"});
             QJsonArray found;
             QStringList names;
             for (const QString& line : out.split('\n')){
                 const QString name = line.trimmed().startsWith("package:") ? line.trimmed().mid(8) : QString();
-                if (!name.isEmpty() && app_package().match(name).hasMatch() && !names.contains(name)){
+                if (!name.isEmpty() && (games ? app_allowed(name) : app_package().match(name).hasMatch()) && !names.contains(name)){
                     names << name;
                 }
             }
@@ -1817,10 +1828,10 @@ private:
             return QJsonObject{{"packages", found}};
         }
         if (action != "stop" && action != "start" && action != "state" && action != "end"){
-            throw HttpError{400, "action is \"stop\", \"start\", \"state\", \"end\" or \"list\""};
+            throw HttpError{400, "action is \"stop\", \"start\", \"state\", \"end\", \"list\" or \"games\""};
         }
-        if (!app_package().match(package).hasMatch()){
-            throw HttpError{400, "package is the name of a Pokemon GO app (com.nianticlabs.pokemongo...)"};
+        if (!app_allowed(package)){
+            throw HttpError{400, "package is the name of a Pokemon GO app (com.nianticlabs.pokemongo...) or of another game that has a program"};
         }
         if (action == "stop"){
             adb_shell({"am", "force-stop", package});

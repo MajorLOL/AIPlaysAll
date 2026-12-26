@@ -13,6 +13,8 @@ How to keep this list:
 
 - **FireRed / LeafGreen AutoStory** has run on a real Switch as far as the Elite Four (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](FRLG-AUTOSTORY.md) shows where it goes.
 - **Pokémon GO Auto play** has run on a few phones only, and some screens of the game are not known yet: it can stop on one of those and start the app again.
+- **Arknights** has not run on a phone yet. Its programs know only the English version, with the normal home screen (not another theme).
+- **Fate/Grand Order** has not run on a phone yet. The first thing to try is *What the Program Sees*: it touches nothing and says whether your phone is understood.
 - **Most consoles** other than the Switch have never been tried with a real console: expect setup problems, and tell us what you find.
 - **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. Co-op from the chat (`!join`) and the commentary have not run on a real stream yet.
 - **Controllers of the Switch 2** (Pro Controller 2, Joy-Con 2, GameCube controller) on this computer cannot be read yet, by cable or Bluetooth, so they play neither the console nor Co-op. Use a Pro Controller of the first Switch, or an Xbox or PlayStation pad.

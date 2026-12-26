@@ -378,6 +378,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/OTHERS.md`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`
@@ -429,6 +436,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`
@@ -1238,3 +1250,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp` (the setup's check remembers the board itself), `AIPlaysAll_RemotePlay.cpp` (the boards of players 3 and 4 are not remembered as the installation's)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-trade-two-switches.json`
+
+## Fate/Grand Order on the Android phone (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/FateGrandOrder/` (`FateGrandOrder.cpp`, `FateGrandOrder.h`, `FateGrandOrder_Bot.cpp`, `FateGrandOrder_Bot.h`, `FateGrandOrder_Command.cpp`, `FateGrandOrder_Command.h`, `FateGrandOrder_PictureList.cpp`, `FateGrandOrder_Places.h`, `FateGrandOrder_Tests.cpp`, `FateGrandOrder_Tests.h`, `FateGrandOrder_Vision.cpp`, `FateGrandOrder_Vision.h`)
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/FGA-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/fate-grand-order.json`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_PhoneGame.cpp`

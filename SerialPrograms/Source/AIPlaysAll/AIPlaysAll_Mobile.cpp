@@ -1743,8 +1743,16 @@ bool MobileAgent::app_end(const QString& package, QString* error) const{
 }
 
 bool MobileAgent::app_list(QStringList& packages, QString* error) const{
+    return app_packages("list", packages, error);
+}
+
+bool MobileAgent::app_games(QStringList& packages, QString* error) const{
+    return app_packages("games", packages, error);
+}
+
+bool MobileAgent::app_packages(const char* action, QStringList& packages, QString* error) const{
     QJsonObject body;
-    body["action"] = "list";
+    body["action"] = QString::fromLatin1(action);
     Reply reply;
     if (!request("POST", "/v1/app", QJsonDocument(body).toJson(QJsonDocument::Compact), reply, error)){
         return false;
@@ -4907,6 +4915,26 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 usb_can_play = usb_can_play && usb_info.features.contains(QString::fromLatin1(feature));
             }
             check(usb_can_play, "info on USB says what Auto play needs (" + usb_info.features.join(", ") + ")");
+            //  The other games that have programs of their own (Arknights, Azur Lane, Fate/Grand Order): listed, closed and started like
+            //  Pokemon GO, and no other app.
+            {
+                qputenv("FAKE_PACKAGES", "package:com.YoStarEN.AzurLane|package:com.android.settings|package:com.nianticlabs.pokemongo|package:com.YoStarEN.Arknights");
+                QStringList games;
+                usb_error.clear();
+                check(usb_info.features.contains("app_games") && usb_phone.app_games(games, &usb_error), "the installed games are asked for: " + usb_error);
+                check(games == QStringList({"com.nianticlabs.pokemongo", "com.YoStarEN.Arknights", "com.YoStarEN.AzurLane"}),
+                    "every game that has a program, and nothing else (" + games.join(", ") + ")");
+                QStringList go;
+                check(usb_phone.app_list(go, &usb_error) && go == QStringList{"com.nianticlabs.pokemongo"}, "and Pokemon GO's own list is only its own (" + go.join(", ") + ")");
+                qunsetenv("FAKE_PACKAGES");
+                usb_error.clear();
+                check(usb_phone.app_start("com.YoStarEN.Arknights", &usb_error), "another game is started: " + usb_error);
+                check(usb_phone.app_end("com.YoStarEN.Arknights", &usb_error) && usb_phone.app_stop("com.aniplex.fategrandorder.en", &usb_error),
+                    "and closed: " + usb_error);
+                check(!usb_phone.app_stop("com.android.settings", &usb_error) && !usb_phone.app_start("com.YoStarEN.AzurLane; reboot", &usb_error)
+                        && !usb_phone.app_start("com.YoStarEN.AzurLane2", &usb_error),
+                    "an app without a program and a name that could be a command are refused (" + usb_error + ")");
+            }
             usb_error.clear();
             check(usb_phone.tap(100, 200, 120, &usb_error), "the first tap on USB (through input while scrcpy's server starts): " + usb_error);
             //  Then the touches go to scrcpy's server: the fake one writes what it gets.
