@@ -1,10 +1,7 @@
 {
- "A local model answers (Settings, Where the AI runs).": "ローカルモデルが回答します（「設定」の「AIの実行場所」）。",
- "A local model answers: %1. It is chosen under \"Where the AI runs\".": "ローカルモデルが回答します：%1。「AIの実行場所」で選択されています。",
  "Asking the local model... (a big model may take a minute)": "ローカルモデルに問い合わせ中...（大きなモデルでは1分ほどかかることがあります）",
  "Enter the address of the server and the name of the model first.": "先に、サーバーのアドレスとモデルの名前を入力してください。",
  "Fills in the usual address of that server on this computer.": "このPCでそのサーバーが通常使うアドレスを自動で入力します。",
- "It works: everything of AIPlaysAll's AI goes to this model now.": "動作しています。これからAIPlaysAllのAIはすべてこのモデルを使います。",
  "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, llama.cpp...) and is the address right?": "%1のローカルモデルのサーバーから応答がありません（%2）。サーバー（Ollama、LM Studio、llama.cppなど）は動いていて、アドレスは正しいですか？",
  "No key: most local servers need none.": "キーなし：ほとんどのローカルサーバーでは必要ありません。",
  "Not everything works with this model: see above.": "このモデルでは動作しない機能があります。上を見てください。",
@@ -25,7 +22,6 @@
  "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays work through tools: choose a model that supports them.": "ツール：呼び出すように頼んだツールを使わずに回答しました。チャットとAI Playsはツールを使って動作するため、ツールに対応したモデルを選んでください。",
  "Tools: no. %1": "ツール：非対応。%1",
  "Tools: yes, it called the tool it was given.": "ツール：対応しています。渡したツールを呼び出しました。",
- "Where the AI runs": "AIの実行場所",
  "Claude, through Anthropic's API (the default)": "Claude（AnthropicのAPI経由、デフォルト）",
  "A local model (Ollama, LM Studio, llama.cpp...)": "ローカルモデル（Ollama、LM Studio、llama.cppなど）",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "サーバーがMessages API（/v1/messages）に対応している必要があります。対応しているのは、Ollama 0.14以降、LM Studio 0.4.1以降、llama.cppの2025年12月以降のllama-serverです。モデルはツールに対応している必要があります（AIPlaysAllのAI機能はすべてツールを通じて動きます）。さらに、AI Playsと「ゲームを見る」機能には、画像を認識できるモデル（Qwen3-VLやGemma 3などのビジョンモデル）が必要です。コンテキストは32,768トークン以上にしてください。AI Playsの指示だけでも長いためです。",
