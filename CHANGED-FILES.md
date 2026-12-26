@@ -1106,6 +1106,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `Common/Cpp/TestRunners/ParallelUnitTestRunner.cpp`, `ParallelUnitTestRunner.h`
 
+## Picture tests in the colors of other capture cards (26 December 2026)
+
+- M `Common/Cpp/TestRunners/TestImageDistortionManager.cpp`, `TestImageDistortionManager.h`, `SerialPrograms/Source/Tests/ImageUnitTest.cpp`, `ImageUnitTest.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`, `AIPlaysAll_TestImageColors.h`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `ML_PaddleOCRPipeline.h` (`cut_off_page_arrow()`)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxCellOccupiedDetector.cpp`, `PokemonFRLG_BoxCellReader.cpp`, `PokemonFRLG_BoxGenderReader.cpp`, `PokemonFRLG_BoxSelectionModeDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests, and the flag in the Linux build)
+
 ## Closing the part that keeps the last video frames (23 December 2026)
 
 - A `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_Tests.cpp`, `StreamHistoryTracker_Tests.h`

@@ -19,6 +19,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll_MgbaCore.h"
+#include "AIPlaysAll_RunHealth.h"
 #include "AIPlaysAll_MoreCheckups.h"
 
 namespace PokemonAutomation{
@@ -166,10 +167,15 @@ CheckResult mgba_check_result(MgbaFound found, const std::string& game, const st
 CheckResult steadiness_check_result(const QJsonObject& saved){
     QStringList lines;
     QStringList failed;
+    bool from_the_end = false;
     for (auto iter = saved.begin(); iter != saved.end(); ++iter){
         const QJsonObject entry = iter.value().toObject();
         const int presses = entry.value("presses").toInt(0);
         if (presses <= 0){
+            continue;
+        }
+        if (!reaction_from_press(entry)){
+            from_the_end = true;
             continue;
         }
         const bool passed = entry.value("passed").toBool(false);
@@ -190,7 +196,10 @@ CheckResult steadiness_check_result(const QJsonObject& saved){
     }
     if (lines.isEmpty()){
         return made_as(STEADY_ID, STEADY_NAME, CheckState::SKIPPED,
-            "Not run yet on any console.", {},
+            from_the_end
+                ? "Only run with an older version, which counted from the end of a press. Those times say too little and are left out."
+                : "Not run yet on any console.",
+            {},
             "Start AI Plays once with \"Test the reaction time strictly\" on, with a menu on the screen."
         );
     }
@@ -241,10 +250,28 @@ int more_checkup_tests(std::string& report){
     expect(wrong.state == CheckState::FAILED && !wrong.fix.isEmpty(), "wrong: failed, with what to do");
 
     expect(steadiness_check_result(QJsonObject()).state == CheckState::SKIPPED, "steadiness, nothing kept: skipped");
-    QJsonObject good{{"passed", true}, {"presses", 100}, {"missed", 0}, {"median_ms", 80}, {"p99_ms", 110}, {"date", "2026-11-28"}};
-    QJsonObject bad{{"passed", false}, {"presses", 100}, {"missed", 2}, {"median_ms", 80}, {"p99_ms", 200}};
+    QJsonObject good{
+        {"passed", true}, {"presses", 100}, {"missed", 0}, {"median_ms", 80}, {"p99_ms", 110}, {"date", "2026-12-24"},
+        {REACTION_COUNTS_FROM, REACTION_FROM_PRESS},
+    };
+    QJsonObject bad{
+        {"passed", false}, {"presses", 100}, {"missed", 2}, {"median_ms", 80}, {"p99_ms", 200},
+        {REACTION_COUNTS_FROM, REACTION_FROM_PRESS},
+    };
     const CheckResult ok = steadiness_check_result(QJsonObject{{"SW1", good}});
     expect(ok.state == CheckState::OK && ok.detail.contains("SW1: 100 of 100 seen, median 80 ms, p99 110 ms"), "steadiness, passed: ok, with the numbers");
+    //  A wired and a wireless board on one console: both are told.
+    const CheckResult both = steadiness_check_result(QJsonObject{{"switch wired", good}, {"switch wireless", good}});
+    expect(both.detail.contains("switch wired: 100") && both.detail.contains("switch wireless: 100"), "steadiness, two boards: both told");
+    //  Counted from the end of the press, as before 24 December 2026.
+    QJsonObject from_the_end = bad;
+    from_the_end.remove(REACTION_COUNTS_FROM);
+    const CheckResult old = steadiness_check_result(QJsonObject{{"PS4", from_the_end}});
+    expect(old.state == CheckState::SKIPPED && old.detail.contains("older version"), "steadiness, only old results: skipped, and it says why");
+    expect(
+        steadiness_check_result(QJsonObject{{"SW1", good}, {"PS4", from_the_end}}).state == CheckState::OK,
+        "steadiness, an old result does not count"
+    );
     const CheckResult warn = steadiness_check_result(QJsonObject{{"SW1", good}, {"PS4", bad}});
     expect(warn.state == CheckState::WARNING && warn.detail.contains("PS4") && !warn.fix.isEmpty(), "steadiness, one failed: a warning naming it");
     expect(warn.detail.contains("98 of 100"), "steadiness, the missed presses counted");

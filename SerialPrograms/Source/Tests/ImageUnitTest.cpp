@@ -9,6 +9,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Filesystem/FilePath.h"
 #include "Common/Cpp/Filesystem/Filesystem.h"
+#include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/TestRunners/TestImageDistortionManager.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_OpenCV.h"
 #include "CommonFramework/GlobalAutoPaths.h"
@@ -157,6 +158,89 @@ UnitTestResult ImageUnitTest::run(Logger& logger, CancellableScope& scope) const
     }
     UnitTestResult failed(UnitTestResult::FAILED, "Failed on following image distortions:" + failures);
     return failed;
+}
+
+
+
+namespace{
+
+//  What `load_test_image()` does in the run of `run_with_test_image_distortions()` in this thread.
+struct TestImageLoads{
+    //  The distortion to load the images with. nullptr: as they are.
+    const std::string* distortion_label = nullptr;
+    //  How many of the images loaded so far have a known capture setup.
+    size_t labeled_images = 0;
+};
+thread_local TestImageLoads* current_test_image_loads = nullptr;
+
+//  Run `test` with `loads` as this thread's `current_test_image_loads`.
+UnitTestResult run_with_loads(TestImageLoads& loads, const std::function<UnitTestResult()>& test){
+    TestImageLoads* const previous = current_test_image_loads;
+    current_test_image_loads = &loads;
+    ScopeExit restore([previous]{
+        current_test_image_loads = previous;
+    });
+    return test();
+}
+
+}
+
+
+ImageRGB32 load_test_image_file(const std::string& file, const std::string& label_path){
+    ImageRGB32 image(file);
+    const TestImageDistortionManager* manager = test_image_distortion_manager();
+    TestImageLoads* const loads = current_test_image_loads;
+    if (manager == nullptr || loads == nullptr || manager->num_applicable_distortions({label_path}) == 0){
+        return image;
+    }
+    loads->labeled_images++;
+    if (loads->distortion_label == nullptr){
+        return image;
+    }
+    const ColorTransform3x4* transform = manager->transform(label_path, *loads->distortion_label);
+    return transform == nullptr ? std::move(image) : apply_color_transform(image, *transform);
+}
+
+ImageRGB32 load_test_image(const std::string& path){
+    return load_test_image_file(UNIT_TEST_RESOURCE_PATH() + path, path);
+}
+
+UnitTestResult run_with_test_image_distortions(
+    Logger& logger, CancellableScope& scope,
+    const std::string& test_name,
+    const std::function<UnitTestResult()>& test
+){
+    TestImageLoads as_they_are;
+    UnitTestResult result = run_with_loads(as_they_are, test);
+    const TestImageDistortionManager* manager = test_image_distortion_manager();
+    if (result.result != UnitTestResult::PASSED || manager == nullptr ||
+        as_they_are.labeled_images == 0 || STATIC_GLOBALS.GENERATE_TEST_GOLDEN_FILES
+    ){
+        return result;
+    }
+
+    std::string failures;
+    for (size_t c = 0; c < manager->num_test_distortions(); c++){
+        scope.throw_if_cancelled();
+        const std::string& distortion_label = manager->test_distortion_label(c);
+        TestImageLoads distorted;
+        distorted.distortion_label = &distortion_label;
+        UnitTestResult distorted_result = [&]{
+            try{
+                return run_with_loads(distorted, test);
+            }catch (Exception& e){
+                return UnitTestResult(UnitTestResult::FAILED, e.to_str());
+            }
+        }();
+        if (distorted_result.result != UnitTestResult::PASSED){
+            logger.log(test_name + " [" + distortion_label + "]: failed, Message: " + distorted_result.message, COLOR_RED);
+            failures += "\n- [" + distortion_label + "] " + distorted_result.message;
+        }
+    }
+    if (failures.empty()){
+        return result;
+    }
+    return UnitTestResult(UnitTestResult::FAILED, "Failed on following image distortions:" + failures);
 }
 
 

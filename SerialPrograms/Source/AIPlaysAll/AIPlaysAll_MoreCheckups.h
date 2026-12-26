@@ -42,7 +42,9 @@ MgbaFound mgba_found(bool listed, const std::string& error);
 CheckResult mgba_check_result(MgbaFound found, const std::string& game, const std::string& bridge, const std::string& error);
 
 //  What the reaction-time check makes of ClaudePlays-Steadiness.json (its
-//  object: console code -> {passed, presses, missed, median_ms, p99_ms, date}).
+//  object: console and kind of controller ("switch wired") -> {passed,
+//  presses, missed, median_ms, p99_ms, date, from}). Entries that count from
+//  the end of the press are left out (reaction_from_press()).
 CheckResult steadiness_check_result(const QJsonObject& saved);
 
 //  The tests of the above: the number that failed, what failed in "report".

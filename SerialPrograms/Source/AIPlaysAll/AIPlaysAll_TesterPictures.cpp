@@ -295,9 +295,13 @@ std::string run_tester_picture_case(Logger& logger, const std::string& json_file
     if (picture.empty() || !Filesystem::is_regular_file(picture)){
         return "The picture is not there: " + (picture.empty() ? file.stem().string() + ".png/.jpg" : picture);
     }
+    //  Its name in the list of the capture cards of the test images.
+    const std::string label_path = named.starts_with(REPOSITORY)
+        ? named.substr(REPOSITORY.size())
+        : "TesterPictures/" + Filesystem::Path(picture).filename().string();
     std::unique_ptr<ImageRGB32> frame;
     try{
-        frame = std::make_unique<ImageRGB32>(picture);
+        frame = std::make_unique<ImageRGB32>(load_test_image_file(picture, label_path));
     }catch (Exception& e){
         return "The picture cannot be loaded: " + e.message();
     }
@@ -351,16 +355,18 @@ public:
         //  The frame, and the OCR of the readers that read text.
         m_memory = MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
     }
-    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
-        bool skipped = false;
-        const std::string result = run_tester_picture_case(logger, m_file, &skipped);
-        if (skipped){
-            return UnitTestResult(UnitTestResult::SKIPPED, result);
-        }
-        if (result.empty()){
-            return true;
-        }
-        return result;
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [&]() -> UnitTestResult{
+            bool skipped = false;
+            const std::string result = run_tester_picture_case(logger, m_file, &skipped);
+            if (skipped){
+                return UnitTestResult(UnitTestResult::SKIPPED, result);
+            }
+            if (result.empty()){
+                return true;
+            }
+            return result;
+        });
     }
 private:
     const std::string m_file;
