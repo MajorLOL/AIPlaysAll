@@ -1,0 +1,40 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.02",
+    "title": "Chase Team Yell off the Rotom Bike on Route 5",
+    "metadata": {
+      "notes": "Starts on Route 5 just past the interviewer, where 05.01 saves. East along the road past the Pokémon Nursery to the foot of the long bridge, where two Team Yell grunts are after a man's bike; they battle the player one after the other, and the man hands over the Rotom Bike. Ends in control beside him at the bridge's west end.",
+      "source": "GamePilot 05.02-route-5-rotom-bike"
+    },
+    "events": [
+      {
+        "id": "to_team_yell",
+        "action": "walk_clearing_battles",
+        "why": "East along Route 5 past the Pokémon Nursery to the bridge, until Team Yell's scene starts.",
+        "args": {
+          "legs": [[90, 18000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "meet_team_yell",
+        "action": "await_battle",
+        "why": "A through the scene until the first grunt's battle menu shows.",
+        "args": {
+          "start_timeout_ms": 15000
+        }
+      },
+      {
+        "id": "team_yell",
+        "action": "mash_until_overworld",
+        "why": "A through the two grunts' battles one after the other and the Rotom Bike, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

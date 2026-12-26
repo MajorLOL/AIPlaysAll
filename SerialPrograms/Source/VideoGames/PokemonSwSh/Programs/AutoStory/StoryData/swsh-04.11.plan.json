@@ -1,0 +1,23 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.11",
+    "title": "Beat Gym Leader Milo for the Grass Badge",
+    "metadata": {
+      "notes": "Starts in the tunnel before Milo's pitch, where 04.10 saves. North out onto the pitch, which starts Milo's scene and the gym battle against his Gossifleur and Eldegoss, which Dynamaxes; the lead is expected to sweep. After the battle Milo hands over the Grass Badge, and in the stadium's lobby TM10 Magical Leaf; Marnie arrives there for her own challenge as control returns.",
+      "source": "GamePilot 04.11-turffield-milo"
+    },
+    "events": [
+      {
+        "id": "beat_milo",
+        "action": "gym_leader_battle",
+        "why": "North along the tunnel out onto the pitch, which starts Milo's scene, then A through the scene, the gym battle, the badge and the TM in the lobby, until control returns there.",
+        "args": {
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

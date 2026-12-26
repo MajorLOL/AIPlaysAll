@@ -1,0 +1,80 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.16",
+    "title": "Dinner with Chairman Rose at Hulbury's seafood restaurant",
+    "metadata": {
+      "notes": "Starts in front of Hulbury Stadium's doors after Oleana's reminder, where 05.15 saves. The Flying Taxi to Hulbury lands at the Pokémon Center; east along the street to the seafood restaurant, the Captain's Table, and north up its steps through its doors. Inside, north-east past the waiter and up the steps to the raised floor, where Chairman Rose, Oleana and Sonia start the dinner scene and Sonia gives TM79 Retaliate. Back down and out through the doors, where Hop is waiting and talks about the next badge. Ends in control on the restaurant's steps.",
+      "source": "GamePilot 05.16-hulbury-captains-table"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_taxi",
+        "why": "The Flying Taxi from the Town Map to Hulbury itself, which lands at the Pokémon Center's door.",
+        "args": {
+          "from": "hulbury",
+          "to": "hulbury"
+        }
+      },
+      {
+        "id": "to_restaurant",
+        "action": "walk",
+        "why": "East along the street from the Pokémon Center to the restaurant, north-east to the foot of its steps and north up them through the doors, until the screen fades inside.",
+        "args": {
+          "legs": [[90, 3000], [45, 900], [0, 2500]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_dinner",
+        "action": "walk",
+        "why": "North-east past the waiter to the foot of the steps up to the raised floor, then north-west onto them and north up them until Rose's scene starts, after the restaurant has loaded behind the doors' fade.",
+        "args": {
+          "legs": [[37, 1500], [323, 500], [0, 2500]],
+          "end": "dialog",
+          "stall_check": false,
+          "wait_first_ms": 4000
+        }
+      },
+      {
+        "id": "dinner",
+        "action": "mash_until_overworld",
+        "why": "A through the dinner scene with Rose, Oleana and Sonia and TM79 Retaliate, until control returns at the foot of the raised floor's steps.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_front_wall",
+        "action": "walk",
+        "why": "South-south-west from the steps until the wall beside the restaurant's entrance stops the player.",
+        "args": {
+          "legs": [[197, 3000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "out_of_restaurant",
+        "action": "walk",
+        "why": "South-west along the wall until its end at the entrance's east side snags the player, a short step west into the entrance's gap, then south out through it until the screen fades outside.",
+        "args": {
+          "legs": [[225, 2500], [270, 350], [180, 2500]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "hop",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's talk outside the doors, until control returns on the restaurant's steps.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -473,7 +473,12 @@ jobs:
           ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # the same as the Windows build
           path: 'dayfine-GamePilot'
           sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/images/board
+            src/games/pokemon/swsh/readers/test/scenes/area_banner
+            src/games/pokemon/swsh/readers/test/scenes/cup_lane
             src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/pens
+            src/games/pokemon/swsh/readers/test/scenes/wooloo
             src/games/pokemon/swsh/readers/test/scenes/y_comm
           sparse-checkout-cone-mode: true
 
@@ -484,7 +489,7 @@ jobs:
           to="CommandLineTests/PokemonSwSh/AutoStoryScreens"
           if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
           mkdir -p "$to"
-          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$to/"
+          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/{images/board,scenes/{area_banner,cup_lane,menus,pens,wooloo,y_comm}} "$to/"
 
       - name: Pokemon Automation's tests
         if: always() && steps.own_tests.outcome != 'skipped'

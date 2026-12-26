@@ -174,7 +174,7 @@ bool WalkMonitor::add(double at_ms, const std::optional<GroundMotion>& motion){
     m_stalled_ms = 0;
 
     double apart = 0;
-    if (motion->heading){
+    if (motion->heading && !m_free_camera){
         apart = angle_between(*motion->heading, m_heading);
         if (apart <= SLIDE_ANGLE){
             m_sliding_ms = 0;
@@ -187,8 +187,25 @@ bool WalkMonitor::add(double at_ms, const std::optional<GroundMotion>& motion){
             }
         }
     }
-    if (apart <= BACKWARD_ANGLE){
+    m_forward = apart <= BACKWARD_ANGLE;
+    if (m_forward){
         m_moved_ms += gap_ms;
+    }
+    return false;
+}
+
+bool WalkMonitor::finish(double duration_ms){
+    if (!m_first){
+        return false;
+    }
+    const double rest_ms = std::max(0., duration_ms - m_elapsed_ms);
+    m_elapsed_ms += rest_ms;
+    if (m_stalled_ms > 0){
+        m_stalled_ms += rest_ms;
+        return m_stall_check && m_stalled_ms >= STALL_MS;
+    }
+    if (m_forward){
+        m_moved_ms += rest_ms;
     }
     return false;
 }

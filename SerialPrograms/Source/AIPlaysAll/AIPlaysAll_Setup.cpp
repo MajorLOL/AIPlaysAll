@@ -11262,7 +11262,9 @@ public:
         if (e.contains("port of the board does not open") && e.contains("may not use")){
             return T("Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.");
         }
-        if (e.contains("serial") || e.contains("board") || e.contains("microcontroller")){
+        //  (Not a keyboard, or a step of a story such as "to_signboard".)
+        static const QRegularExpression board(QStringLiteral("\\bboards?\\b"));
+        if (e.contains("serial") || e.contains(board) || e.contains("microcontroller")){
             return T("The board stopped answering. Unplug it, plug it in again and press Start.");
         }
         if (e.contains("black all over")){
@@ -23489,6 +23491,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(advice(refused + "COM4 is in use, most likely by another program. (Error = 5)").startsWith("Another program uses the port"), "a port in use: the card says to close the other program");
             checker.check(advice(refused + "Your user may not use /dev/ttyUSB0: permission denied. (Error = 13)").startsWith("Your user may not use the port"), "no permission for the port: the card says what to do");
             checker.check(advice(refused + "There is no board on COM4 now. (Error = 2)").startsWith("The board stopped answering"), "no board on the port: plug it in again");
+            checker.check(advice("AutoStory stopped at 01.20, step 2 board_crown_tundra: the keyboard did not show.").startsWith("The program saw something"), "a keyboard or the name of a step is no board");
             checker.check(advice("The picture is black all over: the program cannot see the game.\n\n3. Close other programs that use the capture card").startsWith("The picture is black"), "a black picture: the card asks about the console");
             checker.check(advice("No frames come in from the capture card.").startsWith("The picture of the capture card stopped"), "a picture that stopped keeps its own advice");
             preview_language(before);

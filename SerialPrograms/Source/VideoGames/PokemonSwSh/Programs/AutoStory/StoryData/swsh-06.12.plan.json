@@ -1,0 +1,36 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.12",
+    "title": "Motostoke Stadium: catch the west patch's Vulpix in Kabu's gym mission",
+    "metadata": {
+      "notes": "Starts in the east patch of Kabu's gym mission after its battle, where 06.11 saves. West across the centre circle and the west patch to the track's fence, then back into the patch by its wild Vulpix; touching the Vulpix starts the battle, the gym trainer Darren's Pokémon on the player's side.",
+      "source": "GamePilot 06.12-motostoke-gym-mission-west"
+    },
+    "events": [
+      {
+        "id": "to_west_fence",
+        "action": "walk",
+        "why": "West across the centre circle and the west patch until the track's fence stops the player, then back east into the patch beside Darren and down below him. The camera turns as the player walks, so the fence, not the time, ends the first leg.",
+        "args": {
+          "legs": [[270, 3500], [90, 1000], [180, 800]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "west_patch",
+        "action": "grass_battles",
+        "why": "East below Darren to where his Vulpix stands, then up and down until the player touches it. Balls until it is caught, for 2 points; one still free after eight is knocked out for 1. Control returns after the commentator's box.",
+        "args": {
+          "enter": [90, 800],
+          "battles": 1,
+          "max_legs": 10,
+          "catch": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

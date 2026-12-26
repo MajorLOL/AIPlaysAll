@@ -3,8 +3,9 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Plays the start of the story of Sword and Shield: from a new game to the
- *  Wild Area. The checkpoints and how they are played come from GamePilot
+ *  Plays the story of Sword and Shield from a new game through the fifth badge,
+ *  with two parts that the user plays. The checkpoints and how they are played
+ *  come from GamePilot
  *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine).
  *
  */
@@ -16,6 +17,7 @@
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/FloatingPointOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/StringOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
@@ -50,6 +52,7 @@ private:
     void tell_restart(bool saved) const;
 
     Pokemon::StoryRangeOptions RANGE;
+    StaticTextOption OWN_PARTS;
     EnumDropdownOption<StoryLanguage> GAME_LANGUAGE;
     SimpleIntegerOption<uint8_t> PLAYER_LOOK;
     StringOption PLAYER_NAME;

@@ -1,0 +1,73 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.15",
+    "title": "Stow-on-Side Gym mission: the third teacup course and its trainer",
+    "metadata": {
+      "notes": "Starts on the second course's platform, where 07.14 saves. South into the third teacup, spun left and right in turn until the hands' throws bring it to the south-east and push it out the exit gate; then north-west to the third gym trainer below the stairs up to Allister and through their battle. Ends at the foot of those stairs.",
+      "source": "GamePilot 07.15-stow-on-side-gym-cup-3"
+    },
+    "events": [
+      {
+        "id": "into_cup",
+        "action": "walk",
+        "why": "South from the second course's platform, through its bottom gate, into the third teacup, which counts down from three.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "countdown",
+        "action": "spin_cup",
+        "why": "One round that the countdown ignores, then a wait while the cup starts down the slope.",
+        "args": {
+          "direction": "anticlockwise",
+          "rounds": 1,
+          "settle_ms": 4000
+        }
+      },
+      {
+        "id": "ride_to_exit",
+        "action": "ride_cup",
+        "why": "Left and right in turn, each spin unbroken, through the hands' throws until the cup reaches the south-east, where the hands push it out the exit gate.",
+        "args": {
+          "pattern": [["anticlockwise", 10], ["clockwise", 10]],
+          "settle_ms": 300,
+          "timeout_ms": 600000
+        }
+      },
+      {
+        "id": "to_trainer",
+        "action": "walk",
+        "why": "North-west from the exit gate to the wall below the stairs up to Allister and along it into the third gym trainer, who stands right of the stairs.",
+        "args": {
+          "legs": [[315, 3500]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 2000
+        }
+      },
+      {
+        "id": "talk_to_trainer",
+        "action": "talk_until_battle",
+        "why": "A on the trainer, west of the player, until their battle starts; if they already stopped the player, the A carries on their line. Else north-west or north.",
+        "args": {
+          "faces": [270, 315, 0]
+        }
+      },
+      {
+        "id": "trainer_battle",
+        "action": "mash_until_overworld",
+        "why": "A through the trainer's battle until control returns on the platform.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

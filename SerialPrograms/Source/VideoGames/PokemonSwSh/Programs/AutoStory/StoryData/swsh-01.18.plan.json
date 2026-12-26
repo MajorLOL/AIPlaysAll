@@ -1,0 +1,72 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.18",
+    "title": "Return to Wedgehurst Station and clear Avery's Slowpoke cutscene",
+    "metadata": {
+      "notes": "Starts at the Meetup Spot after receiving the Pokemon Box Link. Walks south back into Wild Area Station, walks into the green-arrow turnstile to board the train back to Wedgehurst Station, clears Avery's Galarian Slowpoke arrival cutscene, and saves.",
+      "source": "GamePilot 01.18-return-to-wedgehurst"
+    },
+    "events": [
+      {
+        "id": "enter_wild_area_station",
+        "action": "walk",
+        "why": "Walk south from the Meetup Spot back into Wild Area Station.",
+        "args": {
+          "legs": [[180, 2700], [90, 3200]],
+          "end": "fade_black",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "settle_wild_area_station",
+        "action": "mash_until_overworld",
+        "why": "Clear the entry transition into Wild Area Station.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_turnstile",
+        "action": "walk",
+        "why": "Walk west past the hiker and north into the green-arrow turnstile to open the train destination prompt.",
+        "args": {
+          "legs": [[310, 900], [180, 200], [270, 720], [0, 1200]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "ride_train_to_wedgehurst",
+        "action": "mash_until_overworld",
+        "why": "Select Wedgehurst Station and clear the train ride and arrival scene.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_avery",
+        "action": "walk",
+        "why": "Walk east from the Wedgehurst Station turnstiles to Avery.",
+        "args": {
+          "legs": [[90, 900]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "talk_to_avery",
+        "action": "talk",
+        "why": "Talk to Avery to start the Galarian Slowpoke arrival cutscene."
+      },
+      {
+        "id": "clear_avery_cutscene",
+        "action": "mash_until_overworld",
+        "why": "Clear Avery's cutscene introducing the Galarian Slowpoke.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

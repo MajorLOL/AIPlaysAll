@@ -1,0 +1,59 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.09",
+    "title": "Motostoke Stadium: Hop at the door",
+    "metadata": {
+      "notes": "Starts upstairs in the Budew Drop Inn's lobby the morning after Marnie's battle, where 06.08 saves. Down the stairs and out of the door, east along the street to Motostoke Stadium and north onto its carpet, where Hop wishes the player luck. Ends at the stadium's door.",
+      "source": "GamePilot 06.09-motostoke-stadium-hop"
+    },
+    "events": [
+      {
+        "id": "out_of_inn",
+        "action": "walk",
+        "why": "South across the lobby, west to the left staircase and down it, then out through the door to its black fade.",
+        "args": {
+          "legs": [[180, 4000], [270, 900], [180, 5000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the street.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "off_the_door",
+        "action": "walk",
+        "why": "South off the inn's door onto the road; east from the door runs into its planter, and along the wall people stand chatting.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "walk_to_stadium",
+        "action": "walk",
+        "why": "East along the street to the stadium's door column, then north onto its carpet, where Hop's scene stops the player.",
+        "args": {
+          "legs": [[90, 8200], [0, 4500]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "hop_scene",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's scene, which leaves the player at the stadium's door.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

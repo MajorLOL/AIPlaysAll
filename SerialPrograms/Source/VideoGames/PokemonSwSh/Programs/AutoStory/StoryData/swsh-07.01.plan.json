@@ -1,0 +1,72 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.01",
+    "title": "Wild Area: east along Motostoke's wall and across the canal bridge into Motostoke Riverbank",
+    "metadata": {
+      "notes": "Starts at the foot of Motostoke's stairs by East Lake Axewell, where 06.15 saves, the camera looking east along the city's wall. East along the wall to the river's bend, the camera turned left to the canal, east along its bank past the tree to the wooden bridge's stairs (a hiker stands beside them), up them and west along the deck across the canal into Motostoke Riverbank. The crossing fails unless Motostoke Riverbank's area banner shows during it (it shows near the deck's far end); the last timed legs then take the player down off the deck onto the grass, which the plan does not check.",
+      "source": "GamePilot 07.01-motostoke-riverbank-bridge"
+    },
+    "events": [
+      {
+        "id": "east_along_wall",
+        "action": "walk_clearing_battles",
+        "why": "East along Motostoke's wall to the bend of the river, where a dirt path leads on toward the canal.",
+        "args": {
+          "legs": [[0, 10000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "camera_left",
+        "action": "turn_camera",
+        "why": "Turn the camera left until the canal's bridge is ahead.",
+        "args": {
+          "degrees": -28
+        }
+      },
+      {
+        "id": "to_canal",
+        "action": "walk_clearing_battles",
+        "why": "Straight on to the canal's bank, facing the bridge.",
+        "args": {
+          "legs": [[0, 6500]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "camera_right",
+        "action": "turn_camera",
+        "why": "Turn the camera right, along the bank toward the bridge's east end.",
+        "args": {
+          "degrees": 28
+        }
+      },
+      {
+        "id": "to_bridge_stairs",
+        "action": "walk_clearing_battles",
+        "why": "Along the bank, right of the tree at the bridge's end, and on to the foot of its stairs.",
+        "args": {
+          "legs": [[0, 2500], [20, 2200], [0, 1600]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "cross_bridge",
+        "action": "walk",
+        "why": "Up the stairs, west along the deck across the canal to its far railing, and left down off it onto the grass, a sleeping Snorlax to the left. A walk that misses the stairs stalls under the bridge, which fails it, and one that never shows Motostoke Riverbank's banner fails too. The banner shows near the deck's far end, before the last legs, so the walk does not end on it.",
+        "args": {
+          "legs": [[270, 400], [0, 2300], [270, 2000], [0, 4000], [270, 400], [0, 2500]],
+          "end": "done",
+          "free_camera": true,
+          "area": "Motostoke Riverbank"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

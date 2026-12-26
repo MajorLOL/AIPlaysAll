@@ -1,0 +1,42 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.03",
+    "title": "Galar Mine No. 2: Worker Francis",
+    "metadata": {
+      "notes": "Starts by the pool in Galar Mine No. 2 after Bede's battle, where 06.02 saves. South-east between the rocks and the pool's west shore, which keeps clear of a Galarian Stunfisk hidden in the ground to the south, then east until Worker Francis spots the player. A on him starts his battle. Ends in control beside Francis after his battle.",
+      "source": "GamePilot 06.03-galar-mine-2-francis"
+    },
+    "events": [
+      {
+        "id": "to_francis",
+        "action": "walk_clearing_battles",
+        "why": "South-east past the pool's west shore, then east into Francis's sight. Straight south steps on the hidden Stunfisk; should a wild battle start anyway, run from it.",
+        "args": {
+          "legs": [[135, 2000], [90, 1200]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "talk_to_francis",
+        "action": "talk_until_battle",
+        "why": "A on Francis, who stands north of the player once he has spotted them, until his battle starts.",
+        "args": {
+          "faces": [0, 0, 30, 330]
+        }
+      },
+      {
+        "id": "francis_battle",
+        "action": "mash_until_overworld",
+        "why": "Through Francis's battle until control returns beside him. B after A: the player still faces Francis, and A would talk to him again.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

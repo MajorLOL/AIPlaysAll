@@ -1,0 +1,41 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.08",
+    "title": "Budew Drop Inn: Marnie's battle, the night, Kabu's League Card",
+    "metadata": {
+      "notes": "Starts on the street in front of Motostoke Stadium, just off the lift, where 06.07 saves. West along the street to the Budew Drop Inn's door and in, where Marnie meets the player and battles (Croagunk, Scraggy, Morpeko; the level 65 lead is expected to sweep with its first move). The night passes, and in the morning Marnie gives Kabu's League Card and two Burn Heals. Ends upstairs in the inn's lobby the next morning.",
+      "source": "GamePilot 06.08-budew-drop-inn-marnie"
+    },
+    "events": [
+      {
+        "id": "walk_to_inn",
+        "action": "walk",
+        "why": "West along the street to the inn's door column, then north through the door to its black fade.",
+        "args": {
+          "legs": [[270, 7700], [0, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "meet_marnie",
+        "action": "await_battle",
+        "why": "Waits, pressing nothing, for Marnie's first line in the lobby, then A through her scene to the battle's menu. No line within fifteen seconds means the walk missed the door, and this step fails.",
+        "args": {
+          "start_timeout_ms": 15000
+        }
+      },
+      {
+        "id": "marnie_and_night",
+        "action": "mash_until_overworld",
+        "why": "Through Marnie's battle, the night and the morning, when she gives Kabu's League Card, until control returns in the lobby. B after A: the player then faces Marnie, and A would talk to her again.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

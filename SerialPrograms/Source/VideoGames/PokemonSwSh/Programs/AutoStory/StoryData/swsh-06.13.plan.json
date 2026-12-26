@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.13",
+    "title": "Motostoke Stadium: catch the north patch's Litwick and clear Kabu's gym mission",
+    "metadata": {
+      "notes": "Starts in the west patch of Kabu's gym mission after its battle, where 06.12 saves with 3 points. North onto the track until the fence stops the player, then down and right to the north patch's west edge, up to the fence and back down to the patch's back row beside the gym trainer Chaka; east along that row touches the wild Litwick. Its catch makes 5 points: the gym trainers' scene clears the mission and leaves the player at the back of the tunnel before Kabu's pitch.",
+      "source": "GamePilot 06.13-motostoke-gym-mission-north"
+    },
+    "events": [
+      {
+        "id": "out_of_west_patch",
+        "action": "walk",
+        "why": "North out of the west patch onto the track. The player stops between legs so the camera settles behind him.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_track_fence",
+        "action": "walk",
+        "why": "North along the track until its fence stops the player.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_north_patch",
+        "action": "walk",
+        "why": "Down and right to the north patch's west edge, up until the track's fence stops the player, then back down to the patch's back row, where Chaka and the Litwick stand.",
+        "args": {
+          "legs": [[135, 1000], [0, 1000], [180, 600]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "north_patch",
+        "action": "grass_battles",
+        "why": "East along the back row past Chaka, where the player touches the Litwick, then west and east along that row if it moved. Balls until it is caught, for 2 points; one still free after eight is knocked out for 1.",
+        "args": {
+          "enter": [90, 1500],
+          "battles": 1,
+          "max_legs": 10,
+          "sweep": [270, 270, 90, 90],
+          "catch": true
+        }
+      },
+      {
+        "id": "mission_cleared",
+        "action": "mash_until_overworld",
+        "why": "Through what is left of the gym trainers' scene to the tunnel before Kabu's pitch.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 120000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

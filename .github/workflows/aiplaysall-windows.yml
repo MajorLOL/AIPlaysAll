@@ -1622,7 +1622,12 @@ jobs:
           ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # main on 24 December 2026
           path: 'dayfine-GamePilot'
           sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/images/board
+            src/games/pokemon/swsh/readers/test/scenes/area_banner
+            src/games/pokemon/swsh/readers/test/scenes/cup_lane
             src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/pens
+            src/games/pokemon/swsh/readers/test/scenes/wooloo
             src/games/pokemon/swsh/readers/test/scenes/y_comm
           sparse-checkout-cone-mode: true
 
@@ -1633,6 +1638,7 @@ jobs:
           if (Test-Path $to) { throw "$to is already in the upstream test repository" }
           New-Item -ItemType Directory $to | Out-Null
           Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/*" $to
+          Move-Item "dayfine-GamePilot/src/games/pokemon/swsh/readers/test/images/board" $to
           Write-Host "Added $to ($((Get-ChildItem $to -File -Recurse).Count) files)"
 
       - name: Pokemon Automation's tests
