@@ -1,0 +1,6 @@
+{
+ "The programs read 1080p: a larger picture is only more work for the computer. On a slower computer pick 1080p under the video.": "プログラムは1080pで映像を読み取ります。それより大きい映像は、PCの負荷が増えるだけです。遅めのPCでは、映像の下で1080pを選んでください。",
+ "%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does twice the work. \"At most 60 fps from the capture card\" in the settings (Video Pipeline) is on unless it was turned off: on a slower computer tick it again.": "%1 fpsは、どのゲーム機の出力（60）よりも多い値です。各フレームは少し早く届きますが、PCの処理は2倍になります。設定（映像パイプライン）の「キャプチャーボードの映像を最大60 fpsにする」は、オフにしていなければオンです。遅めのPCでオフになっている場合は、もう一度チェックを入れてください。",
+ "A program takes the same format when nothing is chosen under its video.": "映像の下で何も選ばれていない場合、プログラムも同じ形式を使います。",
+ "Windows shows no video input. A card that needs no driver shows as soon as it is plugged in: use a USB 3 port (blue, or USB-C).": "Windowsに映像入力が表示されていません。ドライバー不要のキャプチャーボードは、接続するとすぐに表示されます。USB 3ポート（青色、またはUSB-C）を使ってください。"
+}

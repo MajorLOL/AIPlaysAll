@@ -401,9 +401,7 @@ QString PhoneBot::shell(const QStringList& args){
         if (words[2] != m_phone.package()){
             throw std::runtime_error("only the Pokémon GO app that is played can be closed: " + words[2].toStdString());
         }
-        if (!m_phone.agent().app_stop(words[2], &error)){
-            throw std::runtime_error("closing the game failed: " + error.toStdString());
-        }
+        m_phone.stop_game();
         return QString();
     }
     //  `input keyevent <key> [<key> ...]`: each key by its number or as KEYCODE_<name>, one after the other.  (gamebot.py sends keys by number:
@@ -610,6 +608,7 @@ void PhoneBot::reset_for_game(){
     m_map.rocket_rest_until = 0.0;
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
+    m_app_held = 0;
     m_daily.done = false;
 }
 
@@ -1216,6 +1215,311 @@ bool PhoneBot::keyguard_showing(){
     return locked;
 }
 
+Front what_is_in_front(const QStringList& focus, const QStringList& app, const QString& package){
+    const auto any = [](const QStringList& windows, std::initializer_list<const char*> words){
+        for (const QString& window : windows){
+            for (const char* word : words){
+                if (window.contains(QLatin1String(word), Qt::CaseInsensitive)){
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    const auto the_game = [&](const QStringList& windows){
+        for (const QString& window : windows){
+            if ((!package.isEmpty() && window.contains(package)) || window.contains("com.nianticlabs.pokemongo")){
+                return true;
+            }
+        }
+        return false;
+    };
+    if (any(focus, {"Application Not Responding", "Application Error"})){
+        return the_game(focus) ? Front::BROKEN : Front::OTHER;
+    }
+    if (focus.contains("NotificationShade") || focus.contains("StatusBar")){
+        return Front::SHADE;
+    }
+    if (the_game(focus) || the_game(app)){
+        return Front::GAME;
+    }
+    //  (Without the name of an app, as "PopupWindow:1a2b", nothing is known.)
+    QStringList windows;
+    for (const QString& window : focus + app){
+        if (window.contains('/')){
+            windows.append(window);
+        }
+    }
+    if (windows.isEmpty()){
+        return Front::UNKNOWN;
+    }
+    //  (Not the app of the dialer itself: somebody who left that open is not calling.)
+    if (any(windows, {"incallui", "InCall", "voip"})){
+        return Front::CALL;
+    }
+    //  (Only the name of the app: many an app has a "LauncherActivity".)
+    for (QString& window : windows){
+        window = window.section('/', 0, 0);
+    }
+    return any(windows, {"launcher", "com.miui.home"}) ? Front::HOME : Front::OTHER;
+}
+
+bool PhoneBot::front(Front& now, QString& name){
+    QStringList focus;
+    QStringList app;
+    if (!m_phone.agent().power_front(focus, app)){
+        return false;
+    }
+    const QStringList windows = focus + app;
+    name = windows.isEmpty() ? QString() : windows.front().section('/', 0, 0);
+    now = what_is_in_front(focus, app, package());
+    return true;
+}
+
+namespace{
+//  Does something when it goes, however that is.
+class AtEnd{
+public:
+    explicit AtEnd(std::function<void()> end) : m_end(std::move(end)){}
+    AtEnd(const AtEnd&) = delete;
+    AtEnd& operator=(const AtEnd&) = delete;
+    ~AtEnd(){ m_end(); }
+private:
+    std::function<void()> m_end;
+};
+}
+
+void PhoneBot::hold(bool on, double played){
+    if (on && m_holding++ == 0){
+        m_held_from = monotonic();
+    }
+    m_held -= played;
+    if (!on && --m_holding == 0){
+        m_held += monotonic() - m_held_from;
+    }
+}
+
+double PhoneBot::play_clock(){
+    return (m_holding > 0 ? m_held_from : monotonic()) - m_held;
+}
+
+void PhoneBot::tell_person(const QString& title, const QString& what){
+    if (m_person_report){
+        m_person_report(title, what);
+    }else{
+        log(title + ". " + what);
+    }
+}
+
+void PhoneBot::watch_front(bool on, bool game_up){
+    if (on){
+        m_phone.set_front_watch([this](bool unknown){ look_front(unknown); }, game_up, m_waits.every, m_waits.sometimes);
+    }else{
+        m_phone.set_front_watch({});
+    }
+}
+
+void PhoneBot::look_front(bool unknown){
+    //  Before this the bot pressed BACK and the close buttons that it thought to see in whatever stood on the screen: a call, the settings, a question
+    //  of Android.
+    QString name;
+    Front now = Front::UNKNOWN;
+    //  (a phone that does not answer is told by what comes next)
+    if (!m_phone.reads_power() || !front(now, name) || now == Front::GAME || now == Front::UNKNOWN){
+        return;
+    }
+    const QString first = name;
+    log("Pokémon GO is not in front of the phone: " + first);
+    QString anew;
+    {
+        const double start = monotonic();
+        double aside = 0;
+        hold(true);
+        const AtEnd released([&]{
+            const double other = std::max(0.0, monotonic() - start - aside);
+            const double not_played = std::min(other, std::max(0.0, m_waits.not_played - m_app_held));
+            m_app_held += not_played;
+            hold(false, other - not_played);
+        });
+        anew = wait_for_game(now, name, aside);
+    }
+    if (!anew.isEmpty()){
+        log(anew + " - starting Pokémon GO again");
+        restart_game();
+    }
+    log("Pokémon GO is in front again");
+    if (unknown || !anew.isEmpty()){
+        //  The caller has a picture of something else, or was in the middle of a game that is closed now: the step starts anew.
+        throw std::runtime_error(("Pokémon GO was not in front (" + first + "): looking again").toStdString());
+    }
+}
+
+void PhoneBot::look_later(){
+    sleep(m_waits.look);
+    note_run_progress();                                //  (waiting on purpose is not stuck)
+}
+
+QString PhoneBot::wait_for_game(Front now, QString name, double& aside){
+    const double start = monotonic();
+    int backs = 0;
+    int woken = 0;
+    bool home = false;
+    bool brought_back = false;
+    bool told_call = false;
+    const auto look_again = [&]{
+        //  No answer is no news: a hiccup of the phone in the middle of a call does not mean that the game is back.  (A phone that stays away ends the
+        //  sleep.)
+        int says_nothing = 0;
+        while (true){
+            Front next = Front::UNKNOWN;
+            QString who;
+            if (front(next, who) && (next != Front::UNKNOWN || ++says_nothing >= 3)){
+                now = next;
+                name = who;
+                return;
+            }
+            look_later();
+        }
+    };
+    while (now != Front::GAME && now != Front::UNKNOWN){
+        const double looked = monotonic();
+        const double passed = looked - start - aside;
+        bool as_long_as_it_takes = false;               //  a call and a lock screen
+        if (now == Front::BROKEN){
+            return "Android says that Pokémon GO does not answer or stopped";
+        }
+        if (now == Front::HOME && home){
+            return "the home screen is in front";
+        }
+        home = now == Front::HOME;
+        if (now == Front::SHADE && woken < 3 && wake("")){
+            woken++;
+        }else if (now == Front::SHADE && locked_now()){
+            unlock();
+            as_long_as_it_takes = true;
+        }else if (now == Front::SHADE && backs < 2){
+            backs++;
+            back();
+            sleep(1);
+        }else if (now == Front::CALL){
+            if (aside >= m_waits.start_again && !told_call){
+                told_call = true;
+                tell_person("There is a call on the phone", name + " is on the screen. The run waits until the call is over, and goes on by itself.");
+            }
+            look_later();
+            as_long_as_it_takes = true;
+        }else if (passed >= m_waits.start_again){
+            return "another app has been in front for too long";
+        }else{
+            if (passed >= m_waits.bring_back && !brought_back){
+                brought_back = true;
+                log("putting Pokémon GO in front again");
+                start_game();
+            }else if (brought_back && (name != m_app_told || looked - m_app_told_at >= 3600)){
+                //  (once in an hour for an app that comes back after every start of the game)
+                m_app_told = name;
+                m_app_told_at = looked;
+                tell_person("Another app is in front of Pokémon GO", "Look at the phone: " + name + " is on the screen. The bot touches nothing there, and goes on when Pokémon GO is in front.");
+            }
+            look_later();
+        }
+        look_again();
+        if (as_long_as_it_takes){
+            aside += monotonic() - looked;
+        }
+    }
+    return QString();
+}
+
+bool PhoneBot::wake(const QString& why){
+    if (power_state().contains("mWakefulness=Awake")){
+        return false;
+    }
+    log("the phone is asleep - waking it up" + why);
+    key_wakeup();
+    sleep(2);
+    return true;
+}
+
+void PhoneBot::wake_for_start(){
+    //  (Only the steps looked at this, after the game had started: a run at 08:00 started the game behind a dark screen, waited
+    //  minutes for a map that it could not see, and started it again.)
+    for (int attempt = 1; attempt <= 3; attempt++){     //  (one question that fails must not start the game behind a lock screen)
+        try{
+            wake(" before the game starts");
+            unlock();
+            return;
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            log(QString("the phone could not be woken before the start: ") + QString::fromUtf8(e.what()));
+        }
+        sleep(1);
+    }
+}
+
+bool PhoneBot::locked_now(){
+    //  (A phone that says "locked" with an app in front does not stand on its lock screen: the words of `dumpsys window` differ per phone, and a
+    //  wrong one must not hold up a run that can play.)
+    if (!keyguard_showing()){
+        return false;
+    }
+    QStringList focus;
+    QStringList app;
+    if (!m_phone.agent().power_front(focus, app)){
+        return true;
+    }
+    return focus.filter("/").isEmpty();
+}
+
+void PhoneBot::unlock(){
+    if (!locked_now()){
+        m_locked_told = false;
+        return;
+    }
+    hold(true);
+    const AtEnd released([this]{ hold(false); });
+    //  (No answer is no news: the lock screen is still there.  A phone that stays away ends the sleep.)
+    const auto answer = [this](const std::function<bool()>& ask, bool without){
+        try{
+            return ask();
+        }catch (const Flow::Interrupted&){
+            throw;
+        }catch (const std::exception& e){
+            log(QString::fromUtf8(e.what()));
+            return without;
+        }
+    };
+    int tries = 0;
+    double tried = 0;
+    do{
+        const bool quick = tries < 3;                   //  (a swipe can miss on a phone that is just awake)
+        if (quick || monotonic() - tried >= m_waits.unlock_again){
+            const bool again = tries++ > 0;
+            const auto take_away = [&]{
+                if (again){
+                    wake("");
+                }
+                return Lock::unlock(*this);
+            };
+            if (answer(take_away, false)){
+                break;
+            }
+            tried = monotonic();
+            if (quick){
+                continue;
+            }
+        }
+        if (!m_locked_told){
+            m_locked_told = true;
+            tell_person("The phone is locked", "Unlock the phone by hand: it asks for a PIN, a pattern or a finger. The run waits and goes on by itself.");
+        }
+        look_later();
+    }while (answer([this]{ return locked_now(); }, true));
+    m_locked_told = false;
+    log("the phone is unlocked: the run goes on");
+}
+
 void PhoneBot::dismiss_keyguard(){
     QString error;
     if (!m_phone.agent().unlock(&error)){
@@ -1298,6 +1602,9 @@ void PhoneBot::resume_catch_later(double seconds){
 
 namespace{
 void run_steps(PhoneBot& bot, const std::function<void()>& beat){
+    const bool daily = bot.wanted("daily_cycle");
+    bot.watch_front(true, !daily);                      //  (the daily run starts the game itself)
+    const AtEnd watched([&bot]{ bot.watch_front(false); });
     bot.layout_start();
     //  A display size that this run changed is put back when it ends, however it ends (atexit of gamebot.layout_init()).
     class PutBack{
@@ -1309,7 +1616,6 @@ void run_steps(PhoneBot& bot, const std::function<void()>& beat){
     private:
         PhoneBot& m_bot;
     } put_back(bot);
-    const bool daily = bot.wanted("daily_cycle");
     //  A step that takes long is told, with where its time went (the phone, the text, the models, the touches, the waits).
     const double SLOW_STEP = 5.0;
     while (!bot.stop()){

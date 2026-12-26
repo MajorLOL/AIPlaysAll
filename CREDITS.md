@@ -42,6 +42,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [pvpoke/pvpoke](https://github.com/pvpoke/pvpoke), MIT, Copyright (c) 2019 pvpoke. In `Mobile/models/battle_data.json`, which the program carries. The license text: [Mobile/NOTICE.md](Mobile/NOTICE.md) (`PokemonGO-NOTICE.md`).
 
+- **IEVR Helper**: the order of the presses and the times of *Ryry Noodles* and *Hecaton Stairway* for Inazuma Eleven: Victory Road
+
+  From [veerack/ievr-automatch](https://github.com/veerack/ievr-automatch), MIT, Copyright (c) 2025 veerack (`ievr-automatch-MIT.txt`), its `base/ramen.py`, `base/beans/blue.py` and `base/settings.py`; written anew in C++ in `AIPlaysAll_InazumaEleven.*`. Its part for ranked matches online was left out.
+
 - **Vanilla**: the library that lets a Raspberry Pi be the GamePad of a Wii U
 
   From [vanilla-wiiu/vanilla](https://github.com/vanilla-wiiu/vanilla), GPL-2.0. Only the separate bridge in [WiiU/vanilla-bridge](WiiU/vanilla-bridge) uses it, which is GPL-2.0 for that reason; it is not part of the builds.

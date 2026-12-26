@@ -192,6 +192,8 @@ void PrizeCornerReset::obtain_prize(SingleSwitchProgramEnvironment& env, ProCont
 
 void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     PrizeCornerReset_Descriptor::Stats& stats = env.current_stats<PrizeCornerReset_Descriptor::Stats>();
+    //  AIPlaysAll: enough pictures a second for the clip of a shiny.
+    AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     std::string amount_check;
     amount_check = check_amount_redeemed((uint16_t)SLOT.current_value(), NUM_REDEEM);
@@ -206,6 +208,11 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
     * Setup: Have a party of 5. Stand in front of the prize redemption. Save game. Move cursor back to top.
     * Make sure you can afford the prize.
     */
+
+    //  AIPlaysAll: the last prize has to come in the sixth place, where the
+    //  program starts to look. With a full party the prizes go to the PC, and
+    //  it would look at the same old Pokemon after every reset.
+    require_party_size(env.console, context, 6 - NUM_REDEEM);
 
     bool shiny_found = false;
 

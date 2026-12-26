@@ -1,0 +1,6 @@
+{
+ "Click the video and press some keys. Check the picture and the sound. Does the Switch not see the controller? Turn it fully off, not to sleep: hold its power button for 5 seconds, then pick Power Options and Turn Off. Turn it on and try again. Pick None as the type to use a physical controller again.": "点击视频画面并按几个键。检查画面和声音。Switch 没有识别到手柄？请将主机完全关机，而不是休眠：按住电源按键 5 秒，然后选择“电源选项（Power Options）”和“关闭电源（Turn Off）”。重新开机后再试一次。要重新使用实体手柄，请将类型选为“无（None）”。",
+ "Do programs miss things on a Switch 2? In its System Settings, under Display, HDR Output is there twice (System Screen and TV): turn both off. Then try another RGB Range (Full or Limited).": "程序在 Switch 2 上会漏看画面内容吗？在主机设置的“画面（Display）”中，“HDR 输出（HDR Output）”有两处（主机画面和电视）：请将两处都关闭。然后尝试将“RGB 范围（RGB Range）”改为另一个选项：全范围（Full）或有限范围（Limited）。",
+ "It shows them like %1. Most programs cope. If one misses things: on the Switch 2, under Display, turn both HDR Output settings off and try another RGB Range.": "它显示颜色的方式与 %1 相似。大多数程序都能应对。如果有程序漏看内容：请在 Switch 2 的“画面（Display）”设置中关闭两处“HDR 输出（HDR Output）”，并尝试更改“RGB 范围（RGB Range）”。",
+ "They are %1 levels off the closest known card. On the Switch 2, under Display, turn both HDR Output settings off, try another RGB Range and check again.": "颜色与最接近的已知采集卡相差 %1 级。请在 Switch 2 的“画面（Display）”设置中关闭两处“HDR 输出（HDR Output）”，尝试更改“RGB 范围（RGB Range）”，然后重新检查。"
+}

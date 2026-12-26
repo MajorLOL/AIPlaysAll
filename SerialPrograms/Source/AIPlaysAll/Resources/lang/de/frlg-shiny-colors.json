@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: ein Shiny auch an seinen Farben erkennen in FireRed und LeafGreen, in dieser Sprache.",
+ "<font size=4><b>Shiny Color Settings:</b></font>": "<font size=4><b>Einstellungen für Shiny-Farben:</b></font>",
+ "<b>Look at the Colors Too (experimental):</b><br>A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. Turn this off if a program stops for Pokemon that are not shiny.": "<b>Auch auf die Farben achten (experimentell):</b><br>Ein wildes Pokémon in den Shiny-Farben seiner Art zählt als Shiny, auch wenn das Shiny-Geräusch nicht gehört wurde. Schalte das aus, wenn ein Programm bei Pokémon anhält, die keine Shinys sind."
+}

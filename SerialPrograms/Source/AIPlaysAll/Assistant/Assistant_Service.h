@@ -31,6 +31,7 @@
 #include "Assistant_Claude.h"
 #include "Assistant_GitHub.h"
 #include "Assistant_Http.h"
+#include "Assistant_OpenRouter.h"
 #include "Assistant_Settings.h"
 #include "Assistant_Tools.h"
 #include "Assistant_Watch.h"
@@ -88,6 +89,12 @@ struct AppHooks{
 };
 
 
+//  Which service the user chose for that, and its model as the settings have it
+//  (see Service::other_model(), which is what a running program asks).
+AiService chosen_service(const Settings& settings, AiUse use);
+OtherModel model_of(const Settings& settings, const SecretStore& secrets, AiService service, AiUse use);
+
+
 class Service{
 public:
     //  "transport": the network, unless a test hands in another one.
@@ -111,25 +118,44 @@ public:
     Agent& agent(){ return *m_agent; }
     const ToolSet& tools() const{ return m_tools; }
 
-    //  There is something to talk to: a Claude API key, or a local model
-    //  that is switched on and set up.
-    bool has_api_key() const{ return uses_local_model() || m_secrets->has(Secret::CLAUDE_API_KEY); }
+    //  The AI that the user chose for that is set up: Claude with its key, a
+    //  model at OpenRouter, or a local one.
+    bool has_ai(AiUse use) const;
 
-    //  A local model is switched on and set up (an address and a model):
-    //  everything goes to it instead of Claude (Assistant_Claude.h).
-    //  (It can also be at an address on the internet: see LocalModel.)
-    bool uses_local_model() const;
-    //  It as the client uses it.
-    LocalModel local_model() const;
-    //  The models of the local model's server, once refresh_models() asked
-    //  it (their names).
+    //  Who answers when it is not Claude (not active: Claude does), as the
+    //  settings have it. It can be active and not ready: something is missing
+    //  then, and no other AI takes its place (Assistant_Claude.h).
+    OtherModel other_model(AiUse use) const;
+    //  That service's model as the settings have it, whether the user chose the
+    //  service now or not. "use": OpenRouter can have one for each.
+    OtherModel model_of(AiService service, AiUse use) const{
+        return Assistant::model_of(m_settings, *m_secrets, service, use);
+    }
+
+    //  The models of the local model's server, once a test asked it (their
+    //  names).
     const std::vector<ModelChoice>& local_models() const{ return m_local_models; }
-    //  Tries the local model as the settings have it: whether its server
-    //  answers and has the model, whether the model calls a tool, and
-    //  whether it sees a picture. "report": a few lines for the user; "ok":
-    //  it can do all AIPlaysAll asks of it. A few short requests; a big model
-    //  may take a minute.
-    void test_local_model(std::function<void(const QString& report, bool ok)> done);
+    //  The models of OpenRouter, once refresh_openrouter_models() asked for
+    //  them.
+    const std::vector<ModelChoice>& openrouter_models() const{ return m_openrouter_models; }
+    //  Also brings the prices of the models in the settings up to date. An
+    //  empty error: it worked.
+    void refresh_openrouter_models(std::function<void(const QString& error)> done);
+    //  Signs in at OpenRouter with the browser and keeps the key. Returns the
+    //  page to open (empty: it cannot be done here). An empty error: there is a
+    //  key now.
+    QUrl sign_in_openrouter(std::function<void(const QString& error)> done);
+    //  It waits for the browser.
+    bool signing_in() const{ return m_openrouter_login != nullptr; }
+    //  Waits no longer, and says nothing about it.
+    void stop_signing_in(){ m_openrouter_login.reset(); }
+
+    //  Tries a model of another service: whether the service answers and takes
+    //  the key, whether the model calls a tool, and whether it sees the picture
+    //  that the tool gives back, as AI Plays works. "report": a few lines for
+    //  the user; "ok": it can do all AIPlaysAll asks of it. A few short
+    //  requests, at the price of that model; a big local one may take a minute.
+    void test_ai(const OtherModel& model, std::function<void(const QString& report, bool ok)> done);
 
     //  What Claude cost per day, kept across runs; the limits of the
     //  settings hold for every request of the program (Assistant_Budget.h).
@@ -153,8 +179,7 @@ public:
 
     //  The models to choose from: the known ones, or the API's own list
     //  once refresh_models() got it. An empty error: it worked (also the
-    //  test of the key). With a local model, refresh_models() asks its
-    //  server instead, for local_models().
+    //  test of the key).
     const std::vector<ModelChoice>& models() const{ return m_models; }
     void refresh_models(std::function<void(const QString& error)> done);
 
@@ -170,7 +195,8 @@ public:
     std::function<void()> on_show_changes;
 
 private:
-    //  Tells the rest of the program where the AI is (Assistant_Place.h).
+    //  Tells the rest of the program where the AI that plays is
+    //  (Assistant_Place.h).
     void tell_place() const;
 
 private:
@@ -186,6 +212,8 @@ private:
     std::unique_ptr<Agent> m_agent;
     std::vector<ModelChoice> m_models;
     std::vector<ModelChoice> m_local_models;
+    std::vector<ModelChoice> m_openrouter_models;
+    std::unique_ptr<OpenRouterLogin> m_openrouter_login;
     //  After the client: it goes first.
     std::unique_ptr<Watcher> m_watcher;
     std::map<const void*, std::function<void()>> m_at_end;

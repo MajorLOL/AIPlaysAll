@@ -21,6 +21,7 @@
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Models.h"
+#include "Assistant_OpenRouter.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -36,16 +37,19 @@ const char* const API_MODELS = "https://api.anthropic.com/v1/models?limit=1000";
 const char* const API_VERSION = "2026-10-21";
 const char* const API_VERSION_BEFORE = "2023-06-01";
 
-//  A local model's server: the paths after its address, and the key sent
-//  when the user has none (Ollama and llama.cpp's server want a key in
-//  the request but do not check it unless they are set up to).
-const char* const LOCAL_MESSAGES_PATH = "/v1/messages";
+//  The path after the address of another service.
+const char* const MESSAGES_PATH = "/v1/messages";
+//  A local model's server: its list of models, and the key sent when the user
+//  has none (Ollama and llama.cpp's server want a key in the request but do
+//  not check it unless they are set up to).
 const char* const LOCAL_MODELS_PATH = "/v1/models";
 const char* const LOCAL_STAND_IN_KEY = "local";
 //  A model on the user's own computer can take minutes before its first
 //  word: it loads, and reads the whole conversation (pictures too) on a
 //  graphics card or even the processor.
 const int LOCAL_IDLE_TIMEOUT_MS = 600000;
+//  The least that a model which thinks before it answers may write.
+const int LEAST_TOKENS_THINKING = 4096;
 
 //  A request for the notes between the tool calls (Models::NOTES_IN_THINKING)
 //  names this beta of the API.
@@ -166,8 +170,11 @@ bool estimate_cost(
 
 QString usage_text(const Usage& usage){
     QString text = tokens_text(usage.tokens());
-    if (usage.requests == 0 || !usage.cost_known){
+    if (usage.requests == 0){
         return text;
+    }
+    if (!usage.cost_known){
+        return text + tr_ui(", price not known");
     }
     if (usage.cost_usd < 0.005){
         return text + tr_ui(", less than $0.01");
@@ -201,6 +208,43 @@ QString model_hint(const QString& model){
 
 
 //  The stream.
+
+namespace{
+
+//  The name of a call of a tool, with only what Claude takes in one: some models
+//  write "functions.look:0", and the conversation can go on with Claude.
+QString clean_call_id(QString id){
+    for (QChar& c : id){
+        const char16_t code = c.unicode();
+        const bool fine =
+            (code >= 'a' && code <= 'z') || (code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9') ||
+            code == '_' || code == '-';
+        if (!fine){
+            c = QChar('_');
+        }
+    }
+    return id;
+}
+
+//  What an error says. OpenRouter only passes on that the maker of the AI
+//  reported one; what the maker said comes next to it.
+QString error_message_of(const QJsonObject& error){
+    const QString message = error.value("message").toString();
+    const QJsonObject metadata = error.value("metadata").toObject();
+    const QString raw = metadata.value("raw").toString();
+    if (raw.isEmpty()){
+        return message;
+    }
+    const QJsonValue inner = QJsonDocument::fromJson(raw.toUtf8()).object().value("error");
+    QString said = inner.isString() ? inner.toString() : inner.toObject().value("message").toString();
+    if (said.isEmpty()){
+        said = raw;
+    }
+    const QString maker = metadata.value("provider_name").toString();
+    return (maker.isEmpty() ? message : maker) + ": " + said.simplified().left(400);
+}
+
+}
 
 MessageStream::Block& MessageStream::block_at(int index){
     if (index < 0){
@@ -303,6 +347,16 @@ void MessageStream::read_usage(const QJsonObject& usage){
     if (usage.value("output_tokens").isDouble()){
         m_usage.output = token_count(usage.value("output_tokens"));
     }
+    //  Only OpenRouter says it. With a key of a maker's own that the user gave
+    //  to OpenRouter ("is_byok"), the maker sends a bill as well.
+    if (usage.value("cost").isDouble()){
+        m_reported_usd = std::max(0.0, usage.value("cost").toDouble());
+        if (usage.value("is_byok").toBool()){
+            m_reported_usd += std::max(
+                0.0, usage.value("cost_details").toObject().value("upstream_inference_cost").toDouble()
+            );
+        }
+    }
 }
 
 void MessageStream::close_block(Block& block){
@@ -394,8 +448,11 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         }else if (block_type == "thinking"){
             block.text = block.object.value("thinking").toString();
             block.signature = block.object.value("signature").toString();
-        }else if (block_type == "tool_use" && on_tool){
-            on_tool(block.object.value("name").toString());
+        }else if (block_type == "tool_use"){
+            block.object["id"] = clean_call_id(block.object.value("id").toString());
+            if (on_tool){
+                on_tool(block.object.value("name").toString());
+            }
         }
         if (block_type == "text"){
             tell(block.text, false);
@@ -450,10 +507,21 @@ void MessageStream::handle_event(const QByteArray& name, const QByteArray& data)
         m_failed = true;
         const QJsonObject error = event.value("error").toObject();
         m_error_type = error.value("type").toString();
-        m_error_message = error.value("message").toString();
+        m_error_message = error_message_of(error);
+        m_error_status = error.value("code").toInt();
         return;
     }
     //  "ping", and kinds of event a newer API adds: nothing to do.
+}
+
+Usage MessageStream::usage_so_far() const{
+    Usage usage = m_usage;
+    qint64 characters = 0;
+    for (const Block& block : m_blocks){
+        characters += block.text.size() + block.input_json.size();
+    }
+    usage.output = std::max(usage.output, characters / 4);
+    return usage;
 }
 
 QJsonArray MessageStream::content() const{
@@ -572,14 +640,71 @@ bool on_own_network(const QString& base_url){
     return false;
 }
 
-LocalModel::Price LocalModel::price() const{
+bool OtherModel::ready() const{
+    switch (service){
+    case AiService::CLAUDE:
+        return false;
+    case AiService::OPENROUTER:
+        return !key.isEmpty() && !model.isEmpty();
+    case AiService::LOCAL:
+        return !base_url.isEmpty() && !model.isEmpty();
+    case AiService::NOT_KNOWN:
+        return false;
+    }
+    return false;
+}
+
+QString not_ready_text(const OtherModel& model){
+    if (model.service == AiService::NOT_KNOWN){
+        return tr_ui(
+            "The AI that is chosen is one that this version of AIPlaysAll does not know. Choose another one under "
+            "Settings, AI services, in the AI Assistant."
+        );
+    }
+    if (model.service != AiService::OPENROUTER){
+        return tr_ui(
+            "The AI is set to a model on your own computer, but its address or its name is missing. Fill them in "
+            "under Settings, AI services, in the AI Assistant."
+        );
+    }
+    return model.key.isEmpty()
+        ? tr_ui(
+            "The AI is set to OpenRouter, but there is no key of OpenRouter yet. Sign in or add one under "
+            "Settings, AI services, in the AI Assistant."
+        )
+        : tr_ui(
+            "The AI is set to OpenRouter, but no model is chosen yet. Choose one under Settings, AI services, in "
+            "the AI Assistant."
+        );
+}
+
+QString no_pictures_text(const OtherModel& model){
+    return tr_ui(
+        "The model %1 does not see pictures, and what plays has to look at the game. Choose another model under "
+        "Settings, AI services, in the AI Assistant."
+    ).arg(model.shown_name());
+}
+
+double OtherModel::cost(const Usage& used) const{
+    if (price() != Price::KNOWN){
+        return 0;
+    }
+    return (
+        (double)used.input * input_usd +
+        (double)used.cache_write * (cache_write_usd >= 0 ? cache_write_usd : input_usd) +
+        (double)used.cache_read * (cache_read_usd >= 0 ? cache_read_usd : input_usd) +
+        (double)used.output * output_usd
+    ) / 1000000.0;
+}
+
+OtherModel::Price OtherModel::price() const{
     if (input_usd > 0 || output_usd > 0){
         return input_usd >= 0 && output_usd >= 0 ? Price::KNOWN : Price::UNKNOWN;
     }
     if (input_usd == 0 && output_usd == 0){
         return Price::FREE;
     }
-    return on_own_network(base_url) ? Price::FREE : Price::UNKNOWN;
+    return service == AiService::LOCAL && on_own_network(base_url) ? Price::FREE : Price::UNKNOWN;
 }
 
 QString normalize_local_url(const QString& entered){
@@ -669,6 +794,16 @@ std::vector<HttpHeader> local_headers(const QString& key){
     };
 }
 
+//  (Without the headers that name the program to OpenRouter: they are optional,
+//  and put it in public lists of who uses what.)
+std::vector<HttpHeader> openrouter_headers(const QString& key){
+    return {
+        {"authorization", "Bearer " + key.toUtf8()},
+        {"anthropic-version", API_VERSION_BEFORE},
+        {"content-type", "application/json"},
+    };
+}
+
 std::vector<HttpHeader> api_headers(const QString& key, const QString& workspace, bool old_version){
     std::vector<HttpHeader> headers{
         {"x-api-key", key.toUtf8()},
@@ -679,6 +814,17 @@ std::vector<HttpHeader> api_headers(const QString& key, const QString& workspace
         headers.push_back(HttpHeader{"anthropic-workspace-id", workspace.toUtf8()});
     }
     return headers;
+}
+
+bool is_thinking(const QJsonValue& block){
+    const QString type = block.toObject().value("type").toString();
+    return type == "thinking" || type == "redacted_thinking";
+}
+bool has_thinking(const QJsonArray& messages){
+    return std::any_of(messages.begin(), messages.end(), [](const QJsonValue& message){
+        const QJsonArray content = message.toObject().value("content").toArray();
+        return std::any_of(content.begin(), content.end(), is_thinking);
+    });
 }
 
 //  A picture in the messages from "first" on, also as the result of a tool.
@@ -704,7 +850,7 @@ void read_error_body(const QByteArray& body, QString& type, QString& message, QS
     const QJsonDocument document = QJsonDocument::fromJson(body);
     const QJsonObject error = document.object().value("error").toObject();
     type = error.value("type").toString();
-    message = error.value("message").toString();
+    message = error_message_of(error);
     error_code = error.value("details").toObject().value("error_code").toString();
     if (type.isEmpty() && message.isEmpty()){
         //  Not from the API itself (something in between): what it says, cut short.
@@ -712,6 +858,28 @@ void read_error_body(const QByteArray& body, QString& type, QString& message, QS
     }
 }
 
+}
+
+
+QJsonArray without_thinking(const QJsonArray& messages){
+    QJsonArray kept;
+    for (const QJsonValue& value : messages){
+        QJsonObject message = value.toObject();
+        if (message.value("role").toString() == "assistant" && message.value("content").isArray()){
+            QJsonArray content;
+            for (const QJsonValue& block : message.value("content").toArray()){
+                if (!is_thinking(block)){
+                    content.append(block);
+                }
+            }
+            if (content.isEmpty()){
+                content.append(QJsonObject{{"type", "text"}, {"text", "(No text.)"}});
+            }
+            message["content"] = content;
+        }
+        kept.append(message);
+    }
+    return kept;
 }
 
 
@@ -731,7 +899,7 @@ public:
         , m_request(request)
         , m_events(std::move(events))
         , m_done(std::move(done))
-        , m_local_now(client.local_model())
+        , m_other(m_request.ask ? *m_request.ask : client.other_model(m_request.use))
     {}
 
     void start(){
@@ -751,6 +919,10 @@ public:
         if (m_call){
             m_call->abort();
             m_call.reset();
+            //  What came in is paid for, also when nobody waits for the rest.
+            if (*m_alive && m_stream){
+                count_try(m_stream->usage_so_far());
+            }
         }
         release();
     }
@@ -788,9 +960,20 @@ private:
         reply.ok = false;
         reply.status = status;
         reply.error_type = type;
-        reply.error_message = m_local_now.active()
-            ? local_error_text(type, status, message, m_local_now.base_url)
-            : api_error_text(type, status, message, error_code, m_workspace_named);
+        switch (m_other.service){
+        case AiService::CLAUDE:
+            reply.error_message = api_error_text(type, status, message, error_code, m_workspace_named);
+            break;
+        case AiService::OPENROUTER:
+            reply.error_message = openrouter_error_text(type, status, message);
+            break;
+        case AiService::LOCAL:
+            reply.error_message = local_error_text(type, status, message, m_other.base_url);
+            break;
+        case AiService::NOT_KNOWN:
+            reply.error_message = not_ready_text(m_other);
+            break;
+        }
         finish(std::move(reply));
     }
 
@@ -798,12 +981,22 @@ private:
         if (m_finished || !*m_alive){
             return;
         }
-        const bool local = m_local_now.active();
-        const QString key = local ? m_local_now.key : m_client.current_key();
-        if (key.isEmpty() && !local){
+        if (m_other.active() ? !m_other.ready() : m_client.current_key().isEmpty()){
+            //  (Never to Claude instead of the AI that the user chose.)
             ClaudeReply reply;
             reply.error_type = "no_key";
-            reply.error_message = "There is no API key yet. Add one in the settings of this panel.";
+            reply.error_message = m_other.active()
+                ? not_ready_text(m_other)
+                : tr_ui("There is no API key yet. Add one in the settings of this panel.");
+            finish(std::move(reply));
+            return;
+        }
+        if (m_request.use == AiUse::PLAY && !m_other.pictures && has_picture(m_request.messages, 0)){
+            //  (Chosen while something plays: it would go on blind, and that
+            //  costs money too.)
+            ClaudeReply reply;
+            reply.error_type = "no_pictures";
+            reply.error_message = no_pictures_text(m_other);
             finish(std::move(reply));
             return;
         }
@@ -833,25 +1026,18 @@ private:
 
         HttpRequest request;
         request.method = "POST";
-        if (local){
-            request.url = QUrl(m_local_now.base_url + LOCAL_MESSAGES_PATH);
-            m_workspace_named = false;
-            request.headers = local_headers(key);
-            request.idle_timeout_ms = LOCAL_IDLE_TIMEOUT_MS;
-        }else{
-            request.url = QUrl(QString::fromLatin1(API_MESSAGES));
-            const QString workspace = m_client.current_workspace();
-            m_workspace_named = !workspace.isEmpty();
-            request.headers = m_client.request_headers(m_request, m_local_now);
-            m_stream->notes_in_thinking = m_client.asks_for_notes(m_request, m_local_now);
-            //  The API sends something every few seconds while it works.
-            request.idle_timeout_ms = 180000;
-        }
-        request.body = m_client.request_body(m_request, m_local_now);
-        m_thread_use = m_client.thread_use(m_request, m_local_now);
+        request.url = QUrl(m_other.active() ? m_other.base_url + MESSAGES_PATH : QString::fromLatin1(API_MESSAGES));
+        request.headers = m_client.request_headers(m_request, m_other);
+        //  The API and OpenRouter send something every few seconds while they
+        //  work.
+        request.idle_timeout_ms = m_other.service == AiService::LOCAL ? LOCAL_IDLE_TIMEOUT_MS : 180000;
+        m_workspace_named = !m_other.active() && !m_client.current_workspace().isEmpty();
+        m_stream->notes_in_thinking = m_client.asks_for_notes(m_request, m_other);
+        request.body = m_client.request_body(m_request, m_other);
+        m_thread_use = m_client.thread_use(m_request, m_other);
         if (m_thread_use == ThreadUse::CREATE){
             m_request.thread->forget();
-            m_request.thread->m_fixed = m_client.thread_fixed(m_request, m_local_now);
+            m_request.thread->m_fixed = m_client.thread_fixed(m_request, m_other);
         }
         m_usage.sent += request.body.size();
 
@@ -883,25 +1069,7 @@ private:
         m_stream->finish();
 
         //  What this try used, also when it failed halfway.
-        Usage used = m_stream->usage();
-        if (m_stream->started()){
-            used.requests = 1;
-            if (m_local_now.active()){
-                used.cost_known = m_local_now.price() != LocalModel::Price::UNKNOWN;
-                used.cost_usd = m_local_now.price() != LocalModel::Price::KNOWN ? 0 : (
-                    (double)used.prompt() * m_local_now.input_usd + (double)used.output * m_local_now.output_usd
-                ) / 1000000.0;
-            }else{
-                const QString model = m_stream->model().isEmpty() ? m_request.model : m_stream->model();
-                used.cost_known = estimate_cost(
-                    model, used.input, used.cache_write, used.cache_read, used.output, used.cost_usd
-                );
-            }
-            m_usage.add(used);
-            if (m_client.m_spend_record && !free_of_charge()){
-                m_client.m_spend_record(used);
-            }
-        }
+        count_try(m_stream->usage());
 
         if (response.ok() && m_stream->complete() && !m_stream->failed()){
             keep_thread();
@@ -924,6 +1092,9 @@ private:
         if (m_stream->failed()){
             type = m_stream->error_type();
             message = m_stream->error_message();
+            if (m_stream->error_status() > 0){
+                status = m_stream->error_status();
+            }
         }else if (status != 0 && (status < 200 || status >= 300)){
             read_error_body(response.body, type, message, error_code);
         }else if (!response.error.isEmpty()){
@@ -947,25 +1118,35 @@ private:
         //  without it from now on. (Not counted as a try. Not for what it
         //  says about the workspace: that is for the user to set right. Not for
         //  a local model: none of it is sent there.)
-        if (status == 400 && !m_local_now.active() && !message.contains("anthropic-workspace-id")){
+        if (status == 400 && m_other.service != AiService::LOCAL && !message.contains("anthropic-workspace-id")){
             bool again = false;
-            if (!m_client.m_no_auto_cache && message.contains("cache_control")){
-                m_client.m_no_auto_cache = true;
+            Refused& refused = m_client.m_refused[refused_by(m_other)];
+            if (!refused.auto_cache && message.contains("cache_control")){
+                refused.auto_cache = true;
                 again = true;
             }else if (
-                !m_client.m_no_effort && !m_request.effort.isEmpty() &&
+                !refused.effort && !m_request.effort.isEmpty() &&
                 (message.contains("output_config") || message.contains("effort"))
             ){
-                m_client.m_no_effort = true;
+                refused.effort = true;
                 again = true;
+            }else if (m_other.active()){
+                //  What it thought cannot go back to it: a model moved to
+                //  another of its makers, for one.
+                if (!refused.thinking && has_thinking(m_request.messages) && (
+                    message.contains("thinking") || message.contains("reasoning") || message.contains("signature")
+                )){
+                    refused.thinking = true;
+                    again = true;
+                }
             }else if (
                 m_stream->notes_in_thinking &&
                 (message.contains("display") || message.contains("anthropic-beta"))
             ){
-                m_client.m_no_notes = true;
+                refused.notes = true;
                 again = true;
-            }else if (!m_client.m_old_version && message.contains("anthropic-version")){
-                m_client.m_old_version = true;
+            }else if (!refused.version && message.contains("anthropic-version")){
+                refused.version = true;
                 again = true;
             }
             if (again){
@@ -980,18 +1161,40 @@ private:
         QString why;
         if (
             type == "network" || type == "overloaded_error" || type == "api_error" || type == "timeout_error" ||
-            status == 500 || status == 502 || status == 503 || status == 504 || status == 529
+            status == 408 || status == 500 || status == 502 || status == 503 || status == 504 || status == 529
         ){
             retry = true;
-            if (m_local_now.active()){
-                why = type == "network" ? "The connection to the local model broke off." : "The local model is busy.";
-            }else{
-                why = type == "network" ? "The connection to the Claude API broke off." : "The Claude API is busy.";
+            const bool broke_off = type == "network";
+            switch (m_other.service){
+            case AiService::CLAUDE:
+                why = broke_off ? "The connection to the Claude API broke off." : "The Claude API is busy.";
+                break;
+            case AiService::OPENROUTER:
+                why = broke_off ? "The connection to OpenRouter broke off." : "The AI at OpenRouter is busy.";
+                break;
+            case AiService::LOCAL:
+                why = broke_off ? "The connection to the local model broke off." : "The local model is busy.";
+                break;
+            case AiService::NOT_KNOWN:
+                break;
             }
         }else if (type == "rate_limit_error" || status == 429){
-            if (error_code != "enforced_spend_limit_reached"){
+            //  (OpenRouter's limit for its free models counts per day.)
+            if (error_code != "enforced_spend_limit_reached" && !message.contains("per-day")){
                 retry = true;
-                why = m_local_now.active() ? "The local model asks to slow down." : "The Claude API asks to slow down.";
+                switch (m_other.service){
+                case AiService::CLAUDE:
+                    why = "The Claude API asks to slow down.";
+                    break;
+                case AiService::OPENROUTER:
+                    why = "OpenRouter asks to slow down.";
+                    break;
+                case AiService::LOCAL:
+                    why = "The local model asks to slow down.";
+                    break;
+                case AiService::NOT_KNOWN:
+                    break;
+                }
                 bool has_wait = false;
                 const double seconds = response.header("retry-after").toDouble(&has_wait);
                 if (has_wait && seconds >= 0){
@@ -1026,9 +1229,36 @@ private:
         });
     }
 
-    //  A model on the user's own network, or one that is filled in as free.
+    //  A model on the user's own network, or one whose price is 0.
     bool free_of_charge() const{
-        return m_local_now.active() && m_local_now.price() == LocalModel::Price::FREE;
+        return m_other.active() && m_other.price() == OtherModel::Price::FREE && !m_client.refused(m_other).charged;
+    }
+
+    //  Counts what the last try used.
+    void count_try(Usage used){
+        if (!m_stream->started()){
+            return;
+        }
+        used.requests = 1;
+        const double reported = m_other.service == AiService::OPENROUTER ? m_stream->reported_usd() : -1;
+        if (reported >= 0){
+            used.cost_usd = reported;
+            if (reported > 0 && free_of_charge()){
+                m_client.m_refused[ClaudeClient::refused_by(m_other)].charged = true;
+            }
+        }else if (m_other.active()){
+            used.cost_known = m_other.price() != OtherModel::Price::UNKNOWN;
+            used.cost_usd = m_other.cost(used);
+        }else{
+            const QString model = m_stream->model().isEmpty() ? m_request.model : m_stream->model();
+            used.cost_known = estimate_cost(
+                model, used.input, used.cache_write, used.cache_read, used.output, used.cost_usd
+            );
+        }
+        m_usage.add(used);
+        if (m_client.m_spend_record && !free_of_charge()){
+            m_client.m_spend_record(used);
+        }
     }
 
     //  The API has the conversation now, up to the answer that just came.
@@ -1094,9 +1324,9 @@ private:
     bool m_finished = false;
     //  The last try named a workspace.
     bool m_workspace_named = false;
-    //  The local model that answers (not active: Claude). The same for all
+    //  The other model that answers (not active: Claude). The same for all
     //  tries: the conversation was made ready for it.
-    const LocalModel m_local_now;
+    const OtherModel m_other;
     //  What the last try did with the conversation's thread.
     ThreadUse m_thread_use = ThreadUse::NONE;
     //  The API had lost the conversation: this request sends all of it again.
@@ -1123,43 +1353,55 @@ QString ClaudeClient::current_workspace() const{
     return m_workspace ? m_workspace().trimmed() : QString();
 }
 
-LocalModel ClaudeClient::local_model() const{
-    if (!m_local){
-        return LocalModel();
+OtherModel ClaudeClient::other_model(AiUse use) const{
+    if (!m_other){
+        return OtherModel();
     }
-    LocalModel local = m_local();
-    local.base_url = normalize_local_url(local.base_url);
-    local.model = local.model.trimmed();
-    local.key = local.key.trimmed();
-    if (!local.active()){
-        return LocalModel();
+    OtherModel other = m_other(use);
+    if (!other.active()){
+        return OtherModel();
     }
-    return local;
+    other.base_url = normalize_local_url(other.base_url);
+    other.model = other.model.trimmed();
+    other.key = other.key.trimmed();
+    return other;
 }
 
-QString ClaudeClient::answers(const QString& model) const{
-    const LocalModel local = local_model();
-    return local.active() ? local.base_url + " " + local.model : model;
+QString ClaudeClient::answers(const QString& model, AiUse use) const{
+    const OtherModel other = other_model(use);
+    return other.active() ? other.base_url + " " + other.model : model;
+}
+
+QString ClaudeClient::refused_by(const OtherModel& other){
+    return other.active() ? other.base_url + " " + other.model : QString();
+}
+
+ClaudeClient::Refused ClaudeClient::refused(const OtherModel& other) const{
+    const auto found = m_refused.find(refused_by(other));
+    return found == m_refused.end() ? Refused() : found->second;
 }
 
 std::vector<HttpHeader> ClaudeClient::request_headers() const{
-    const LocalModel local = local_model();
-    if (local.active()){
-        return local_headers(local.key);
-    }
-    return api_headers(current_key(), current_workspace(), m_old_version);
+    return api_headers(current_key(), current_workspace(), refused(OtherModel()).version);
 }
 
-std::vector<HttpHeader> ClaudeClient::request_headers(const ClaudeRequest& request, const LocalModel& local) const{
-    if (local.active()){
-        return local_headers(local.key);
+std::vector<HttpHeader> ClaudeClient::request_headers(const ClaudeRequest& request, const OtherModel& other) const{
+    switch (other.service){
+    case AiService::CLAUDE:
+        break;
+    case AiService::OPENROUTER:
+        return openrouter_headers(other.key);
+    case AiService::LOCAL:
+        return local_headers(other.key);
+    case AiService::NOT_KNOWN:
+        return {};
     }
-    std::vector<HttpHeader> headers = api_headers(current_key(), current_workspace(), m_old_version);
+    std::vector<HttpHeader> headers = request_headers();
     QByteArrayList betas;
-    if (asks_for_notes(request, local)){
+    if (asks_for_notes(request, other)){
         betas << NOTES_BETA;
     }
-    if (thread_use(request, local) != ThreadUse::NONE){
+    if (thread_use(request, other) != ThreadUse::NONE){
         betas << THREADS_BETA;
     }
     if (!betas.isEmpty()){
@@ -1168,26 +1410,26 @@ std::vector<HttpHeader> ClaudeClient::request_headers(const ClaudeRequest& reque
     return headers;
 }
 
-ClaudeClient::ThreadUse ClaudeClient::thread_use(const ClaudeRequest& request, const LocalModel& local) const{
-    if (!request.thread || request.thread->m_off || local.active()){
+ClaudeClient::ThreadUse ClaudeClient::thread_use(const ClaudeRequest& request, const OtherModel& other) const{
+    if (!request.thread || request.thread->m_off || other.active()){
         return ThreadUse::NONE;
     }
     const MessageThread& thread = *request.thread;
-    if (!thread.active() || thread.m_messages > request.messages.size() || thread.m_fixed != thread_fixed(request, local)){
+    if (!thread.active() || thread.m_messages > request.messages.size() || thread.m_fixed != thread_fixed(request, other)){
         return ThreadUse::CREATE;
     }
     //  A thread without pictures does not take its first one later.
     return thread.m_pictures || !has_picture(request.messages, thread.m_messages) ? ThreadUse::CONTINUE : ThreadUse::CREATE;
 }
 
-QByteArray ClaudeClient::thread_fixed(const ClaudeRequest& request, const LocalModel& local) const{
-    QJsonObject frame = request_frame(request, local);
+QByteArray ClaudeClient::thread_fixed(const ClaudeRequest& request, const OtherModel& other) const{
+    QJsonObject frame = request_frame(request, other);
     frame.remove("max_tokens");
     return QCryptographicHash::hash(QJsonDocument(frame).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
 }
 
-bool ClaudeClient::asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const{
-    if (m_no_notes || local.active() || request.tools.isEmpty()){
+bool ClaudeClient::asks_for_notes(const ClaudeRequest& request, const OtherModel& other) const{
+    if (refused(other).notes || other.active() || request.tools.isEmpty()){
         return false;
     }
     return std::any_of(
@@ -1197,13 +1439,13 @@ bool ClaudeClient::asks_for_notes(const ClaudeRequest& request, const LocalModel
 }
 
 QByteArray ClaudeClient::request_body(const ClaudeRequest& request) const{
-    return request_body(request, local_model());
+    return request_body(request, request.ask ? *request.ask : other_model(request.use));
 }
 
-QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalModel& local) const{
-    QJsonObject body = request_frame(request, local);
+QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const OtherModel& other) const{
+    QJsonObject body = request_frame(request, other);
     QJsonArray messages = request.messages;
-    switch (thread_use(request, local)){
+    switch (thread_use(request, other)){
     case ThreadUse::NONE:
         break;
     case ThreadUse::CREATE:
@@ -1223,19 +1465,42 @@ QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const LocalM
         }
         break;
     }
+    if (refused(other).thinking){
+        messages = without_thinking(messages);
+    }
+    if (other.active() && !other.pictures){
+        //  (Of the AI before this one, or of a tool.)
+        messages = without_pictures(messages);
+    }else if (other.active() && !(other.service == AiService::OPENROUTER && is_claude_at_openrouter(other.model))){
+        messages = pictures_after_results(messages);
+    }
     body["messages"] = messages;
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 
-QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const LocalModel& local) const{
-    const bool is_local = local.active();
+QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const OtherModel& other) const{
+    const Refused without = refused(other);
     QJsonObject body;
-    body["model"] = is_local ? local.model : request.model;
-    body["max_tokens"] = request.max_tokens;
+    body["model"] = other.active() ? other.model : request.model;
+    //  (What a model at OpenRouter thinks counts as well, and not every one can
+    //  be told to think less: with a few hundred tokens nothing is left for the
+    //  answer.)
+    int max_tokens = request.max_tokens;
+    if (other.service == AiService::OPENROUTER){
+        max_tokens = std::max(max_tokens, LEAST_TOKENS_THINKING);
+    }
+    if (other.context > 0){
+        //  What it is asked and what it answers have to fit in there together.
+        max_tokens = std::min(max_tokens, std::max(other.context / 4, 1024));
+    }
+    body["max_tokens"] = other.max_output > 0 ? std::min(max_tokens, other.max_output) : max_tokens;
     body["stream"] = true;
     //  A local server does not cache, and not every one takes the effort:
-    //  neither is sent there.
-    if (!m_no_auto_cache && !is_local){
+    //  neither is sent there. At OpenRouter only Claude's models are told to
+    //  cache: the others do it by themselves.
+    if (!without.auto_cache && (
+        !other.active() || (other.service == AiService::OPENROUTER && is_claude_at_openrouter(other.model))
+    )){
         //  The API marks the end of what can be cached by itself, and moves
         //  the mark along as the conversation grows.
         body["cache_control"] = QJsonObject{{"type", "ephemeral"}};
@@ -1246,10 +1511,12 @@ QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const Loca
     if (!request.tools.isEmpty()){
         body["tools"] = request.tools;
     }
-    if (!request.effort.isEmpty() && !m_no_effort && !is_local){
+    if (!request.effort.isEmpty() && !without.effort && (
+        !other.active() || (other.service == AiService::OPENROUTER && other.effort)
+    )){
         body["output_config"] = QJsonObject{{"effort", request.effort}};
     }
-    if (asks_for_notes(request, local)){
+    if (asks_for_notes(request, other)){
         //  These models think by themselves ("adaptive"): only what comes back
         //  of it changes.
         body["thinking"] = QJsonObject{{"type", "adaptive"}, {"display", "updates"}};
@@ -1270,14 +1537,14 @@ std::shared_ptr<HttpCall> ClaudeClient::send(
 }
 
 std::shared_ptr<HttpCall> ClaudeClient::list_models(
+    const OtherModel& local,
     std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
 ){
     HttpRequest request;
-    const LocalModel local = local_model();
     request.url = local.active()
         ? QUrl(local.base_url + LOCAL_MODELS_PATH)
         : QUrl(QString::fromLatin1(API_MODELS));
-    request.headers = request_headers();
+    request.headers = local.active() ? local_headers(local.key) : request_headers();
     request.idle_timeout_ms = local.active() ? 10000 : 30000;
     const bool workspace_named = !current_workspace().isEmpty();
     std::shared_ptr<bool> alive = m_alive;

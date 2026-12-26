@@ -1,0 +1,14 @@
+{
+ "This is the Client ID of your Twitch app, not a token: it is not saved here. The Client ID belongs in the field \"Client ID of your Twitch app\" above. Then press Log in with Twitch: AIPlaysAll gets the token itself, and nothing needs to be pasted here.": "これはTwitchアプリのClient IDで、トークンではないため、ここには保存されません。Client IDは、上の「TwitchアプリのClient ID」欄に入力してください。そのあと「Twitchでログイン」を押すと、AIPlaysAllがトークンを自動で取得するので、ここに何かを貼り付ける必要はありません。",
+ "Twitch knows this token, but it may not read the chat (no chat:read): it is not saved. Press Log in with Twitch instead.": "Twitchはこのトークンを認識しましたが、チャットを読み取る権限（chat:read）がないため、保存されません。代わりに「Twitchでログイン」を押してください。",
+ "Twitch accepts this token.": "このトークンはTwitchで使えます。",
+ "Twitch accepts this token, of the account %1.": "このトークンはTwitchで使えます（アカウント：%1）。",
+ "Twitch does not accept this as a token, so it is not saved. Is it the Client ID or the Client Secret of your app? Those are no token. Press Log in with Twitch instead: AIPlaysAll gets the token itself.": "Twitchがこれをトークンとして受け付けないため、保存されません。アプリのClient IDかClient Secretではありませんか？どちらもトークンではありません。代わりに「Twitchでログイン」を押してください。AIPlaysAllがトークンを自動で取得します。",
+ "The Client ID is removed.": "Client IDを削除しました。",
+ "This is the saved token, not the Client ID. The Client ID is on dev.twitch.tv/console, under Manage of your app.": "これは保存済みのトークンで、Client IDではありません。Client IDは、dev.twitch.tv/consoleでアプリの「Manage」を開くと確認できます。",
+ "Twitch gave no code (%1). Is the Client ID right, and is the app of the type Public? Change the Client ID above, press Save, and log in again.": "Twitchからコードを取得できませんでした（%1）。Client IDは正しいですか？アプリの種類は「Public」になっていますか？上のClient IDを変更して「保存」を押し、もう一度ログインしてください。",
+ "Twitch chat: on (green dot). While the AutoStory runs, the chat votes on detours with !detour. Click: off. Right click: the panel Twitch.": "Twitchチャット：オン（緑の点）。AutoStoryの実行中、チャットは!detourを使って寄り道を投票で決めます。クリック：オフにする。右クリック：「Twitch」パネルを開く。",
+ "Twitch chat: off (grey dot). The chat is not read, so !detour does nothing. Click: on; a program that runs takes it at the start of its next part. Right click: the panel Twitch. Whether you are live shows on Start stream.": "Twitchチャット：オフ（灰色の点）。チャットは読み取られないため、!detourと入力しても何も起こりません。クリック：オンにする（実行中のプログラムには、次の区間の開始時に反映されます）。右クリック：「Twitch」パネルを開く。配信中かどうかは「配信を開始」で確認できます。",
+ "OBS: a click opens or closes OBS (green dot: OBS is open and connected). Right click: the panel OBS.": "OBS：クリックでOBSを開く／閉じる（緑の点：OBSが開いていて接続済み）。右クリック：「OBS」パネルを開く。",
+ "Discord: the status under your name (green dot: on). Click switches it. Right click: the panel Discord.": "Discord：名前の下に表示されるステータス（緑の点：オン）。クリックで切り替え。右クリック：「Discord」パネルを開く。"
+}

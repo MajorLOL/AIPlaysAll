@@ -1,0 +1,6 @@
+{
+ "Save the goal with a box: only that part of the screen is compared (drag it on the video)": "保存带选框的目标：只比较屏幕的这一部分（在视频画面上拖动鼠标框选）",
+ "For a small thing that changes, such as an icon, while the rest of the screen moves: draw the box close around it. The box is red on the video. The numbers are parts of the screen: 0.5 is half of it. The box is saved together with the goal picture, and playing uses the saved one: draw it before you save the goal, and save the goal again when you want another box.": "适用于屏幕其他部分在动、而你只关心某个会变化的小东西（例如一个图标）的情况：在它周围紧贴着画一个框。选框在视频画面上显示为红色。数值是占屏幕的比例：0.5 就是屏幕的一半。选框会和目标图片一起保存，播放时使用已保存的选框：请先画好选框再保存目标；想换选框时，请重新保存目标。",
+ "<b>X Coordinate:</b>": "<b>X 坐标：</b>",
+ "<b>Y Coordinate:</b>": "<b>Y 坐标：</b>"
+}

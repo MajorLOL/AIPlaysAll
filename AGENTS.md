@@ -6,7 +6,7 @@
 > filesystem, thread and style rules apply, but this fork builds and tests in its own CI
 > (`aiplaysall-windows.yml`), not in `cpp-ci-*`. The fork's hard rules in short (details in
 > CLAUDE.md): keep each file's line endings (mostly CRLF), no tabs; interface text in a
-> small file per change in all four languages (nl/de/fr/es); upstream taken with
+> small file per change in every language (nl/de/fr/es/ja/zh); upstream taken with
 > `git cherry-pick -x`; one change per PR, squash merge; Pokémon GO is C++ only (the golden
 > files in `Mobile/tests/fixtures/` are frozen); a game's feature goes on that game's tile; panels open in the
 > main window; no push or PR without the owner's yes. AI-written changes are welcome here,

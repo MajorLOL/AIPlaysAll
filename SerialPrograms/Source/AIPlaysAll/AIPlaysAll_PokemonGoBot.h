@@ -107,6 +107,33 @@ Switches playable(const Switches& asked, bool heat = false);
 using Texts = std::map<QString, QString>;
 
 
+//  What stands in front on the phone, from the windows that have the focus and the apps in front (MobileAgent::power_front()).
+enum class Front{
+    GAME,                   //  Pokémon GO, also with something small over it (the bar of a game mode, a call in a banner)
+    UNKNOWN,                //  the phone does not say it: no reason to stop playing
+    SHADE,                  //  the notifications, or the lock screen
+    HOME,                   //  the home screen or the recent apps: the game stopped, or somebody left it
+    BROKEN,                 //  Android says that the game does not answer, or stopped
+    CALL,                   //  a phone call or a video call on the whole screen
+    OTHER,                  //  another app, or a question of Android
+};
+Front what_is_in_front(const QStringList& focus, const QStringList& app, const QString& package);
+
+//  Seconds.  While it plays the bot asks what is in front after a screen that it does not know (at most once in `every`) and before a screenshot (once in
+//  `sometimes`).  While it waits it looks again after `look`; another app that is in front for `bring_back` gets the game in front of it, and after
+//  `start_again` the game is started again.  A lock screen that stays is tried once more after `unlock_again`.  Waiting for another app is not time played,
+//  up to `not_played` for each app that is played: an app that comes back every time must not keep a run of two hours going for days.
+struct Waits{
+    double every = 5;
+    double sometimes = 20;
+    double look = 5;
+    double bring_back = 60;
+    double start_again = 600;
+    double unlock_again = 300;
+    double not_played = 1800;
+};
+
+
 class PhoneBot : public Step::Host, public Throw::Host, public virtual Bag::Host, public Gifts::Host, public Rocket::Host, public Daily::Host, public Lock::Host, public Layout::Host, public Teams::Host{
 public:
     //  `folder`: where what the throws learn is kept (gamebot_throw.json); empty: nowhere.
@@ -127,6 +154,7 @@ public:
 
     //  ---- Loop::Host
     double monotonic() override{ return m_phone.monotonic(); }
+    double play_clock() override;                       //  stands still while the bot waits for the person, a call or another app
     void sleep(double seconds) override{ m_phone.settle(seconds); }
     void log(const QString& text) override{ m_phone.log(text); }
     Loop::Stream* stream() override{ return m_phone.stream(); }
@@ -157,7 +185,9 @@ public:
     void swipe(int x1, int y1, int x2, int y2, int ms) override{ m_phone.swipe(x1, y1, x2, y2, ms); }
     void back() override{ m_phone.back(); }
     std::pair<QString, double> screen_class(const cv::Mat& img) override{ return m_phone.screen_class(img); }
-    void restart_game() override{ m_phone.restart_game(); }
+    //  First the phone is woken up and its lock screen taken away: the start of a planned run, or of the next app, finds it asleep.
+    void restart_game() override{ wake_for_start(); m_phone.restart_game(); }
+    void wake_for_start();
 
     //  ---- Start::Host
     void stop_game() override{ m_phone.stop_game(); }
@@ -263,7 +293,8 @@ public:
     QString power_state() override;
     void key_wakeup() override{ m_phone.wake(); }
     //  The swipe lock screen and the game that dims and locks itself (AIPlaysAll_PokemonGoLock.h).
-    void unlock() override{ Lock::unlock(*this); }
+    //  (A lock screen that stays has a PIN or a pattern: the person is told and the run waits for them, without a touch.)
+    void unlock() override;
     cv::Mat unlock_game(const cv::Mat& img) override{ return Lock::unlock_game(*this, img); }
 
     //  ---- Layout::Host  (/v1/info and /v1/display of the agent; an agent before 0.2.6 cannot change the display or read the switch files)
@@ -362,6 +393,13 @@ public:
     //  The Pokémon storage of an app is full, or almost (AIPlaysAll_PokemonGoStorage.h): only the person can make room, so it is told.
     typedef std::function<void(const QString& package, const Storage::News& news)> StorageReport;
     void set_storage_report(StorageReport report){ m_storage_report = std::move(report); }
+    //  The run waits for the person: what is in the way, and what to do about it (once each time that it is in the way).
+    void set_waits(const Waits& waits){ m_waits = waits; }
+    //  Look from now on whether the game is in front (while run() plays): in another app nothing is touched, and what the caller was doing throws.
+    //  `game_up`: false when the game is still to be started.
+    void watch_front(bool on, bool game_up = true);
+    using PersonReport = std::function<void(const QString& title, const QString& what)>;
+    void set_person_report(PersonReport report){ m_person_report = std::move(report); }
     //  Told of every count of the run ("stops", "caught", "fled", "won", "lost"): the counters of the program (the history of the days of
     //  the bot's web page, now the Runs panel of AIPlaysAll).
     void set_on_count(std::function<void(const QString&)> on_count){ m_on_count = std::move(on_count); }
@@ -483,6 +521,25 @@ private:
     bool m_ran_away = false;                            //  the bot itself left it, after its last ball
     ShinyReport m_shiny_report;
     StorageReport m_storage_report;
+    PersonReport m_person_report;
+    bool m_locked_told = false;                         //  the person was told of the lock screen that is there now
+    Waits m_waits;
+    //  The bot waits for the person, a call or another app: that is not time played.
+    void hold(bool on, double played = 0);              //  `played`: s of it that do count
+    int m_holding = 0;
+    double m_held_from = 0;
+    double m_held = 0;                                  //  s that the bot waited: not played
+    double m_app_held = 0;                              //  s of that for another app in front, since this app is played
+    QString m_app_told;                                 //  the app in front that the person was told of last, and when (monotonic())
+    double m_app_told_at = 0;
+    void tell_person(const QString& title, const QString& what);
+    void look_later();
+    bool wake(const QString& why);                      //  true: it slept
+    bool locked_now();                                  //  the lock screen is what stands on the phone
+    bool front(Front& now, QString& name);              //  what is in front now, and the name of it for the log; false: the phone did not answer
+    void look_front(bool unknown);
+    //  Empty: the game is in front again; else why it has to be started again.  `aside`: s of a call and of a lock screen.
+    QString wait_for_game(Front now, QString name, double& aside);
     std::optional<double> m_full_since;                 //  the Pokémon storage is full since then
     int m_caught_before = 0;                            //  the catches of this run before this app
     std::function<void(const QString&)> m_on_count;

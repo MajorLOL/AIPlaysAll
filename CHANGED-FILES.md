@@ -12,7 +12,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 45 | 2 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 46 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -25,7 +25,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 97 | 27 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 105 | 27 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
@@ -192,6 +192,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/IO/AudioFileLoader.cpp`
+- M `SerialPrograms/Source/CommonFramework/Exceptions/ProgramFinishedException.h`
 - M `SerialPrograms/Source/CommonFramework/GlobalAutoPaths.cpp`
 - M `SerialPrograms/Source/CommonFramework/GlobalAutoPaths.h`
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`
@@ -403,6 +404,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Logo.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroShare.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`
@@ -459,7 +464,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/ja.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/nl.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/zh.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Bold.ttf`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Medium.ttf`
@@ -526,6 +533,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SaveCardReader.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp`
@@ -611,6 +620,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp`
@@ -628,8 +643,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlanTestTargets.cpp`
@@ -701,6 +721,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
@@ -769,6 +791,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`
+
+## FRLG: a shiny is known by its colors too (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp`, `PokemonFRLG_ShinyColorReader.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-colors.json`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Navigation.cpp` (`handle_encounter()`), `PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`, `PokemonFRLG_Tests.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## FRLG RNG: advice when nothing matches (after build 102)
 
@@ -1062,6 +1090,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A clip of a shiny that shows it (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ClipRate.cpp`, `AIPlaysAll_ClipRate.h`
+- M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.cpp`, `StreamHistorySession.cpp`, `StreamHistorySession.h`, `StreamHistoryTracker_Null.h`, `StreamHistoryTracker_SaveFrames.cpp`, `StreamHistoryTracker_SaveFrames.h`, `StreamHistoryTracker_Tests.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/`: `PokemonFRLG_GiftReset.cpp`, `PokemonFRLG_LegendaryReset.cpp`, `PokemonFRLG_LegendaryRunAway.cpp`, `PokemonFRLG_PrizeCornerReset.cpp`, `PokemonFRLG_ShinyHunt-Fishing.cpp`, `PokemonFRLG_ShinyHunt-Overworld.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
+
 ## Messages of the board (24 December 2026)
 
 - A `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp`, `PABotBase2_DeviceHandle_Tests.h` (in `ComputerPrograms_UnitTestRunner.cpp`)
@@ -1093,6 +1128,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
 
+## SID Finder: the Secret ID of a save from one shiny (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.cpp`, `PokemonFRLG_SidFinder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.cpp`, `PokemonFRLG_SidSearch.h`, `PokemonFRLG_SidSearch_Tests.cpp`, `PokemonFRLG_SidSearch_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp`, `PokemonFRLG_SummaryNumberReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
@@ -1123,6 +1166,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## Inazuma Eleven: Victory Road (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp`, `AIPlaysAll_InazumaEleven.h` (with their test), `Licenses/ievr-automatch-MIT.txt`, `Resources/lang/*/inazuma-eleven.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (a tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## A serial port that does not open says why (24 December 2026)
 

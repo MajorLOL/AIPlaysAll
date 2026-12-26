@@ -3472,7 +3472,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     rt.catch_shinies = CATCH_SHINIES;
     rt.collect_shiny = COLLECTION_SHINY;
     rt.collect_shiny_minutes = (uint16_t)COLLECTION_SHINY_MINUTES;
+    //  Enough pictures a second for the clip of a shiny.
+    std::optional<AIPlaysAll::ShinyClipScope> shiny_clip;
     if (CATCH_SHINIES || COLLECTION_SHINY){
+        shiny_clip.emplace(env.console);
         rt.shiny_watch.reset(new StoryShinyWatch(env.console, context));
         env.log(
             CATCH_SHINIES

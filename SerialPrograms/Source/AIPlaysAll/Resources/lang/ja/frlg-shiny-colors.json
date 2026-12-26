@@ -1,0 +1,4 @@
+{
+ "<font size=4><b>Shiny Color Settings:</b></font>": "<font size=4><b>色違いの色の設定：</b></font>",
+ "<b>Look at the Colors Too (experimental):</b><br>A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. Turn this off if a program stops for Pokemon that are not shiny.": "<b>色も確認する（実験的）：</b><br>野生のポケモンがその種類の色違いの色をしていれば、色違いの音が聞こえなかった場合でも色違いとみなします。色違いではないポケモンでプログラムが停止する場合は、オフにしてください。"
+}

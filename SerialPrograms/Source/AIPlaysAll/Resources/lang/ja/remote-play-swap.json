@@ -1,0 +1,13 @@
+{
+ "The board makes itself player 2: waiting until the board answers.": "マイコンボードをプレイヤー2に変更しています。マイコンボードの応答を待っています。",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "マイコンボードをプレイヤー2に変更しています。「コントローラー」 > 「持ちかた/順番を変える」に移動中です。まだボタンを押さないでください。",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "今、自分のコントローラーのLとRを押してください（Joy-Conの場合は左右両方で）。プレイヤー1になります。残り%1秒。",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "今、自分のコントローラーのLとRを押してください（Joy-Conの場合は左右両方で）。マイコンボードは%1秒後に押します（キャプチャーボードの映像がありません）。",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "マイコンボードがLとRを押し（プレイヤー2）、続けてAを押して完了し、ゲームに戻ります。",
+ "Done: you are player 1, the board is player 2.": "完了：自分がプレイヤー1、マイコンボードがプレイヤー2です。",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "ボタン入力を確認できなかったため、マイコンボードがプレイヤー1に戻りました。もう一度試すには、「マイコンボードをプレイヤー2にする」を押してください。",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "マイコンボードが応答しなかったため、プレイヤー1のままです。セットアップページに表示されていますか？",
+ "Stopped: the board may still be in the menu of the Switch.": "停止しました。マイコンボードの操作は、まだSwitchのメニュー画面で止まっている可能性があります。",
+ "Make the board player 2": "マイコンボードをプレイヤー2にする",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "Co-opを使わないときは、マイコンボードがプレイヤー1です。プレイヤー2を招待するか、そのゲームパッドを選ぶと、マイコンボードが自動で「コントローラー」 > 「持ちかた/順番を変える」に移動します。自分のコントローラーのLとRを押すと（自分がプレイヤー1）、続けてマイコンボードがLとRを押し（プレイヤー2）、ゲームに戻ります。実験的。"
+}

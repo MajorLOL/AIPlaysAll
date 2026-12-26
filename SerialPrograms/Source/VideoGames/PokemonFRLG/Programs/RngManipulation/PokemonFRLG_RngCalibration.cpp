@@ -90,6 +90,20 @@ bool have_hit_target(uint32_t target_seed, uint64_t target_advances, const AdvRn
     return (hit.seed == target_seed) && (hit.advance == target_advances);
 }
 
+std::vector<AdvRngMethod> methods_on_target(
+    uint32_t target_seed, uint64_t target_advances, const std::vector<AdvRngState>& hits
+){
+    std::vector<AdvRngMethod> methods;
+    for (const AdvRngState& hit : hits){
+        if (have_hit_target(target_seed, target_advances, hit)
+            && std::find(methods.begin(), methods.end(), hit.method) == methods.end()
+        ){
+            methods.emplace_back(hit.method);
+        }
+    }
+    return methods;
+}
+
 void apply_seed_bump(RngCalibrations& calibrations, const RngUncertainHistory& uncertain_history){
     static const double SEED_BUMPS[] = {0, 1, -1, 2, -2};
     double seed_bump = SEED_BUMPS[uncertain_history.results.size() % 5];

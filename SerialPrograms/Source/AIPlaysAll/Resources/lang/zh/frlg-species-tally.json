@@ -1,0 +1,5 @@
+{
+ "Encounters per Species (experimental)": "按种类统计遭遇次数（实验性）",
+ "<b>Game Language:</b><br>Set it to count the encounters per species: the program reads the name in the foe's box after each battle starts. Leave it on None to count only the encounters.": "<b>游戏语言：</b><br>设置后会按种类统计遭遇次数：每次对战开始后，程序会读取对手信息框中的名字。保持为“无（None）”则只统计遭遇次数。",
+ "<b>Seen this run:</b>": "<b>此次运行中遇到的：</b>"
+}

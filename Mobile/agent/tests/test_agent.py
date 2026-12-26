@@ -361,9 +361,27 @@ class AgentTest(unittest.TestCase):
                                  ("  KeyguardShowing=true", True), ("  mKeyguardShowing=false", False), ("  mShowingLockscreen=false", False),
                                  ("  mCurrentFocus=null|  mKeyguardShowing=false|  isKeyguardShowing=true|  mOther=1", True),
                                  ("  mkeyguardshowing=true", False), ("  mKeyguardShowing = true", False), ("  KeyguardShowing=True", False),
+                                 ("  isStatusBarKeyguard=true", True), ("  isStatusBarKeyguard=false", False),
+                                 ("WINDOW MANAGER LAST ANR|  isKeyguardShowing=true|WINDOW MANAGER POLICY STATE|  isKeyguardShowing=false", False),
+                                 ("WINDOW MANAGER LAST ANR|  <no ANR has occurred since boot>|WINDOW MANAGER POLICY STATE|  isKeyguardShowing=true", True),
                                  ("  mKeyguardGoingAway=true", False), ("Error: no window service", False), ("<empty>", False)):
             self.fake("FAKE_WINDOW", answer)
             self.assertEqual(self.json("GET", "/v1/power?only=locked")[1], {"ok": True, "locked": expected}, answer)
+
+    def test_what_is_in_front(self):
+        game = "com.nianticlabs.pokemongo/com.nianticproject.holoholo.libholoholo.unity.UnityMainActivity"
+        for answer, focus, app in (
+                ("  mCurrentFocus=Window{1a2b u0 %s}|  mFocusedApp=ActivityRecord{3c u0 %s t12}" % (game, game), [game], [game]),
+                ("  mCurrentFocus=null|  mCurrentFocus=Window{1a2b u0 NotificationShade}|  mFocusedApp=null", ["NotificationShade"], []),
+                ("  mCurrentFocus=Window{9 u0 Application Not Responding: com.x}|  mFocusedApp=AppWindowToken{1 token=Token{2 ActivityRecord{3 u0 com.x/.A t4}}}",
+                 ["Application Not Responding: com.x"], ["com.x/.A"]),
+                ("  mCurrentFocus=Window{1 u0 com.x/.A}|  mCurrentFocus=Window{1 u0 com.x/.A}|  mCurrentFocus=Window{2 com.y/.B}",
+                 ["com.x/.A", "com.y/.B"], []),
+                ("WINDOW MANAGER LAST ANR (dumpsys window lastanr)|  mCurrentFocus=Window{1 u0 %s}|WINDOW MANAGER POLICY STATE|  mCurrentFocus=Window{2 u0 com.x/.A}" % game,
+                 ["com.x/.A"], []),
+                ("<empty>", [], [])):
+            self.fake("FAKE_WINDOW", answer)
+            self.assertEqual(self.json("GET", "/v1/power?only=front")[1], {"ok": True, "focus": focus, "app": app}, answer)
 
     def test_the_power_can_be_asked_in_part(self):
         self.assertEqual(self.json("GET", "/v1/power?only=awake")[1], {"ok": True, "awake": True})

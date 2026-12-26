@@ -1,0 +1,21 @@
+{
+ "Good": "良好",
+ "Fair": "普通",
+ "Poor": "不良",
+ "Not known": "不明",
+ "Picture": "映像",
+ "Frames a second": "1秒あたりのフレーム数",
+ "Age of the picture": "映像の遅れ",
+ "Time to get a picture": "映像の取得時間",
+ "Processor load": "CPU負荷",
+ "Processor": "CPU",
+ "%1 threads": "%1スレッド",
+ "measured %1 at the start of %2": "%1、%2の開始時に測定",
+ "Wait times x%1": "待ち時間×%1",
+ "good: %1": "良好の目安：%1",
+ "The computer and the capture card are fast enough: when a program is slow or stuck, the hardware is not the cause.": "PCとキャプチャーボードの速さは十分です。プログラムが遅い、または止まっているときも、ハードウェアが原因ではありません。",
+ "Most likely cause: the capture card or its settings.": "最も考えられる原因：キャプチャーボード、またはその設定。",
+ "Most likely cause: the computer.": "最も考えられる原因：PC。",
+ "Both the computer and the capture card are worth a look.": "PCとキャプチャーボードの両方を確認してみてください。",
+ "Most likely cause: the capture card sends more frames than this computer keeps up with. Set it to 60 frames a second under the video.": "最も考えられる原因：キャプチャーボードが、このPCで処理しきれない数のフレームを送っています。映像の下で60 fpsに設定してください。"
+}

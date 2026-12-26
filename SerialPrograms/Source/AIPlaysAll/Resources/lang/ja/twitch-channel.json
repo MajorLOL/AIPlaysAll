@@ -1,0 +1,6 @@
+{
+ "<b>Set the category and title:</b><br>As the program starts, the category of the stream becomes the game it plays, and the title the one below. Needs Log in with Twitch with the channel's own account.": "<b>カテゴリーとタイトルを設定：</b><br>プログラムの開始時に、配信のカテゴリーをプレイするゲームに、タイトルを下のものに変更します。チャンネル自身のアカウントで「Twitchでログイン」を済ませておく必要があります。",
+ "<b>Title of the stream:</b><br>{game} becomes the game. Empty: the title is left as it is.": "<b>配信のタイトル：</b><br>{game}はゲーム名に置き換わります。空欄：タイトルを変更しません。",
+ "{game} plays itself | Type !detour and an AI takes over | !help": "{game}を自動プレイ中 | !detourと入力するとAIが交代 | !help",
+ "<b>Stream markers:</b><br>A marker in the video at each badge, shiny, detour and rescue, to find them back afterwards (only while live). Needs Log in with Twitch with the channel's own account.": "<b>ストリームマーカー：</b><br>ジムバッジ、色違い、寄り道、レスキューのたびに動画にマーカーを付け、あとで見つけられるようにします（配信中のみ）。チャンネル自身のアカウントで「Twitchでログイン」を済ませておく必要があります。"
+}

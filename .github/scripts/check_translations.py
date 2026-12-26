@@ -4,7 +4,7 @@
 The program translates a text when its English is a key of the language
 (SerialPrograms/Source/AIPlaysAll/Resources/lang/<code>.json plus every
 lang/<code>/*.json). A text without a key stays English, without a sound:
---language-test in the program checks that the four languages agree with each
+--language-test in the program checks that the languages agree with each
 other, but not that a new text of the code is in them at all. This script
 does that, without a build, by reading the C++ source.
 
@@ -22,12 +22,16 @@ What it looks for:
    translates at least one such text: the programs that are translated must
    stay translated whole. Test, developer and ML programs are left out.
 
+Japanese and Chinese came later than the other four: what they do not have
+yet is reported (a warning on GitHub), but does not fail --strict. See LAGGING.
+
 Texts that stay English on purpose (names, test texts, what OCR reads) are
 in lang/english-only.txt, one per line, written as in a C++ string ("\\n" for a
 line break).
 
     python3 .github/scripts/check_translations.py            report, exit 0
-    python3 .github/scripts/check_translations.py --strict   exit 1 if any text is missing
+    python3 .github/scripts/check_translations.py --strict   exit 1 if any text is missing in a
+                                                             language that is not in LAGGING
     python3 .github/scripts/check_translations.py --json missing.json
         also writes {"<code>": {"English": "", ...}} to fill in
 
@@ -45,7 +49,9 @@ SOURCE = os.path.join(REPO, "SerialPrograms", "Source")
 OWN = os.path.join(SOURCE, "AIPlaysAll")
 LANG = os.path.join(OWN, "Resources", "lang")
 ENGLISH_ONLY = os.path.join(LANG, "english-only.txt")
-LANGUAGES = ["nl", "de", "fr", "es"]
+LANGUAGES = ["nl", "de", "fr", "es", "ja", "zh"]
+#  What is missing here is a warning only (AIPlaysAll_Language.cpp, may_lag_behind()).
+LAGGING = {"ja", "zh"}
 
 #  Folders whose programs nobody but a developer sees.
 SKIPPED_PARTS = ("/TestPrograms/", "/DevPrograms/", "/InferenceTraining/", "/ML/", "/Tests/")
@@ -327,8 +333,10 @@ def main():
         words = read_language(code)
         missing = missing_texts(found, words, english_only)
         everything[code] = missing
-        total += len(missing)
-        print("\n%s: %d texts, %d missing" % (code, len(words), len(missing)))
+        if code not in LAGGING:
+            total += len(missing)
+        print("\n%s: %d texts, %d missing%s"
+              % (code, len(words), len(missing), " (a warning only)" if missing and code in LAGGING else ""))
         for t in sorted(missing, key=lambda k: (missing[k], k))[:args.limit]:
             print('  %s  "%s"' % (missing[t], cpp_escape(t)[:110]))
         if len(missing) > args.limit:
@@ -343,7 +351,7 @@ def main():
         for (place, t), codes in sorted(per_text.items())[:50]:
             path, line = place.rsplit(":", 1)
             print("::%s file=SerialPrograms/Source/%s,line=%s,title=Not translated::No %s translation for \"%s\""
-                  % ("error" if args.strict else "warning", path, line, "/".join(codes), cpp_escape(t)[:150]))
+                  % ("error" if args.strict and not LAGGING.issuperset(codes) else "warning", path, line, "/".join(codes), cpp_escape(t)[:150]))
 
     if args.json:
         with open(args.json, "w", encoding="utf-8", newline="\n") as f:
@@ -353,13 +361,14 @@ def main():
     if total:
         print(
             "\nA text above stays English in that language. Put its translation in a small file of this change,\n"
-            "lang/<code>/<subject>.json with the same name for nl, de, fr and es (see CLAUDE.md, Translations),\n"
+            "lang/<code>/<subject>.json with the same name in every language (see CLAUDE.md, Translations),\n"
             "or, if it must stay English (a name, a test text, a word OCR reads), add it to lang/english-only.txt."
         )
         if args.strict:
             return 1
     else:
-        print("\nEvery text of the code is in every language.")
+        print("\nEvery text of the code is in %s."
+              % ", ".join(c for c in LANGUAGES if c not in LAGGING or not everything[c]))
     return 0
 
 
