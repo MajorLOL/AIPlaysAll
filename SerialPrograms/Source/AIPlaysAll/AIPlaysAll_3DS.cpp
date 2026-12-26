@@ -566,6 +566,7 @@ public:
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, no_picture_text(m_stream, "both screens"));
         }
         m_old_picture = old_picture_note(age_of(now.top_ms), age_of(now.bottom_ms));
+        m_new_picture = pictures_are_new(age_of(now.top_ms), age_of(now.bottom_ms));
         if (now.top.isNull() && now.bottom.isNull()){
             return false;
         }
@@ -577,6 +578,9 @@ public:
     //  it is old. Empty: it is new.
     const std::string& old_picture() const{
         return m_old_picture;
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual std::string read_text(const ImageViewRGB32& picture) override{
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
@@ -595,6 +599,8 @@ private:
     Stream& m_stream;
     const Language m_language;
     std::string m_old_picture;
+    //  The stream did not stand still at the last screen().
+    bool m_new_picture = true;
 };
 
 
@@ -636,6 +642,9 @@ public:
         const std::string text = m_any.screen();
         return text + m_console.old_picture();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch"){
             PlayResult done = m_any.run(call);
@@ -662,6 +671,7 @@ public:
         }
         const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 100, 50, 3000);
         m_console.touch(sx, sy, std::chrono::milliseconds(ms));
+        m_any.done(call);
         result.text = "Touched (" + std::to_string(x) + ", " + std::to_string(y) + ") for " + std::to_string(ms) +
             " ms. Look to see what it did.";
         return result;
@@ -1607,6 +1617,12 @@ bool picture_too_old(int64_t age_ms){
     return age_ms < 0 || age_ms > PICTURE_OLD_MS;
 }
 
+bool pictures_are_new(int64_t top_age_ms, int64_t bottom_age_ms){
+    return
+        top_age_ms >= 0 && top_age_ms <= PICTURE_NEW_MS &&
+        bottom_age_ms >= 0 && bottom_age_ms <= PICTURE_NEW_MS;
+}
+
 bool ask_stream_again(int64_t no_picture_ms, int64_t since_last_try_ms, int tries){
     return no_picture_ms > PICTURE_OLD_MS && tries < 12 && (tries == 0 || since_last_try_ms > 5000);
 }
@@ -1726,6 +1742,7 @@ public:
         check(ask_stream_again(60000, 5500, 11) && !ask_stream_again(65000, 5500, 12), "and 12 times at most");
 
         check(old_picture_note(100, 900).empty(), "two new pictures need no words");
+        check(pictures_are_new(0, 1100) && !pictures_are_new(100, 1900) && !pictures_are_new(-1, 100), "a stream that stands still");
         const std::string lower = old_picture_note(100, 12500);
         check(
             lower.find("lower screen: the last one is 12 s old") != std::string::npos && lower.find("top screen") == std::string::npos,

@@ -319,6 +319,9 @@ public:
     virtual std::string screen() override{
         return m_any.screen();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch" && call.name != "swipe"){
             return m_any.run(call);
@@ -380,6 +383,7 @@ public:
                 }
             }
             m_console.touch(px, py, ms);
+            m_any.done(call);
             result.text = "Touched (" + std::to_string(input.value("x").toInt()) + ", " +
                 std::to_string(input.value("y").toInt()) + ") for " + std::to_string(ms) + " ms. Look to see what it did.";
             return result;
@@ -393,6 +397,7 @@ public:
         }
         const int ms = std::clamp(input.contains("ms") ? input.value("ms").toInt() : 300, 50, 3000);
         m_console.swipe(x1, y1, x2, y2, ms);
+        m_any.done(call);
         result.text = "Swiped in " + std::to_string(ms) + " ms. Look to see what it did.";
         return result;
     }

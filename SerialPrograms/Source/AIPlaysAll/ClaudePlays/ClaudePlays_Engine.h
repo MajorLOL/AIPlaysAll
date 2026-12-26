@@ -110,6 +110,10 @@ public:
     //  and "done".) A call that cannot be run as asked is an error result,
     //  not an exception: Claude is told, and decides what to do.
     virtual PlayResult run(const PlayCall& call) = 0;
+    //  What was tried on the screen as it is now and left it as it was
+    //  (Tries::here(), ClaudePlays_Tries.h): a conversation that starts over
+    //  has to know it. Empty: nothing.
+    virtual std::string tried() const{ return ""; }
 };
 
 //  The notes the AI writes down in a session (the tool "note"): they come

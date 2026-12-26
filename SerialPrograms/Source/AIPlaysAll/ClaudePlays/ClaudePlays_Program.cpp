@@ -268,6 +268,19 @@ private:
 };
 
 
+//  The picture of the capture card for PlayConsole::screen(). "is_new": the
+//  card does not stand still (PlayConsole::picture_is_new()).
+bool show_picture(VideoFeed& video, const std::function<void(const ImageViewRGB32&)>& use, bool& is_new){
+    const VideoSnapshot snapshot = video.snapshot();
+    is_new = snapshot && is_recent(snapshot.timestamp);
+    if (!snapshot){
+        return false;
+    }
+    use(*snapshot.frame);
+    return true;
+}
+
+
 //  The console with a Pro Controller.
 class ProConsole : public PlayConsole{
 public:
@@ -320,7 +333,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -403,6 +419,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<ProControllerContext> m_context;
+    bool m_new_picture = true;
     const GameId m_game;
     const Language m_language;
 };
@@ -712,7 +729,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -737,6 +757,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<ProControllerContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
     const PadLayout& m_layout;
     const ButtonOf m_button_of;
@@ -777,7 +798,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -802,6 +826,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<JoyconContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
 };
 
@@ -879,7 +904,10 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return screen_now(use);
+        return show_picture(m_env.console.video(), use, m_new_picture);
+    }
+    virtual bool picture_is_new() const override{
+        return m_new_picture;
     }
     virtual void let_pass(std::chrono::milliseconds duration) override{
         m_context.now().wait_for(duration);
@@ -904,6 +932,7 @@ public:
 private:
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<StandardHid::KeyboardContext> m_context;
+    bool m_new_picture = true;
     const Language m_language;
 };
 

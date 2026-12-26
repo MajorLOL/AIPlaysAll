@@ -58,6 +58,8 @@ public:
     bool has_branch(const QString& branch) const;
     QByteArray file_on(const QString& branch, const QString& path) const;
     int requests_to_claude() const;
+    //  The body of the last one.
+    QByteArray last_request() const;
 
     //  The made-up OpenRouter: its key, which signing in gives (the code is
     //  "a+code", and "page" is the one that the program opens for it), and what
