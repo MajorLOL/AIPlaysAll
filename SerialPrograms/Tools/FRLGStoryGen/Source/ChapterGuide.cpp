@@ -508,6 +508,13 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
         m_maybe = "With \"Short story\": ";
         steps(ss->get("steps")->items(), variants, true);
         m_maybe = before;
+    }else if (const Json* em = s.get("earn_money")){
+        const std::string before = m_maybe;
+        m_maybe = "With \"Earn money for the Elite Four\": ";
+        for (const Json& set : em->get("sets")->items()){
+            steps(set.items(), variants, true);
+        }
+        m_maybe = before;
     }else{
         for (const char* key : {"unless_dex", "rod_wanted", "unless_owned", "unless_boxes", "unless_no_stones",
                                 "unless_no_levels", "unless_stones_in_bag", "unless_collection"}){
