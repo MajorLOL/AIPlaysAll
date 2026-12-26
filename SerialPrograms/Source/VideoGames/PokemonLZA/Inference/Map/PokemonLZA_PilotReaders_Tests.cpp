@@ -90,6 +90,12 @@ const std::vector<MinimapCase> MINIMAP_CASES{
         .camera = 18.2, .player = 198.6, .gates = 1, .lifts = 1,
         .ground = {{0, -20, MinimapGround::ZONE}, {30, 20, MinimapGround::BUILDING}, {54, 5, MinimapGround::OUTSIDE}},
     },
+    //  A wild Pokemon sees the player: the rim glows, and colors what is near it.
+    {
+        .path = "AlertEyeDetector/zone_6_alpha_houndour_1_True.png",
+        .camera = 17.4, .player = 15.0, .gates = 1, .lifts = 1,
+        .ground = {{-20, 20, MinimapGround::ZONE}, {20, 5, MinimapGround::BUILDING}, {45, 5, MinimapGround::UNKNOWN}, {0, 48, MinimapGround::UNKNOWN}},
+    },
     {
         .path = "AlertEyeDetector/zone_17_chespin_alert_True.png",
         .night = true, .camera = 31.7, .player = 22.1, .gates = 2,
@@ -557,6 +563,8 @@ void add_tests_PilotReaders(UnitTestDatabase& database){
             "AlertEyeDetector/zone_17_chespin_alert_True.png",
             //  A zone so green that a cheap card cuts it off.
             "AlertEyeDetector/zone_20_carbink_barbaracle_alert_True.png",
+            //  The rim glows.
+            "AlertEyeDetector/zone_6_alpha_houndour_1_True.png",
         }){
             database.add<CardTest>(card, path);
         }

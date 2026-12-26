@@ -96,9 +96,10 @@ struct KeyCellPixels{
     double sum_y = 0;
 };
 
-//  The border covers about a fifth of its cell; more cyan is a solid cyan key
-//  (the dark theme's OK with text: 60% of its cell).
-constexpr double MAX_BORDER_SHARE = 0.35;
+//  The border covers about a fifth of its cell, and up to 36% in the bottom row, where the
+//  labels are left out of the cell. More cyan is a solid cyan key (the dark theme's OK with
+//  text: 56% of its cell or more). Through the colors of 13 capture cards.
+constexpr double MAX_BORDER_SHARE = 0.45;
 
 using KeyCells = std::array<std::array<KeyCellPixels, 12>, 5>;
 KeyCells cyan_pixels_by_key(const ImageViewRGB32& keys){
@@ -203,6 +204,49 @@ private:
     bool m_has_text;
 };
 
+//  No picture has the cursor on another page key of the bottom row, such as the one for the
+//  letters on a Chinese keyboard. They are as wide as the "n" with a tilde: the two change places.
+class Test_SystemKeyboardPageKeys : public ImageUnitTest{
+public:
+    Test_SystemKeyboardPageKeys(const std::string& image)
+        : ImageUnitTest(std::format("NintendoSwitch::SystemKeyboardDetector - {}, the cursor moved along the bottom row", image), {image})
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        constexpr size_t FROM = 5;
+        for (size_t col = 1; col <= 3; col++){
+            const ImageRGB32 moved = with_keys_swapped(images[0], FROM, col);
+            const std::optional<SystemKeyboardKey> cursor = read_system_keyboard_cursor(moved);
+            if (cursor != SystemKeyboardKey{4, (uint8_t)col}){
+                return cursor
+                    ? std::format("Read the cursor at ({}, {}), not (4, {}).", cursor->row, cursor->col, col)
+                    : std::format("Read no cursor at (4, {}).", col);
+            }
+        }
+        return true;
+    }
+
+private:
+    static ImageRGB32 with_keys_swapped(const ImageRGB32& image, size_t col_a, size_t col_b){
+        ImageRGB32 ret = image.copy();
+        const auto left_of = [&](size_t col){
+            return (size_t)((KEY_COL_X0 + ((double)col - 0.6) * KEY_COL_STEP) * (double)image.width());
+        };
+        const size_t width = (size_t)(1.2 * KEY_COL_STEP * (double)image.width());
+        const size_t top = (size_t)(0.80 * (double)image.height());
+        const size_t bottom = (size_t)(0.92 * (double)image.height());
+        for (size_t y = top; y < bottom; y++){
+            for (size_t x = 0; x < width; x++){
+                std::swap(ret.pixel(left_of(col_a) + x, y), ret.pixel(left_of(col_b) + x, y));
+            }
+        }
+        return ret;
+    }
+};
+
 std::string test_image_path(std::string_view image){
     return std::format("NintendoSwitch/SystemKeyboardDetector/{}", image);
 }
@@ -225,6 +269,7 @@ void add_cursor_tests(UnitTestDatabase& database){
     for (const auto& [image, cursor] : cursors){
         database.add<Test_SystemKeyboardDetector>(test_image_path(image), cursor, false);
     }
+    database.add<Test_SystemKeyboardPageKeys>(test_image_path("PLZA-Cursor-NTilde.png"));
 }
 
 void add_planned_tests(UnitTestDatabase& database){

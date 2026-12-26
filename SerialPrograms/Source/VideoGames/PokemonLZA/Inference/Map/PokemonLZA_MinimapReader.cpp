@@ -433,6 +433,14 @@ bool is_glow(const Rgb& color, const Palette& palette){
     return color.r > palette.white.r - 9 && color.g > palette.white.g - 9 && color.b > (palette.white.b + palette.street.b) / 2;
 }
 
+//  A cheap card and one with a high contrast cut off the blue of a street: it is as white as the glow.
+bool is_street_white(const Palette& palette){
+    return palette.street.b > palette.white.b - 9;
+}
+bool is_as_white_as_glow(const Rgb& color, const Palette& palette){
+    return color.r > palette.white.r - 9 && color.g > palette.white.g - 9 && color.b > palette.white.b - 9;
+}
+
 GroundRead read_ground(const Rgb& color, const Palette& palette){
     //  A color farther from all of them is an icon.
     constexpr double MAX_ERROR = 24;
@@ -476,7 +484,7 @@ double misfit(const MapPixels& pixels, const Palette& palette){
 //  The card that the picture seems to come from. `day`, `night`: which of them it may be.
 //  Null if this is no map: 0.98 to 0.99 with blue windows in the place of the
 //  arrow and the "N", 0.83 on the large map through a card with a high contrast,
-//  and 0.65 at most on a real one, through every card above. (One was 0.82: a
+//  and 0.66 at most on a real one, through every card above. (One was 0.82: a
 //  cheap card had cut off the greens of its zone, then a dark one.)
 const Palette* find_palette(const MapPixels& pixels, bool day, bool night){
     static const std::vector<Palette> PALETTES = []{
@@ -488,8 +496,10 @@ const Palette* find_palette(const MapPixels& pixels, bool day, bool night){
         return palettes;
     }();
     //  Another card has to fit better than the plain one, which fits its own pictures at
-    //  least 2% better than any other. The right one fits 4 to 16% better on those with a
-    //  green shift, and at least 20% on a dark card and one with a high contrast.
+    //  least 2% better than any other. The right one mostly fits 4 to 16% better on those
+    //  with a green shift, and 20% on a dark card and one with a high contrast (11% once).
+    //  While a wild Pokemon sees the player, the darkest card fits hardly better than the
+    //  plain one, which is then taken.
     constexpr double BETTER = 0.95;
     //  The map of a lab has no "N" and is nearly black: 0.68 at least.
     const double max_misfit = day && night ? 0.66 : 0.76;
@@ -1068,8 +1078,10 @@ std::optional<MinimapView> read_minimap(const ImageViewRGB32& screen){
     std::vector<double> view((size_t)MinimapView::SIDE * MinimapView::SIDE, -1);
     std::vector<std::pair<int, int>> water;
     constexpr double CLEAR_OF_GLOW = 38;
+    const bool street_white = is_street_white(palette);
     int rim_cells = 0;
     int glowing = 0;
+    int white = 0;
     for (int south = -MinimapView::RADIUS; south <= MinimapView::RADIUS; south++){
         for (int east = -MinimapView::RADIUS; east <= MinimapView::RADIUS; east++){
             const size_t index = (size_t)(south + MinimapView::RADIUS) * MinimapView::SIDE + (size_t)(east + MinimapView::RADIUS);
@@ -1089,6 +1101,7 @@ std::optional<MinimapView> read_minimap(const ImageViewRGB32& screen){
             if (radius > MinimapView::RADIUS - 6){
                 rim_cells++;
                 glowing += glow;
+                white += is_as_white_as_glow(color_shown, palette);
             }
             if (glow){
                 continue;
@@ -1119,8 +1132,11 @@ std::optional<MinimapView> read_minimap(const ImageViewRGB32& screen){
         map.ground[(size_t)(south + MinimapView::RADIUS) * MinimapView::SIDE + (size_t)(east + MinimapView::RADIUS)] = MinimapGround::WATER;
     }
 
-    //  The glow colors the ground under it: only what is well inside it counts.
-    if (rim_cells > 0 && glowing > rim_cells / 3){
+    //  The glow colors the ground under it: only what is well inside it counts. With a glow
+    //  0.30 to 0.62 of the rim is white, also with the colors of a card that is not quite the
+    //  right one, and without one 0.18 at most. Where the streets are white too, it is 0.57
+    //  to 0.86 with a glow and 0.42 at most without.
+    if (rim_cells > 0 && (glowing > rim_cells / 4 || (street_white && white > rim_cells / 2))){
         for (int south = -MinimapView::RADIUS; south <= MinimapView::RADIUS; south++){
             for (int east = -MinimapView::RADIUS; east <= MinimapView::RADIUS; east++){
                 if (std::hypot(east, south) > CLEAR_OF_GLOW){

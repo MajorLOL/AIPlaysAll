@@ -830,6 +830,10 @@ cv::Mat cut_off_page_arrow(const cv::Mat& image){
     ){
         return image;
     }
+    // The arrow stands alone: what is left of it is an empty margin.
+    if (begin == 0 || cv::countNonZero(binary.colRange(0, begin)) == 0){
+        return cv::Mat();
+    }
     // A copy, as in `crop_empty_rows()`.
     return image.colRange(0, begin).clone();
 }

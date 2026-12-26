@@ -60,12 +60,13 @@ bool is_white(const FloatPixel& color){
 bool main_menu_shows(const ImageViewRGB32& frame){
     //  The red band along the top: 254, 46, 60, but 198, 27, 51 on a dark capture
     //  card and 255, 0, 47 on one with a high contrast. The red dome over Motostoke
-    //  has no blue: at most 209, 0, 0 and 191, 0, 4.
+    //  has hardly any blue: at most 209, 0, 0 and 191, 0, 4, but 224, 0, 13 on a card
+    //  with a lighter picture. It is less even: 8.5 to 16.3, the band 5 or less.
     const ImageStats band = stats(frame, {500, 20, 900, 50});
     return band.average.r >= 180 &&
         band.average.g <= 90 &&
         between(band.average.b, 15, 90) &&
-        band.stddev.sum() <= 20;
+        band.stddev.sum() <= 8;
 }
 
 std::optional<size_t> read_battle_slot(const ImageViewRGB32& frame){
