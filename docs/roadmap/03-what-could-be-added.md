@@ -58,6 +58,8 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 
 For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
 
+Inazuma Eleven: Victory Road has, since 25 December 2026, a tile of its own on the Switch with three programs: *Repeat matches*, *Ryry Noodles* and *Hecaton Stairway* (experimental, not tried on a console; only for playing against the game itself). Next: the other bean trainings, which have to be read from the picture.
+
 Left out on purpose: automating online battles on the Switch, because that is unfair to the people on the other side. The one exception is the GO Battle League program of the phone (see [A phone as a console](03b-phone-as-console.md)).
 
 pokebot-gen3 is under the GPL, which Pokémon Automation's license terms do not accept, so only its ideas can be used, not its code.

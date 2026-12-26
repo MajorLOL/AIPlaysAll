@@ -1163,6 +1163,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
 
+## Inazuma Eleven: Victory Road (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp`, `AIPlaysAll_InazumaEleven.h` (with their test), `Licenses/ievr-automatch-MIT.txt`, `Resources/lang/*/inazuma-eleven.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (a tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A serial port that does not open says why (24 December 2026)
 
 - M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`
