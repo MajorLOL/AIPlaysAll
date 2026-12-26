@@ -1370,8 +1370,9 @@ PartyScreen party_screen(ConsoleHandle& console, ProControllerContext& context){
 //  The party menu during a battle: send in the one at battle position
 //  "pos" (0: the one that is out, on top; the others below it).
 //  Returns 1: it came in (the menu closed). 0: it cannot ("X has no energy
-//  left to battle!"); the menu is back on its list. -1: the menu is still
-//  open (on its list) for another reason.
+//  left to battle!"); the menu is back on its list. 2: nobody can, the one
+//  that is out cannot leave ("X can't be switched out!"); the menu is back on
+//  its list. -1: the menu is still open (on its list) for another reason.
 //
 //  The cursor is on the first one when the menu opens (InitPartyMenu(),
 //  keepCursorPos FALSE). "stayed": maybe not, after a pick before this one.
@@ -1416,6 +1417,13 @@ int pick_party_slot(ConsoleHandle& console, ProControllerContext& context, int p
                 return story_says(text, words);
             };
             const bool no_energy = has("energy") || has("left to") || has("has no");
+            if (story_says_cannot_leave(text)){
+                //  B: the text goes, the list is back.
+                console.log("The party menu: " + text, COLOR_ORANGE);
+                pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                context.wait_for_all_requests();
+                return 2;
+            }
             if (has("already")){
                 //  "X is already in battle!": the one on top. The presses
                 //  down were not taken. B: the text goes; once more.
@@ -2057,7 +2065,9 @@ bool story_keeps_move(int move, const StoryBattleSettings& settings){
         return false;
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
-    return info.hm || (settings.keep_sweet_scent && std::string(info.name) == "SWEET SCENT");
+    return info.hm ||
+        (settings.keep_sweet_scent && std::string(info.name) == "SWEET SCENT") ||
+        (settings.keep_return && std::string(info.name) == "RETURN");
 }
 
 int choose_move_to_forget(const int moves[4], int new_move, const StoryBattleSettings& settings){
@@ -2231,6 +2241,9 @@ StoryBattleResult run_story_battle(
         int index = order[(size_t)pos];
         return down[(size_t)index] ? 0.0 : team_score(settings.team[(size_t)index], against);
     };
+    //  The game refused the last switch, because the one that is out cannot
+    //  leave (MEAN LOOK, FIRE SPIN...): no other try before it has attacked.
+    bool cannot_leave = false;
     //  In the party menu: send in the member at battle position "pos". One
     //  that cannot come in ("X has no energy left to battle!") is down since
     //  a battle before this one (those of this battle are known): the next
@@ -2249,6 +2262,12 @@ StoryBattleResult run_story_battle(
             }
             if (went < 0){
                 return -1;
+            }
+            if (went == 2){
+                //  Says nothing about the member picked: it is not down.
+                console.log("The one that is out cannot leave now: it attacks.", COLOR_ORANGE);
+                cannot_leave = true;
+                return 0;
             }
             console.log(
                 "Team member " + std::to_string(index + 1) + " cannot come in: it is down since a battle before "
@@ -2275,7 +2294,9 @@ StoryBattleResult run_story_battle(
     //  A party menu opened to switch, and nobody came in: B closes it (the
     //  one that is out stays, the battle goes on).
     auto close_switch_menu = [&](){
-        console.log("Nobody better can come in: the one that is out stays.", COLOR_ORANGE);
+        if (!cannot_leave){
+            console.log("Nobody better can come in: the one that is out stays.", COLOR_ORANGE);
+        }
         pbf_press_button(context, BUTTON_B, 160ms, 1840ms);
         context.wait_for_all_requests();
         menu_closed_at = current_time();
@@ -2423,6 +2444,12 @@ StoryBattleResult run_story_battle(
     double balls_from_hp = -1;      //  its HP when the balls began
     int balls_thrown = 0;
     int throw_failures = 0;
+    //  A shiny is never attacked by choice. No (more) balls for it: the
+    //  battle stops there (settings.shiny_stop), or it is run from. Attacked
+    //  only when it does not let the player go.
+    auto spare_shiny = [&](){
+        return memory.shiny && !shiny_caught && (settings.shiny_stop || run_attempts < 6);
+    };
     //  In the Safari Zone: what Pokemon Automation's table of Safari
     //  actions has for this species (read at the first turn), and the turns
     //  of it that are done.
@@ -2791,7 +2818,7 @@ StoryBattleResult run_story_battle(
                         settings.shiny_seen(
                             slug,
                             !(settings.shiny_catch || shiny_wanted)
-                                ? std::string("Not caught: \"Catch shiny Pokemon\" is off, or the party has no room for it yet.")
+                                ? std::string("Not caught, run from: \"Catch shiny Pokemon\" is off, or the party has no room for it yet.")
                             : settings.shiny_ask
                                 ? std::string("The chat of the stream votes: !go to catch it, !ignore to leave it.")
                             : shiny_safari
@@ -2917,7 +2944,7 @@ StoryBattleResult run_story_battle(
                     : (legendary ? 99 : (dex_catch ? std::max(1, settings.dex_max_throws) : 60));
                 if (balls_thrown >= max_throws || throw_failures >= 4){
                     console.log(
-                        dex_catch ? "No more balls thrown at it: running." : "No more balls thrown at the shiny: the battle goes on as usual.",
+                        dex_catch ? "No more balls thrown at it: running." : "No more balls thrown at the shiny.",
                         COLOR_ORANGE
                     );
                     shiny_catching = false;
@@ -3006,7 +3033,11 @@ StoryBattleResult run_story_battle(
                         fixed_tried = true;
                         int pos = -1;
                         for (size_t i = 1; i < settings.weaken_party.size() && i < 6 && pos < 0; i++){
-                            if (fixed_damage_line(settings.weaken_party[i].line) && memory.team_down.count((int)i) == 0){
+                            //  (Not one that is only carried along: it would
+                            //  not live through a hit.)
+                            if (settings.weaken_party[i].fights && fixed_damage_line(settings.weaken_party[i].line) &&
+                                memory.team_down.count((int)i) == 0
+                            ){
                                 pos = (int)i;
                             }
                         }
@@ -3128,8 +3159,9 @@ StoryBattleResult run_story_battle(
                     }
                     break;
                 }else{
-                    if (legendary && deadline < current_time() + 150min){
-                        //  Up to 99 balls at half a minute each.
+                    if ((legendary || memory.shiny) && deadline < current_time() + 150min){
+                        //  Up to 99 balls at half a minute each (60 at a
+                        //  shiny).
                         deadline = current_time() + 150min;
                     }
                     switch (throw_best_ball(console, context, legendary && (settings.legendary_master || roamer), last_ball_rank, dex_catch)){
@@ -3160,7 +3192,7 @@ StoryBattleResult run_story_battle(
                             return StoryBattleResult::OUT_OF_BALLS;
                         }
                         console.log(
-                            dex_catch ? "No balls left: running." : "No balls left for the shiny: the battle goes on as usual.",
+                            dex_catch ? "No balls left: running." : "No balls left for the shiny.",
                             COLOR_ORANGE
                         );
                         shiny_catching = false;
@@ -3173,6 +3205,22 @@ StoryBattleResult run_story_battle(
                         break;
                     }
                     break;
+                }
+            }
+            if (!shiny_catching && spare_shiny()){
+                if (settings.shiny_stop){
+                    console.log("The shiny is not attacked: the battle is left as it is.", COLOR_BLUE);
+                    throw StoryShinyLeft{
+                        memory.shiny_species,
+                        balls_thrown == 0
+                            ? std::string("No ball could be thrown at it.")
+                            : std::to_string(balls_thrown) + (balls_thrown == 1 ? " ball" : " balls") +
+                                " did not catch it, and no more are thrown."
+                    };
+                }
+                if (!run){
+                    console.log("The shiny is not attacked: running.", COLOR_ORANGE);
+                    run = true;
                 }
             }
             //  "X items instead of training": the items of the plan for this
@@ -3211,7 +3259,7 @@ StoryBattleResult run_story_battle(
             //  VENUSAUR against GENGAR (CONFUSE RAY, DOUBLE TEAM): RAZOR LEAF
             //  and VINE WHIP "took none" 14 of 17 turns, three FULL RESTOREs
             //  went to it and the bag had no healing item left.
-            if (team && !other_active && foe != nullptr && memory.dry_turns >= 4 && dry_switches < 2){
+            if (team && !other_active && foe != nullptr && memory.dry_turns >= 4 && dry_switches < 2 && !cannot_leave){
                 const int pos = best_position(foe, false);
                 const double here = score_at(0, foe);
                 auto good_enough = [&](int p){ return score_at(p, foe) >= here * 0.75 && score_at(p, foe) > 0; };
@@ -3230,6 +3278,11 @@ StoryBattleResult run_story_battle(
                     if (wait_until(console, context, 3000ms, { party }) == 0){
                         if (send_member(pos, true, good_enough) != 1){
                             close_switch_menu();
+                            if (cannot_leave){
+                                //  Not a switch: tried again after four more
+                                //  such turns (FIRE SPIN and WRAP end).
+                                dry_switches--;
+                            }
                         }
                     }else{
                         console.log("The party menu did not open.", COLOR_ORANGE);
@@ -3239,7 +3292,10 @@ StoryBattleResult run_story_battle(
                 }
             }
             //  Low on HP in a trainer battle: a healing item instead of a move.
+            //  (In a team battle only for one of the team that fights: whoever
+            //  else is out, because nobody of them is left, is not worth it.)
             if (kind == StoryBattleKind::TRAINER && settings.heal_in_battle && !memory.no_heal_items &&
+                (!team || (!other_active && settings.team[(size_t)order[0]].fights)) &&
                 memory.player_hp >= 0 && memory.player_hp < 1.0 / 3 && heals_used < 10 && heal_failures < 2
             ){
                 console.log(
@@ -3263,7 +3319,7 @@ StoryBattleResult run_story_battle(
                 break;
             }
             if ((settings.share_position > 0 || settings.slow_share_position > 0) &&
-                !shared && kind == StoryBattleKind::WILD_FIGHT
+                !shared && !run && kind == StoryBattleKind::WILD_FIGHT
             ){
                 shared = true;
                 //  The member was sent out: it gets half the experience. Its
@@ -3353,7 +3409,7 @@ StoryBattleResult run_story_battle(
                 if (seen != nullptr && slug != evaluated){
                     evaluated = slug;
                     int pos = best_position(foe, false);
-                    if (pos > 0 && score_at(pos, foe) >= score_at(0, foe) * 1.5 + 0.5 &&
+                    if (pos > 0 && !cannot_leave && score_at(pos, foe) >= score_at(0, foe) * 1.5 + 0.5 &&
                         move_cursor_to_option(console, context, BattleMenuOption::POKEMON)
                     ){
                         console.log("Switching to team member " + std::to_string(order[(size_t)pos] + 1) + " against " + seen->name + ".");
@@ -3377,7 +3433,10 @@ StoryBattleResult run_story_battle(
                 safari = menu_is_safari(console);
                 //  A wanted species: in a catch step, and also when met on
                 //  the way in a wild battle.
-                bool catching = !safari && (kind == StoryBattleKind::CATCH ||
+                //  (Not a shiny that is run from: no balls for it, or the
+                //  chat said no. auto_catch() takes the first ball of the
+                //  bag, and that can be the MASTER BALL.)
+                bool catching = !safari && !run && (kind == StoryBattleKind::CATCH ||
                     (kind == StoryBattleKind::WILD && !settings.catch_species.empty()));
                 bool wanted = false;
                 if (catching){
@@ -3437,6 +3496,7 @@ StoryBattleResult run_story_battle(
                     result = StoryBattleResult::WON;
                 }
                 fight_one_turn(console, context, settings, memory);
+                cannot_leave = false;
             }
             break;
         }
@@ -3866,12 +3926,12 @@ StoryBattleResult run_story_battle(
                         pressed_blind = false;
                         break;
                     }
-                    if (shiny_catching){
+                    if (shiny_catching || spare_shiny()){
                         //  Catching: back to the battle menu, where the
                         //  weakening or the next ball is picked. The best
                         //  move here made Moltres faint (FLAMETHROWER after
                         //  an A pressed on a screen not recognized).
-                        console.log("The move list is open while catching: back to the battle menu.", COLOR_ORANGE);
+                        console.log("The move list is open while catching (or at a shiny): back to the battle menu.", COLOR_ORANGE);
                         pbf_press_button(context, BUTTON_B, 160ms, 840ms);
                         context.wait_for_all_requests();
                         pressed_blind = false;

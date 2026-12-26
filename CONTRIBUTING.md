@@ -84,7 +84,7 @@ What the labels on [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/
 | `bug` | Something is broken. |
 | `enhancement` | A new feature or an improvement. |
 | `consoles` | Another console as an output. |
-| `claude` | Claude in the program: the Claude panel, AI Plays. |
+| `claude` | The AI in the program: the AI Assistant, AI Plays. |
 | `speed` | Makes the AutoStory faster. |
 | `good first issue` | A small code change, good for a first pull request. |
 | `help wanted` | The maintainer would like someone to take this. |
@@ -95,7 +95,7 @@ What the labels on [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/
 ## Using AI in AIPlaysAll
 
 AIPlaysAll is built with AI: most of its code is written by Claude, and the program has
-Claude in it. So here a change written by AI is welcome, and an agent may push the branch,
+an AI in it. So here a change written by AI is welcome, and an agent may push the branch,
 open the pull request and answer reviews on it. These conditions apply:
 
 - **The owner says yes first.** An agent pushes or opens a PR only after the owner of the

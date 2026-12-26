@@ -27,6 +27,9 @@ public:
 
     enum class Device{
         switch_1_2,
+        //  AIPlaysAll: the emulator mGBA, as in the FRLG settings: the picture
+        //  is where the Switch shows it; no HOME menu or black border.
+        GbaEmulator,
         rg35xx,
         tablet,
         gameboyplayer,

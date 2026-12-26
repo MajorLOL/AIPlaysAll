@@ -192,6 +192,8 @@ void PrizeCornerReset::obtain_prize(SingleSwitchProgramEnvironment& env, ProCont
 
 void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     PrizeCornerReset_Descriptor::Stats& stats = env.current_stats<PrizeCornerReset_Descriptor::Stats>();
+    //  AIPlaysAll: enough pictures a second for the clip of a shiny.
+    AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     std::string amount_check;
     amount_check = check_amount_redeemed((uint16_t)SLOT.current_value(), NUM_REDEEM);

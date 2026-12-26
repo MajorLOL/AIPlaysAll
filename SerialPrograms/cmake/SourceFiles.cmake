@@ -348,6 +348,8 @@ file(GLOB CORE_LIBRARY_SOURCES
     Source/Controllers/PABotBase2/PABotBase2_Connection.h
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.cpp
     Source/Controllers/PABotBase2/PABotBase2_DeviceHandle.h
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.cpp
+    Source/Controllers/PABotBase2/PABotBase2_DeviceHandle_Tests.h
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.cpp
     Source/Controllers/PABotBase2/PABotBase2_MessageHandler.h
     Source/Controllers/PABotBase2/SerialPABotBase2_Connection.cpp
@@ -1582,6 +1584,7 @@ file(GLOB LIBRARY_SOURCES
     Source/PanelLists.h
     Source/AIPlaysAll/Assistant/Assistant_Agent.cpp
     Source/AIPlaysAll/Assistant/Assistant_Agent.h
+    Source/AIPlaysAll/Assistant/Assistant_AiService.h
     Source/AIPlaysAll/Assistant/Assistant_Budget.cpp
     Source/AIPlaysAll/Assistant/Assistant_Budget.h
     Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp
@@ -1597,6 +1600,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Mcp.h
     Source/AIPlaysAll/Assistant/Assistant_McpServer.cpp
     Source/AIPlaysAll/Assistant/Assistant_McpServer.h
+    Source/AIPlaysAll/Assistant/Assistant_OpenRouter.cpp
+    Source/AIPlaysAll/Assistant/Assistant_OpenRouter.h
     Source/AIPlaysAll/Assistant/Assistant_Panel.cpp
     Source/AIPlaysAll/Assistant/Assistant_Panel.h
     Source/AIPlaysAll/Assistant/Assistant_Play.cpp
@@ -1671,6 +1676,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_CardStream.h
     Source/AIPlaysAll/AIPlaysAll_Checkup.cpp
     Source/AIPlaysAll/AIPlaysAll_Checkup.h
+    Source/AIPlaysAll/AIPlaysAll_ClipRate.cpp
+    Source/AIPlaysAll/AIPlaysAll_ClipRate.h
     Source/AIPlaysAll/AIPlaysAll_Avatar.cpp
     Source/AIPlaysAll/AIPlaysAll_Avatar.h
     Source/AIPlaysAll/AIPlaysAll_Commentary.cpp
@@ -1702,6 +1709,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_DiskCleanup.h
     Source/AIPlaysAll/AIPlaysAll_Discord.cpp
     Source/AIPlaysAll/AIPlaysAll_Discord.h
+    Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp
+    Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.cpp
     Source/AIPlaysAll/AIPlaysAll_FFmpeg.h
     Source/AIPlaysAll/AIPlaysAll_OpenH264.cpp
@@ -1714,6 +1723,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
@@ -1901,6 +1914,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.h
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
+    Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
+    Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.cpp
     Source/AIPlaysAll/AIPlaysAll_SwitchWake.h
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp
@@ -2399,6 +2414,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp
@@ -2502,6 +2519,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h
@@ -2509,6 +2528,7 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShopping.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h
@@ -2535,6 +2555,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp
@@ -2580,6 +2606,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngLoopRoutines.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngLoopRoutines.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngPlan.cpp
@@ -3189,6 +3217,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/Inference/PokemonRSE_ShinyNumberDetector.h
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.cpp
     Source/VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h
+    Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp
+    Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp

@@ -2,7 +2,7 @@
 
 <img src="IconResource/aiplaysall-logo.png" width="560" alt="AIPlaysAll: four blue direction keys around a round button with a play sign, and the name AIPlaysAll">
 
-**AIPlaysAll plays your console or phone for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or the phone's own USB, or the network). Run a ready-made program, record and replay a macro, or let Claude, Anthropic's AI, play toward a goal you write down.
+**AIPlaysAll plays your console or phone for you.** It watches the screen through a capture card and presses the buttons through a small controller board (or the phone's own USB, or the network). Run a ready-made program, record and replay a macro, or let an AI play toward a goal you write down.
 
 **Who it is for:** Pokémon players who want hunts, eggs or a whole story played for them, people who want to automate another game or console, and testers who help find out what works on real hardware.
 
@@ -35,9 +35,9 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game to the Wild Area ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
-| 🧪 | **AI Plays** (Claude plays toward a goal; Claude is the only AI it uses) and **Macro**, on every console |
+| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
-| ⬜ | FireRed / LeafGreen, and Game Boy and Game Boy Color games such as Pokémon Red and Gold, in the built-in mGBA emulator |
+| ⬜ | FireRed / LeafGreen, Ruby / Sapphire / Emerald, and Game Boy and Game Boy Color games such as Pokémon Red and Gold, in the built-in mGBA emulator |
 | 🔶 | **Twitch** (in test, being debugged on live streams now): AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you. Detours and chat commands still go wrong at times |
 | ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
 | ⬜ | **Linux** and **macOS**, and remote control in the browser: built and tested without a screen only ([Linux and macOS](docs/LINUX-MAC.md)) |
@@ -78,7 +78,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck |
 
 <details>
-<summary>More: streaming, Linux and macOS, the phone, Claude</summary>
+<summary>More: streaming, Linux and macOS, the phone, AI</summary>
 
 | | |
 |---|---|
@@ -86,7 +86,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
-| [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |
+| [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |
 
 </details>

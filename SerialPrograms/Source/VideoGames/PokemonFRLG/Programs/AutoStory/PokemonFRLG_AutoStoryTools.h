@@ -236,6 +236,16 @@ struct StoryRuntime{
     //  (p4 >> 16). "starter": BULBASAUR, SQUIRTLE or CHARMANDER.
     bool x_items = false;
     std::string starter;
+    //  The option "Short story" (experimental, PokemonFRLG_AutoStoryShort.h):
+    //  what the GRIND steps ask for, and the tries in the first League.
+    bool short_story = false;
+    //  The team that goes with it: the lead and LAPRAS fight, the others are
+    //  only carried along. False again once the others turn out to be
+    //  trained (a save from before the option was turned on): then "team"
+    //  is "whole_team".
+    bool short_team = false;
+    bool short_team_checked = false;
+    std::vector<StoryTeamMember> whole_team;
     //  Its counts at the last save (a reset goes back to them).
     std::map<std::string, StoryCollectionCount> collection_at_save;
     //  Said once in a run: the table is far behind the game's own count.
@@ -460,9 +470,12 @@ struct StoryRuntime{
     //  The time of the chat's detours in the middle of a step, all together:
     //  not lost by the part they came in.
     std::chrono::milliseconds detour_time{0};
-    //  A legendary Pokemon was caught: the team is worn out from it, so
-    //  wild battles are run from until the next Pokemon Center.
+    //  A legendary Pokemon was caught, or the team is worn out by the way: wild
+    //  battles are run from until the next Pokemon Center (story_heal() ends
+    //  it: story_flee_over()).
     bool flee_until_heal = false;
+    //  The option to run from all wild battles: what the fleeing goes back to.
+    bool always_wild_run = false;
 
     //  Shiny Pokemon are caught: listens for the shiny sound (null: off).
     std::unique_ptr<StoryShinyWatch> shiny_watch;
@@ -523,6 +536,14 @@ struct StoryRuntime{
     //  run_segment() runs: chat_detour_here may be used (its exception is
     //  caught there).
     bool chat_detour_inline = false;
+    //  Steps that failed again and again (their part and place in it), since
+    //  the last save: the AI takes over in front of them, each time a reset
+    //  comes back to them (PokemonFRLG_AutoStoryRescue.h). "rescue_here" plays
+    //  one and returns the step to go on with (the same one: not played, the
+    //  program does it itself), or throws StoryDetourBackToSave. Set by the
+    //  AutoStory.
+    std::set<std::pair<std::string, size_t>> rescue_steps;
+    std::function<size_t(size_t step)> rescue_here;
     //  The game saved and story_saved() has not noted it yet: a stop in
     //  between (see story_save_and_note()).
     bool save_unnoted = false;
@@ -708,8 +729,9 @@ bool story_offset_from(
 );
 
 //  A detour of the chat was played in the middle of a step, and the player
-//  could not be brought back to where it started: the AutoStory loads its
-//  last save again (as after every detour before 15 December 2026).
+//  could not be brought back to where it started (or the AI did not get past a
+//  step in a rescue): the AutoStory loads its last save again (as after every
+//  detour before 15 December 2026).
 struct StoryDetourBackToSave{};
 
 //  Where a step may stop for the chat's detour (StoryRuntime::chat_detour_here):
@@ -770,6 +792,9 @@ bool story_talk_answer(
 //  step goes on afterwards and starts from here again after a reset
 //  (training); otherwise a reset continues with the next step.
 void story_heal(StoryRuntime& rt, const std::string& where, bool mid_step = false);
+//  The party is healed (or the save from before it wore out is loaded): wild
+//  battles are fought again (StoryRuntime::flee_until_heal).
+void story_flee_over(StoryRuntime& rt);
 
 //  The game was just saved: after a reset the story continues from step
 //  "resume_at" of the running segment. Logs where to start the program to

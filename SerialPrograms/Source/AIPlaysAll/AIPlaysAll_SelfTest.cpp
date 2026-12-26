@@ -45,6 +45,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -54,6 +55,8 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolTip>
+#include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
@@ -98,6 +101,7 @@
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -113,8 +117,10 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryParts.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShort.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySlowSteps.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
@@ -143,6 +149,7 @@
 #include "AIPlaysAll_SettingsSearch.h"
 #include "AIPlaysAll_ShinyClip.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll_WiiU.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
@@ -1129,28 +1136,28 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             for (const std::string& line : host.lines){
                 if (line.rfind("AI Plays:   ", 0) == 0){
                     timed_actions++;
-                    timed_lines = timed_lines && line.find(" (Claude ") != std::string::npos &&
+                    timed_lines = timed_lines && line.find(" (the AI ") != std::string::npos &&
                         line.find(" s, the console ") != std::string::npos;
                 }
             }
             const bool timed =
                 ending.timing.turns == 5 && ending.timing.actions == 3 && timed_lines && timed_actions == 3 &&
-                ending.summary.find("Reaction time: Claude ") != std::string::npos &&
+                ending.summary.find("Reaction time: the AI ") != std::string::npos &&
                 ClaudePlays::seconds_line(1.96) == "2.0 s";
             ClaudePlays::Timing made_up;
             made_up.thought(1.0);
             made_up.thought(3.0);
             made_up.acted(0.5);
             const bool timing_reads =
-                ClaudePlays::timing_line(made_up, "Claude") ==
-                    "Reaction time: Claude 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
-                ClaudePlays::timing_line(ClaudePlays::Timing(), "Claude").empty();
+                ClaudePlays::timing_line(made_up, "the AI") ==
+                    "Reaction time: the AI 2.0 s a turn (slowest 3.0 s), the console 0.5 s an action." &&
+                ClaudePlays::timing_line(ClaudePlays::Timing(), "the AI").empty();
             if (!timed || !timing_reads){
                 failed++;
                 logger.log(
                     "Assistant test: the reaction time of a session is not told as it should be: " +
                     std::to_string(ending.timing.turns) + " turns, " + std::to_string(ending.timing.actions) +
-                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "Claude"),
+                    " actions timed; " + ending.summary + " | " + ClaudePlays::timing_line(made_up, "the AI"),
                     COLOR_RED
                 );
             }
@@ -1217,6 +1224,95 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                         logger.log("Assistant test:   a result: " + line, COLOR_RED);
                     }
                 }
+            }
+
+            //  Several calls in one answer where the session ends: at the last
+            //  action and at the cost, a "done" behind another call counts, and
+            //  nothing more is run. A last turn that does not come does not make
+            //  the session a failed one.
+            {
+                const QJsonObject press{{"buttons", QJsonArray{"A"}}};
+                const QJsonObject note{{"text", "There."}};
+                const QJsonObject done{{"reached", true}, {"summary", "There."}};
+                using Calls = std::vector<std::pair<QString, QJsonObject>>;
+                struct Case{
+                    const char* name;
+                    std::vector<Calls> answers;
+                    uint64_t max_actions;
+                    double max_cost;
+                    bool reached;
+                    size_t presses;
+                    int requests;       //  0: not counted (one that fails is tried again).
+                    const char* summary;
+                };
+                const std::vector<Case> cases{
+                    {"done behind a note, with the last action", {{{"press", press}, {"note", note}, {"done", done}}},
+                        1, 0, true, 1, 1, "The AI says the goal is reached."},
+                    {"done behind a note, in the turn after the last action", {{{"press", press}, {"press", press}}, {{"note", note}, {"done", done}}},
+                        1, 0, true, 1, 2, "The AI says the goal is reached."},
+                    {"one more press instead of done", {{{"press", press}}, {{"press", press}}},
+                        1, 0, false, 1, 2, "Stopped after 1 actions"},
+                    {"a tool that does not exist behind the last action", {{{"press", press}, {"no_such_tool", note}}, {{"press", press}}},
+                        1, 0, false, 1, 2, "Stopped after 1 actions"},
+                    {"done behind a press, over the cost", {{{"press", press}, {"done", done}}},
+                        10, 0.000001, true, 0, 1, "The AI says the goal is reached."},
+                    {"two presses, over the cost", {{{"press", press}, {"press", press}}},
+                        10, 0.000001, false, 0, 1, "Stopped at a cost of about"},
+                    {"no answer after the last action", {{{"press", press}}},
+                        1, 0, false, 1, 0, "Stopped after 1 actions, the most this session may take. 1 action, "},
+                };
+                size_t ended_well = 0;
+                for (const Case& item : cases){
+                    for (const Calls& calls : item.answers){
+                        backend.claude_calls_at_once(calls);
+                    }
+                    const int before = backend.requests_to_claude();
+                    MadeUpConsole last_console;
+                    TestHost last_host;
+                    ClaudePlays::Ending last;
+                    AsyncTask last_task = GlobalThreadPools::unlimited_normal().dispatch_now_blocking([&]{
+                        try{
+                            ClaudePlays::GameFacts facts;
+                            facts.name = "a game made up for the test";
+                            ClaudePlays::AnyGame game(last_console, facts, ClaudePlays::AnyGameOptions());
+                            Assistant::PlaySession session(ClaudePlays::make_setup(game, ClaudePlays::Model::HAIKU));
+                            ClaudePlays::Limits limits;
+                            limits.max_actions = item.max_actions;
+                            limits.max_cost = item.max_cost;
+                            last = ClaudePlays::play(last_host, game, session, "A test of the interface.", limits);
+                        }catch (...){
+                            //  Stopped by the scope: what was done so far tells.
+                        }
+                    });
+                    for (int waited = 0; waited < 60000 && !last_task.is_finished(); waited += 20){
+                        let_run(20);
+                    }
+                    if (!last_task.is_finished()){
+                        last_host.cancel.cancel(nullptr);
+                    }
+                    last_task.wait_and_ignore_exceptions();
+                    let_run(100);
+                    const int requests = backend.requests_to_claude() - before;
+                    if (last.reached != item.reached || last.failed || last_console.did.size() != item.presses ||
+                        last.actions != item.presses || (item.requests > 0 && requests != item.requests) ||
+                        last.summary.rfind(item.summary, 0) != 0
+                    ){
+                        failed++;
+                        logger.log(
+                            std::string("Assistant test: failed: the end of a session with ") + item.name + ": " +
+                            std::to_string(last_console.did.size()) + " presses, " + std::to_string(requests) +
+                            " requests; " + last.summary,
+                            COLOR_RED
+                        );
+                    }else{
+                        ended_well++;
+                    }
+                }
+                logger.log(
+                    "Assistant test: the end of a session with several calls in one answer: " +
+                    std::to_string(ended_well) + " of " + std::to_string(cases.size()) + " as they should be.",
+                    ended_well == cases.size() ? COLOR_BLUE : COLOR_RED
+                );
             }
 
             //  The same game, played by Claude Code: through the program's
@@ -1478,12 +1574,12 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 }
                 gate(
                     gate_ending.reached && gate_ending.actions == 3 && gate_host.actions == 3 &&
-                    gate_ending.summary.rfind("Claude says the goal is reached. Played through the server.", 0) == 0,
+                    gate_ending.summary.rfind("The AI says the goal is reached. Played through the server.", 0) == 0,
                     "the session ended as Claude Code said: " + gate_ending.summary
                 );
                 gate(
                     gate_ending.timing.actions == 3 && gate_ending.timing.turns == 3 &&
-                    gate_ending.summary.find("Reaction time: Claude Code ") != std::string::npos,
+                    gate_ending.summary.find("Reaction time: the AI program ") != std::string::npos,
                     "Claude Code's turns and the console's actions are timed (" + std::to_string(gate_ending.timing.turns) +
                     " turns, " + std::to_string(gate_ending.timing.actions) + " actions)"
                 );
@@ -1514,6 +1610,202 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
         panel.show_page(Assistant::Panel::Page::SETTINGS);
         save(window, "night-blue-claude-settings");
+
+        //  Another AI, through OpenRouter: chosen on the settings, signed in with
+        //  the browser, tested, and asked in the chat. The test answers for
+        //  OpenRouter as well.
+        {
+            std::vector<std::string> wrong;
+            const auto expect = [&](bool ok, const std::string& what){
+                if (!ok){
+                    wrong.push_back(what);
+                }
+            };
+            const auto named = [&](auto* like, const char* name){
+                using Widget = std::remove_pointer_t<decltype(like)>;
+                for (Widget* widget : panel.findChildren<Widget*>()){
+                    if (widget->accessibleName() == name){
+                        return widget;
+                    }
+                }
+                return (Widget*)nullptr;
+            };
+            const auto label_with = [&](const char* text){
+                const QList<QLabel*> labels = panel.findChildren<QLabel*>();
+                return std::any_of(labels.begin(), labels.end(), [&](QLabel* label){
+                    return label->isVisible() && label->text().contains(text);
+                });
+            };
+            const auto pick = [](QComboBox* box, int index){
+                box->setCurrentIndex(index);
+                emit box->activated(index);
+            };
+            QComboBox* everything = named((QComboBox*)nullptr, "The AI for everything");
+            QComboBox* plays = named((QComboBox*)nullptr, "The AI that plays");
+            QComboBox* model = named((QComboBox*)nullptr, "Model at OpenRouter");
+            QComboBox* play_model = named((QComboBox*)nullptr, "Model at OpenRouter that plays");
+            QPushButton* test = nullptr;
+            for (QPushButton* button : panel.findChildren<QPushButton*>()){
+                if (button->text() == "Test this AI"){
+                    test = button;
+                }
+            }
+            if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr){
+                expect(false, "the settings have no choice of another AI");
+            }else{
+                using Assistant::AiService;
+                using Assistant::AiUse;
+                expect(!model->isVisible() && everything->count() == 3 && plays->count() == 4, "without OpenRouter its part is hidden");
+                //  As after a new start with OpenRouter chosen: the list comes in
+                //  when the page opens.
+                panel.show_page(Assistant::Panel::Page::CHAT);
+                service.settings().openrouter_model = Assistant::ChosenModel();
+                service.settings().openrouter_play_model = Assistant::ChosenModel();
+                service.settings().service = AiService::OPENROUTER;
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                let_run(200);
+                expect(service.openrouter_models().size() == 4 && model->count() == 3, "the settings open with OpenRouter's list");
+                panel.show_start_page();
+                const QList<QComboBox*> choices = panel.findChildren<QComboBox*>();
+                expect(
+                    panel.page() == Assistant::Panel::Page::CHAT &&
+                    std::any_of(choices.begin(), choices.end(), [](QComboBox* box){
+                        return box->isVisible() && box->currentText() == "No model yet";
+                    }),
+                    "without its key the chat says so, not the page about Claude's key"
+                );
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                let_run(200);
+                expect(
+                    model->isVisible() && !play_model->isVisible() && model->count() == 3,
+                    "OpenRouter's part shows its models that see pictures (" + std::to_string(model->count()) + ")"
+                );
+                expect(
+                    !service.has_ai(AiUse::CHAT) && !service.has_ai(AiUse::PLAY),
+                    "without a key of OpenRouter no AI is ready: Claude does not take its place"
+                );
+                save(window, "night-blue-openrouter-start");
+
+                QString login_error = "no answer";
+                const QUrl login = service.sign_in_openrouter([&](const QString& problem){
+                    login_error = problem;
+                });
+                backend.signs_in_with(login);
+                const QUrl back(QUrlQuery(login).queryItemValue("callback_url", QUrl::FullyDecoded));
+                expect(login.host() == "openrouter.ai" && back.host() == "127.0.0.1", "the page to sign in: " + login.toString().toStdString());
+                QByteArray shown;
+                for (const char* query : {"/favicon.ico", "?code=a%2Bcode"}){
+                    QTcpSocket browser;
+                    browser.connectToHost(QString("127.0.0.1"), (quint16)back.port());
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::ConnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    browser.write("GET " + (query[0] == '/' ? QByteArray() : back.path().toUtf8()) + query + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    shown += browser.readAll().left(12) + ";";
+                }
+                for (int waited = 0; waited < 3000 && login_error == "no answer"; waited += 10){
+                    let_run(10);
+                }
+                expect(
+                    shown == "HTTP/1.1 404;HTTP/1.1 200;" && login_error.isEmpty() &&
+                    service.secrets().get(Assistant::Secret::OPENROUTER_KEY) == Assistant::TestBackend::OPENROUTER_KEY,
+                    "signing in with the browser gives a key (" + shown.toStdString() + " " + login_error.toStdString() + ")"
+                );
+
+                model->lineEdit()->setText("gpt-6.2");
+                emit model->lineEdit()->editingFinished();
+                expect(
+                    service.settings().openrouter_model.id.isEmpty() && model->currentText().isEmpty(),
+                    "half a name chooses nothing"
+                );
+                pick(model, model->findData("openai/gpt-6.2-sol"));
+                expect(
+                    service.settings().openrouter_model.id == "openai/gpt-6.2-sol" && service.has_ai(AiUse::CHAT) &&
+                    label_with("$2.00 read, $10.00 written"),
+                    "a model is chosen from the list, with its price under it"
+                );
+
+                backend.claude_calls("look_at_screen", QJsonObject());
+                backend.claude_says("Red.");
+                const int to_claude = backend.requests_to_claude();
+                test->click();
+                for (int waited = 0; waited < 5000 && !label_with("It works: this AI can do all"); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    label_with("You can still spend $4.50 with it.") && label_with("It works: this AI can do all") &&
+                    backend.requests_to_openrouter().size() == 2 && backend.requests_to_openrouter().back().contains("image/png"),
+                    "the test of a model: the key, a tool and a picture"
+                );
+                QWidget* above = test->parentWidget();
+                while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr){
+                    above = above->parentWidget();
+                }
+                if (QScrollArea* area = qobject_cast<QScrollArea*>(above)){
+                    area->ensureWidgetVisible(test, 0, 160);
+                }
+                save(window, "night-blue-openrouter-tested");
+
+                //  Another model for what plays.
+                pick(plays, plays->findData((int)AiService::OPENROUTER));
+                pick(play_model, play_model->findData("google/gemini-test"));
+                expect(
+                    play_model->isVisible() &&
+                    service.other_model(AiUse::CHAT).model == "openai/gpt-6.2-sol" &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "what plays has a model of its own"
+                );
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                expect(
+                    !model->isVisible() && play_model->isVisible() && !service.other_model(AiUse::CHAT).active() &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "and keeps it when Claude answers the rest"
+                );
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                pick(plays, plays->findData((int)AiService::CLAUDE));
+                expect(
+                    !play_model->isVisible() && !service.other_model(AiUse::PLAY).active() && service.has_ai(AiUse::PLAY) &&
+                    service.other_model(AiUse::CHAT).active(),
+                    "Claude plays, and the chat stays with the other AI"
+                );
+
+                panel.show_start_page();
+                backend.claude_says("Hello from another AI.");
+                panel.send("Who are you?");
+                for (int waited = 0; waited < 5000 && (service.agent().busy() || waited < 100); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    backend.requests_to_openrouter().size() == 3 && backend.requests_to_claude() == to_claude,
+                    "the chat asks the other AI, and Claude nothing"
+                );
+                save(window, "night-blue-openrouter-chat");
+
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(plays, 0);
+                pick(everything, 0);
+                expect(
+                    service.has_ai(AiUse::CHAT) && !service.other_model(AiUse::CHAT).active() && !model->isVisible(),
+                    "and back to Claude"
+                );
+                service.secrets().set(Assistant::Secret::OPENROUTER_KEY, QString(), error);
+            }
+            if (wrong.empty()){
+                logger.log(
+                    "UI test: another AI through a made-up OpenRouter: signed in, chosen, tested and asked, and back to Claude.",
+                    COLOR_BLUE
+                );
+            }
+            for (const std::string& what : wrong){
+                failed++;
+                logger.log("UI test: another AI through OpenRouter did not do as it should: " + what, COLOR_RED);
+            }
+        }
         panel.show_start_page();
         set_look(UiThemeMode::POCKET_DAY);
         save(window, "day-blue-claude");
@@ -1916,65 +2208,61 @@ int check_assistant(const QString& out, Logger& logger){
             logger.log("Assistant test: failed: what Claude is told about FireRed and LeafGreen itself", COLOR_RED);
         }
     }
-    //  Claude as the AutoStory's rescuer: the part, its steps, the failure
-    //  and the time are in its goal, and it does not save.
+    //  The AI as the AutoStory's rescuer: the part, its step, the failure and
+    //  the time are in its goal, and it does not save.
     {
+        const std::string task = "The step:\n- walk: up 4 [the program's name for it: Out of the cave]\n";
         const std::string goal = NintendoSwitch::PokemonFRLG::story_rescue_goal(
-            "C2_02 Mt. Moon", "1. Walk: up 4\n2. Trainer\n", "The player does not move UP: in front of a rock.", 5 * 60 * 1000
+            "C2_02 Mt. Moon", task, "The player does not move UP: in front of a rock.", 5 * 60 * 1000
         );
+        const std::string chat = Twitch::rescue_goal("C2_02 Mt. Moon", task, Twitch::Choice{"go left", "viewer", 2}, 5 * 60 * 1000);
         if (goal.find("C2_02 Mt. Moon") == std::string::npos ||
-            goal.find("2. Trainer") == std::string::npos ||
+            goal.find(task) == std::string::npos ||
             goal.find("does not move UP") == std::string::npos ||
             goal.find("5:00") == std::string::npos ||
             goal.find("Do not save the game") == std::string::npos ||
-            goal.find("reached=true") == std::string::npos
+            goal.find("reached=true") == std::string::npos ||
+            chat.find("C2_02 Mt. Moon") == std::string::npos ||
+            chat.find(task) == std::string::npos ||
+            chat.find("go left") == std::string::npos ||
+            chat.find("5:00") == std::string::npos ||
+            chat.find("Do not save the game") == std::string::npos ||
+            chat.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of Claude's rescue in the AutoStory", COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's rescue in the AutoStory", COLOR_RED);
         }
     }
-    //  ... and the steps in it, from every save of the story: none of them a
-    //  save, and the path goes on right after the last one.
+    //  ... and that step, for every step of the three stories.
     {
-        using namespace NintendoSwitch::PokemonFRLG;
-        const StoryScript& script = AutoStoryData::story_CHARMANDER();
-        std::string failed;
-        for (size_t s = 0; s < script.segment_count; s++){
-            const StorySegment& segment = script.segments[s];
-            for (size_t from = 0; from < segment.step_count; from++){
-                if (from > 0 && script.step(segment, from - 1).type != StepType::SAVE){
-                    continue;
-                }
-                size_t until = 0;
-                const std::string steps = story_steps_for_rescue(script, segment, from, until);
-                size_t expected = 0;
-                size_t at = 0;
-                for (size_t k = from; k < until && at != std::string::npos; k++){
-                    if (script.step(segment, k).type != StepType::SAVE){
-                        at = steps.find(std::to_string(k + 1) + ". ", at);
-                        expected++;
-                    }
-                }
-                if (until != std::min<size_t>(segment.step_count, from + 30) || at == std::string::npos ||
-                    (size_t)std::count(steps.begin(), steps.end(), '\n') != expected
-                ){
-                    failed = std::string(segment.id) + " from step " + std::to_string(from + 1) + ":\n" + steps;
-                }
-            }
-        }
-        if (!failed.empty()){
+        size_t plans = 0;
+        const std::vector<std::string> failed = NintendoSwitch::PokemonFRLG::test_story_rescue(plans);
+        for (const std::string& line : failed){
             wrong++;
-            logger.log("Assistant test: failed: the steps for Claude's rescue in the AutoStory: " + failed, COLOR_RED);
+            logger.log("Assistant test: failed: the step for the AI's rescue in the AutoStory: " + line, COLOR_RED);
         }
+        logger.log("Assistant test: " + std::to_string(plans) + " steps of the AutoStory that the AI can be given.");
     }
     //  The way back after a chat's detour that paused the AutoStory in the
     //  middle of a step: the spot, the facing, what the detour did, the
-    //  time, and no saving.
+    //  time, and no saving. The lines about the spot were written for the
+    //  start of the detour: the AI must not take them for where it is now.
     {
-        const std::string goal = NintendoSwitch::PokemonFRLG::story_detour_return_goal(
-            "Where you are now: about Five Island (12, 8).\n", "down", "walk up 3; press A", 3 * 60 * 1000
-        );
-        if (goal.find("Five Island (12, 8)") == std::string::npos ||
+        using namespace NintendoSwitch::PokemonFRLG;
+        const StoryScript& script = AutoStoryData::story_CHARMANDER();
+        //  The first spot whose tile is known.
+        const std::string now = STORY_WHERE_NOW;
+        std::string place;
+        for (size_t s = 0; s < script.segment_count && place.compare(0, now.size(), now) != 0; s++){
+            for (size_t k = 3; k < script.segments[s].step_count && place.compare(0, now.size(), now) != 0; k++){
+                place = story_where_for_claude(script, script.segments[s], k);
+            }
+        }
+        const std::string goal = story_detour_return_goal(place, "down", "walk up 3; press A", 3 * 60 * 1000);
+        if (place.compare(0, now.size(), now) != 0 ||
+            goal.find(STORY_WHERE_NOW) != std::string::npos ||
+            goal.find("About that tile") == std::string::npos ||
+            goal.find(place.substr(now.size())) == std::string::npos ||
             goal.find("face down") == std::string::npos ||
             goal.find("walk up 3; press A") == std::string::npos ||
             goal.find("3:00") == std::string::npos ||
@@ -1982,7 +2270,21 @@ int check_assistant(const QString& out, Logger& logger){
             goal.find("reached=true") == std::string::npos
         ){
             wrong++;
-            logger.log("Assistant test: failed: the goal of Claude's way back after a detour in the AutoStory", COLOR_RED);
+            logger.log("Assistant test: failed: the goal of the AI's way back after a detour in the AutoStory:\n" + goal, COLOR_RED);
+        }
+        //  Of a long detour the newest calls are in that goal.
+        std::vector<std::string> calls(30, "press " + std::string(70, 'A'));
+        calls.emplace_back("walk up 9");
+        calls.emplace_back("walk left (not known how far, 5 asked)");
+        const std::string words = story_trail_words(calls);
+        const std::vector<std::string> many(50, "walk up 1");
+        if (story_trail_words({}) != "" || story_trail_words({"walk up 3", "press A"}) != "walk up 3; press A" ||
+            words.compare(0, 12, "(...) press ") != 0 || words.size() > 1500 ||
+            story_detour_return_goal(place, "", words, 60000).find("; walk up 9; walk left (not known how far, 5 asked)\n") == std::string::npos ||
+            story_trail_words(many).size() != 6 + 40 * 9 + 39 * 2
+        ){
+            wrong++;
+            logger.log("Assistant test: failed: what is told of a long detour: " + words, COLOR_RED);
         }
     }
     //  The same for the AI Plays of the other games: for each game its
@@ -3169,6 +3471,16 @@ int check_history_frames(Logger& logger){
             logger.log("History frames test: no video can be written on this computer, so none was looked at.", COLOR_ORANGE);
         }else{
             check(is_finished_mp4(data), "the video of an error report is seen as finished once it is saved");
+
+            //  A clip of the same frames, in a size for a small file.
+            const QString clip_path = folder.filePath("Clip.mp4");
+            constexpr uint64_t CLIP_BYTES = 1024 * 1024;
+            QFile clip(clip_path);
+            const QByteArray clip_data =
+                tracker.save_clip(clip_path.toStdString(), CLIP_BYTES) && clip.open(QIODevice::ReadOnly)
+                    ? clip.readAll()
+                    : QByteArray();
+            check(is_finished_mp4(clip_data) && (uint64_t)clip_data.size() <= CLIP_BYTES, "a clip is written within its size");
         }
     }
 
@@ -6018,6 +6330,181 @@ int check_place(Logger& logger){
 }
 
 
+//  The FRLG AutoStory's option "Short story": what each training of the three
+//  stories asks for with it and without it, the steps that are only for it, the
+//  moves the lead keeps, the tries in the League, and the healing items of the
+//  League again.
+int check_short_story(Logger& logger){
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory short story: " + what, COLOR_RED);
+        }
+    };
+
+    static const char* const CHANGED_CHARMANDER =
+        "GrindRoute21 52>59 without candies;"
+        "GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;";
+    static const char* const CHANGED_SQUIRTLE =
+        "GrindRoute7 44>45 without candies;GrindMansion2_Lapras 47>50 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;";
+    static const char* const CHANGED_BULBASAUR =
+        "GrindRoute7 40>42 without candies;GrindRoute15_Eevee 35>42 without candies;"
+        "GrindMansion_Lapras 42>45 without candies;GrindMansion2 62>66 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;GrindVictoryRoad 70>78 with candies;";
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        const bool charmander = script == &AutoStoryData::story_CHARMANDER();
+        const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
+        std::string only_short;
+        int elixirs = 0;
+        int trainings = 0;
+        int skipped = 0;
+        int members = 0;
+        std::string changed;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
+                    elixirs++;
+                }
+                if (step.type == StepType::SKIP_UNLESS_SHORT){
+                    //  After the segment's last save, to its end, and with a
+                    //  save of its own: no other step gets another number.
+                    const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                    check(
+                        k > 0 && script->step(segment, k - 1).type == StepType::SAVE &&
+                        last > k && last + 1 == segment.step_count &&
+                        script->step(segment, last).type == StepType::SAVE,
+                        std::string("the steps of the short story stand at the end: ") + segment.id
+                    );
+                    only_short += std::string(segment.id) + ":";
+                    for (size_t j = k + 1; j <= last && j < segment.step_count; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        check(inner.type != StepType::BATTLE && inner.type != StepType::GRIND, "no battle in them");
+                        if (inner.type == StepType::TEACH_HM){
+                            only_short += std::string(" ") + inner.text;
+                        }
+                    }
+                    only_short += ";";
+                    break;
+                }
+                if (step.type != StepType::GRIND && step.type != StepType::RAISE){
+                    continue;
+                }
+                const StoryTraining plain = story_training(step, false, false);
+                check(
+                    !plain.skip && plain.level == step.p0 && plain.candies == ((step.p4 & 0x100) != 0),
+                    std::string("without the option a training is as it was: ") + step.label
+                );
+                const StoryTraining with = story_training(step, true, false);
+                if (step.type == StepType::RAISE){
+                    check(!with.skip && with.level == plain.level, "the option is not for the Pokemon of the boxes");
+                    continue;
+                }
+                trainings++;
+                members += step.p2 > 1 ? 1 : 0;
+                skipped += with.skip ? 1 : 0;
+                //  The lead is trained at each place.
+                check(!with.skip || step.p2 > 1, std::string("the lead is not trained: ") + step.label);
+                if (!with.skip && (with.level != plain.level || with.candies != plain.candies)){
+                    changed += std::string(step.label) + " " + std::to_string(plain.level) + ">" +
+                        std::to_string(with.level) + (with.candies ? " with" : " without") + " candies;";
+                }
+                //  With both options the level of the short story counts.
+                const StoryTraining both = story_training(step, true, true);
+                const StoryTraining x_items = story_training(step, false, true);
+                check(
+                    both.skip == with.skip &&
+                    (both.skip || both.level == (with.level != plain.level ? with.level : x_items.level)),
+                    std::string("both options together: ") + step.label
+                );
+            }
+        }
+        check(trainings > 10 && members > 10, "the trainings of a story");
+        check(skipped == members - (charmander ? 1 : 3), "the trainings that are left out: " + std::to_string(skipped));
+        check(
+            changed == (charmander ? CHANGED_CHARMANDER : squirtle ? CHANGED_SQUIRTLE : CHANGED_BULBASAUR),
+            "the trainings that change: " + changed
+        );
+        check(
+            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
+                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            "the steps that are only for it: " + only_short
+        );
+        check(elixirs == 1, "the MAX ELIXIR once, in the first League");
+    }
+
+    //  The moves the lead ends with (level-up moves of pokefirered; the names
+    //  are the program's own).
+    {
+        auto move = [](const std::string& name){
+            const std::vector<AutoStoryDex::MoveInfo>& moves = AutoStoryDex::moves();
+            for (size_t i = 0; i < moves.size(); i++){
+                if (name == moves[i].name){
+                    return (int)i;
+                }
+            }
+            return -1;
+        };
+        auto forgets = [&](const std::vector<std::string>& known, const std::string& learned, const StoryBattleSettings& settings){
+            int moves[4] = {-1, -1, -1, -1};
+            for (size_t i = 0; i < 4 && i < known.size(); i++){
+                moves[i] = move(known[i]);
+            }
+            const int slot = choose_move_to_forget(moves, move(learned), settings);
+            return slot < 0 ? std::string() : known[(size_t)slot];
+        };
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        venusaur.keep_return = true;
+        const std::vector<std::string> grass{"RETURN", "VINE WHIP", "RAZOR LEAF", "CUT"};
+        check(forgets(grass, "SOLARBEAM", venusaur) == "VINE WHIP", "Venusaur keeps RETURN when it learns SOLARBEAM");
+        check(
+            forgets({"SWEET SCENT", "VINE WHIP", "RAZOR LEAF", "CUT"}, "RETURN", venusaur) == "SWEET SCENT",
+            "SWEET SCENT makes room for RETURN"
+        );
+        venusaur.keep_return = false;
+        check(forgets(grass, "SOLARBEAM", venusaur) == "RETURN", "without the option RETURN is a move as any other");
+        StoryBattleSettings blastoise;
+        blastoise.lead_type1 = AutoStoryDex::Type::WATER;
+        blastoise.lead_type2 = AutoStoryDex::Type::WATER;
+        check(forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "SKULL BASH", blastoise) == "TACKLE", "SKULL BASH for TACKLE");
+        check(
+            forgets({"SKULL BASH", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "SKULL BASH" &&
+            forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "TACKLE",
+            "Blastoise ends with SURF, HYDRO PUMP, WATER PULSE and BITE"
+        );
+    }
+
+    //  A room of the first League: three fights from one save, not with half
+    //  of the fighters down when the battle began.
+    check(story_short_room_again(1, 2, 0) && story_short_room_again(2, 2, 0), "a lost room is tried again twice");
+    check(!story_short_room_again(3, 2, 0), "after the third loss the team trains");
+    check(!story_short_room_again(1, 2, 1), "not with one of the two down");
+    check(story_short_room_again(1, 0, 0), "a team that was not counted");
+    check(story_short_room_again(1, 4, 1) && !story_short_room_again(1, 4, 2), "the whole team: half of it down is too much");
+
+    check(story_league_kit(4, 2, true) == 8 && story_league_kit(4, 1, true) == 4, "more MAX POTIONs, not more REVIVEs");
+    check(story_league_kit(4, 2, false) == 4 && story_league_kit(12, 2, true) == 12, "never fewer, and only for the short team");
+
+    logger.log(
+        "AutoStory test: the short story: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
 //  The FRLG AutoStory's video tracker (AutoStoryScroll) and the flash of a
 //  poisoned Pokemon: every five steps the map is drawn as a mosaic for 10
 //  frames, and the player walks on through it (FldEffPoison_Start()). The
@@ -7853,6 +8340,31 @@ int check_leave_out(Logger& logger){
             story_legacy_step("C20_88_DEOXYS", 99) == 106 && story_legacy_step("C20_88_DEOXYS", 72) == 72 &&
             story_legacy_step("C20_01B_MONEY", 90) == 90,
             "a save of build 61 (three words in the save file) is carried over to the step numbers of build 62"
+        );
+        //  A save of Charmander's training in the Mansion, carried over to Route 21.
+        auto from_mansion = [](const char* data, const char* starter, const char* id, int step){
+            std::string segment = id;
+            const bool moved = story_save_from_mansion(data, starter, segment, step);
+            return (moved ? "" : "= ") + segment + " " + std::to_string(step);
+        };
+        check(
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 4) == "C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 1) == "= C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 6) == "C8_04_BLAINE 1" &&
+            from_mansion("2eff5c9f46", "Charmander", "C8_05_GRIND_GIOVANNI", 2) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("dfd25a1c54", "Charmander", "C8_05_GRIND_GIOVANNI", 6) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 1) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 6) == "C9_01_TO_VIRIDIAN 2" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 7) == "C9_02_GIOVANNI 1" &&
+            from_mansion("", "Charmander", "C8_03_GRIND_BLAINE", 3) == "C8_03_GRIND_BLAINE 1",
+            "a save of Charmander's training in the Pokemon Mansion goes on with the way to Route 21"
+        );
+        check(
+            from_mansion("f313115905", "Squirtle", "C8_03_GRIND_BLAINE", 4) == "= C8_03_GRIND_BLAINE 4" &&
+            from_mansion("aafc2b0b98", "Charmander", "C8_03_GRIND_BLAINE", 9) == "= C8_03_GRIND_BLAINE 9" &&
+            from_mansion(AutoStoryData::DATA_ID, "Charmander", "C9_01_TO_VIRIDIAN", 1) == "= C9_01_TO_VIRIDIAN 1" &&
+            from_mansion("f313115905", "Charmander", "C8_04_BLAINE", 7) == "= C8_04_BLAINE 7",
+            "a save of another starter, of this story data or elsewhere stays where it is"
         );
         check(
             lugia_talks == 0 && lugia_battles == 1 && lugia_press_before,
@@ -9733,6 +10245,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_poison_flash(logger);
         failed += check_look_after_stop(logger);
         failed += check_place(logger);
+        failed += check_short_story(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);
@@ -9927,11 +10440,11 @@ int check_app_interface(const QString& out, Logger& logger){
 
     //  Claude.
     logger.log("App interface test: Claude.");
-    check(!view->claude_shown(), "Claude is not shown at first");
+    check(!view->claude_shown(), "the AI Assistant is not shown at first");
     view->click("app:claude");
     view->wait(0.3);
-    check(view->claude_shown(), "the button shows Claude");
-    check(has_content(save("program-claude", true)), "Claude's panel is drawn");
+    check(view->claude_shown(), "the button shows the AI Assistant");
+    check(has_content(save("program-claude", true)), "the AI Assistant is drawn");
     view->click("app:claude");
     view->wait(0.2);
     check(!view->claude_shown(), "and hides it again");

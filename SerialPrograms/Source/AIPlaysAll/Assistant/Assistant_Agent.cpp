@@ -145,27 +145,7 @@ void Agent::clear(){
 }
 
 void Agent::leave_out_thinking(){
-    //  (All of it: the API takes a conversation without any, not one with some
-    //  left out.)
-    QJsonArray messages;
-    for (const QJsonValue& value : m_messages){
-        QJsonObject entry = value.toObject();
-        if (entry.value("role").toString() == "assistant"){
-            QJsonArray content;
-            for (const QJsonValue& block : entry.value("content").toArray()){
-                const QString type = block.toObject().value("type").toString();
-                if (type != "thinking" && type != "redacted_thinking"){
-                    content.append(block);
-                }
-            }
-            if (content.isEmpty()){
-                content.append(text_block("(No text.)"));
-            }
-            entry["content"] = content;
-        }
-        messages.append(entry);
-    }
-    m_messages = messages;
+    m_messages = without_thinking(m_messages);
     m_thread->forget();
 }
 
@@ -184,7 +164,7 @@ void Agent::request(){
     }
 
     //  (Also halfway a turn: the user can choose another AI while tools run.)
-    const QString answers = m_client.answers(m_settings.model);
+    const QString answers = m_client.answers(m_settings.model, m_settings.use);
     if (!m_answers.isEmpty() && answers != m_answers){
         leave_out_thinking();
     }
@@ -199,6 +179,7 @@ void Agent::request(){
     request.messages = m_messages;
     request.effort = m_settings.effort;
     request.thread = m_thread;
+    request.use = m_settings.use;
 
     if (m_events.answer_begin){
         m_events.answer_begin();
@@ -218,7 +199,7 @@ void Agent::request(){
     events.tool = [this, generation](const QString& name){
         if (generation == m_generation && m_events.status){
             const Tool* tool = m_tools.find(name);
-            m_events.status(tr_ui("Claude is preparing: %1").arg(tool != nullptr ? tool->name : name));
+            m_events.status(tr_ui("The AI is preparing: %1").arg(tool != nullptr ? tool->name : name));
         }
     };
     events.status = [this, generation](const QString& what){
@@ -257,7 +238,7 @@ void Agent::on_reply(const ClaudeReply& reply){
         //  Not kept: the conversation would only be refused again.
         end_turn(
             TurnEnd::Kind::REFUSED,
-            "Claude declined to go on with this. Ask in another way, or start a new conversation."
+            "The AI declined to go on with this. Ask in another way, or start a new conversation."
         );
         return;
     }
@@ -285,7 +266,7 @@ void Agent::on_reply(const ClaudeReply& reply){
     if (content.isEmpty()){
         //  (Not in the conversation here, so not in the API's either.)
         m_thread->forget();
-        end_turn(TurnEnd::Kind::FAILED, "Claude's answer was empty. Ask again.");
+        end_turn(TurnEnd::Kind::FAILED, "The AI's answer was empty. Ask again.");
         return;
     }
     m_messages.append(message("assistant", content));
@@ -325,7 +306,7 @@ void Agent::on_reply(const ClaudeReply& reply){
 }
 
 QString Agent::round_limit_text() const{
-    return tr_ui("Claude has worked %1 steps in a row on this one message. Go on?").arg(QString::number(m_rounds));
+    return tr_ui("The AI has worked %1 steps in a row on this one message. Go on?").arg(QString::number(m_rounds));
 
 }
 
@@ -375,6 +356,7 @@ void Agent::run_next_tool(){
     const std::shared_ptr<bool> alive = m_alive;
     ToolCallContext context;
     context.stopped = m_stopped;
+    context.calls_left = m_calls.size() - m_next_call - 1;
     context.progress = [this, alive, generation, call](const QString& text){
         if (*alive && generation == m_generation && m_events.tool_progress){
             m_events.tool_progress(call.id, text);

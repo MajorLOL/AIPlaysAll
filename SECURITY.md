@@ -8,14 +8,14 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 
 | What | Where to | When |
 | --- | --- | --- |
-| The conversation with Claude: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use Claude or AI Plays |
-| Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with Claude; a commit only when you press **Commit** |
+| The conversation with the AI: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use the AI Assistant or AI Plays (with another AI chosen under *AI services*: to `openrouter.ai`, which passes it on to who runs that model, or to the address of your own model instead) |
+| Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with the AI; a commit only when you press **Commit** |
 | The list of releases of this fork (the numbers of its builds), to say whether a newer build is out. No key, no token, nothing of yours; the request carries what any web request does: your address and the user agent `AIPlaysAll` | `api.github.com` | When you press **Check for updates** in the About window, and once a few seconds after the start (off with **Check for updates when AIPlaysAll starts**, in About) |
 | A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file, and, in a build that has the public key of the releases, only when its Ed25519 signature (`<zip>.sig`, downloaded next to it) is right; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
 | The list of firmware, and a firmware file | GitHub, the repository `PokemonAutomation/Packages` | Only on the firmware step of the setup |
 | The list of downloads, and the files (the OCR model) | `raw.githubusercontent.com` (Packages) | Only when you press the button to download in the settings, or start a program that needs a file that is not there (the zip has the OCR model) |
 | The list of banned players and a stop switch of the Tera raid host | `raw.githubusercontent.com` (Pokémon Automation's `ServerConfigs-PA-SHA`) | Only when that program runs |
-| The ideas of a Twitch chat that win a vote (a few words of a viewer, after the filter), with the pictures of the game while Claude plays them | `api.anthropic.com` | Only while a program streams with *Let the chat deviate* on (see [docs/STREAMING.md](docs/STREAMING.md#privacy-of-viewers)) |
+| The ideas of a Twitch chat that win a vote (a few words of a viewer, after the filter), with the pictures of the game while the AI plays them | `api.anthropic.com` | Only while a program streams with *Let the chat deviate* on (with a model of your own: to that address instead; see [docs/STREAMING.md](docs/STREAMING.md#privacy-of-viewers)) |
 | Co-op: the game's picture and sound to a player you invited, and the buttons from them | That player's browser, directly (WebRTC, encrypted; `stun.l.google.com` and `stun.cloudflare.com` find the way), with the page through a Cloudflare quick tunnel (`trycloudflare.com`); `cloudflared` itself once from GitHub, checked by its SHA-256 | Only while an invitation is open (see [docs/FEATURES.md](docs/FEATURES.md#co-op-players-2-3-and-4)) |
 | Messages, pictures and the clip of a shiny to a Discord channel | The webhook address that you enter | Only for the notifications that you switch on (the clip only with the notification for a shiny, and only a video of the console that the program looked at, under 8 MB) |
 
@@ -35,11 +35,11 @@ The Discord bot and the Discord Social SDK (a remote control, and a rich presenc
 
 ## What is kept, and how
 
-- **The Claude key and the GitHub token** are in `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account. Claude never sees them.
+- **The Claude key and the GitHub token** are in `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account. The AI never sees them.
 - **The token of the Raspberry Pi of the Wii U** is in `UserSettings/AIPlaysAll-Mobile-Token.json`, encrypted the same way. AIPlaysAll talks to the Pi over TLS with a pinned certificate (see "The Raspberry Pi of the Wii U" below).
 - **Discord webhook addresses, the Discord token and the developer token** are in the settings file, sealed in the same way (`dpapi1:...`). A settings file from before is read as it is and sealed at the next save. A file copied to another account or computer cannot be opened: the secret has to be entered again.
 - This protects against another Windows account and against a copied folder. It does not protect against a program that runs as you (see the next part).
-- **Text that leaves the program** (what Claude reads from the log and the options, "Copy for Claude", the saved report) is cleaned: the name of the account in a path (`C:\Users\<user>\...`), Discord webhook addresses and bot tokens, Claude keys, GitHub tokens, and the value after `token`, `password`, `secret`, `api key` or `authorization`. It goes by the form of the text, so a line of the log that holds one is cleaned too.
+- **Text that leaves the program** (what the AI reads from the log and the options, "Copy for AI", the saved report) is cleaned: the name of the account in a path (`C:\Users\<user>\...`), Discord webhook addresses and bot tokens, the keys of Claude and other AI services, GitHub tokens, every key, token or password that the program keeps, and the value after `token`, `password`, `secret`, `api key` or `authorization`. It goes by the form of the text, so a line of the log that holds one is cleaned too.
 
 ## Other programs that run as you
 
@@ -47,8 +47,8 @@ Windows ties the encryption to your account, not to AIPlaysAll. A program that r
 
 What does help, from the strongest:
 
-1. **Do not keep the key on the disk.** In the Claude panel, under the box for the key and under Settings, switch off **Remember the key on this computer**. The Claude key and the GitHub token then stay in memory until you close the program, and the file of the keys has none of them (it only says that they are not remembered, and what was in it is removed when you switch it off). You enter the key again at each start. There is nothing left on the disk for another program to open; a program that reads the memory of AIPlaysAll while it runs is another matter, which only point 3 helps against. Removing the file's content is not a secure wipe of the disk: a key that was saved before can still be in free space until it is overwritten, so make a new key in the Claude Console if the old one mattered.
-2. **Lock the keys with a passphrase** that Windows does not know (Claude panel, Settings, under **Remember the key**; off by default, Windows only). The Claude key and the GitHub token are then sealed with your Windows account and with the passphrase (it goes into Windows' encryption as its "entropy", derived with PBKDF2-SHA256, 310,000 rounds, a salt of its own). The passphrase is never written anywhere; a check value tells a wrong one apart. A program that runs as you then also needs the passphrase. At each start the panel asks for it (until then the keys are locked, and AI Plays and the chat have no key); each window of AIPlaysAll asks on its own. Forgotten: **Forgot it** removes the locked keys, and you enter them again. It does not help against a program that reads the memory of AIPlaysAll while it runs, or that records what you type.
+1. **Do not keep the key on the disk.** In the AI Assistant, under the box for the key and under Settings, switch off **Remember the key on this computer**. The Claude key and the GitHub token then stay in memory until you close the program, and the file of the keys has none of them (it only says that they are not remembered, and what was in it is removed when you switch it off). You enter the key again at each start. There is nothing left on the disk for another program to open; a program that reads the memory of AIPlaysAll while it runs is another matter, which only point 3 helps against. Removing the file's content is not a secure wipe of the disk: a key that was saved before can still be in free space until it is overwritten, so make a new key in the Claude Console if the old one mattered.
+2. **Lock the keys with a passphrase** that Windows does not know (AI Assistant, Settings, under **Remember the key**; off by default, Windows only). The Claude key and the GitHub token are then sealed with your Windows account and with the passphrase (it goes into Windows' encryption as its "entropy", derived with PBKDF2-SHA256, 310,000 rounds, a salt of its own). The passphrase is never written anywhere; a check value tells a wrong one apart. A program that runs as you then also needs the passphrase. At each start the panel asks for it (until then the keys are locked, and AI Plays and the chat have no key); each window of AIPlaysAll asks on its own. Forgotten: **Forgot it** removes the locked keys, and you enter them again. It does not help against a program that reads the memory of AIPlaysAll while it runs, or that records what you type.
 3. **Run AIPlaysAll under its own Windows account.** Other programs of your main account cannot open what that account sealed. This works today and costs nothing.
 4. **Make a stolen key cheap.** Give the Claude key its own workspace and a spend limit in the Claude Console, make the GitHub token a fine-grained one for this repository only, with an expiry date, and remember that a Discord webhook can be deleted in the channel settings.
 
@@ -60,11 +60,11 @@ A Raspberry Pi is used only for the Wii U, where it plays the GamePad (`WiiU/van
 - **SSH** on the Pi: choose a good password.
 - Use it on your own network, and never forward its ports to the internet.
 
-## What Claude may do
+## What the AI may do
 
-- Commits only go to branches named `claude/...`, never with force, never to `main`; only text files, never `.github/`, `3rdParty` or `Packages/`; at most 40 files; nothing without your press on **Commit**. Claude cannot merge and cannot make the pull request. This is checked in the code, not only told to Claude.
+- Commits only go to branches named `claude/...`, never with force, never to `main`; only text files, never `.github/`, `3rdParty` or `Packages/`; at most 40 files; nothing without your press on **Commit**. The AI cannot merge and cannot make the pull request. This is checked in the code, not only told to the AI.
 - In AI Plays, HOME and saving are off unless you allow them, and the session ends at the number of actions and the cost that you set.
-- Read what Claude changes before you commit it: a change to a build file runs when the pull request is built.
+- Read what the AI changes before you commit it: a change to a build file runs when the pull request is built.
 
 ## The build
 
@@ -101,7 +101,7 @@ It says "Signature Verified Successfully".
 ## Known limits
 
 - Not signed, so Windows SmartScreen may warn.
-- AI Plays sends pictures of the game screen to Anthropic. Do not point it at a screen with something private on it.
+- AI Plays sends pictures of the game screen to the AI (Anthropic, unless you chose a model of your own). Do not point it at a screen with something private on it.
 - The API of Claude is billed by Anthropic on its own: the cost limit of AI Plays goes by the prices that this build knows.
 - The code of Pokémon Automation that this is based on has its own history; its dependencies (Qt, OpenCV, ONNX Runtime, Tesseract) are the versions in the repository and in the workflow.
 

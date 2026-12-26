@@ -23,6 +23,12 @@ public:
     //  For now, the magnitudes are all over the place and inconsistent.
     //  So the only thing this can really do is detect is *any* rumble is
     //  happening. The magnitudes are trash.
+    //
+    //  AIPlaysAll: and not even that any more. Only packets with one sample of
+    //  7-bit values are read (see parse_rumble() in
+    //  NintendoSwitch_PABotBase2_OemController.cpp). The other forms gave a
+    //  magnitude above the threshold without any rumble; now they give 0, also
+    //  when there is rumble in them.
     RumbleWatcher(ControllerType& controller, double magnitude_threshold = 2)
         : ExternalInferenceCallback("RumbleWatcher")
         , m_controller(controller)

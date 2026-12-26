@@ -52,6 +52,8 @@ struct StreamHistorySession::Data{
     //  The audio session the working listener attaches to (set_audio_session).
     AudioSession* m_audio_session = nullptr;
     std::shared_ptr<StreamHistoryTracker> m_current;
+    //  AIPlaysAll: how many ask for the rate of a clip now.
+    mutable size_t m_clip_users = 0;
 
     Data(Logger& logger)
         : m_logger(logger)
@@ -118,6 +120,36 @@ bool StreamHistorySession::save(const std::string& filename) const{
 
     return tracker->save(filename);
 }
+void StreamHistorySession::add_clip_user() const{
+    const Data& data = *m_data;
+    WriteSpinLock lg(data.m_lock);
+    data.m_clip_users++;
+    if (data.m_current){
+        data.m_current->set_clip_rate(true);
+    }
+}
+void StreamHistorySession::remove_clip_user() const{
+    const Data& data = *m_data;
+    WriteSpinLock lg(data.m_lock);
+    data.m_clip_users--;
+    if (data.m_current && data.m_clip_users == 0){
+        data.m_current->set_clip_rate(false);
+    }
+}
+size_t StreamHistorySession::clip_users() const{
+    const Data& data = *m_data;
+    WriteSpinLock lg(data.m_lock);
+    return data.m_clip_users;
+}
+bool StreamHistorySession::save_clip(const std::string& filename, uint64_t max_bytes) const{
+    const Data& data = *m_data;
+    std::shared_ptr<StreamHistoryTracker> tracker;
+    {
+        WriteSpinLock lg(data.m_lock);
+        tracker = data.m_current;
+    }
+    return tracker != nullptr && tracker->save_clip(filename, max_bytes);
+}
 void StreamHistorySession::push_samples(size_t samples, size_t stride, const float* data){
     Data& state = *m_data;
     WriteSpinLock lg(state.m_lock);
@@ -165,6 +197,11 @@ void StreamHistorySession::initialize(){
 
     //  Must call under lock.
     Data& data = *m_data;
+    //  AIPlaysAll: 0 seconds is off too. It kept one frame, and made each of
+    //  them a JPEG for it.
+    if (data.m_window == std::chrono::seconds(0)){
+        return;
+    }
     data.m_logger.log("Starting stream history...");  //  AIPlaysAll: Info, as "Clearing".
 
 //    cout << "video = " << data.m_has_video << endl;
@@ -181,6 +218,8 @@ void StreamHistorySession::initialize(){
     data.m_active_channels = channels;
     data.m_active_rate = rate;
     data.m_current.reset(new StreamHistoryTracker(data.m_logger, data.m_window, channels, rate, data.m_has_video));
+    //  AIPlaysAll: a new video or audio input while a program runs.
+    data.m_current->set_clip_rate(data.m_clip_users > 0);
 }
 void StreamHistorySession::pre_input_change(){
 //    cout << "pre_input_change()" << endl;

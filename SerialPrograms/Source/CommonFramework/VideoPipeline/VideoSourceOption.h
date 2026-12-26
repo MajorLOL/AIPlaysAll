@@ -45,6 +45,11 @@ public:
     //  the session is made, before the saved settings are loaded.)
     bool m_none_chosen = false;
 
+    //  AIPlaysAll: the camera was picked by hand there: the program keeps to it,
+    //  whatever card is picked on the setup page (follows_setup_page() in
+    //  VideoSession.cpp).
+    bool m_camera_chosen = false;
+
     //  AIPlaysAll: a camera that is not there is looked for under another id
     //  (source_to_open() in VideoSession.cpp). Not in a program for more consoles
     //  than one: there it could take the card of another console. Not saved.

@@ -53,6 +53,7 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
@@ -73,8 +74,8 @@ namespace{
 
 std::string description_of(const GameProfile& profile){
     return
-        "Claude plays " + profile.title + " toward a goal you write down, on your own Claude API key (or "
-        "through Claude Code, on your subscription): it looks at the screen, has the text on it read, and "
+        "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
+        " Claude Code): it looks at the screen, has the text on it read, and "
         "works the controller.";
 }
 
@@ -106,12 +107,14 @@ GameProgram_Descriptor::GameProgram_Descriptor(GameId game)
 struct GameProgram_Descriptor::Stats : public StatsTracker{
     Stats()
         : actions(m_stats["Actions"])
-        , requests(m_stats["Requests to Claude"])
+        , requests(m_stats["Requests to the AI"])
         , tokens(m_stats["Tokens"])
     {
         m_display_order.emplace_back("Actions");
-        m_display_order.emplace_back("Requests to Claude");
+        m_display_order.emplace_back("Requests to the AI");
         m_display_order.emplace_back("Tokens");
+        //  What it was called before, in the statistics that are saved.
+        m_aliases["Requests to Claude"] = "Requests to the AI";
     }
 
     std::atomic<uint64_t>& actions;
@@ -154,6 +157,9 @@ bool button_of(const std::string& name, Button& button){
         {"RSTICK",  BUTTON_RCLICK},
         //  Of a right Joy-Con.
         {"STICK",   BUTTON_RCLICK},
+        //  Of a Game Boy, in the mGBA built into the program.
+        {"START",   BUTTON_PLUS},
+        {"SELECT",  BUTTON_MINUS},
         {"HOME",    BUTTON_HOME},
     };
     for (const Entry& entry : ENTRIES){
@@ -266,7 +272,8 @@ public:
     {}
 
     virtual const PadLayout& layout() const override{
-        return pro_controller_layout();
+        //  (A Game Boy's, where the built-in mGBA takes this controller.)
+        return pad_layout(game_profile(m_game).pad);
     }
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
         Button buttons = BUTTON_NONE;
@@ -930,19 +937,22 @@ std::string setup_text(const GameProfile& profile){
     return
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
         "API key either: the build machine has none. Watch it. <b>Many games save by themselves:</b> what "
-        "Claude does in the game can be final. Where that matters, make a save or a backup of your own "
+        "the AI does in the game can be final. Where that matters, make a save or a backup of your own "
         "first.<br>"
-        "<b>What it does:</b> Claude, the AI model of Anthropic, plays " +
+        "<b>What it does:</b> an AI plays " +
         (other ? std::string("whatever game is on the screen") : profile.title) +
         " toward the goal below. It gets small pictures of the screen and the text the program reads from "
         "it, and works the controller: buttons pressed, buttons and sticks held, a button mashed. After "
         "every action the program tells it how much of the picture changed, which costs next to nothing. "
-        "It is slow next to a program made for one task (every decision is a request to Claude), and it can "
+        "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
-        "<b>What it needs:</b> your Claude API key in the panel \"Claude\" (along the top of the window). Each request is billed "
-        "to you by Anthropic; the pictures of the game and the text read from it are sent to Anthropic. What "
-        "a session used is in the log and under the video. Without a key: set \"Who plays\" to Claude Code, "
-        "and play with a Claude Code of your own, which calls this program's tools (see that option).<br>"
+        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
+        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
+        "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
+        "the video. Without one: set \"Who plays\" to "
+        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "that option).<br>"
         "<b>Setup:</b> " +
         (other
             ? std::string("a game on the screen that is played with a Pro Controller")
@@ -1138,8 +1148,8 @@ GameProgram::GameProgram(GameId game)
     : m_game(game)
     , SETUP_TEXT(setup_text(game_profile(game)))
     , GAME(
-        "<b>Game:</b><br>What the program tells Claude about the game: its name and its main controls, as "
-        "far as they are certain. \"Whatever is on the screen\": nothing, Claude finds out from the screen.",
+        "<b>Game:</b><br>What the program tells the AI about the game: its name and its main controls, as "
+        "far as they are certain. \"Whatever is on the screen\": nothing, the AI finds out from the screen.",
         other_games_database(),
         LockMode::LOCK_WHILE_RUNNING,
         GameId::OTHER_GAMES
@@ -1152,9 +1162,9 @@ GameProgram::GameProgram(GameId game)
     )
     , WHO()
     , GOAL(
-        "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the game is "
-        "at, if that helps, and when the goal is reached. (Not used when \"Claude Code plays\": give the "
-        "goal to Claude Code.)",
+        "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is "
+        "at, if that helps, and when the goal is reached. (Not used when another AI program plays: give the "
+        "goal to that program.)",
         LockMode::LOCK_WHILE_RUNNING,
         "Look at the screen and say which game it shows, where it is at and what could be done from here. "
         "Do not press anything.",
@@ -1162,10 +1172,10 @@ GameProgram::GameProgram(GameId game)
     )
     , ABOUT(
         game_profile(game).name.empty()
-            ? "<b>About the game (optional):</b><br>Which game it is and what Claude should know about it: "
-              "its controls, where the save is, what to stay away from. Without it Claude finds out from the "
+            ? "<b>About the game (optional):</b><br>Which game it is and what the AI should know about it: "
+              "its controls, where the save is, what to stay away from. Without it the AI finds out from the "
               "screen."
-            : "<b>About the game (optional):</b><br>What Claude should know on top of what the program "
+            : "<b>About the game (optional):</b><br>What the AI should know on top of what the program "
               "tells it about this game: where the save is, what to stay away from.",
         LockMode::LOCK_WHILE_RUNNING,
         "",
@@ -1173,7 +1183,7 @@ GameProgram::GameProgram(GameId game)
     )
     , TEXT_LANGUAGE(
         "<b>Language of the text:</b><br>The language of the text in the game. The program reads text from "
-        "the screen (the tool \"read_text\") in this language, and Claude is told which it is. Claude reads "
+        "the screen (the tool \"read_text\") in this language, and the AI is told which it is. The AI reads "
         "the pictures it asks for in any language.",
         LanguageSet{
             Language::English, Language::Japanese, Language::Spanish, Language::French, Language::German,
@@ -1183,7 +1193,7 @@ GameProgram::GameProgram(GameId game)
         true
     )
     , MODEL(
-        "<b>Model:</b><br>(Only when the program asks Claude.) The smallest model is the fastest and by far the cheapest, and enough for simple "
+        "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the cheapest, and enough for simple "
         "goals. A larger one finds its way better, most of all in a 3D game, and costs many times more.",
         {
             {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
@@ -1195,19 +1205,19 @@ GameProgram::GameProgram(GameId game)
         Model::HAIKU
     )
     , MAX_ACTIONS(
-        "<b>Stop after actions:</b><br>An action is one thing Claude has the program do: a look, a reading, "
+        "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, a reading, "
         "some button presses, a wait.",
         LockMode::LOCK_WHILE_RUNNING,
         100, 1, 100000
     )
     , MAX_COST(
-        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program asks Claude.) Estimated from Anthropic's public prices; the invoice is "
+        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from the public prices; the invoice is "
         "what counts. 0: no limit. A spending limit in Anthropic's console holds whatever this program does.",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0, 1000
     )
     , PICTURE(
-        "<b>Pictures for Claude:</b><br>Of the whole screen. Larger pictures show more and cost more tokens "
+        "<b>Pictures for the AI:</b><br>Of the whole screen. Larger pictures show more and cost more tokens "
         "each. A part of the screen comes at twice the detail whatever is chosen here, and text is cheaper "
         "read than looked at.",
         {
@@ -1220,22 +1230,22 @@ GameProgram::GameProgram(GameId game)
     )
     , ALLOW_SAVE(
         game_profile(game).save_routine
-            ? "<b>Claude may save the game:</b><br>Off: Claude is told not to save. On: it saves with the "
-              "routine of this game's other programs, when the goal asks for it. Either way Claude presses "
+            ? "<b>The AI may save the game:</b><br>Off: the AI is told not to save. On: it saves with the "
+              "routine of this game's other programs, when the goal asks for it. Either way the AI presses "
               "the buttons, and many games save by themselves: keep a save of your own."
-            : "<b>Claude may save the game:</b><br>Off: Claude is told not to save. Either way Claude presses "
+            : "<b>The AI may save the game:</b><br>Off: the AI is told not to save. Either way the AI presses "
               "the buttons, and many games save by themselves: keep a save of your own.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , ALLOW_HOME(
-        "<b>Claude may press HOME:</b><br>HOME leaves the game for the console's menu, where other games, "
-        "the settings and the shop are. Off: the program does not press it, whatever Claude asks for.",
+        "<b>The AI may press HOME:</b><br>HOME leaves the game for the console's menu, where other games, "
+        "the settings and the shop are. Off: the program does not press it, whatever the AI asks for.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , OVERLAY_NOTES(
-        "<b>Show what Claude does on the video:</b><br>What Claude says and each action, in the log on the "
+        "<b>Show what the AI does on the video:</b><br>What the AI says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
         LockMode::LOCK_WHILE_RUNNING,
         true
@@ -1313,7 +1323,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     const std::string goal = trimmed(GOAL);
     if (!external){
         if (goal.empty()){
-            throw UserSetupError(env.console, "Write down a goal for Claude first.");
+            throw UserSetupError(env.console, "Write down a goal for the AI first.");
         }
         const std::string unavailable = PlaySession::why_unavailable(scope);
         if (!unavailable.empty()){
@@ -1342,7 +1352,8 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     options.readers = profile.pad == PadKind::PRO_CONTROLLER && game_has_readers(selected);
     //  What differs on this console: how presses are played, how late the
     //  picture comes, and what part of the capture is the game.
-    const ConsoleTraits& traits = console_traits(profile.console);
+    const std::string traits_of = traits_code(profile);
+    const ConsoleTraits& traits = console_traits(traits_of);
     options.timing = traits.timing;
     options.picture_aspects = traits.picture_aspects;
     //  A well-known game that the user picked.
@@ -1446,12 +1457,12 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         PlaySession claude(make_setup(game, model));
         env.log(
-            std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+            "AI Plays: " + PlaySession::who_answers(controller, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
             " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
             ". Goal: " + one_line(goal, 300),
             COLOR_BLUE
         );
-        host.show("Claude plays: " + goal, COLOR_GREEN);
+        host.show("The AI plays: " + goal, COLOR_GREEN);
 
         const Ending ending = play(host, game, claude, goal, limits);
         if (ending.failed){
@@ -1644,6 +1655,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
+    case GameId::DRAGON_QUEST_MONSTERS_4:
+        return qRgb(0x6e, 0x74, 0x30);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1692,6 +1705,7 @@ bool button_of_pad(PadKind pad, const std::string& name, Button& button){
     switch (pad){
     case PadKind::PRO_CONTROLLER:
     case PadKind::RIGHT_JOYCON:
+    case PadKind::GAME_BOY:
         return button_of(name, button);
     case PadKind::PS3_CONTROLLER:
     case PadKind::PS1_CONTROLLER:
@@ -1740,6 +1754,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){
         add_botw_programs(ret);
+    }
+    //  Dragon Quest Monsters 4: loading the save until the screen shows the
+    //  right words, the Monster Marathons and training with Auto-Battle.
+    if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
+        add_dragon_quest_monsters_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){

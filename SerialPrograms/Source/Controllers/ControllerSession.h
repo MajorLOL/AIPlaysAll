@@ -73,6 +73,8 @@ public:
 
     bool ready() const;
     ControllerConnection::Status connection_status() const;
+    //  AIPlaysAll: how far the board is with the buttons it was given.
+    ControllerConnection::ButtonProgress button_progress() const;
 
     //  AIPlaysAll: a program that starts waits here until the board is
     //  connected or has failed to, for at most "timeout". Start opens the

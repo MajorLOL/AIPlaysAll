@@ -100,6 +100,8 @@ void AudioOption::load_json(const JsonValue& json){
 
     m_none_chosen = false;
     obj->read_boolean(m_none_chosen, "NoneChosen");
+    m_setup_card = false;
+    obj->read_boolean(m_setup_card, "SetupCard");
 
     for (const auto& item : AUDIO_TYPE_STRINGS){
         const JsonValue* params = obj->get_value(AUDIO_TYPE_STRINGS.get_string(item.first));
@@ -166,6 +168,9 @@ JsonValue AudioOption::to_json() const{
     root["InputSourceType"] = AUDIO_TYPE_STRINGS.get_string(m_input_source->type);
     if (m_none_chosen){
         root["NoneChosen"] = true;
+    }
+    if (m_setup_card){
+        root["SetupCard"] = true;
     }
 
     for (const auto& item : m_input_cache){

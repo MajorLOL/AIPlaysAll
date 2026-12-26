@@ -22,8 +22,19 @@ using namespace Pokemon;
 static const double FRLG_FRAMERATE = 59.999977; // FPS
 static const double FRLG_FRAME_DURATION = 1000.0 / FRLG_FRAMERATE;
 
+// AIPlaysAll: the RNG advances of one frame while the Teachy TV shows its static.
+// Counted in the game's code (pret/pokefirered), not measured on a console with this program. Someone
+// else's measurement on a Switch gave the same (niart120/Project_NyX, calibration_log.md of frlg_wild_rng):
+//  312: the static, 12 x 26 tiles with a random number each (teachy_tv.c, TeachyTvBg2AnimController())
+//    1: every vertical blank (main.c, VBlankIntr())
+//    1: the wireless adapter (link_rfu_2.c, RfuMain1()). The main menu looks for an adapter when a
+//       game is chosen (link.c, IsWirelessAdapterConnected()) and this runs every frame from then on.
+// The last two are the 2 advances per frame of the rest of the game on the Switch. A GBA without a
+// wireless adapter does not have the last one: that is the 313 of the older guides.
+static const int TEACHY_TV_ADVANCES_PER_FRAME = 314;
+
 struct RngCalibrations{
-    double seed_offset;
+    double seed_offset; // frames. The options hold milliseconds: divide by FRLG_FRAME_DURATION
     double csf_offset;
     double ingame_offset;
 
@@ -58,6 +69,12 @@ std::string to_hex_string(const uint32_t& val);
 
 // true if a search hit matches the target seed and advance
 bool have_hit_target(uint32_t target_seed, uint64_t target_advances, const AdvRngState& hit);
+
+// The RNG methods among the search hits on the target seed and advance. On one frame each method gives
+// the same nature and shininess, but other IVs.
+std::vector<AdvRngMethod> methods_on_target(
+    uint32_t target_seed, uint64_t target_advances, const std::vector<AdvRngState>& hits
+);
 
 // if previous resets had uncertain advances, slightly nudge the seed offset to try
 // to land on a different target. Cycles through {0, +1, -1, +2, -2} frames.

@@ -111,9 +111,16 @@ struct GrindOpt{
     bool candies = false;
     bool raise = false;
     int x_level = 0;
+    //  With the option "Short story": not at all, or to this level (0: the
+    //  same), or without the Rare Candies.
+    bool short_skip = false;
+    int short_level = 0;
+    bool short_no_candies = false;
 };
 Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, int level, const std::string& label, const GrindOpt& o = {});
 Json teach(int hm_rank, int party_slot, const std::string& move, const std::string& label = "", int forget = -1);
+Json teach_tm(int party_slot, const std::string& move);
+Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label);
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls = 5);
 Json probe(const std::string& map_id, const Json& hub, const Json& targets, const std::string& name, const std::string& label = "");
 Json elevator(

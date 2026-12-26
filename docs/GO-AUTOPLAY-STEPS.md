@@ -136,9 +136,9 @@ From the map to the party screen of the league (rewards of a finished set and a 
 
 Opens the quests: first CLAIM REWARD of the research of the day (RESEARCH, TODAY), then the GO PASS tab, VIEW REWARDS and CLAIM ALL, for each pass when two of them run at the same time. The buttons are found by their colour when the text reader does not see their white letters. A Pokémon as a reward is caught by the normal play. When the bag is full the reward does not fit: its pop-up is closed with the X. When the GO Pass has nothing and the button is still gold, it goes down TODAY as well, and looks at EVENTS and SPECIAL: a reward there is not claimed but named in the log, because the next page of a research can ask for a choice that is yours.
 
-**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`
+**In the log:** `quests: the quest button is gold`, `quests: CLAIM REWARD of the research`, `quests: CLAIM ALL`, `quests: 'Your Item Bag is full!'`, `quests: the quest screen did not open`, `quests: the quest button is still gold`, `has a reward to claim, which is left to you`, `quests: passes side by side:`, `is not in the row under the tabs`
 
-**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`
+**Picture:** `g_quest_0.png`, `g_quest_rewards.png`, `g_quest_claimed.png`, `g_quest_today.png`, `g_quest_events.png`, `g_quest_special.png`, `g_quest_row.png`
 
 **Then:** The bag (at the start of an app), otherwise back to what it was doing on the map.
 
@@ -166,11 +166,11 @@ The main menu is opened to see whether the bag is full (the menu marks ITEMS as 
 
 ### Eggs
 
-**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator).
+**When:** On the map, at most every 30 minutes (2 hours after a look that found no free incubator), and not while the Pokémon storage is full (the game puts no egg in an incubator then).
 
-Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched.
+Main menu, POKEMON, tab EGGS: the egg with the fewest km that has no incubator goes into a free incubator. INCUBATE (the green button of the egg) opens the row of incubators: the infinite one goes first, found by its red rims, then one with 'N USE'. An incubator that costs PokeCoins, or a screen that sells something, is never touched. When the game says *Your Pokémon storage is full.* it is closed with its X: only you can make room.
 
-**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`
+**In the log:** `eggs: looking for an egg without an incubator`, `eggs: the egg of`, `eggs: INCUBATE at`, `eggs: the incubator`, `eggs: the Pokémon storage is full (gold ball)`
 
 **Picture:** `g_eggs_menu.png`, `g_eggs_tabs.png`, `g_eggs_incubators.png`, `g_eggs_after.png`
 

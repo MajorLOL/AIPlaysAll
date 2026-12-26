@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonFRLG_SidHelper_H
 #define PokemonAutomation_PokemonFRLG_SidHelper_H
 
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/LanguageOCROption.h"
@@ -37,6 +38,8 @@ public:
     ) override {}
 
 private:
+    StaticTextOption GAME_OPTIONS;
+
     OCR::LanguageOCROption LANGUAGE;
 
     SimpleIntegerOption<uint32_t> TARGET_ADVANCES;

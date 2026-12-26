@@ -112,6 +112,36 @@ public:
     virtual PlayResult run(const PlayCall& call) = 0;
 };
 
+//  The notes the AI writes down in a session (the tool "note"): they come
+//  along when its conversation starts over. A note with an "about" (place,
+//  team, next) takes the place of the one before about the same; when there
+//  is no more room, the oldest without one go first. The AI is told when a
+//  note was too long or cost another one: a note that is gone without a word
+//  is worse than none.
+class Notes{
+public:
+    //  The longest note, and all of them together.
+    static constexpr size_t NOTE_CHARACTERS = 400;
+    static constexpr size_t ALL_CHARACTERS = 2500;
+
+    //  Writes "text" down (empty with an "about": that note goes), and says
+    //  what came of it, for the AI.
+    PlayResult write(const std::string& text, const std::string& about);
+
+    bool empty() const{ return m_notes.empty(); }
+    //  "- place: Route 3, by the ladder\n", one a line, the oldest first.
+    std::string lines() const;
+
+private:
+    struct Note{
+        std::string about;
+        std::string text;
+
+        std::string line() const;
+    };
+    std::vector<Note> m_notes;
+};
+
 //  "note" and "done": the session's own tools, the last of every list.
 std::vector<PlayTool> session_tools();
 
@@ -120,7 +150,8 @@ PlaySession::Setup make_setup(const Game& game, Model model);
 
 
 struct Limits{
-    //  An action is one call that the game runs.
+    //  An action is one call that the game runs. (After the last one the AI
+    //  still gets a turn, to say whether the goal is reached.)
     uint64_t max_actions = 100;
     //  In US dollars, by the prices this build knows. 0: none.
     double max_cost = 0.50;
@@ -153,9 +184,13 @@ struct Timing{
 };
 //  "1.4 s"
 std::string seconds_line(double seconds);
-//  "Reaction time: Claude 2.3 s a turn (slowest 4.1 s), the console 0.6 s
+//  "Reaction time: the AI 2.3 s a turn (slowest 4.1 s), the console 0.6 s
 //  an action." Empty before anything was timed.
 std::string timing_line(const Timing& timing, const std::string& who);
+
+//  In front of what the AI says, in show(). A host that shows only that (the
+//  Twitch stream) goes by it.
+extern const std::string AI_SAYS;
 
 
 struct Ending{

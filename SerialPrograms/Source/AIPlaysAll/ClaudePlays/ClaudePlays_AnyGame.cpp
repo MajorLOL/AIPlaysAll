@@ -239,8 +239,26 @@ const PadLayout& psclassic_controller_layout(){
     };
     return layout;
 }
+const PadLayout& game_boy_layout(){
+    static const PadLayout layout{
+        "the buttons of its Game Boy",
+        {
+            "A", "B", "START", "SELECT",
+            "UP", "DOWN", "LEFT", "RIGHT",
+        },
+        {},
+        false,
+        "a Game Boy in an emulator on the user's computer",
+        "On a Game Boy, A is yes and B is no or back.",
+        false,
+        "sees the emulator's screen",
+    };
+    return layout;
+}
 const PadLayout& pad_layout(PadKind pad){
     switch (pad){
+    case PadKind::GAME_BOY:
+        return game_boy_layout();
     case PadKind::PSCLASSIC_CONTROLLER:
         return psclassic_controller_layout();
     case PadKind::XBOX360_CONTROLLER:
@@ -324,25 +342,31 @@ ScreenThumb screen_thumb(const ImageViewRGB32& picture){
     return thumb;
 }
 
+namespace{
+//  Whether a cell shows something else. The average of a cell moves by a few
+//  steps of 255 from the noise of the video alone, and by far more when what
+//  it shows changes.
+bool cell_differs(const ScreenThumb& first, const ScreenThumb& second, size_t cell){
+    const int TOLERANCE = 14;
+    for (size_t channel = 0; channel < 3; channel++){
+        const int a = first.cells[cell * 3 + channel];
+        const int b = second.cells[cell * 3 + channel];
+        if (std::abs(a - b) > TOLERANCE){
+            return true;
+        }
+    }
+    return false;
+}
+}
+
 double thumb_difference(const ScreenThumb& first, const ScreenThumb& second){
     if (!first.valid() || !second.valid() || first.cells.size() != second.cells.size()){
         return 1.0;
     }
-    //  The average of a cell moves by a few steps of 255 from the noise of
-    //  the video alone, and by far more when what it shows changes.
-    const int TOLERANCE = 14;
     size_t differ = 0;
     const size_t cells = first.cells.size() / 3;
     for (size_t cell = 0; cell < cells; cell++){
-        bool differs = false;
-        for (size_t channel = 0; channel < 3; channel++){
-            const int a = first.cells[cell * 3 + channel];
-            const int b = second.cells[cell * 3 + channel];
-            if (std::abs(a - b) > TOLERANCE){
-                differs = true;
-            }
-        }
-        differ += differs ? 1 : 0;
+        differ += cell_differs(first, second, cell) ? 1 : 0;
     }
     return (double)differ / (double)cells;
 }
@@ -820,14 +844,53 @@ std::string area_text(PlayConsole& console, const ImageViewRGB32& frame, const A
     return text;
 }
 
-//  What the program sees without help, for the end of a result.
-//  "before": the picture before the action. "after" and "later": two
-//  pictures after it, MOTION_WINDOW apart.
+//  Where the few cells are that an action changed: "near the top right", or
+//  "in more than one place". Empty: none. Only the cells that differ in both
+//  pictures after the action: what flickers in one of them is the video, or
+//  something that moves by itself.
+std::string small_change(const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later){
+    const bool two = after.valid() && after.cells.size() == before.cells.size();
+    int left = ScreenThumb::WIDTH;
+    int right = -1;
+    int top = ScreenThumb::HEIGHT;
+    int bottom = -1;
+    for (int row = 0; row < ScreenThumb::HEIGHT; row++){
+        for (int column = 0; column < ScreenThumb::WIDTH; column++){
+            const size_t cell = (size_t)row * ScreenThumb::WIDTH + (size_t)column;
+            if (!cell_differs(before, later, cell) || (two && !cell_differs(before, after, cell))){
+                continue;
+            }
+            left = std::min(left, column);
+            right = std::max(right, column);
+            top = std::min(top, row);
+            bottom = std::max(bottom, row);
+        }
+    }
+    if (right < 0){
+        return "";
+    }
+    if (right - left > ScreenThumb::WIDTH / 2 || bottom - top > ScreenThumb::HEIGHT / 2){
+        return "in more than one place";
+    }
+    const int across = 3 * (left + right) / (2 * ScreenThumb::WIDTH);
+    const int down = 3 * (top + bottom) / (2 * ScreenThumb::HEIGHT);
+    if (across == 1 && down == 1){
+        return "near the middle";
+    }
+    return std::string("near the ") +
+        (down == 0 ? "top" : down == 2 ? "bottom" : "") +
+        (down == 1 || across == 1 ? "" : " ") +
+        (across == 0 ? "left" : across == 2 ? "right" : "") +
+        (down == 1 || across == 1 ? " edge" : "");
+}
+
+}   //  namespace
+
 std::string screen_line(
     const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted
 ){
     if (!later.valid()){
-        return "Screen: no video comes in from the capture card.";
+        return "Screen: no video comes in.";
     }
     if (thumb_is_black(later)){
         return "Screen: black (a fade, or a scene loading).";
@@ -835,9 +898,14 @@ std::string screen_line(
     std::string line = "Screen: ";
     if (acted && before.valid()){
         const double changed = thumb_difference(before, later);
-        line += changed < SAME_PICTURE
-            ? "the same as before the action; "
-            : percent(changed) + " of the picture differs from before the action; ";
+        if (changed >= SAME_PICTURE){
+            line += percent(changed) + " of the picture differs from before the action; ";
+        }else{
+            const std::string where = small_change(before, after, later);
+            line += where.empty()
+                ? "the same as before the action; "
+                : "only a small spot changed, " + where + " (a cursor or a number, say); ";
+        }
     }
     const double motion = after.valid() ? thumb_difference(after, later) : 0;
     line += motion < STILL_PICTURE
@@ -845,6 +913,8 @@ std::string screen_line(
         : "still changing (" + percent(motion) + " of it within 0.2 s).";
     return line;
 }
+
+namespace{
 
 
 //  The buttons of a call as a list: also when Claude gave one button as a
@@ -1208,14 +1278,14 @@ std::string any_game_instructions(
     const PadLayout& layout, const AnyGameOptions& options, const GameFacts& facts, bool save_routine
 ){
     std::string text = options.external
-        ? "You are Claude, playing a game on " + layout.console + " through the tools of the program " + PROGRAM_NAME +
-          ". The program sees the console's screen through a capture card and works " + layout.name +
+        ? "You are the AI that plays a game on " + layout.console + " through the tools of the program " + PROGRAM_NAME +
+          ". The program " + layout.seen_by + " and works " + layout.name +
           " for you. The user who runs it gave you the goal in this conversation and reads along in the "
           "program's log.\n"
           "\n"
           "The game\n"
-        : "You are Claude, playing a game on " + layout.console + " through the program " + PROGRAM_NAME +
-          ". The program sees the console's screen through a capture card and works " + layout.name +
+        : "You are the AI that plays a game on " + layout.console + " through the program " + PROGRAM_NAME +
+          ". The program " + layout.seen_by + " and works " + layout.name +
           " for you. The user who started it gave you a goal and reads along in the program's log.\n"
           "\n"
           "The game\n";
@@ -1247,7 +1317,10 @@ std::string any_game_instructions(
         "How to play\n"
         "- You act only through the tools. Each result ends with \"Screen:\": how much of the picture "
         "changed through the action and whether it still moves. That costs almost nothing, and tells "
-        "whether a press did anything.\n"
+        "whether a press did anything. \"Only a small spot changed\" is what a cursor looks like that moved "
+        "one line, or a number that went up: the press may well have worked, so do not just press again. Something "
+        "that moves by itself (a blinking arrow, a flower, a person) looks the same: when it matters, read_text "
+        "or look.\n"
         + std::string(options.readers
             ? "- For this game the program's own picture readers may add \"The program sees: ...\" after "
               "that: a dialog box or a menu they recognize. It is a hint beside the picture, not the "
@@ -1260,7 +1333,7 @@ std::string any_game_instructions(
         "program's reading can be wrong: when it makes no sense, look.\n"
         + std::string(options.picture_aspects.empty()
             ? ""
-            : "- Where the game does not fill the capture (a 4:3 game, a phone held upright), the black "
+            : "- Where the game does not fill the screen (a 4:3 game, a Game Boy, a phone held upright), the black "
               "around it is left out: the pictures, the text and the parts of the screen are those of the "
               "game's own picture.\n") +
         "- Ask for less: several buttons in one press when you are sure of them, mash for a long text, "
@@ -1328,7 +1401,7 @@ ScreenThumb AnyGame::look_at_screen(){
 std::string AnyGame::screen(){
     const ScreenThumb first = look_at_screen();
     if (!first.valid()){
-        return "no video comes in from the capture card.";
+        return "no video comes in.";
     }
     m_console.wait(MOTION_WINDOW);
     const ScreenThumb second = see(m_console, m_box);

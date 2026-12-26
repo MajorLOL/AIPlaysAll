@@ -16,8 +16,13 @@
 // #include <QMediaRecorder>
 // #include <QMediaCaptureSession>
 // #include <QScopeGuard>
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <system_error>
 #include <opencv2/opencv.hpp>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Concurrency/SpinLock.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
@@ -190,8 +195,7 @@ StreamHistoryTracker::StreamHistoryTracker(
     // , m_microseconds_per_sample(1. / (m_audio_samples_per_second * 1000000.))
     // , m_has_video(has_video)
     , m_target_fps(get_target_fps())
-    , m_frame_interval(1000000 / m_target_fps)
-    , m_next_frame_time(WallClock::min())
+    , m_rate(m_target_fps)
 {
     m_worker = GlobalThreadPools::unlimited_normal().dispatch_now_blocking(
         [this]{ worker_loop(); }
@@ -203,7 +207,14 @@ void StreamHistoryTracker::set_window(std::chrono::seconds window){
     m_window = window;
     clear_old();
 }
+void StreamHistoryTracker::set_clip_rate(bool on){
+    WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
+    m_rate.set_clip(on);
+}
 void StreamHistoryTracker::on_samples(const float* samples, size_t frames){
+    //  AIPlaysAll: off because there is nothing to write it with. The video is
+    //  written by OpenCV (cv::VideoWriter), which has no sound track, so the
+    //  samples would only take memory. A video with sound needs another writer.
     #if 0
     if (frames == 0){
         return;
@@ -222,31 +233,16 @@ void StreamHistoryTracker::on_samples(const float* samples, size_t frames){
 
 
 void StreamHistoryTracker::on_frame(std::shared_ptr<const VideoFrame> frame){
+    AIPlaysAll::HistoryRate::Take take;
     {
         WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
     //    cout << "on_frame() = " << m_frames.size() << endl;
 
-        // Initialize on first frame
-        if (m_next_frame_time == WallClock::min()){
-            m_next_frame_time = frame->timestamp;
-        }
-
         // don't save every frame. only save frames as per m_target_fps
-        // Only save when we've crossed the next sampling boundary
-        if (frame->timestamp < m_next_frame_time){
+        // AIPlaysAll: and some more for a clip (AIPlaysAll_ClipRate.h).
+        take = m_rate.take(frame->timestamp);
+        if (take == AIPlaysAll::HistoryRate::Take::NO){
             return; // skip frame
-        }
-
-        // Advance by fixed intervals
-        // Next frame time is anchored relative to the first frame's time, with increments by a multiple of m_frame_interval, 
-        // instead of being relative to the current frame's time. This prevents timing drift.
-
-        // If there is a massive jump in time (e.g. the stream pauses for 5 seconds), 
-        // the while loop advances the schedule multiple times until it is once again ahead of the 
-        // current timestamp. If this happens, there will be a matching gap in the saved frames. 
-        // We handle this gap by duplicating frames in the save() function, so that we maintain a constant frame rate.
-        while (m_next_frame_time <= frame->timestamp){
-            m_next_frame_time += std::chrono::microseconds(m_frame_interval);
         }
     } // Release SpinLock before hitting the queue mutex
 
@@ -260,8 +256,14 @@ void StreamHistoryTracker::on_frame(std::shared_ptr<const VideoFrame> frame){
         std::lock_guard<Mutex> lock(m_queue_lock);
 
         // Drop oldest if we are falling behind
+        // AIPlaysAll: a frame that is only for a clip before one of the
+        // user's rate, which the video of an error report has too.
         if (m_pending_frames.size() >= MAX_PENDING_FRAMES){
-            m_pending_frames.pop_front(); 
+            auto drop = std::find_if(
+                m_pending_frames.begin(), m_pending_frames.end(),
+                [](const PendingFrame& pending){ return pending.clip_only; }
+            );
+            m_pending_frames.erase(drop != m_pending_frames.end() ? drop : m_pending_frames.begin());
             //  Not a line for each frame: at most one line in 10 seconds,
             //  with how many were dropped (build 0.2.0.137 logged dozens a
             //  second).
@@ -278,7 +280,10 @@ void StreamHistoryTracker::on_frame(std::shared_ptr<const VideoFrame> frame){
                 m_frames_dropped = 0;
             }
         }
-        m_pending_frames.emplace_back(std::move(frame));
+        m_pending_frames.emplace_back(PendingFrame{
+            std::move(frame),
+            take == AIPlaysAll::HistoryRate::Take::CLIP_ONLY
+        });
 
     }
     m_cv.notify_one();
@@ -289,10 +294,10 @@ void StreamHistoryTracker::on_frame(std::shared_ptr<const VideoFrame> frame){
 
 void StreamHistoryTracker::clear_old(){
     //  Must call under lock.
+    #if 0
     WallClock latest_frame = m_compressed_frames.back().timestamp;
     WallClock threshold = latest_frame - m_window;
 
-    #if 0
 //    WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
 //    cout << "enter" << endl;
     while (!m_audio.empty()){
@@ -313,13 +318,7 @@ void StreamHistoryTracker::clear_old(){
     #endif
 //    cout << "exit" << endl;
 
-    while (!m_compressed_frames.empty()){
-        if (m_compressed_frames.front().timestamp < threshold){
-            m_compressed_frames.pop_front();
-        }else{
-            break;
-        }
-    }
+    AIPlaysAll::drop_old_frames(m_compressed_frames, m_window);
 }
 
 
@@ -329,21 +328,59 @@ bool StreamHistoryTracker::save(const std::string& filename) const{
     std::deque<CompressedVideoFrame> frames;
     {
         //  Fast copy the current state of the stream.
+        //  AIPlaysAll: not the frames that are only for a clip. The video of an
+        //  error report stays as large as it was made for (the test log zip,
+        //  AIPlaysAll_TestLog.cpp).
         WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
-        if (m_compressed_frames.empty()){
-            return false;
-        }
-        frames = m_compressed_frames;
+        std::copy_if(
+            m_compressed_frames.begin(), m_compressed_frames.end(), std::back_inserter(frames),
+            [](const CompressedVideoFrame& frame){ return !frame.clip_only; }
+        );
     }
+    return write_video(filename, frames, m_target_fps, 0);
+}
 
+bool StreamHistoryTracker::save_clip(const std::string& filename, uint64_t max_bytes) const{
+    m_logger.log("Saving the last seconds of the stream history...", COLOR_BLUE);
+
+    std::deque<CompressedVideoFrame> frames;
+    {
+        WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
+        std::copy_if(
+            m_compressed_frames.begin(), m_compressed_frames.end(), std::back_inserter(frames),
+            [&](const CompressedVideoFrame& frame){
+                return frame.timestamp >= m_compressed_frames.back().timestamp - AIPlaysAll::CLIP_LENGTH;
+            }
+        );
+    }
+    const size_t fps = AIPlaysAll::clip_fps(m_target_fps);
+    if (!write_video(filename, frames, fps, max_bytes)){
+        return false;
+    }
+    //  An encoder may write more than it was asked for, when much moves in the
+    //  picture. Then once more, smaller by as much as it went over.
+    std::error_code error;
+    const uint64_t size = (uint64_t)Filesystem::file_size(Filesystem::Path(filename), error);
+    if (error || max_bytes == 0 || size <= max_bytes){
+        return true;
+    }
+    m_logger.log("The video is " + std::to_string(size / 1024) + " KB: again in a smaller size.");
+    const double smaller = (double)max_bytes * (double)max_bytes / (double)size;
+    return write_video(filename, frames, fps, std::max<uint64_t>((uint64_t)smaller, 1));
+}
+
+bool StreamHistoryTracker::write_video(
+    const std::string& filename, const std::deque<CompressedVideoFrame>& frames,
+    size_t fps, uint64_t max_bytes
+) const{
     m_logger.log("Total frames to save: " + std::to_string(frames.size()));
 
     if (frames.empty()) return false;
 
     // Use first frame to get size
-    QImage first_img = decompress_video_frame(frames.front().compressed_frame);
-    int width = first_img.width();
-    int height = first_img.height();
+    QImage first_img = decompress_video_frame(*frames.front().compressed_frame);
+    const int width = first_img.width();
+    const int height = first_img.height();
 
     m_logger.log("Frame size: " + std::to_string(width) + " x " + std::to_string(height));
 
@@ -352,9 +389,26 @@ bool StreamHistoryTracker::save(const std::string& filename) const{
         return false;
     }
 
+    const WallClock start_time = frames.front().timestamp;
+    //  calculates the frame index that this timestamp SHOULD be at
+    auto frame_index_at = [&](WallClock timestamp){
+        const double elapsed = (double)std::chrono::duration_cast<std::chrono::microseconds>(timestamp - start_time).count();
+        return (size_t)std::llround(elapsed * (double)fps / 1000000);
+    };
+
+    //  AIPlaysAll: a clip is made smaller, so that it can be sent.
+    const std::pair<int, int> size = AIPlaysAll::video_size_within(
+        width, height, frame_index_at(frames.back().timestamp) + 1, max_bytes
+    );
+    const cv::Size video_size(size.first, size.second);
+    const bool scaled = size.first != width || size.second != height;
+    if (scaled){
+        m_logger.log("Video size: " + std::to_string(size.first) + " x " + std::to_string(size.second));
+    }
+
     // 1. Initialize VideoWriter (e.g., MP4 with 30 FPS)
     cv::VideoWriter writer(filename, cv::VideoWriter::fourcc('m', 'p', '4', 'v'), 
-                           m_target_fps, cv::Size(width, height), true);
+                           (double)fps, video_size, true);
 
     //  Not an exception: this runs while an error report is made, and an
     //  exception from here would stop the program that only wanted to report
@@ -372,18 +426,23 @@ bool StreamHistoryTracker::save(const std::string& filename) const{
             return false;
         }
         cv::Mat mat(height, width, CV_8UC3, (void*)img.bits(), img.bytesPerLine());
-        writer.write(mat);
+        if (scaled){
+            cv::Mat smaller;
+            cv::resize(mat, smaller, video_size, 0, 0, cv::INTER_AREA);
+            writer.write(smaller);
+        }else{
+            writer.write(mat);
+        }
         return true;
     };
 
-    std::vector<unsigned char> last_good_buffer = frames[0].compressed_frame;
+    std::shared_ptr<const std::vector<unsigned char>> last_good_buffer = frames[0].compressed_frame;
 
     size_t frame_index = 0;
     size_t frames_inserted = 0;
-    WallClock start_time = frames[0].timestamp;
 
     // 2. Loop through frames
-    for (CompressedVideoFrame frame : frames){
+    for (const CompressedVideoFrame& frame : frames){
         if (frame_index % 100 == 0){
             m_logger.log("Saving frame " + std::to_string(frame_index) + " / " + std::to_string(frames.size()));
         }
@@ -391,23 +450,20 @@ bool StreamHistoryTracker::save(const std::string& filename) const{
         // Insert duplicate frames if there is a gap due to dropping frames.
         // Because VideoWriter can only handle a fixed frame rate.
 
-        // calculates the frame index that this timestamp SHOULD be at
-        double elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(frame.timestamp - start_time).count();
-        double interval = std::chrono::duration_cast<std::chrono::milliseconds>(m_frame_interval).count();
-        size_t target_frame_index = (size_t)std::round(elapsed/interval);
+        size_t target_frame_index = frame_index_at(frame.timestamp);
         // fill the gap with duplicate frames until we reach the target index
         while (frames_inserted < target_frame_index){
             // Decompress last known good frame and write again
-            write_frame(last_good_buffer);
+            write_frame(*last_good_buffer);
             frames_inserted++;
         }
 
         // 3. decompress frame and write to video
-        if (write_frame(frame.compressed_frame)){
+        if (write_frame(*frame.compressed_frame)){
             last_good_buffer = frame.compressed_frame;
         }else{
             //  Keep the video's timing: the last good frame once more.
-            write_frame(last_good_buffer);
+            write_frame(*last_good_buffer);
         }
         frames_inserted++;
         frame_index++;
@@ -422,6 +478,7 @@ bool StreamHistoryTracker::save(const std::string& filename) const{
 void StreamHistoryTracker::worker_loop(){
     while (!m_stopping){
         std::shared_ptr<const VideoFrame> frame;
+        bool clip_only;
 
         // 1. Wait for a frame to process
         {
@@ -430,7 +487,8 @@ void StreamHistoryTracker::worker_loop(){
             
             if (m_stopping && m_pending_frames.empty()) return;
 
-            frame = std::move(m_pending_frames.front());
+            frame = std::move(m_pending_frames.front().frame);
+            clip_only = m_pending_frames.front().clip_only;
             m_pending_frames.pop_front();
         }
 
@@ -451,11 +509,13 @@ void StreamHistoryTracker::worker_loop(){
         }
 
         // 3. Move the result into the main storage
+        auto buffer = std::make_shared<const std::vector<uchar>>(std::move(compressed_data));
         {
             WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);
             m_compressed_frames.emplace_back(CompressedVideoFrame{
                 frame->timestamp, 
-                std::move(compressed_data)
+                std::move(buffer),
+                clip_only
             });
             clear_old(); // Cleanup happens here
         }

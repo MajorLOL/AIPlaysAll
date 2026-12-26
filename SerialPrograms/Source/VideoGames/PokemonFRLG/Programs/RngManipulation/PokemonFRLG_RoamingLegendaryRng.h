@@ -48,6 +48,8 @@ private:
         leafgreen
     };
 
+    RngGameOptionsText GAME_OPTIONS;
+
     SectionDividerOption m_calibration_displays;
     RngTargetDisplay RNG_TARGET;
     RngFilterDisplay RNG_FILTERS;
@@ -64,6 +66,7 @@ private:
     SimpleIntegerOption<uint64_t>ADVANCES;
 
     SectionDividerOption m_program_settings;
+    StaticTextOption REPEL_SETUP;
     BooleanCheckBoxOption USE_TEACHY_TV;
     SimpleIntegerOption<uint16_t> SEED_RADIUS;
     SimpleIntegerOption<uint64_t> MAX_RESETS;

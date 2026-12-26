@@ -15,6 +15,7 @@ void PABotBase2_Controller::stop_with_error(std::string error_message) noexcept{
     try{
         WriteSpinLock lg(m_error_lock);
         m_error_string = error_message;
+        m_error_count++;
     }catch (...){}
     m_connection.cancel();
     m_connection.set_status_line1(std::move(error_message), COLOR_RED);

@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <utility>
 #include <QBuffer>
 #include <QImage>
@@ -53,8 +54,8 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
             return m_settings.api_workspace_id;
         }
     );
-    m_claude->set_local_model([this]{
-        return local_model();
+    m_claude->set_other_model([this](AiUse use){
+        return other_model(use);
     });
     m_claude->set_spending(
         [this]{
@@ -73,6 +74,12 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
     m_workspace = std::make_unique<Workspace>(*m_github, [this]{
         return repository();
     });
+    m_workspace->author_line = [this]{
+        const OtherModel other = other_model(AiUse::CHAT);
+        return other.active()
+            ? "Written with " + other.shown_name() + "."
+            : QString("Co-Authored-By: Claude <noreply@anthropic.com>");
+    };
     add_chat_tools(m_tools, *this);
     m_agent = std::make_unique<Agent>(*m_claude, m_tools);
     m_agent->settings().model = m_settings.chat_model;
@@ -116,10 +123,10 @@ void Service::save_settings(){
 }
 
 void Service::tell_place() const{
-    const LocalModel local = local_model();
+    const OtherModel other = other_model(AiUse::PLAY);
     ai_place() =
-        !local.active() ? AiPlace::ANTHROPIC :
-        on_own_network(local.base_url) ? AiPlace::OWN_NETWORK : AiPlace::ELSEWHERE;
+        !other.active() ? AiPlace::ANTHROPIC :
+        other.service == AiService::LOCAL && on_own_network(other.base_url) ? AiPlace::OWN_NETWORK : AiPlace::ELSEWHERE;
 }
 
 void Service::apply_watch_settings(){
@@ -173,44 +180,110 @@ void Service::new_conversation(){
     m_workspace->reset();
 }
 
-bool Service::uses_local_model() const{
-    return local_model().active();
+bool Service::has_ai(AiUse use) const{
+    const OtherModel other = other_model(use);
+    return other.active() ? other.ready() : m_secrets->has(Secret::CLAUDE_API_KEY);
 }
 
-LocalModel Service::local_model() const{
-    LocalModel local;
-    if (!m_settings.use_local_model){
-        return local;
+OtherModel Service::other_model(AiUse use) const{
+    return model_of(chosen_service(m_settings, use), use);
+}
+
+AiService chosen_service(const Settings& settings, AiUse use){
+    return use == AiUse::PLAY && settings.play_apart ? settings.play_service : settings.service;
+}
+
+OtherModel model_of(const Settings& settings, const SecretStore& secrets, AiService service, AiUse use){
+    OtherModel model;
+    model.service = service;
+    switch (service){
+    case AiService::CLAUDE:
+        break;
+    case AiService::OPENROUTER:{
+        const bool apart =
+            use == AiUse::PLAY && settings.play_apart && settings.play_service == AiService::OPENROUTER &&
+            !settings.openrouter_play_model.id.isEmpty();
+        const ChosenModel& chosen = apart ? settings.openrouter_play_model : settings.openrouter_model;
+        static_cast<ModelFacts&>(model) = chosen.facts;
+        model.base_url = OPENROUTER_URL;
+        model.model = chosen.id;
+        model.name = chosen.name;
+        model.key = secrets.get(Secret::OPENROUTER_KEY).trimmed();
+        break;
     }
-    local.base_url = normalize_local_url(m_settings.local_url);
-    local.model = m_settings.local_model.trimmed();
-    local.key = m_secrets->get(Secret::LOCAL_MODEL_KEY).trimmed();
-    local.input_usd = m_settings.local_input_usd;
-    local.output_usd = m_settings.local_output_usd;
-    if (!local.active()){
-        return LocalModel();
+    case AiService::LOCAL:
+        model.base_url = normalize_local_url(settings.local_url);
+        model.model = settings.local_model.trimmed();
+        model.key = secrets.get(Secret::LOCAL_MODEL_KEY).trimmed();
+        model.input_usd = settings.local_input_usd;
+        model.output_usd = settings.local_output_usd;
+        break;
+    case AiService::NOT_KNOWN:
+        break;
     }
-    return local;
+    return model;
 }
 
 void Service::refresh_models(std::function<void(const QString& error)> done){
     const std::shared_ptr<bool> alive = m_alive;
-    const bool local = uses_local_model();
-    m_claude->list_models([this, alive, done, local](const std::vector<ModelChoice>& models, const QString& error){
+    m_claude->list_models([this, alive, done](const std::vector<ModelChoice>& models, const QString& error){
         if (!*alive){
             return;
         }
-        if (local){
-            if (error.isEmpty()){
-                m_local_models = models;
-            }
-        }else if (error.isEmpty() && !models.empty()){
+        if (error.isEmpty() && !models.empty()){
             m_models = models;
         }
         if (done){
             done(error);
         }
     });
+}
+
+void Service::refresh_openrouter_models(std::function<void(const QString& error)> done){
+    const std::shared_ptr<bool> alive = m_alive;
+    list_openrouter_models(*m_transport, [this, alive, done](const std::vector<ModelChoice>& models, const QString& error){
+        if (!*alive){
+            return;
+        }
+        if (error.isEmpty()){
+            m_openrouter_models = models;
+            for (ChosenModel* chosen : {&m_settings.openrouter_model, &m_settings.openrouter_play_model}){
+                for (const ModelChoice& model : models){
+                    if (model.id == chosen->id){
+                        chosen->name = model.name;
+                        chosen->facts = model.facts;
+                    }
+                }
+            }
+            save_settings();
+        }
+        if (done){
+            done(error);
+        }
+    });
+}
+
+QUrl Service::sign_in_openrouter(std::function<void(const QString& error)> done){
+    const std::shared_ptr<bool> alive = m_alive;
+    m_openrouter_login = std::make_unique<OpenRouterLogin>(
+        *m_transport,
+        [this, alive, done](const QString& key, const QString& error){
+            if (!*alive){
+                return;
+            }
+            QString problem = error;
+            if (!key.isEmpty()){
+                m_secrets->set(Secret::OPENROUTER_KEY, key, problem);
+            }
+            m_openrouter_login.reset();
+            done(problem);
+        }
+    );
+    const QUrl page = m_openrouter_login->start();
+    if (page.isEmpty()){
+        m_openrouter_login.reset();
+    }
+    return page;
 }
 
 
@@ -223,171 +296,258 @@ bool same_local_model(const QString& listed, const QString& entered){
     return listed == entered || listed == entered + ":latest" || listed + ":latest" == entered;
 }
 
-//  The text of an answer (its text blocks), and whether it called a tool.
-QString answer_text(const ClaudeReply& reply, bool& called_tool){
-    QString text;
-    called_tool = false;
-    for (const QJsonValue& value : reply.content){
-        const QJsonObject block = value.toObject();
-        const QString type = block.value("type").toString();
-        if (type == "text"){
-            text += block.value("text").toString();
-        }else if (type == "tool_use"){
-            called_tool = true;
-        }
-    }
-    return text.simplified();
-}
-
-//  A picture of one color, as a PNG in base64: to see whether the model sees.
-QString one_color_png(){
+//  A picture of one color, as the result of a tool or a message has it.
+QJsonObject red_picture(){
     QImage image(64, 64, QImage::Format_RGB32);
     image.fill(QColor(220, 20, 20));
     QByteArray bytes;
     QBuffer buffer(&bytes);
     buffer.open(QIODevice::WriteOnly);
     image.save(&buffer, "PNG");
-    return QString::fromLatin1(bytes.toBase64());
-}
-
-}
-
-void Service::test_local_model(std::function<void(const QString& report, bool ok)> done){
-    const LocalModel local = local_model();
-    if (!local.active()){
-        done(tr_ui("Enter the address of the server and the name of the model first."), false);
-        return;
-    }
-    struct State{
-        QStringList lines;
-        bool ok = true;
-        std::shared_ptr<HttpCall> call;
+    return QJsonObject{
+        {"type", "image"},
+        {"source", QJsonObject{
+            {"type", "base64"}, {"media_type", "image/png"}, {"data", QString::fromLatin1(bytes.toBase64())},
+        }},
     };
-    const std::shared_ptr<State> state = std::make_shared<State>();
-    const std::shared_ptr<bool> alive = m_alive;
+}
 
-    //  Third: a picture of one color, and what the model says it is.
-    const auto try_picture = [this, alive, state, done]{
+QJsonObject text_block(const QString& text){
+    return QJsonObject{{"type", "text"}, {"text", text}};
+}
+
+
+//  One test of an AI (Service::test_ai()).
+class AiTest : public std::enable_shared_from_this<AiTest>{
+public:
+    AiTest(
+        ClaudeClient& client, std::shared_ptr<bool> alive, const OtherModel& model,
+        std::function<void(const QString& report, bool ok)> done
+    )
+        : m_client(client)
+        , m_alive(std::move(alive))
+        , m_model(std::make_shared<const OtherModel>(model))
+        , m_done(std::move(done))
+    {}
+
+    void tell(const QString& line, bool ok = true){
+        m_lines.append(line);
+        m_ok = m_ok && ok;
+    }
+    void end(){
+        if (m_cost_usd > 0){
+            m_lines.append(tr_ui("This test cost about $%1.").arg(QString::number(m_cost_usd, 'f', 4)));
+        }
+        m_done(m_lines.join("\n"), m_ok);
+    }
+
+    //  A tool that it should call.
+    void try_tool(){
+        ClaudeRequest request = new_request();
+        request.messages = QJsonArray{QJsonObject{
+            {"role", "user"},
+            {"content", "Look at the screen with the tool look_at_screen. Then say which color fills it, in one English word."},
+        }};
+        send(request, [this, request](const ClaudeReply& reply){
+            if (!reply.ok){
+                //  A limit on the cost that is reached: that is not the model.
+                tell(reply.error_type == "budget" ? reply.error_message : tr_ui("Tools: no. %1").arg(reply.error_message), false);
+                //  Refused altogether: a picture would tell nothing more.
+                if (reply.error_type == "network" || reply.error_type == "budget" || reply.status == 401 || reply.status == 402){
+                    end();
+                }else{
+                    try_picture();
+                }
+                return;
+            }
+            QString id;
+            for (const QJsonValue& value : reply.content){
+                const QJsonObject block = value.toObject();
+                if (block.value("type").toString() == "tool_use" && id.isEmpty()){
+                    id = block.value("id").toString();
+                }
+            }
+            if (id.isEmpty()){
+                tell(tr_ui(
+                    "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays "
+                    "work through tools: choose a model that supports them."
+                ), false);
+                try_picture();
+                return;
+            }
+            tell(tr_ui("Tools: yes, it called the tool it was given."));
+            give_result(request, reply, id);
+        });
+    }
+
+private:
+    ClaudeRequest new_request() const{
         ClaudeRequest request;
-        request.max_tokens = 2048;
+        request.ask = m_model;
+        request.max_tokens = 4096;
+        request.effort = "low";
+        request.tools = QJsonArray{QJsonObject{
+            {"name", "look_at_screen"},
+            {"description", "Gives a picture of what the screen of the game shows now."},
+            {"input_schema", QJsonObject{{"type", "object"}, {"properties", QJsonObject()}}},
+        }};
+        return request;
+    }
+
+    void send(const ClaudeRequest& request, std::function<void(const ClaudeReply& reply)> next){
+        const std::shared_ptr<AiTest> self = shared_from_this();
+        m_client.send(request, ClaudeEvents(), [self, next](const ClaudeReply& reply){
+            if (*self->m_alive){
+                self->m_cost_usd += reply.usage.cost_usd;
+                next(reply);
+            }
+        });
+    }
+
+    //  The picture as the result of that tool: how AI Plays shows the game. The
+    //  answer goes back as it came, also what the model thought.
+    void give_result(ClaudeRequest request, const ClaudeReply& reply, const QString& id){
+        request.messages.append(QJsonObject{{"role", "assistant"}, {"content", reply.content}});
+        QJsonArray results;
+        for (const QJsonValue& value : reply.content){
+            const QJsonObject block = value.toObject();
+            if (block.value("type").toString() != "tool_use"){
+                continue;
+            }
+            const QString called = block.value("id").toString();
+            QJsonArray content{text_block("The screen of the game.")};
+            if (called == id){
+                content.append(red_picture());
+            }
+            results.append(QJsonObject{{"type", "tool_result"}, {"tool_use_id", called}, {"content", content}});
+        }
+        request.messages.append(QJsonObject{{"role", "user"}, {"content", results}});
+        send(request, [this](const ClaudeReply& answer){
+            judge(answer);
+        });
+    }
+
+    //  Without a tool: a picture in a message.
+    void try_picture(){
+        ClaudeRequest request = new_request();
+        request.tools = QJsonArray();
         request.messages = QJsonArray{QJsonObject{
             {"role", "user"},
             {"content", QJsonArray{
-                QJsonObject{
-                    {"type", "image"},
-                    {"source", QJsonObject{
-                        {"type", "base64"}, {"media_type", "image/png"}, {"data", one_color_png()},
-                    }},
-                },
-                QJsonObject{
-                    {"type", "text"},
-                    {"text", "Which color fills this picture? Answer with one English word."},
-                },
+                red_picture(), text_block("Which color fills this picture? Answer with one English word."),
             }},
         }};
-        state->call = m_claude->send(request, ClaudeEvents(), [alive, state, done](const ClaudeReply& reply){
+        send(request, [this](const ClaudeReply& answer){
+            judge(answer);
+        });
+    }
+
+    void judge(const ClaudeReply& reply){
+        QString text;
+        for (const QJsonValue& value : reply.content){
+            const QJsonObject block = value.toObject();
+            if (block.value("type").toString() == "text"){
+                text += block.value("text").toString();
+            }
+        }
+        if (!reply.ok){
+            tell(reply.error_type == "budget" ? reply.error_message : tr_ui("Pictures: no. %1").arg(reply.error_message), false);
+        }else if (text.contains("red", Qt::CaseInsensitive)){
+            tell(tr_ui("Pictures: yes, it saw the red picture."));
+        }else{
+            tell(
+                tr_ui("Pictures: it does not seem to see them (shown a red picture, it answered \"%1\"). AI Plays needs a model with vision.")
+                    .arg(text.simplified().left(80)),
+                false
+            );
+        }
+        end();
+    }
+
+private:
+    ClaudeClient& m_client;
+    std::shared_ptr<bool> m_alive;
+    std::shared_ptr<const OtherModel> m_model;
+    std::function<void(const QString& report, bool ok)> m_done;
+    QStringList m_lines;
+    bool m_ok = true;
+    double m_cost_usd = 0;
+};
+
+}
+
+void Service::test_ai(const OtherModel& model, std::function<void(const QString& report, bool ok)> done){
+    if (!model.ready()){
+        done(
+            model.service == AiService::LOCAL
+                ? tr_ui("Enter the address of the server and the name of the model first.")
+                : not_ready_text(model),
+            false
+        );
+        return;
+    }
+    const std::shared_ptr<bool> alive = m_alive;
+    const std::shared_ptr<AiTest> test = std::make_shared<AiTest>(*m_claude, m_alive, model, std::move(done));
+
+    if (model.service == AiService::OPENROUTER){
+        check_openrouter_key(*m_transport, model.key, [this, alive, test, model](const OpenRouterKey& key){
             if (!*alive){
                 return;
             }
-            if (!reply.ok){
-                state->ok = false;
-                state->lines.append(tr_ui("Pictures: no. %1").arg(reply.error_message));
-            }else{
-                bool called = false;
-                const QString text = answer_text(reply, called);
-                if (text.contains("red", Qt::CaseInsensitive)){
-                    state->lines.append(tr_ui("Pictures: yes, it saw the red picture."));
-                }else{
-                    state->ok = false;
-                    state->lines.append(
-                        tr_ui("Pictures: it does not seem to see them (shown a red picture, it answered \"%1\"). AI Plays needs a model with vision.")
-                            .arg(text.left(80))
+            if (!key.error.isEmpty()){
+                test->tell(key.error, false);
+                test->end();
+                return;
+            }
+            test->tell(
+                key.left_usd < 0
+                    ? tr_ui("Key: OpenRouter takes it.")
+                    : tr_ui("Key: OpenRouter takes it. You can still spend $%1 with it.").arg(QString::number(key.left_usd, 'f', 2))
+            );
+            if (key.free_only && model.price() != OtherModel::Price::FREE){
+                test->tell(tr_ui("You did not buy credit at OpenRouter yet: until then only its free models answer."));
+            }
+            refresh_openrouter_models([this, test, model](const QString& error){
+                const bool listed = std::any_of(m_openrouter_models.begin(), m_openrouter_models.end(), [&](const ModelChoice& entry){
+                    return entry.id == model.model;
+                });
+                if (error.isEmpty() && !listed){
+                    test->tell(
+                        tr_ui("OpenRouter does not list the model %1 among the ones that can use tools. Trying it anyway.")
+                            .arg(model.model)
                     );
                 }
-            }
-            done(state->lines.join("\n"), state->ok);
+                test->try_tool();
+            });
         });
-    };
+        return;
+    }
 
-    //  Second: a tool it should call.
-    const auto try_tool = [this, alive, state, done, try_picture]{
-        ClaudeRequest request;
-        request.max_tokens = 2048;
-        request.tools = QJsonArray{QJsonObject{
-            {"name", "press_button"},
-            {"description", "Presses a button of the game's controller."},
-            {"input_schema", QJsonObject{
-                {"type", "object"},
-                {"properties", QJsonObject{
-                    {"button", QJsonObject{{"type", "string"}, {"enum", QJsonArray{"A", "B"}}}},
-                }},
-                {"required", QJsonArray{"button"}},
-            }},
-        }};
-        request.messages = QJsonArray{QJsonObject{
-            {"role", "user"},
-            {"content", "Press the button A with the tool press_button."},
-        }};
-        state->call = m_claude->send(request, ClaudeEvents(), [alive, state, done, try_picture](const ClaudeReply& reply){
-            if (!*alive){
-                return;
-            }
-            if (!reply.ok){
-                state->ok = false;
-                state->lines.append(tr_ui("Tools: no. %1").arg(reply.error_message));
-                //  A limit on the cost that is reached: that is not the model.
-                if (reply.error_type == "budget"){
-                    state->lines.removeLast();
-                    state->lines.append(reply.error_message);
-                }
-                //  A server that refuses: the picture would tell nothing more.
-                if (reply.error_type == "network" || reply.error_type == "budget"){
-                    done(state->lines.join("\n"), false);
-                    return;
-                }
-            }else{
-                bool called = false;
-                answer_text(reply, called);
-                if (called){
-                    state->lines.append(tr_ui("Tools: yes, it called the tool it was given."));
-                }else{
-                    state->ok = false;
-                    state->lines.append(tr_ui(
-                        "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays "
-                        "work through tools: choose a model that supports them."
-                    ));
-                }
-            }
-            try_picture();
-        });
-    };
-
-    //  First: the server and its models.
-    state->call = m_claude->list_models(
-        [this, alive, state, done, local, try_tool](const std::vector<ModelChoice>& models, const QString& error){
+    //  The server and its models.
+    m_claude->list_models(
+        model,
+        [this, alive, test, model](const std::vector<ModelChoice>& models, const QString& error){
             if (!*alive){
                 return;
             }
             if (!error.isEmpty()){
-                done(error, false);
+                test->tell(error, false);
+                test->end();
                 return;
             }
             m_local_models = models;
-            bool found = false;
-            for (const ModelChoice& model : models){
-                found = found || same_local_model(model.id, local.model);
-            }
-            if (found){
-                state->lines.append(tr_ui("Server: it answers at %1 and has the model %2.").arg(local.base_url, local.model));
-            }else{
-                //  LM Studio lists only what it has loaded, others all they
-                //  have: not having it in the list is not yet a failure.
-                state->lines.append(
-                    tr_ui("Server: it answers at %1, but does not list the model %2 (it has %3 models). Trying it anyway.")
-                        .arg(local.base_url, local.model, QString::number(models.size()))
-                );
-            }
-            try_tool();
+            const bool found = std::any_of(models.begin(), models.end(), [&](const ModelChoice& entry){
+                return same_local_model(entry.id, model.model);
+            });
+            //  LM Studio lists only what it has loaded, others all they have:
+            //  not having it in the list is not yet a failure.
+            test->tell(
+                found
+                    ? tr_ui("Server: it answers at %1 and has the model %2.").arg(model.base_url, model.model)
+                    : tr_ui("Server: it answers at %1, but does not list the model %2 (it has %3 models). Trying it anyway.")
+                        .arg(model.base_url, model.model, QString::number(models.size()))
+            );
+            test->try_tool();
         }
     );
 }
@@ -397,7 +557,7 @@ void Service::test_local_model(std::function<void(const QString& report, bool ok
 QString chat_instructions(const AppHooks& hooks, const Repository& repository){
     const QString base = repository.base_branch;
     QString text =
-        "You are Claude, built into " + hooks.name + " (build " + hooks.build + "), a Windows program that "
+        "You are the AI assistant built into " + hooks.name + " (build " + hooks.build + "), a Windows program that "
         "automates games on a Nintendo Switch. It is a personal fork of the open-source Pokemon Automation "
         "program SerialPrograms (" + hooks.upstream + "). You talk with its user, who is often also the one "
         "who develops it. You answer questions about the program and its automation programs, and you can "

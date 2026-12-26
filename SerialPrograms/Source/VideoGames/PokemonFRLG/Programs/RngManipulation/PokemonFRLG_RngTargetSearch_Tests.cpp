@@ -12,6 +12,9 @@
 #include <algorithm>
 #include <sstream>
 #include "CommonFramework/Language.h"
+#include "PokemonFRLG_RngCalibration.h"
+#include "PokemonFRLG_RngMessages.h"
+#include "PokemonFRLG_RngPlan.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngTargetSearch_Tests.h"
 
@@ -407,8 +410,8 @@ public:
             RngTarget ret{state, {0, 40000, SeedButton::A, BlackoutButton::None}, advances, {}, {}, probability};
             return ret;
         };
-        //  About 60 advances per second, after a 40 s seed time: A takes 207 s and B 249 s,
-        //  but A is shiny only half the time. D takes 57 s, but is shiny one time in 10.
+        //  About 119 advances per second, after a 40 s seed time: A takes 124 s and B 145 s,
+        //  but A is shiny only half the time. D takes 48 s, but is shiny one time in 10.
         std::vector<RngTarget> targets{
             target(0xA, 10000, 0.5),
             target(0xB, 12500, 1),
@@ -422,6 +425,209 @@ public:
         }
         if (order != "BADC"){
             return "Expected order BADC, got " + order;
+        }
+
+        //  A late seed with few advances takes 65 + 17 s, an early one with more 35 + 42 s.
+        //  At 1 advance a frame it would be the other way around.
+        std::vector<RngTarget> late_or_early{target(0xA, 2000, 1), target(0xB, 5000, 1)};
+        late_or_early[0].seed.seed_time_ms = 65000;
+        late_or_early[1].seed.seed_time_ms = 35000;
+        rank_rng_targets(late_or_early);
+        if (late_or_early[0].state != 0xB){
+            return "Expected the early seed with more advances first";
+        }
+        return true;
+    }
+};
+
+
+//  "Find the target myself" leaves out the seeds that prepare_timings() refuses, with the
+//  user's seed calibration.
+class Test_RngTargetEarlySeeds : public UnitTest{
+public:
+    Test_RngTargetEarlySeeds()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Early seeds")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<InitialSeedEntry> seeds = leafgreen_mono_help_seeds();
+        for (int64_t calibration : {0, -500, 40, 2500, 100000}){
+            RngTargetFilters filters;
+            filters.shiny_required = false;
+            filters.min_ivs = {26, 26, 26, 26, 26, 26};
+            filters.min_seed_time_ms = find_target_min_seed_time_ms(calibration);
+            const std::vector<RngTarget> targets = search_rng_targets(seeds, TID, {{SID, 1}}, filters);
+            if (targets.empty()){
+                return "Calibration " + std::to_string(calibration) + ": no targets";
+            }
+            int64_t shortest = INT64_MAX;
+            for (const RngTarget& target : targets){
+                shortest = std::min(shortest, starter_rng_seed_wait_ms(target.seed) + calibration);
+            }
+            if (shortest < STARTER_RNG_MIN_SEED_WAIT_MS){
+                return "Calibration " + std::to_string(calibration) + ": a wait of " + std::to_string(shortest) + " ms";
+            }
+        }
+        if (find_target_min_seed_time_ms(0) != 32345 || find_target_min_seed_time_ms(100000) != 0){
+            return "Wrong earliest seed time";
+        }
+        return true;
+    }
+};
+
+
+//  A seed that "Find the target myself" picks is reached with the button and at the time
+//  that the search counted with, in every seed list.
+class Test_RngTargetSeedMatch : public UnitTest{
+public:
+    Test_RngTargetSeedMatch()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Same way to a seed")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (Language language : {Language::English, Language::Japanese}){
+            const bool blackout = language != Language::Japanese;
+            for (bool firered : {true, false}){
+                const std::string path = seeds_json_path(firered, language);
+                const SeedsDatabase database(path);
+                for (SoundSetting sound : {SoundSetting::Mono, SoundSetting::Stereo}){
+                    for (const InitialSeedEntry& entry : initial_seed_entries(database, sound, "Help", blackout)){
+                        const SeedMatch match = database.find_seed(entry.seed, sound, 5, blackout);
+                        if (!match.found
+                            || match.seed_delay != entry.seed_time_ms
+                            || match.seed_button != entry.seed_button
+                            || match.extra_button != entry.blackout_button
+                        ){
+                            return path + ", seed " + hex(entry.seed) + ": found at " + std::to_string(match.seed_delay)
+                                + " ms instead of " + std::to_string(entry.seed_time_ms) + " ms";
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
+//  When a hit without a shiny counts, before any SID is ruled out.
+class Test_RngTargetProof : public UnitTest{
+public:
+    Test_RngTargetProof()
+        : UnitTest("PokemonFRLG::RngTargetSearch - Proof of a hit")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<uint16_t> seeds{0x1234, 0x2EF6, 0x5678};
+        const uint64_t advances = 3000;
+        const AdvPokemonResult target = AdvRngSearcher(seeds[1], advances, AdvRngMethod::Method1).generate_pokemon();
+        //  The target's nature, with IVs known to "width" values.
+        auto match = [&](int width, size_t levels, AdvNature nature){
+            auto range = [&](uint8_t iv){
+                return IvRange{int8_t(std::max(iv - width, 0)), int8_t(std::min(iv + width, 31))};
+            };
+            AdvRngFilters filters{
+                "", 5, AdvGender::Any, nature, AdvAbility::Any,
+                {
+                    range(target.ivs.hp), range(target.ivs.attack), range(target.ivs.defense),
+                    range(target.ivs.spatk), range(target.ivs.spdef), range(target.ivs.speed)
+                },
+                AdvShinyType::Any, AdvRngMethod::Method1
+            };
+            return match_target(filters, levels, seeds, seeds[1], advances, 126);
+        };
+        if (match(31, 1, target.nature) != TargetMatch::UNPROVEN || match(31, 3, target.nature) != TargetMatch::UNPROVEN){
+            return "Other states match too: expected UNPROVEN";
+        }
+        if (match(0, 1, target.nature) != TargetMatch::PROVEN){
+            return "Only the target matches: expected PROVEN";
+        }
+        if (match(31, TARGET_PROOF_LEVELS, target.nature) != TargetMatch::PROVEN){
+            return "Enough levels: expected PROVEN";
+        }
+        const AdvNature other = target.nature == AdvNature::Hardy ? AdvNature::Bold : AdvNature::Hardy;
+        if (match(31, TARGET_PROOF_LEVELS, other) != TargetMatch::MISSED){
+            return "Another nature: expected MISSED";
+        }
+
+        TargetHitProof proof;
+        if (proof.accept(TargetMatch::MISSED) || proof.accept(TargetMatch::UNPROVEN) || proof.accept(TargetMatch::MISSED)){
+            return "One hit without proof counted";
+        }
+        if (!proof.accept(TargetMatch::UNPROVEN)){
+            return "A second hit without proof did not count";
+        }
+        if (!TargetHitProof().accept(TargetMatch::PROVEN)){
+            return "A hit with proof did not count";
+        }
+        return true;
+    }
+};
+
+
+//  What the RNG programs say when they stop without a shiny names what to check.
+class Test_RngMessages : public UnitTest{
+public:
+    Test_RngMessages()
+        : UnitTest("PokemonFRLG::RngMessages - What to check")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const AdvIVs unset{31, 31, 31, 31, 31, 31};
+        const AdvIVs parent{31, 31, 31, 31, 31, 30};
+        if (!parent_ivs_not_set(unset, unset) || parent_ivs_not_set(unset, parent) || parent_ivs_not_set(parent, unset)){
+            return "Wrong check for Parent IVs that were not filled in";
+        }
+
+        //  Two methods on the target frame, one on another frame and one of another seed.
+        auto hit = [](uint16_t seed, uint64_t advance, AdvRngMethod method){
+            AdvRngState state{};
+            state.seed = seed;
+            state.advance = advance;
+            state.method = method;
+            return state;
+        };
+        const std::vector<AdvRngState> hits{
+            hit(0x1234, 3000, AdvRngMethod::Method4), hit(0x1234, 3000, AdvRngMethod::Method2),
+            hit(0x1234, 3000, AdvRngMethod::Method4), hit(0x1234, 3001, AdvRngMethod::Method1),
+            hit(0x1235, 3000, AdvRngMethod::Method1),
+        };
+        if (methods_on_target(0x1234, 3000, hits) != std::vector<AdvRngMethod>{AdvRngMethod::Method4, AdvRngMethod::Method2}
+            || !methods_on_target(0x1234, 2999, hits).empty()
+        ){
+            return "Wrong RNG methods for the target frame";
+        }
+
+        const std::string default_ivs = "still 31";
+        const std::string setup = "Parents Dropped Off";
+        struct Case{
+            std::string message;
+            std::vector<std::string> wanted;
+            std::vector<std::string> unwanted;
+        };
+        const std::vector<Case> cases{
+            {nonshiny_hit_message(), {"not shiny for this save", "If you expected a shiny", "Trainer Card", "Secret ID is wrong"}, {}},
+            {
+                other_method_message(AdvRngMethod::Method1, {AdvRngMethod::Method4}),
+                {"used Method4", "one of Method1", "search a new target for Method4", "Trainer Card"}, {"Method2"}
+            },
+            {other_method_message(AdvRngMethod::Method4, {AdvRngMethod::Method1, AdvRngMethod::Method2}), {"Method1 or Method2"}, {}},
+            {no_sid_left_message(12345), {"Trainer ID 12345", "Trainer Card", "mistyped", "SID Helper"}, {}},
+            {no_egg_matches_message(false, false), {"Parent IVs", "Egg Species", "Parent Compatibility"}, {default_ivs, setup}},
+            {no_egg_matches_message(false, true), {"Parent IVs", default_ivs}, {setup}},
+            {no_egg_matches_message(true, false), {"Parent IVs", "Held Seed", setup}, {default_ivs}},
+        };
+        for (const Case& item : cases){
+            for (const std::string& text : item.wanted){
+                if (item.message.find(text) == std::string::npos){
+                    return "\"" + text + "\" is missing in: " + item.message;
+                }
+            }
+            for (const std::string& text : item.unwanted){
+                if (item.message.find(text) != std::string::npos){
+                    return "\"" + text + "\" does not belong in: " + item.message;
+                }
+            }
         }
         return true;
     }
@@ -488,6 +694,10 @@ void add_tests_RngTargetSearch(UnitTestDatabase& database){
     database.add<Test_RngTargetIvSearch>();
     database.add<Test_RngTargetCandidates>();
     database.add<Test_RngTargetRanking>();
+    database.add<Test_RngTargetEarlySeeds>();
+    database.add<Test_RngTargetSeedMatch>();
+    database.add<Test_RngTargetProof>();
+    database.add<Test_RngMessages>();
     database.add<Test_RngTargetSidList>();
 }
 

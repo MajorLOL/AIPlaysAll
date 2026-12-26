@@ -444,14 +444,14 @@ std::string HealthRules::warning_text(HealthWarning warning) const{
     case HealthWarning::THREADS_GROW:
         return "Run health: the program's threads keep on growing (now " + whole((double)s.threads) + ", " +
             whole(std::max(0.0, m_floor.threads)) + " after the start). Something does not end its work: give "
-            "the report (\"Copy for Claude\") to Claude.";
+            "the report (\"Copy for AI\") to an AI.";
     case HealthWarning::HANDLES_GROW:
         return "Run health: the program's handles keep on growing (handles " + whole((double)s.handles) +
             (s.gdi >= 0 ? ", GDI objects " + whole((double)s.gdi) : std::string()) +
             "; after the start " + whole(std::max(0.0, m_floor.handles)) +
             (m_floor.gdi >= 0 ? " and " + whole(m_floor.gdi) : std::string()) +
             "). At 10,000 GDI objects Windows stops drawing the window: restart the program at a quiet moment "
-            "and give the report (\"Copy for Claude\") to Claude.";
+            "and give the report (\"Copy for AI\") to an AI.";
     case HealthWarning::DISK_LOW:
         return "Run health: less than " + gb(DISK_LOW_BYTES) + " free on the disk of the program (" +
             gb((double)s.disk_free) + "). Screenshots, videos and logs fill it: make room, or the program "

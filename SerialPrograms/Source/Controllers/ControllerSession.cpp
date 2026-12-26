@@ -139,14 +139,11 @@ std::vector<ControllerType> ControllerSession::filter_controllers_for_display(
         ControllerType::NintendoSwitch_WirelessRightJoycon,
         //  AIPlaysAll: the Switch 2 controllers stay in the list for everyone.
         //  The setup and the console guide recommend them for a Switch 2,
-        //  marked experimental there.
+        //  marked experimental there. Not its Joy-Cons: they have no
+        //  controller class yet.
         ControllerType::NintendoSwitch2_WiredController,
         ControllerType::NintendoSwitch2_WiredProController,
-        ControllerType::NintendoSwitch2_WiredLeftJoycon,
-        ControllerType::NintendoSwitch2_WiredRightJoycon,
         ControllerType::NintendoSwitch2_WirelessProController,
-        ControllerType::NintendoSwitch2_WirelessLeftJoycon,
-        ControllerType::NintendoSwitch2_WirelessRightJoycon,
     };
 
     std::vector<ControllerType> ret;
@@ -203,6 +200,13 @@ ControllerConnection::Status ControllerSession::connection_status() const{
         return ControllerConnection::Status::NOT_CONNECTED;
     }
     return m_connection->status();
+}
+ControllerConnection::ButtonProgress ControllerSession::button_progress() const{
+    ReadSpinLock lg(m_state_lock);
+    if (!m_connection){
+        return ControllerConnection::ButtonProgress();
+    }
+    return m_connection->button_progress();
 }
 
 //  AIPlaysAll: see the header.

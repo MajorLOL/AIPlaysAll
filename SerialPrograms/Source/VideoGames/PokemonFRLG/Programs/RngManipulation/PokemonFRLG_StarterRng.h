@@ -75,6 +75,8 @@ private:
         const BaseStats& BASE_STATS
     );
 
+    RngGameOptionsText GAME_OPTIONS;
+
     SectionDividerOption m_calibration_displays;
     RngTargetDisplay RNG_TARGET;
     RngFilterDisplay RNG_FILTERS;

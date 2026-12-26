@@ -558,9 +558,9 @@ public:
             "AI Plays",
             "",
             pokemon_go
-                ? "Claude plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
+                ? "An AI plays Pokemon GO on the phone toward a goal you give it: it looks at the phone's screen "
                   "and touches and swipes it, over USB."
-                : "Claude plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
+                : "An AI plays a game on the Android phone toward a goal you give it: it looks at the phone's screen "
                   "and touches and swipes it, over USB.",
             PanelQualityStanding::EXPERIMENTAL
         )
@@ -580,42 +580,42 @@ public:
             EXPERIMENTAL + (pokemon_go
                 ? std::string(
                     "<b>Automating Pokemon GO is against Niantic's Terms of Service</b> and can get the account "
-                    "banned: use a spare account, at your own risk. What Claude does in the game is final (an item "
+                    "banned: use a spare account, at your own risk. What the AI does in the game is final (an item "
                     "thrown away, a Pokemon transferred): give it a goal where that does not matter, and watch it.<br>"
                 )
                 : std::string(
-                    "<b>Many games save by themselves, and some spend money:</b> what Claude does in the "
+                    "<b>Many games save by themselves, and some spend money:</b> what the AI does in the "
                     "game can be final. Stay away from games with purchases in them, or turn purchases off in the Play "
                     "Store first.<br>"
                 )) +
-            "<b>What it does:</b> Claude, the AI model of Anthropic, plays the game toward the goal below. It gets "
+            "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
             "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
-            "screen, or presses BACK. Each step waits for Claude to think, so this is for games that wait (puzzles, "
+            "screen, or presses BACK. Each step waits for the AI to think, so this is for games that wait (puzzles, "
             "cards, menus, turn by turn), not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program asks Claude\", your Claude API key in the panel \"Claude\" (each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic). Without a key: let Claude "
-            "Code play (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
+            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
+            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
             "game on the phone yourself."
         )
         , WHO()
         , GOAL(
-            "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the game is at, if "
-            "that helps, and when the goal is reached. (Not used when Claude Code plays: give the goal to Claude Code.)",
+            "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is at, if "
+            "that helps, and when the goal is reached. (Not used when another AI program plays: give the goal to that program.)",
             LockMode::LOCK_WHILE_RUNNING,
             "Look at the screen and say which game it shows, where it is at and what could be done from here. "
             "Do not touch anything.",
             "For example: Play today's daily puzzle and stop when it is solved."
         )
         , ABOUT(
-            "<b>About the game (optional):</b><br>Which game it is and what Claude should know about it: its "
-            "controls, what to stay away from. Without it Claude finds out from the screen.",
+            "<b>About the game (optional):</b><br>Which game it is and what the AI should know about it: its "
+            "controls, what to stay away from. Without it the AI finds out from the screen.",
             LockMode::LOCK_WHILE_RUNNING,
             "",
             "For example: Mini Metro. Drag from a station to another to draw a line."
         )
         , TEXT_LANGUAGE(
             "<b>Language of the text:</b><br>The language of the text in the game. The program reads text from the "
-            "screen (the tool \"read_text\") in this language, and Claude is told which it is.",
+            "screen (the tool \"read_text\") in this language, and the AI is told which it is.",
             LanguageSet{
                 Language::English, Language::Japanese, Language::Spanish, Language::French, Language::German,
                 Language::Italian, Language::Korean, Language::ChineseSimplified, Language::ChineseTraditional,
@@ -624,7 +624,7 @@ public:
             true
         )
         , MODEL(
-            "<b>Model:</b><br>(Only when the program asks Claude.) The smallest model is the fastest and by far the "
+            "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the "
             "cheapest, and enough for simple goals. A larger one finds its way better, and costs many times more.",
             {
                 {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
@@ -636,19 +636,19 @@ public:
             Model::HAIKU
         )
         , MAX_ACTIONS(
-            "<b>Stop after actions:</b><br>An action is one thing Claude has the program do: a look, a reading, "
+            "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, a reading, "
             "a touch, a swipe, a wait.",
             LockMode::LOCK_WHILE_RUNNING,
             100, 1, 100000
         )
         , MAX_COST(
-            "<b>Stop at a cost of (US dollars):</b><br>(Only when the program asks Claude.) Estimated from "
-            "Anthropic's public prices; the invoice is what counts. 0: no limit.",
+            "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from "
+            "the public prices; the invoice is what counts. 0: no limit.",
             LockMode::LOCK_WHILE_RUNNING,
             0.50, 0, 1000
         )
         , PICTURE(
-            "<b>Pictures for Claude:</b><br>Of the whole screen, in its own shape. The large one shows small text "
+            "<b>Pictures for the AI:</b><br>Of the whole screen, in its own shape. The large one shows small text "
             "better and costs more tokens.",
             {
                 {Picture::SMALL, "small", "As many pixels as 432 x 768 (about 442 tokens a picture)"},
@@ -658,15 +658,15 @@ public:
             Picture::SMALL
         )
         , LIVE(
-            "<b>Live picture:</b><br>Claude looks at the live picture of the phone (a fraction of a second, 720 "
+            "<b>Live picture:</b><br>The AI looks at the live picture of the phone (a fraction of a second, 720 "
             "wide) in place of a screenshot (a second or more, at full size). Off, or when no live picture comes: "
             "screenshots.",
             LockMode::LOCK_WHILE_RUNNING,
             true
         )
         , ALLOW_HOME(
-            "<b>Claude may press HOME:</b><br>HOME leaves the game for the phone's home screen. Off: the program "
-            "does not press it, whatever Claude asks for.",
+            "<b>The AI may press HOME:</b><br>HOME leaves the game for the phone's home screen. Off: the program "
+            "does not press it, whatever the AI asks for.",
             LockMode::LOCK_WHILE_RUNNING,
             false
         )
@@ -700,7 +700,7 @@ public:
         const std::string goal = trimmed(GOAL);
         if (!external){
             if (goal.empty()){
-                throw UserSetupError(env.logger(), "Write down a goal for Claude first.");
+                throw UserSetupError(env.logger(), "Write down a goal for the AI first.");
             }
             const std::string unavailable = PlaySession::why_unavailable(scope);
             if (!unavailable.empty()){
@@ -770,10 +770,10 @@ public:
         PhoneConsole console(scope, agent, video.get(), info.width, info.height, text_language);
         const PhoneRules rules = RULES.rules();
         if (rules.any() && text_language != Language::English){
-            env.log("What Claude may not do: the program knows the English words of these screens only.", COLOR_ORANGE);
+            env.log("What the AI may not do: the program knows the English words of these screens only.", COLOR_ORANGE);
         }
         if (!rules.any()){
-            env.log("What Claude may not do: every rule is off. Claude can buy, delete and sign out.", COLOR_ORANGE);
+            env.log("What the AI may not do: every rule is off. The AI can buy, delete and sign out.", COLOR_ORANGE);
         }
         PhoneGame game(env.logger(), console, facts, options, rules);
         PhoneHost host(env, scope);
@@ -783,7 +783,7 @@ public:
         }else{
             PlaySession claude(make_setup(game, model));
             env.log(
-                std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+                "AI Plays: " + PlaySession::who_answers(scope, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
                 " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                 ". Goal: " + one_line(goal, 300),
                 COLOR_BLUE

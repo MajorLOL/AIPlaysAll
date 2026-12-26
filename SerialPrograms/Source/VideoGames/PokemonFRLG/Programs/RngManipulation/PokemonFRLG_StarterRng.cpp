@@ -23,6 +23,8 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_SeedsDatabase.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_RngPlan.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_StarterRng.h"
 
 namespace PokemonAutomation{
@@ -172,7 +174,7 @@ StarterRng::StarterRng()
     )
     , FIND_MAX_ADVANCES(
         "<b>Most advances:</b><br>"
-        "The target found has at most this many advances: about 3,600 a minute of waiting.",
+        "The target found has at most this many advances: about 7,200 a minute of waiting.",
         LockMode::LOCK_WHILE_RUNNING,
         100000, 940, 1000000000
     )
@@ -222,6 +224,7 @@ StarterRng::StarterRng()
         &NOTIFICATION_PROGRAM_FINISH,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);
@@ -624,6 +627,8 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         target_filters.shiny_required = true;
         target_filters.min_advances = FIND_MIN_ADVANCES;
         target_filters.max_advances = FIND_MAX_ADVANCES;
+        //  prepare_timings() refuses the earliest seeds of the list.
+        target_filters.min_seed_time_ms = find_target_min_seed_time_ms(RNG_CALIBRATION.seed_calibration);
         //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
         std::vector<RngTarget> targets = search_rng_targets(
             initial_seed_entries(seeds_db, SOUND, "Help", LANGUAGE != Language::Japanese),
@@ -671,7 +676,11 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     SeedButton SEED_BUTTON = SeedButton::A;
     BlackoutButton EXTRA_BUTTON = BlackoutButton::None;
     auto use_seed = [&](){
-        const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+        //  A target that was found is reached the way find_target() found it.
+        const SeedMatch seed_match = seeds_db.find_seed(
+            TARGET_SEED, SOUND, SEED_RADIUS,
+            !FIND_TARGET || LANGUAGE != Language::Japanese
+        );
         if (!seed_match.found){
             throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
         }
@@ -737,14 +746,33 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     bool wildshiny_found = false;
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
+
+    //  "Find the target myself" rules out SIDs for good, so a starter that looks like the
+    //  target first levels up until no other state around the target looks like it too.
+    TargetMatch target_match = TargetMatch::MISSED;
+    TargetHitProof target_proof;
+    auto needs_proof = [&](AdvRngFilters& filters, const AdvObservedPokemon& pokemon){
+        if (!FIND_TARGET){
+            return false;
+        }
+        target_match = match_target(filters, pokemon.level.size(), SEED_VALUES, TARGET_SEED, TARGET_ADVANCES, GENDER_THRESHOLD);
+        if (target_match == TargetMatch::UNPROVEN){
+            env.log("This may be the target, but other states around it match too. Leveling up to be sure...");
+        }
+        return target_match == TargetMatch::UNPROVEN;
+    };
 
     while (true){
         if (calibration_history.results.size() > 0){
             env.log("Checking for nonshiny target hit...");
-            if (have_hit_target(TARGET_SEED, TARGET_ADVANCES, calibration_history.results.back())){
+            const bool hit = have_hit_target(TARGET_SEED, TARGET_ADVANCES, calibration_history.results.back());
+            if (hit && (!FIND_TARGET || target_proof.accept(target_match))){
                 env.log("Target Hit!");
                 stats.nonshiny++;
                 if (!FIND_TARGET){
+                    finish_message = nonshiny_hit_message();
+                    env.log(finish_message, COLOR_ORANGE);
                     break;
                 }
 
@@ -760,11 +788,8 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 }
                 env.log("Not shiny, so the SID is none of those the target was shiny for. SIDs left: " + (left.empty() ? "none" : left));
                 if (sid_candidates.empty()){
-                    send_program_status_notification(
-                        env, NOTIFICATION_STATUS_UPDATE,
-                        "None of the possible SIDs is right. Run SID Helper again, or give more SIDs."
-                    );
-                    env.log("None of the possible SIDs is right. Run SID Helper again, or give more SIDs.", COLOR_RED);
+                    finish_message = no_sid_left_message(TID);
+                    env.log(finish_message, COLOR_RED);
                     break;
                 }
                 find_target();
@@ -778,10 +803,14 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 //  The history belongs to the old seed. The calibrations found stay.
                 calibration_history = RngCalibrationHistory();
                 uncertain_history = RngUncertainHistory();
+                target_proof = TargetHitProof();
                 failed_searches = 0;
                 continue;
             }
-            env.log("Missed target.");
+            env.log(hit && target_match == TargetMatch::UNPROVEN
+                ? "Maybe the target, but this is not certain. No SID is ruled out."
+                : "Missed target."
+            );
         }
 
         if (failed_searches >= 5){
@@ -836,6 +865,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             launch_delay, false, PROFILE
         );
         stats.resets++; 
+        target_match = TargetMatch::MISSED;
 
         RNG_FILTERS.reset();
         RNG_CALIBRATION.set_calibrations(calibrations);
@@ -870,7 +900,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         std::vector<AdvRngState> search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
         RNG_CALIBRATION.set_hits(search_hits);        
-        bool finished = update_history(
+        bool finished = !needs_proof(filters, pokemon) && update_history(
             env.console, uncertain_history, calibration_history, 
             MAX_HISTORY_LENGTH, calibrations, search_hits, 1
         );
@@ -904,7 +934,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
             RNG_CALIBRATION.set_hits(search_hits);        
             env.log("Number of search hits: " + std::to_string(search_hits.size()));
-            finished = update_history(
+            finished = !needs_proof(filters, pokemon) && update_history(
                 env.console, uncertain_history, calibration_history, 
                 MAX_HISTORY_LENGTH, calibrations, search_hits, 5
             );            
@@ -976,6 +1006,9 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 search_hits = get_search_results(env.console, searcher, filters, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
                 RNG_CALIBRATION.set_hits(search_hits);
                 env.log("Number of search hits: " + std::to_string(search_hits.size()));
+                if (needs_proof(filters, pokemon)){
+                    continue;
+                }
                 update_history(
                     env.console, uncertain_history, calibration_history, 
                     MAX_HISTORY_LENGTH, calibrations, search_hits, 5, 2, true
@@ -991,7 +1024,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include "Common/Cpp/Strings/StringTools.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -22,6 +23,7 @@
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
 #include "PokemonFRLG_WildRng.h"
 
@@ -167,7 +169,7 @@ WildRng::WildRng()
     )
     , USE_TEACHY_TV(
         "<b>Use Teachy TV:</b>"
-        "<br>Opens the Teachy TV to quickly advance the RNG at 313x speed.<br>"
+        "<br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br>"
         "<i>Warning: can result in larger misses.</i>",
         LockMode::LOCK_WHILE_RUNNING,
         false // default
@@ -222,6 +224,7 @@ WildRng::WildRng()
         &NOTIFICATION_PROGRAM_FINISH,
     })
 {
+    PA_ADD_STATIC(GAME_OPTIONS);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);
@@ -406,17 +409,40 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     RngCalibrationHistory calibration_history; 
 
     uint16_t failed_searches = 0;
+    std::string finish_message;
     uint16_t advances_bump = 0;
 
+    // The search hits of the last reset that gave a new result. The search accepts every RNG method, so these
+    // tell whether the Pokemon that was caught on the target frame can be the target itself.
+    std::vector<AdvRngState> last_hits;
+    // The game may use the right method on a later try with the same timing, but not on every frame.
+    const AdvRngMethod TARGET_METHOD = RNG_METHOD;
+    const uint8_t MAX_OTHER_METHOD_HITS = 3;
+    uint8_t other_method_hits = 0;
+
     while (true){
-        if (calibration_history.results.size() > 0){
+        if (!last_hits.empty()){
             env.log("Checking for nonshiny target hit...");
             if (have_hit_target(TARGET_SEED, ADVANCES, calibration_history.results.back())){
-                env.log("Target Hit!");
                 stats.nonshiny++;
-                break;
+                const std::vector<AdvRngMethod> methods = methods_on_target(TARGET_SEED, ADVANCES, last_hits);
+                if (methods.empty() || std::find(methods.begin(), methods.end(), TARGET_METHOD) != methods.end()){
+                    env.log("Target Hit!");
+                    finish_message = nonshiny_hit_message();
+                    env.log(finish_message, COLOR_ORANGE);
+                    break;
+                }
+                other_method_hits++;
+                env.log(other_method_message(TARGET_METHOD, methods), COLOR_ORANGE);
+                if (other_method_hits >= MAX_OTHER_METHOD_HITS){
+                    finish_message = other_method_message(TARGET_METHOD, methods);
+                    break;
+                }
+                env.log("Trying again with the same timing.");
+            }else{
+                env.log("Missed target.");
             }
-            env.log("Missed target.");
+            last_hits.clear();
         }
 
         if (failed_searches >= 5){
@@ -595,6 +621,11 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
         env.log("RNG search finished.");
         update_failed_searches(failed_searches, search_hits);
 
+        // Hits that are still uncertain have not become a result yet.
+        if (uncertain_history.results.empty()){
+            last_hits = search_hits;
+        }
+
         if (   UNOWN_BUMPS
             && search_hits.size() > 0
             && same_seeds(search_hits)
@@ -609,7 +640,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, finish_message);
 
 }
 

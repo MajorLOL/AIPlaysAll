@@ -1,10 +1,7 @@
 {
- "A local model answers (Settings, Where the AI runs).": "Responde un modelo local (Ajustes, Dónde se ejecuta la IA).",
- "A local model answers: %1. It is chosen under \"Where the AI runs\".": "Responde un modelo local: %1. Se elige en \"Dónde se ejecuta la IA\".",
  "Asking the local model... (a big model may take a minute)": "Preguntando al modelo local... (un modelo grande puede tardar un minuto)",
  "Enter the address of the server and the name of the model first.": "Introduce primero la dirección del servidor y el nombre del modelo.",
  "Fills in the usual address of that server on this computer.": "Rellena la dirección habitual de ese servidor en este ordenador.",
- "It works: everything of AIPlaysAll's AI goes to this model now.": "Funciona: toda la IA de AIPlaysAll va ahora a este modelo.",
  "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, llama.cpp...) and is the address right?": "Sin respuesta del servidor del modelo local en %1 (%2). ¿Está en marcha el servidor (Ollama, LM Studio, llama.cpp...) y es correcta la dirección?",
  "No key: most local servers need none.": "Sin clave: la mayoría de los servidores locales no la necesitan.",
  "Not everything works with this model: see above.": "No todo funciona con este modelo: mira arriba.",
@@ -25,10 +22,8 @@
  "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays work through tools: choose a model that supports them.": "Herramientas: respondió sin llamar a la herramienta que se le pidió. El chat y AI Plays funcionan con herramientas: elige un modelo que las admita.",
  "Tools: no. %1": "Herramientas: no. %1",
  "Tools: yes, it called the tool it was given.": "Herramientas: sí, llamó a la herramienta que se le dio.",
- "Where the AI runs": "Dónde se ejecuta la IA",
  "Claude, through Anthropic's API (the default)": "Claude, a través de la API de Anthropic (por defecto)",
  "A local model (Ollama, LM Studio, llama.cpp...)": "Un modelo local (Ollama, LM Studio, llama.cpp...)",
- "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI Plays, Claude's watch and the stream's commentary then all go to this one model, and nothing goes to Anthropic. It costs nothing per message, but it is only as good as the model: a small model plays and answers much worse than Claude.": "Ejecuta la IA en tu propio ordenador (o en otro de tu red) en lugar de Claude. El chat, AI Plays, la vigilancia de Claude y los comentarios del stream van entonces todos a este único modelo, y nada va a Anthropic. No cuesta nada por mensaje, pero solo es tan bueno como el modelo: un modelo pequeño juega y responde mucho peor que Claude.",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "El servidor tiene que hablar la API Messages (en /v1/messages): Ollama 0.14 o posterior, LM Studio 0.4.1 o posterior y llama-server de llama.cpp desde diciembre de 2025 lo hacen. El modelo tiene que admitir herramientas (toda la IA de AIPlaysAll funciona con ellas) y, para AI Plays y \"look at the game\", tiene que ver imágenes (un modelo de visión, como Qwen3-VL o Gemma 3). Dale un contexto de 32.768 tokens o más: solo las instrucciones de AI Plays ya son largas.",
  "Server": "Servidor",
  "Another address": "Otra dirección",
@@ -41,8 +36,6 @@
  "Local AI model": "Modelo de IA local",
  "A local model is set up; the network was not asked.": "Hay un modelo local configurado; no se consultó la red.",
  "The local model's server at %1 did not answer in %2 seconds.": "El servidor del modelo local en %1 no respondió en %2 segundos.",
- "Start the server (Ollama, LM Studio, llama.cpp), or check its address in Claude's panel, Settings, Where the AI runs.": "Inicia el servidor (Ollama, LM Studio, llama.cpp) o revisa su dirección en el panel de Claude, Ajustes, Dónde se ejecuta la IA.",
  "The server at %1 answers, but does not list the model %2.": "El servidor en %1 responde, pero no lista el modelo %2.",
- "Claude's panel, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.": "Panel de Claude, Ajustes, Dónde se ejecuta la IA: pulsa \"Probar la conexión\" y elige el modelo de la lista.",
  "The server at %1 answers and has the model %2. (Asking costs nothing.)": "El servidor en %1 responde y tiene el modelo %2. (Preguntar no cuesta nada.)"
 }

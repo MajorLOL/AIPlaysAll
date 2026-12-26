@@ -35,8 +35,14 @@ bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context);
 // AIPlaysAll: The same after closing the option menu, which shows that message again: back to the first row.
 bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context);
 
-// Run from battle. Cursor must start on the FIGHT button. Assumes fleeing will always work. (Smoke Ball)
+// Run from battle.
+// AIPlaysAll: Up to ten tries, for a lead without a Smoke Ball that is slower. Never attacks: the legendary Pokemon
+// that call this have to be met again. An error when the battle does not let go.
 void flee_battle(VideoStream& stream, ProControllerContext& context);
+
+// AIPlaysAll: The same for a wild Pokemon that may faint: when running is refused again and again (Shadow Tag, Arena
+// Trap), the lead fights with its first move until the battle is over. See PokemonRSE_LeaveBattle.h.
+void flee_or_fight_battle(VideoStream& stream, ProControllerContext& context);
 
 // After press A/walking up to enter a battle, run this handle the battle start and to check if opponent is shiny.
 // Set send_out_lead to true and then use flee_battle() after if game is Emerald.
@@ -46,6 +52,10 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
 // Go to home to check that scaling is 100%. Then resume game.
 // Skips checks if not Switch.
 void home_black_border_check(ConsoleHandle& console, ProControllerContext& context);
+
+// AIPlaysAll: for the hunts that listen for the shiny sound. Stops them if the
+// game runs in the built-in mGBA, which gives no sound.
+void shiny_sound_check(ConsoleHandle& console);
 
 
 }

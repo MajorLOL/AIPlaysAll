@@ -52,7 +52,7 @@ bool button_of_pad(PadKind pad, const std::string& name, NintendoSwitch::Button&
 std::unique_ptr<PanelDescriptor> make_claude_plays(GameId game);
 
 
-//  Why play_game_rescue() cannot play now (no API key and no local model), or
+//  Why play_game_rescue() cannot play now (no AI is connected), or
 //  empty.
 std::string why_no_game_rescue(CancellableScope& scope);
 
@@ -66,7 +66,7 @@ struct GameRescueResult{
     std::string note;
 };
 //  For a program that is stuck in a Switch game with a Pro Controller: the AI
-//  of the Claude panel (Haiku, or the local model) plays toward "goal" with
+//  of the AI Assistant (Haiku, or another one that is chosen) plays toward "goal" with
 //  the tools of AI Plays. It does not save and does not press HOME, and is
 //  stopped wherever it is after "limit_ms".
 GameRescueResult play_game_rescue(

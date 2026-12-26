@@ -29,7 +29,7 @@ What goes in the columns:
 - **Capture card**: name, and the resolution and frame rate the program used (in the log: `Capture card: ...`).
 - **Result**: Works, Partly (and where it stopped), or Fails (and the issue number).
 - **Build**: the build number in the title bar (`0.3.<day>.<N>`).
-- **Proof**: a video (YouTube, Twitch clip), a debug report (**Copy for Claude** under the log) or the self-test report. Look over a log before you share it: the program takes out names in paths, keys and passwords, but not everything you typed.
+- **Proof**: a video (YouTube, Twitch clip), a debug report (**Copy for AI** under the log) or the self-test report. Look over a log before you share it: the program takes out names in paths, keys and passwords, but not everything you typed.
 
 ## Thanks for testing
 

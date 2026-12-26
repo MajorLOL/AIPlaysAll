@@ -70,6 +70,14 @@ bool story_says(const std::string& text, const std::string& english);
 //  wrong, as far as no other text of the game comes near.
 bool story_says_lost(const std::string& text);
 
+//  Whether "text", of the party menu in a battle, says that the Pokemon that
+//  is out cannot leave: "X can't be switched out!" (a move such as MEAN LOOK,
+//  FIRE SPIN or WRAP, or its own INGRAIN) or "X's SHADOW TAG prevents
+//  switching!" (an ability). The game says so only of a pick that could come
+//  in otherwise: it looks at the HP of the one picked first
+//  (TrySwitchInPokemon()).
+bool story_says_cannot_leave(const std::string& text);
+
 //  Where those words are in the text (std::string::npos: not there), and
 //  how long the alternative found is.
 size_t story_find(const std::string& text, const char* english, size_t* length = nullptr);

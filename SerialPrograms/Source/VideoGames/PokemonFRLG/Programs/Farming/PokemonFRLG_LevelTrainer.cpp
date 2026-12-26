@@ -15,18 +15,22 @@
  *      when the one that fights is low on HP, out of PP or fainted.
  *
  *  Unlike the AutoStory, nothing is reloaded and retried here: an error
- *  stops the program where it is.
+ *  stops the program where it is. So does a shiny that is not caught (no ball
+ *  left): in the battle, for the user to go on by hand.
  *
  */
 
+#include <optional>
 #include <string>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryActions.h"
@@ -34,6 +38,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
 #include "PokemonFRLG_LevelTrainer.h"
 
 namespace PokemonAutomation{
@@ -199,7 +204,9 @@ LevelTrainer::LevelTrainer()
     , CATCH_SHINIES(
         "<b>Catch shiny Pokemon:</b><br>When a wild Pokemon is shiny (its shiny sound plays as it "
         "appears), throw the best ball in the bag at it (Ultra, Great, then Poke Ball; never the "
-        "Master Ball) until it is caught, it gets away or the balls run out, then go on training. "
+        "Master Ball) until it is caught or gets away, then go on training. No balls left, or 60 of them did not "
+        "catch it: the program stops in the battle and sends a message with a picture, so that you can go on by "
+        "hand. Off: shiny Pokemon are not noticed, and fought like the others. "
         "<b>Needs the game's sound:</b> set the audio input of the capture card, game volume on.",
         LockMode::LOCK_WHILE_RUNNING,
         true
@@ -298,10 +305,14 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     rt.battle.fast_end = FAST_BATTLES;
     rt.short_grass_look = SHORT_GRASS_LOOKS && rt.verify_walking;
     rt.overlay_notes = OVERLAY_NOTES;
+    std::optional<AIPlaysAll::ShinyClipScope> shiny_clip;
     if (CATCH_SHINIES){
         //  A shiny goes to Discord with its picture (tag Showcase).
         story_shiny_messages(rt, env, NOTIFICATION_SHINY, "LevelTrainer");
+        //  Enough pictures a second for the clip of it.
+        shiny_clip.emplace(env.console);
         rt.shiny_watch.reset(new StoryShinyWatch(env.console, context));
+        rt.battle.shiny_stop = true;
         env.log("Listening for the shiny sound: shiny Pokemon are caught.", COLOR_BLUE);
     }
     if (FAST_BATTLES){
@@ -328,52 +339,72 @@ void LevelTrainer::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     home_black_border_check(env.console, context);
 
     std::string summary;
-    if (place == Place::HERE){
-        StoryTrainHere options;
-        switch ((Line)LINE){
-        case Line::UP:      options.forth = DPAD_UP; break;
-        case Line::DOWN:    options.forth = DPAD_DOWN; break;
-        case Line::LEFT:    options.forth = DPAD_LEFT; break;
-        case Line::RIGHT:   options.forth = DPAD_RIGHT; break;
-        }
-        options.length = (int)(uint16_t)LINE_LENGTH;
-        options.level = target;
-        options.stop_hp = (double)(uint16_t)STOP_HP / 100.0;
-        options.max_battles = (uint64_t)(uint32_t)MAX_BATTLES;
-        options.run = RUNNING;
+    try{
+        if (place == Place::HERE){
+            StoryTrainHere options;
+            switch ((Line)LINE){
+            case Line::UP:      options.forth = DPAD_UP; break;
+            case Line::DOWN:    options.forth = DPAD_DOWN; break;
+            case Line::LEFT:    options.forth = DPAD_LEFT; break;
+            case Line::RIGHT:   options.forth = DPAD_RIGHT; break;
+            }
+            options.length = (int)(uint16_t)LINE_LENGTH;
+            options.level = target;
+            options.stop_hp = (double)(uint16_t)STOP_HP / 100.0;
+            options.max_battles = (uint64_t)(uint32_t)MAX_BATTLES;
+            options.run = RUNNING;
 
-        int level = -1;
-        const StoryTrainEnd end = story_train_here(rt, options, level);
-        show();
-        summary = std::string(end_text(end)) + " Level " +
-            (level < 0 ? std::string("not read") : std::to_string(level)) + " after " +
-            std::to_string(rt.wild_battles) + " battles.";
-        if (SAVE && end != StoryTrainEnd::WHITED_OUT){
-            story_save(rt, rt.has_dex);
-            story_saved(rt, 0);
-        }
-    }else{
-        const StoryScript& script = autostory_routes();
-        const std::string label = place_label(place);
-        const StoryStep* step = find_place(script, label);
-        if (step == nullptr){
-            throw InternalProgramError(
-                &env.logger(), PA_CURRENT_FUNCTION,
-                "The story has no training place " + label + "."
+            int level = -1;
+            const StoryTrainEnd end = story_train_here(rt, options, level);
+            show();
+            summary = std::string(end_text(end)) + " Level " +
+                (level < 0 ? std::string("not read") : std::to_string(level)) + " after " +
+                std::to_string(rt.wild_battles) + " battles.";
+            if (SAVE && end != StoryTrainEnd::WHITED_OUT){
+                story_save(rt, rt.has_dex);
+                story_saved(rt, 0);
+            }
+        }else{
+            const StoryScript& script = autostory_routes();
+            const std::string label = place_label(place);
+            const StoryStep* step = find_place(script, label);
+            if (step == nullptr){
+                throw InternalProgramError(
+                    &env.logger(), PA_CURRENT_FUNCTION,
+                    "The story has no training place " + label + "."
+                );
+            }
+            env.log(
+                "Training place " + label + ": the routes start in front of the nurse. Healing there first.",
+                COLOR_BLUE
             );
+            //  In front of the nurse, facing her. A heal first: a whiteout then
+            //  comes back to this nurse, where the routes start.
+            rt.facing = DPAD_UP;
+            story_heal(rt, label, true);
+            story_train_at(rt, script, *step, target);
+            show();
+            summary = "Training at " + label + " done after " + std::to_string(rt.wild_battles) +
+                " battles. The player is in front of the nurse, healed.";
         }
-        env.log(
-            "Training place " + label + ": the routes start in front of the nurse. Healing there first.",
-            COLOR_BLUE
-        );
-        //  In front of the nurse, facing her. A heal first: a whiteout then
-        //  comes back to this nurse, where the routes start.
-        rt.facing = DPAD_UP;
-        story_heal(rt, label, true);
-        story_train_at(rt, script, *step, target);
+    }catch (const StoryShinyLeft& left){
+        //  The battle is still on, at its battle menu: nothing in the game is
+        //  pressed any more, and nothing is saved.
+        rt.wild_battles++;
+        rt.shinies++;
         show();
-        summary = "Training at " + label + " done after " + std::to_string(rt.wild_battles) +
-            " battles. The player is in front of the nurse, healed.";
+        const std::string name = left.species.empty() ? "Pokemon" : AIPlaysAll::shiny_species_text(left.species);
+        const std::string what = left.why + " The battle is still on: catch it by hand, then save the game.";
+        summary = "Stopped in the battle with a shiny " + name + ". " + what;
+        send_program_notification(
+            env, NOTIFICATION_SHINY,
+            COLOR_YELLOW,
+            "The shiny is still in the battle",
+            AIPlaysAll::shiny_found_fields(left.species, {{"What happens:", what}}),
+            "",
+            env.console.video().snapshot(),
+            true
+        );
     }
 
     env.log(summary, COLOR_BLUE);

@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 #include "Common/Cpp/PrettyPrint.h"
+#include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "AIPlaysAll_MacroSteps.h"
@@ -119,6 +120,13 @@ MacroStep MacroStepRow::snapshot() const{
     step.otherwise = trimmed(otherwise);
     return step;
 }
+void MacroStepRow::set(const MacroStep& step){
+    action.set(step.action);
+    picture.set(step.picture);
+    seconds.set(step.seconds);
+    macro.set(step.macro);
+    otherwise.set(step.otherwise);
+}
 
 
 MacroStepTable::MacroStepTable()
@@ -154,6 +162,16 @@ std::vector<std::string> MacroStepTable::make_header() const{
 }
 std::vector<MacroStep> MacroStepTable::steps() const{
     return snapshot<MacroStep>();
+}
+void MacroStepTable::set_steps(const std::vector<MacroStep>& steps){
+    //  All at once, as Load Table does.
+    JsonArray rows;
+    for (const MacroStep& step : steps){
+        MacroStepRow row(*this);
+        row.set(step);
+        rows.push_back(row.to_json());
+    }
+    load_json(JsonValue(std::move(rows)));
 }
 
 

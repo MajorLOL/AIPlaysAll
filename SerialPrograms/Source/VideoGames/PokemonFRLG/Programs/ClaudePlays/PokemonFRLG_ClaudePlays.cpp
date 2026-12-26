@@ -96,7 +96,7 @@ ClaudePlays_Descriptor::ClaudePlays_Descriptor()
         "PokemonFRLG:ClaudePlays",
         Pokemon::STRING_POKEMON + " FRLG", "AI Plays",
         "",
-        "Claude plays toward a goal you write down, on your own Claude API key: it looks at the screen and "
+        "An AI plays toward a goal you write down: it looks at the screen and "
         "presses the buttons, and leaves battles, text and walking to the routines of the AutoStory.",
         PanelQualityStanding::EXPERIMENTAL,
         ProgramControllerClass::StandardController_RequiresPrecision,
@@ -113,13 +113,15 @@ struct ClaudePlays_Descriptor::Stats : public StatsTracker{
     Stats()
         : actions(m_stats["Actions"])
         , battles(m_stats["Battles"])
-        , requests(m_stats["Requests to Claude"])
+        , requests(m_stats["Requests to the AI"])
         , tokens(m_stats["Tokens"])
     {
         m_display_order.emplace_back("Actions");
         m_display_order.emplace_back("Battles", HIDDEN_IF_ZERO);
-        m_display_order.emplace_back("Requests to Claude");
+        m_display_order.emplace_back("Requests to the AI");
         m_display_order.emplace_back("Tokens");
+        //  What it was called before, in the statistics that are saved.
+        m_aliases["Requests to Claude"] = "Requests to the AI";
     }
 
     std::atomic<uint64_t>& actions;
@@ -464,7 +466,7 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
     const bool english = language == Language::English || language == Language::None;
     const std::string language_name = english ? std::string("English") : language_data(language).name;
     std::string text =
-        "You are Claude, playing Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
+        "You are the AI that plays Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
         ") on a real Nintendo Switch through " +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
         "game through a capture card and presses the buttons you ask for. " +
@@ -586,6 +588,11 @@ const char* const NO_SAVING =
 struct Outcome{
     std::string text;
     bool is_error = false;
+    //  Of walk: the steps that were made.
+    int steps = 0;
+    //  Of press: the buttons that were pressed, also of a call that was refused
+    //  halfway.
+    std::string pressed;
 
     static Outcome error(std::string why){
         Outcome outcome;
@@ -690,11 +697,13 @@ Outcome press_buttons(Session& session, const JsonObject& input){
             if (!why.empty()){
                 session.env.log("AI Plays: a press refused: " + why + ". The screen: " + one_line(screen, 200), COLOR_ORANGE);
                 session.show("Not allowed: " + why, COLOR_ORANGE);
-                return Outcome::error(
+                Outcome refused = Outcome::error(
                     "Not pressed: " + press.name + ", because " + why + ". " +
                     (pressed.empty() ? std::string("Nothing was pressed.") : "Pressed before it: " + pressed + ".") +
                     " Press B to back out of this screen."
                 );
+                refused.pressed = pressed;
+                return refused;
             }
         }
         pressed += (pressed.empty() ? "" : ", ") + press.name;
@@ -716,6 +725,7 @@ Outcome press_buttons(Session& session, const JsonObject& input){
     session.context.wait_for_all_requests();
     Outcome outcome;
     outcome.text = "Pressed " + names + ".";
+    outcome.pressed = names;
     return outcome;
 }
 
@@ -744,6 +754,11 @@ std::string after_battle(StoryRuntime& rt){
         rt.memory.level_up_seen = false;
         text += " A Pokemon of the party grew a level.";
     }
+    if (rt.flee_until_heal){
+        //  (story_battle() set it, or the AutoStory before the session.)
+        text += " The party is worn out (low on HP, on attacks, or the first one fainted): walk runs from wild "
+            "battles until heal_at_nurse.";
+    }
     return text;
 }
 
@@ -770,6 +785,7 @@ Outcome walk(Session& session, const JsonObject& input){
     Outcome outcome;
     int made = 0;
     for (; made < steps; made++){
+        const uint64_t false_battles = session.rt.false_battles;
         bool moved = true;
         const StoryBattleResult result = story_checked_step(
             session.rt, direction, false, false, StoryBattleKind::WILD,
@@ -778,15 +794,30 @@ Outcome walk(Session& session, const JsonObject& input){
         if (!moved){
             outcome.text = "Walked " + std::to_string(made) + " of " + std::to_string(steps) + " steps " + name +
                 ": the next step did not happen. Something is in the way, or the picture does not move here.";
+            outcome.steps = made;
             return outcome;
         }
         if (result != StoryBattleResult::NO_BATTLE){
             outcome.text = "Walked " + std::to_string(made + 1) + " of " + std::to_string(steps) + " steps " +
                 name + ", then a battle came. " + battle_text(result) + after_battle(session.rt);
+            outcome.steps = made + 1;
+            return outcome;
+        }
+        if (session.rt.false_battles != false_battles){
+            //  Something came that looked like a battle, and was none: the
+            //  black screen of a door, stairs or a ladder, or the text of a
+            //  scene. The steps that are left were meant for before that.
+            session.rt.facing = DPAD_NONE;
+            outcome.text = "Walked " + std::to_string(made + 1) + " of " + std::to_string(steps) + " steps " +
+                name + ", then the screen went black or a text came up, and no battle: a door, stairs or a ladder "
+                "onto another map, or a scene or someone who talks. The other steps were not taken. Look before "
+                "you walk on.";
+            outcome.steps = made + 1;
             return outcome;
         }
     }
     outcome.text = "Walked " + std::to_string(made) + (made == 1 ? " step " : " steps ") + name + ".";
+    outcome.steps = made;
     return outcome;
 }
 
@@ -896,27 +927,46 @@ PlayResult run_call(Session& session, const PlayCall& call){
     const JsonObject no_input;
     const JsonObject& input = json.to_object() != nullptr ? *json.to_object() : no_input;
 
-    if (session.trail != nullptr && call.name != "look" && call.name != "wait"){
+    Outcome outcome;
+    //  The way back needs what happened, not what was asked: a walk that a
+    //  wall stopped is as long as it came, and a call that was refused is not
+    //  on it. "broken_off": how far it came is not known.
+    const auto on_the_trail = [&](bool broken_off){
+        if (session.trail == nullptr || call.name == "look" || call.name == "wait"){
+            return;
+        }
+        if (!broken_off && outcome.is_error && outcome.pressed.empty()){
+            return;
+        }
         std::string line = call.name;
         if (call.name == "walk"){
-            line += " " + input.get_string_default("direction", "?") + " " +
-                std::to_string(input.get_integer_default("steps", 1));
+            if (!broken_off && outcome.steps == 0){
+                return;
+            }
+            line += " " + input.get_string_default("direction", "?") + (broken_off
+                ? " (not known how far, " + std::to_string(input.get_integer_default("steps", 1)) + " asked)"
+                : " " + std::to_string(outcome.steps));
+        }else if (call.name == "press" && !broken_off){
+            line += " " + outcome.pressed;
         }else if (call.name == "press"){
             const JsonArray* buttons = input.get_array("buttons");
-            if (buttons != nullptr){
-                std::string names;
-                for (size_t index = 0; index < buttons->size(); index++){
-                    const std::string* name = (*buttons)[index].to_string();
-                    names += (names.empty() ? " " : ", ") + (name != nullptr ? *name : std::string("?"));
-                }
-                line += names;
+            for (size_t index = 0; buttons != nullptr && index < buttons->size(); index++){
+                const std::string* name = (*buttons)[index].to_string();
+                line += (index == 0 ? " " : ", ") + (name != nullptr ? one_line(*name, 20) : std::string("?"));
             }
+            line += " (not known how many of them)";
+        }else if (broken_off){
+            line += " (broken off)";
         }
         session.trail->push_back(line);
-    }
-    Outcome outcome;
+    };
+    bool gave_up = false;
     try{
         outcome = run_tool(session, call, input);
+    }catch (OperationCancelledException&){
+        //  The time was up, or the chat stopped it, in the middle of this call.
+        on_the_trail(true);
+        throw;
     }catch (OperationFailedException& e){
         //  The routine did not understand the screen: for Claude to sort
         //  out, with a look at it.
@@ -927,7 +977,9 @@ PlayResult run_call(Session& session, const PlayCall& call){
         );
         //  Which way the player faces is not known any more.
         session.rt.facing = DPAD_NONE;
+        gave_up = true;
     }
+    on_the_trail(gave_up);
 
     PlayResult result;
     result.is_error = outcome.is_error;
@@ -1014,10 +1066,15 @@ class FrlgHost : public Plays::Host{
 public:
     //  "stats": the numbers under the video, if the program is AI Plays
     //  (a deviation of a stream plays in another program).
-    FrlgHost(Session& session, ClaudePlays_Descriptor::Stats* stats, Plays::Takeover* user_takeover = nullptr)
+    //  "take_over": for one step of the AutoStory (a rescue), or null.
+    FrlgHost(
+        Session& session, ClaudePlays_Descriptor::Stats* stats, Plays::Takeover* user_takeover = nullptr,
+        const StoryTakeOver* take_over = nullptr
+    )
         : m_session(session)
         , m_stats(stats)
         , m_takeover(user_takeover)
+        , m_take_over(take_over)
     {}
 
     virtual void log(const std::string& text, Color color) override{
@@ -1048,11 +1105,18 @@ public:
     virtual Plays::Takeover* takeover() override{
         return m_takeover;
     }
+    //  The step is done, says the AI: the AutoStory looks.
+    virtual std::string before_done(bool reached, uint64_t actions) override{
+        return reached && m_take_over != nullptr && m_take_over->check
+            ? m_take_over->check(m_session.rt, actions)
+            : std::string();
+    }
 
 private:
     Session& m_session;
     ClaudePlays_Descriptor::Stats* m_stats;
     Plays::Takeover* const m_takeover;
+    const StoryTakeOver* const m_take_over;
     //  What the numbers under the video have already.
     uint64_t m_actions = 0;
     uint64_t m_requests = 0;
@@ -1065,12 +1129,12 @@ private:
 class DetourHost : public FrlgHost{
 public:
     //  "limit_ms": the detour's time, from now. "rescue": a rescue mission
-    //  (its goal is the program's own; done is taken as it comes).
+    //  (its goal is the program's own; done is taken as "take_over" says).
     DetourHost(
         Session& session, AIPlaysAll::Twitch::Stream& stream, Plays::Takeover* user_takeover,
-        int64_t limit_ms, bool rescue
+        int64_t limit_ms, bool rescue, const StoryTakeOver* take_over
     )
-        : FrlgHost(session, nullptr, user_takeover)
+        : FrlgHost(session, nullptr, user_takeover, take_over)
         , m_stream(stream)
         , m_limit_ms(limit_ms)
         , m_rescue(rescue)
@@ -1078,9 +1142,8 @@ public:
     {}
     virtual void show(const std::string& text, Color color) override{
         FrlgHost::show(text, color);
-        const std::string prefix = "Claude: ";
-        if (text.compare(0, prefix.size(), prefix) == 0){
-            m_stream.thought(one_line(text.substr(prefix.size()), 160));
+        if (text.compare(0, Plays::AI_SAYS.size(), Plays::AI_SAYS) == 0){
+            m_stream.thought(one_line(text.substr(Plays::AI_SAYS.size()), 160));
         }
     }
     //  Claude gave up on the chat's idea with most of its time left (13 Dec
@@ -1090,6 +1153,9 @@ public:
     //  done": it is sent on, twice at most. Refused at once (no action:
     //  the rules, say) is taken as it comes.
     virtual std::string before_done(bool reached, uint64_t actions) override{
+        if (m_rescue){
+            return FrlgHost::before_done(reached, actions);
+        }
         const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - m_started
         ).count();
@@ -1113,24 +1179,27 @@ ClaudePlays::ClaudePlays()
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
         "API key either: the build machine has none. Watch it, and <b>save the game by hand before you start "
         "it</b>.<br>"
-        "<b>What it does:</b> Claude, the AI model of Anthropic, plays toward the goal below. It looks at the "
+        "<b>What it does:</b> an AI plays toward the goal below. It looks at the "
         "screen, presses the buttons, and leaves whole battles, text and walking to the routines of the "
-        "AutoStory. It is slow next to a program made for one task (every decision is a request to Claude), "
+        "AutoStory. It is slow next to a program made for one task (every decision is a request to the AI), "
         "and it can get lost: it is for things no program exists for.<br>"
-        "<b>What it needs:</b> your Claude API key in the panel \"Claude\" (along the top of the window). Each request is billed "
-        "to you by Anthropic; the pictures of the game and the text read from it are sent to Anthropic. What "
-        "a session used is in the log and under the video. Without a key: set \"Who plays\" to Claude Code, "
-        "and play with a Claude Code of your own, which calls this program's tools (see that option).<br>"
+        "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
+        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
+        "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
+        "the video. Without one: set \"Who plays\" to "
+        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "that option).<br>"
         "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
         "Style: Set. Button Mode: not L=A. The game in any of its languages (see \"Game language\")."
     )
     , WHO()
     , GAME_LANGUAGE(
-        "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep Claude "
-        "from what it may not do (below), and Claude is told. Automatic: at the start the program reads the "
+        "<b>Game language:</b><br>The language of your game. The program reads the screen in it to keep the AI "
+        "from what it may not do (below), and the AI is told. Automatic: at the start the program reads the "
         "start menu (it presses START and B once, in the overworld) and takes the language of its words; if "
         "that fails, English, and the log says so. Japanese is not found automatically: choose it here. Every language but English is new and experimental: the "
-        "program's own routines (walking, battles, text) were made for the English game, so Claude looks at "
+        "program's own routines (walking, battles, text) were made for the English game, so the AI looks at "
         "the pictures more often. Japanese needs the program's OCR model for Japanese, which it downloads "
         "the first time.",
         {
@@ -1146,16 +1215,16 @@ ClaudePlays::ClaudePlays()
         GameLanguage::AUTOMATIC
     )
     , GOAL(
-        "<b>Goal:</b><br>What Claude should do, in your own words (any language). Say where the player is "
-        "if that helps, and when it is done. (Not used when \"Claude Code plays\": give the goal to Claude "
-        "Code.)",
+        "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the player is "
+        "if that helps, and when it is done. (Not used when another AI program plays: give the goal to that "
+        "program.)",
         LockMode::LOCK_WHILE_RUNNING,
         "Look at the screen and say where the player is and what could be done from here. Do not press "
         "anything.",
         "For example: Walk to the Pokemon Center of this town and heal the party."
     )
     , MODEL(
-        "<b>Model:</b><br>(Only when the program asks Claude.) The smallest model is the fastest and by far the cheapest, and enough for simple "
+        "<b>Model:</b><br>(Only when the program's AI plays.) The smallest model is the fastest and by far the cheapest, and enough for simple "
         "goals. A larger one finds its way better and costs many times more.",
         {
             {Model::HAIKU,  "haiku",    "Claude Haiku 5.5 (fastest, cheapest)"},
@@ -1167,19 +1236,19 @@ ClaudePlays::ClaudePlays()
         Model::HAIKU
     )
     , MAX_ACTIONS(
-        "<b>Stop after actions:</b><br>An action is one thing Claude has the program do: a look, some button "
+        "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, some button "
         "presses, a walk, a whole battle.",
         LockMode::LOCK_WHILE_RUNNING,
         100, 1, 100000
     )
     , MAX_COST(
-        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program asks Claude.) Estimated from Anthropic's public prices; the invoice is "
+        "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from the public prices; the invoice is "
         "what counts. 0: no limit. A spending limit in Anthropic's console holds whatever this program does.",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0, 1000
     )
     , PICTURE(
-        "<b>Pictures for Claude:</b><br>Larger pictures are easier to read and cost more tokens each. The game "
+        "<b>Pictures for the AI:</b><br>Larger pictures are easier to read and cost more tokens each. The game "
         "itself draws 240 x 160 pixels.",
         {
             {Picture::SMALL,    "small",    "240 x 160 (about 54 tokens a picture)"},
@@ -1190,15 +1259,15 @@ ClaudePlays::ClaudePlays()
         Picture::NORMAL
     )
     , ALLOW_SAVE(
-        "<b>Claude may save the game:</b><br>Off: Claude is told not to save, has no tool for it, and a press "
-        "of A is not made while the game asks whether to save. Claude still presses the buttons, so the "
+        "<b>The AI may save the game:</b><br>Off: the AI is told not to save, has no tool for it, and a press "
+        "of A is not made while the game asks whether to save. The AI still presses the buttons, so the "
         "program cannot rule a save out altogether: keep a save of your own.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RULES()
     , OVERLAY_NOTES(
-        "<b>Show what Claude does on the video:</b><br>What Claude says and each action, in the log on the "
+        "<b>Show what the AI does on the video:</b><br>What the AI says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
         LockMode::LOCK_WHILE_RUNNING,
         true
@@ -1240,7 +1309,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     const std::string goal = trimmed(GOAL);
     if (!external){
         if (goal.empty()){
-            throw UserSetupError(env.console, "Write down a goal for Claude first.");
+            throw UserSetupError(env.console, "Write down a goal for the AI first.");
         }
         const std::string unavailable = PlaySession::why_unavailable(context);
         if (!unavailable.empty()){
@@ -1331,12 +1400,12 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     PlaySession claude(Plays::make_setup(game, model));
 
     env.log(
-        std::string("AI Plays: ") + Plays::model_id(model) + ", at most " + std::to_string(max_actions) +
+        "AI Plays: " + PlaySession::who_answers(context, Plays::model_id(model)) + ", at most " + std::to_string(max_actions) +
         " actions" + (max_cost > 0 ? ", at most about " + money(max_cost) : std::string(", no cost limit")) +
         ". Goal: " + one_line(goal, 300),
         COLOR_BLUE
     );
-    session.show("Claude plays: " + goal, COLOR_GREEN);
+    session.show("The AI plays: " + goal, COLOR_GREEN);
 
     Plays::Limits limits;
     limits.max_actions = max_actions;
@@ -1354,12 +1423,89 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 }
 
 
+namespace{
+
+//  What the AutoStory knows goes along with the AI that takes over one step of
+//  it, and what happened to the team comes back, however it ends: without it
+//  the AI fought with the lead alone where the team fights, and the AutoStory
+//  did not know who fainted.
+class TakeOverState{
+public:
+    TakeOverState(const StoryTakeOver* take_over, StoryRuntime& rt)
+        : m_story(take_over != nullptr ? take_over->story : nullptr)
+        , m_rt(rt)
+    {
+        if (m_story == nullptr){
+            return;
+        }
+        rt.battle = m_story->battle;
+        //  Nothing is caught on the way, and the listener for shiny Pokemon
+        //  stays with the AutoStory.
+        rt.battle.shiny_watch = nullptr;
+        rt.battle.shiny_ask = nullptr;
+        rt.battle.shiny_seen = nullptr;
+        rt.battle.catch_species.clear();
+        rt.battle.catch_legendary = false;
+        rt.battle.dex_species.clear();
+        rt.battle.dex_all.clear();
+        rt.battle.dex_extra.clear();
+        rt.battle.scene_after = false;
+        rt.memory = m_story->memory;
+        //  (A level that grew before this session is not the AI's news.)
+        rt.memory.level_up_seen = false;
+        rt.team = m_story->team;
+        rt.lead_type1 = m_story->lead_type1;
+        rt.lead_type2 = m_story->lead_type2;
+        rt.lead_fainted = m_story->lead_fainted;
+        rt.flee_until_heal = m_story->flee_until_heal;
+        rt.always_wild_run = m_story->always_wild_run;
+        rt.bag_revives = m_story->bag_revives;
+        rt.bag_restores = m_story->bag_restores;
+        rt.x_items = m_story->x_items;
+        rt.short_story = m_story->short_story;
+        rt.short_team = m_story->short_team;
+        rt.starter = m_story->starter;
+        rt.has_dex = m_story->has_dex;
+        rt.encounter_check = m_story->encounter_check;
+        rt.trainer_check = m_story->trainer_check;
+    }
+    ~TakeOverState(){
+        if (m_story == nullptr){
+            return;
+        }
+        const bool level_up_seen = m_story->memory.level_up_seen;
+        try{
+            m_story->memory = m_rt.memory;
+        }catch (...){}
+        m_story->memory.level_up_seen = m_story->memory.level_up_seen || level_up_seen;
+        m_story->lead_fainted = m_rt.lead_fainted;
+        m_story->flee_until_heal = m_rt.flee_until_heal;
+        m_story->battle.wild_run = m_rt.battle.wild_run;
+        m_story->bag_revives = m_rt.bag_revives;
+        m_story->bag_restores = m_rt.bag_restores;
+        m_story->wild_battles += m_rt.wild_battles;
+        m_story->trainer_battles += m_rt.trainer_battles;
+        m_story->false_battles += m_rt.false_battles;
+        m_story->steps += m_rt.steps;
+    }
+    TakeOverState(const TakeOverState&) = delete;
+    void operator=(const TakeOverState&) = delete;
+
+private:
+    StoryRuntime* const m_story;
+    StoryRuntime& m_rt;
+};
+
+}   //  namespace
+
+
 ChatDeviationResult play_chat_deviation(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     AIPlaysAll::Twitch::Stream& stream, const AIPlaysAll::Twitch::TwitchStreamOption& option,
     const std::function<std::string(int64_t limit_ms)>& rescue_goal,
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options,
-    const std::string& where
+    const std::string& where,
+    const StoryTakeOver* take_over
 ){
     namespace Twitch = AIPlaysAll::Twitch;
     ChatDeviationResult result;
@@ -1374,7 +1520,7 @@ ChatDeviationResult play_chat_deviation(
     if (!rescue_goal){
         const Twitch::Rejection rejection = Twitch::rule_rejection(choice->idea);
         if (rejection != Twitch::Rejection::NONE){
-            env.log("Twitch: the chat's deviation \"" + choice->idea + "\" is not allowed; Claude is not asked.", COLOR_ORANGE);
+            env.log("Twitch: the chat's deviation \"" + choice->idea + "\" is not allowed; the AI is not asked.", COLOR_ORANGE);
             result.note = "\"" + choice->idea + "\" is not allowed: " + Twitch::rejection_text(rejection) + " See !rules.";
             return result;
         }
@@ -1389,7 +1535,7 @@ ChatDeviationResult play_chat_deviation(
     const std::string unavailable = PlaySession::why_unavailable(context);
     if (!unavailable.empty()){
         env.log("Twitch: the deviation cannot be played: " + unavailable, COLOR_RED);
-        result.note = "Claude is not available right now, so nothing was played.";
+        result.note = "The AI is not available right now, so nothing was played.";
         return result;
     }
     result.played = true;
@@ -1426,7 +1572,8 @@ ChatDeviationResult play_chat_deviation(
     session.trail = &trail;
 
     FrlgGame game(session, &layer, takeover);
-    DetourHost host(session, stream, takeover, limit, (bool)rescue_goal);
+    const TakeOverState state(take_over, rt);
+    DetourHost host(session, stream, takeover, limit, (bool)rescue_goal, take_over);
     const Plays::Model model = option.MODEL;
     PlaySession claude(Plays::make_setup(game, model));
     Plays::Limits limits;
@@ -1445,7 +1592,7 @@ ChatDeviationResult play_chat_deviation(
             result.reached = ending.reached;
             result.untouched = ending.actions == 0 && (takeover == nullptr || takeover->takeovers() == 0);
             result.note = ending.failed
-                ? std::string("Claude could not be reached.")
+                ? std::string("The AI could not be reached.")
                 : one_line(ending.summary, 200);
         }catch (OperationCancelledException&){
             if (context.cancelled()){
@@ -1461,32 +1608,39 @@ ChatDeviationResult play_chat_deviation(
     }
     //  What it cost, for the budget of the stream (also when it was cut off).
     stream.add_cost(claude.usage().for_budget(option.MAX_COST));
-    //  The last 40 calls, for the way back.
-    for (size_t k = trail.size() > 40 ? trail.size() - 40 : 0; k < trail.size(); k++){
-        result.trail += (result.trail.empty() ? "" : "; ") + trail[k];
-    }
+    result.trail = story_trail_words(trail);
     context.wait_for_all_requests();
     return result;
 }
 
 
+std::string story_trail_words(const std::vector<std::string>& calls){
+    std::string words;
+    size_t first = calls.size();
+    while (first > 0 && calls.size() - first < 40 && words.size() + calls[first - 1].size() < 1400){
+        first--;
+        words = calls[first] + (words.empty() ? "" : "; ") + words;
+    }
+    return first == 0 ? words : "(...) " + words;
+}
+
 std::string story_rescue_goal(
-    const std::string& where, const std::string& path, const std::string& failure, int64_t limit_ms
+    const std::string& where, const std::string& task, const std::string& failure, int64_t limit_ms
 ){
     std::string goal =
-        "The program that plays this game by itself (the AutoStory) is stuck at " + where + ": its own "
-        "recoveries and a retry from the save did not get past it. Get the game past that point for it. What "
-        "the program does there, step by step (its own notes):\n" + path + "\n";
+        "The program that plays this game by itself (the AutoStory) is stuck at " + where + ": one step fails "
+        "again and again, also after its own recoveries and a retry from the save. It has played up to that "
+        "step again. Do that one step for it, from where the player is now.\n" + task;
     if (!failure.empty()){
         goal += "What went wrong the last time (the program's words): \"" + one_line(failure, 400) + "\"\n";
     }
     goal +=
-        "Call done with reached=true only when the last of those steps is done and the player is free to "
-        "walk, so the program can go on from there; if it cannot be done, call done with reached=false. "
+        "Call done with reached=true when that is done and the player is free to walk; if it cannot be done, "
+        "call done with reached=false. "
         "Spend little: walk with the walk tool where you can, and look only when you need to.\n"
         "You have at most " + AIPlaysAll::Twitch::clock_text(limit_ms) + " (minutes:seconds); after that you "
         "are stopped wherever you are. Do not save the game, do not reset it, and do not open the console's "
-        "menus (the program saves when you are done).";
+        "menus (the program saves by itself).";
     return goal;
 }
 
@@ -1502,7 +1656,12 @@ std::string story_detour_return_goal(
     }
     goal += ".\n";
     if (!place.empty()){
-        goal += place;
+        //  The lines were written for the start of the detour, where the
+        //  player stood on that tile (story_where_for_claude()).
+        const std::string now = STORY_WHERE_NOW;
+        goal += "About that tile (in these lines \"here\" and \"you are\" mean that tile, not where the player "
+            "stands now):\n";
+        goal += place.compare(0, now.size(), now) == 0 ? "Where it is" + place.substr(now.size()) : place;
     }
     if (!trail.empty()){
         goal += "What was done in the detour, in order (the tools that ran): " + one_line(trail, 1500) + "\n";
@@ -1525,12 +1684,13 @@ StoryRescueResult play_story_rescue(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context,
     const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options,
-    const std::string& title
+    const std::string& title,
+    const StoryTakeOver* take_over
 ){
     StoryRescueResult result;
     const std::string unavailable = PlaySession::why_unavailable(context);
     if (!unavailable.empty()){
-        result.note = "Claude cannot play: " + unavailable;
+        result.note = "The AI cannot play: " + unavailable;
         return result;
     }
     result.played = true;
@@ -1562,8 +1722,9 @@ StoryRescueResult play_story_rescue(
     session.external = false;
     session.enlarge = 2;
 
+    const TakeOverState state(take_over, rt);
     FrlgGame game(session, &layer, takeover);
-    FrlgHost host(session, nullptr, takeover);
+    FrlgHost host(session, nullptr, takeover, take_over);
     //  The cheapest model: a rescue is a short walk, and its budget small.
     PlaySession claude(Plays::make_setup(game, Plays::Model::HAIKU));
     Plays::Limits limits;
@@ -1578,7 +1739,7 @@ StoryRescueResult play_story_rescue(
             env.log(title + ": " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             result.reached = ending.reached;
             result.note = ending.failed
-                ? std::string("Claude could not be reached.")
+                ? std::string("The AI could not be reached.")
                 : one_line(ending.summary, 200);
         }catch (OperationCancelledException&){
             if (context.cancelled()){

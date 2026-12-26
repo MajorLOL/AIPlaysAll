@@ -418,6 +418,8 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //StartProgramChecks::check_performance_class_wired_or_wireless(context);
 
     GiftReset_Descriptor::Stats& stats = env.current_stats<GiftReset_Descriptor::Stats>();
+    //  AIPlaysAll: enough pictures a second for the clip of a shiny.
+    AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     home_black_border_check(env.console, context);
 

@@ -35,6 +35,10 @@
  *      each goal its own; the picture itself is always of the whole screen,
  *      and is cut when it is compared.
  *
+ *    - Share: a macro, or the table with its macros and pictures, as one file
+ *      for another user, and such a file added here (two buttons on the page,
+ *      AIPlaysAll_MacroSharePanel.h).
+ *
  *  For the reaction time: the steps go to the board ahead of time, and the
  *  board holds each for its time itself, so there is no wait for the
  *  computer between two steps. Steps are not written to the log while they
@@ -75,6 +79,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Games.h"
+#include "AIPlaysAll_MacroSharePanel.h"
 #include "AIPlaysAll_MacroSteps.h"
 
 namespace PokemonAutomation{
@@ -289,11 +294,16 @@ private:
     //  What was recorded, as a macro: the file's contents.
     JsonValue recording_to_json(ControllerClass controller_class);
 
+    //  The settings that go along with a shared macro.
+    MacroPage shared_page() const;
+    void fill_in(const MacroPage& page);
+
 private:
     const ClaudePlays::GameId m_game;
 
     StaticTextOption HOW_TO;
     StaticTextOption BUTTON_NAMES;
+    MacroShareOption SHARE;
     EnumDropdownOption<Mode> MODE;
     StringOption NAME;
     BooleanCheckBoxOption OVERWRITE;

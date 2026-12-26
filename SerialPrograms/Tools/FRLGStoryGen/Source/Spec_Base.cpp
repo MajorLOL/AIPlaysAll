@@ -192,6 +192,7 @@ Json fossil_choice(const Json& dome, const Json& helix, const Json& blocked, con
 //  Rare Candies in the bag, as many as the level needs. raise: the Pokemon
 //  the program took out of a box (RAISE: it chooses the level). x_level: the
 //  level with the option "X items instead of training" (0: the same).
+//  short_*: what the option "Short story" changes (SHORT_TRAINING).
 Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, int level, const std::string& label, const GrindOpt& o){
     Json g = obj({{"map", map_id}, {"tiles", tiles}, {"pc", pc}, {"level", level}, {"every", o.every}});
     if (o.x_level && o.x_level < level){
@@ -207,6 +208,15 @@ Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, 
     if (o.candies){
         g["candies"] = true;
     }
+    if (o.short_skip){
+        g["short_skip"] = true;
+    }
+    if (o.short_level && o.short_level != level){
+        g["short_level"] = o.short_level;
+    }
+    if (o.short_no_candies){
+        g["short_no_candies"] = true;
+    }
     return obj({{"grind", g}, {"label", label}});
 }
 
@@ -217,6 +227,29 @@ Json teach(int hm_rank, int party_slot, const std::string& move, const std::stri
         {"teach", obj({{"hm_rank", hm_rank}, {"party_slot", party_slot}, {"move", move}, {"forget", forget}})},
         {"label", label.empty() ? "Teach " + move : label},
     });
+}
+
+//  Teach a TM, which the program finds in the TM Case by the name of its move
+//  (its place depends on what was picked up and used). "MOVE|A|B": in place of A,
+//  or of B when it does not know A; else of the weakest one. When the TM is
+//  not there, the story goes on without it.
+Json teach_tm(int party_slot, const std::string& move){
+    return obj({
+        {"teach", obj({{"hm_rank", 0}, {"party_slot", party_slot}, {"move", move}, {"forget", -1}, {"tm", true}})},
+        {"label", "Teach " + move.substr(0, move.find('|'))},
+    });
+}
+
+//  Steps for some starters that are only done with the option "Short story"
+//  (SKIP_UNLESS_SHORT). After the last save of a segment, ending with a save
+//  on the tile where they start: no other step gets another number, and a save
+//  from before goes on after them.
+Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label){
+    Json variants = arr();
+    for (const std::string& v : starters){
+        variants.push_back(v);
+    }
+    return only(variants, L(obj({{"short_story", obj({{"steps", steps + L(save())}})}, {"label", label}})));
 }
 
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls){
@@ -552,6 +585,62 @@ const std::vector<std::pair<std::string, int>>& TEAM_TRAINING(const std::string&
     auto it = table.find(key);
     return it == table.end() ? NONE : it->second;
 }
+//  The option "Short story": what it changes of a training. "member" is ""
+//  for the lead. Most of the story's hours are training, and some two thirds
+//  of those are the team's. The lead and LAPRAS alone win the League too when
+//  the lead has good moves or is a little higher. So the members are left out,
+//  but for where the lead cannot do it alone:
+//  - Before the League the lead fights alone, and who else is in the party
+//    comes in when it is down. Not trained, they are no help any more: Charizard
+//    52 beats Blaine 51 times in 100 (100 times with all of them at 42), at 59
+//    99 times. Its next training is on the same grass, so that costs no time.
+//    Squirtle's and Bulbasaur's EEVEE is trained for Koga and the Silph Co.,
+//    Bulbasaur's LAPRAS for Blaine, Squirtle's for Giovanni and the rival after
+//    him.
+//  - The League: LAPRAS, without the Rare Candies, which are kept for the lead
+//    (its levels cost the most).
+//  Won, of 100 fights, with these levels: Squirtle 90 or more everywhere;
+//  Charmander 90 or more; Bulbasaur 92 or more, the rival of Route 22 80. The
+//  League without a loss (its rooms in a row, 15 FULL RESTOREs, the MAX ELIXIR
+//  after Bruno): Charmander 81, Squirtle 76, Bulbasaur 77; with up to three
+//  tries at a room, each from the save in front of it: 90, 97, 96. Squirtle
+//  and Bulbasaur with the moves of short_story() in the chapters 5, 6 and 9;
+//  with the story's own moves far less often. (battle-sim and team-sim
+//  --gauntlet, the reserves and the rooms' saves added; not on a console.)
+struct ShortLevel{
+    const char* key;
+    const char* starter;
+    const char* member;
+    int level;
+};
+const ShortLevel SHORT_LEVELS[] = {
+    {"BLAINE",      "CHARMANDER",   "",         59},
+    {"LEAGUE",      "CHARMANDER",   "",         78},
+    {"LEAGUE",      "CHARMANDER",   "LAPRAS",   54},
+
+    {"ERIKA",       "SQUIRTLE",     "",         45},
+    {"KOGA",        "SQUIRTLE",     "EEVEE",    35},
+    {"GIOVANNI",    "SQUIRTLE",     "LAPRAS",   50},
+    {"LEAGUE",      "SQUIRTLE",     "LAPRAS",   50},
+
+    {"ERIKA",       "BULBASAUR",    "",         42},
+    {"KOGA",        "BULBASAUR",    "EEVEE",    42},
+    {"BLAINE",      "BULBASAUR",    "LAPRAS",   45},
+    {"GIOVANNI",    "BULBASAUR",    "",         66},
+    {"LEAGUE",      "BULBASAUR",    "",         78},
+    {"LEAGUE",      "BULBASAUR",    "LAPRAS",   50},
+};
+void SHORT_TRAINING(const std::string& key, const std::string& starter, const std::string& member, GrindOpt& o){
+    for (const ShortLevel& x : SHORT_LEVELS){
+        if (key == x.key && starter == x.starter && member == x.member){
+            o.short_level = x.level;
+            o.short_no_candies = !member.empty();
+            return;
+        }
+    }
+    //  The lead: as always. The team: not at all.
+    o.short_skip = !member.empty();
+}
 }
 
 //  Species caught for sure by the program in the story: the starter's line,
@@ -596,13 +685,15 @@ Json grind_all(const std::string& key, const std::string& map_id, const Json& ti
             int slot;
             std::string line;
             team_member(ml.first, v, slot, line);
-            steps.push_back(only({v}, L(grind(map_id, tiles, pc, ml.second, label + "_" + title(ml.first),
-                                             {.every = every, .slot = slot, .line = line, .candies = candies}))));
+            GrindOpt o{.every = every, .slot = slot, .line = line, .candies = candies};
+            SHORT_TRAINING(key, v, ml.first, o);
+            steps.push_back(only({v}, L(grind(map_id, tiles, pc, ml.second, label + "_" + title(ml.first), o))));
         }
     }
     for (const std::string& v : starters){
-        steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label,
-                                         {.every = every, .candies = candies, .x_level = LEVELS_X(key, v)}))));
+        GrindOpt o{.every = every, .candies = candies, .x_level = LEVELS_X(key, v)};
+        SHORT_TRAINING(key, v, "", o);
+        steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label, o))));
     }
     return steps;
 }

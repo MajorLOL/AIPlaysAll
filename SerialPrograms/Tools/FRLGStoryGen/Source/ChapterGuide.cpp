@@ -383,11 +383,12 @@ public:
 
 private:
     std::set<std::string> m_base;      //  the starters the segment is played with
+    std::string m_maybe = "If needed: ";
 };
 
 void Walker::step(const Json& s, const Variants& variants, bool maybe){
     std::string label = text_of(s.get("label"));
-    std::string pre = maybe ? "If needed: " : "";
+    std::string pre = maybe ? m_maybe : "";
 
     auto say = [&](const std::string& text){
         if (maybe && !text.empty()){
@@ -459,7 +460,8 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
         }
         say("Catch " + join(species, " or ") + " in " + place(text_of(c->get("map"))));
     }else if (const Json* teach = s.get("teach")){
-        say("Teach " + title(replaced(text_of(teach->get("move")), "_", " ")));
+        const std::string move = text_of(teach->get("move"));
+        say("Teach " + title(replaced(move.substr(0, move.find('|')), "_", " ")));
     }else if (has(s, "buy")){
         std::string r = readable(label);
         say(r.empty() ? "Buy at the Pok\xC3\xA9 Mart" : r);
@@ -501,6 +503,11 @@ void Walker::step(const Json& s, const Variants& variants, bool maybe){
         steps(uf->items(), variants, true);
     }else if (const Json* il = s.get("if_left")){
         steps(il->get("steps")->items(), variants, true);
+    }else if (const Json* ss = s.get("short_story")){
+        const std::string before = m_maybe;
+        m_maybe = "With \"Short story\": ";
+        steps(ss->get("steps")->items(), variants, true);
+        m_maybe = before;
     }else{
         for (const char* key : {"unless_dex", "rod_wanted", "unless_owned", "unless_boxes", "unless_no_stones",
                                 "unless_no_levels", "unless_stones_in_bag", "unless_collection"}){

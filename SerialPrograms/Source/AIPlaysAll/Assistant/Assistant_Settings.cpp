@@ -37,7 +37,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key"};
+const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key", "openrouter_key"};
 
 #ifdef _WIN32
 
@@ -226,7 +226,7 @@ bool SecretStore::unreadable(Secret secret) const{
 
 bool SecretStore::set(Secret secret, const QString& value, QString& error){
     if (m_locked){
-        error = "The keys are locked with a passphrase: unlock them first (Claude panel, Settings).";
+        error = "The keys are locked with a passphrase: unlock them first (AI Assistant, Settings).";
         return false;
     }
     m_values[(int)secret] = value.trimmed();
@@ -406,6 +406,78 @@ bool SecretStore::write(QString& error) const{
 
 
 
+namespace{
+
+struct ServiceName{
+    AiService service;
+    const char* name;
+};
+const ServiceName SERVICE_NAMES[] = {
+    {AiService::CLAUDE, "claude"},
+    {AiService::OPENROUTER, "openrouter"},
+    {AiService::LOCAL, "local"},
+};
+
+QString service_name(AiService service){
+    for (const ServiceName& entry : SERVICE_NAMES){
+        if (entry.service == service){
+            return entry.name;
+        }
+    }
+    return QString();
+}
+
+//  False: there is none. (One that this build does not know is not Claude
+//  either: it was chosen in a later build.)
+bool read_service(const QJsonValue& value, AiService& service, QString& not_known){
+    const QString name = value.toString();
+    not_known.clear();
+    if (name.isEmpty()){
+        return false;
+    }
+    for (const ServiceName& entry : SERVICE_NAMES){
+        if (name == QLatin1String(entry.name)){
+            service = entry.service;
+            return true;
+        }
+    }
+    service = AiService::NOT_KNOWN;
+    not_known = name;
+    return true;
+}
+
+QJsonObject model_object(const ChosenModel& model){
+    return QJsonObject{
+        {"id", model.id},
+        {"name", model.name},
+        {"input_usd", model.facts.input_usd},
+        {"output_usd", model.facts.output_usd},
+        {"cache_read_usd", model.facts.cache_read_usd},
+        {"cache_write_usd", model.facts.cache_write_usd},
+        {"context", model.facts.context},
+        {"max_output", model.facts.max_output},
+        {"pictures", model.facts.pictures},
+        {"effort", model.facts.effort},
+    };
+}
+
+ChosenModel read_model(const QJsonObject& object){
+    ChosenModel model;
+    model.id = object.value("id").toString().trimmed();
+    model.name = object.value("name").toString().trimmed();
+    model.facts.input_usd = object.value("input_usd").toDouble(-1);
+    model.facts.output_usd = object.value("output_usd").toDouble(-1);
+    model.facts.cache_read_usd = object.value("cache_read_usd").toDouble(-1);
+    model.facts.cache_write_usd = object.value("cache_write_usd").toDouble(-1);
+    model.facts.context = std::max(0, object.value("context").toInt());
+    model.facts.max_output = std::max(0, object.value("max_output").toInt());
+    model.facts.pictures = object.value("pictures").toBool(true);
+    model.facts.effort = object.value("effort").toBool(false);
+    return model;
+}
+
+}
+
 void Settings::load(const QString& file_path){
     QFile file(file_path);
     if (!file.open(QIODevice::ReadOnly)){
@@ -427,9 +499,16 @@ void Settings::load(const QString& file_path){
     api_workspace_id = clean_workspace_id(api_workspace_id);
     text("local_url", local_url);
     text("local_model", local_model);
-    if (object.value("use_local_model").isBool()){
-        use_local_model = object.value("use_local_model").toBool();
+    //  (A build from before OpenRouter only had "use_local_model", and asked
+    //  Claude as long as the address or the name of the model was missing.)
+    if (!read_service(object.value("service"), service, service_not_known)){
+        service = object.value("use_local_model").toBool() && !local_url.isEmpty() && !local_model.isEmpty()
+            ? AiService::LOCAL
+            : AiService::CLAUDE;
     }
+    play_apart = read_service(object.value("play_service"), play_service, play_service_not_known);
+    openrouter_model = read_model(object.value("openrouter_model").toObject());
+    openrouter_play_model = read_model(object.value("openrouter_play_model").toObject());
     if (object.value("local_input_usd").isDouble()){
         local_input_usd = std::clamp(object.value("local_input_usd").toDouble(), -1.0, 10000.0);
     }
@@ -482,7 +561,15 @@ bool Settings::save(const QString& file_path) const{
         {"month_limit_usd", month_limit_usd},
         {"watch_minutes", watch_minutes},
         {"api_workspace_id", api_workspace_id},
-        {"use_local_model", use_local_model},
+        {"service", service == AiService::NOT_KNOWN ? service_not_known : service_name(service)},
+        {"play_service",
+            !play_apart ? QString() :
+            play_service == AiService::NOT_KNOWN ? play_service_not_known : service_name(play_service)
+        },
+        {"openrouter_model", model_object(openrouter_model)},
+        {"openrouter_play_model", model_object(openrouter_play_model)},
+        //  (For a build from before OpenRouter.)
+        {"use_local_model", service == AiService::LOCAL},
         {"local_url", local_url},
         {"local_model", local_model},
         {"local_input_usd", local_input_usd},
