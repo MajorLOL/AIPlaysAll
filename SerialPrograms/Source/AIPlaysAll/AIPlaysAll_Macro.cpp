@@ -1261,6 +1261,10 @@ void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
 }
 
 
+void require_macro(SingleSwitchProgramEnvironment& env, const std::string& name){
+    load_macro(env, name);
+}
+
 uint64_t play_macro_once(
     SingleSwitchProgramEnvironment& env, CancellableScope& scope,
     const std::string& name, uint32_t speed_percent

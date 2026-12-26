@@ -13,7 +13,6 @@
 #include <string>
 #include <utility>
 #include "Common/Cpp/Exceptions.h"
-#include "Common/Cpp/Filesystem/Filesystem.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -24,6 +23,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/InferenceCallbacks/VisualInferenceCallback.h"
+#include "GameConsole/Framework/ConsoleSystemSession.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "AIPlaysAll_Macro.h"
@@ -101,6 +101,11 @@ RaidersRoute raiders_route(RaidersDen den){
                 press(BUTTON_R, 2500),
             });
         }
+        //  It comes up straight ahead, hidden behind the player.
+        route.chest_in_view = false;
+        route.to_chest = {
+            walk(0, 1, 3500),
+        };
         return route;
 
     case RaidersDen::AWLMUN:
@@ -274,6 +279,8 @@ public:
         map.paint(0.07, 0.25, 0.35, 0.40, 0xffd0602c);
         map.paint(0.08, 0.66, 0.33, 0.08, 0xff69463e);
         shows(map, RaidersScreen::MAP, "the map");
+        map.paint(0.00, 0.76, 0.12, 0.24, 0xff8a7a50);
+        shows(map, RaidersScreen::MAP, "the map with land in its corner");
         map.paint(0.58, 0.19, 0.38, 0.62, 0xff30120c);
         map.paint(0.61, 0.31, 0.32, 0.12, 0xffc44c4b);
         shows(map, RaidersScreen::RAID_CARD, "the card of the raid");
@@ -311,6 +318,8 @@ public:
         Painted player(0xff6a7a72);
         player.paint(0.05, 0.915, 0.15, 0.04, 0xff3cdc96);
         shows(player, RaidersScreen::PLAYER, "the player on the ship");
+        shows(Painted(0xff659aaa), RaidersScreen::UNKNOWN, "a cloudy sky");
+        shows(Painted(0xff4eadf2), RaidersScreen::UNKNOWN, "blue ink");
 
         //  The Power Eggs, also in a smaller picture.
         for (double eggs : {0.0, 0.3, 0.55, 1.0}){
@@ -335,13 +344,33 @@ public:
         PowerEggs new_raid;
         check(!new_raid.see(0.4) && !new_raid.see(0) && !new_raid.see(0), "a half full bar that is not seen is not full");
 
-        //  The light of the chest.
+        //  The light of the chest, also in a darker picture.
         check(!find_chest_light(painted_raid(0).image), "no chest");
-        Painted chest = painted_raid(0, 0xff7a55e0);
-        chest.paint(0.38, 0.44, 0.06, 0.07, 0xfffff050);
-        chest.paint(0.00, 0.10, 0.08, 0.80, 0xfffff050);
-        const std::optional<ChestLight> light = find_chest_light(chest.image);
-        check(light && std::abs(light->x - 0.41) < 0.01, "the light of the chest, not the one at the side");
+        for (uint32_t percent : {100, 75}){
+            auto dimmed = [percent](uint32_t colour){
+                auto part = [&](int shift){ return (((colour >> shift) & 0xff) * percent / 100) << shift; };
+                return 0xff000000 | part(16) | part(8) | part(0);
+            };
+            const std::string brightness = " at " + std::to_string(percent) + "% brightness";
+            Painted chest = painted_raid(0, dimmed(0xff7a55e0));
+            //  The numbers of the game, and the yellow gadget at the left.
+            chest.paint(0.30, 0.05, 0.03, 0.04, dimmed(0xfffdfdfd));
+            chest.paint(0.38, 0.59, 0.04, 0.06, dimmed(0xffe0d050));
+            check(!find_chest_light(chest.image), "a gadget is no chest" + brightness);
+            chest.paint(0.38, 0.44, 0.06, 0.07, dimmed(0xfff3eb60));
+            chest.paint(0.00, 0.10, 0.08, 0.80, dimmed(0xfff3eb60));
+            const std::optional<ChestLight> light = find_chest_light(chest.image);
+            check(
+                light && std::abs(light->x - 0.41) < 0.01,
+                "the light of the chest, not the one at the side" + brightness
+            );
+            check(!find_chest_glow(chest.image), "no glow yet" + brightness);
+            chest.paint(0.38, 0.44, 0.06, 0.07, dimmed(0xff8a6a3c));
+            chest.paint(0.55, 0.60, 0.10, 0.04, dimmed(0xfffafaf0));
+            const std::optional<ChestLight> glow = find_chest_glow(chest.image);
+            check(glow && std::abs(glow->x - 0.60) < 0.01, "the glow of the chest close by" + brightness);
+            check(!find_chest_light(chest.image), "close by its light is out" + brightness);
+        }
 
         if (failures.empty()){
             return true;
@@ -457,14 +486,15 @@ std::unique_ptr<StatsTracker> RaidersDenFarmer_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new Stats());
 }
 std::unique_ptr<GameConsole::ConsoleProgramInstance> RaidersDenFarmer_Descriptor::make_instance(
-    GameConsole::ConsoleSystemSession&
+    GameConsole::ConsoleSystemSession& system
 ) const{
-    return std::make_unique<RaidersDenFarmer>();
+    return std::make_unique<RaidersDenFarmer>(system);
 }
 
 
-RaidersDenFarmer::RaidersDenFarmer()
-    : HOW_TO(
+RaidersDenFarmer::RaidersDenFarmer(GameConsole::ConsoleSystemSession& session)
+    : m_session(session)
+    , HOW_TO(
         "<b>Before you start:</b> clear the den once by hand on the difficulty you want, and turn Gyro off in the "
         "Options of the game. The bond with your Bot Buddy should be at its highest, or scenes with it come in "
         "between. Then open the Treasure Map, pick the den and stop at \"Go on a raid here?\", with the difficulty "
@@ -476,13 +506,17 @@ RaidersDenFarmer::RaidersDenFarmer()
     )
     , GEAR(
         "<b>Gear:</b> a route needs gear that clears the den on that difficulty. The routes were worked out on "
-        "Super Spicy, level 50.<br>"
-        "<b>Temprah Den and Pleyn Den:</b> Ultra Tactical Tank, Torqscrew on L, Shot Pot on R, and a strong shooter "
-        "or blaster with explosions. The most experience.<br>"
-        "<b>Awlmun Den:</b> Ultra Speed Tank, Jump Bomb on L and Dash Bomb on R, both with Double Trouble. The "
-        "shortest rounds.<br>"
-        "<b>Awlmun Den, only the crates:</b> the same, with Shot Pot on A. Breaks the crates with weapons and "
-        "leaves the raid. A full Weapon Stash is yours to empty.<br>"
+        "Super Spicy, with a player and a weapon of level 50 or more.<br>"
+        "<b>Temprah Den and Pleyn Den:</b> Ultra Tactical Tank, Torqscrew on L and Shot Pot on R, both with Auto "
+        "Trigger on Hit (in Temprah Den the route throws them only once). On the Torqscrew also Suction Force Up "
+        "and, for Temprah Den, Mega Power Egg Collection. A strong shooter or blaster, for Temprah Den with the "
+        "weapon power Explosive Ferment. The most experience.<br>"
+        "<b>Awlmun Den:</b> Ultra Speed Tank, Jump Bomb on L with Double Trouble, Slow Fall and Jump Power Up, Dash "
+        "Bomb on R with Double Trouble, Change Dash Distance and Jump Bump, and a relic for a second jump in the "
+        "air: the route flies over the water with them. The shortest rounds.<br>"
+        "<b>Awlmun Den, only the crates:</b> the same, with Shot Pot on A, also with Double Trouble (the route "
+        "throws two), Range Up and Multi Shot. Breaks the weapon crates and leaves the raid. A full Weapon Stash is "
+        "yours to empty.<br>"
         "<b>My own route:</b> any den. Record with Macro how you clear it, from the moment you can walk until the "
         "Power Eggs are full; the program does the rest."
     )
@@ -562,6 +596,8 @@ public:
     {}
 
     bool eggs_full() const{ return m_eggs_full.load(std::memory_order_acquire); }
+    //  When that was seen; only once it is so.
+    WallClock eggs_full_at() const{ return m_eggs_full_at; }
     bool chest_taken() const{ return m_chest_taken.load(std::memory_order_acquire); }
     bool failed() const{ return m_failed.load(std::memory_order_acquire); }
 
@@ -580,7 +616,8 @@ public:
 
         switch (picture.screen){
         case RaidersScreen::RAID:
-            if (m_eggs.see(picture.eggs)){
+            if (!eggs_full() && m_eggs.see(picture.eggs)){
+                m_eggs_full_at = current_time();
                 m_eggs_full.store(true, std::memory_order_release);
             }
             return false;
@@ -609,6 +646,7 @@ private:
     RaidersScreen m_last = RaidersScreen::UNKNOWN;
     WallClock m_since = current_time();
     int m_times = 0;
+    WallClock m_eggs_full_at = WallClock::min();
     std::atomic<bool> m_eggs_full{false};
     std::atomic<bool> m_chest_taken{false};
     std::atomic<bool> m_failed{false};
@@ -645,12 +683,15 @@ public:
 private:
     RaidersPicture look() const;
     std::optional<ChestLight> look_for_chest() const;
+    //  Also when it is close by: its light, or the chest that takes its place.
+    //  "expected": where in the picture it was; nothing if that is not known.
+    std::optional<ChestLight> look_near_chest(std::optional<double> expected) const;
     void tap(Button button, Milliseconds after);
     void play(ProControllerContext& context, const std::vector<RaidersStep>& steps) const;
     void play_route(ProControllerContext& context, const RaidWatcher& watcher) const;
     void line_up_with_chest(ProControllerContext& context) const;
-    void swim_ahead(ProControllerContext& context, Milliseconds duration) const;
-    void go_to_chest(ProControllerContext& context) const;
+    void swim_to_chest(ProControllerContext& context, std::optional<double> light_x) const;
+    void go_to_chest(ProControllerContext& context, WallClock eggs_full_at) const;
     void leave_raid();
 
     SingleSwitchProgramEnvironment& m_env;
@@ -670,6 +711,22 @@ std::optional<ChestLight> DenRounds::look_for_chest() const{
         return std::nullopt;
     }
     return find_chest_light(*snapshot.frame);
+}
+
+std::optional<ChestLight> DenRounds::look_near_chest(std::optional<double> expected) const{
+    const VideoSnapshot snapshot = m_env.console.video().snapshot();
+    if (!snapshot){
+        return std::nullopt;
+    }
+    if (const std::optional<ChestLight> light = find_chest_light(*snapshot.frame)){
+        return light;
+    }
+    const std::optional<ChestLight> glow = find_chest_glow(*snapshot.frame);
+    if (glow && expected && std::abs(glow->x - *expected) > 0.15){
+        //  Something else that is white.
+        return std::nullopt;
+    }
+    return glow;
 }
 
 void DenRounds::tap(Button button, Milliseconds after){
@@ -883,11 +940,26 @@ void DenRounds::line_up_with_chest(ProControllerContext& context) const{
     }
 }
 
-void DenRounds::swim_ahead(ProControllerContext& context, Milliseconds duration) const{
-    const WallClock deadline = current_time() + duration;
+void DenRounds::swim_to_chest(ProControllerContext& context, std::optional<double> light_x) const{
+    //  Three to four seconds to the chest. The platform of Temprah Den ends
+    //  seven seconds away: not into the water.
+    const WallClock deadline = current_time() + Milliseconds(5000);
+    bool close_by = false;
+    int lost = 0;
     while (current_time() < deadline){
+        std::optional<ChestLight> light = look_for_chest();
+        if (!light && light_x){
+            light = look_near_chest(light_x);
+            close_by = close_by || light.has_value();
+        }
+        if (light){
+            light_x = light->x;
+            lost = 0;
+        }else if (close_by && ++lost >= 2){
+            //  Past it.
+            return;
+        }
         //  The squid jumps, so that a ledge or a gap in the ink is no wall.
-        const std::optional<ChestLight> light = look_for_chest();
         const double x = light ? chest_steering(light->x) : 0;
         pbf_controller_state(context, BUTTON_B | BUTTON_ZL, DPAD_NONE, {x, 1}, {0, 0}, Milliseconds(600));
         pbf_controller_state(context, BUTTON_ZL, DPAD_NONE, {x, 1}, {0, 0}, Milliseconds(100));
@@ -895,35 +967,52 @@ void DenRounds::swim_ahead(ProControllerContext& context, Milliseconds duration)
     }
 }
 
-void DenRounds::go_to_chest(ProControllerContext& context) const{
-    //  The bot digs it up some seconds after the Power Eggs are full. Wait
-    //  until its light stays where it is; its rays turn, so not to the point.
+void DenRounds::go_to_chest(ProControllerContext& context, WallClock eggs_full_at) const{
+    //  The chest flies up and lands some three seconds after the Power Eggs
+    //  are full, and its light stands still from the sixth second on. The
+    //  health runs out in half a minute: no longer than needed.
     bool seen = false;
     if (m_route.chest_in_view){
-        const WallClock deadline = current_time() + std::chrono::seconds(11);
-        std::optional<ChestLight> before;
+        context.wait_until(eggs_full_at + std::chrono::seconds(6));
+        const WallClock deadline = std::max(
+            eggs_full_at + std::chrono::seconds(9), current_time() + Milliseconds(1500)
+        );
+        std::optional<ChestLight> before = look_for_chest();
         while (!seen && current_time() < deadline){
+            //  Its rays turn, so not to the point.
             context.wait_for(Milliseconds(400));
             const std::optional<ChestLight> now = look_for_chest();
             seen = before && now && std::abs(before->x - now->x) <= 0.03;
             before = now;
         }
+    }else{
+        context.wait_until(eggs_full_at + std::chrono::seconds(4));
     }
 
     if (seen){
+        //  The bot stands in front of the chest it dug up: X calls it away,
+        //  and it drives past in front of the player.
+        const WallClock called = current_time();
+        play(context, {press(BUTTON_X)});
         line_up_with_chest(context);
-    }else{
+        context.wait_until(called + Milliseconds(1700));
+        swim_to_chest(context, CHEST_AHEAD);
+    }else if (!m_route.to_chest.empty()){
         play(context, m_route.to_chest);
+        if (m_route.chest_in_view){
+            swim_to_chest(context, std::nullopt);
+        }
     }
-    swim_ahead(context, Milliseconds(8000));
 
-    //  Past it: look around for the light, and try once more.
+    //  Not there: look around for it, and try once more. When the chest was
+    //  touched after all, its screen comes within three seconds and ends this.
     for (int turn = 0; turn < 8; turn++){
         pbf_move_right_joystick(context, {1, 0}, Milliseconds(400), Milliseconds(400));
         context.wait_for_all_requests();
-        if (look_for_chest()){
+        if (const std::optional<ChestLight> light = look_near_chest(std::nullopt)){
             line_up_with_chest(context);
-            swim_ahead(context, Milliseconds(5000));
+            swim_to_chest(context, light->x);
+            context.wait_for(Milliseconds(4000));
             return;
         }
     }
@@ -957,7 +1046,7 @@ void DenRounds::play_route(ProControllerContext& context, const RaidWatcher& wat
         play(context, m_route.sweeps[raiders_sweep_index(m_route, sweep)]);
     }
     if (watcher.eggs_full()){
-        go_to_chest(context);
+        go_to_chest(context, watcher.eggs_full_at());
     }
 }
 
@@ -997,10 +1086,32 @@ void DenRounds::leave_raid(){
 }
 
 
+//  The keyboard and the controller of the computer play on while this exists,
+//  as they do without a program.
+class PlayByHand{
+public:
+    PlayByHand(GameConsole::ConsoleSystemSession& session)
+        : m_session(session)
+        , m_before(session.allow_commands_while_locked())
+    {
+        m_session.set_allow_commands_while_locked(true);
+    }
+    ~PlayByHand(){
+        m_session.set_allow_commands_while_locked(m_before);
+    }
+    PlayByHand(const PlayByHand&) = delete;
+    void operator=(const PlayByHand&) = delete;
+
+private:
+    GameConsole::ConsoleSystemSession& m_session;
+    const bool m_before;
+};
+
 //  "Only read": what the program sees, in the log.
 void write_screens(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
     env.log("Only read: nothing is pressed. Stop the program when you have seen enough.", COLOR_BLUE);
     std::string last;
+    PowerEggs eggs;
     while (true){
         const VideoSnapshot snapshot = env.console.video().snapshot();
         if (snapshot){
@@ -1009,6 +1120,15 @@ void write_screens(SingleSwitchProgramEnvironment& env, CancellableScope& scope)
             if (picture.screen == RaidersScreen::RAID){
                 //  In steps of 10%, or the log fills up.
                 text += " Power Eggs: " + std::to_string((int)(picture.eggs * 10 + 0.5) * 10) + "%.";
+                if (eggs.see(picture.eggs)){
+                    const std::optional<ChestLight> light = find_chest_light(*snapshot.frame);
+                    text += light
+                        ? " They were full. The light of the chest: at " +
+                            std::to_string((int)(light->x * 10 + 0.5) * 10) + "% of the width."
+                        : " They were full. No light of the chest.";
+                }
+            }else if (picture.screen == RaidersScreen::RAID_CARD){
+                eggs = PowerEggs();
             }
             if (text != last){
                 env.log(text);
@@ -1026,10 +1146,14 @@ void RaidersDenFarmer::program(SingleSwitchProgramEnvironment& env, CancellableS
     RaidersDenFarmer_Descriptor::Stats& stats = env.current_stats<RaidersDenFarmer_Descriptor::Stats>();
 
     if (ONLY_READ){
+        const PlayByHand by_hand(m_session);
         write_screens(env, scope);
         return;
     }
 
+    if (env.console.controller().controller_class() != ControllerClass::NintendoSwitch_ProController){
+        throw UserSetupError(env.logger(), "The Den farmer plays a Pro Controller: pick that controller.");
+    }
     const RaidersDen den = DEN;
     std::string own_macro;
     if (den == RaidersDen::OWN_ROUTE){
@@ -1038,12 +1162,7 @@ void RaidersDenFarmer::program(SingleSwitchProgramEnvironment& env, CancellableS
             throw UserSetupError(env.logger(), "Record your route with Macro first, and fill in its name.");
         }
         //  Before the first raid, not in the middle of it.
-        if (!Filesystem::exists(Filesystem::Path(macro_path(own_macro)))){
-            throw UserSetupError(env.logger(), "There is no macro with this name: " + macro_path(own_macro));
-        }
-    }
-    if (env.console.controller().controller_class() != ControllerClass::NintendoSwitch_ProController){
-        throw UserSetupError(env.logger(), "The Den farmer plays a Pro Controller: pick that controller.");
+        require_macro(env, own_macro);
     }
 
     ProControllerContext context(scope, env.console.controller<ProController>());
@@ -1055,13 +1174,13 @@ void RaidersDenFarmer::program(SingleSwitchProgramEnvironment& env, CancellableS
 
     const WallClock start = current_time();
     for (uint32_t round = 0; ROUNDS == 0 || round < ROUNDS; round++){
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
+
+        rounds.go_to_raid_card();
         if (MINUTES != 0 && current_time() - start >= std::chrono::minutes((uint32_t)MINUTES)){
             env.log("The time is up.", COLOR_BLUE);
             break;
         }
-        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
-
-        rounds.go_to_raid_card();
         const WallClock round_start = current_time();
         env.log("Raid " + std::to_string(round + 1) + ".", COLOR_BLUE);
         RoundEnd end = RoundEnd::FAILED;

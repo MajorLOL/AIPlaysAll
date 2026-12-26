@@ -901,6 +901,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A tile for Splatoon Raiders (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`, `AIPlaysAll_SplatoonRaiders.h`, `AIPlaysAll_SplatoonRaidersScreen.cpp`, `AIPlaysAll_SplatoonRaidersScreen.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/splatoon-raiders.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Macro.cpp`, `AIPlaysAll_Macro.h`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
@@ -953,10 +962,6 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## The stream's picture made with own code (23 December 2026)
 
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.h`
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.cpp`
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_StreamPixels.cpp`, `AIPlaysAll_StreamPixels.h`, `AIPlaysAll_StreamPixels_x64_AVX2.cpp`, `AIPlaysAll_StreamPixels_x64_AVX2.h`
 - M `SerialPrograms/CMakeLists.txt` (the new file is compiled for AVX2), M `SerialPrograms/cmake/SourceFiles.cmake`
 

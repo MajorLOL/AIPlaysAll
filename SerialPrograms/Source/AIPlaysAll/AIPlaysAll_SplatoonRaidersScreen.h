@@ -67,6 +67,9 @@ struct ChestLight{
     size_t points;      //  How much light: points of a grid of 320 by 180.
 };
 std::optional<ChestLight> find_chest_light(const ImageViewRGB32& image);
+//  Close to it the light goes out and a wooden chest with a white glow stands
+//  there. Other things are white too: only for who has just seen the light.
+std::optional<ChestLight> find_chest_glow(const ImageViewRGB32& image);
 
 
 //  Notices that the Power Eggs are full. The bar fills up, and when it is

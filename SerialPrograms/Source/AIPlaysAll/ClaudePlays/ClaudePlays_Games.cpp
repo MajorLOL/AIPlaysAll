@@ -242,11 +242,11 @@ std::map<GameId, GameProfile> make_profiles(){
         "Splatoon Raiders",
         "Splatoon Raiders",
         "Raids into dens full of Salmonids, from a ship. The left stick moves, the right stick turns the camera "
-        "and aims. B jumps, ZR fires the weapon, ZL turns into a squid and back (swimming in the player's own ink "
-        "refills it), L, R and on some tanks A use the gadgets, pressing the right stick in is the Showstopper when "
-        "it is charged. In a raid X calls the Bot Buddy, Y resets the camera and + pauses. On the ship X opens the "
-        "menu, with the Treasure Map to start a raid. A raid is cleared by filling the bar of Power Eggs at the top "
-        "and then touching the treasure chest that comes up. The game saves by itself.",
+        "and aims. B jumps, ZR fires the weapon, ZL held is the squid form (swimming in the player's own ink refills "
+        "it, letting go stands up), L, R and on some tanks A use the gadgets, pressing the right stick in is the "
+        "Showstopper when it is charged. In a raid X calls the Bot Buddy, Y resets the camera and PLUS pauses. On "
+        "the ship X opens the menu, with the Treasure Map to start a raid. A raid is cleared by filling the bar of "
+        "Power Eggs at the top and then touching the treasure chest that comes up. The game saves by itself.",
         PadKind::PRO_CONTROLLER,
         false,
     });

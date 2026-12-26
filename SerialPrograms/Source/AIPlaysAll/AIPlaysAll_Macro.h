@@ -128,6 +128,10 @@ std::string titan_two_script(
     uint32_t speed_percent, uint32_t rounds, uint32_t pause_ms
 );
 
+//  Its checks without playing: a UserSetupError when the macro is missing,
+//  has no steps, or was recorded with another kind of controller.
+void require_macro(NintendoSwitch::SingleSwitchProgramEnvironment& env, const std::string& name);
+
 void add_tests_Macro(UnitTestDatabase& database);
 
 

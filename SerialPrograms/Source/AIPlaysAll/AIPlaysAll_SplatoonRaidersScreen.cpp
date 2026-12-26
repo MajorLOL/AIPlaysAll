@@ -84,7 +84,11 @@ bool is_maroon(const Colour& c){
 bool is_card_red(const Colour& c){
     return c.r >= 110 && at_least(c.r, 17, c.g) && at_least(c.r, 17, c.b);
 }
-//  The foot of the card with the picture of the den.
+//  On the map, the card with the picture of the den: the row with its name,
+//  and its foot.
+bool is_den_orange(const Colour& c){
+    return c.r >= 110 && at_least(c.r, 14, c.g) && at_least(c.r, 20, c.b);
+}
 bool is_den_brown(const Colour& c){
     return c.r >= 65 && c.r <= 150 &&
         at_least(c.r, 12, c.g) && !at_least(c.r, 20, c.g) &&
@@ -96,29 +100,26 @@ bool is_teal(const Colour& c){
 }
 //  The panel of the results alone: darker than the sea, and less green.
 bool is_panel_teal(const Colour& c){
-    return c.r <= 75 && c.g >= 80 && c.g <= 145 && c.b >= 70 && at_least(c.b, 8, c.g) && c.b <= c.g + 25;
+    return c.r <= 75 && c.g >= 80 && c.g <= 155 && c.b >= 70 && at_least(c.b, 8, c.g) && c.b <= c.g + 25;
 }
 bool is_selected_orange(const Colour& c){
-    return c.r >= 170 && at_least(c.r, 14, c.g) && at_least(c.r, 20, c.b);
+    return c.r >= 145 && at_least(c.r, 14, c.g) && at_least(c.r, 20, c.b);
 }
 bool is_khaki(const Colour& c){
     return c.r >= 110 && std::abs(c.r - c.g) <= 28 && !at_least(c.b, 9, c.r) && at_least(c.b, 4, c.r);
 }
 bool is_treasure_red(const Colour& c){
-    return c.r >= 170 && at_least(c.r, 17, c.g) && at_least(c.r, 25, c.b);
+    return c.r >= 145 && at_least(c.r, 17, c.g) && at_least(c.r, 25, c.b);
 }
+//  Greener than a cloudy sky, the sea or blue ink, which are there in scenes.
 bool is_health(const Colour& c){
-    return c.g >= 140 && at_least(c.g, 14, c.r) && at_least(c.b, 4, c.g);
+    return c.g >= 140 && at_least(c.g, 14, c.r) && at_least(c.b, 4, c.g) && at_least(c.g, 11, c.b);
 }
 bool is_egg_red(const Colour& c){
-    return c.r >= 180 && at_least(c.r, 13, c.g) && at_least(c.r, 16, c.b);
+    return c.r >= 140 && at_least(c.r, 13, c.g) && at_least(c.r, 16, c.b);
 }
 bool is_egg_orange(const Colour& c){
-    return c.r >= 180 && c.g >= 95 && at_least(c.r, 16, c.b);
-}
-//  Yellow light, nearly white in its middle.
-bool is_chest_light(const Colour& c){
-    return c.r > 215 && c.g > 195 && c.b < 150 && c.r - c.b > 90 && c.g * 100 > c.r * 84;
+    return c.r >= 140 && c.g >= 75 && at_least(c.r, 16, c.b);
 }
 
 
@@ -128,15 +129,18 @@ bool shows_raid_card(const ImageViewRGB32& image){
         share(image, {0.24, 0.675, 0.10, 0.02}, is_den_brown) >= 0.7;
 }
 bool shows_map(const ImageViewRGB32& image){
-    //  Never with the card on it: A on the map opens the card, and A on the
-    //  card starts a raid.
+    //  By the card of the den, which stays in its place; the sea and the
+    //  islands move with the den. Never with the card of the raid on it: A on
+    //  the map opens that one, and A on that one starts a raid.
     return share(image, {0.24, 0.675, 0.10, 0.02}, is_den_brown) >= 0.8 &&
-        share(image, {0.00, 0.800, 0.05, 0.03}, is_teal) >= 0.8 &&
+        share(image, {0.25, 0.265, 0.11, 0.03}, is_den_orange) >= 0.8 &&
         share(image, {0.70, 0.325, 0.10, 0.02}, is_card_red) < 0.4;
 }
 bool shows_ship_menu(const ImageViewRGB32& image){
+    //  The sea of the map fits it too, the card of the den does not.
     return share(image, {0.35, 0.875, 0.45, 0.02}, is_teal) >= 0.8 &&
-        share(image, {0.40, 0.130, 0.05, 0.02}, is_teal) >= 0.8;
+        share(image, {0.40, 0.130, 0.05, 0.02}, is_teal) >= 0.8 &&
+        share(image, {0.24, 0.675, 0.10, 0.02}, is_den_brown) < 0.3;
 }
 bool shows_what_you_got(const ImageViewRGB32& image){
     return share(image, {0.05, 0.905, 0.40, 0.03}, is_teal) >= 0.9 &&
@@ -171,7 +175,7 @@ bool shows_descent(const ImageViewRGB32& image){
         share(image, {0.33, 0.00, 0.24, 0.02}, is_daylight) >= 0.7;
 }
 bool shows_results(const ImageViewRGB32& image){
-    return share(image, {0.500, 0.38, 0.420, 0.30}, is_panel_teal) >= 0.4 &&
+    return share(image, {0.500, 0.38, 0.420, 0.30}, is_panel_teal) >= 0.3 &&
         share(image, {0.497, 0.44, 0.011, 0.20}, is_panel_teal) >= 0.8 &&
         share(image, {0.520, 0.17, 0.380, 0.12}, is_dark) >= 0.3;
 }
@@ -281,33 +285,54 @@ RaidersPicture read_raiders_screen(const ImageViewRGB32& image){
 
 
 
-std::optional<ChestLight> find_chest_light(const ImageViewRGB32& image){
-    if (!image){
-        return std::nullopt;
-    }
+namespace{
 
-    //  The points of light in each column of a grid of 320 by 180, without
-    //  the sides (ink) and the top and bottom of the picture (the bars).
-    constexpr int WIDTH = 320;
-    constexpr int HEIGHT = 180;
+//  The picture as a grid of points, to look for light in.
+constexpr int GRID_WIDTH = 320;
+constexpr int GRID_HEIGHT = 180;
+
+Colour grid_colour(const ImageViewRGB32& image, int x, int y){
+    return colour_at(image, (x + 0.5) / GRID_WIDTH, (y + 0.5) / GRID_HEIGHT);
+}
+
+//  How bright white is in this picture: something of the game's own numbers
+//  is always white. The light is measured against it, since one capture card
+//  gives a darker picture than another.
+int white_level(const ImageViewRGB32& image){
+    std::array<int, 256> levels{};
+    for (int y = 0; y < GRID_HEIGHT; y++){
+        for (int x = 0; x < GRID_WIDTH; x++){
+            levels[(size_t)grid_colour(image, x, y).brightest()]++;
+        }
+    }
+    int level = 255;
+    for (int points = levels[255]; level > 150 && points < GRID_WIDTH * GRID_HEIGHT / 1000; ){
+        level--;
+        points += levels[(size_t)level];
+    }
+    return level;
+}
+
+//  Where most points of the light are together, between two heights of the
+//  grid and without the sides of the picture (ink).
+template <typename Test>
+std::optional<ChestLight> find_light(
+    const ImageViewRGB32& image, int top, int bottom, int half_window, int least_points, Test&& test
+){
     constexpr int LEFT = 38;
     constexpr int RIGHT = 281;
-    constexpr int TOP = 45;
-    constexpr int BOTTOM = 118;
-    constexpr int HALF_WINDOW = 8;
-    std::array<int, WIDTH> columns{};
-    for (int y = TOP; y < BOTTOM; y++){
+    std::array<int, GRID_WIDTH> columns{};
+    for (int y = top; y < bottom; y++){
         for (int x = LEFT; x < RIGHT; x++){
-            columns[(size_t)x] += is_chest_light(colour_at(image, (x + 0.5) / WIDTH, (y + 0.5) / HEIGHT)) ? 1 : 0;
+            columns[(size_t)x] += test(grid_colour(image, x, y)) ? 1 : 0;
         }
     }
 
-    //  The chest is where most of it is together.
     int best = 0;
     int best_points = 0;
     for (int x = LEFT; x < RIGHT; x++){
         int points = 0;
-        for (int c = std::max(x - HALF_WINDOW, LEFT); c <= std::min(x + HALF_WINDOW, RIGHT - 1); c++){
+        for (int c = std::max(x - half_window, LEFT); c <= std::min(x + half_window, RIGHT - 1); c++){
             points += columns[(size_t)c];
         }
         if (points > best_points){
@@ -315,14 +340,39 @@ std::optional<ChestLight> find_chest_light(const ImageViewRGB32& image){
             best_points = points;
         }
     }
-    if (best_points < 10){
+    if (best_points < least_points){
         return std::nullopt;
     }
     double sum = 0;
-    for (int c = std::max(best - HALF_WINDOW, LEFT); c <= std::min(best + HALF_WINDOW, RIGHT - 1); c++){
+    for (int c = std::max(best - half_window, LEFT); c <= std::min(best + half_window, RIGHT - 1); c++){
         sum += (c + 0.5) * columns[(size_t)c];
     }
-    return ChestLight{sum / best_points / WIDTH, (size_t)best_points};
+    return ChestLight{sum / best_points / GRID_WIDTH, (size_t)best_points};
+}
+
+}
+
+std::optional<ChestLight> find_chest_light(const ImageViewRGB32& image){
+    if (!image){
+        return std::nullopt;
+    }
+    //  Yellow light, nearly white in its middle. Not below the middle of the
+    //  picture: the gadgets next to the player are there, one of them yellow.
+    const int white = white_level(image);
+    return find_light(image, 45, 102, 8, 10, [white](const Colour& c){
+        return c.r * 100 > white * 86 && c.g * 100 > white * 78 &&
+            c.b * 100 < white * 59 && c.b * 100 > white * 20 &&
+            (c.r - c.b) * 100 > white * 35 && c.g * 100 > c.r * 84;
+    });
+}
+std::optional<ChestLight> find_chest_glow(const ImageViewRGB32& image){
+    if (!image){
+        return std::nullopt;
+    }
+    const int white = white_level(image);
+    return find_light(image, 60, 150, 16, 80, [white](const Colour& c){
+        return c.r * 100 > white * 88 && c.g * 100 > white * 88 && c.b * 100 > white * 47;
+    });
 }
 
 

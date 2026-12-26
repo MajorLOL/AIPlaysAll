@@ -78,7 +78,7 @@ struct RaidersRoute{
     //  one starts.
     std::vector<std::vector<RaidersStep>> sweeps;
     size_t repeat_from = 0;
-    //  The chest comes up in view of where the sweeps end.
+    //  Where the sweeps end, the light of the chest can be seen.
     bool chest_in_view = true;
     //  To the chest when its light is not seen.
     std::vector<RaidersStep> to_chest;
@@ -123,13 +123,15 @@ public:
 
 class RaidersDenFarmer : public NintendoSwitch::SingleSwitchProgramInstance{
 public:
-    RaidersDenFarmer();
+    RaidersDenFarmer(GameConsole::ConsoleSystemSession& session);
 
     virtual void program(
         NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope
     ) override;
 
 private:
+    GameConsole::ConsoleSystemSession& m_session;
+
     StaticTextOption HOW_TO;
     StaticTextOption GEAR;
     EnumDropdownOption<RaidersDen> DEN;
