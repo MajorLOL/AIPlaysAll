@@ -71,6 +71,7 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
+| [lin010151](https://github.com/lin010151/splatoon-raiders-farming-marco) and [WenznyYoung](https://github.com/WenznyYoung/Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only), both based on [Deathm0b](https://github.com/Deathm0b/splatoon-raiders-macro) | The ways through the dens of Splatoon Raiders and the gear for them, and what the screens of a round look like (no code or pictures taken) |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
 | [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
