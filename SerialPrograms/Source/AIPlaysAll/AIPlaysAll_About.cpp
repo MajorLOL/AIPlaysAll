@@ -23,6 +23,7 @@
 #include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll_Checkup.h"
+#include "AIPlaysAll_RecognitionFetch.h"
 #include "AIPlaysAll_Testers.h"
 #include "AIPlaysAll_About.h"
 #include "AIPlaysAll_Rollback.h"
@@ -218,6 +219,14 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
             set_update_check_at_start(on);
         });
         layout->addWidget(at_start);
+        //  And what is newer than the build itself: AIPlaysAll_RecognitionFetch.h.
+        QCheckBox* repairs = new QCheckBox(tr_ui("Fetch repairs for new screens of Pokémon GO from github.com while it plays"), &dialog);
+        repairs->setObjectName("ppAboutRepairs");
+        repairs->setChecked(Recognition::fetch_repairs());
+        QObject::connect(repairs, &QCheckBox::toggled, [](bool on){
+            Recognition::set_fetch_repairs(on);
+        });
+        layout->addWidget(repairs);
         //  Which builds: the stable builds, the betas (tried by hand first), or every build.
         QRadioButton* stable = new QRadioButton(tr_ui("Stable builds: a beta that stood a week without a serious report, about one a month"), &dialog);
         stable->setObjectName("ppAboutChannelStable");

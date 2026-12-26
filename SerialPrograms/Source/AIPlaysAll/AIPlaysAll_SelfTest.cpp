@@ -4403,6 +4403,7 @@ int check_updates(Logger& logger){
             QPushButton* install = about->findChild<QPushButton*>("ppAboutInstallButton");
             check(install != nullptr && !install->isHidden(), "a newer build: the button to install it");
             check(about->findChild<QCheckBox*>("ppAboutUpdateAtStart") != nullptr, "the choice to check at the start");
+            check(about->findChild<QCheckBox*>("ppAboutRepairs") != nullptr, "the choice to fetch repairs for the screens of a game");
             QRadioButton* stable_choice = about->findChild<QRadioButton*>("ppAboutChannelStable");
             QRadioButton* beta_choice = about->findChild<QRadioButton*>("ppAboutChannelBeta");
             QRadioButton* dev_choice = about->findChild<QRadioButton*>("ppAboutChannelDev");

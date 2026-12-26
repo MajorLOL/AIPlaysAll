@@ -22,6 +22,7 @@
 #ifndef _WIN32
 #include <signal.h>
 #endif
+#include <opencv2/imgproc.hpp>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDate>
@@ -91,6 +92,7 @@
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
 #include "AIPlaysAll_PokemonGoDaily.h"
@@ -2784,6 +2786,17 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         }
         check(differ == 0, events_report.isEmpty() ? QString("the events of Pokémon GO are read") : events_report.last());
     }
+    //  The repairs of new screens of the game that come between two builds (docs/RECOGNITION.md): the file, what it does, and where it comes from.
+    {
+        QStringList repairs_report;
+        const int differ = PokemonGo::Repair::run_repair_checks(agent_folder + "/../tests/fixtures/recognition_cases.json", repairs_report);
+        for (const QString& line : repairs_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(differ == 0, repairs_report.isEmpty() ? QString("new screens of Pokémon GO can be repaired") : repairs_report.last());
+    }
     //  The lock screen of the phone and the game that dims and locks itself, ported to C++ (issue #31): held to what the Python code did on the
     //  stories of tests/fixtures/lock_golden.json.qz.
     {
@@ -3331,6 +3344,64 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             check(!looker.live_picture().has_value(), "a display that was given another size is looked at with a screenshot first");
             (void)looker.screenshot();
             check(looker.live_picture().has_value(), "and then with the live video again");
+        }
+        //  The repairs of new screens (docs/RECOGNITION.md) on the phone: a tap that goes to another place, a card that is taken away, the map.
+        {
+            Options repaired = options;
+            repaired.folder = scratch.path() + "/repaired";
+            QDir().mkpath(repaired.folder + "/recognition");
+            QFile own(repaired.folder + "/recognition/own.json");
+            const QByteArray red = R"("if": {"pixels": [{"at": [0.4, 0.4], "color": [200, 30, 30]}, {"at": [0.6, 0.6], "color": [200, 30, 30]}]})";
+            const QByteArray repairs = R"({"format": 1, "game": "pokemon-go", "number": 1, "date": "2026-12-26", "repairs": [)"
+                R"({"id": "moved", "kind": "place", "why": "Test", "from": [0.4, 0.4, 0.6, 0.6], "to": [0.25, 0.75], )" + red + "},"
+                R"({"id": "team-up", "kind": "words", "why": "Test", "read": "TEAM UP", "means": "BATTLE PARTY"},)"
+                R"({"id": "in-the-way", "kind": "card", "why": "Test", "on": ["start"], "do": [{"tap": [0.5, 0.25]}], )" + red + "},"
+                R"({"id": "red-map", "kind": "screen", "why": "Test", "is": "mapScreen", )" + red + "}]}";
+            check(own.open(QIODevice::WriteOnly) && own.write(repairs) == repairs.size(), "a file of repairs of one's own");
+            own.close();
+            QStringList said;
+            repaired.repairs = std::make_shared<PokemonGo::Repair::Kit>(repaired.folder, [&](const QString& line, bool){ said << line; });
+            AgentHost fixed("127.0.0.1", port, token, repaired, [&](const QString& line){ said << line; });
+            const QStringList start = read_lines(adb_log);
+            const cv::Mat canvas = fixed.screenshot();
+            fixed.tap(884, 1104);
+            fixed.tap(884, 200);
+            fixed.press(884, 1104, 120);
+            const bool reads = PokemonGo::Text::Reader().available();       //  (without the reader nothing is known of a button: no repair touches it)
+            check(!fixed.repaired(canvas, "menusScreen") && fixed.repaired(canvas, PokemonGo::Repair::AT_START) == reads, "a card is only taken away where the repair says so");
+            const QStringList got = read_lines(adb_log).mid(start.size()).filter("input");
+            const QString place = reads ? "shell input swipe 12 72 12 72 120" : "shell input swipe 24 48 24 48 120";
+            QStringList taps{place, "shell input swipe 24 9 24 9 120", "shell input swipe 24 48 24 48 120"};
+            if (reads){
+                taps << "shell input swipe 24 24 24 24 120";
+            }
+            check(got == taps, "a repaired place gets the tap, the others stay, and the card is tapped (" + got.join(" | ") + "; " + said.join(" | ") + ")");
+            check(fixed.on_map(canvas) && !host.on_map(canvas), "and what the repair calls the map is the map");
+
+            //  The same with a text reader that does not start.
+            Options blind = repaired;
+            blind.tesseract = scratch.path() + "/no-tesseract";
+            QStringList blind_said;
+            AgentHost unread("127.0.0.1", port, token, blind, [&](const QString& line){ blind_said << line; });
+            const QStringList until_then = read_lines(adb_log);
+            unread.tap(884, 1104);
+            check(!unread.repaired(canvas, PokemonGo::Repair::AT_START), "without a reading no card is taken away");
+            const QStringList touched = read_lines(adb_log).mid(until_then.size()).filter("input");
+            check(touched == QStringList{"shell input swipe 24 48 24 48 120"} && !blind_said.filter("could not be").isEmpty(),
+                  "and a tap stays where it was (" + touched.join(" | ") + "; " + blind_said.join(" | ") + ")");
+
+            //  What is thrown away goes by what the game says, not by a repair of words.
+            if (reads){
+                cv::Mat label(120, 700, CV_8UC3, cv::Scalar(255, 255, 255));
+                cv::putText(label, "TEAM UP", cv::Point(40, 85), cv::FONT_HERSHEY_SIMPLEX, 2.2, cv::Scalar(0, 0, 0), 6, cv::LINE_AA);
+                const QString other = fixed.ocr_line(label, 1);
+                QString itself;
+                {
+                    const AgentHost::AsItSays names(fixed);
+                    itself = fixed.ocr_line(label, 1);
+                }
+                check(other == "BATTLE PARTY" && itself == "TEAM UP", "a repair of words counts, but not in the bag (" + other + ", " + itself + ")");
+            }
         }
         //  The walk around a fight and the start of the game (Flow::Host and Start::Host) against the same agent: the real screen is 48 x 96
         //  now, a press of the walk is a press of 120 ms, a swipe is one swipe, BACK is the key, and the game is closed and started by

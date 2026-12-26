@@ -109,10 +109,12 @@ PhoneBot::PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Text
     m_daily.force = force == m_texts.end() ? QString("button") : force->second;
     //  The sight diary, and the bars of the map looks when sight-thresholds.json says other ones.
     m_sight = std::make_unique<Sight::Diary>(m_folder, [this](const QString& line){ m_phone.log(line); });
+    m_usual_th = m_eyes.th;
     if (!m_folder.isEmpty()){
         QString said;
         if (Sight::load_thresholds(m_folder + "/sight-thresholds.json", m_eyes.th, said)){
             log(said);
+            m_usual_th.reset();                         //  (the person's own go before those of a repair)
         }
     }
     //  What the throws learned before (load_cal()).
@@ -346,6 +348,7 @@ void PhoneBot::check_all_full(){
     Bag::check_all_full(*this, m_map);
 }
 int PhoneBot::clean_bag(){
+    const Phone::AgentHost::AsItSays names(m_phone);        //  (what is thrown away goes by what the game says, not by a repair)
     return counted(Parts::BAG, PartCounts::Kind::NORMAL, [&]{ return Bag::clean_bag(*this, m_bag); }, Parts::bag_result);
 }
 void PhoneBot::bag_to_map(){
@@ -1528,6 +1531,9 @@ cv::Mat PhoneBot::quick_screenshot_grab(const std::function<void()>& on_grab){
 }
 
 double PhoneBot::do_map(const cv::Mat& img){
+    if (m_usual_th.has_value()){
+        m_eyes.th = m_phone.repaired_thresholds(*m_usual_th);
+    }
     return Map::do_map(*this, m_map, m_eyes, img);
 }
 double PhoneBot::do_pokestop(const cv::Mat& img){

@@ -178,6 +178,20 @@ std::string phone_rule_refusal(const std::string& button, const std::string& scr
     return std::string();
 }
 
+std::vector<std::string> phone_rule_buttons(const PhoneRules& rules){
+    std::vector<std::string> out;
+    for (const Rule& rule : RULES){
+        if (!(rules.*rule.flag)){
+            continue;
+        }
+        for (const char* const* words = rule.button; *words != nullptr; words++){
+            const std::string text = *words;
+            out.push_back(text.substr(1, text.size() - 2));     //  (without the space at both ends)
+        }
+    }
+    return out;
+}
+
 void phone_rule_button_box(double fx, double fy, double& x, double& y, double& width, double& height){
     width = 0.44;
     height = 0.07;

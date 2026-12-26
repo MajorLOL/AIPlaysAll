@@ -925,6 +925,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 
+## Repairs for new screens of Pokémon GO without a new build (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Recognition.cpp`, `AIPlaysAll_Recognition.h`, `AIPlaysAll_RecognitionFetch.cpp`, `AIPlaysAll_RecognitionFetch.h`, `AIPlaysAll_RecognitionTry.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp`, `AIPlaysAll_PokemonGoRepairs.h`, `AIPlaysAll_PokemonGoRepairsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/recognition/pokemon-go.json`, `Resources/lang/*/recognition-repairs.json`, `Mobile/tests/fixtures/recognition_cases.json`
+- A `.github/workflows/aiplaysall-recognition.yml`, `.github/scripts/check_recognition.py`, `.github/scripts/publish_recognition.sh`, `docs/RECOGNITION.md`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--recognition-try`)
+
 ## A tile for Dragon Quest Monsters 4 (25 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`

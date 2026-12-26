@@ -57,6 +57,9 @@ public:
     virtual std::pair<QString, double> screen_class(const cv::Mat& img) = 0;
     //  Close the game and start it again (the walk back to the map failed).
     virtual void restart_game() = 0;
+    //  A new screen of the game that a repair knows (AIPlaysAll_PokemonGoRepairs.h) is taken away: a tap, or BACK. `screen`: the name of the
+    //  classifier, Repair::AT_START or Repair::IN_MENUS.  False: there is none, and nothing was done.
+    virtual bool repaired(const cv::Mat& img, const QString& screen){ (void)img; (void)screen; return false; }
     //  Ask for the comparison of raw and PNG screenshots again at the next screenshot (a quiet moment).
     virtual void recheck_shot_mode(){}
     //  The Battle screen showed a grey BATTLE button: write down that the battles of today are done.

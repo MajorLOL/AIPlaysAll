@@ -13,6 +13,7 @@
 #include <vector>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoCards.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -389,6 +390,9 @@ std::optional<WayOut> way_out(const cv::Mat& img, const Nav::Lines& lines, const
 
 
 bool close_card(Flow::Host& host, const cv::Mat& img, const Nav::Lines& lines, bool with_x){
+    if (host.repaired(img, Repair::IN_MENUS)){          //  (a screen that is newer than this build)
+        return true;
+    }
     const std::optional<WayOut> out = way_out(img, lines, [&](const cv::Mat& line){ return host.ocr_line(line, 1); }, with_x);
     if (out.has_value()){
         host.log(QString("a card of the game is in the way - tapping %1 at (%2, %3)").arg(out->what).arg(out->at.x).arg(out->at.y));
