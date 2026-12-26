@@ -1718,6 +1718,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroShare.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
