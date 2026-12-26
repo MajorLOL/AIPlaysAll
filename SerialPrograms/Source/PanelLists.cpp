@@ -46,6 +46,7 @@
 #include "AIPlaysAll/AIPlaysAll_Vita.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
+#include "AIPlaysAll/AIPlaysAll_Arknights.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneView.h"
 #include "PanelLists.h"
 
@@ -154,6 +155,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  it for that console only (see AIPlaysAll_Home.h, consoles_of_game()).
     lists.emplace_back(std::make_unique<AIPlaysAll::PokemonGo::PokemonGoList>());
     lists.emplace_back(std::make_unique<AIPlaysAll::Android::AndroidList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::Arknights::ArknightsList>());
 
     //  AIPlaysAll: the Wii U, whose GamePad is a Raspberry Pi (WiiU/vanilla-bridge):
     //  pairing and AI Plays. Shown for that console only (consoles_of_game()).

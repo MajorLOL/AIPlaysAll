@@ -378,6 +378,13 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/OTHERS.md`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Arknights.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsPlay.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ArknightsRecruit.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ButtonMap.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_CaptureCards.cpp`
@@ -429,6 +436,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePlayer.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`

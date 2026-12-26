@@ -1,0 +1,21 @@
+{
+ "@what": "AIPlaysAll: Arknights on the phone.",
+ "@quality": "machine translation",
+ "<b>Experimental:</b> new, and not tried on a phone yet. Stay with it the first time, and tell us how it goes.<br><b>A program that plays for you is most likely against the rules of Arknights</b> and can get the account suspended: use a spare account, at your own risk.<br><b>What it needs:</b> an Android phone on this computer's USB (the setup, console \"Android phone\") with the English version of Arknights, signed in, and its standard home screen (no other theme).<br><b>It never spends</b> Originite Prime, Orundum or money.": "<b>实验性：</b>新程序，尚未在手机上试过。第一次请守在旁边，并告诉我们结果。<br><b>代替你玩的程序很可能违反 Arknights 的规则</b>，账号可能被封：请使用小号，风险自负。<br><b>需要：</b>一台通过 USB 连接到这台电脑的 Android 手机（设置向导中的主机选“Android phone”），装有英文版 Arknights 并已登录，使用标准主界面（不是其他主题）。<br><b>绝不会花费</b> Originite Prime、Orundum 或真钱。",
+ "<b>Let the game download its data:</b><br>After an update the game asks this before it opens. Off: the program stops there. Have the phone on Wi-Fi.": "<b>允许游戏下载数据：</b><br>更新之后，游戏在打开前会询问这一点。关闭时，程序会停在那里。请让手机连上 Wi-Fi。",
+ "<b>What it does:</b> starts the game and goes through the parts below one after the other, each from the home screen. A part that does not work out is skipped, and named at the end.": "<b>功能：</b>启动游戏，从主界面开始逐个完成下面的项目。不成功的项目会跳过，并在最后列出。",
+ "<b>Base:</b><br>Collect the products, the orders and the trust.": "<b>Base：</b><br>收取制造品、订单和信赖。",
+ "<b>Friends:</b><br>Visit the Bases of friends, for credits.": "<b>好友：</b><br>拜访好友的 Base，获取信用。",
+ "<b>Credit Store:</b><br>Claim the credits of the day. Nothing is bought.": "<b>Credit Store：</b><br>领取当天的信用。不会购买任何东西。",
+ "<b>Recruit:</b><br>Hire who is ready and start new recruitments of nine hours, with the tags that promise the most stars.": "<b>Recruit：</b><br>聘用已完成招募的干员，并用最有希望得到高星的标签开始新的九小时招募。",
+ "<b>Leave the tag Senior Operator to me:</b><br>A recruitment with Top Operator among its tags is always left for you to choose. With this on, one with Senior Operator too.": "<b>把标签 Senior Operator 留给我：</b><br>标签中有 Top Operator 的招募始终留给你自己选择。开启此项后，有 Senior Operator 的也会留下。",
+ "<b>Use up the Sanity:</b><br>Repeat the stage you played last (\"To the most recent stage\") with Auto Deploy until the Sanity is used up. Without potions.": "<b>用完 Sanity：</b><br>用 Auto Deploy 重复你最近玩过的关卡（“To the most recent stage”），直到 Sanity 用完。不使用药剂。",
+ "<b>Missions:</b><br>Collect the daily and the weekly missions.": "<b>任务：</b><br>领取每日和每周任务的奖励。",
+ "<b>Close the game at the end</b>": "<b>结束时关闭游戏</b>",
+ "<b>What it does:</b> starts the stage that is open on the phone again and again, with the game's own Auto Deploy. Open the page of the stage first (the one with the blue Start button). A stage has Auto Deploy once you cleared it with 3 stars. With more than one battle a start in the game, each start counts once.": "<b>功能：</b>用游戏自带的 Auto Deploy 反复开始手机上打开的关卡。请先打开关卡页面（有蓝色 Start 按钮的页面）。以 3 星通关后，关卡才有 Auto Deploy。如果游戏设置为每次开始进行多场战斗，每次开始只算一次。",
+ "<b>How many times:</b><br>0: until the Sanity is used up.": "<b>次数：</b><br>0：直到 Sanity 用完。",
+ "<b>Sanity potions:</b><br>When the Sanity is used up, take a potion at most this many times. Originite Prime is never used.": "<b>Sanity 药剂：</b><br>Sanity 用完时，最多使用这么多次药剂。绝不使用 Originite Prime。",
+ "<b>What it does:</b> hires who is ready and fills the empty slots: it reads the five tags, chooses those that promise the most stars and starts a recruitment of nine hours. A recruitment with the tag Top Operator is always left for you to choose.": "<b>功能：</b>聘用已完成招募的干员，并填满空位：读取五个标签，选出最有希望得到高星的标签，然后开始九小时的招募。标签中有 Top Operator 的招募始终留给你自己选择。",
+ "<b>New recruitments:</b><br>Start at most this many. Each one takes a Recruitment Permit.": "<b>新的招募：</b><br>最多开始这么多次。每次消耗一张 Recruitment Permit。",
+ "<b>Refresh the tags:</b><br>When no tag promises more than 3 stars, ask for new tags as long as the game allows it.": "<b>刷新标签：</b><br>没有标签能带来 3 星以上时，只要游戏允许，就换一批新标签。"
+}

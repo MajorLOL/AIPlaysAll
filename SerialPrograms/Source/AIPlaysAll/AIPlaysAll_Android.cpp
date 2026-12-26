@@ -47,6 +47,7 @@
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PhoneRules.h"
+#include "AIPlaysAll_PhoneUsb.h"
 #include "AIPlaysAll_Android.h"
 
 namespace PokemonAutomation{
@@ -90,9 +91,13 @@ PhoneAddress phone_of(Logger& logger){
     }
     return phone;
 }
+//  (This computer makes a token for the phone on its own USB when the setup kept none.)
+QString token_of(const PhoneAddress& phone){
+    return PhoneUsb::is_usb(phone.host) ? PhoneUsb::agent_token() : mobile_token();
+}
 MobileAgent agent_of(Logger& logger){
     const PhoneAddress phone = phone_of(logger);
-    return MobileAgent(phone.host, phone.port, mobile_token());
+    return MobileAgent(phone.host, phone.port, token_of(phone));
 }
 
 void check_agent(Logger& logger, const MobileAgent& agent, MobileInfo& info){
@@ -742,7 +747,7 @@ public:
         const Model model = MODEL;
 
         const PhoneAddress phone = phone_of(env.logger());
-        const MobileAgent agent(phone.host, phone.port, mobile_token());
+        const MobileAgent agent(phone.host, phone.port, token_of(phone));
         MobileInfo info;
         check_agent(env.logger(), agent, info);
         env.log(
@@ -755,7 +760,7 @@ public:
         //  of a second or more. Without a picture in ten seconds: screenshots.
         std::unique_ptr<MobileVideo> video;
         if (LIVE && info.width > 0 && info.height > 0){
-            video = std::make_unique<MobileVideo>(phone.host, phone.port, mobile_token(), 10, 720, true, true);
+            video = std::make_unique<MobileVideo>(phone.host, phone.port, token_of(phone), 10, 720, true, true);
             video->start();
             QImage first;
             if (video->wait_newer(first, 0, 10000)){
