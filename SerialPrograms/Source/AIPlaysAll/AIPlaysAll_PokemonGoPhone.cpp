@@ -270,7 +270,18 @@ void AgentFingers::failed(const QString& what, const QString& why){
     }
 }
 
+bool AgentFingers::left_out() const{
+    if (!m_allowed || m_allowed()){
+        return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));     //  (who taps on and on counts on a touch that takes a while)
+    return true;
+}
+
 void AgentFingers::touch(const QString& kind, int x, int y, int ms){
+    if (left_out()){
+        return;
+    }
     const Point p = to_real(x, y);
     QString error;
     if (!m_agent.touch(kind, p.x, p.y, ms, &error)){
@@ -291,6 +302,9 @@ void AgentFingers::motion(int x, int y){
 }
 
 void AgentFingers::swipes(const std::vector<Stroke>& strokes){
+    if (left_out()){
+        return;
+    }
     std::vector<MobileStroke> list;
     for (const Stroke& s : strokes){
         const Point a = to_real(s.x1, s.y1);
@@ -451,6 +465,7 @@ AgentHost::AgentHost(const QString& address, int port, const QString& token, con
         this->log("battle: the phone did not say how big its screen is (" + error + "): the touches are made as if it were the canvas");
     }
     m_fingers = std::make_unique<AgentFingers>(m_agent, m_width, m_height, m_log);
+    m_fingers->set_allowed([this]{ return !m_front_busy || std::this_thread::get_id() == m_front_thread; });
 }
 
 AgentHost::~AgentHost(){
@@ -576,7 +591,38 @@ void AgentHost::log(const QString& text){
     }
 }
 
+void AgentHost::set_front_watch(std::function<void(bool)> watch, bool game_up, double every, double sometimes){
+    m_front_thread = std::this_thread::get_id();
+    m_front_every = every;
+    m_front_sometimes = sometimes;
+    m_front_at = 0;
+    m_front_seen = 0;
+    m_game_up = game_up;
+    m_front_watch = std::move(watch);
+}
+
+void AgentHost::ask_front(bool unknown){
+    //  (the pictures of a throw are made by threads of their own; and what the watch does itself takes screenshots too)
+    if (std::this_thread::get_id() != m_front_thread || !m_front_watch || m_front_busy || !m_game_up){
+        return;
+    }
+    //  (A map does not put off the question about the unknown screen after it: that is where another app shows up first.)
+    const double last = unknown ? m_front_at : std::max(m_front_at, m_front_seen);
+    if (last > 0 && now_seconds() - last < (unknown ? m_front_every : m_front_sometimes)){
+        return;
+    }
+    struct Busy{
+        AgentHost& host;
+        explicit Busy(AgentHost& owner) : host(owner){ host.m_front_busy = true; }
+        Busy(const Busy&) = delete;
+        Busy& operator=(const Busy&) = delete;
+        ~Busy(){ host.m_front_busy = false; host.m_front_at = now_seconds(); }
+    } busy(*this);
+    m_front_watch(unknown);
+}
+
 cv::Mat AgentHost::screenshot(){
+    ask_front(false);
     //  A screenshot that fails once is mostly a hiccup of the phone or the agent (debug report 10 Dec 2026: 36 of about 400
     //  in a night, "could not be read" and "did not answer in time", each one ending a whole step such as the bag
     //  clean-up). So it is asked again: 3 times in all, a time-out (15 s each) only twice.
@@ -1010,6 +1056,19 @@ bool AgentHost::has_models(){
 }
 
 std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
+    const std::pair<QString, double> seen = guess_screen(img);
+    if (seen.second < Catch::TH_CLASS || (seen.first != "mapScreen" && seen.first != "encounterScreen")){
+        ask_front(true);
+    }else if (std::this_thread::get_id() == m_front_thread){
+        m_front_seen = now_seconds();
+        if (seen.first == "encounterScreen"){
+            m_front_at = m_front_seen;                  //  (no question in the middle of a throw)
+        }
+    }
+    return seen;
+}
+
+std::pair<QString, double> AgentHost::guess_screen(const cv::Mat& img){
     SpentClock clock(m_spent_models);
     std::lock_guard<std::mutex> lock(m_models_lock);
     Models::Models* models = models_locked();
@@ -1154,6 +1213,11 @@ void AgentHost::restart_game(){
         note_run_recovery("Pokemon GO had to be started again");
     }
     m_started_package = m_options.package;
+    m_game_up = false;                                  //  (stop_game() says so too; from here on until it is up another screen is no surprise)
+    struct Up{
+        std::atomic<bool>& up;
+        ~Up(){ up = true; }
+    } up{m_game_up};
     Start::restart_game(*this);
 }
 
@@ -1221,6 +1285,7 @@ bool AgentHost::no_more(){
 }
 
 void AgentHost::stop_game(){
+    m_game_up = false;
     QString error;
     if (!m_agent.app_stop(m_options.package, &error)){
         throw std::runtime_error("closing the game failed: " + error.toStdString());

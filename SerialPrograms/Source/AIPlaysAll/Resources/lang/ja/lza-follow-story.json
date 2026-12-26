@@ -1,0 +1,5 @@
+{
+ "<b>Game Language:</b><br>For the names of the places to fly to.": "<b>ゲームの言語：</b><br>空を飛んで移動する場所の名前に使います。",
+ "<b>Z-A Royale:</b><br>When the minimap shows no mission, the story often waits for ticket points: battle in the Battle Zones by night until it goes on. By day the program waits for the night.": "<b>ZAロワイヤル：</b><br>ミニマップにミッションが表示されないときは、多くの場合、ストーリーを進めるためにチケットポイントが必要です。ストーリーが進むまで、夜にバトルゾーンでバトルします。昼の間は、夜になるのを待ちます。",
+ "<b>Loads of the save:</b><br>When it cannot go on, load the latest save and try again, up to this many times without a mission completed in between.": "<b>セーブをロードする回数：</b><br>先に進めなくなったら、最新のセーブをロードしてやり直します。その間にミッションを1つも完了できない場合、ロードはこの回数までです。"
+}

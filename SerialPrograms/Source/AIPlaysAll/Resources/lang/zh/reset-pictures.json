@@ -1,0 +1,3 @@
+{
+ "<b>Picture of Every Reset:</b><br>How many pictures to keep, one of each look for a shiny, to check afterwards that none was missed. The oldest go first; 0 keeps none. They are in Screenshots/ResetPictures, with a page (index.html) that shows them all.": "<b>每次重置的图片：</b><br>要保留多少张图片；每次查看是否为异色时保存一张，方便事后检查有没有漏掉异色。最旧的会先删除；0 表示不保留。图片位于 Screenshots/ResetPictures，其中有一个可显示全部图片的页面（index.html）。"
+}

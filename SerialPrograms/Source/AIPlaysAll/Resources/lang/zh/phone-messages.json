@@ -1,0 +1,9 @@
+{
+ "On your phone, without Discord": "发送到手机，无需 Discord",
+ "ntfy is a free app that shows the same messages on your phone, with their picture. You need no account. Whoever knows the name of your topic can read along, so this button makes one that nobody can guess.": "ntfy 是一款免费应用，可以在手机上显示同样的消息，图片也会一起显示。无需注册账户。任何知道你的主题名称的人都能看到这些消息，所以这个按钮会生成一个没人猜得到的名称。",
+ "Messages on my phone": "在手机上接收消息",
+ "1. Install the app ntfy on your phone (Google Play, the App Store or F-Droid).\n2. Press + in the app and type the name of your topic: %1\n3. Here: Send a test message.": "1. 在手机上安装应用 ntfy（Google Play、App Store 或 F-Droid）。\n2. 在应用中点按 +，然后输入你的主题名称：%1\n3. 回到这里：点击“发送测试消息”。",
+ "About ntfy": "关于 ntfy",
+ "The table below takes other addresses too. A topic on an ntfy server of your own: ntfy://server/topic. Any other address (Home Assistant, n8n, a program of your own) gets the message as JSON, without the picture.": "下方的表格也可以填写其他地址。你自己的 ntfy 服务器上的主题：ntfy://server/topic。其他任何地址（Home Assistant、n8n、你自己的程序）都会收到 JSON 格式的消息，不含图片。",
+ "Every address took the message: look in your channels and on your phone.": "所有地址都已收到消息：请查看你的频道和手机。"
+}

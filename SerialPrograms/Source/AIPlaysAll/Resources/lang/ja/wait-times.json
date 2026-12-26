@@ -1,0 +1,18 @@
+{
+ "<b>Wait times:</b><br>How long the programs wait for what they look for, such as a menu or the YES/NO box. Automatic: measured at the start of each program (how fast this computer gets the picture of the capture card) and learned per game and console (a game that needs longer, such as slow text, gets more time the next waits). Never shorter than the program's own times. The measurement and its advice are in the log and in the self-test.": "<b>待ち時間：</b><br>メニューや「YES/NO」の選択肢など、探しているものが現れるまでプログラムがどのくらい待つかを設定します。自動（Automatic）：各プログラムの開始時に測定し（このPCがキャプチャーボードの映像をどのくらい速く取得できるか）、ゲームとゲーム機ごとに学習します（文字の表示が遅いなど、長めに待つ必要があるゲームでは、次からの待ち時間が長くなります）。プログラム本来の時間より短くなることはありません。測定結果とアドバイスは、ログとセルフテストで確認できます。",
+ "Speed of the computer and the picture": "PCと映像の速さ",
+ "No picture came from the capture card at the start of the program: choose it under the video.": "プログラムの開始時に、キャプチャーボードから映像が届きませんでした。映像の下でキャプチャーボードを選んでください。",
+ "The picture is %1: set the capture card to 1080p under the video. The programs read 1080p, a larger picture is only more work.": "映像は%1です。映像の下で、キャプチャーボードを1080pに設定してください。プログラムは1080pで読み取るため、それより大きい映像は負荷が増えるだけです。",
+ "The capture card sends %1 frames a second and this computer needs %2 ms for each: set it to 1080p60 under the video (60 is enough for every console), that is half the work.": "キャプチャーボードは1秒に%1フレームを送り、このPCは1フレームの処理に%2 msかかっています。映像の下で1080p60に設定してください（どのゲーム機でも60で十分です）。負荷が半分になります。",
+ "The capture card sends only %1 frames a second: put it in a USB 3 port (blue), or a lower resolution under the video.": "キャプチャーボードが送っているのは、1秒に%1フレームだけです。USB 3ポート（青）に接続するか、映像の下で解像度を下げてください。",
+ "This computer needs %1 ms to convert a picture: close the preview in OBS and other programs that use the card or the processor.": "このPCは映像の変換に%1 msかかっています。OBSのプレビューや、キャプチャーボードまたはCPUを使うほかのプログラムを閉じてください。",
+ "The picture is %1 ms old when the program can use it: a capture card without passthrough delay, 60 frames a second, and fewer programs on the computer help.": "プログラムが映像を使える時点で、映像は%1 ms遅れています。パススルー遅延のないキャプチャーボードを使う、1秒60フレームにする、PCで動かすプログラムを減らす、といった方法で改善します。",
+ "The processor was %1% busy: close what is not needed (a browser with video, a game, OBS's preview).": "CPU使用率は%1%でした。不要なもの（動画を再生しているブラウザー、ゲーム、OBSのプレビュー）を閉じてください。",
+ "Not measured yet: it is measured at the start of each program (Settings, \"Wait times\" on Automatic).": "まだ測定していません。測定は各プログラムの開始時に行われます（「設定」の「待ち時間」が自動（Automatic）の場合）。",
+ "Last measured (%1): picture %2x%3 at %4 frames a second, %5 ms to get one, %6 ms old when used.": "前回の測定（%1）：映像%2x%3、1秒に%4フレーム、取得に%5 ms、使用時の遅れ%6 ms。",
+ "Last measured (%1): no picture.": "前回の測定（%1）：映像なし。",
+ "Processor: %1, %2 threads.": "CPU：%1、%2スレッド。",
+ "The programs wait x%1 as long for this hardware.": "このハードウェアに合わせて、プログラムは%1倍の時間待ちます。",
+ "Learned longer waits: %1.": "学習して延ばした待ち時間：%1。",
+ "A game that needs longer waits often has its text speed on Slow or Mid: put it on Fast in the game's options.": "長めの待ち時間が必要なゲームは、文字の速さが「おそい（Slow）」か「ふつう（Mid）」になっていることがよくあります。ゲームのオプションで「はやい（Fast）」にしてください。"
+}

@@ -1,0 +1,7 @@
+{
+ "Port %1 is held by a program that does not answer, most likely an old AIPlaysAll that hangs. Close it: open Task Manager (Ctrl+Shift+Esc) and end the AIPlaysAll that says \"Not responding\" or has no window; or type \"netstat -ano | findstr :%1\" in a command prompt: the last number is the process id (the PID column of Task Manager). Then try again.": "端口 %1 被一个没有响应的程序占用，很可能是卡死的旧 AIPlaysAll。请关闭它：打开任务管理器（Ctrl+Shift+Esc），结束显示“未响应”（Not responding）或没有窗口的 AIPlaysAll；或者在命令提示符中输入“netstat -ano | findstr :%1”：最后一个数字是进程 ID（任务管理器中的 PID 列）。然后重试。",
+ "Port %1 is held by another program, not by AIPlaysAll. Close that program: \"netstat -ano | findstr :%1\" in a command prompt shows its process id (the last number, the PID column of Task Manager). Then try again.": "端口 %1 被其他程序占用，不是 AIPlaysAll。请关闭那个程序：在命令提示符中输入“netstat -ano | findstr :%1”可以看到它的进程 ID（最后一个数字，即任务管理器中的 PID 列）。然后重试。",
+ "Port %1 is in use; AIPlaysAll is still asking who holds it. Try again in a moment.": "端口 %1 正在使用中；AIPlaysAll 仍在查询是谁占用了它。请稍后重试。",
+ "Or choose another port for the phone in the settings of OBS.": "或者在 OBS 的设置中为手机选择其他端口。",
+ "Served by another AIPlaysAll window, on the same port: OBS gets the phone from there.": "由另一个 AIPlaysAll 窗口通过同一端口提供：OBS 从那里获取手机画面。"
+}

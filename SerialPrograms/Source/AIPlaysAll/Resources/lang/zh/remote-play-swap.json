@@ -1,0 +1,13 @@
+{
+ "The board makes itself player 2: waiting until the board answers.": "开发板正在将自己设为玩家 2：正在等待开发板响应。",
+ "The board makes itself player 2: it goes to Controllers > Change Grip/Order. Do not press yet.": "开发板正在将自己设为玩家 2：它正在前往“手柄”→“更改握法/顺序”画面。请先不要按键。",
+ "Now press L and R on your own controller (Joy-Cons: on both): you become player 1. %1 s left.": "现在请在你自己的手柄上按 L 和 R（Joy-Con：左右两只都要按）：你将成为玩家 1。剩余 %1 秒。",
+ "Now press L and R on your own controller (Joy-Cons: on both): the board presses in %1 s (no picture of the capture card).": "现在请在你自己的手柄上按 L 和 R（Joy-Con：左右两只都要按）：开发板将在 %1 秒后按键（没有采集卡画面）。",
+ "The board presses L and R (player 2), then A for Done, and goes back to the game.": "开发板会按 L 和 R（玩家 2），然后按 A 选择“完成”，并返回游戏。",
+ "Done: you are player 1, the board is player 2.": "完成：你是玩家 1，开发板是玩家 2。",
+ "No press of yours was seen: the board is player 1 again. Press \"Make the board player 2\" to try again.": "没有检测到你的按键：开发板恢复为玩家 1。点击“将开发板设为玩家 2”重试。",
+ "The board did not answer: it stays player 1. Is it on the setup page?": "开发板没有响应：它仍是玩家 1。它是否显示在设置向导页面上？",
+ "Stopped: the board may still be in the menu of the Switch.": "已停止：开发板可能仍停留在 Switch 的菜单中。",
+ "Make the board player 2": "将开发板设为玩家 2",
+ "Without co-op the board is player 1. When you invite player 2 or choose their gamepad, the board goes to Controllers > Change Grip/Order by itself: you press L and R on your own controller (you are player 1), then the board presses L and R (player 2) and goes back to the game. Experimental.": "没有 Co-op 时，开发板是玩家 1。当你邀请玩家 2 或为其选择手柄时，开发板会自动前往“手柄”→“更改握法/顺序”画面：你在自己的手柄上按 L 和 R（你是玩家 1），然后开发板按 L 和 R（玩家 2）并返回游戏。实验性。"
+}

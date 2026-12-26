@@ -1,0 +1,16 @@
+{
+ "<b>One part of a program keeps failing (while the rest goes on):</b><br>A Pokemon it cannot find, a battle it cannot start: as often in a row as below, over all runs, then again at twice as often; and a message when it works again. Says what it cost and why, and pings. Tags: Programs, Stuck, Notifs.": "<b>程序的某个环节持续失败（其余部分仍在继续）：</b><br>例如找不到某只宝可梦，或无法开始对战：连续失败达到下方设定的次数时发送消息（跨所有运行累计），达到两倍次数时再次发送；恢复正常时也会发送消息。消息会说明损失了多少时间以及原因，并提及（ping）你。标签：Programs、Stuck、Notifs。",
+ "<b>A part keeps failing after (times in a row):</b><br>0: never told, not in the log either. What often fails by itself (a ball, a rare Pokemon) is told after four times as many that cost 10 minutes.": "<b>某个环节连续失败多少次后通知：</b><br>0：从不通知，也不写入日志。本来就经常失败的环节（例如投球、稀有的宝可梦），要达到四倍次数并且损失了 10 分钟才会通知。",
+ "What failed": "失败的环节",
+ "%1 of %2": "%1 / %2",
+ "Of all these runs": "以上所有运行",
+ "What failed in the run that ended at %1": "在 %1 结束的运行中失败的环节",
+ "Nothing failed here. (Runs of an older build did not count their parts.)": "这里没有任何失败。（旧版本的运行没有统计各环节。）",
+ "The most time lost first. Pick a run above to see only that one. In a row: the failures since it last worked, over all runs; the Discord panel says after how many you get a message.": "损失时间最多的排在最前。在上方选择一次运行，可只查看该次运行。连续次数：自上次成功以来的失败次数，跨所有运行累计；达到多少次会收到消息，请查看 Discord 面板。",
+ "Keeps failing: %1 (%2x)": "持续失败：%1（%2 次）",
+ "Part": "环节",
+ "Failed": "失败",
+ "In a row": "连续次数",
+ "Time lost": "损失时间",
+ "Why": "原因"
+}

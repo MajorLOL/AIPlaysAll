@@ -1,0 +1,18 @@
+{
+ "An address on the internet works too, when that service speaks the same API. What you send then goes to that service, and it can cost money: fill in its price below.": "如果某个互联网服务支持相同的 API，也可以使用它的地址。此时你发送的内容会传到该服务，并且可能产生费用：请在下方填写其价格。",
+ "Its price in US dollars for a million tokens. Empty: free on your own network. Filled in: the cost limits below count it.": "每百万 token 的价格，以美元计。留空：在你自己的网络中免费。填写后：下方的费用上限会将其计入。",
+ "Read, such as 0.10": "读取，例如 0.10",
+ "Written, such as 0.50": "写入，例如 0.50",
+ "Price of a million tokens read": "每百万读取 token 的价格",
+ "Price of a million tokens written": "每百万写入 token 的价格",
+ "The service's own page with prices has them, as input and output. For this address and this model: after a change of those, fill it in again.": "该服务自己的价格页面上列有这些价格，即输入（input）和输出（output）。此价格仅用于当前地址和当前模型：更改其中任何一项后，请重新填写。",
+ "Asks the server for its models, then gives the model a tool to call and a picture to look at. A big model may take a minute.": "先向服务器询问它有哪些模型，然后让模型调用一个工具并查看一张图片。大型模型可能需要一分钟。",
+ "With a local model the model choices of the chat and of the AI Plays programs and the effort are not used, and the cost limits only for a model with a price. The API key of Claude stays saved: switch back above at any time.": "使用本地模型时，聊天和 AI Plays 程序的模型选择以及思考强度不会生效，费用上限也只对设有价格的模型生效。Claude 的 API 密钥会继续保存：你随时可以在上方切换回来。",
+ "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your own network.": "使用你自己的模型 %1 运行。你输入的内容，以及它用工具查到的内容，都会发送到你自己网络中的 %2。",
+ "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2.": "使用模型 %1 运行。你输入的内容，以及它用工具查到的内容，都会发送到 %2。",
+ "What this conversation used so far, and what that costs at the price in the settings (an estimate). Each message sends the conversation along again, now about %1 tokens: a new chat starts small.": "此对话到目前为止的用量，以及按设置中的价格计算的费用（估算值）。每条消息都会把整段对话重新发送一遍，目前约为 %1 个 token：开始新聊天后，用量会重新从少量开始。",
+ "Fill in both prices (0: free). Until then the cost limits do not count this model.": "请填写两个价格（0：免费）。在此之前，费用上限不会计入此模型。",
+ "This address is not on your own network, so it can cost money. Fill in both prices (0: free). Until then the cost limits do not count this model.": "此地址不在你自己的网络中，因此可能产生费用。请填写两个价格（0：免费）。在此之前，费用上限不会计入此模型。",
+ "This address starts with http://, not https://: others can read what you send on its way, the key too.": "此地址以 http:// 开头，而不是 https://：他人可以在传输途中读取你发送的内容，包括密钥。",
+ "That is not a price: enter a number like 0.10.": "这不是有效的价格：请输入类似 0.10 的数字。"
+}

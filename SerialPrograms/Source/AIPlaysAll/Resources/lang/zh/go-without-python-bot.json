@@ -1,0 +1,4 @@
+{
+ "Runs one part of the Pokémon GO bot on its own, from the screen the game is on: a look at what the bot sees (no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. AIPlaysAll itself runs it (experimental).": "从游戏当前所在的画面开始，单独运行 Pokémon GO 机器人的某一个部分：查看机器人看到的内容（不进行点击）、实时画面、一场 GO 对战联盟对战或正在进行的战斗、一场 GO 火箭队对战、一次投球、包包、GO Pass 奖励、宝可梦盒、礼物。由 AIPlaysAll 自己运行（实验性）。",
+ "Not in %1: %2. Without them AIPlaysAll cannot see the game of the phone.": "%1 中缺少：%2。没有这些文件，AIPlaysAll 就无法识别手机上的游戏画面。"
+}

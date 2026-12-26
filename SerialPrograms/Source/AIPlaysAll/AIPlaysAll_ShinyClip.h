@@ -11,17 +11,22 @@
  *  message has a screenshot, and the "take video" options press the Capture
  *  button of the console. Here:
  *
+ *    - a program that can meet a shiny has a ShinyClipScope: while it runs, the
+ *      last 12 seconds are kept at 15 pictures a second (the history's own 2 do
+ *      not show the sparkles; AIPlaysAll_ClipRate.h);
+ *    - the clip is those 12 seconds, without sound (the history has none), in a
+ *      size that Discord takes: about 768 x 432;
  *    - the clip is saved in Screenshots/ShinyClips, with the program and the
  *      time in its name, so it is kept even when no message is sent;
  *    - when the notification of the program has a place to go to, the clip
  *      follows in a message of its own ("Shiny clip") if it is small enough
- *      for Discord. A clip that is too big stays in the folder, and the log
- *      says so (a shorter history or a lower picture rate makes it smaller);
+ *      for Discord. A clip that is too big after all stays in the folder, and
+ *      the log says so;
  *    - nothing is sent that is not the video of the console itself, and the
  *      message has only the name of the file, not the folder it is in.
  *
- *  With the history switched off ("History (seconds)" at 0) there is no
- *  clip; the log says that.
+ *  With the history switched off (the option itself, or "History (seconds)"
+ *  at 0) there is no clip; the log says that.
  *
  */
 
@@ -37,6 +42,7 @@ namespace PokemonAutomation{
 
 class ProgramEnvironment;
 class EventNotificationOption;
+class StreamHistorySession;
 class VideoStream;
 
 namespace AIPlaysAll{
@@ -46,6 +52,26 @@ namespace AIPlaysAll{
 //  10 MiB for a server without boosts (it was 8 before, and 25 in a short
 //  time): under both of the older ones.
 const uint64_t CLIP_SEND_LIMIT = 8 * 1024 * 1024;
+
+//  What the clip is made for: an encoder may go somewhat over what it is asked.
+const uint64_t CLIP_VIDEO_BYTES = CLIP_SEND_LIMIT / 10 * 9;
+
+//  At the top of every program that can send a clip: while it exists, this
+//  console's history keeps enough for one. After it, also when the program ends
+//  by an exception, the user's own setting holds again. Several at once (on one
+//  console, or each on its own) are fine.
+class ShinyClipScope{
+public:
+    //  A ConsoleHandle is one.
+    explicit ShinyClipScope(const StreamHistorySession& history);
+    ~ShinyClipScope();
+
+    ShinyClipScope(const ShinyClipScope&) = delete;
+    void operator=(const ShinyClipScope&) = delete;
+
+private:
+    const StreamHistorySession& m_history;
+};
 
 //  The name of a clip: "Shiny-<program>-<time>.mp4". Only letters, digits,
 //  "-" and "_" of the program's name stay (a name with a space or a slash in
@@ -59,7 +85,7 @@ std::string clip_size_text(uint64_t bytes);
 //  the limit.
 bool clip_can_be_sent(uint64_t bytes);
 
-//  Saves the last seconds of the stream as a clip. Returns the path of the
+//  Saves the last 12 seconds of the stream as a clip. Returns the path of the
 //  file, or an empty string when there is none (and says why in the log): the
 //  history is off or empty, or the file could not be written. It takes a few
 //  seconds. Does not stop the program for a problem with a file.

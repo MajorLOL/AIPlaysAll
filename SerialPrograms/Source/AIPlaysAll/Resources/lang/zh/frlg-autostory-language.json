@@ -1,0 +1,3 @@
+{
+ "<b>Game language:</b><br>The language of your game: the program reads the game's text in it. Automatic: the program reads the words of the load menu (CONTINUE, NEW GAME) as the game starts, or of the start menu (it presses START and B once, in the overworld); if that fails, English, and the log says so. English and Spanish for now. <b>Spanish is new and experimental:</b> its words are the game's own Spanish text, but it has not been played on a console yet.": "<b>游戏语言：</b><br>你的游戏所使用的语言：程序会按此语言读取游戏文字。自动（Automatic）：程序会在游戏启动时读取载入菜单中的文字（CONTINUE、NEW GAME），或读取开始菜单中的文字（在地图画面按一次 START 和 B）；如果失败，则使用英语，并在日志中说明。目前支持英语和西班牙语。<b>西班牙语为新增的实验性功能：</b>所用文字来自游戏自身的西班牙语文本，但尚未在主机上实际游玩过。"
+}

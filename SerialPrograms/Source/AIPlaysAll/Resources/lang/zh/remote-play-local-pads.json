@@ -1,0 +1,10 @@
+{
+ "Co-op": "Co-op",
+ "Co-op: players 2, 3 and 4": "Co-op：玩家 2、3、4",
+ "Played with:": "操控方式：",
+ "A friend over the internet (link and code)": "通过互联网加入的朋友（链接和代码）",
+ "Gamepad on this computer: %1": "此电脑上的手柄：%1",
+ "Gamepads of this computer are not in this build": "此版本不支持使用这台电脑上的手柄",
+ "Gamepad connected: %1": "手柄已连接：%1",
+ "Gamepad not connected: %1": "手柄未连接：%1"
+}

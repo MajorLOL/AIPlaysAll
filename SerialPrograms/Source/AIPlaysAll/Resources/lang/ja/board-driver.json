@@ -1,0 +1,7 @@
+{
+ "A board is plugged in, but Windows has no driver for it.": "マイコンボードは接続されていますが、Windowsにそのドライバーがありません。",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "USBチップは%1です。%2ドライバーをインストールしてから、マイコンボードを抜いて、もう一度接続してください。",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "COMポートが見つかりません。ゲーム機用のマイコンボードが接続されていないか、USBケーブルが充電専用か、ドライバーがありません。",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "まだCOMポートが表示されませんか？USBチップ（CP210xまたはCH340）のドライバーをインストールしてください。セットアップにそれぞれのボタンがあります。",
+ "CH343 driver": "CH343ドライバー"
+}

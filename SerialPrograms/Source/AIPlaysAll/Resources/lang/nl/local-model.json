@@ -1,10 +1,7 @@
 {
- "A local model answers (Settings, Where the AI runs).": "Een lokaal model antwoordt (Instellingen, Waar de AI draait).",
- "A local model answers: %1. It is chosen under \"Where the AI runs\".": "Een lokaal model antwoordt: %1. Je kiest het onder \"Waar de AI draait\".",
  "Asking the local model... (a big model may take a minute)": "Het lokale model wordt gevraagd... (een groot model kan een minuut duren)",
  "Enter the address of the server and the name of the model first.": "Vul eerst het adres van de server en de naam van het model in.",
  "Fills in the usual address of that server on this computer.": "Vult het gebruikelijke adres van die server op deze computer in.",
- "It works: everything of AIPlaysAll's AI goes to this model now.": "Het werkt: alle AI van AIPlaysAll gaat nu naar dit model.",
  "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, llama.cpp...) and is the address right?": "Geen antwoord van de server van het lokale model op %1 (%2). Draait de server (Ollama, LM Studio, llama.cpp...) en klopt het adres?",
  "No key: most local servers need none.": "Geen sleutel: de meeste lokale servers hebben er geen nodig.",
  "Not everything works with this model: see above.": "Niet alles werkt met dit model: zie hierboven.",
@@ -25,7 +22,6 @@
  "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays work through tools: choose a model that supports them.": "Tools: het antwoordde zonder de tool aan te roepen waarom gevraagd was. De chat en AI Plays werken via tools: kies een model dat ze ondersteunt.",
  "Tools: no. %1": "Tools: nee. %1",
  "Tools: yes, it called the tool it was given.": "Tools: ja, het riep de gegeven tool aan.",
- "Where the AI runs": "Waar de AI draait",
  "Claude, through Anthropic's API (the default)": "Claude, via de API van Anthropic (standaard)",
  "A local model (Ollama, LM Studio, llama.cpp...)": "Een lokaal model (Ollama, LM Studio, llama.cpp...)",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "De server moet de Messages API spreken (op /v1/messages): Ollama 0.14 of nieuwer, LM Studio 0.4.1 of nieuwer en llama-server van llama.cpp vanaf december 2025 doen dat. Het model moet tools ondersteunen (alle AI van AIPlaysAll werkt daarmee), en voor AI Plays en \"look at the game\" moet het plaatjes kunnen zien (een vision-model, zoals Qwen3-VL of Gemma 3). Geef het een context van 32.768 tokens of meer: alleen de instructies van AI Plays zijn al lang.",

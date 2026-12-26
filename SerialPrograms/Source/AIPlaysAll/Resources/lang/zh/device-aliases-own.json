@@ -1,0 +1,9 @@
+{
+ "<b>Device Aliases:</b><br>Choose names for what this installation uses: its board or phone, its capture card and the sound of that. They are added when Global Settings opens. Devices of other installations are not listed; a name they were given here is kept.<br>An empty alias uses the original name.": "<b>设备别名：</b><br>为此实例使用的设备命名：它的开发板或手机、采集卡以及采集卡的声音。打开“全局设置”时会自动添加这些设备。其他实例的设备不会列出；它们在此处已有的名称会保留。<br>别名留空则使用原始名称。",
+ "Device Type": "设备类型",
+ "Device ID": "设备 ID",
+ "Original Name": "原始名称",
+ "Alias": "别名",
+ "Use original name": "使用原始名称",
+ "Serial": "串口"
+}

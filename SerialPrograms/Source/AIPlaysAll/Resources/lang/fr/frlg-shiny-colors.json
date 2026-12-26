@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : reconnaître aussi un chromatique à ses couleurs dans FireRed et LeafGreen, dans cette langue.",
+ "<font size=4><b>Shiny Color Settings:</b></font>": "<font size=4><b>Réglages des couleurs chromatiques :</b></font>",
+ "<b>Look at the Colors Too (experimental):</b><br>A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. Turn this off if a program stops for Pokemon that are not shiny.": "<b>Regarder aussi les couleurs (expérimental) :</b><br>Un Pokémon sauvage aux couleurs chromatiques de son espèce compte comme chromatique, même si le son chromatique n'a pas été entendu. Désactivez cette option si un programme s'arrête pour des Pokémon qui ne sont pas chromatiques."
+}

@@ -1,0 +1,4 @@
+{
+ "<b>Predictions:</b><br>When a gym leader's part of the story begins, the chat may bet for 2 minutes with !bet win or !bet lose. A right guess is a point (no money, no coins); the best are named after the battle. Points are kept in AIPlaysAll-Commentary-Predictions.json.": "<b>勝敗予想：</b><br>ストーリーがジムリーダーのパートに入ると、チャットは2分間、!bet winまたは!bet loseで予想できます。当たると1ポイントです（お金もコインも使いません）。バトルのあとに、上位の人の名前を発表します。ポイントはAIPlaysAll-Commentary-Predictions.jsonに保存されます。",
+ "<b>Summary of the run every so many minutes:</b><br>What the run did (chapters, badges, lost battles, detours) on the stream, in Discord (Stream) and as a marker; also when the run ends. 0: never.": "<b>この分数ごとに実行のまとめを出す：</b><br>実行中にあったこと（章、ジムバッジ、負けたバトル、寄り道）を、配信、Discord（Stream）、マーカーに出します。実行が終わったときにも出します。0：出さない。"
+}

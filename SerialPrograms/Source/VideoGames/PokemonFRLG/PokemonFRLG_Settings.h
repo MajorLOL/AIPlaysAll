@@ -54,6 +54,10 @@ public:
     FloatingPointOption SHINY_SOUND_THRESHOLD;
     FloatingPointOption SHINY_SOUND_LOW_FREQUENCY;
 
+    //  AIPlaysAll: the second sign of a shiny (PokemonFRLG_ShinyColorReader.h).
+    SectionDividerOption m_shiny_color_settings;
+    BooleanCheckBoxOption SHINY_COLORS;
+
     SectionDividerOption m_catch_audio_settings;
     FloatingPointOption CATCH_FANFARE_THRESHOLD;
 

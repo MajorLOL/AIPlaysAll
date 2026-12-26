@@ -1,0 +1,6 @@
+{
+ "The programs read 1080p: a larger picture is only more work for the computer. On a slower computer pick 1080p under the video.": "程序读取的是 1080p：更大的画面只会增加电脑的负担。如果电脑较慢，请在视频下方选择 1080p。",
+ "%1 fps is more than any console sends (60): each picture comes in a little sooner, but the computer does twice the work. \"At most 60 fps from the capture card\" in the settings (Video Pipeline) is on unless it was turned off: on a slower computer tick it again.": "%1 fps 超过了任何主机的输出（60）：每帧画面会稍早到达，但电脑要承担两倍的工作量。设置（视频管线）中的“采集卡最高 60 fps”默认开启，除非已被关闭：如果电脑较慢，请重新勾选。",
+ "A program takes the same format when nothing is chosen under its video.": "如果程序的视频下方没有选择任何格式，它也会使用同样的格式。",
+ "Windows shows no video input. A card that needs no driver shows as soon as it is plugged in: use a USB 3 port (blue, or USB-C).": "Windows 没有显示任何视频输入。无需驱动程序的采集卡一插入就会显示：请使用 USB 3 接口（蓝色，或 USB-C）。"
+}

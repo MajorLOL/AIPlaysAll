@@ -140,8 +140,11 @@ public:
     Point to_real(int x, int y) const;
     //  The real screen is this big (a screenshot says so).
     void set_screen(int width, int height);
+    //  May the thread that asks touch the phone now?  A touch that may not is left out.
+    void set_allowed(std::function<bool()> allowed){ m_allowed = std::move(allowed); }
 
 private:
+    bool left_out() const;
     void touch(const QString& kind, int x, int y, int ms);
     void failed(const QString& what, const QString& why);
 
@@ -149,6 +152,7 @@ private:
     std::atomic<int> m_width;
     std::atomic<int> m_height;
     std::function<void(const QString&)> m_log;
+    std::function<bool()> m_allowed;
 };
 
 
@@ -211,6 +215,11 @@ public:
     //  Is there something to play now?  Between two daily runs there is not: the phone may be away then, and that ends nothing. When it is needed
     //  again it gets the whole time once more.
     void needed(bool on);
+    //  Somebody who looks whether the game is in front (PhoneBot::watch_front()): asked by this thread alone, after a screen that the classifier does
+    //  not know (`unknown`, not more than once in `every` seconds) and before a screenshot (once in `sometimes` seconds), and not while the game is
+    //  closed (`game_up`: is it there now?).  What it throws goes to who wanted the screen or the picture.  While it is busy the other threads (the
+    //  taps of a fight) touch nothing.
+    void set_front_watch(std::function<void(bool unknown)> watch, bool game_up = false, double every = 5, double sometimes = 20);
     bool touches_refused() const;
     //  "the phone on USB has not answered for 10 min (...)": the phone is given up; nothing while it is not, or when the person stopped the run.
     std::optional<QString> gone();
@@ -228,6 +237,7 @@ public:
     void set_package(const QString& package){ m_options.package = package; }
     void back() override;
     std::pair<QString, double> screen_class(const cv::Mat& img) override;
+    std::pair<QString, double> guess_screen(const cv::Mat& img);            //  (without the look at what is in front)
     void restart_game() override;
     //  The other readers of the models (the ONNX models of the folder of Options::models): what the map shows (Brain._ssd with the map
     //  detector on the picture as it is given) and the buttons that can be clicked.  Nothing when there are no models.
@@ -317,6 +327,15 @@ private:
     std::atomic<bool> m_needed{true};
     std::atomic<bool> m_gone_told{false};           //  the log says that the phone does not answer
     bool phone_gone() const;
+    std::function<void(bool)> m_front_watch;
+    std::thread::id m_front_thread;
+    double m_front_every = 5;
+    double m_front_sometimes = 20;
+    double m_front_at = 0;                          //  the last question, or the last look at the catch screen
+    double m_front_seen = 0;                        //  the last look at a screen of the game that is known
+    std::atomic<bool> m_front_busy{false};
+    std::atomic<bool> m_game_up{true};              //  the game was not closed by the bot itself
+    void ask_front(bool unknown);
     MobileAgent m_agent;
     Text::Reader m_reader;
     std::unique_ptr<AgentFingers> m_fingers;

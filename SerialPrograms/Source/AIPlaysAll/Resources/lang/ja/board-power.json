@@ -1,0 +1,9 @@
+{
+ "The board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT).": "USBポートからの電力が足りないため、マイコンボードが再起動しました（ログにESP_RST_BROWNOUTと表示されています）。",
+ "Plug the board into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable that carries data.": "マイコンボードを別のUSBポートに接続するか（PCの背面のポートが最適で、ハブは避けてください）、データ通信に対応した別の短いUSBケーブルを使ってください。",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT), and no board connected after that.": "%1に、USBポートからの電力が足りないためマイコンボードが再起動し（ログにESP_RST_BROWNOUTと表示されています）、その後はマイコンボードが接続されていません。",
+ "At %1 the board restarted because it gets too little power from its USB port (the log says ESP_RST_BROWNOUT). It connected again after that, but it can drop off again in the middle of a program.": "%1に、USBポートからの電力が足りないためマイコンボードが再起動しました（ログにESP_RST_BROWNOUTと表示されています）。その後また接続されましたが、プログラムの途中でもう一度切断されることがあります。",
+ "Your board gets too little power": "マイコンボードの電力が不足しています",
+ "The board restarted because it gets too little power from its USB port. Plug it into another USB port, best one at the back of the PC and not in a hub, or use another, short USB cable. Then check again.": "USBポートからの電力が足りないため、マイコンボードが再起動しました。別のUSBポートに接続するか（PCの背面のポートが最適で、ハブは避けてください）、別の短いUSBケーブルを使ってください。そのあと、もう一度確認してください。",
+ "Check again": "もう一度確認"
+}

@@ -11,6 +11,7 @@
 #include <QAbstractTextDocumentLayout>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDoubleSpinBox>
@@ -57,6 +58,9 @@ const char* const BILLING_URL = "https://platform.claude.com/settings/billing";
 const char* const KEYS_URL = "https://platform.claude.com/settings/keys";
 const char* const SPEND_LIMITS_URL = "https://platform.claude.com/settings/spend-limits";
 const char* const OLLAMA_ANTHROPIC_URL = "https://docs.ollama.com/api/anthropic-compatibility";
+const char* const OPENROUTER_CREDITS_URL = "https://openrouter.ai/settings/credits";
+const char* const OPENROUTER_KEYS_URL = "https://openrouter.ai/settings/keys";
+const char* const OPENROUTER_PRIVACY_URL = "https://openrouter.ai/settings/privacy";
 const char* const LMSTUDIO_ANTHROPIC_URL = "https://lmstudio.ai/docs/developer/anthropic-compat";
 const char* const TOKEN_HELP_URL = "https://github.com/settings/personal-access-tokens/new";
 
@@ -237,6 +241,13 @@ QLabel* make_link(QWidget* parent, const QString& text, const char* url){
     label->setOpenExternalLinks(true);
     label->setToolTip(address);
     return label;
+}
+
+//  Under what a test of an AI found.
+QString test_verdict(bool ok){
+    return ok
+        ? tr_ui("It works: this AI can do all that AIPlaysAll asks of it.")
+        : tr_ui("Not everything works with this model: see above.");
 }
 
 QString first_line(const QString& text, int length){
@@ -501,7 +512,7 @@ Panel::Panel(QWidget& parent, Service& service)
     QTimer* key_watch = new QTimer(this);
     key_watch->setInterval(1000);
     connect(key_watch, &QTimer::timeout, this, [this]{
-        if (page() == Page::CONNECT && m_service.has_api_key()){
+        if (page() == Page::CONNECT && m_service.has_ai(AiUse::CHAT)){
             show_start_page();
             refresh_settings_page();
         }
@@ -883,15 +894,37 @@ QWidget* Panel::make_connect_page(){
     ));
     layout->addWidget(make_protection_note(page));
 
-    //  Or no key at all: a model of the user's own.
-    layout->addSpacing(10);
-    {
-        QLabel* title = make_label(page, "ppCardTitle", "Or run a model on your own computer");
+    //  Or another AI.
+    const auto other_title = [&](const QString& text){
+        layout->addSpacing(10);
+        QLabel* title = make_label(page, "ppCardTitle", text);
         QFont bold = title->font();
         bold.setBold(true);
         title->setFont(bold);
         layout->addWidget(title);
+    };
+    const auto use_service = [this](AiService service){
+        m_service.settings().service = service;
+        m_service.save_settings();
+        show_page(Page::SETTINGS);
+        services_changed();
+    };
+    other_title("Or use another AI, such as GPT or Gemini");
+    layout->addWidget(make_label(
+        page, "ppCardText",
+        "OpenRouter sells nearly every AI with one account. Sign in there and choose a model: the chat and AI "
+        "Plays then work with that one."
+    ));
+    {
+        QPushButton* other = make_button(page, "ppSecondary", "Use OpenRouter instead");
+        layout->addWidget(other, 0, Qt::AlignLeft);
+        connect(other, &QPushButton::clicked, this, [use_service](bool){
+            use_service(AiService::OPENROUTER);
+        });
     }
+
+    //  Or no key at all: a model of the user's own.
+    other_title("Or run a model on your own computer");
     layout->addWidget(make_label(
         page, "ppCardText",
         "No key needed: AIPlaysAll can talk to a local model through Ollama, LM Studio or llama.cpp instead. "
@@ -901,10 +934,8 @@ QWidget* Panel::make_connect_page(){
     {
         QPushButton* local = make_button(page, "ppSecondary", "Use a local model instead");
         layout->addWidget(local, 0, Qt::AlignLeft);
-        connect(local, &QPushButton::clicked, this, [this](bool){
-            m_service.settings().use_local_model = true;
-            m_service.save_settings();
-            show_page(Page::SETTINGS);
+        connect(local, &QPushButton::clicked, this, [this, use_service](bool){
+            use_service(AiService::LOCAL);
             m_local_url->setFocus();
         });
     }
@@ -949,26 +980,32 @@ QWidget* Panel::make_settings_page(){
         return edit;
     };
 
-    //  Where the AI runs: Claude (the default), or a model of the user's own
-    //  on a server that speaks the same API (Assistant_Claude.h, LocalModel).
-    section("Where the AI runs");
-    m_source = new QComboBox(page);
-    m_source->setObjectName("ppAssistantChoice");
-    m_source->setAccessibleName("Where the AI runs");
-    m_source->addItem("Claude, through Anthropic's API (the default)", false);
-    m_source->addItem("A local model (Ollama, LM Studio, llama.cpp...)", true);
-    layout->addWidget(m_source);
-    connect(m_source, &QComboBox::activated, this, [this](int index){
-        const bool local = m_source->itemData(index).toBool();
-        if (local == m_service.settings().use_local_model){
-            return;
-        }
-        m_service.settings().use_local_model = local;
-        m_service.save_settings();
-        refresh_local_model();
-        refresh_models();
-        refresh_send_button();
-    });
+    //  Who answers (Assistant_AiService.h), and what each service needs.
+    section("AI services");
+    layout->addWidget(make_label(
+        page, "ppCardText",
+        "Choose which AI answers. AIPlaysAll never goes to another one by itself, not even when this one fails or "
+        "your credit is used up."
+    ));
+    const auto service_choice = [&](const char* text){
+        layout->addWidget(make_label(page, "ppCardText", text));
+        QComboBox* box = new QComboBox(page);
+        box->setObjectName("ppAssistantChoice");
+        box->setAccessibleName(text);
+        layout->addWidget(box);
+        connect(box, &QComboBox::activated, this, [this](int){
+            choose_services();
+        });
+        return box;
+    };
+    m_service_choice = service_choice("The AI for everything");
+    m_play_choice = service_choice("The AI that plays");
+    m_play_choice->setToolTip(
+        "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the "
+        "stream's commentary and the look at a running program."
+    );
+    m_openrouter_box = make_openrouter_box(page);
+    layout->addWidget(m_openrouter_box);
     m_local_box = new QWidget(page);
     m_local_box->setAutoFillBackground(false);
     {
@@ -977,10 +1014,9 @@ QWidget* Panel::make_settings_page(){
         box->setSpacing(6);
         box->addWidget(make_label(
             m_local_box, "ppCardText",
-            "Run the AI on your own computer (or another one on your network) instead of Claude. The chat, AI "
-            "Plays, the AI's watch and the stream's commentary then all go to this one model, and nothing goes "
-            "to Anthropic. It costs nothing per message, but it is only as good as the model: a small model "
-            "plays and answers much worse than Claude."
+            "A local model runs on your own computer, or another one on your network. It costs nothing per "
+            "message, but it is only as good as the model: a small model plays and answers much worse than "
+            "Claude."
         ));
         box->addWidget(make_label(
             m_local_box, "ppCardText",
@@ -1110,23 +1146,14 @@ QWidget* Panel::make_settings_page(){
             save_key();
             save_local_model();
             save_local_price();
-            if (!m_service.uses_local_model()){
-                m_local_result->setText(tr_ui("Enter the address of the server and the name of the model first."));
-                m_local_result->setVisible(true);
-                return;
-            }
             m_local_result->setText(tr_ui("Asking the local model... (a big model may take a minute)"));
             m_local_result->setVisible(true);
             const std::shared_ptr<bool> alive = m_alive;
-            m_service.test_local_model([this, alive](const QString& report, bool ok){
+            m_service.test_ai(m_service.model_of(AiService::LOCAL, AiUse::CHAT), [this, alive](const QString& report, bool ok){
                 if (!*alive){
                     return;
                 }
-                m_local_result->setText(
-                    report + "\n" + (ok
-                        ? tr_ui("It works: everything of AIPlaysAll's AI goes to this model now.")
-                        : tr_ui("Not everything works with this model: see above."))
-                );
+                m_local_result->setText(report + "\n" + test_verdict(ok));
                 refresh_local_model();
                 refresh_models();
                 refresh_send_button();
@@ -1178,7 +1205,7 @@ QWidget* Panel::make_settings_page(){
         });
         connect(m_key_replace, &QLineEdit::returnPressed, this, save_now);
         connect(test, &QPushButton::clicked, this, [this](bool){
-            if (!m_service.has_api_key()){
+            if (!m_service.secrets().has(Secret::CLAUDE_API_KEY)){
                 m_key_result->setText("There is no key to test.");
                 m_key_result->setVisible(true);
                 return;
@@ -1581,37 +1608,47 @@ void Panel::connect_agent(){
 }
 
 void Panel::refresh_where_it_goes(){
-    const LocalModel local = m_service.local_model();
-    if (!local.active()){
+    const OtherModel other = m_service.other_model(AiUse::CHAT);
+    if (!other.active()){
         m_where_it_goes->setText(tr_ui(
             "Runs on your own API key. What you write, and what the AI looks up with its tools, goes to "
             "Anthropic."
         ));
-    }else if (on_own_network(local.base_url)){
+    }else if (!other.ready()){
+        m_where_it_goes->setText(not_ready_text(other));
+    }else if (other.service == AiService::OPENROUTER){
+        m_where_it_goes->setText(tr_ui(
+            "Runs on %1, through your account at OpenRouter. What you write, and what it looks up with its tools, "
+            "goes to OpenRouter and on to who runs that model."
+        ).arg(other.shown_name()));
+    }else if (on_own_network(other.base_url)){
         m_where_it_goes->setText(tr_ui(
             "Runs on your own model, %1. What you write, and what it looks up with its tools, goes to %2, on your "
             "own network."
-        ).arg(local.model, local.base_url));
+        ).arg(other.shown_name(), other.base_url));
     }else{
         m_where_it_goes->setText(tr_ui(
             "Runs on the model %1. What you write, and what it looks up with its tools, goes to %2."
-        ).arg(local.model, local.base_url));
+        ).arg(other.shown_name(), other.base_url));
     }
 }
 
 void Panel::refresh_models(){
     refresh_where_it_goes();
-    if (m_service.uses_local_model()){
-        //  Everything goes to the one local model: nothing to choose here.
-        const QString name = m_service.local_model().model;
+    const OtherModel other = m_service.other_model(AiUse::CHAT);
+    if (other.active()){
+        //  Everything goes to the one model of the settings: nothing to choose here.
+        const QString line = other.ready()
+            ? tr_ui("%1 answers. It is chosen in the settings, under \"AI services\".").arg(other.shown_name())
+            : not_ready_text(other);
         m_model->blockSignals(true);
         m_model->clear();
-        m_model->addItem(name, name);
+        m_model->addItem(other.ready() ? other.shown_name() : tr_ui("No model yet"), other.model);
         m_model->blockSignals(false);
         m_model->setEnabled(false);
-        m_model->setToolTip(tr_ui("A local model answers (Settings, Where the AI runs)."));
+        m_model->setToolTip(line);
         if (m_model_hint != nullptr){
-            m_model_hint->setText(tr_ui("A local model answers: %1. It is chosen under \"Where the AI runs\".").arg(name));
+            m_model_hint->setText(line);
         }
         return;
     }
@@ -1644,6 +1681,433 @@ void Panel::refresh_models(){
             (hint.isEmpty() ? QString() : " " + m_model->currentText() + ": " + tr_ui(hint))
         );
     }
+}
+
+QWidget* Panel::make_openrouter_box(QWidget* parent){
+    QWidget* outer = new QWidget(parent);
+    outer->setAutoFillBackground(false);
+    QVBoxLayout* box = new QVBoxLayout(outer);
+    box->setContentsMargins(0, 8, 0, 0);
+    box->setSpacing(6);
+    const auto model_box = [&](QWidget* owner, const char* name){
+        QComboBox* combo = new QComboBox(owner);
+        combo->setObjectName("ppAssistantChoice");
+        combo->setAccessibleName(name);
+        //  A few hundred names: typing a part of one finds it.
+        combo->setEditable(true);
+        combo->setInsertPolicy(QComboBox::NoInsert);
+        combo->setMaxVisibleItems(16);
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumContentsLength(12);
+        combo->completer()->setCompletionMode(QCompleter::PopupCompletion);
+        combo->completer()->setFilterMode(Qt::MatchContains);
+        combo->completer()->setCaseSensitivity(Qt::CaseInsensitive);
+        combo->lineEdit()->setPlaceholderText("Type a part of its name, such as GPT");
+        return combo;
+    };
+
+    {
+        QLabel* title = make_label(outer, "ppCardTitle", "OpenRouter (experimental)");
+        QFont bold = title->font();
+        bold.setBold(true);
+        title->setFont(bold);
+        box->addWidget(title);
+    }
+    box->addWidget(make_label(
+        outer, "ppCardText",
+        "OpenRouter sells nearly every AI with one account: GPT, Gemini, Grok, Claude and many open models. You pay "
+        "OpenRouter: buy credit there first, on which it charges a small fee. Some models are free, for a limited "
+        "number of requests a day."
+    ));
+    box->addWidget(make_label(
+        outer, "ppCardText",
+        "You have to be 18 or older for it. What you send, with the pictures of the game, goes to OpenRouter and on "
+        "to who runs the model. What they may keep of it is a setting of your account there."
+    ));
+    m_openrouter_key_state = make_label(outer, "ppCardText", QString());
+    box->addWidget(m_openrouter_key_state);
+    {
+        QPushButton* sign_in = make_button(outer, "ppPrimary", "Sign in with OpenRouter");
+        sign_in->setToolTip(
+            "Opens OpenRouter in your browser. Say yes there, and AIPlaysAll gets a key of its own, which you can "
+            "take back at OpenRouter at any time."
+        );
+        box->addWidget(sign_in, 0, Qt::AlignLeft);
+        connect(sign_in, &QPushButton::clicked, this, [this](bool){
+            if (m_service.secrets().locked()){
+                //  The new key could not be kept.
+                m_openrouter_key_result->setText(key_state_text(Secret::OPENROUTER_KEY));
+                m_openrouter_key_result->setVisible(true);
+                return;
+            }
+            const std::shared_ptr<bool> alive = m_alive;
+            const QUrl page = m_service.sign_in_openrouter([this, alive](const QString& error){
+                if (!*alive){
+                    return;
+                }
+                m_openrouter_key_result->setText(error.isEmpty() ? tr_ui("Signed in. Now choose a model below.") : error);
+                m_openrouter_key_result->setVisible(true);
+                hide_openrouter_result();
+                services_changed();
+            });
+            if (page.isEmpty()){
+                m_openrouter_key_result->setText(tr_ui(
+                    "AIPlaysAll could not wait for your browser on this computer. Make a key at OpenRouter and paste "
+                    "it here instead."
+                ));
+            }else{
+                m_openrouter_key_result->setText(tr_ui("Say yes in your browser: AIPlaysAll waits for it."));
+                QDesktopServices::openUrl(page);
+            }
+            m_openrouter_key_result->setVisible(true);
+        });
+    }
+    m_openrouter_key = new QLineEdit(outer);
+    m_openrouter_key->setObjectName("ppAssistantField");
+    m_openrouter_key->setPlaceholderText("Or paste a key: sk-or-...");
+    m_openrouter_key->setAccessibleName("Key of OpenRouter");
+    m_openrouter_key->setEchoMode(QLineEdit::Password);
+    box->addWidget(m_openrouter_key);
+    {
+        QHBoxLayout* buttons = new QHBoxLayout();
+        buttons->setSpacing(8);
+        QPushButton* save = make_button(outer, "ppSecondary", "Save");
+        QPushButton* forget = make_button(outer, "ppSecondary", "Forget the key");
+        buttons->addWidget(save);
+        buttons->addWidget(forget);
+        buttons->addStretch(1);
+        box->addLayout(buttons);
+        connect(save, &QPushButton::clicked, this, [this](bool){
+            save_openrouter_key();
+        });
+        connect(m_openrouter_key, &QLineEdit::returnPressed, this, [this]{
+            save_openrouter_key();
+        });
+        connect(forget, &QPushButton::clicked, this, [this](bool){
+            QString error;
+            m_service.secrets().set(Secret::OPENROUTER_KEY, QString(), error);
+            m_service.stop_signing_in();
+            m_openrouter_key_result->setText(error.isEmpty()
+                ? tr_ui("The key is forgotten here. At OpenRouter it still exists, until you delete it there.")
+                : error
+            );
+            m_openrouter_key_result->setVisible(true);
+            hide_openrouter_result();
+            services_changed();
+        });
+    }
+    m_openrouter_key_result = make_label(outer, "ppCardText", QString());
+    m_openrouter_key_result->setVisible(false);
+    box->addWidget(m_openrouter_key_result);
+
+    m_openrouter_model_label = make_label(outer, "ppCardText", "Model");
+    box->addWidget(m_openrouter_model_label);
+    m_openrouter_model = model_box(outer, "Model at OpenRouter");
+    box->addWidget(m_openrouter_model);
+    m_openrouter_facts = make_label(outer, "ppAssistantSmall", QString());
+    box->addWidget(m_openrouter_facts);
+    m_openrouter_play_row = new QWidget(outer);
+    m_openrouter_play_row->setAutoFillBackground(false);
+    {
+        QVBoxLayout* row = new QVBoxLayout(m_openrouter_play_row);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(6);
+        row->addWidget(make_label(m_openrouter_play_row, "ppCardText", "Model that plays"));
+        m_openrouter_play_model = model_box(m_openrouter_play_row, "Model at OpenRouter that plays");
+        row->addWidget(m_openrouter_play_model);
+        m_openrouter_play_facts = make_label(m_openrouter_play_row, "ppAssistantSmall", QString());
+        row->addWidget(m_openrouter_play_facts);
+    }
+    box->addWidget(m_openrouter_play_row);
+    m_openrouter_pictures = new QCheckBox("List only models that see pictures", outer);
+    m_openrouter_pictures->setObjectName("ppAssistantCheck");
+    m_openrouter_pictures->setToolTip("AI Plays and \"look at the game\" need a model that sees pictures. The chat alone does not.");
+    m_openrouter_pictures->setChecked(true);
+    box->addWidget(m_openrouter_pictures);
+    m_openrouter_list_note = make_label(outer, "ppAssistantProblem", QString());
+    m_openrouter_list_note->setVisible(false);
+    box->addWidget(m_openrouter_list_note);
+
+    connect(m_openrouter_pictures, &QCheckBox::toggled, this, [this](bool){
+        refresh_openrouter();
+    });
+    const auto take = [this](QComboBox* combo, ChosenModel Settings::* chosen){
+        connect(combo, &QComboBox::activated, this, [this, combo, chosen](int index){
+            take_openrouter_model(combo, m_service.settings().*chosen, combo->itemData(index).toString());
+        });
+        connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, combo, chosen]{
+            take_openrouter_model(combo, m_service.settings().*chosen);
+        });
+    };
+    take(m_openrouter_model, &Settings::openrouter_model);
+    take(m_openrouter_play_model, &Settings::openrouter_play_model);
+
+    m_openrouter_test = make_button(outer, "ppPrimary", "Test this AI");
+    m_openrouter_test->setToolTip(
+        "Asks OpenRouter whether the key works, then gives the model a tool to call and a picture to look at, as AI "
+        "Plays does. A few short requests, at the price of the model: less than a cent for most."
+    );
+    box->addWidget(m_openrouter_test, 0, Qt::AlignLeft);
+    connect(m_openrouter_test, &QPushButton::clicked, this, [this](bool){
+        test_openrouter();
+    });
+    m_openrouter_result = make_label(outer, "ppCardText", QString());
+    m_openrouter_result->setVisible(false);
+    box->addWidget(m_openrouter_result);
+    box->addWidget(make_label(
+        outer, "ppAssistantSmall",
+        "With OpenRouter the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+        "The cost limits below count it."
+    ));
+    box->addWidget(make_link(outer, "Buy credit, at OpenRouter", OPENROUTER_CREDITS_URL));
+    box->addWidget(make_link(outer, "Your keys, at OpenRouter", OPENROUTER_KEYS_URL));
+    box->addWidget(make_link(outer, "What may be kept of what you send, at OpenRouter", OPENROUTER_PRIVACY_URL));
+    return outer;
+}
+
+void Panel::choose_services(){
+    Settings& settings = m_service.settings();
+    const AiService service = (AiService)m_service_choice->currentData().toInt();
+    const int plays = m_play_choice->currentData().toInt();
+    const bool apart = plays >= 0;
+    const AiService play_service = apart ? (AiService)plays : settings.play_service;
+    if (service == settings.service && apart == settings.play_apart && play_service == settings.play_service){
+        return;
+    }
+    settings.service = service;
+    settings.play_apart = apart;
+    settings.play_service = play_service;
+    if (
+        apart && play_service == AiService::OPENROUTER && service != AiService::OPENROUTER &&
+        settings.openrouter_play_model.id.isEmpty()
+    ){
+        //  Until now the model above played: its choice is out of sight now.
+        settings.openrouter_play_model = settings.openrouter_model;
+    }
+    m_service.save_settings();
+    services_changed();
+}
+
+void Panel::services_changed(){
+    refresh_services();
+    refresh_models();
+    refresh_meter();
+    refresh_send_button();
+}
+
+void Panel::refresh_services(){
+    const Settings& settings = m_service.settings();
+    //  Filled here and not once: their texts are in the language of the program.
+    const auto fill = [](QComboBox* box, bool same, int current){
+        box->blockSignals(true);
+        box->clear();
+        if (same){
+            box->addItem(tr_ui("The same one"), -1);
+        }
+        box->addItem(tr_ui("Claude, through Anthropic's API (the default)"), (int)AiService::CLAUDE);
+        box->addItem(tr_ui("OpenRouter: GPT, Gemini and nearly every other AI"), (int)AiService::OPENROUTER);
+        box->addItem(tr_ui("A local model (Ollama, LM Studio, llama.cpp...)"), (int)AiService::LOCAL);
+        if (current == (int)AiService::NOT_KNOWN){
+            box->addItem(tr_ui("One that this version does not know"), current);
+        }
+        box->setCurrentIndex(std::max(0, box->findData(current)));
+        box->blockSignals(false);
+    };
+    fill(m_service_choice, false, (int)settings.service);
+    fill(m_play_choice, true, settings.play_apart ? (int)settings.play_service : -1);
+
+    const auto in_use = [&](AiService service){
+        return settings.service == service || (settings.play_apart && settings.play_service == service);
+    };
+    m_openrouter_box->setVisible(in_use(AiService::OPENROUTER));
+    m_local_box->setVisible(in_use(AiService::LOCAL));
+    refresh_openrouter();
+    refresh_local_model();
+    if (in_use(AiService::OPENROUTER) && page() == Page::SETTINGS){
+        load_openrouter_models();
+    }
+}
+
+void Panel::refresh_openrouter(){
+    const Settings& settings = m_service.settings();
+    m_openrouter_key_state->setText(key_state_text(Secret::OPENROUTER_KEY));
+    const bool answers = settings.service == AiService::OPENROUTER;
+    const bool plays = settings.play_apart && settings.play_service == AiService::OPENROUTER;
+    //  (Only what plays asks OpenRouter: then only its model is chosen here.)
+    m_openrouter_model_label->setVisible(answers || !plays);
+    m_openrouter_model->setVisible(answers || !plays);
+    m_openrouter_play_row->setVisible(plays);
+    fill_openrouter_models(m_openrouter_model, settings.openrouter_model);
+    fill_openrouter_models(m_openrouter_play_model, settings.openrouter_play_model);
+    const auto show_facts = [](QLabel* label, const ChosenModel& chosen, const QString& without){
+        label->setText(chosen.id.isEmpty() ? without : model_facts_text(chosen.facts));
+        label->setVisible(!label->text().isEmpty());
+    };
+    show_facts(m_openrouter_facts, answers || !plays ? settings.openrouter_model : ChosenModel(), QString());
+    show_facts(
+        m_openrouter_play_facts, settings.openrouter_play_model,
+        answers ? tr_ui("No model is chosen here: the one above plays.") : QString()
+    );
+}
+
+void Panel::fill_openrouter_models(QComboBox* box, const ChosenModel& chosen){
+    //  Not under the hands of who is typing in it.
+    if (box->lineEdit()->hasFocus() && box->lineEdit()->isModified()){
+        return;
+    }
+    box->blockSignals(true);
+    box->clear();
+    for (const ModelChoice& model : m_service.openrouter_models()){
+        if (!model.facts.pictures && m_openrouter_pictures->isChecked() && model.id != chosen.id){
+            continue;
+        }
+        box->addItem(model.name, model.id);
+        box->setItemData(box->count() - 1, model_facts_text(model.facts), Qt::ToolTipRole);
+    }
+    box->setCurrentIndex(chosen.id.isEmpty() ? -1 : box->findData(chosen.id));
+    box->setEditText(chosen.name.isEmpty() ? chosen.id : chosen.name);
+    box->blockSignals(false);
+}
+
+void Panel::take_openrouter_model(QComboBox* box, ChosenModel& chosen, const QString& picked){
+    const QString text = picked.isEmpty() ? box->currentText().trimmed() : picked;
+    ChosenModel next;
+    if (!text.isEmpty()){
+        const std::vector<ModelChoice>& models = m_service.openrouter_models();
+        const auto found = std::find_if(models.begin(), models.end(), [&](const ModelChoice& model){
+            return model.id.compare(text, Qt::CaseInsensitive) == 0 || model.name.compare(text, Qt::CaseInsensitive) == 0;
+        });
+        if (found != models.end()){
+            next = ChosenModel{found->id, found->name, found->facts};
+        }else if (text == chosen.name || text == chosen.id){
+            next = chosen;
+        }else if (text.contains('/') && !text.contains(' ')){
+            //  A name as OpenRouter wants it, of a model that its list does not
+            //  have for us.
+            next.id = text;
+        }else{
+            //  Half a name: what was chosen stays.
+            next = chosen;
+        }
+    }
+    box->lineEdit()->setModified(false);
+    if (next.id != chosen.id){
+        chosen = next;
+        m_service.save_settings();
+        hide_openrouter_result();
+        services_changed();
+    }else{
+        //  (Also what came in while the user was typing.)
+        fill_openrouter_models(box, chosen);
+    }
+}
+
+//  A result is about the key and the model of then. (Not while a test runs: it
+//  says there that it is asking.)
+void Panel::hide_openrouter_result(){
+    if (m_openrouter_test->isEnabled()){
+        m_openrouter_result->setVisible(false);
+    }
+}
+
+void Panel::load_openrouter_models(){
+    if (m_openrouter_asking || !m_service.openrouter_models().empty()){
+        return;
+    }
+    m_openrouter_asking = true;
+    const std::shared_ptr<bool> alive = m_alive;
+    m_service.refresh_openrouter_models([this, alive](const QString& error){
+        if (!*alive){
+            return;
+        }
+        //  After an error it is asked again when the page is opened again, not
+        //  by what refreshes the page now.
+        m_openrouter_list_note->setText(
+            error.isEmpty() ? QString() : tr_ui("The list of models did not come in. %1").arg(error)
+        );
+        m_openrouter_list_note->setVisible(!error.isEmpty());
+        refresh_openrouter();
+        refresh_models();
+        m_openrouter_asking = false;
+    });
+}
+
+void Panel::save_openrouter_key(){
+    const QString key = m_openrouter_key->text().trimmed();
+    if (key.isEmpty()){
+        return;
+    }
+    QString error;
+    m_service.secrets().set(Secret::OPENROUTER_KEY, key, error);
+    m_service.stop_signing_in();
+    m_openrouter_key->clear();
+    hide_openrouter_result();
+    m_openrouter_key_result->setText(
+        !error.isEmpty() ? error :
+        m_service.secrets().remembers() ? tr_ui("Saved.") : tr_ui("Kept until you close the program.")
+    );
+    m_openrouter_key_result->setVisible(true);
+    services_changed();
+}
+
+void Panel::test_openrouter(){
+    save_openrouter_key();
+    const bool answers = m_service.settings().service == AiService::OPENROUTER;
+    const OtherModel first = m_service.model_of(AiService::OPENROUTER, answers ? AiUse::CHAT : AiUse::PLAY);
+    const OtherModel second = m_service.model_of(AiService::OPENROUTER, AiUse::PLAY);
+    m_openrouter_result->setText(tr_ui("Asking the model... (it may take a minute)"));
+    m_openrouter_result->setVisible(true);
+    m_openrouter_test->setEnabled(false);
+    const std::shared_ptr<bool> alive = m_alive;
+    const auto show = [this](const QString& text){
+        m_openrouter_result->setText(text);
+        m_openrouter_result->setVisible(true);
+        m_openrouter_test->setEnabled(true);
+        services_changed();
+    };
+    //  With its name: another one may be chosen by the time that it answers.
+    const auto result_of = [](const OtherModel& model, const QString& report, bool ok){
+        const QString result = report + "\n" + test_verdict(ok);
+        return model.ready() ? model.shown_name() + "\n" + result : result;
+    };
+    m_service.test_ai(first, [this, alive, first, second, show, result_of](const QString& report, bool ok){
+        if (!*alive){
+            return;
+        }
+        const QString above = result_of(first, report, ok);
+        if (second.model == first.model || !first.ready()){
+            show(above);
+            return;
+        }
+        m_service.test_ai(second, [alive, above, second, show, result_of](const QString& other_report, bool other_ok){
+            if (*alive){
+                show(above + "\n\n" + result_of(second, other_report, other_ok));
+            }
+        });
+    });
+}
+
+QString Panel::key_state_text(Secret secret) const{
+    const SecretStore& secrets = m_service.secrets();
+    if (secrets.has(secret)){
+        const QString end = secrets.get(secret).right(4);
+        return secrets.remembers()
+            ? tr_ui("A key is saved (it ends in ...%1). Enter a new one to replace it.").arg(end)
+            : tr_ui(
+                "A key is in use (it ends in ...%1). It is not saved: it is gone when you close "
+                "the program. Enter a new one to replace it."
+            ).arg(end);
+    }
+    if (secrets.locked()){
+        return tr_ui("The keys are locked with your passphrase: enter it below to use them.");
+    }
+    if (secrets.unreadable(secret)){
+        return tr_ui(
+            "A key was saved by another Windows account or on another computer and cannot be read here. "
+            "Enter it again."
+        );
+    }
+    return secrets.remembers() ? tr_ui("No key is saved.") : tr_ui("No key is in use.");
 }
 
 QCheckBox* Panel::make_remember_box(QWidget* parent){
@@ -1715,7 +2179,7 @@ QWidget* Panel::make_passphrase_box(QWidget* parent){
         refresh_protection();
         refresh_settings_page();
         refresh_send_button();
-        if (ok && page() == Page::CONNECT && m_service.has_api_key()){
+        if (ok && page() == Page::CONNECT && m_service.has_ai(AiUse::CHAT)){
             show_page(Page::CHAT);
         }
     };
@@ -1787,26 +2251,7 @@ void Panel::refresh_protection(){
 
 void Panel::refresh_settings_page(){
     SecretStore& secrets = m_service.secrets();
-    if (secrets.has(Secret::CLAUDE_API_KEY)){
-        const QString key = secrets.get(Secret::CLAUDE_API_KEY);
-        m_key_state->setText(
-            secrets.remembers()
-                ? tr_ui("A key is saved (it ends in ...%1). Enter a new one to replace it.").arg(key.right(4))
-                : tr_ui(
-                    "A key is in use (it ends in ...%1). It is not saved: it is gone when you close "
-                    "the program. Enter a new one to replace it."
-                ).arg(key.right(4))
-        );
-    }else if (secrets.locked()){
-        m_key_state->setText("The keys are locked with your passphrase: enter it below to use them.");
-    }else if (secrets.unreadable(Secret::CLAUDE_API_KEY)){
-        m_key_state->setText(
-            "A key was saved by another Windows account or on another computer and cannot be read here. "
-            "Enter it again."
-        );
-    }else{
-        m_key_state->setText(secrets.remembers() ? "No key is saved." : "No key is in use.");
-    }
+    m_key_state->setText(key_state_text(Secret::CLAUDE_API_KEY));
     if (secrets.has(Secret::GITHUB_TOKEN)){
         m_token_state->setText(tr_ui("A token is saved (it ends in ...%1).").arg(secrets.get(Secret::GITHUB_TOKEN).right(4)));
     }else if (secrets.locked()){
@@ -1818,7 +2263,7 @@ void Panel::refresh_settings_page(){
     }
     m_api_workspace->setText(m_service.settings().api_workspace_id);
     refresh_workspace_note();
-    refresh_local_model();
+    refresh_services();
     const Repository repository = m_service.repository();
     m_owner->setText(repository.owner);
     m_repository->setText(repository.name);
@@ -1863,7 +2308,18 @@ void Panel::refresh_meter(){
         return;
     }
     m_meter->setText(usage_text(agent.usage()));
-    if (m_service.uses_local_model()){
+    const OtherModel other = m_service.other_model(AiUse::CHAT);
+    if (other.service == AiService::OPENROUTER){
+        m_meter->setToolTip(
+            tr_ui(
+                "What this conversation used so far, and what that costs, as OpenRouter says it or at the prices it "
+                "lists (an estimate: the bill is OpenRouter's). Each message sends the conversation along again, "
+                "now about %1 tokens: a new chat starts small."
+            ).arg(QString::number(agent.conversation_tokens()))
+        );
+        return;
+    }
+    if (other.active()){
         m_meter->setToolTip(
             tr_ui(
                 "What this conversation used so far, and what that costs at the price in the settings (an "
@@ -1886,7 +2342,7 @@ void Panel::refresh_send_button(){
     const bool busy = m_service.agent().busy();
     m_send->setText(busy ? "Stop" : "Send");
     m_send->setEnabled(busy || !m_input->toPlainText().trimmed().isEmpty());
-    m_model->setEnabled(!busy);
+    m_model->setEnabled(!busy && !m_service.other_model(AiUse::CHAT).active());
     m_new_chat->setEnabled(!m_service.agent().empty() || busy);
 }
 
@@ -1917,14 +2373,22 @@ void Panel::show_page(Page target){
         break;
     case Page::SETTINGS:
         m_key_result->setVisible(false);
-        refresh_settings_page();
+        if (!m_service.signing_in()){
+            m_openrouter_key_result->setVisible(false);
+        }
+        hide_openrouter_result();
+        //  (First the page: what it shows is only loaded for an open page.)
         m_pages->setCurrentIndex(2);
+        refresh_settings_page();
         break;
     }
 }
 
 void Panel::show_start_page(){
-    show_page(m_service.has_api_key() ? Page::CHAT : Page::CONNECT);
+    //  (Another AI that still misses something: the chat says what. The page to
+    //  connect is about a key of Claude.)
+    const bool chosen = m_service.has_ai(AiUse::CHAT) || m_service.other_model(AiUse::CHAT).active();
+    show_page(chosen ? Page::CHAT : Page::CONNECT);
 }
 
 void Panel::focus_input(){
@@ -1944,9 +2408,6 @@ void Panel::set_input(const QString& text){
 
 void Panel::refresh_local_model(){
     const Settings& settings = m_service.settings();
-    const int source = m_source->findData(settings.use_local_model);
-    m_source->setCurrentIndex(source < 0 ? 0 : source);
-    m_local_box->setVisible(settings.use_local_model);
     if (!m_local_url->hasFocus()){
         m_local_url->setText(settings.local_url);
     }
@@ -1960,13 +2421,15 @@ void Panel::refresh_local_model(){
         }
         m_local_server->setCurrentIndex(preset);
     }
-    m_local_model->blockSignals(true);
-    m_local_model->clear();
-    for (const ModelChoice& model : m_service.local_models()){
-        m_local_model->addItem(model.id, model.id);
+    if (!(m_local_model->lineEdit()->hasFocus() && m_local_model->lineEdit()->isModified())){
+        m_local_model->blockSignals(true);
+        m_local_model->clear();
+        for (const ModelChoice& model : m_service.local_models()){
+            m_local_model->addItem(model.id, model.id);
+        }
+        m_local_model->setEditText(settings.local_model);
+        m_local_model->blockSignals(false);
     }
-    m_local_model->setEditText(settings.local_model);
-    m_local_model->blockSignals(false);
     const QString key = m_service.secrets().get(Secret::LOCAL_MODEL_KEY);
     m_local_key_state->setText(
         key.isEmpty()
@@ -1985,14 +2448,15 @@ void Panel::refresh_local_model(){
 
 void Panel::refresh_local_note(){
     const Settings& settings = m_service.settings();
-    LocalModel local;
+    OtherModel local;
+    local.service = AiService::LOCAL;
     local.base_url = normalize_local_url(settings.local_url);
     local.input_usd = settings.local_input_usd;
     local.output_usd = settings.local_output_usd;
     QStringList lines;
     if (!local.base_url.isEmpty()){
         const bool own = on_own_network(local.base_url);
-        if (local.price() == LocalModel::Price::UNKNOWN){
+        if (local.price() == OtherModel::Price::UNKNOWN){
             lines.append(own
                 ? tr_ui("Fill in both prices (0: free). Until then the cost limits do not count this model.")
                 : tr_ui(
@@ -2056,6 +2520,7 @@ void Panel::save_local_model(){
         m_local_url->setText(address);
     }
     const QString model = m_local_model->currentText().trimmed();
+    m_local_model->lineEdit()->setModified(false);
     if (address == settings.local_url && model == settings.local_model){
         return;
     }
@@ -2090,6 +2555,15 @@ void Panel::refresh_workspace_note(){
     m_api_workspace_note->setVisible(odd);
 }
 
+//  A key of Claude was entered on the page for it: Claude is the choice then.
+void Panel::use_claude(){
+    if (m_service.settings().service != AiService::CLAUDE){
+        m_service.settings().service = AiService::CLAUDE;
+        m_service.save_settings();
+        services_changed();
+    }
+}
+
 void Panel::save_key(){
     const QString key = m_key_field->text().trimmed();
     if (key.isEmpty()){
@@ -2104,6 +2578,7 @@ void Panel::save_key(){
         //  Kept for this run all the same.
         add_note(error);
     }
+    use_claude();
     show_page(Page::CHAT);
     refresh_send_button();
     focus_input();
@@ -2145,6 +2620,7 @@ void Panel::test_key(){
         }
         m_key_field->clear();
         m_key_error->setVisible(false);
+        use_claude();
         refresh_models();
         add_note(tr_ui("The key works: it can use %1 models.").arg(QString::number(m_service.models().size())));
         show_page(Page::CHAT);
@@ -2157,8 +2633,10 @@ void Panel::send(const QString& text){
     if (m_service.agent().busy() || text.trimmed().isEmpty()){
         return;
     }
-    if (!m_service.has_api_key()){
-        show_page(Page::CONNECT);
+    if (!m_service.has_ai(AiUse::CHAT)){
+        //  Another AI is chosen, and something is missing there: that page says
+        //  what.
+        show_page(m_service.other_model(AiUse::CHAT).active() ? Page::SETTINGS : Page::CONNECT);
         return;
     }
     show_page(Page::CHAT);

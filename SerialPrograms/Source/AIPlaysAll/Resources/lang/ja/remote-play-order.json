@@ -1,0 +1,6 @@
+{
+ "Press L and R on this board": "このマイコンボードでLとRを押す",
+ "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R on your own controller first (Joy-Cons: on both), then this button, then A on your own controller.": "このマイコンボードをSwitchのプレイヤー%1にするには、「コントローラー」 > 「持ちかた/順番を変える」を開き、まず自分のコントローラーのLとRを押し（Joy-Conの場合は左右両方で）、次にこのボタンを押し、最後に自分のコントローラーのAを押してください。",
+ "The board pressed L and R: on the Change Grip/Order screen it is now the next player. Press A on your own controller to finish.": "マイコンボードがLとRを押しました。「持ちかた/順番を変える」の画面で、次のプレイヤーになっています。自分のコントローラーのAを押して完了してください。",
+ "No board for player %1 yet: invite the player or choose their gamepad first, then press this again.": "プレイヤー%1のマイコンボードがまだありません。先にプレイヤーを招待するか、そのプレイヤーのゲームパッドを選んでから、もう一度押してください。"
+}

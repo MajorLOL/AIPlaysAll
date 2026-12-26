@@ -1,0 +1,14 @@
+{
+ "<b>Attempts per Checkpoint:</b><br>A failed checkpoint that started from a save loads it and tries again, up to this many times in all. Any other failure goes back to the latest save as often, and the story goes on from there.": "<b>チェックポイントごとの試行回数：</b><br>セーブから始まったチェックポイントが失敗すると、そのセーブをロードしてやり直します。試行は合計でこの回数までです。それ以外の失敗では、同じ回数まで最新のセーブに戻り、そこからストーリーを続けます。",
+ "<b>Game Language:</b><br>For a new game: 01.00a picks it on the game's language list, 01.00b checks it on \"Confirm Choices\".": "<b>ゲームの言語：</b><br>新しいゲーム用です。01.00aでゲームの言語一覧からこの言語を選び、01.00bで「Confirm Choices」の画面を見て確認します。",
+ "<b>Load the save first:</b><br>A run from a checkpoint after 01.00b loads the latest save before it starts. Off: it starts from wherever the game is, which must be that checkpoint's start.": "<b>先にセーブをロードする：</b><br>01.00bより後のチェックポイントから実行するときは、開始前に最新のセーブをロードします。オフ：ゲームの現在の状態からそのまま始めます。この場合、ゲームがそのチェックポイントの開始地点になっている必要があります。",
+ "<b>Player Look:</b><br>For a new game: 1 to 4 along the top row of the game's choices, 5 to 8 along the bottom.": "<b>主人公の見た目：</b><br>新しいゲーム用です。ゲームの選択肢のうち、1～4は上の段、5～8は下の段です。",
+ "<b>Player Name:</b><br>For a new game. Letters, digits and - / : ' , . ? ! (the keyboard's first page); at most 12 characters, 6 in Japanese, Korean and Chinese.": "<b>主人公の名前：</b><br>新しいゲーム用です。使えるのは文字、数字、- / : ' , . ? !（キーボードの最初のページ）です。最大12文字で、日本語、韓国語、中国語では6文字までです。",
+ "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong (after its attempts), the programs page presses Start again after a minute: the story goes on from the latest save. At most 3 times an hour, and not again when a restart from a save stops again before it saves. Never after Stop, a setup error (board, capture card, the start), in a new game before its first save, or with \"Load the save first\" off. Close the error card to prevent it.": "<b>エラーのあと自動で再開する：</b><br>ゲーム内で問題が起きてプログラムが停止すると（試行回数を使い切ったあと）、1分後にプログラムページがもう一度「開始」を押し、最新のセーブからストーリーを続けます。1時間に最大3回までです。セーブから再開しても、次にセーブする前にまた停止した場合は、それ以上再開しません。「停止」を押したとき、セットアップのエラー（マイコンボード、キャプチャーボード、開始時）のとき、新しいゲームで最初のセーブより前のとき、「先にセーブをロードする」がオフのときは再開しません。再開させたくない場合は、エラーカードを閉じてください。",
+ "<b>Starter:</b><br>The starter to pick in 01.03.": "<b>最初のポケモン：</b><br>01.03で選ぶ最初のポケモンです。",
+ "Checkpoints": "チェックポイント",
+ "<b>Start checkpoint:</b><br>The program starts from this checkpoint's save.": "<b>開始チェックポイント：</b><br>プログラムは、このチェックポイントのセーブから始まります。",
+ "<b>End checkpoint:</b><br>The program stops after this checkpoint.": "<b>終了チェックポイント：</b><br>プログラムは、このチェックポイントのあとで停止します。",
+ "Blind Mash": "ひたすら連打",
+ "Use most type-effective move.": "最も効果の高いタイプのわざを使います。"
+}
