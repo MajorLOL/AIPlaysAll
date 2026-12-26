@@ -1,0 +1,3 @@
+{
+ "<b>Periodically Save:</b><br>Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never save: a failed round then stops the program.": "<b>定期存档：</b><br>在开始时以及每获得这么多个金珠时存档（某一轮失败后会提前存档）。某一轮失败时，游戏会重置并从上次存档继续，该存档之后获得的金珠会丢失。设为 0 则从不存档：此时某一轮失败会使程序停止。"
+}

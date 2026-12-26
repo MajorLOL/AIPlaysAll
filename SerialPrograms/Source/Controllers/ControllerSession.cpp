@@ -63,6 +63,10 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
     if (descriptor == nullptr || descriptor->interface_type != ControllerInterface::SerialPABotBase2){
         return descriptor;
     }
+    if (!option.m_first_console){
+        //  Two consoles cannot share that board: this one has none until one is chosen.
+        return descriptor;
+    }
     if (!static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*descriptor).name().empty()){
         return descriptor;
     }
@@ -622,6 +626,18 @@ void ControllerSession::post_connection_ready(ControllerConnection& connection){
         supported_controllers = filter_controllers_for_display(raw_controller_list);
         current_controller = m_connection->current_controller();
     }
+
+#ifdef QT_CORE_LIB
+    //  AIPlaysAll: the board that works in this installation is its board, but
+    //  not the one of a second console: the next program would press its
+    //  buttons while it looks at the first.
+    if (m_option.m_first_console){
+        const std::shared_ptr<ControllerDescriptor> board = descriptor();
+        if (board != nullptr && board->interface_type == ControllerInterface::SerialPABotBase2){
+            AIPlaysAll::remember_board_port(static_cast<const SerialPABotBase::SerialPABotBase2_Descriptor&>(*board).name());
+        }
+    }
+#endif
 
     //  Reopening the serial port can reset the device (for example the ESP32
     //  DTR/RTS auto-reset on macOS), which loses the mode set in set_controller().

@@ -21,6 +21,7 @@
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Models.h"
+#include "Assistant_OpenAi.h"
 #include "Assistant_OpenRouter.h"
 
 namespace PokemonAutomation{
@@ -48,6 +49,7 @@ const char* const LOCAL_STAND_IN_KEY = "local";
 //  word: it loads, and reads the whole conversation (pictures too) on a
 //  graphics card or even the processor.
 const int LOCAL_IDLE_TIMEOUT_MS = 600000;
+const int OPENAI_IDLE_TIMEOUT_MS = 300000;
 //  The least that a model which thinks before it answers may write.
 const int LEAST_TOKENS_THINKING = 4096;
 
@@ -644,6 +646,7 @@ bool OtherModel::ready() const{
     switch (service){
     case AiService::CLAUDE:
         return false;
+    case AiService::OPENAI:
     case AiService::OPENROUTER:
         return !key.isEmpty() && !model.isEmpty();
     case AiService::LOCAL:
@@ -660,6 +663,17 @@ QString not_ready_text(const OtherModel& model){
             "The AI that is chosen is one that this version of AIPlaysAll does not know. Choose another one under "
             "Settings, AI services, in the AI Assistant."
         );
+    }
+    if (model.service == AiService::OPENAI){
+        return model.key.isEmpty()
+            ? tr_ui(
+                "The AI is set to OpenAI, but there is no key of OpenAI yet. Add one under Settings, AI services, in "
+                "the AI Assistant."
+            )
+            : tr_ui(
+                "The AI is set to OpenAI, but no model is chosen yet. Choose one under Settings, AI services, in the "
+                "AI Assistant."
+            );
     }
     if (model.service != AiService::OPENROUTER){
         return tr_ui(
@@ -689,11 +703,14 @@ double OtherModel::cost(const Usage& used) const{
     if (price() != Price::KNOWN){
         return 0;
     }
+    const bool is_long = long_tokens > 0 && used.prompt() > long_tokens;
     return (
-        (double)used.input * input_usd +
-        (double)used.cache_write * (cache_write_usd >= 0 ? cache_write_usd : input_usd) +
-        (double)used.cache_read * (cache_read_usd >= 0 ? cache_read_usd : input_usd) +
-        (double)used.output * output_usd
+        (is_long ? long_input : 1) * (
+            (double)used.input * input_usd +
+            (double)used.cache_write * (cache_write_usd >= 0 ? cache_write_usd : input_usd) +
+            (double)used.cache_read * (cache_read_usd >= 0 ? cache_read_usd : input_usd)
+        ) +
+        (is_long ? long_output : 1) * (double)used.output * output_usd
     ) / 1000000.0;
 }
 
@@ -845,6 +862,30 @@ bool has_picture(const QJsonArray& messages, qsizetype first){
     return false;
 }
 
+//  About how many tokens something of a request is.
+qint64 rough_tokens(const QJsonValue& value){
+    //  Of a picture of the game, whatever its bytes are.
+    const qint64 PICTURE = 1200;
+    if (value.isString()){
+        return value.toString().size() / 4;
+    }
+    qint64 tokens = 0;
+    for (const QJsonValue& item : value.toArray()){
+        tokens += rough_tokens(item);
+    }
+    const QJsonObject object = value.toObject();
+    if (object.value("type").toString() == "image"){
+        return PICTURE;
+    }
+    for (auto item = object.begin(); item != object.end(); ++item){
+        //  (The signature of a thought has the answer in it that is next to it.)
+        if (item.key() != QLatin1String("signature")){
+            tokens += item.key().size() / 4 + rough_tokens(item.value());
+        }
+    }
+    return tokens;
+}
+
 //  The error of an answer that is not a stream: its JSON body.
 void read_error_body(const QByteArray& body, QString& type, QString& message, QString& error_code){
     const QJsonDocument document = QJsonDocument::fromJson(body);
@@ -921,7 +962,7 @@ public:
             m_call.reset();
             //  What came in is paid for, also when nobody waits for the rest.
             if (*m_alive && m_stream){
-                count_try(m_stream->usage_so_far());
+                count_try(m_openai ? broken_off_usage() : m_stream->usage_so_far());
             }
         }
         release();
@@ -963,6 +1004,9 @@ private:
         switch (m_other.service){
         case AiService::CLAUDE:
             reply.error_message = api_error_text(type, status, message, error_code, m_workspace_named);
+            break;
+        case AiService::OPENAI:
+            reply.error_message = openai_error_text(type, message, error_code);
             break;
         case AiService::OPENROUTER:
             reply.error_message = openrouter_error_text(type, status, message);
@@ -1024,13 +1068,21 @@ private:
             }
         };
 
+        m_openai = m_other.service == AiService::OPENAI ? std::make_unique<OpenAiStream>(*m_stream) : nullptr;
+
         HttpRequest request;
         request.method = "POST";
-        request.url = QUrl(m_other.active() ? m_other.base_url + MESSAGES_PATH : QString::fromLatin1(API_MESSAGES));
+        request.url = QUrl(
+            m_openai ? m_other.base_url + OPENAI_RESPONSES_PATH :
+            m_other.active() ? m_other.base_url + MESSAGES_PATH : QString::fromLatin1(API_MESSAGES)
+        );
         request.headers = m_client.request_headers(m_request, m_other);
         //  The API and OpenRouter send something every few seconds while they
         //  work.
-        request.idle_timeout_ms = m_other.service == AiService::LOCAL ? LOCAL_IDLE_TIMEOUT_MS : 180000;
+        //  (OpenAI says nothing while its model thinks.)
+        request.idle_timeout_ms =
+            m_other.service == AiService::LOCAL ? LOCAL_IDLE_TIMEOUT_MS :
+            m_openai ? OPENAI_IDLE_TIMEOUT_MS : 180000;
         m_workspace_named = !m_other.active() && !m_client.current_workspace().isEmpty();
         m_stream->notes_in_thinking = m_client.asks_for_notes(m_request, m_other);
         request.body = m_client.request_body(m_request, m_other);
@@ -1048,7 +1100,11 @@ private:
                 if (self->m_finished || !*self->m_alive){
                     return;
                 }
-                self->m_stream->feed(piece);
+                if (self->m_openai){
+                    self->m_openai->feed(piece);
+                }else{
+                    self->m_stream->feed(piece);
+                }
             },
             [self](const HttpResponse& response){
                 if (self->m_finished){
@@ -1066,10 +1122,13 @@ private:
 
     void on_response(const HttpResponse& response){
         m_call.reset();
+        if (m_openai){
+            m_openai->finish();
+        }
         m_stream->finish();
 
         //  What this try used, also when it failed halfway.
-        count_try(m_stream->usage());
+        count_try(m_openai && !m_openai->ended() ? broken_off_usage() : m_stream->usage());
 
         if (response.ok() && m_stream->complete() && !m_stream->failed()){
             keep_thread();
@@ -1095,8 +1154,19 @@ private:
             if (m_stream->error_status() > 0){
                 status = m_stream->error_status();
             }
+            if (m_openai){
+                error_code = m_openai->error().code;
+            }
         }else if (status != 0 && (status < 200 || status >= 300)){
-            read_error_body(response.body, type, message, error_code);
+            if (m_openai){
+                const OpenAiError error = read_openai_error(status, response.body);
+                status = error.status;
+                type = error.type;
+                message = error.message;
+                error_code = error.code;
+            }else{
+                read_error_body(response.body, type, message, error_code);
+            }
         }else if (!response.error.isEmpty()){
             type = "network";
             message = response.error;
@@ -1134,7 +1204,8 @@ private:
                 //  What it thought cannot go back to it: a model moved to
                 //  another of its makers, for one.
                 if (!refused.thinking && has_thinking(m_request.messages) && (
-                    message.contains("thinking") || message.contains("reasoning") || message.contains("signature")
+                    message.contains("thinking") || message.contains("reasoning") ||
+                    message.contains("signature") || message.contains("encrypted")
                 )){
                     refused.thinking = true;
                     again = true;
@@ -1169,6 +1240,9 @@ private:
             case AiService::CLAUDE:
                 why = broke_off ? "The connection to the Claude API broke off." : "The Claude API is busy.";
                 break;
+            case AiService::OPENAI:
+                why = broke_off ? "The connection to OpenAI broke off." : "OpenAI is busy.";
+                break;
             case AiService::OPENROUTER:
                 why = broke_off ? "The connection to OpenRouter broke off." : "The AI at OpenRouter is busy.";
                 break;
@@ -1185,6 +1259,9 @@ private:
                 switch (m_other.service){
                 case AiService::CLAUDE:
                     why = "The Claude API asks to slow down.";
+                    break;
+                case AiService::OPENAI:
+                    why = "OpenAI asks to slow down.";
                     break;
                 case AiService::OPENROUTER:
                     why = "OpenRouter asks to slow down.";
@@ -1232,6 +1309,17 @@ private:
     //  A model on the user's own network, or one whose price is 0.
     bool free_of_charge() const{
         return m_other.active() && m_other.price() == OtherModel::Price::FREE && !m_client.refused(m_other).charged;
+    }
+
+    //  Of an answer that OpenAI did not end itself: only its end would have said
+    //  what it used, and it is billed all the same. About what was sent, and what
+    //  came in of the answer.
+    Usage broken_off_usage() const{
+        Usage used = m_stream->usage_so_far();
+        if (used.prompt() == 0){
+            used.input = rough_tokens(m_request.system) + rough_tokens(m_request.tools) + rough_tokens(m_request.messages);
+        }
+        return used;
     }
 
     //  Counts what the last try used.
@@ -1318,6 +1406,8 @@ private:
     QObject m_context;
     std::shared_ptr<HttpCall> m_call;
     std::unique_ptr<MessageStream> m_stream;
+    //  In front of it, when OpenAI answers. (After it: it goes first.)
+    std::unique_ptr<OpenAiStream> m_openai;
     std::shared_ptr<Operation> m_self;
     Usage m_usage;
     int m_try = 0;
@@ -1389,6 +1479,8 @@ std::vector<HttpHeader> ClaudeClient::request_headers(const ClaudeRequest& reque
     switch (other.service){
     case AiService::CLAUDE:
         break;
+    case AiService::OPENAI:
+        return openai_headers(other.key);
     case AiService::OPENROUTER:
         return openrouter_headers(other.key);
     case AiService::LOCAL:
@@ -1471,10 +1563,16 @@ QByteArray ClaudeClient::request_body(const ClaudeRequest& request, const OtherM
     if (other.active() && !other.pictures){
         //  (Of the AI before this one, or of a tool.)
         messages = without_pictures(messages);
-    }else if (other.active() && !(other.service == AiService::OPENROUTER && is_claude_at_openrouter(other.model))){
+    }else if (
+        other.active() && other.service != AiService::OPENAI &&
+        !(other.service == AiService::OPENROUTER && is_claude_at_openrouter(other.model))
+    ){
         messages = pictures_after_results(messages);
     }
     body["messages"] = messages;
+    if (other.service == AiService::OPENAI){
+        body = openai_request(body);
+    }
     return QJsonDocument(body).toJson(QJsonDocument::Compact);
 }
 
@@ -1482,11 +1580,11 @@ QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const Othe
     const Refused without = refused(other);
     QJsonObject body;
     body["model"] = other.active() ? other.model : request.model;
-    //  (What a model at OpenRouter thinks counts as well, and not every one can
-    //  be told to think less: with a few hundred tokens nothing is left for the
-    //  answer.)
+    //  (What a model at OpenAI or OpenRouter thinks counts as well, and not every
+    //  one can be told to think less: with a few hundred tokens nothing is left
+    //  for the answer.)
     int max_tokens = request.max_tokens;
-    if (other.service == AiService::OPENROUTER){
+    if (other.service == AiService::OPENAI || other.service == AiService::OPENROUTER){
         max_tokens = std::max(max_tokens, LEAST_TOKENS_THINKING);
     }
     if (other.context > 0){
@@ -1512,7 +1610,8 @@ QJsonObject ClaudeClient::request_frame(const ClaudeRequest& request, const Othe
         body["tools"] = request.tools;
     }
     if (!request.effort.isEmpty() && !without.effort && (
-        !other.active() || (other.service == AiService::OPENROUTER && other.effort)
+        !other.active() ||
+        ((other.service == AiService::OPENAI || other.service == AiService::OPENROUTER) && other.effort)
     )){
         body["output_config"] = QJsonObject{{"effort", request.effort}};
     }

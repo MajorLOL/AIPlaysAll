@@ -1,0 +1,10 @@
+{
+ "the phone refuses touches from this computer": "手机拒绝来自此电脑的触摸操作",
+ "Connected to %1 over USB, but it refuses touches from this computer.": "已通过 USB 连接到 %1，但它拒绝来自此电脑的触摸操作。",
+ "On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.": "如果是小米、Redmi 或 POCO：还要在开发者选项中开启“USB 调试（安全设置）”（USB debugging (Security settings)）。",
+ "On an OPPO, realme or OnePlus: turn on 'Disable permission monitoring' in the Developer options (on newer phones: 'Disable system optimization').": "如果是 OPPO、realme 或 OnePlus：请在开发者选项中开启“禁止权限监控”（Disable permission monitoring）。较新的手机上叫“禁用系统优化”（Disable system optimization）。",
+ "Start the phone again, then press Test the connection again.": "请重启手机，然后再次点击“测试连接”。",
+ "Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.": "三星手机上的 USB 调试是灰色的？请先在“设置 > 安全和隐私（Settings > Security and privacy）”中关闭“自动拦截程序（Auto Blocker）”。",
+ "The phone %1 is there, but it refuses touches from this computer.": "已检测到手机 %1，但它拒绝来自此电脑的触摸操作。",
+ "In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or 'Disable permission monitoring' (OPPO, realme, OnePlus; on newer phones 'Disable system optimization'), then start the phone again.": "请在手机的开发者选项中开启“USB 调试（安全设置）”（USB debugging (Security settings)，适用于小米、Redmi、POCO），或开启“禁止权限监控”（Disable permission monitoring，适用于 OPPO、realme、OnePlus；较新的手机上叫“禁用系统优化”（Disable system optimization）），然后重启手机。"
+}

@@ -350,11 +350,6 @@ bool SerialPABotBase2_Connection::open_device_connection(){
     m_controller_list = m_device->controller_list();
     auto_select_controller_from_boot();
     refresh_controller_type();
-
-#ifdef QT_CORE_LIB
-    //  AIPlaysAll: the board that works in this installation is its board.
-    AIPlaysAll::remember_board_port(m_device_name);
-#endif
     return true;
 }
 void SerialPABotBase2_Connection::connect_thread_body(){

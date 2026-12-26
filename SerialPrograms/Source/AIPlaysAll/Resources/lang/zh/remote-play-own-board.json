@@ -1,0 +1,4 @@
+{
+ "Board: the board of the setup page, once player 2 is invited or has a gamepad": "开发板：玩家 2 收到邀请或选好手柄后，使用设置向导页面上的开发板",
+ "Board: the board of the program that is open, else the board of the setup page": "开发板：当前打开的程序所用的开发板，没有时使用设置向导页面上的开发板"
+}

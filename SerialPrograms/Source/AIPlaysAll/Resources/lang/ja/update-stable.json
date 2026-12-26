@@ -1,0 +1,7 @@
+{
+ "Stable builds: a beta that stood a week without a serious report, about one a month": "安定版：1週間、重大な報告がなかったベータ版、月に約1回",
+ "No stable build or beta is published yet.": "公開された安定版とベータ版はまだありません。",
+ "Up to date: build %1 is the newest stable build.": "最新の状態です：ビルド%1は最新の安定版です。",
+ "Up to date: build %1 is the newest beta; there is no stable build yet.": "最新の状態です：ビルド%1は最新のベータ版です。安定版はまだありません。",
+ "This build (%1) is newer than the newest stable build (%2).": "このビルド（%1）は、最新の安定版（%2）より新しいビルドです。"
+}

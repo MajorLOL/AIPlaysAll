@@ -1,0 +1,6 @@
+{
+ "<b>Setup:</b><br>The language, the console and the microcontroller, and the address of a Raspberry Pi or of a console on the network, with the steps for each, full screen like at the first start. These are set there, not here.": "<b>设置向导：</b><br>语言、主机和微控制器，以及 Raspberry Pi 或网络上主机的地址，每一项都有操作步骤，并像首次启动时一样全屏显示。这些内容在那里设置，不在这里。",
+ "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Wii U: it asks for the address.": "尚未设置 Raspberry Pi 的地址。请打开设置向导（“设置”中的“打开设置向导”）并选择 Wii U：它会询问地址。",
+ "The address of the Vita is not set. Open the setup (Settings, \"Open the setup\") and pick the Vita: it asks for the address (Settings, Network, Wi-Fi Settings on the Vita shows it).": "尚未设置 Vita 的地址。请打开设置向导（“设置”中的“打开设置向导”）并选择 Vita：它会询问地址（在 Vita 的“设置”→“网络”→“Wi-Fi 设置”中可以看到）。",
+ "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection).": "尚未设置 3DS 的地址。请打开设置向导（“设置”中的“打开设置向导”）并选择 3DS：它会询问地址（在 Luma3DS 的 Rosalina 菜单的 Misc. settings 下的 InputRedirection 中可以看到）。"
+}

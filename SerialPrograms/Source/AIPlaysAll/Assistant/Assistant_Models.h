@@ -33,6 +33,10 @@ inline constexpr const char* CHAT_DEFAULT = SONNET;     //  the chat of the pane
 inline constexpr const char* PLAY_DEFAULT = HAIKU;      //  AI Plays
 inline constexpr const char* WATCH        = HAIKU;      //  the look at a running program
 
+//  With OpenAI, until the user chooses another one: OpenAI made it for looking
+//  at screens, and it is one of the cheaper ones.
+inline constexpr const char* OPENAI_DEFAULT = "gpt-6.1-terra";
+
 
 struct Spec{
     const char* id;

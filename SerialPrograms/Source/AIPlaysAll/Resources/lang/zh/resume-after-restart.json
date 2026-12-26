@@ -1,0 +1,20 @@
+{
+ "AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.": "AIPlaysAll 在 %1 运行期间被关闭：可能是崩溃、断电或电脑重启。",
+ "Going on where it was": "从中断处继续",
+ "Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.": "将在 %1 秒后自动重新开始；剧情程序会从最近一次存档继续。关闭此卡片即可阻止。",
+ "\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.": "设置中已开启“崩溃或重启后重新开始”。请在它开始之前检查主机和游戏是否已打开。",
+ "<b>Start again after a crash or a restart:</b><br>When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer for an update), the next start opens that program's page and starts it again after a minute, from the last save for a story program. Close the card on the picture to prevent it. At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.": "<b>崩溃或重启后重新开始：</b><br>如果 AIPlaysAll 在程序运行期间被终止（崩溃、断电，或 Windows 为安装更新而重启了电脑），下次启动时会打开该程序的页面，并在一分钟后重新开始运行；剧情程序会从最近一次存档继续。关闭画面上的卡片即可阻止。每小时最多 3 次；如果终止已超过一天，则不会重新开始。适合直播或整夜运行。",
+ "<b>Start AIPlaysAll when Windows starts:</b><br>Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart of the computer by itself. Set in installation 1; it is for the whole program. For a restart without signing in, turn on automatic sign-in in Windows yourself.": "<b>Windows 启动时启动 AIPlaysAll：</b><br>你登录时，Windows 会打开 AIPlaysAll；配合上面的选项，电脑重启后程序会自动继续。请在实例 1 中设置；它对整个 AIPlaysAll 生效。若希望重启后无需手动登录，请自行在 Windows 中开启自动登录。",
+ "There is no build to go back to: it is kept after an update by the program itself, until the next one.": "没有可以恢复的版本：只有 AIPlaysAll 自行更新后才会保留上一个版本，并保留到下次更新为止。",
+ "The build before could not be started to put itself back.": "上一个版本无法启动，因此未能恢复。",
+ "the build before": "上一个版本",
+ "build %1": "版本 %1",
+ "AIPlaysAll did not start properly the last %1 times.": "AIPlaysAll 最近 %1 次都未能正常启动。",
+ "This is build %1. Go back to %2, the build you had before the last update? Your settings stay. You can update again later in About.": "当前是版本 %1。要恢复到%2（上次更新之前的版本）吗？你的设置会保留。以后可以在“关于”中再次更新。",
+ "Go back to %1": "恢复到%1",
+ "Start anyway": "仍然启动",
+ "<b>Go back.</b> The last update kept the build you had before. When this build does not work for you, go back to it: AIPlaysAll closes, puts the old build back and starts again. Your settings stay, and this build is not offered again at the start.": "<b>恢复旧版本。</b>上次更新时保留了你之前的版本。如果当前版本用起来有问题，可以恢复到之前的版本：AIPlaysAll 会关闭，换回旧版本，然后重新启动。你的设置会保留，启动时也不会再次提示安装当前版本。",
+ "Press again to close and go back to %1": "再次点击即可关闭并恢复到%1",
+ "A program that runs is stopped.": "正在运行的程序会被停止。",
+ "AIPlaysAll closes now and starts again as %1.": "AIPlaysAll 现在会关闭，并以%1 重新启动。"
+}

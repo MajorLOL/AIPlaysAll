@@ -1,0 +1,6 @@
+{
+ "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.": "<b>チャットからの寄り道を許可する（実験的）：</b><br>自動でプレイするプログラム（ファイアレッド・リーフグリーンのAutoStory）の実行中に、チャットが寄り道を投票で決めます。オフ：チャットは読み取りません。",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. OBS, the overlay and Start stream are in the panel OBS.": "Twitch配信に関するものはすべてここにあります。「設定」タブの「チャットからの寄り道を許可する」をオンにすると、自動でプレイするプログラム（ファイアレッド・リーフグリーンのAutoStory）が、実行中にチャットを読み取ります。OBS、オーバーレイ、「配信を開始」は「OBS」パネルにあります。",
+ "Turn on \"Let the chat deviate\"": "「チャットからの寄り道を許可する」をオンにする",
+ "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too.": "「設定」タブで<b>チャットからの寄り道を許可する</b>をオンにすると、自動でプレイするプログラム（ファイアレッド・リーフグリーンのAutoStory）の実行中に、チャットが寄り道を投票で決めます。配信に関するその他の設定も、このタブで行います。"
+}

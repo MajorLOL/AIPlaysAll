@@ -1,0 +1,6 @@
+{
+ "Video: the picture of the capture card. Green: pictures come in.": "映像：キャプチャーボードの映像です。緑：映像が届いています。",
+ "Audio: the sound of the capture card. Green: sound comes in.": "音声：キャプチャーボードの音声です。緑：音声が届いています。",
+ "Board: the microcontroller that presses the buttons. Green: it answers.": "ボード：ボタンを押すマイコンボードです。緑：応答しています。",
+ "Keys: the keyboard of this window. Green: a key pressed here reached the page. Play with the keyboard (on the picture) sends the keys to the console.": "キー：このウィンドウのキーボードです。緑：ここで押したキーがページに届いています。映像の上にある「キーボードで操作」を使うと、キー入力がゲーム機に送られます。"
+}

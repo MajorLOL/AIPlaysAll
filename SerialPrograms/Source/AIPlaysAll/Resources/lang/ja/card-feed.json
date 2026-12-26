@@ -1,0 +1,14 @@
+{
+ "The capture card is shown.": "キャプチャーボードの映像を表示中です。",
+ "Waiting for the capture card...": "キャプチャーボードを待っています...",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "今、AIPlaysAllにキャプチャーボードの映像がありません。キャプチャーボードを使うページ（プログラムページまたは各プログラム）を開いてください。",
+ "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "AIPlaysAllがキャプチャーボードを使い続けられるように、OBSの「%1」がキャプチャーボードを解放するようにしました。このシーンでは非表示にし、表示されている間だけキャプチャーボードを使います。",
+ "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBSが別のPCにあります。AIPlaysAll経由のキャプチャーボードは、OBSがこのPCにある場合だけ使えます。",
+ "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "ゲーム：AIPlaysAll経由のキャプチャーボード（%1）。音声：OBSの「音声入力キャプチャ（Audio Input Capture）」で、キャプチャーボードの音声デバイスを追加してください。",
+ "OBS did not add the game: %1": "OBSにゲームを追加できませんでした：%1",
+ "<b>Capture card through AIPlaysAll:</b><br>Windows gives a capture card to one program at a time. With this on, AIPlaysAll keeps the card and Prepare everything shows its picture in OBS (a Browser source), so both have the game. Off: OBS opens the card itself, and AIPlaysAll has no picture while OBS has it.": "<b>AIPlaysAll経由のキャプチャーボード：</b><br>Windowsでは、キャプチャーボードを使えるプログラムは一度に1つだけです。オンにすると、AIPlaysAllがキャプチャーボードを使い続け、「すべて準備する」がその映像をOBSに表示するので（ブラウザ（Browser）ソース）、両方でゲームが見られます。オフ：OBSがキャプチャーボードを直接開き、OBSが使っている間、AIPlaysAllには映像が届きません。",
+ "<b>Quality of the game for OBS:</b><br>The pictures are made for OBS only while it looks. Higher costs more of the processor.": "<b>OBSに送るゲーム映像の品質：</b><br>OBS用の映像は、OBSが見ている間だけ作られます。高くするほどCPUの負荷が増えます。",
+ "720p, 30 fps (light)": "720p、30 fps（軽い）",
+ "1080p, 30 fps": "1080p、30 fps",
+ "1080p, 60 fps (heavy)": "1080p、60 fps（重い）"
+}

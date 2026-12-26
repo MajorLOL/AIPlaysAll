@@ -34,6 +34,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Map/PokemonFRLG_MapDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_BattlePokemonDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokedexRegisteredDetector.h"
+#include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
@@ -329,6 +330,8 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         return true;
     });
     AdvanceBattleDialogWatcher battle_dialog(COLOR_YELLOW);
+    //  AIPlaysAll: the second sign of a shiny, for when its sound is missed.
+    ShinyColors colors;
     
     int res = run_until<ProControllerContext>(
         console, context,
@@ -348,6 +351,8 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
                 );
             }
             pbf_wait(context, 1000ms);
+            //  AIPlaysAll: during this wait, so it takes no time of its own.
+            colors = look_at_shiny_colors(console, context);
             context.wait_for_all_requests();
 
             /* 
@@ -377,6 +382,10 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         },
         {{shiny_detector}}
     );
+    if (res != 0 && colors.answer == ShinyColors::Answer::SHINY){
+        console.log("Shiny detected by its colors! Its sound was not heard.", COLOR_BLUE);
+        return true;
+    }
     shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
     if (res == 0){
         console.log("Shiny detected!");
@@ -1025,6 +1034,45 @@ PartySlot detect_last_occupied_party_slot(ConsoleHandle& console){
     }
 
     return PartySlot::ONE;
+}
+
+// What to tell the user. Empty: the party is right.
+static std::string party_size_problem(size_t party_size, size_t needed){
+    if (party_size == needed){
+        return "";
+    }
+    const std::string have = "Your party has " + std::to_string(party_size) + " Pokemon, and this program needs exactly " +
+        std::to_string(needed) + ". ";
+    if (party_size > needed){
+        return have + "With more, a new Pokemon goes to the PC, and the program looks at the sixth place in the party. "
+            "Put " + std::to_string(party_size - needed) + " in the PC, save where the program starts, and start again.";
+    }
+    return have + "The program looks at the sixth place in the party, so the new Pokemon has to come there. "
+        "Take " + std::to_string(needed - party_size) + " more with you, save where the program starts, and start again.";
+}
+
+void require_party_size(ConsoleHandle& console, ProControllerContext& context, size_t needed){
+    console.log("Checking the size of the party...");
+    try{
+        open_party_menu_from_overworld(console, context);
+    }catch (OperationFailedException&){
+        console.log("Unable to open the party menu. Skipping the check of the party.", COLOR_RED);
+        pbf_mash_button(context, BUTTON_B, 2000ms);
+        context.wait_for_all_requests();
+        return;
+    }
+    // One picture decides, and a wrong count stops a good run: let the menu come up completely first.
+    pbf_wait(context, 800ms);
+    context.wait_for_all_requests();
+    const size_t party_size = static_cast<size_t>(detect_last_occupied_party_slot(console)) + 1;
+    console.log("Pokemon in the party: " + std::to_string(party_size));
+    const std::string problem = party_size_problem(party_size, needed);
+    // Exit the party menu and the start menu, also before an error.
+    pbf_mash_button(context, BUTTON_B, 2000ms);
+    context.wait_for_all_requests();
+    if (!problem.empty()){
+        throw UserSetupError(console.logger(), problem);
+    }
 }
 
 void open_bag_from_overworld(ConsoleHandle& console, ProControllerContext& context, StartMenuContext menu_context){

@@ -66,6 +66,9 @@ public:
     static const char* const OPENROUTER_KEY;
     void signs_in_with(const QUrl& page);
     std::vector<QByteArray> requests_to_openrouter() const;
+    //  The made-up OpenAI: the same, with a key to paste.
+    static const char* const OPENAI_KEY;
+    std::vector<QByteArray> requests_to_openai() const;
 
     //  What it holds: shared with its connections.
     struct Data;

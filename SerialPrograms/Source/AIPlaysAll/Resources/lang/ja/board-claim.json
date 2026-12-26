@@ -1,0 +1,4 @@
+{
+ "The board on %1 is in use in %2. Windows gives a COM port to one program at a time: stop the program there, or plug in a second board and choose its port in this installation.": "%1のマイコンボードは%2で使用中です。Windowsでは、COMポートを使えるプログラムは一度に1つだけです。そちらのプログラムを停止するか、2台目のマイコンボードを接続して、このインスタンスでそのポートを選んでください。",
+ "%1: in use in %2": "%1：%2で使用中"
+}

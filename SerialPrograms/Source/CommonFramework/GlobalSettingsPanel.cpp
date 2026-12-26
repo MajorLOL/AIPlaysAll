@@ -72,6 +72,8 @@ GlobalSettings::GlobalSettings()
             {UiLanguage::GERMAN,  "de", "Deutsch"},
             {UiLanguage::FRENCH,  "fr", "Français"},
             {UiLanguage::SPANISH, "es", "Español"},
+            {UiLanguage::JAPANESE, "ja", "日本語"},
+            {UiLanguage::CHINESE, "zh", "简体中文"},
             {UiLanguage::CUSTOM,  "custom", "Other (Languages/custom.json)"},
         },
         LockMode::UNLOCK_WHILE_RUNNING,

@@ -1,0 +1,3 @@
+{
+ "<b>Stop the stream when a program stops by an error:</b><br>The stream shows the error for 30 seconds (the card \"PAUSED\"), then stops. Not when the program starts again by itself after the error (\"Start again by itself after an error\" of the AutoStory): only when it does not, or when that restart stops too. Never after Stop or a finished program, and not when another program starts within those 30 seconds.": "<b>プログラムがエラーで停止したら配信を停止する：</b><br>配信にエラーを30秒間表示し（「PAUSED」カード）、その後停止します。エラーのあとにプログラムが自動で再開する場合（AutoStoryの「エラーのあと自動で再開する」）は停止しません。停止するのは、再開しないとき、または再開後にまた停止したときだけです。「停止」を押したときやプログラムが最後まで終わったとき、またその30秒以内に別のプログラムが始まったときは、配信を停止しません。"
+}

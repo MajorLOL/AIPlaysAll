@@ -1,0 +1,9 @@
+{
+ "<b>Device Aliases:</b><br>Choose names for what this installation uses: its board or phone, its capture card and the sound of that. They are added when Global Settings opens. Devices of other installations are not listed; a name they were given here is kept.<br>An empty alias uses the original name.": "<b>デバイスの別名：</b><br>このインスタンスが使うもの（マイコンボードまたはスマホ、キャプチャーボードとその音声）に名前を付けられます。「全体設定」を開いたときに一覧に追加されます。ほかのインスタンスのデバイスは表示されませんが、ここで付けた名前は残ります。<br>別名が空欄の場合は、元の名前を使います。",
+ "Device Type": "デバイスの種類",
+ "Device ID": "デバイスID",
+ "Original Name": "元の名前",
+ "Alias": "別名",
+ "Use original name": "元の名前を使う",
+ "Serial": "シリアル"
+}

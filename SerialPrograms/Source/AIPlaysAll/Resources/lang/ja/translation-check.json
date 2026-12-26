@@ -1,0 +1,16 @@
+{
+ "<b>Force Full Color Range:</b><br>Treat YUV frames as full range (0-255) instead of whatever the capture device reports. Many capture cards deliver full range YUV but do not say so, which makes saturated colors come out over-saturated and breaks color-based detection. Symptom: detectors never recognize a state even though the video looks fine. Only affects the frames sent to detection, not the on-screen preview.": "<b>フルカラーレンジを強制：</b><br>キャプチャーデバイスの報告内容に関係なく、YUVフレームをフルレンジ（0～255）として扱います。多くのキャプチャーボードは、フルレンジのYUVを出力しているのにそのことを報告しません。すると鮮やかな色が濃くなりすぎ、色を使った検出がうまく働かなくなります。症状：映像は正常に見えるのに、検出がどの状態も認識しない。影響するのは検出に送るフレームだけで、画面上のプレビューは変わりません。",
+ "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.": "<b>画質（10～100）：</b><br>NTR-HRのJPEG画像の画質です。低くするほど、Wi-Fiでの転送が速くなります。",
+ "<b>Press HOME as a test:</b><br>When connected, the program presses HOME once: the Wii U's HOME menu should open on the GamePad's screen. Off: no button is pressed.": "<b>テストとしてHOMEを押す：</b><br>接続すると、プログラムがHOMEを1回押します。GamePadの画面にWii UのHOMEメニューが開けば正常です。オフ：ボタンは押しません。",
+ "<b>Press the PS button as a test:</b><br>The program presses PS once: the Vita should go to its home screen or the LiveArea. Off: nothing is pressed.": "<b>テストとしてPSボタンを押す：</b><br>プログラムがPSを1回押します。Vitaがホーム画面かLiveAreaに移れば正常です。オフ：何も押しません。",
+ "<b>Save a picture of both screens</b> in the folder 3DS of the program's user files.": "プログラムのユーザーファイルの3DSフォルダーに、<b>両方の画面の画像を保存</b>します。",
+ "<b>Save a picture of the GamePad's screen</b> in the folder WiiU of the program's user files.": "プログラムのユーザーファイルのWiiUフォルダーに、<b>GamePadの画面の画像を保存</b>します。",
+ "<b>Save a picture of the Vita's screen</b> in the folder Vita of the program's user files.": "プログラムのユーザーファイルのVitaフォルダーに、<b>Vitaの画面の画像を保存</b>します。",
+ "<b>Save a picture of the phone's screen</b> in the folder Android of the program's user files.": "プログラムのユーザーファイルのAndroidフォルダーに、<b>スマホの画面の画像を保存</b>します。",
+ "<b>Use Qt's YUV Conversion:</b><br>Use Qt to convert captured frames to RGB, in place of our own conversion. On Linux, Qt can ignore the color range the frame declares and assume limited range, which over-saturates full range sources and breaks color-based detection. Qt's conversion is also slower. Only turn this on if our conversion misbehaves on your hardware.": "<b>QtのYUV変換を使用：</b><br>キャプチャーしたフレームをRGBに変換するときに、独自の変換の代わりにQtを使います。Linuxでは、Qtがフレームに指定された色の範囲を無視し、リミテッドレンジとみなすことがあります。その場合、フルレンジの映像は色が濃くなりすぎ、色を使った検出がうまく働かなくなります。また、Qtの変換のほうが低速です。お使いの環境で独自の変換が正しく動作しない場合にのみ、オンにしてください。",
+ "<b>Verify Sort:</b><br>Rescan the sorted boxes and report any misplaced Pokémon.": "<b>並べ替えの結果を確認：</b><br>並べ替えたボックスをもう一度スキャンし、間違った場所にいるポケモンがあれば報告します。",
+ "<b>Video Buffer Cache Half-Life:</b><br>How quickly an unused video buffer cache should shrink in size.": "<b>映像バッファーキャッシュの半減期：</b><br>使われていない映像バッファーのキャッシュを、どのくらいの速さで縮小するかを設定します。",
+ "Catch wild Pokémon": "野生のポケモンを捕まえる",
+ "GO Pass: claim the rewards when the quest button on the map turns gold": "GOパス：マップのクエストボタンが金色になったら報酬を受け取る",
+ "Spin PokéStops": "ポケストップを回す"
+}

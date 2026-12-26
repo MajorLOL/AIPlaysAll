@@ -1,0 +1,7 @@
+{
+ "Built-in mGBA (experimental)": "内置 mGBA（实验性）",
+ "Open a Game Boy game": "打开 Game Boy 游戏",
+ "Game Boy, Game Boy Color and Game Boy Advance games": "Game Boy、Game Boy Color 和 Game Boy Advance 游戏",
+ "All files": "所有文件",
+ "The built-in mGBA runs %1 (libmgba %2).": "内置的 mGBA 正在运行 %1（libmgba %2）。"
+}

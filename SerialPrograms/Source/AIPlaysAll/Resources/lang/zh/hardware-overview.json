@@ -1,0 +1,21 @@
+{
+ "Good": "良好",
+ "Fair": "一般",
+ "Poor": "较差",
+ "Not known": "未知",
+ "Picture": "画面",
+ "Frames a second": "每秒帧数",
+ "Age of the picture": "画面延迟",
+ "Time to get a picture": "获取画面的耗时",
+ "Processor load": "处理器占用率",
+ "Processor": "处理器",
+ "%1 threads": "%1 个线程",
+ "measured %1 at the start of %2": "于 %1 在 %2 开始时测得",
+ "Wait times x%1": "等待时间 ×%1",
+ "good: %1": "良好标准：%1",
+ "The computer and the capture card are fast enough: when a program is slow or stuck, the hardware is not the cause.": "电脑和采集卡的速度都足够快：如果程序运行缓慢或卡住，原因不在硬件。",
+ "Most likely cause: the capture card or its settings.": "最可能的原因：采集卡或其设置。",
+ "Most likely cause: the computer.": "最可能的原因：电脑。",
+ "Both the computer and the capture card are worth a look.": "电脑和采集卡都值得检查一下。",
+ "Most likely cause: the capture card sends more frames than this computer keeps up with. Set it to 60 frames a second under the video.": "最可能的原因：采集卡发送的帧数超出了此电脑的处理能力。请在视频下方将其设为每秒 60 帧。"
+}

@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: reconocer un variocolor también por sus colores en FireRed y LeafGreen, en este idioma.",
+ "<font size=4><b>Shiny Color Settings:</b></font>": "<font size=4><b>Ajustes de los colores variocolor:</b></font>",
+ "<b>Look at the Colors Too (experimental):</b><br>A wild Pokemon in the shiny colors of its species counts as a shiny, also when its shiny sound was not heard. Turn this off if a program stops for Pokemon that are not shiny.": "<b>Mirar también los colores (experimental):</b><br>Un Pokémon salvaje con los colores variocolor de su especie cuenta como variocolor, aunque no se haya oído el sonido variocolor. Desactívalo si un programa se detiene con Pokémon que no son variocolor."
+}

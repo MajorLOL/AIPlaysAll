@@ -1,0 +1,3 @@
+{
+ "<b>User Profile Position:</b><br>The position, from left to right, of the user to start a game with when a program closes and reopens it: 1 = the first user, 2 = the second, and so on.<br>0 = whatever the cursor is on: a Switch 1 keeps the user that played last, but a Switch 2 is always on the first user. With several users on a Switch 2, set this to the user whose game the program plays.<br>This counts for every Switch of this installation. A program with a user option of its own uses that one, unless it is 0.": "<b>用户位置：</b><br>当程序关闭并重新打开游戏时，用来启动游戏的用户的位置，从左往右数：1 = 第一个用户，2 = 第二个用户，以此类推。<br>0 = 光标所在的用户：Switch 1 会保持在上次游玩的用户，而 Switch 2 总是停在第一个用户。如果 Switch 2 上有多个用户，请将此项设为程序所玩游戏对应的用户。<br>此设置适用于此实例的所有 Switch。如果某个程序有自己的用户选项，则使用该选项，除非其值为 0。"
+}

@@ -1,0 +1,4 @@
+{
+ "The connected board is an %1, not an %2. Nothing was flashed. Go back and choose %1 as your board.": "已连接的开发板是 %1，而不是 %2。没有刷写任何内容。请返回并选择 %1 作为你的开发板。",
+ "The connected board is an %1, which is not supported. Nothing was flashed. Use an ESP32 or an ESP32-S3.": "已连接的开发板是 %1，不受支持。没有刷写任何内容。请使用 ESP32 或 ESP32-S3。"
+}
