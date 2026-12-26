@@ -23,6 +23,7 @@
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "PokemonRSE_Navigation.h"
 
@@ -235,51 +236,75 @@ uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context){
     );
 }
 
-void flee_battle(VideoStream& stream, ProControllerContext& context){
-    AdvanceBattleDialogWatcher ran_away(COLOR_YELLOW);
-    int ret2 = run_until<ProControllerContext>(
-        stream, context,
-        [&](ProControllerContext& context){
-            stream.log_debug("Navigate to Run.");
+//  AIPlaysAll: This was one try, and an error when it failed. What to press is
+//  in PokemonRSE_LeaveBattle.h.
+static void leave_battle(VideoStream& stream, ProControllerContext& context, bool fight_when_refused){
+    LeaveBattle battle(fight_when_refused);
+    context.wait_for_all_requests();
+    while (true){
+        VideoSnapshot screen = stream.video().snapshot();
+        //  Without a picture: as a text, so only B now and then, until the time limit.
+        const BattleScreen seen = screen ? read_battle_screen(screen) : BattleScreen::TEXT;
+        switch (battle.next(seen, current_time())){
+        case LeaveBattle::Action::NONE:
+            context.wait_for(50ms);
+            break;
+        case LeaveBattle::Action::RUN:
+            stream.log_info("Running away, try " + std::to_string(battle.runs()) + ".");
             pbf_press_dpad(context, DPAD_RIGHT, 160ms, 160ms);
             pbf_press_dpad(context, DPAD_DOWN, 160ms, 160ms);
             pbf_press_button(context, BUTTON_A, 160ms, 320ms);
-            pbf_wait(context, 5000ms);
-            context.wait_for_all_requests();
-        },
-        { ran_away }
-    );
-    context.wait_for_all_requests();
-    if (ret2 == 0){
-        stream.log_info("Running away...");
-    }else{
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "handle_encounter(): Unable to navigate to flee button.",
-            stream
-        );
+            break;
+        case LeaveBattle::Action::FIGHT:
+            if (battle.turns() == 1){
+                stream.log_warning("This Pokemon does not let the lead run: fighting it with the first move.");
+            }
+            //  From RUN. Twice, for a lost one: that would open the bag or the party.
+            for (int c = 0; c < 2; c++){
+                pbf_press_dpad(context, DPAD_UP, 160ms, 160ms);
+                pbf_press_dpad(context, DPAD_LEFT, 160ms, 160ms);
+            }
+            pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+            pbf_press_dpad(context, DPAD_UP, 160ms, 160ms);
+            pbf_press_dpad(context, DPAD_LEFT, 160ms, 160ms);
+            pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+            break;
+        case LeaveBattle::Action::CLOSE:
+            pbf_press_button(context, BUTTON_B, 160ms, 240ms);
+            break;
+        case LeaveBattle::Action::YES:
+            pbf_press_button(context, BUTTON_A, 160ms, 240ms);
+            break;
+        case LeaveBattle::Action::NEXT_POKEMON:
+            stream.log_warning("The lead fainted: sending out the next Pokemon.");
+            //  B closes what the one before this answered: "no energy left".
+            pbf_press_button(context, BUTTON_B, 160ms, 640ms);
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 320ms);
+            pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+            pbf_press_button(context, BUTTON_A, 160ms, 1500ms);
+            break;
+        case LeaveBattle::Action::LEFT:
+            stream.log_info("The battle is over.");
+            return;
+        case LeaveBattle::Action::REFUSED:
+        case LeaveBattle::Action::STUCK:
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "flee_battle(): Unable to get out of the battle. The first Pokemon of the party has to hold a "
+                "Smoke Ball or have the ability Run Away: those always get away. One that is only faster cannot "
+                "run from Shadow Tag or Arena Trap (Wobbuffet, Wynaut, Trapinch).",
+                stream
+            );
+        }
+        context.wait_for_all_requests();
     }
+}
 
-    BlackScreenOverWatcher battle_over(COLOR_RED);
-    int ret3 = run_until<ProControllerContext>(
-        stream, context,
-        [&](ProControllerContext& context){
-            pbf_press_button(context, BUTTON_A, 320ms, 320ms);
-            pbf_wait(context, 5000ms);
-            context.wait_for_all_requests();
-        },
-        { battle_over }
-    );
-    context.wait_for_all_requests();
-    if (ret3 == 0){
-        stream.log_info("Successfully ran from battle.");
-    }else{
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "handle_encounter(): Unable to flee from battle.",
-            stream
-        );
-    }
+void flee_battle(VideoStream& stream, ProControllerContext& context){
+    leave_battle(stream, context, false);
+}
+void flee_or_fight_battle(VideoStream& stream, ProControllerContext& context){
+    leave_battle(stream, context, true);
 }
 
 bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, bool send_out_lead){

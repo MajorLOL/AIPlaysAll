@@ -553,7 +553,38 @@ public:
 };
 
 
+//  AIPlaysAll: the frame around a shiny is blue instead of lilac, also behind its level. There is
+//  no picture of page 1 of a shiny; page 2 has the level and the gender in the same place.
+class Test_StatsReaderShinyLevel : public ImageUnitTest{
+public:
+    Test_StatsReaderShinyLevel(const std::string& image, unsigned level)
+        : ImageUnitTest("PokemonFRLG::StatsReader - level of a shiny - " + image, {image})
+        , m_level(level)
+    {
+        //  Plus the PaddleOCR (ONNX) recognition session and its working set.
+        m_memory += PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
+    }
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        StatsReader reader;
+        PokemonFRLG_Stats stats;
+        reader.read_page1(logger, Language::English, images[0], stats);
+        TEST_RESULT_COMPONENT_EQUAL_STR(number_slug(stats.level), std::to_string(m_level), "level");
+        TEST_RESULT_COMPONENT_EQUAL_STR(gender_slug(stats.gender), "female", "gender");
+        return true;
+    }
+
+private:
+    unsigned m_level;
+};
+
+
 void add_tests_StatsReader(UnitTestDatabase& database){
+    database.add<Test_StatsReaderShinyLevel>("PokemonFRLG/ShinySymbolDetector/Karp-coloredited_True.png", 5);
+    database.add<Test_StatsReaderShinyLevel>("PokemonFRLG/ShinySymbolDetector/Karp-snotyak_True.png", 5);
     database.add<Test_StatsReaderPage1>("PokemonFRLG/StatsReader/Page1/bulbasaur_1_eng.png");
     database.add<Test_StatsReaderPage1>("PokemonFRLG/StatsReader/Page1/bulbasaur_2_eng.png");
     database.add<Test_StatsReaderPage1>("PokemonFRLG/StatsReader/Page1/bulbasaur_3_eng.png");

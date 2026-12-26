@@ -1,0 +1,14 @@
+{
+ "The capture card is shown.": "正在显示采集卡画面。",
+ "Waiting for the capture card...": "正在等待采集卡…",
+ "AIPlaysAll has no picture of the capture card now: open a page with the card (the programs page or a program).": "AIPlaysAll 目前没有采集卡画面：请打开一个使用采集卡的页面（程序页面或某个程序）。",
+ "\"%1\" of OBS lets the capture card go, so that AIPlaysAll keeps it: hidden here, and shown only while visible.": "OBS 的“%1”会释放采集卡，以便 AIPlaysAll 继续占用它：该来源在此处已隐藏，并且只在可见时才会启用。",
+ "OBS is on another computer: the capture card through AIPlaysAll works only with OBS on this computer.": "OBS 在另一台电脑上：只有 OBS 在此电脑上时，才能使用通过 AIPlaysAll 传输的采集卡。",
+ "The game: the capture card through AIPlaysAll (%1). Its sound: add the card's audio device in OBS (Audio Input Capture).": "游戏：通过 AIPlaysAll 传输的采集卡（%1）。声音：请在 OBS 中添加采集卡的音频设备（“音频输入采集”，Audio Input Capture）。",
+ "OBS did not add the game: %1": "OBS 未能添加游戏：%1",
+ "<b>Capture card through AIPlaysAll:</b><br>Windows gives a capture card to one program at a time. With this on, AIPlaysAll keeps the card and Prepare everything shows its picture in OBS (a Browser source), so both have the game. Off: OBS opens the card itself, and AIPlaysAll has no picture while OBS has it.": "<b>通过 AIPlaysAll 传输采集卡：</b><br>Windows 同一时间只允许一个程序使用采集卡。开启后，由 AIPlaysAll 占用采集卡，“准备全部内容”会在 OBS 中显示其画面（使用“浏览器”来源），这样两者都有游戏画面。关闭：OBS 自行打开采集卡，在 OBS 占用期间，AIPlaysAll 没有画面。",
+ "<b>Quality of the game for OBS:</b><br>The pictures are made for OBS only while it looks. Higher costs more of the processor.": "<b>供 OBS 使用的游戏画质：</b><br>只有在 OBS 读取时才会生成画面。画质越高，处理器占用越多。",
+ "720p, 30 fps (light)": "720p，30 fps（低负载）",
+ "1080p, 30 fps": "1080p，30 fps",
+ "1080p, 60 fps (heavy)": "1080p，60 fps（高负载）"
+}

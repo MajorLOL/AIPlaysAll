@@ -1,0 +1,3 @@
+{
+ "<b>Catch shiny Pokemon:</b><br>When a wild Pokemon is shiny (its shiny sound plays as it appears), throw the best ball in the bag at it (Ultra, Great, then Poke Ball; never the Master Ball) until it is caught or gets away, then go on training. No balls left, or 60 of them did not catch it: the program stops in the battle and sends a message with a picture, so that you can go on by hand. Off: shiny Pokemon are not noticed, and fought like the others. <b>Needs the game's sound:</b> set the audio input of the capture card, game volume on.": "<b>捕捉异色宝可梦：</b><br>当野生宝可梦是异色时（出现时会播放异色音效），向它投出包包里最好的球（依次为高级球、超级球、精灵球；绝不使用大师球），直到捉到它或它逃走为止，然后继续训练。如果球用完了，或投出 60 个球仍未捉到，程序会停在对战中，并发送一条带图片的消息，让你可以手动继续。关闭：不会察觉异色宝可梦，并像对待其他宝可梦一样与它对战。<b>需要游戏的声音：</b>请设置采集卡的音频输入，并打开游戏音量。"
+}

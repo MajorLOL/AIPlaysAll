@@ -1,0 +1,6 @@
+{
+ "No sound of the game came in, and this program listens for it. Check that the sound of the capture card is chosen and that the console sends its sound over HDMI. When the Audio light is green, press Start again.": "没有收到游戏的声音，而此程序需要监听声音。请检查是否已选择采集卡的声音，以及主机是否通过 HDMI 输出声音。“声音”指示灯变绿后，再次点击“开始”。",
+ "Another program uses the port of the board. Close it (for example the Arduino IDE, a 3D printer slicer or another AIPlaysAll), then press Start again.": "其他程序正在使用开发板的端口。请关闭它（例如 Arduino IDE、3D 打印切片软件或另一个 AIPlaysAll），然后再次点击“开始”。",
+ "Your user may not use the port of the board yet. On Linux, add it once to the group that may (often \"dialout\"), log out and in again, then press Start.": "你的用户账户尚无权使用开发板的端口。在 Linux 上，请将该账户添加到有权限的用户组（通常是“dialout”），只需操作一次，然后注销并重新登录，再点击“开始”。",
+ "The picture is black. Check that the console is on and awake, and that its HDMI cable goes to the capture card, then press Start again.": "黑屏。请检查主机是否已开机且未处于休眠状态，以及它的 HDMI 线是否连接到采集卡，然后再次点击“开始”。"
+}

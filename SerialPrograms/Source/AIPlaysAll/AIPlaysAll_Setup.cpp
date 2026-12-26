@@ -74,6 +74,7 @@
 #include <QStringList>
 #include <QSysInfo>
 #include <QTemporaryDir>
+#include <QTextBoundaryFinder>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
@@ -320,7 +321,85 @@ void draw_text_cy(
     draw_text(painter, text, x, cy - text_height(font) / 2.0, font, color, align);
 }
 
+//  The letters of Japanese and Chinese (and the punctuation and the full-width
+//  forms that go with them): written without spaces, so a line may end between
+//  any two of them.
+bool is_cjk(QChar letter){
+    const ushort u = letter.unicode();
+    return (u >= 0x2e80 && u <= 0x9fff) || (u >= 0xac00 && u <= 0xd7af) ||
+        (u >= 0xf900 && u <= 0xfaff) || (u >= 0xfe30 && u <= 0xfe4f) || (u >= 0xff00 && u <= 0xffef);
+}
+bool has_cjk(const QString& text){
+    return std::any_of(text.begin(), text.end(), is_cjk);
+}
+//  A piece between two spaces, cut where a line may end next to such a letter.
+//  The rules of Unicode say where: not before a full stop or a closing bracket, not
+//  after an opening one. A Latin word in between stays whole, as in the other languages.
+QStringList cut_cjk(const QString& word){
+    QStringList pieces;
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Line, word);
+    qsizetype start = 0;
+    for (qsizetype at = finder.toNextBoundary(); at > 0 && at < word.size(); at = finder.toNextBoundary()){
+        if (is_cjk(word[at - 1]) || is_cjk(word[at])){
+            pieces << word.mid(start, at - start);
+            start = at;
+        }
+    }
+    pieces << word.mid(start);
+    return pieces;
+}
+
+QStringList wrap_cjk(const QFont& font, const QString& text, double max_width){
+    //  Pages wrap their texts again for every picture they draw, and here that
+    //  is a measurement per letter: what was wrapped before is kept.
+    static thread_local QHash<QString, QStringList> kept;
+    const QString key = font.key() + '|' + QString::number(max_width) + '|' + text;
+    const auto found = kept.constFind(key);
+    if (found != kept.constEnd()){
+        return found.value();
+    }
+
+    const QFontMetricsF metrics(font);
+    const double space = metrics.horizontalAdvance(' ');
+    QStringList lines;
+    QString line;
+    double width = 0;
+    const QStringList words = text.split(' ', Qt::SkipEmptyParts);
+    for (const QString& word : words){
+        bool first = true;
+        for (const QString& piece : cut_cjk(word)){
+            const bool gap = first && !line.isEmpty();
+            first = false;
+            const double wide = metrics.horizontalAdvance(piece);
+            if (!line.isEmpty() && width + (gap ? space : 0) + wide > max_width){
+                lines << line;
+                line = piece;
+                width = wide;
+                continue;
+            }
+            if (gap){
+                line += ' ';
+                width += space;
+            }
+            line += piece;
+            width += wide;
+        }
+    }
+    if (!line.isEmpty()){
+        lines << line;
+    }
+
+    if (kept.size() >= 1000){
+        kept.clear();
+    }
+    kept.insert(key, lines);
+    return lines;
+}
+
 QStringList wrap_text(const QFont& font, const QString& text, double max_width){
+    if (has_cjk(text)){
+        return wrap_cjk(font, text, max_width);
+    }
     const QFontMetricsF metrics(font);
     QStringList lines;
     QString line;
@@ -9739,7 +9818,7 @@ private:
                     //  What does not fit ends in "...", after a whole word.
                     QString cut = line;
                     while (!cut.isEmpty() && text_width(font, cut + " ...") > w){
-                        const int space = (int)cut.lastIndexOf(' ');
+                        const int space = has_cjk(cut) ? -1 : (int)cut.lastIndexOf(' ');
                         cut = space > 0 ? cut.left(space) : cut.left(cut.size() - 1);
                     }
                     line = cut + " ...";
@@ -17418,7 +17497,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "AI Assistant",
-            "Ask the AI about a program or the log, or let AI Plays play a game. It needs an API key of your own, or a model on your own computer."},
+            "Ask the AI about a program or the log, or let AI Plays play a game. It works with Claude, with nearly every other AI through OpenRouter, or with a model on your own computer."},
         {"app:stream|app:twitch|app:discord", "Stream",
             "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",
@@ -21291,7 +21370,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         //  the frame around the one with the focus) in every language.
         {
             const QString before = current_language_code();
-            for (const char* code : {"en", "nl", "de", "fr", "es"}){
+            for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
                 preview_language(code);
                 sb_canvas.wait(0.2);
                 (void)sb_canvas.picture();

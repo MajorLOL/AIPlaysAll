@@ -31,6 +31,10 @@ public:
         m_logger.log("Cannot save stream history: Not implemented.", COLOR_RED);
         return false;
     }
+    void set_clip_rate(bool on){}
+    bool save_clip(const std::string& filename, uint64_t max_bytes) const{
+        return save(filename);
+    }
 
 public:
     void on_samples(const float* data, size_t frames){}

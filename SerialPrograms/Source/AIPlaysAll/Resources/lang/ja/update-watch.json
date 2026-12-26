@@ -1,0 +1,5 @@
+{
+ "Update %1": "%1にアップデート",
+ "A program runs here now. Installing stops it; choose Later to let it run on.": "現在、ここでプログラムを実行中です。インストールすると停止します。実行を続ける場合は「あとで」を選んでください。",
+ "Check for updates at the start and every half hour": "起動時と30分ごとにアップデートを確認する"
+}

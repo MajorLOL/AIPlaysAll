@@ -1,0 +1,4 @@
+{
+ "The Discord User ID and everything below are the same in every installation too. The Instance Name is each installation's own: it says in a message which installation sent it.": "「DiscordユーザーID」と、その下の設定もすべて、どのインスタンスでも共通です。「インスタンス名」だけはインスタンスごとに別々で、どのインスタンスが送ったメッセージかがわかります。",
+ "These settings are the same in every installation: what you change here, the others take within a few seconds.": "この設定はすべてのインスタンスで共通です。ここで変更すると、数秒以内にほかのインスタンスにも反映されます。"
+}

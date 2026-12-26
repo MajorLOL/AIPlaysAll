@@ -4567,7 +4567,8 @@ void story_dex(StoryRuntime& rt, const StoryScript& script, const StoryStep& ste
             }else{
                 idle++;
             }
-            if (shiny_only && rt.warned_no_sound){
+            //  (Not while a shiny that was known by its colors is not saved yet.)
+            if (shiny_only && rt.warned_no_sound && !rt.shiny_unsaved){
                 throw UserSetupError(
                     console,
                     "\"Shiny only\" needs the game's sound, and none comes in from the capture card: set its "

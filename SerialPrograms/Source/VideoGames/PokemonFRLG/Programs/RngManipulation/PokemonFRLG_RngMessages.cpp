@@ -21,6 +21,35 @@ std::string nonshiny_hit_message(){
         "If that is right, the Secret ID is wrong.";
 }
 
+//  As the options of "RNG Method" write them.
+static std::string method_name(AdvRngMethod method){
+    switch (method){
+    case AdvRngMethod::Method1:
+        return "Method1";
+    case AdvRngMethod::Method2:
+        return "Method2";
+    case AdvRngMethod::Method3:
+        return "Method3";
+    case AdvRngMethod::Method4:
+        return "Method4";
+    case AdvRngMethod::Any:
+        break;
+    }
+    return "any method";
+}
+
+std::string other_method_message(AdvRngMethod wanted, const std::vector<AdvRngMethod>& found){
+    std::string methods;
+    for (AdvRngMethod method : found){
+        methods += (methods.empty() ? "" : " or ") + method_name(method);
+    }
+    return "The right frame was hit, but the game used " + methods + " there and the target is one of "
+        + method_name(wanted) + ": the nature is the same, the IVs are not. "
+        "If you want certain IVs, search a new target for " + methods + " and set \"RNG Method\" to it. "
+        "If you expected a shiny, the method is not the reason: compare the Trainer ID with the Trainer Card. "
+        "If that is right, the Secret ID is wrong.";
+}
+
 std::string no_sid_left_message(uint16_t tid){
     return "None of the possible SIDs is right for Trainer ID " + std::to_string(tid) + ". "
         "Compare the Trainer ID with the Trainer Card first: with a mistyped one, every SID looks wrong. "

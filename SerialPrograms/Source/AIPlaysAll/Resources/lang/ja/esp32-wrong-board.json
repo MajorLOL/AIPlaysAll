@@ -1,0 +1,4 @@
+{
+ "The connected board is an %1, not an %2. Nothing was flashed. Go back and choose %1 as your board.": "接続されているマイコンボードは%2ではなく%1です。何も書き込んでいません。戻って、マイコンボードとして%1を選んでください。",
+ "The connected board is an %1, which is not supported. Nothing was flashed. Use an ESP32 or an ESP32-S3.": "接続されているマイコンボードは%1で、対応していません。何も書き込んでいません。ESP32またはESP32-S3を使ってください。"
+}

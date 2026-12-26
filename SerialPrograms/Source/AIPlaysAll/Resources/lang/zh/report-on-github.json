@@ -1,0 +1,6 @@
+{
+ "Report on GitHub": "在 GitHub 上反馈",
+ "The report opens in your browser. Drag the test log in from the folder Debug.": "报告会在浏览器中打开。请将测试日志从 Debug 文件夹拖入其中。",
+ "The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit.": "报告会在浏览器中打开。测试日志已复制：在“Debug report”栏中按 Ctrl+V，然后点击“Submit”。",
+ "Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.": "在 GitHub 上打开一份已根据此次运行填好的错误报告，并复制测试日志 zip：在“Debug report”栏中按 Ctrl+V，检查一遍后点击“Submit”。你需要一个 GitHub 账号；没有你的操作，不会发送任何内容。"
+}

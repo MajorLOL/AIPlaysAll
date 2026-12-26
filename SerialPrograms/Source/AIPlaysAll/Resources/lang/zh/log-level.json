@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>输出窗口日志级别：</b>",
+ "Verbose: show every possible log line": "详细（Verbose）：显示所有日志",
+ "Debug: show debug and other logs below": "调试（Debug）：显示调试日志及以下各级日志",
+ "Info: (default) show info and other logs below": "信息（Info）：（默认）显示信息日志及以下各级日志",
+ "Warning: show warning and other logs below": "警告（Warning）：显示警告日志及以下各级日志",
+ "Error: show error and critical logs": "错误（Error）：显示错误和严重日志",
+ "Critical: show only critical logs": "严重（Critical）：仅显示严重日志",
+ "Log level:": "日志级别："
+}

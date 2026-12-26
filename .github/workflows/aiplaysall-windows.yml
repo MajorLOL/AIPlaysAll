@@ -383,13 +383,13 @@ jobs:
             $crt = Get-ChildItem "$env:VCToolsRedistDir/x64" -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
           }
           if ($null -ne $crt) {
-            windeployqt --release --translations nl,de,fr,es --no-compiler-runtime --dir $out "$out/AIPlaysAll.exe"
+            windeployqt --release --translations nl,de,fr,es,ja,zh_CN --no-compiler-runtime --dir $out "$out/AIPlaysAll.exe"
             Copy-Item "$($crt.FullName)/*.dll" $out
             Write-Host "The Visual C++ runtime from $($crt.FullName):"
             Get-ChildItem "$($crt.FullName)/*.dll" | Format-Table Name, Length
           } else {
             Write-Host "::warning::No Visual C++ runtime DLLs in VCToolsRedistDir: the package has vc_redist.x64.exe instead."
-            windeployqt --release --translations nl,de,fr,es --dir $out "$out/AIPlaysAll.exe"
+            windeployqt --release --translations nl,de,fr,es,ja,zh_CN --dir $out "$out/AIPlaysAll.exe"
           }
           #  What only a developer needs: the QML debugger, and the debug
           #  build of the Qt Multimedia QML plugin (the CMake project copies

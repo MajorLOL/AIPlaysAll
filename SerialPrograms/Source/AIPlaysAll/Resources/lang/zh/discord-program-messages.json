@@ -1,0 +1,5 @@
+{
+ "<b>A program ends (every program):</b><br>Done, stopped, or stopped by an error, with how long it ran, its counters and, for a story program, where it was. Not when the program already sent its own message about it. Tags: Programs, Notifs.": "<b>程序结束时（所有程序）：</b><br>已完成、已停止或因错误停止，并附上运行时长、各项计数，剧情程序还会附上所到的位置。如果程序自己已经发送过相关消息，则不发送。标签：Programs、Notifs。",
+ "<b>A story program wins a badge:</b><br>Which one, the chapter, and how long the run took to get there. Tags: Story, Notifs.": "<b>剧情程序获得徽章时：</b><br>哪一枚徽章、所在章节，以及此次运行用了多长时间到达那里。标签：Story、Notifs。",
+ "Programs: the end of every program (done, stopped, or an error), when it sent no message of its own.\nStory: a badge that a story program (AutoStory) wins.": "Programs：每个程序结束时（已完成、已停止或出错），前提是程序自己没有发送消息。\nStory：剧情程序（AutoStory）获得的徽章。"
+}

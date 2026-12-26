@@ -112,8 +112,8 @@ std::unique_ptr<QDialog> make_about(QWidget* parent, const AboutInfo& info, Assi
             "<b>AI.</b> The panel \"AI Assistant\" and the program \"AI Plays\" talk to the AI that you choose in the settings of that panel: by default Claude, the AI "
             "model of Anthropic, with an API key of your own, which Anthropic bills you for. What you "
             "write, what the AI looks up to answer (the log, the options, parts of the source) and, when "
-            "it plays, pictures of the game and the text on its screen are sent to that AI (with Claude: to Anthropic), and nothing "
-            "before you add a key or set up a local model. Its changes to the source go to a branch of their own."
+            "it plays, pictures of the game and the text on its screen are sent to that AI (with Claude: to Anthropic; through OpenRouter: also to OpenRouter), and nothing "
+            "before you add a key or set up another AI. Its changes to the source go to a branch of their own."
         )
     ));
 

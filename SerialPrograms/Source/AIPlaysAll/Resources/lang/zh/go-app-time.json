@@ -1,0 +1,5 @@
+{
+ "<b>First app (minutes):</b><br>How long the first app (com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above.": "<b>第一个应用（分钟）：</b><br>在一次运行中，第一个应用（com.nianticlabs.pokemongo）最多玩多久，之后轮到下一个应用。0：平均分配上方的时间。",
+ "<b>Second app (minutes):</b><br>The same for the second app (com.nianticlabs.pokemongo.ares). 0: an equal share of the time above.": "<b>第二个应用（分钟）：</b><br>第二个应用（com.nianticlabs.pokemongo.ares）的同一设置。0：平均分配上方的时间。",
+ "<b>Pokémon GO app:</b><br>Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares.": "<b>Pokémon GO 应用：</b><br>由手机上的哪个 Pokémon GO 应用进行对战（每个应用都是另一个账号）。留空：第一个应用（com.nianticlabs.pokemongo）。否则填写机器人网页界面中列出的应用名称，例如 com.nianticlabs.pokemongo.ares。"
+}

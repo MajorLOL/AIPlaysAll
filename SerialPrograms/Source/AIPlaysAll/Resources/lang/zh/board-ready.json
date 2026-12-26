@@ -1,0 +1,10 @@
+{
+ "Everything is already set up": "一切都已设置好",
+ "No controller that works yet": "暂无可用的手柄",
+ "Looking for your controller...": "正在查找你的手柄…",
+ "The board on %1 answers and can be the controller of the %2. You can skip the steps of the board.": "%1 上的开发板有响应，可以用作 %2 的手柄。你可以跳过开发板的步骤。",
+ "The steps of the board follow.": "接下来是开发板的步骤。",
+ "Is a board plugged in that works already? Then its steps are not needed.": "是否已经插入了可以正常工作的开发板？如果是，就不需要执行它的步骤了。",
+ "Set it up anyway": "仍然设置",
+ "Skip the check": "跳过检查"
+}

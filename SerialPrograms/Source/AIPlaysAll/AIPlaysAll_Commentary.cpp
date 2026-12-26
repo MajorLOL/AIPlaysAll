@@ -1107,7 +1107,8 @@ private:
         std::string text;
         std::string problem;
         try{
-            problem = Assistant::PlaySession::why_unavailable(scope);
+            //  (Without pictures: it only gets words.)
+            problem = Assistant::PlaySession::why_unavailable(scope, false);
             if (problem.empty()){
                 Assistant::PlaySession::Setup setup;
                 setup.model = Assistant::Models::HAIKU;
@@ -1129,15 +1130,20 @@ private:
                     const Assistant::PlayEvent event = session.wait(scope);
                     if (event.kind == Assistant::PlayEvent::Kind::ANSWERED || event.kind == Assistant::PlayEvent::Kind::CUT_OFF){
                         text = event.said;
+                        if (text.empty()){
+                            problem = "The AI said nothing.";
+                        }
                     }else{
                         problem = event.message.empty() ? std::string("The AI did not answer.") : event.message;
                     }
                 }catch (...){
                     problem = "The AI took too long.";
+                    //  What it wrote until now is paid for all the same.
+                    cost = LINE_ESTIMATE_USD;
                 }
                 const Assistant::PlayUsage usage = session.usage();
                 //  (Free with a model on the user's own computer.)
-                cost = usage.cost_known ? usage.cost_usd : (usage.requests > 0 ? LINE_ESTIMATE_USD : 0);
+                cost += usage.cost_known ? usage.cost_usd : (usage.requests > 0 ? LINE_ESTIMATE_USD : 0);
             }
         }catch (...){
             problem = "The AI took too long.";

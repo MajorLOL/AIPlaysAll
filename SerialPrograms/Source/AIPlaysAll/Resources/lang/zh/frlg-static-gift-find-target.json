@@ -1,0 +1,3 @@
+{
+ "<b>Find the target myself (experimental):</b><br>Instead of the Target Seed and Advances above, the program finds a shiny target for your TID and the SIDs that SID Helper gave, the way Ten Lines does: the one with the shortest wait per shiny. When it hits that target and it is not shiny, the SIDs it was shiny for are wrong: it drops them and finds the next target. It stops at a shiny, or when no SID is left. The target, the SIDs left and each new target are in the log. Not tested on a console yet.": "<b>自动寻找目标（实验性）：</b><br>不使用上方的目标种子和推进数，而是由程序像 Ten Lines 那样，根据你的表 ID（TID）和 SID Helper 给出的里 ID（SID），寻找一个异色目标：即每只异色所需等待时间最短的目标。如果命中了该目标而它不是异色，则说明会使它成为异色的那些 SID 是错误的：程序会将其排除，并寻找下一个目标。出现异色，或没有剩余的 SID 时停止。目标、剩余的 SID 以及每个新目标都会写入日志。尚未在主机上测试。"
+}

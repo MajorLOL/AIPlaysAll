@@ -1,10 +1,7 @@
 {
- "A local model answers (Settings, Where the AI runs).": "Ein lokales Modell antwortet (Einstellungen, Wo die KI läuft).",
- "A local model answers: %1. It is chosen under \"Where the AI runs\".": "Ein lokales Modell antwortet: %1. Es wird unter \"Wo die KI läuft\" gewählt.",
  "Asking the local model... (a big model may take a minute)": "Das lokale Modell wird gefragt... (ein großes Modell kann eine Minute brauchen)",
  "Enter the address of the server and the name of the model first.": "Gib zuerst die Adresse des Servers und den Namen des Modells ein.",
  "Fills in the usual address of that server on this computer.": "Trägt die übliche Adresse dieses Servers auf diesem Computer ein.",
- "It works: everything of AIPlaysAll's AI goes to this model now.": "Es funktioniert: Die ganze KI von AIPlaysAll geht jetzt an dieses Modell.",
  "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, llama.cpp...) and is the address right?": "Keine Antwort vom Server des lokalen Modells unter %1 (%2). Läuft der Server (Ollama, LM Studio, llama.cpp...) und stimmt die Adresse?",
  "No key: most local servers need none.": "Kein Schlüssel: Die meisten lokalen Server brauchen keinen.",
  "Not everything works with this model: see above.": "Mit diesem Modell funktioniert nicht alles: siehe oben.",
@@ -25,7 +22,6 @@
  "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays work through tools: choose a model that supports them.": "Tools: Es antwortete, ohne das verlangte Werkzeug aufzurufen. Der Chat und AI Plays arbeiten mit Tools: Wähle ein Modell, das sie unterstützt.",
  "Tools: no. %1": "Tools: nein. %1",
  "Tools: yes, it called the tool it was given.": "Tools: ja, es hat das gegebene Werkzeug aufgerufen.",
- "Where the AI runs": "Wo die KI läuft",
  "Claude, through Anthropic's API (the default)": "Claude, über die API von Anthropic (Standard)",
  "A local model (Ollama, LM Studio, llama.cpp...)": "Ein lokales Modell (Ollama, LM Studio, llama.cpp...)",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "Der Server muss die Messages API sprechen (unter /v1/messages): Ollama 0.14 oder neuer, LM Studio 0.4.1 oder neuer und llama-server von llama.cpp ab Dezember 2025 tun das. Das Modell muss Tools unterstützen (die ganze KI von AIPlaysAll arbeitet damit), und für AI Plays und \"look at the game\" muss es Bilder sehen können (ein Vision-Modell wie Qwen3-VL oder Gemma 3). Gib ihm einen Kontext von 32.768 Tokens oder mehr: Allein die Anweisungen von AI Plays sind lang.",

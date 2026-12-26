@@ -1,0 +1,14 @@
+{
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>同時配信先：</b><br>同じ配信を、Twitchと同時に送信します。CPUの負荷は増えませんが、アップロードの通信量は2倍になります。",
+ "Nowhere else": "追加の配信先なし",
+ "Another server (Kick, Facebook or your own)": "別のサーバー（Kick、Facebook、自分のサーバー）",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>もう1つのサーバーのアドレス：</b><br>配信先のサイトで、ストリームキーの横に表示されています。rtmps://またはrtmp://で始まります。",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "配信先のサイトのキーです。YouTube：YouTube Studio > 作成（Create） > ライブ配信を開始（Go live） > エンコーダ配信（Stream） > ストリームキー（Stream key）（初回は、YouTubeでライブ配信が有効になるまで最大24時間かかります）。Kick：Creator Dashboard > Settings > Stream key（アドレスもここに表示されます）。同時配信はTwitchで認められていますが、ほかのサイトの配信のほうが高品質にならないこと、またチャット、パネル、オーバーレイのリンクで視聴者をほかのサイトへ誘導しないことが条件です。",
+ "The stream key of YouTube or the other server": "YouTubeまたはもう1つのサーバーのストリームキー",
+ "Tested: this server takes the key.": "テスト済み：このサーバーでキーを使えます。",
+ "The other server": "もう1つのサーバー",
+ "also live on YouTube": "YouTubeにも配信中",
+ "also live on the other server": "もう1つのサーバーにも配信中",
+ "not on YouTube yet": "YouTubeにはまだ配信していません",
+ "not on the other server yet": "もう1つのサーバーにはまだ配信していません"
+}

@@ -171,7 +171,8 @@ struct StoryBattleSettings{
     std::string x_items;
     std::string x_species;
 
-    //  Not null: a wild Pokemon whose shiny sound played in the intro is
+    //  Not null: a wild Pokemon whose shiny sound played in the intro, or
+    //  that has its species' shiny colors (PokemonFRLG_ShinyColorReader.h), is
     //  caught with the best ball in the bag (the Safari Zone: SAFARI BALLs),
     //  until it is caught, gets away or the balls run out. "shiny_catch"
     //  false: only noticed (no room for it in the party yet).

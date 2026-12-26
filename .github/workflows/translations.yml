@@ -1,13 +1,14 @@
 name: Translations
 
-# Fails when an English text of the interface has no line in nl, de, fr or es
+# Fails when an English text of the interface has no line in nl, de, fr or es,
+# and warns when ja or zh (added later) has none
 # (.github/scripts/check_translations.py: tr_ui("..."), the texts of
 # AIPlaysAll's widgets, and the options of the programs that are translated).
 # No build, a few seconds. --language-test in the Windows build checks the
-# other half: that the four languages agree with each other.
+# other half: that the languages agree with each other.
 #
-# A new text: put it in lang/<code>/<subject>.json, the same file name in all
-# four languages (CLAUDE.md, Translations). A text that must stay English (a
+# A new text: put it in lang/<code>/<subject>.json, the same file name in every
+# language (CLAUDE.md, Translations). A text that must stay English (a
 # name, a test text, a word OCR reads): lang/english-only.txt.
 
 on:
@@ -41,7 +42,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Every text in nl, de, fr and es
+      - name: Every text in every language
         run: python3 .github/scripts/check_translations.py --strict --json "$RUNNER_TEMP/missing-translations.json"
 
       - name: Keep the list of missing texts
