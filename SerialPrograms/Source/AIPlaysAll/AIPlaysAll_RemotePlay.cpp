@@ -2165,7 +2165,9 @@ public:
     //  port to one program at a time.
     void check_own_board(){
         const bool wanted = seat_open(0) || peer_connected(0) || !local_pad(0).empty();
-        if (!wanted || g_program_target.load() || now_ms() < g_own_pause_until.load()){
+        //  Not while a program runs either: player 2's presses are refused
+        //  then, and the program may put another firmware on this board.
+        if (!wanted || g_program_target.load() || g_busy.load() || now_ms() < g_own_pause_until.load()){
             drop_own_board();
             return;
         }

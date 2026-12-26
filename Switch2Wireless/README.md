@@ -14,7 +14,7 @@ The wired ESP32-S3 is the steadiest: no radio in between. Which of the two react
 - **Buttons, sticks, GL, GR and C.** The report is that of a real Pro Controller 2, one for each time that the console asks: every 5 ms after pairing. Motion, NFC, sound and rumble are left out.
 - **Every press arrives.** A command of the program is over when its time is over *and* a report with it went out. The time of the next one counts from the moment that the last one had to end, so many short presses do not get later and later.
 - **No console, no hurry.** The time of the commands runs only while the console reads the reports. A press that waits calls the console: 20 seconds, then 10 seconds of silence, and again. One short press is enough for the first 20 seconds. When the connection breaks, the board calls the console back by itself as long as a program has something to do. A press that was made at that moment is not made twice.
-- **It leaves a console alone that goes to sleep.** For 5 seconds after that only HOME wakes it. After those, any new button does. A program that was running does not wake it: it waits until the console is back, or until you stop it.
+- **It leaves a console alone that goes to sleep.** For 5 seconds after that only HOME wakes it. After those, any new button does. What a program had already sent does not wake it: that waits until the console is back, or until you stop the program. A new press of a program that still runs does wake it, so press Stop before you put the console to sleep.
 
 ## How it is made
 

@@ -103,13 +103,14 @@ Switch2WirelessBoard::Switch2WirelessBoard()
 
 
 void Switch2WirelessBoard::program(ProgramEnvironment& env, CancellableScope& scope){
-    const std::string port = PORT;
-    if (port.empty()){
+    const std::string typed = PORT;
+    if (typed.empty()){
         throw UserSetupError(
             env.logger(),
             "Type the port of the ESP32-S3. Boards on this computer: " + boards_on_this_computer() + "."
         );
     }
+    const std::string port = find_typed_port(env.logger(), typed);
     put_firmware_on_board(env, scope, "esp32s3", port, ":/aiplaysall/firmware/switch2-wireless-esp32s3.bin");
 
     env.log("The firmware is on the board. Asking the board...", COLOR_BLUE);

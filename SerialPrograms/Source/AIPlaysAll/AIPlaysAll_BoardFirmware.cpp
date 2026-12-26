@@ -15,6 +15,7 @@
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
+#include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_BoardFirmware.h"
 
@@ -33,10 +34,61 @@ std::string boards_on_this_computer(){
 }
 
 
+namespace{
+
+//  The port as the system calls it: "COM7", "/dev/ttyUSB0". Empty: not there.
+QString system_name_of_port(const std::string& port){
+    const QString name = board_port_name(QString::fromStdString(port));
+    for (const PortInfo& info : find_ports()){
+        if (!name.isEmpty() && board_port_name(info.name).compare(name, Qt::CaseInsensitive) == 0){
+            return info.name;
+        }
+    }
+    return QString();
+}
+
+UserSetupError no_such_port(Logger& logger, const std::string& port){
+    return UserSetupError(
+        logger, port + " is not a port of this computer. Boards on this computer: " + boards_on_this_computer() + "."
+    );
+}
+
+}
+
+
+std::string find_typed_port(Logger& logger, const std::string& typed){
+    const QString name = system_name_of_port(typed);
+    if (name.isEmpty()){
+        throw no_such_port(logger, typed);
+    }
+    return board_port_name(name).toStdString();
+}
+
+
 void put_firmware_on_board(
     ProgramEnvironment& env, CancellableScope& scope,
     const std::string& chip, const std::string& port, const QString& resource
 ){
+    const QString system_name = system_name_of_port(port);
+    if (system_name.isEmpty()){
+        throw no_such_port(env.logger(), port);
+    }
+
+    //  Co-op of this same window can have the board. That of player 2 is let go
+    //  as soon as a program starts, those of players 3 and 4 are not.
+    auto used_for_coop = [&]{
+        return CardClaim::held_board_ports().contains(QString::fromStdString(port), Qt::CaseInsensitive);
+    };
+    for (int c = 0; c < 30 && used_for_coop(); c++){
+        scope.wait_for(std::chrono::milliseconds(100));
+    }
+    if (used_for_coop()){
+        throw UserSetupError(
+            env.logger(),
+            "This window uses the board at " + port + " itself, for co-op. Choose no board for that player in Co-op, and try again."
+        );
+    }
+
     std::string why;
     if (!claim_board_port(port, why)){
         throw UserSetupError(env.logger(), why);
@@ -61,7 +113,7 @@ void put_firmware_on_board(
         QProcess process;
         process.setProcessChannelMode(QProcess::MergedChannels);
         process.start(tool.program, flash_arguments(
-            tool, QString::fromStdString(chip), QString::fromStdString(port), file, 460800, underscore
+            tool, QString::fromStdString(chip), system_name, file, 460800, underscore
         ));
         if (!process.waitForStarted(10000)){
             throw UserSetupError(env.logger(), "The flash tool (esptool) does not start.");
@@ -93,7 +145,14 @@ void put_firmware_on_board(
     env.log("esptool: " + output.right(2000).toStdString(), COLOR_RED);
     const QString other = parse_wrong_chip(output);
     if (!other.isEmpty()){
-        throw UserSetupError(env.logger(), "This board is an " + other.toStdString() + ", and this firmware is for an " + chip + ".");
+        throw UserSetupError(env.logger(), "This board is an " + other.toStdString() + ", and this firmware is for an " + (chip == "esp32" ? "ESP32" : "ESP32-S3") + ".");
+    }
+    if (output.contains("could not open", Qt::CaseInsensitive)){
+        throw UserSetupError(
+            env.logger(),
+            "The port " + port + " cannot be opened: the board was unplugged, or another program uses it. Close that program, "
+            "and try again."
+        );
     }
     throw UserSetupError(
         env.logger(),

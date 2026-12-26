@@ -367,7 +367,7 @@ public:
             bench.run_ms(10'000);
             checks.check(bench.radio.calling && bench.radio.calls == 2, "and it tries again after a while");
             bench.controller.cancel();
-            bench.run_ms(20'000);
+            bench.run_ms(1);
             checks.check(!bench.radio.calling, "it ends when the program stops");
             bench.run_ms(60'000);
             checks.check(bench.radio.calls == 2, "and it stays silent");
@@ -390,6 +390,48 @@ public:
             bench.radio.forget_console();
             bench.run_ms(1);
             checks.check(!bench.radio.calling, "not after the console was forgotten");
+        }
+        {
+            Bench bench(false);
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(100);
+            bench.controller.cancel();
+            bench.run_ms(19'400);
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(100);
+            bench.controller.cancel();
+            bench.run_ms(19'000);
+            checks.check(bench.radio.calling && bench.radio.calls == 1, "a second tap calls for 20 seconds too");
+            bench.run_ms(60'000);
+            checks.check(!bench.radio.calling && bench.radio.calls == 1, "and not longer");
+        }
+        {
+            //  A console that does not know the board any more: it connects,
+            //  and ends that itself.
+            Bench bench(false);
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(1000);
+            bench.goodbye(Goodbye::REJECTED);
+            bench.run_ms(1);
+            checks.check(!bench.radio.calling, "a console that says no is not called again and again");
+        }
+        {
+            //  The program stops while the board calls a lost console back. The
+            //  console can be put to sleep now, and has to stay asleep.
+            Bench bench;
+            bench.press(5000, neutral_state());
+            bench.run_ms(1000);
+            bench.goodbye(Goodbye::LINK_LOST);
+            bench.run_ms(500);
+            checks.check(bench.radio.calling, "a lost console is called back");
+            bench.controller.cancel();
+            bench.run_ms(1);
+            checks.check(!bench.radio.calling, "but not after Stop");
+            bench.press(2000, buttons(0, 0, HOME));
+            bench.run_ms(100);
+            bench.controller.cancel();
+            bench.run_ms(10'000);
+            checks.check(bench.radio.calling, "a tap calls it all the same");
         }
         {
             Bench bench(false);

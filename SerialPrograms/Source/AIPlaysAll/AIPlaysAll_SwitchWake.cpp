@@ -223,7 +223,9 @@ void SwitchWake::program(ProgramEnvironment& env, CancellableScope& scope){
     const Task task = TASK;
     if (task == Task::INSTALL_ESP32 || task == Task::INSTALL_ESP32S3){
         const std::string chip = task == Task::INSTALL_ESP32 ? "esp32" : "esp32s3";
-        put_firmware_on_board(env, scope, chip, port, QString::fromStdString(firmware_resource(chip)));
+        put_firmware_on_board(
+            env, scope, chip, find_typed_port(env.logger(), port), QString::fromStdString(firmware_resource(chip))
+        );
         env.log("The firmware is on the board. Now let it learn from the controller.", COLOR_GREEN);
         return;
     }

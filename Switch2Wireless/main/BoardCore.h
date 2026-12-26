@@ -215,6 +215,13 @@ public:
         if (!m_radio.is_streaming() && (is_pressed(state) || m_link_lost)){
             const bool leave_alone = m_left_alone && now_us - m_left_alone_us < LEAVE_ALONE_US;
             if (!leave_alone || presses_home(state)){
+                if (!m_want_console && is_pressed(state)){
+                    //  A new press gets a call of its own, of the full length.
+                    m_call_to_end = true;
+                    if (m_calling){
+                        m_call_changed_us = now_us;
+                    }
+                }
                 m_want_console = true;
             }
         }
@@ -249,6 +256,7 @@ public:
         m_left_alone = !m_link_lost;
         m_left_alone_us = now_us;
         m_want_console = m_link_lost && (m_playing || !m_queue.empty());
+        m_call_to_end = false;
     }
 
     //  Give the finished commands to "finished(id)". Call this often: at least
@@ -397,8 +405,10 @@ private:
             //  Not while it connects: a console that wakes can drop the
             //  connection a few times before it stays.
             //  And not when the button is let go: one short press of HOME has
-            //  to be enough to wake a console, as with a real controller.
-            const bool calling_still = m_calling && m_radio.is_paired() && now_us - m_call_changed_us < CALL_US;
+            //  to be enough to wake a console, as with a real controller. All
+            //  other calls end with the program.
+            const bool calling_still =
+                m_calling && m_call_to_end && m_radio.is_paired() && now_us - m_call_changed_us < CALL_US;
             if (!m_radio.is_connected() && !calling_still){
                 stop_calling();
             }
@@ -409,6 +419,7 @@ private:
                 stop_calling();
                 m_call_changed_us = now_us;
                 m_call_paused = true;
+                m_call_to_end = false;
             }
             return;
         }
@@ -454,6 +465,7 @@ private:
     bool m_want_console = false;
     bool m_calling = false;
     bool m_call_paused = false;
+    bool m_call_to_end = false;     //  also when nothing wants the console any more
     int64_t m_call_changed_us = 0;
 
     bool m_link_lost = false;
