@@ -421,8 +421,7 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
     WriteSpinLock lg(m_error_lock);
     //  AIPlaysAll: the console took the controller (it is ready and has player
     //  lights), so the problem of before is over. Ready without lights is not
-    //  enough: it is not known whether the firmware says ready while the
-    //  console refuses it.
+    //  enough: the board also says ready while the console refuses it.
     if (status_ready && status.player_lights != 0 && m_error_count == errors_before){
         m_error_string.clear();
     }

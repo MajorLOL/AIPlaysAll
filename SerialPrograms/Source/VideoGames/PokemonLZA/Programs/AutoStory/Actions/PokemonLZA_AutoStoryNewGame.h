@@ -48,13 +48,14 @@ struct NewGameChoices{
     std::string name = "Kosmos";
 };
 
-//  Throws UserSetupError if Switch HOME is not on screen (wakes with at most one B).
-void require_new_game_home(ConsoleHandle& console, ProControllerContext& context);
+//  Goes to Switch HOME from any screen, with the HOME button only.
+//  Throws OperationFailedException, with a picture, if HOME does not show.
+void go_to_new_game_home(ConsoleHandle& console, ProControllerContext& context);
 
 //  Returns a user-facing error if `rows` cannot be played with `choices`, or std::nullopt.
 std::optional<std::string> new_game_run_problem(std::span<const Pokemon::StoryCheckpoint> rows, const NewGameChoices& choices);
 
-//  Plays 01.00a from HOME through language, look, and name entry, stopping on Confirm Choices.
+//  Plays 01.00a from any screen, over HOME, through language, look, and name entry, stopping on Confirm Choices.
 //  Throws UserSetupError on invalid setup/choices or OperationFailedException if a screen fails.
 void play_new_game_intro(ConsoleHandle& console, ProControllerContext& context, const NewGameChoices& choices);
 

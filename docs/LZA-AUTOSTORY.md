@@ -11,7 +11,7 @@
 ## Before you start
 
 1. A new game needs a user of the console **without a save of this game**. The program never deletes a save; a second user on the Switch is the safe way to try it.
-2. Put the game among the first 8 tiles of the HOME screen and stay on HOME. If a game runs, the program closes it.
+2. Put the game among the first 8 tiles of the HOME screen. A new game starts from any screen: the program presses HOME, closes the game that runs (save in it first) and starts Legends: Z-A.
 3. Set *Game Language*, *Player Look*, *Player Name* and *Starter*. For a run that goes on from a save, set the language too: a part that fast travels reads the names of the places in it.
 4. *Checkpoints* is the part of the story to play, from the start to the end checkpoint. Start with `01.00a` for a new game.
 
@@ -21,7 +21,7 @@ A run that ends at the last checkpoint goes on by itself with what [Follow the S
 
 ## When something goes wrong
 
-A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
+A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. If it does not find the HOME screen or the tile of the game, it keeps a picture of what it saw for the test log. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
 
 With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour.
 

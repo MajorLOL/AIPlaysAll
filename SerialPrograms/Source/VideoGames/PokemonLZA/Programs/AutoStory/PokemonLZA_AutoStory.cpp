@@ -56,7 +56,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "Play the main story of Pokemon Legends: Z-A from a new game through Main Mission 03 (checkpoints 01.00a through 03.11), "
         "choosing the selected starter. "
         "After every autosave of the game the start below is set to it, and a failure goes back to the latest save and on from there. "
-        "Checkpoint 01.00a starts a new game (delete the save first) from the HOME screen (its tile among the first 8; a running game is closed) "
+        "Checkpoint 01.00a starts a new game (delete the save first): it goes to HOME, closes the game that runs (save in it first), opens this one (its tile among the first 8) "
         "and makes the language, look and name below, up to Confirm Choices. 01.00b starts on Confirm Choices (made by the program or by hand), "
         "checks them and confirms. "
         "Later checkpoints load the latest save first, unless that is turned off. "
@@ -278,15 +278,19 @@ void check_new_game_choices(ConsoleHandle& console, std::span<const StoryCheckpo
     }
 }
 
-//  A new game's start screen proves the save is fresh, so it is checked
-//  before any press, the connect press included.
+//  Confirm Choices proves the save is fresh, so it is checked before any
+//  press, the connect press included. A new game goes to HOME with the
+//  controller, so there the controller comes first: one that the console
+//  refuses would look like a HOME that is not found.
 void connect_controller(ConsoleHandle& console, ProControllerContext& context, const StoryCheckpoint& first_row){
-    if (checkpoint_makes_new_game_choices(first_row)){
-        require_new_game_home(console, context);
-    }else if (checkpoint_starts_without_save(first_row)){
+    const bool new_game = checkpoint_makes_new_game_choices(first_row);
+    if (!new_game && checkpoint_starts_without_save(first_row)){
         require_confirm_choices(console, context);
     }
     require_player(console, context, BUTTON_L);
+    if (new_game){
+        go_to_new_game_home(console, context);
+    }
 }
 
 //  First checkpoint whose walks hold B to run; dash unlocks after Taunie's battle in 03.02b.
