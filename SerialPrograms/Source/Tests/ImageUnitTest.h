@@ -14,6 +14,7 @@
 #ifndef PokemonAutomation_Tests_ImageUnitTest_H
 #define PokemonAutomation_Tests_ImageUnitTest_H
 
+#include <functional>
 #include <string>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTest.h"
@@ -93,6 +94,32 @@ private:
     const std::vector<std::string> m_image_paths;
     const std::string m_test_category_name;
 };
+
+
+
+//
+//  AIPlaysAll: the same color distortions for a test that isn't an `ImageUnitTest`, because it loads its
+//  images itself: a folder of frames, a table of cases, a frame with something painted on it.
+//
+
+//  Load the test image at `path` (relative to `UNIT_TEST_RESOURCE_PATH()`) as the run that is going on in
+//  this thread shows it: as it is, or re-colored in a distortion run of `run_with_test_image_distortions()`.
+ImageRGB32 load_test_image(const std::string& path);
+
+//  The same for an image file outside the test repo folder. `label_path` is the path its label is under.
+ImageRGB32 load_test_image_file(const std::string& file, const std::string& label_path);
+
+//  Run `test`. If it passes, color distortion augmentation is on, and it loaded an image with a known
+//  capture setup with `load_test_image()`, run it again once per test distortion, as `ImageUnitTest::run()`
+//  does. It passes only if every run passes; otherwise the message names each distortion that failed.
+//  `test` must load its images in the calling thread.
+//  Usage, in `UnitTest::run()`:
+//      return run_with_test_image_distortions(logger, scope, name(), [&]{ return check(load_test_image(path)); });
+UnitTestResult run_with_test_image_distortions(
+    Logger& logger, CancellableScope& scope,
+    const std::string& test_name,
+    const std::function<UnitTestResult()>& test
+);
 
 
 }

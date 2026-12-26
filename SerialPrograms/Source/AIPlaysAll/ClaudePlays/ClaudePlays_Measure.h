@@ -51,7 +51,9 @@ class ConsoleProbe : public CalibrationProbe{
 public:
     explicit ConsoleProbe(PlayConsole& console);
     virtual void press(bool down, int ms) override;
+    virtual void start_press(bool down, int ms) override;
     virtual void wait(int ms) override;
+    virtual void pause(int ms) override;
     virtual bool mark() override;
     virtual double changed() override;
     virtual double now_ms() override;
@@ -68,37 +70,53 @@ std::string timing_text(const InputTiming& timing);
 //  The timing with what was set by hand. 0: the timing's own.
 InputTiming timing_by_hand(InputTiming timing, uint32_t press_ms, uint32_t video_delay_ms);
 
+//  The name a measurement is kept under: the console, and how the presses
+//  reach it when that is known (controller_route()): "switch wired". So what
+//  was measured with a wired board and with a wireless one stays side by
+//  side.
+std::string measured_name(const std::string& console_code, const std::string& route);
+
 //  Measures on the console (a menu that DOWN and UP move in must be on the
 //  screen) and returns the timing to use: the measured one, or "timing" if
 //  it could not be measured. "log" gets what happened (true: measured).
-//  The measurement is kept for the console "console_code" (in
+//  The measurement is kept under "name" (measured_name(); in
 //  ClaudePlays-Timing.json in the settings folder).
 InputTiming measured_timing(
-    PlayConsole& console, const std::string& console_code, const InputTiming& timing,
+    PlayConsole& console, const std::string& name, const InputTiming& timing,
     const std::function<void(const std::string& text, bool measured)>& log
 );
 
 //  The stricter test of the whole chain (steadiness() in
 //  ClaudePlays_Calibrate.h) on the console, with the same menu on the
-//  screen. "log" gets the result (true: it passed). The result is kept for
-//  the console "console_code" in ClaudePlays-Steadiness.json in the settings
-//  folder, which the self-test reads (STEADINESS_FILE).
+//  screen and presses of "press_ms". "log" gets the result (true: it
+//  passed). The result is kept under "name" (measured_name()) in
+//  ClaudePlays-Steadiness.json in the settings folder, which the self-test
+//  reads (STEADINESS_FILE).
 extern const char* const STEADINESS_FILE;
 Steadiness steadiness_test(
-    PlayConsole& console, const std::string& console_code,
+    PlayConsole& console, const std::string& name, int press_ms,
     const std::function<void(const std::string& text, bool passed)>& log
 );
 
-//  "timing" with the measurement kept for "console_code", if there is one
-//  (it is logged); "timing" itself if not.
+//  "timing" with the measurement kept under "name" (or, from before 24
+//  December 2026, for its console with any controller), if there is one (it
+//  is logged); "timing" itself if not.
 InputTiming saved_timing(
-    const std::string& console_code, const InputTiming& timing,
+    const std::string& name, const InputTiming& timing,
     const std::function<void(const std::string& text)>& log
 );
 
 //  A measurement as it is kept, and back (false: not a measurement).
 JsonObject saved_measurement_json(const Calibration& measured, const std::string& date);
 bool saved_measurement_from_json(const JsonObject& entry, Calibration& measured, std::string& date);
+
+//  The same for the strict test, done at "when" ("2026-12-24 22:51"): an
+//  entry of STEADINESS_FILE, as newest_reaction() reads it.
+JsonObject saved_steadiness_json(const Steadiness& result, const std::string& when);
+
+//  The tests of the above that need no console; adds to "report" and returns
+//  how many failed.
+int measure_tests(std::string& report);
 
 
 }

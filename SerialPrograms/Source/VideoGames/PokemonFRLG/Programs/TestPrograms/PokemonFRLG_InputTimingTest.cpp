@@ -16,6 +16,9 @@
  *  reads the buttons once a frame). Whether a press can be aimed at one
  *  frame shows in the table by where between two frames the press fell.
  *
+ *  And to compare two boards (docs/HARDWARE-TESTS.md, item 1.5b): the
+ *  results say which kind of controller was used.
+ *
  */
 
 #include <algorithm>
@@ -35,6 +38,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
+#include "AIPlaysAll/AIPlaysAll_ControllerRoute.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_InputTimingTest.h"
@@ -197,6 +201,11 @@ void InputTimingTest::program(SingleSwitchProgramEnvironment& env, ProController
 
     home_black_border_check(env.console, context);
 
+    //  "wired" or "wireless", for a board.
+    const std::string route = AIPlaysAll::controller_route(context.controller());
+    const std::string kind = route.empty() ? "not known" : route;
+    env.log("Kind of controller: " + kind + ".", COLOR_BLUE);
+
     const uint16_t presses = PRESSES;
     const Milliseconds hold((int64_t)(uint16_t)HOLD_MS);
 
@@ -286,7 +295,7 @@ void InputTimingTest::program(SingleSwitchProgramEnvironment& env, ProController
     const double deviation = std::sqrt(squares / (double)delays.size());
 
     env.log("---- Input timing: " + std::to_string(delays.size()) + " presses seen, " +
-        std::to_string(missed) + " not ----", COLOR_BLUE);
+        std::to_string(missed) + " not. Kind of controller: " + kind + " ----", COLOR_BLUE);
     env.log(
         "Video: a frame every " + fixed(frame, 2) + " ms (the median of " + std::to_string(gaps.size()) +
         "); " + fixed(100.0 * (double)even / (double)std::max<size_t>(gaps.size(), 1)) +
@@ -361,7 +370,8 @@ void InputTimingTest::program(SingleSwitchProgramEnvironment& env, ProController
     send_program_finished_notification(
         env, NOTIFICATION_PROGRAM_FINISH,
         "Input timing: " + fixed(lowest) + " to " + fixed(highest) + " ms, median " + fixed(median(delays)) +
-        " ms, standard deviation " + fixed(deviation) + " ms over " + std::to_string(delays.size()) + " presses."
+        " ms, mean " + fixed(mean) + " ms, standard deviation " + fixed(deviation) + " ms over " +
+        std::to_string(delays.size()) + " presses (" + std::to_string(missed) + " not seen). Kind of controller: " + kind + "."
     );
 }
 

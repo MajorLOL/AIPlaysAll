@@ -4,12 +4,12 @@
  *
  */
 
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonTools/Images/ImageFilter.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonFRLG_BoxGenderReader.h"
 
 namespace PokemonAutomation{
@@ -46,16 +46,18 @@ Pokemon::StatsHuntGenderFilter BoxGenderReader::read(const ImageViewRGB32& scree
     return Pokemon::StatsHuntGenderFilter::Genderless;
 }
 
-class Test_BoxGenderReader : public UnitTest{
+class Test_BoxGenderReader : public ImageUnitTest{
 public:
     Test_BoxGenderReader(const std::string& image, Pokemon::StatsHuntGenderFilter expected)
-        : UnitTest("PokemonFRLG::BoxGenderReader - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        : ImageUnitTest("PokemonFRLG::BoxGenderReader - " + image, {image})
         , m_expected(expected)
     {}
 
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        ImageRGB32 image(m_image);
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
         const auto result = BoxGenderReader().read(image);
         if (result == m_expected){
             return true;
@@ -64,7 +66,6 @@ public:
     }
 
 private:
-    std::string m_image;
     Pokemon::StatsHuntGenderFilter m_expected;
 };
 

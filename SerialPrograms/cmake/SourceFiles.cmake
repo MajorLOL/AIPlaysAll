@@ -1714,6 +1714,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
+    Source/AIPlaysAll/AIPlaysAll_ControllerRoute.cpp
+    Source/AIPlaysAll/AIPlaysAll_ControllerRoute.h
     Source/AIPlaysAll/AIPlaysAll_CrashReport.cpp
     Source/AIPlaysAll/AIPlaysAll_CrashReport.h
     Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp
@@ -1770,6 +1772,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Tableturf.h
     Source/AIPlaysAll/AIPlaysAll_TasMovie.cpp
     Source/AIPlaysAll/AIPlaysAll_TasMovie.h
+    Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp
+    Source/AIPlaysAll/AIPlaysAll_TestImageColors.h
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.cpp
     Source/AIPlaysAll/AIPlaysAll_TesterPictures.h
     Source/AIPlaysAll/AIPlaysAll_Testers.cpp
@@ -1872,6 +1876,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketParty.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketParty.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp
@@ -1879,6 +1885,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayoutCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineups.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineups.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineupsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLockCheck.cpp

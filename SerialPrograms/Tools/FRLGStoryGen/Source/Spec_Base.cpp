@@ -252,6 +252,18 @@ Json short_story(const std::vector<std::string>& starters, const Json& steps, co
     return only(variants, L(obj({{"short_story", obj({{"steps", steps + L(save())}})}, {"label", label}})));
 }
 
+//  Steps that earn prize money ahead of time, only done with the option "Earn
+//  money for the Elite Four" (SKIP_UNLESS_EARN, one for each set). A set starts
+//  and ends on the same tile, after a save, and ends with a save: one that fails
+//  twice is left out, and the story goes on after it.
+Json earn_money(const std::vector<Json>& sets, const std::string& label){
+    Json list = arr();
+    for (const Json& steps : sets){
+        list.push_back(steps + L(save()));
+    }
+    return obj({{"earn_money", obj({{"sets", list}})}, {"label", label}});
+}
+
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls){
     return obj({
         {"catch", obj({{"map", map_id}, {"tiles", tiles}, {"species", species}, {"balls", balls}})},
@@ -300,6 +312,7 @@ Json talk_no(const std::string& map_id, const Json& xy, const std::string& label
 //  of the League: the program keeps count of them. up_to: only what is
 //  missing up to the quantity.
 //  wins: only when the money trip won this many battles (money_trip()).
+//  keep: only with the money above this amount (not for the healing items).
 Json buy(const std::string& map_id, const Json& clerk_xy, int item_index, int quantity, const std::string& label, const BuyOpt& o){
     Json b = obj({{"index", item_index}, {"quantity", quantity}});
     if (!o.item.empty()){
@@ -313,6 +326,9 @@ Json buy(const std::string& map_id, const Json& clerk_xy, int item_index, int qu
     }
     if (o.wins){
         b["wins"] = o.wins;
+    }
+    if (o.keep){
+        b["keep"] = o.keep;
     }
     return {
         talk(map_id, {.xy = clerk_xy, .mode = "plain", .label = label, .counter = true}),

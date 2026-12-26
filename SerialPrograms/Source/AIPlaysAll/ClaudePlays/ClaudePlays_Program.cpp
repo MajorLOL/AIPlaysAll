@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <functional>
@@ -47,6 +48,7 @@
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Takeover.h"
+#include "AIPlaysAll/AIPlaysAll_ControllerRoute.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
@@ -317,6 +319,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -703,6 +711,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -762,6 +776,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -858,6 +878,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -1111,7 +1137,9 @@ GameRescueResult play_game_rescue(
     options.readers = game_has_readers(game_id);
     const ConsoleTraits& traits = console_traits(profile.console);
     options.picture_aspects = traits.picture_aspects;
-    options.timing = saved_timing(traits.code, traits.timing, [&](const std::string& text){
+    //  Kept for this console with this kind of controller (wired or wireless).
+    const std::string kept_as = measured_name(traits.code, controller_route(env.console.controller(0)));
+    options.timing = saved_timing(kept_as, traits.timing, [&](const std::string& text){
         env.log(text, COLOR_BLUE);
     });
 
@@ -1417,6 +1445,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
 
     //  The session, on the game's controller.
     auto session = [&](PlayConsole& console, CancellableScope& controller){
+        //  What is measured is kept for this console with this kind of
+        //  controller (wired or wireless).
+        const std::string kept_as = measured_name(traits.code, controller_route(env.console.controller(0)));
         ProgramHost host(env, controller, stats, OVERLAY_NOTES, &takeover);
         AnyGameOptions session_options = options;
         if (measure_timing){
@@ -1424,7 +1455,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             bool ok = false;
             std::string report;
             session_options.timing = measured_timing(
-                console, traits.code, options.timing,
+                console, kept_as, options.timing,
                 [&](const std::string& text, bool measured){
                     env.log(text, measured ? COLOR_BLUE : COLOR_ORANGE);
                     ok = measured;
@@ -1436,7 +1467,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             host.show(report, ok ? COLOR_GREEN : COLOR_ORANGE);
         }else if (press_ms == 0 && video_delay_ms == 0){
             //  Measured before on this console: that.
-            session_options.timing = saved_timing(traits.code, options.timing, [&](const std::string& text){
+            session_options.timing = saved_timing(kept_as, options.timing, [&](const std::string& text){
                 env.log(text, COLOR_BLUE);
             });
         }
@@ -1444,7 +1475,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             host.show("Testing the reaction time (100 x DOWN and UP in the menu)...", COLOR_PURPLE);
             bool passed = false;
             std::string report;
-            steadiness_test(console, traits.code, [&](const std::string& text, bool ok){
+            //  With the console's own press, or a longer one for a slow game.
+            const int test_press_ms = std::max(traits.timing.direction_ms, options.timing.direction_ms);
+            steadiness_test(console, kept_as, test_press_ms, [&](const std::string& text, bool ok){
                 env.log(text, ok ? COLOR_BLUE : COLOR_ORANGE);
                 passed = ok;
                 report = text;
