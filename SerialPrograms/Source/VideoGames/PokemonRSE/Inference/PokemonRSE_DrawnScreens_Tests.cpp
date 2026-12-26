@@ -8,13 +8,16 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <functional>
 #include <random>
 #include <string>
+#include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h"
@@ -558,6 +561,524 @@ public:
 };
 
 
+//  ------------------------------------------------------------------
+//  The battle: what is on the screen, and the way out of it.
+//  ------------------------------------------------------------------
+
+const uint32_t TEAL = combine_rgb(106, 164, 164);
+
+//  Somewhere in the grass, with the player's HP in its box.
+GbaScreen battle(){
+    GbaScreen ret(combine_rgb(200, 232, 160));
+    ret.rect(0, 64, 240, 48, combine_rgb(160, 208, 120));
+    ret.rect(135, 74, 92, 36, combine_rgb(82, 106, 98));
+    ret.rect(138, 77, 85, 26, combine_rgb(255, 255, 222));
+    ret.rect(0, 112, 240, 48, combine_rgb(74, 65, 82));
+    return ret;
+}
+GbaScreen battle_text(bool arrow){
+    GbaScreen ret = battle();
+    ret.rect(8, 117, 224, 40, TEAL);
+    ret.text(20, 121, "Wild TRAPINCH");
+    ret.text(20, 137, "appeared!");
+    if (arrow){
+        ret.rect(80, 142, 8, 5, combine_rgb(255, 57, 41));
+    }
+    return ret;
+}
+GbaScreen battle_menu(bool emerald){
+    GbaScreen ret = battle();
+    ret.rect(8, 117, 128, 40, TEAL);
+    const size_t x = emerald ? 126 : 142;
+    ret.rect(x - 6, 113, 240 - x, 46, combine_rgb(82, 98, 156));
+    ret.rect(x, 117, 234 - x, 40, WHITE);
+    ret.text(x + 10, 121, "FIGHT BAG");
+    ret.text(x + 10, 137, "POKeMON RUN");
+    return ret;
+}
+//  "right": the longest answer that a language has, in the second row.
+GbaScreen battle_question(bool emerald, const std::string& yes, const std::string& no){
+    GbaScreen ret = battle_text(false);
+    ret.rect(192, 64, 48, 48, combine_rgb(82, 98, 156));
+    ret.rect(200, 72, 32, 32, WHITE);
+    //  Emerald has an arrow before the letters; Ruby and Sapphire have a frame
+    //  round the row.
+    if (emerald){
+        ret.rect(201, 76, 4, 8, LETTER);
+        ret.text(208, 73, yes);
+        ret.text(208, 89, no);
+    }else{
+        ret.rect(200, 72, 32, 16, combine_rgb(255, 57, 41));
+        ret.rect(202, 74, 28, 12, WHITE);
+        ret.text(200, 72, yes);
+        ret.text(200, 88, no);
+    }
+    return ret;
+}
+//  The numbers of a new level hide the right end of the text box in Emerald.
+GbaScreen new_level(){
+    GbaScreen ret = battle_text(false);
+    ret.rect(152, 64, 80, 88, WHITE);
+    ret.text(160, 72, "ATTACK");
+    return ret;
+}
+GbaScreen party(bool emerald){
+    GbaScreen ret(emerald ? combine_rgb(138, 153, 41) : combine_rgb(90, 120, 180));
+    if (!emerald){
+        ret.rect(4, 4, 232, 4, combine_rgb(139, 33, 23));
+    }
+    ret.rect(4, 132, 176, 24, WHITE);
+    ret.text(10, 136, "Choose a POKeMON.");
+    return ret;
+}
+
+class Test_BattleScreen : public UnitTest{
+public:
+    Test_BattleScreen()
+        : UnitTest("PokemonRSE::read_battle_screen - drawn screens")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string error;
+        auto check = [&](const std::string& name, const GbaScreen& gba, BattleScreen expected){
+            for (size_t height : {720, 1080}){
+                const BattleScreen seen = read_battle_screen(gba.screen(height * 16 / 9, height));
+                if (seen != expected && error.empty()){
+                    error = name + " (" + std::to_string(height) + "p) gives " + std::to_string((int)seen) +
+                        " instead of " + std::to_string((int)expected) + ".";
+                }
+            }
+        };
+        for (bool emerald : {false, true}){
+            const std::string game = emerald ? "Emerald, " : "Ruby/Sapphire, ";
+            check(game + "the menu", battle_menu(emerald), BattleScreen::MENU);
+            check(game + "YES/NO", battle_question(emerald, "YES", "NO"), BattleScreen::YES_NO);
+            check(game + "JA/NEIN", battle_question(emerald, "JA", "NEIN"), BattleScreen::YES_NO);
+            check(game + "the party", party(emerald), BattleScreen::PARTY);
+            check(game + "a text box in the field", text_box(emerald), BattleScreen::OTHER);
+        }
+        check("a text", battle_text(false), BattleScreen::TEXT);
+        check("a text with an arrow", battle_text(true), BattleScreen::ARROW);
+        check("a new level", new_level(), BattleScreen::OTHER);
+        check("a black screen", GbaScreen(combine_rgb(0, 0, 0)), BattleScreen::BLACK);
+        check("a white screen", GbaScreen(WHITE), BattleScreen::OTHER);
+        if (!error.empty()){
+            return error;
+        }
+        return true;
+    }
+};
+
+
+//  A wild battle as the game plays it, a list of screens and what each button
+//  does there.
+class WildBattle{
+public:
+    struct Setup{
+        std::string name;
+        bool fight;             //  May the program attack?
+        int refused = 0;        //  RUN refused before the turn, this many times.
+        int failed = 0;         //  "Can't escape!", and the foe has its turn.
+        int foe_hp = 3;         //  In hits.
+        int faint_at = 0;       //  The lead faints in this turn of the foe.
+        int fainted = 0;        //  So many that cannot be sent out after it.
+        bool flees = false;     //  The foe itself, in its first turn (Latios).
+        bool new_move = false;  //  After the win.
+        bool evolution = false;
+        bool sea = false;       //  Looks like the text box after the battle.
+        int lost = 0;           //  So many of 100 buttons get lost.
+
+        LeaveBattle::Action expected = LeaveBattle::Action::LEFT;
+        int runs = 1;
+        int turns = 0;
+    };
+
+    WildBattle(const Setup& setup, uint32_t seed)
+        : m_setup(setup)
+        , m_random(seed)
+        , m_refused(setup.refused)
+        , m_failed(setup.failed)
+        , m_foe_hp(setup.foe_hp)
+    {
+        show(State::MENU);
+    }
+
+    enum class Button{ A, B, UP, DOWN, LEFT, RIGHT };
+
+    BattleScreen screen() const{
+        switch (m_state){
+        case State::MENU:           return BattleScreen::MENU;
+        case State::MOVES:          return BattleScreen::OTHER;
+        case State::BAG:
+        case State::BAG_MENU:       return BattleScreen::OTHER;
+        case State::OWN_PARTY:
+        case State::OWN_PARTY_MENU:
+        case State::PARTY:
+        case State::PARTY_MENU:
+        case State::NO_ENERGY:      return BattleScreen::PARTY;
+        case State::NEXT_ONE:
+        case State::DELETE_MOVE:
+        case State::STOP_LEARNING:  return BattleScreen::YES_NO;
+        case State::PICK_MOVE:
+        case State::LEVEL:          return BattleScreen::OTHER;
+        case State::FADE:           return BattleScreen::BLACK;
+        case State::EVOLVING:       return BattleScreen::TEXT;
+        case State::FIELD:          return m_setup.sea ? BattleScreen::TEXT : BattleScreen::OTHER;
+        case State::PRINTING:       return BattleScreen::TEXT;
+        case State::WAITING:        return BattleScreen::ARROW;
+        }
+        return BattleScreen::OTHER;
+    }
+
+    void wait(int ms){
+        m_ms += ms;
+        if (m_state == State::PRINTING && m_ms >= m_duration){
+            m_waits ? show(State::WAITING) : next();
+        }else if (m_state == State::FADE && m_ms >= 600){
+            next();
+        }else if (m_state == State::EVOLVING && m_ms >= 9000){
+            evolved = true;
+            text(1500, true, [this]{ field(); });
+        }
+    }
+    void press(Button button){
+        if ((int)(m_random() % 100) < m_setup.lost){
+            return;
+        }
+        const bool a = button == Button::A;
+        const bool b = button == Button::B;
+        switch (m_state){
+        case State::MENU:
+            if (move_cursor(button) || !a){
+                break;
+            }
+            if (m_cursor == 0){
+                show(State::MOVES);
+            }else if (m_cursor == 3){
+                run();
+            }else if (m_cursor == 1){
+                fade([this]{ show(State::BAG); });
+            }else{
+                fade([this]{ show(State::OWN_PARTY); });
+            }
+            break;
+        case State::BAG:
+        case State::OWN_PARTY:
+            if (a){
+                show(m_state == State::BAG ? State::BAG_MENU : State::OWN_PARTY_MENU);
+            }else if (b){
+                //  The battle fades in with its text box, before the menu.
+                fade([this]{ text(400, false, [this]{ show(State::MENU); }); });
+            }
+            break;
+        case State::BAG_MENU:
+        case State::OWN_PARTY_MENU:
+            if (a){
+                bag_or_switch = true;
+            }else if (b){
+                show(m_state == State::BAG_MENU ? State::BAG : State::OWN_PARTY);
+            }
+            break;
+        case State::MOVES:
+            if (a){
+                attacks++;
+                m_foe_hp--;
+                text(3000, false, [this]{ m_foe_hp > 0 ? foe() : won(); });
+            }else if (b){
+                show(State::MENU);
+            }
+            break;
+        case State::WAITING:
+            if (a || b){
+                next();
+            }
+            break;
+        case State::NEXT_ONE:
+            if (a){
+                fade([this]{ m_slot = 0; show(State::PARTY); });
+            }else if (b){
+                text(700, true, [this]{ fade([this]{ m_slot = 0; show(State::PARTY); }); });
+            }
+            break;
+        case State::PARTY:
+            if (button == Button::DOWN){
+                m_slot = (m_slot + 1) % 7;
+            }else if (a && m_slot < 6){
+                show(State::PARTY_MENU);
+            }
+            break;
+        case State::PARTY_MENU:
+            if (b){
+                show(State::PARTY);
+            }else if (a && m_slot > m_setup.fainted){
+                //  The next one is a Flying type: Arena Trap does not hold it.
+                m_refused = 0;
+                m_cursor = 0;
+                fade([this]{ text(2500, false, [this]{ show(State::MENU); }); });
+            }else if (a){
+                show(State::NO_ENERGY);
+            }
+            break;
+        case State::NO_ENERGY:
+            if (a || b){
+                show(State::PARTY);
+            }
+            break;
+        case State::LEVEL:
+            if (a || b){
+                m_setup.new_move ? new_move() : over();
+            }
+            break;
+        case State::DELETE_MOVE:
+            if (a){
+                fade([this]{ show(State::PICK_MOVE); });
+            }else if (b){
+                text(1000, false, [this]{ show(State::STOP_LEARNING); });
+            }
+            break;
+        case State::PICK_MOVE:
+            if (a){
+                forgotten = true;
+                over();
+            }else if (b){
+                fade([this]{ text(1000, false, [this]{ show(State::STOP_LEARNING); }); });
+            }
+            break;
+        case State::STOP_LEARNING:
+            if (a){
+                text(1000, true, [this]{ over(); });
+            }else if (b){
+                new_move();
+            }
+            break;
+        case State::EVOLVING:
+            if (b && m_ms >= 1000){
+                text(1000, true, [this]{ field(); });
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    bool in_field() const{ return m_state == State::FIELD; }
+
+    int attacks = 0;
+    bool bag_or_switch = false;
+    bool forgotten = false;
+    bool evolved = false;
+
+private:
+    enum class State{
+        MENU, MOVES, BAG, BAG_MENU, OWN_PARTY, OWN_PARTY_MENU, PRINTING, WAITING,
+        NEXT_ONE, PARTY, PARTY_MENU, NO_ENERGY, LEVEL,
+        DELETE_MOVE, PICK_MOVE, STOP_LEARNING, EVOLVING, FADE, FIELD,
+    };
+
+    void show(State state){
+        m_state = state;
+        m_ms = 0;
+    }
+    void text(int ms, bool waits, std::function<void()> after){
+        show(State::PRINTING);
+        m_duration = ms;
+        m_waits = waits;
+        m_after = std::move(after);
+    }
+    void fade(std::function<void()> after){
+        show(State::FADE);
+        m_after = std::move(after);
+    }
+    //  A copy: what comes next can set m_after again.
+    void next(){
+        const std::function<void()> after = m_after;
+        after();
+    }
+    void field(){
+        fade([this]{ show(State::FIELD); });
+    }
+
+    bool move_cursor(Button button){
+        switch (button){
+        case Button::RIGHT: m_cursor |= 1; return true;
+        case Button::LEFT:  m_cursor &= ~1; return true;
+        case Button::DOWN:  m_cursor |= 2; return true;
+        case Button::UP:    m_cursor &= ~2; return true;
+        default:            return false;
+        }
+    }
+    void run(){
+        if (m_refused > 0){
+            m_refused--;
+            text(800, true, [this]{ show(State::MENU); });
+        }else if (m_failed > 0){
+            m_failed--;
+            text(600, true, [this]{ foe(); });
+        }else{
+            text(700, true, [this]{ field(); });
+        }
+    }
+    void foe(){
+        m_foe_turns++;
+        if (m_setup.flees){
+            text(1200, false, [this]{ field(); });
+        }else if (m_foe_turns == m_setup.faint_at){
+            text(3000, true, [this]{ text(700, false, [this]{ show(State::NEXT_ONE); }); });
+        }else{
+            text(5000, false, [this]{ show(State::MENU); });
+        }
+    }
+    void won(){
+        text(2000, true, [this]{        //  "fainted!"
+            text(2500, true, [this]{    //  "EXP. Points!", "grew to LV. 21!"
+                show(State::LEVEL);
+            });
+        });
+    }
+    void new_move(){
+        text(1200, true, [this]{
+            text(1200, true, [this]{
+                text(1200, false, [this]{ show(State::DELETE_MOVE); });
+            });
+        });
+    }
+    void over(){
+        if (m_setup.evolution){
+            fade([this]{ show(State::EVOLVING); });
+        }else{
+            field();
+        }
+    }
+
+    const Setup m_setup;
+    std::mt19937 m_random;
+    State m_state = State::MENU;
+    int m_ms = 0;
+    int m_duration = 0;
+    bool m_waits = false;
+    std::function<void()> m_after;
+
+    int m_refused;
+    int m_failed;
+    int m_foe_hp;
+    int m_foe_turns = 0;
+    int m_cursor = 0;
+    int m_slot = 0;
+};
+
+
+class Test_LeaveBattle : public UnitTest{
+public:
+    Test_LeaveBattle(WildBattle::Setup setup)
+        : UnitTest("PokemonRSE::LeaveBattle - " + setup.name)
+        , m_setup(std::move(setup))
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const uint32_t rounds = m_setup.lost > 0 ? 200 : 1;
+        for (uint32_t seed = 0; seed < rounds; seed++){
+            const std::string error = play(logger, seed);
+            if (!error.empty()){
+                return "Round " + std::to_string(seed) + ": " + error;
+            }
+        }
+        return true;
+    }
+
+private:
+    std::string play(Logger& logger, uint32_t seed) const{
+        using Button = WildBattle::Button;
+        using Action = LeaveBattle::Action;
+
+        WildBattle game(m_setup, seed);
+        LeaveBattle battle(m_setup.fight);
+        //  The picture is 100 ms late.
+        std::deque<BattleScreen> video(3, game.screen());
+        int ms = 0;
+        auto wait = [&](int duration){
+            for (int c = 0; c < duration; c += 50){
+                game.wait(50);
+                ms += 50;
+                video.push_back(game.screen());
+                video.pop_front();
+            }
+        };
+        //  As leave_battle() in PokemonRSE_Navigation.cpp presses them.
+        auto press = [&](Button button, int duration){
+            game.press(button);
+            wait(duration);
+        };
+        Action action = Action::NONE;
+        while (ms < 20 * 60 * 1000){
+            action = battle.next(
+                video.front(),
+                WallClock(std::chrono::seconds(1000000)) + std::chrono::milliseconds(ms)
+            );
+            switch (action){
+            case Action::NONE:
+                wait(50);
+                continue;
+            case Action::RUN:
+                press(Button::RIGHT, 300);
+                press(Button::DOWN, 300);
+                press(Button::A, 500);
+                continue;
+            case Action::FIGHT:
+                press(Button::UP, 300);
+                press(Button::LEFT, 300);
+                press(Button::UP, 300);
+                press(Button::LEFT, 300);
+                press(Button::A, 800);
+                press(Button::UP, 300);
+                press(Button::LEFT, 300);
+                press(Button::A, 800);
+                continue;
+            case Action::CLOSE:
+                press(Button::B, 400);
+                continue;
+            case Action::YES:
+                press(Button::A, 400);
+                continue;
+            case Action::NEXT_POKEMON:
+                press(Button::B, 800);
+                press(Button::DOWN, 500);
+                press(Button::A, 800);
+                press(Button::A, 1650);
+                continue;
+            case Action::LEFT:
+            case Action::REFUSED:
+            case Action::STUCK:
+                break;
+            }
+            break;
+        }
+        if (seed == 0){
+            logger.log(
+                std::to_string(battle.runs()) + " x RUN, " + std::to_string(game.attacks) + " attacks, " +
+                std::to_string(ms / 1000) + " seconds"
+            );
+        }
+        if (action != m_setup.expected){
+            return "It ended with " + std::to_string((int)action) + " after " + std::to_string(ms) + " ms.";
+        }
+        if (game.in_field() != (action == Action::LEFT)){
+            return std::string("The battle is ") + (game.in_field() ? "" : "not ") + "over.";
+        }
+        if (game.bag_or_switch || game.forgotten || game.evolved){
+            return "An item was used, the lead was switched, a move was forgotten, or the lead evolved.";
+        }
+        if (!m_setup.fight && game.attacks != 0){
+            return "It attacked a Pokemon that has to be met again.";
+        }
+        if (m_setup.lost == 0 && (battle.runs() != m_setup.runs || game.attacks != m_setup.turns)){
+            return std::to_string(battle.runs()) + " x RUN and " + std::to_string(game.attacks) + " attacks.";
+        }
+        return "";
+    }
+
+private:
+    const WildBattle::Setup m_setup;
+};
+
+
 }
 
 
@@ -573,6 +1094,39 @@ void add_tests_drawn_screens(UnitTestDatabase& database){
         database.add<Test_FishingReactions>(rod, 6, 3, true);
         database.add<Test_FishingReactions>(rod, 14, 10, true);
         database.add<Test_FishingReactions>(rod, 30, 10, false);
+    }
+
+    database.add<Test_BattleScreen>();
+    using Action = LeaveBattle::Action;
+    for (const WildBattle::Setup& setup : std::vector<WildBattle::Setup>{
+        {.name = "away at once", .fight = true},
+        {.name = "away at once, in front of the sea", .fight = true, .sea = true},
+        {.name = "a slower lead", .fight = true, .failed = 3, .runs = 4},
+        {.name = "a slower lead, a legendary", .fight = false, .failed = 7, .runs = 8},
+        {.name = "the foe flees", .fight = true, .failed = 1, .flees = true, .runs = 1},
+        {.name = "Arena Trap", .fight = true, .refused = 99, .runs = 5, .turns = 3},
+        {.name = "Arena Trap, in front of the sea", .fight = true, .refused = 99, .sea = true, .runs = 5, .turns = 3},
+        {.name = "Arena Trap, no fight", .fight = false, .refused = 99, .expected = Action::REFUSED, .runs = 10},
+        {
+            .name = "Arena Trap, a new move and an evolution",
+            .fight = true, .refused = 99, .new_move = true, .evolution = true, .runs = 5, .turns = 3
+        },
+        {
+            .name = "Arena Trap, the lead faints and two more had fainted",
+            .fight = true, .refused = 99, .foe_hp = 9, .faint_at = 2, .fainted = 2, .runs = 1, .turns = 2
+        },
+        {
+            .name = "a foe that does not faint",
+            .fight = true, .refused = 99, .foe_hp = 999, .expected = Action::STUCK, .runs = 5, .turns = 30
+        },
+        {.name = "lost buttons", .fight = true, .failed = 2, .lost = 5},
+        {.name = "lost buttons, a legendary", .fight = false, .failed = 2, .lost = 5},
+        {
+            .name = "lost buttons, Arena Trap and a new move",
+            .fight = true, .refused = 99, .new_move = true, .evolution = true, .lost = 5
+        },
+    }){
+        database.add<Test_LeaveBattle>(setup);
     }
 }
 
