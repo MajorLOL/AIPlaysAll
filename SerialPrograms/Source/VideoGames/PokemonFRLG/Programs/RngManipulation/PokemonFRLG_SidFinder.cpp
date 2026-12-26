@@ -103,8 +103,8 @@ SidFinder::SidFinder()
     )
     , MAX_RARE_CANDIES(
         "<b>Max Rare Candies:</b><br>"
-        "The most Rare Candies that the program may use. They must be at the top of the Items pocket of your bag. "
-        "It stops as soon as it knows enough.",
+        "The number of Rare Candies in your bag, or fewer. Not more than you have: the program would then use the "
+        "item below them. They must be at the top of the Items pocket of your bag. It stops as soon as it knows enough.",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 95 // default, min, max
     )
@@ -183,6 +183,7 @@ std::optional<ShinySummary> read_both_pages(
 
     const StatReads& stats = pokemon.stats[0];
     if (!tid || !experience || pokemon.species.empty() || pokemon.nature == AdvNature::Any ||
+        pokemon.level[0] < 2 || pokemon.level[0] > 100 ||
         stats.hp <= 0 || stats.attack <= 0 || stats.defense <= 0 ||
         stats.spatk <= 0 || stats.spdef <= 0 || stats.speed <= 0
     ){
@@ -247,7 +248,8 @@ ShinySummary read_shiny(ConsoleHandle& console, ProControllerContext& context, L
     OperationFailedExceptionWithScreenshot::fire(
         ErrorReportMode::SEND_ERROR_REPORT,
         "SidFinder(): could not read the summary of the shiny. No SIDs are given, because one wrong number "
-        "gives wrong SIDs. Check that Game Language is the language of the game, and that the picture is sharp.",
+        "gives wrong SIDs. Check that Game Language is the language of the game, and that the picture is sharp. "
+        "If the shiny is hurt, heal it first.",
         console
     );
 }
@@ -284,6 +286,36 @@ BaseStats base_stats_of(const RngStats& species, const ShinySummary& shiny){
         }
     }
     return ret;
+}
+
+//  The summary has the HP as "8/208". A shiny that was just caught is often hurt, and with less
+//  than 10 HP left StatsReader can't tell a "/208" from a "/08": it then takes the last two
+//  digits. Give the first one back when that is the only way in which the HP can be right.
+//  The HP on one level differ by at most 31 from IV 0 to 31, so at most one digit fits.
+void add_lost_digit_of_hp(ShinySummary& shiny, const BaseStats& base_stats){
+    if (shiny.stats.hp >= 100){
+        return;
+    }
+    StatReads stats = shiny.stats;
+    for (; stats.hp < 800; stats.hp = int16_t(stats.hp + 100)){
+        if (ivs_from_stats(base_stats, shiny.nature, {{shiny.level, stats}}).hp.low >= 0){
+            shiny.stats.hp = stats.hp;
+            return;
+        }
+    }
+}
+
+//  The bag opens where the player left it, and use_rare_candy() only goes up three lines. After
+//  this the game remembers the first line.
+void go_to_top_of_items_pocket(ConsoleHandle& console, ProControllerContext& context){
+    open_bag_from_overworld(console, context);
+    for (int c = 0; c < 3; c++){
+        pbf_move_left_joystick(context, {-1, 0}, 200ms, 800ms);
+    }
+    //  Held down, the cursor moves a line every 5 frames after the first 40. There are at most 43 lines.
+    pbf_move_left_joystick(context, {0, +1}, 5000ms, 300ms);
+    pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
+    context.wait_for_all_requests();
 }
 
 //  "12345 Advances (97%)", "6789": SidHelperDisplay makes one line of them, which the option
@@ -326,7 +358,7 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     home_black_border_check(console, context);
 
-    const ShinySummary shiny = read_shiny(console, context, language);
+    ShinySummary shiny = read_shiny(console, context, language);
 
     if (shiny.species == "raikou" || shiny.species == "entei" || shiny.species == "suicune"){
         throw UserSetupError(
@@ -344,10 +376,12 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             "This shiny has battled since it was caught: it is level " + std::to_string(shiny.level) + " with " +
             std::to_string(shiny.experience) + " experience points, and one that was just caught has exactly the points "
             "with which its level starts. The effort values of a battle change its stats, so they don't give the SID. "
-            "Take a shiny that has not battled."
+            "Take a shiny that has not battled. If its summary shows another level or other experience points than "
+            "these, the program read them wrong: check the option Game Language, and that the picture is sharp."
         );
     }
 
+    add_lost_digit_of_hp(shiny, species->base_stats);
     const BaseStats base_stats = base_stats_of(*species, shiny);
     std::vector<StatsOnLevel> levels{{shiny.level, shiny.stats}};
 
@@ -355,7 +389,9 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     known.tid = shiny.tid;
     known.nature = shiny.nature;
     known.gender = shiny.gender;
-    known.gender_threshold = species->gender_threshold;
+    //  The highest value that is a female. For the species with 25% females the data has 63, but
+    //  the game only makes a female of a value below 63 (GetGenderFromSpeciesAndPersonality()).
+    known.gender_threshold = species->gender_threshold == 63 ? int16_t(62) : species->gender_threshold;
     known.ability = shiny.ability;
     known.wild = ORIGIN == Origin::WILD;
     known.unown = shiny.species.rfind("unown", 0) == 0;
@@ -387,9 +423,11 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     uint8_t level = shiny.level;
     bool used_any = false;
+    bool candy_failed = false;
     for (uint8_t c = 0; c < MAX_RARE_CANDIES && level < 100 && !done(); c++){
         if (c == 0){
             pbf_mash_button(context, BUTTON_B, 5000ms); // return to overworld
+            go_to_top_of_items_pocket(console, context);
         }
 
         //  use_rare_candy() throws away a reading that doesn't fit the ones before it, and then
@@ -412,6 +450,7 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
         search();
         if (failed){
+            candy_failed = true;
             stats.errors++;
             env.update_stats();
             console.log("A Rare Candy did not work. Are they at the top of the Items pocket, and are there enough?", COLOR_RED);
@@ -422,7 +461,8 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (used_any){
         //  The stats of a level-up are read once, those of the summary twice.
         pbf_mash_button(context, BUTTON_B, 8000ms);
-        const ShinySummary last = read_shiny(console, context, language);
+        ShinySummary last = read_shiny(console, context, language);
+        add_lost_digit_of_hp(last, base_stats);
         if (last.level != level){
             console.log(
                 "The shiny is level " + std::to_string(last.level) + ", not " + std::to_string(level) +
@@ -438,8 +478,11 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     if (!result.enough_known){
         throw UserSetupError(
             console,
-            "The stats of this shiny say too little: hundreds of SIDs or more fit it. Give the program more Rare Candies, "
-            "or take a shiny of a higher level."
+            std::string("The stats of this shiny say too little: hundreds of SIDs or more fit it. ") +
+            (candy_failed
+                ? "It needs more Rare Candies, but the last one did not work. Put them at the top of the Items pocket, "
+                  "and set Max Rare Candies to no more than you have."
+                : "Give the program more Rare Candies, or take a shiny of a higher level.")
         );
     }
     if (result.sids.empty()){
