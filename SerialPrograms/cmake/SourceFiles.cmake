@@ -1707,6 +1707,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StreamSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp
     Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.h
+    Source/AIPlaysAll/AIPlaysAll_ControllerRoute.cpp
+    Source/AIPlaysAll/AIPlaysAll_ControllerRoute.h
     Source/AIPlaysAll/AIPlaysAll_CrashReport.cpp
     Source/AIPlaysAll/AIPlaysAll_CrashReport.h
     Source/AIPlaysAll/AIPlaysAll_DirectStream.cpp
