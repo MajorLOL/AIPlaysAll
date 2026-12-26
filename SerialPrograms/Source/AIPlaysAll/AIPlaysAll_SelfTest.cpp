@@ -45,6 +45,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -54,6 +55,8 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolTip>
+#include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
@@ -98,6 +101,7 @@
 #include "AIPlaysAll/AIPlaysAll_Panel.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -1606,6 +1610,202 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
         panel.show_page(Assistant::Panel::Page::SETTINGS);
         save(window, "night-blue-claude-settings");
+
+        //  Another AI, through OpenRouter: chosen on the settings, signed in with
+        //  the browser, tested, and asked in the chat. The test answers for
+        //  OpenRouter as well.
+        {
+            std::vector<std::string> wrong;
+            const auto expect = [&](bool ok, const std::string& what){
+                if (!ok){
+                    wrong.push_back(what);
+                }
+            };
+            const auto named = [&](auto* like, const char* name){
+                using Widget = std::remove_pointer_t<decltype(like)>;
+                for (Widget* widget : panel.findChildren<Widget*>()){
+                    if (widget->accessibleName() == name){
+                        return widget;
+                    }
+                }
+                return (Widget*)nullptr;
+            };
+            const auto label_with = [&](const char* text){
+                const QList<QLabel*> labels = panel.findChildren<QLabel*>();
+                return std::any_of(labels.begin(), labels.end(), [&](QLabel* label){
+                    return label->isVisible() && label->text().contains(text);
+                });
+            };
+            const auto pick = [](QComboBox* box, int index){
+                box->setCurrentIndex(index);
+                emit box->activated(index);
+            };
+            QComboBox* everything = named((QComboBox*)nullptr, "The AI for everything");
+            QComboBox* plays = named((QComboBox*)nullptr, "The AI that plays");
+            QComboBox* model = named((QComboBox*)nullptr, "Model at OpenRouter");
+            QComboBox* play_model = named((QComboBox*)nullptr, "Model at OpenRouter that plays");
+            QPushButton* test = nullptr;
+            for (QPushButton* button : panel.findChildren<QPushButton*>()){
+                if (button->text() == "Test this AI"){
+                    test = button;
+                }
+            }
+            if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr){
+                expect(false, "the settings have no choice of another AI");
+            }else{
+                using Assistant::AiService;
+                using Assistant::AiUse;
+                expect(!model->isVisible() && everything->count() == 3 && plays->count() == 4, "without OpenRouter its part is hidden");
+                //  As after a new start with OpenRouter chosen: the list comes in
+                //  when the page opens.
+                panel.show_page(Assistant::Panel::Page::CHAT);
+                service.settings().openrouter_model = Assistant::ChosenModel();
+                service.settings().openrouter_play_model = Assistant::ChosenModel();
+                service.settings().service = AiService::OPENROUTER;
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                let_run(200);
+                expect(service.openrouter_models().size() == 4 && model->count() == 3, "the settings open with OpenRouter's list");
+                panel.show_start_page();
+                const QList<QComboBox*> choices = panel.findChildren<QComboBox*>();
+                expect(
+                    panel.page() == Assistant::Panel::Page::CHAT &&
+                    std::any_of(choices.begin(), choices.end(), [](QComboBox* box){
+                        return box->isVisible() && box->currentText() == "No model yet";
+                    }),
+                    "without its key the chat says so, not the page about Claude's key"
+                );
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                let_run(200);
+                expect(
+                    model->isVisible() && !play_model->isVisible() && model->count() == 3,
+                    "OpenRouter's part shows its models that see pictures (" + std::to_string(model->count()) + ")"
+                );
+                expect(
+                    !service.has_ai(AiUse::CHAT) && !service.has_ai(AiUse::PLAY),
+                    "without a key of OpenRouter no AI is ready: Claude does not take its place"
+                );
+                save(window, "night-blue-openrouter-start");
+
+                QString login_error = "no answer";
+                const QUrl login = service.sign_in_openrouter([&](const QString& problem){
+                    login_error = problem;
+                });
+                backend.signs_in_with(login);
+                const QUrl back(QUrlQuery(login).queryItemValue("callback_url", QUrl::FullyDecoded));
+                expect(login.host() == "openrouter.ai" && back.host() == "127.0.0.1", "the page to sign in: " + login.toString().toStdString());
+                QByteArray shown;
+                for (const char* query : {"/favicon.ico", "?code=a%2Bcode"}){
+                    QTcpSocket browser;
+                    browser.connectToHost(QString("127.0.0.1"), (quint16)back.port());
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::ConnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    browser.write("GET " + (query[0] == '/' ? QByteArray() : back.path().toUtf8()) + query + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    shown += browser.readAll().left(12) + ";";
+                }
+                for (int waited = 0; waited < 3000 && login_error == "no answer"; waited += 10){
+                    let_run(10);
+                }
+                expect(
+                    shown == "HTTP/1.1 404;HTTP/1.1 200;" && login_error.isEmpty() &&
+                    service.secrets().get(Assistant::Secret::OPENROUTER_KEY) == Assistant::TestBackend::OPENROUTER_KEY,
+                    "signing in with the browser gives a key (" + shown.toStdString() + " " + login_error.toStdString() + ")"
+                );
+
+                model->lineEdit()->setText("gpt-6.2");
+                emit model->lineEdit()->editingFinished();
+                expect(
+                    service.settings().openrouter_model.id.isEmpty() && model->currentText().isEmpty(),
+                    "half a name chooses nothing"
+                );
+                pick(model, model->findData("openai/gpt-6.2-sol"));
+                expect(
+                    service.settings().openrouter_model.id == "openai/gpt-6.2-sol" && service.has_ai(AiUse::CHAT) &&
+                    label_with("$2.00 read, $10.00 written"),
+                    "a model is chosen from the list, with its price under it"
+                );
+
+                backend.claude_calls("look_at_screen", QJsonObject());
+                backend.claude_says("Red.");
+                const int to_claude = backend.requests_to_claude();
+                test->click();
+                for (int waited = 0; waited < 5000 && !label_with("It works: this AI can do all"); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    label_with("You can still spend $4.50 with it.") && label_with("It works: this AI can do all") &&
+                    backend.requests_to_openrouter().size() == 2 && backend.requests_to_openrouter().back().contains("image/png"),
+                    "the test of a model: the key, a tool and a picture"
+                );
+                QWidget* above = test->parentWidget();
+                while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr){
+                    above = above->parentWidget();
+                }
+                if (QScrollArea* area = qobject_cast<QScrollArea*>(above)){
+                    area->ensureWidgetVisible(test, 0, 160);
+                }
+                save(window, "night-blue-openrouter-tested");
+
+                //  Another model for what plays.
+                pick(plays, plays->findData((int)AiService::OPENROUTER));
+                pick(play_model, play_model->findData("google/gemini-test"));
+                expect(
+                    play_model->isVisible() &&
+                    service.other_model(AiUse::CHAT).model == "openai/gpt-6.2-sol" &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "what plays has a model of its own"
+                );
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                expect(
+                    !model->isVisible() && play_model->isVisible() && !service.other_model(AiUse::CHAT).active() &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "and keeps it when Claude answers the rest"
+                );
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                pick(plays, plays->findData((int)AiService::CLAUDE));
+                expect(
+                    !play_model->isVisible() && !service.other_model(AiUse::PLAY).active() && service.has_ai(AiUse::PLAY) &&
+                    service.other_model(AiUse::CHAT).active(),
+                    "Claude plays, and the chat stays with the other AI"
+                );
+
+                panel.show_start_page();
+                backend.claude_says("Hello from another AI.");
+                panel.send("Who are you?");
+                for (int waited = 0; waited < 5000 && (service.agent().busy() || waited < 100); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    backend.requests_to_openrouter().size() == 3 && backend.requests_to_claude() == to_claude,
+                    "the chat asks the other AI, and Claude nothing"
+                );
+                save(window, "night-blue-openrouter-chat");
+
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(plays, 0);
+                pick(everything, 0);
+                expect(
+                    service.has_ai(AiUse::CHAT) && !service.other_model(AiUse::CHAT).active() && !model->isVisible(),
+                    "and back to Claude"
+                );
+                service.secrets().set(Assistant::Secret::OPENROUTER_KEY, QString(), error);
+            }
+            if (wrong.empty()){
+                logger.log(
+                    "UI test: another AI through a made-up OpenRouter: signed in, chosen, tested and asked, and back to Claude.",
+                    COLOR_BLUE
+                );
+            }
+            for (const std::string& what : wrong){
+                failed++;
+                logger.log("UI test: another AI through OpenRouter did not do as it should: " + what, COLOR_RED);
+            }
+        }
         panel.show_start_page();
         set_look(UiThemeMode::POCKET_DAY);
         save(window, "day-blue-claude");
@@ -6121,8 +6321,9 @@ int check_place(Logger& logger){
 
 
 //  The FRLG AutoStory's option "Short story": what each training of the three
-//  stories asks for with it and without it, the tries in the League, and the
-//  healing items of the League again.
+//  stories asks for with it and without it, the steps that are only for it, the
+//  moves the lead keeps, the tries in the League, and the healing items of the
+//  League again.
 int check_short_story(Logger& logger){
     using namespace NintendoSwitch::PokemonFRLG;
     int checks = 0;
@@ -6135,11 +6336,23 @@ int check_short_story(Logger& logger){
         }
     };
 
+    static const char* const CHANGED_CHARMANDER =
+        "GrindRoute21 52>59 without candies;"
+        "GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;";
+    static const char* const CHANGED_SQUIRTLE =
+        "GrindRoute7 44>45 without candies;GrindMansion2_Lapras 47>50 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;";
+    static const char* const CHANGED_BULBASAUR =
+        "GrindRoute7 40>42 without candies;GrindRoute15_Eevee 35>42 without candies;"
+        "GrindMansion_Lapras 42>45 without candies;GrindMansion2 62>66 without candies;"
+        "GrindVictoryRoad_Lapras 58>50 without candies;GrindVictoryRoad 70>78 with candies;";
     for (const StoryScript* script : {
         &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
     }){
         const bool charmander = script == &AutoStoryData::story_CHARMANDER();
-        check(story_short_has(*script) == charmander, "a short story for Charmander only");
+        const bool squirtle = script == &AutoStoryData::story_SQUIRTLE();
+        std::string only_short;
+        int elixirs = 0;
         int trainings = 0;
         int skipped = 0;
         int members = 0;
@@ -6148,6 +6361,30 @@ int check_short_story(Logger& logger){
             const StorySegment& segment = script->segments[s];
             for (size_t k = 0; k < segment.step_count; k++){
                 const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::HEAL_ITEMS && step.p1 == 1){
+                    elixirs++;
+                }
+                if (step.type == StepType::SKIP_UNLESS_SHORT){
+                    //  After the segment's last save, to its end, and with a
+                    //  save of its own: no other step gets another number.
+                    const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                    check(
+                        k > 0 && script->step(segment, k - 1).type == StepType::SAVE &&
+                        last > k && last + 1 == segment.step_count &&
+                        script->step(segment, last).type == StepType::SAVE,
+                        std::string("the steps of the short story stand at the end: ") + segment.id
+                    );
+                    only_short += std::string(segment.id) + ":";
+                    for (size_t j = k + 1; j <= last && j < segment.step_count; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        check(inner.type != StepType::BATTLE && inner.type != StepType::GRIND, "no battle in them");
+                        if (inner.type == StepType::TEACH_HM){
+                            only_short += std::string(" ") + inner.text;
+                        }
+                    }
+                    only_short += ";";
+                    break;
+                }
                 if (step.type != StepType::GRIND && step.type != StepType::RAISE){
                     continue;
                 }
@@ -6181,12 +6418,60 @@ int check_short_story(Logger& logger){
             }
         }
         check(trainings > 10 && members > 10, "the trainings of a story");
-        check(skipped == (charmander ? members - 1 : 0), "the trainings that are left out: " + std::to_string(skipped));
+        check(skipped == members - (charmander ? 1 : 3), "the trainings that are left out: " + std::to_string(skipped));
         check(
-            changed == (charmander
-                ? "GrindRoute21 52>59 without candies;GrindVictoryRoad_Lapras 58>54 without candies;GrindVictoryRoad 74>78 with candies;"
-                : ""),
+            changed == (charmander ? CHANGED_CHARMANDER : squirtle ? CHANGED_SQUIRTLE : CHANGED_BULBASAUR),
             "the trainings that change: " + changed
+        );
+        check(
+            only_short == (charmander ? "C9_04_VICTORY_ROAD:;" :
+                squirtle ? "C6_02_SAFARI_ZONE: SURF WATER PULSE|WATER GUN;C9_04_VICTORY_ROAD:;" :
+                "C5_04_POKEMON_TOWER: RETURN;C9_02_GIOVANNI: EARTHQUAKE|SOLARBEAM|VINE WHIP;C9_04_VICTORY_ROAD:;"),
+            "the steps that are only for it: " + only_short
+        );
+        check(elixirs == 1, "the MAX ELIXIR once, in the first League");
+    }
+
+    //  The moves the lead ends with (level-up moves of pokefirered; the names
+    //  are the program's own).
+    {
+        auto move = [](const std::string& name){
+            const std::vector<AutoStoryDex::MoveInfo>& moves = AutoStoryDex::moves();
+            for (size_t i = 0; i < moves.size(); i++){
+                if (name == moves[i].name){
+                    return (int)i;
+                }
+            }
+            return -1;
+        };
+        auto forgets = [&](const std::vector<std::string>& known, const std::string& learned, const StoryBattleSettings& settings){
+            int moves[4] = {-1, -1, -1, -1};
+            for (size_t i = 0; i < 4 && i < known.size(); i++){
+                moves[i] = move(known[i]);
+            }
+            const int slot = choose_move_to_forget(moves, move(learned), settings);
+            return slot < 0 ? std::string() : known[(size_t)slot];
+        };
+        StoryBattleSettings venusaur;
+        venusaur.lead_type1 = AutoStoryDex::Type::GRASS;
+        venusaur.lead_type2 = AutoStoryDex::Type::POISON;
+        venusaur.keep_return = true;
+        const std::vector<std::string> grass{"RETURN", "VINE WHIP", "RAZOR LEAF", "CUT"};
+        check(forgets(grass, "SOLARBEAM", venusaur) == "VINE WHIP", "Venusaur keeps RETURN when it learns SOLARBEAM");
+        check(
+            forgets({"SWEET SCENT", "VINE WHIP", "RAZOR LEAF", "CUT"}, "RETURN", venusaur) == "SWEET SCENT",
+            "SWEET SCENT makes room for RETURN"
+        );
+        venusaur.keep_return = false;
+        check(forgets(grass, "SOLARBEAM", venusaur) == "RETURN", "without the option RETURN is a move as any other");
+        StoryBattleSettings blastoise;
+        blastoise.lead_type1 = AutoStoryDex::Type::WATER;
+        blastoise.lead_type2 = AutoStoryDex::Type::WATER;
+        check(forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "SKULL BASH", blastoise) == "TACKLE", "SKULL BASH for TACKLE");
+        check(
+            forgets({"SKULL BASH", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "SKULL BASH" &&
+            forgets({"TACKLE", "WATER PULSE", "SURF", "BITE"}, "HYDRO PUMP", blastoise) == "TACKLE",
+            "Blastoise ends with SURF, HYDRO PUMP, WATER PULSE and BITE"
         );
     }
 
@@ -8045,6 +8330,31 @@ int check_leave_out(Logger& logger){
             story_legacy_step("C20_88_DEOXYS", 99) == 106 && story_legacy_step("C20_88_DEOXYS", 72) == 72 &&
             story_legacy_step("C20_01B_MONEY", 90) == 90,
             "a save of build 61 (three words in the save file) is carried over to the step numbers of build 62"
+        );
+        //  A save of Charmander's training in the Mansion, carried over to Route 21.
+        auto from_mansion = [](const char* data, const char* starter, const char* id, int step){
+            std::string segment = id;
+            const bool moved = story_save_from_mansion(data, starter, segment, step);
+            return (moved ? "" : "= ") + segment + " " + std::to_string(step);
+        };
+        check(
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 4) == "C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 1) == "= C8_03_GRIND_BLAINE 1" &&
+            from_mansion("f313115905", "Charmander", "C8_03_GRIND_BLAINE", 6) == "C8_04_BLAINE 1" &&
+            from_mansion("2eff5c9f46", "Charmander", "C8_05_GRIND_GIOVANNI", 2) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("dfd25a1c54", "Charmander", "C8_05_GRIND_GIOVANNI", 6) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 1) == "C8_05_GRIND_GIOVANNI 1" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 6) == "C9_01_TO_VIRIDIAN 2" &&
+            from_mansion("f313115905", "Charmander", "C9_01_TO_VIRIDIAN", 7) == "C9_02_GIOVANNI 1" &&
+            from_mansion("", "Charmander", "C8_03_GRIND_BLAINE", 3) == "C8_03_GRIND_BLAINE 1",
+            "a save of Charmander's training in the Pokemon Mansion goes on with the way to Route 21"
+        );
+        check(
+            from_mansion("f313115905", "Squirtle", "C8_03_GRIND_BLAINE", 4) == "= C8_03_GRIND_BLAINE 4" &&
+            from_mansion("aafc2b0b98", "Charmander", "C8_03_GRIND_BLAINE", 9) == "= C8_03_GRIND_BLAINE 9" &&
+            from_mansion(AutoStoryData::DATA_ID, "Charmander", "C9_01_TO_VIRIDIAN", 1) == "= C9_01_TO_VIRIDIAN 1" &&
+            from_mansion("f313115905", "Charmander", "C8_04_BLAINE", 7) == "= C8_04_BLAINE 7",
+            "a save of another starter, of this story data or elsewhere stays where it is"
         );
         check(
             lugia_talks == 0 && lugia_battles == 1 && lugia_press_before,

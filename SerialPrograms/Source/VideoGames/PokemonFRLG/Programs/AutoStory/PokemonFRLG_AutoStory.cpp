@@ -464,16 +464,19 @@ AutoStory::AutoStory()
         false
     )
     , SHORT_STORY(
-        "<b>Short story (experimental):</b><br>Train far less. Only the starter is trained, and Lapras once, for "
-        "the Elite Four. Voltorb and Vaporeon come along as always, but they are not trained and do not fight. "
-        "For the Elite Four the starter goes to level 78 instead of 74 and Lapras to 54 instead of 58. A room of "
-        "the Elite Four gets up to three tries from the save in front of it before the team trains more. Later, "
-        "when the Elite Four are played again for money, more healing items are bought, and they are also used in "
-        "the battles.<br>"
-        "Only for Charmander for now: with another starter this changes nothing. It should save 13 to 20 hours. That "
-        "is calculated, not measured, and not tested on a console yet. No step of the story moves, so you can turn "
-        "it on with a save you already have. Leave it on once the Elite Four are beaten with it: without it the "
-        "untrained ones would fight in the next visits.",
+        "<b>Short story (experimental):</b><br>Train far less. The starter does nearly all the fighting, with Lapras "
+        "for the Elite Four. The rest of the team comes along as always, but trains only where the starter "
+        "cannot do without it. For that the starter goes a little higher (level 78 for the Elite Four with "
+        "Charmander and Bulbasaur, 70 with Squirtle) and gets better moves (Surf and Water Pulse for Blastoise, "
+        "Return and Earthquake for Venusaur, which does not keep Sweet Scent then), and a Max Elixir is picked up "
+        "on Route 23. A room of the Elite Four "
+        "gets up to three tries from the save in front of it before the team trains more. Later, when the Elite "
+        "Four are played again for money, more healing items are bought, and they are also used in the battles.<br>"
+        "It should save 13 to 20 hours with Charmander, 14 to 20 with Squirtle and 8 to 11 with Bulbasaur. That is "
+        "calculated, not measured, and not tested on a console yet. The story stays the same otherwise, so you can "
+        "turn it on with a save you already have, with Squirtle best before the Safari Zone and with Bulbasaur best "
+        "before the Pokemon Tower: the moves are learned right after them. Leave it on once the Elite Four are "
+        "beaten with it: without it the untrained ones would fight in the next visits.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
@@ -769,11 +772,18 @@ std::vector<StoryTeamMember> team_for(AutoStory::Starter starter){
 
 //  The team of the option "Short story" (PokemonFRLG_AutoStoryShort.h): the
 //  same Pokemon in the same places, but VOLTORB's and EEVEE's lines are only
-//  carried along, and the starter counts triple: it is 24 levels above LAPRAS,
-//  which comes in where the starter is weak (AERODACTYL, RHYDON).
+//  carried along, and the starter counts triple: it is 20 levels and more above
+//  LAPRAS, which comes in where the starter is weak (AERODACTYL, RHYDON).
+//  Venusaur counts four times: simulated, with the moves the short story teaches
+//  it, the League is won without a loss 78 times in 100 that way, and 27 times
+//  when it counts triple.
 std::vector<StoryTeamMember> short_team_of(std::vector<StoryTeamMember> team){
     if (!team.empty()){
-        team[0].strength = 3.0;
+        const bool bulbasaur = team[0].line.count("bulbasaur") != 0;
+        team[0].strength = bulbasaur ? 4.0 : 3.0;
+        if (bulbasaur){
+            team[0].attacks = {Type::GRASS, Type::GROUND, Type::NORMAL};
+        }
     }
     for (StoryTeamMember& member : team){
         if (member.line.count("voltorb") != 0 || member.line.count("eevee") != 0){
@@ -1826,7 +1836,7 @@ void AutoStory::run_segment(
             story_grind(rt, script, step, EXTRA_LEVELS);
             break;
         case StepType::TEACH_HM:
-            story_teach_hm(rt, step.p0, step.p1, step.p2, step.text);
+            story_teach_hm(rt, step.p0, step.p1, step.p2, step.text, step.p3 == 1);
             break;
         case StepType::CATCH:
             story_catch(rt, step);
@@ -2068,6 +2078,20 @@ void AutoStory::run_segment(
                 i += (size_t)std::max(0, (int)step.p0);
             }else{
                 env.log(label + " Yes (option \"X items instead of training\").", COLOR_BLUE);
+            }
+            break;
+        case StepType::SKIP_UNLESS_SHORT:
+            //  What only the short story needs (a TM for the lead, the MAX
+            //  ELIXIR of Route 23).
+            if (!rt.short_story){
+                env.log(
+                    label + " No (option \"Short story\" is off): the next " +
+                    std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (option \"Short story\").", COLOR_BLUE);
             }
             break;
         case StepType::SKIP_IF_OWNED:{
@@ -2817,6 +2841,9 @@ void AutoStory::run_segment(
                 story_heal_after_legendary(rt);
             }else{
                 story_heal_with_items(rt, step.p0);
+                if (step.p1 == 1 && rt.short_team){
+                    story_restore_lead_pp(rt);
+                }
             }
             break;
         case StepType::USE_ITEM:{
@@ -3102,6 +3129,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 }
             }
             int step = words_fine ? std::atoi(words[2].c_str()) : 0;
+            //  The place as it is in the file, before it is carried over.
+            const size_t segment_in_file = segment;
+            const int step_in_file = step;
             //  (Build 62) The step numbers are the story data's. A save file of
             //  build 61 or before (three words) has the numbers of that data: the
             //  segments that build 62 changed are carried over to the new ones. One
@@ -3123,6 +3153,34 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     AutoStoryData::DATA_ID + "): if this build changed that segment, the step may have moved.",
                     COLOR_ORANGE
                 );
+            }
+            //  Charmander's training that moved from the Mansion to Route 21.
+            if (segment != (size_t)-1 && step >= 1 && words[0] == starter_name(starter)){
+                std::string moved_id = words[1];
+                int moved_step = step;
+                if (story_save_from_mansion(words.size() == 4 ? words[3] : "", words[0], moved_id, moved_step)){
+                    for (size_t i = 0; i < script.segment_count; i++){
+                        if (moved_id == script.segments[i].id){
+                            segment = i;
+                            step = moved_step;
+                        }
+                    }
+                    env.log(
+                        "The program's last save is from a build that trained in the Pokemon Mansion: " + words[1] +
+                        " step " + words[2] + " is " + moved_id + " step " + std::to_string(moved_step) +
+                        " in the story data of this build.",
+                        COLOR_ORANGE
+                    );
+                }
+            }
+            //  A start in the settings that is the place in the file is that
+            //  save's: it is carried over with it, and nothing is asked.
+            if (segment_in_file != (size_t)-1 && words[0] == starter_name(starter) &&
+                (segment != segment_in_file || step != step_in_file) &&
+                START_SEGMENT.current_value() == segment_in_file && (int)(uint16_t)START_STEP == step_in_file
+            ){
+                START_SEGMENT.set_value(segment);
+                START_STEP.set((uint16_t)step);
             }
             if (segment == (size_t)-1 || step < 1 || words[0] != starter_name(starter)){
                 env.log("The program's last save (" + save_file + ") is not for this story: \"" + text + "\". Starting at the segment and step chosen.", COLOR_ORANGE);
@@ -3348,7 +3406,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  AIPlaysAll: a shiny goes to Discord with its picture (tag Showcase).
     story_shiny_messages(rt, env, NOTIFICATION_SHINY, "AutoStory");
     rt.x_items = X_ITEMS;
-    rt.battle.keep_sweet_scent = KEEP_SWEET_SCENT;
+    //  The short story does not keep it: Venusaur needs all four moves for the
+    //  League. Simulated, it is won without a loss 12 times in 100 with SWEET
+    //  SCENT in the place of RETURN, 77 times with RETURN.
+    rt.battle.keep_sweet_scent = KEEP_SWEET_SCENT && !SHORT_STORY;
     switch (starter){
     case Starter::BULBASAUR:    rt.starter = "BULBASAUR"; break;
     case Starter::SQUIRTLE:     rt.starter = "SQUIRTLE"; break;
@@ -3361,15 +3422,18 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             COLOR_BLUE
         );
     }
-    rt.short_story = SHORT_STORY && story_short_has(script);
+    rt.short_story = SHORT_STORY;
     rt.short_team = rt.short_story;
-    if (SHORT_STORY){
+    rt.battle.keep_return = rt.short_story;
+    if (rt.short_story){
         env.log(
-            rt.short_story
-                ? "\"Short story\" is on (experimental): only the starter is trained, and LAPRAS once, for the League."
-                : "\"Short story\" is on, but there is none for this starter yet: the story is played as always.",
-            rt.short_story ? COLOR_BLUE : COLOR_ORANGE
+            "\"Short story\" is on (experimental): the starter is trained, LAPRAS for the League, and the others only "
+            "where the starter cannot do without them.",
+            COLOR_BLUE
         );
+        if (KEEP_SWEET_SCENT && starter == Starter::BULBASAUR){
+            env.log("\"Keep Sweet Scent\" is on as well, but the short story needs the move's place for the Elite Four.", COLOR_BLUE);
+        }
     }
     rt.always_wild_run = WILD_BATTLES == WildBattles::FLEE;
     rt.battle.wild_run = rt.always_wild_run;

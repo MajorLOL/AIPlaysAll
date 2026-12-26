@@ -53,6 +53,7 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
@@ -946,9 +947,10 @@ std::string setup_text(const GameProfile& profile){
         "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, or a model on your own computer. With Claude each request is billed to you by "
-        "Anthropic, and the pictures of the game and the text read from it are sent to Anthropic. What "
-        "a session used is in the log and under the video. Without either: set \"Who plays\" to "
+        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
+        "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
+        "the video. Without one: set \"Who plays\" to "
         "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
         "that option).<br>"
         "<b>Setup:</b> " +
@@ -1455,7 +1457,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         PlaySession claude(make_setup(game, model));
         env.log(
-            std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+            "AI Plays: " + PlaySession::who_answers(controller, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
             " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
             ". Goal: " + one_line(goal, 300),
             COLOR_BLUE
@@ -1653,6 +1655,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
+    case GameId::DRAGON_QUEST_MONSTERS_4:
+        return qRgb(0x6e, 0x74, 0x30);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1750,6 +1754,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){
         add_botw_programs(ret);
+    }
+    //  Dragon Quest Monsters 4: loading the save until the screen shows the
+    //  right words, the Monster Marathons and training with Auto-Battle.
+    if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
+        add_dragon_quest_monsters_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){

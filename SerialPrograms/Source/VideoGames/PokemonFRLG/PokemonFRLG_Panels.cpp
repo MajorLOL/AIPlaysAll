@@ -15,6 +15,7 @@
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorterLivingDex.h"
+#include "Programs/Farming/PokemonFRLG_EggBreeder.h"
 #include "Programs/Farming/PokemonFRLG_EliteFourFarmer.h"
 #include "Programs/Farming/PokemonFRLG_HeldItemFarmer-SafariZone.h"
 #include "Programs/Farming/PokemonFRLG_ItemDuplication.h"
@@ -82,6 +83,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  yet (PanelQualityStanding::EXPERIMENTAL).
     ret.emplace_back("---- Experimental ----");
     ret.emplace_back(make_SingleSwitchProgram<LevelTrainer>());
+    ret.emplace_back(make_SingleSwitchProgram<EggBreeder>());
     ret.emplace_back(make_SingleSwitchProgram<BoxNamer>());
     ret.emplace_back(make_SingleSwitchProgram<InputTimingTest>());
 

@@ -38,6 +38,7 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
 #include "PokemonFRLG_Navigation.h"
 
 namespace PokemonAutomation{
@@ -428,7 +429,10 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
     return false;
 }
 
-BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& context){
+//  AIPlaysAll: spam_first_move() without the running at the end: with
+//  "outofpp" the battle is still on. flee_battle() uses this one, so that the
+//  two never call each other round and round.
+static BattleResult fight_with_first_move(ConsoleHandle& console, ProControllerContext& context){
     uint16_t errors = 0;
     uint16_t times_moved = 0;
     while (true){
@@ -480,9 +484,8 @@ BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& conte
             if (ret2 < 0){
                 times_moved++;
             }else{
-                console.log("Out of PP, fleeing battle.");
+                console.log("Out of PP.");
                 pbf_mash_button(context, BUTTON_B, 2000ms);
-                flee_battle(console, context);
                 context.wait_for_all_requests();
                 return BattleResult::outofpp;
             }
@@ -522,58 +525,275 @@ BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& conte
     }
 }
 
-void flee_battle(ConsoleHandle& console, ProControllerContext& context){
-    uint16_t errors = 0;
+BattleResult spam_first_move(ConsoleHandle& console, ProControllerContext& context){
+    const BattleResult result = fight_with_first_move(console, context);
+    if (result == BattleResult::outofpp){
+        console.log("Fleeing battle.");
+        flee_battle(console, context);
+        context.wait_for_all_requests();
+    }
+    return result;
+}
 
+//  Until the battle menu (0) or the list of the party (1) shows. B closes "X
+//  has no energy left to battle!" and an EGG's summary, and goes through the
+//  texts of the battle.
+static int wait_for_battle_or_party_menu(ConsoleHandle& console, ProControllerContext& context){
     BattleMenuWatcher battle_menu(COLOR_RED);
-    AdvanceBattleDialogWatcher ran_away(COLOR_YELLOW);
-    BlackScreenOverWatcher battle_over(COLOR_RED);
+    PartyMenuWatcher party_menu(COLOR_RED);
+    context.wait_for_all_requests();
+    return run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            for (int i = 0; i < 15; i++){
+                pbf_press_button(context, BUTTON_B, 160ms, 1340ms);
+            }
+        },
+        { battle_menu, party_menu }
+    );
+}
 
-    while (true)
-    {
-        if (errors > 5){
-            OperationFailedExceptionWithScreenshot::fire(
-                ErrorReportMode::SEND_ERROR_REPORT,
-                "flee_battle(): Failed to flee battle after 5 attempts.",
-                console
-            );
+bool send_in_next_pokemon(ConsoleHandle& console, ProControllerContext& context){
+    //  B closes the menu when a lost press opened it. After a faint it does
+    //  nothing: the game wants a Pokemon.
+    pbf_press_button(context, BUTTON_B, 160ms, 1840ms);
+    int ret = wait_for_battle_or_party_menu(console, context);
+    if (ret == 0){
+        console.log("The party menu is closed.");
+        return true;
+    }
+
+    //  The one that fainted is on top. The others from top to bottom, and
+    //  that twice: a press can get lost.
+    for (int tries = 0; ret == 1 && tries < 10; tries++){
+        const int slot = 1 + tries % 5;
+        console.log("Sending in party slot " + std::to_string(slot + 1) + ".");
+        //  To the top from anywhere, also from CANCEL.
+        pbf_press_dpad(context, DPAD_LEFT, 160ms, 340ms);
+        pbf_press_dpad(context, DPAD_DOWN, 160ms, 340ms);
+        pbf_press_dpad(context, DPAD_LEFT, 160ms, 340ms);
+        for (int i = 0; i < slot; i++){
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 340ms);
         }
+        //  The Pokemon, then SEND OUT.
+        pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+        pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
+        ret = wait_for_battle_or_party_menu(console, context);
+        if (ret == 0){
+            console.log("The next Pokemon is in.");
+            return true;
+        }
+    }
+    console.log("send_in_next_pokemon(): No Pokemon could be sent in.", COLOR_RED);
+    return false;
+}
 
+
+namespace{
+
+enum class BattleWait{
+    MENU,           //  At the battle menu, maybe with the next Pokemon.
+    OVER,           //  The battle is over.
+    ALL_FAINTED,    //  The battle is lost: the player is at a Pokemon Center.
+    NOTHING,        //  Nothing that is known.
+};
+
+//  Our box is gone and the opponent's is there: "X fainted!".
+bool our_pokemon_is_gone(ConsoleHandle& console){
+    VideoSnapshot screen = console.video().snapshot();
+    if (!screen){
+        return false;
+    }
+    BattlePokemonDetector ours(COLOR_RED);
+    BattleOpponentDetector opponent(COLOR_RED);
+    return opponent.detect(screen) && !ours.detect(screen);
+}
+
+//  In a wild battle that is to be left: waits for the battle menu and goes
+//  through what comes before it.
+//  Our Pokemon fainted: B at "Use next POKeMON?" is NO, which is one more try
+//  to run (also from Arena Trap and Shadow Tag). If it fails, the party menu
+//  opens and cannot be closed. The game only asks it when someone is left.
+BattleWait wait_for_battle_menu(ConsoleHandle& console, ProControllerContext& context){
+    bool fainted = false;
+    bool someone_left = false;
+    BlackScreenOverWatcher battle_over(COLOR_RED);
+    const WallClock deadline = current_time() + 60s;
+    while (current_time() < deadline){
+        BattleMenuWatcher battle_menu(COLOR_RED);
+        PartyMenuWatcher party_menu(COLOR_RED);
+        AdvanceBattleDialogWatcher battle_text(COLOR_YELLOW);
+        StoryQuestionWatcher use_next(COLOR_YELLOW);
         context.wait_for_all_requests();
         int ret = run_until<ProControllerContext>(
             console, context,
             [](ProControllerContext& context){
-                pbf_wait(context, 1000ms);
-                pbf_mash_button(context, BUTTON_B, 9000ms);
+                for (int i = 0; i < 5; i++){
+                    pbf_wait(context, 2000ms);
+                    pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+                }
             },
-            { battle_menu }
+            { battle_menu, party_menu, battle_text, battle_over, use_next }
         );
-        if (ret < 0){
+        if (ret == 3){
+            //  The bag and the party menu come and go in black as well.
+            context.wait_for_all_requests();
+            BattleMenuWatcher menu_after_black(COLOR_RED);
+            PartyMenuWatcher party_after_black(COLOR_RED);
+            ret = wait_until(console, context, 3000ms, { menu_after_black, party_after_black });
+            if (ret < 0){
+                if (!fainted || someone_left){
+                    return BattleWait::OVER;
+                }
+                //  Nobody left: the nurse (or MOM) speaks by herself. A
+                //  program that goes on from there would walk around
+                //  indoors all night. (Not looked for after the question:
+                //  "The HO-OH flew away!" is a white box as well.)
+                WhiteDialogWatcher nurse(COLOR_RED);
+                ret = run_until<ProControllerContext>(
+                    console, context,
+                    [](ProControllerContext& context){
+                        for (int i = 0; i < 12; i++){
+                            pbf_press_button(context, BUTTON_B, 160ms, 840ms);
+                        }
+                    },
+                    { nurse }
+                );
+                return ret == 0 ? BattleWait::ALL_FAINTED : BattleWait::OVER;
+            }
+        }
+        switch (ret){
+        case 0:
+            return BattleWait::MENU;
+        case 1:
+            console.log("The party menu is open in the battle.");
+            return send_in_next_pokemon(console, context) ? BattleWait::MENU : BattleWait::NOTHING;
+        case 2:
+            fainted = our_pokemon_is_gone(console) || fainted;
+            pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+            continue;
+        case 4:
+            console.log("Our Pokemon fainted. NO to the next one: running.");
+            someone_left = true;
+            pbf_press_button(context, BUTTON_B, 160ms, 340ms);
+            continue;
+        default:
+            return BattleWait::NOTHING;
+        }
+    }
+    return BattleWait::NOTHING;
+}
+
+}
+
+
+void flee_battle(ConsoleHandle& console, ProControllerContext& context){
+    //  AIPlaysAll: running fails in three ways.
+    //  - A press got lost, and another menu opened.
+    //  - "Can't escape!", and the opponent has its turn: only for a Pokemon
+    //    that is slower. Every try makes the next one easier, up to about
+    //    the ninth: the game keeps the sum in one byte, and it starts over.
+    //    13 tries in a row fail once in some 3000 battles at the worst.
+    //  - The game refuses: "X prevents escape with ARENA TRAP!" (or SHADOW
+    //    TAG, or while wrapped). That takes no turn and trying again never
+    //    helps: the battle has to be fought.
+    uint16_t errors = 0;
+    uint16_t failed_tries = 0;
+    uint16_t refused = 0;
+    uint16_t fights = 0;
+    bool first_try = true;
+
+    while (true)
+    {
+        if (errors > 5 || failed_tries > 12 || fights > 6){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "flee_battle(): Failed to flee battle.",
+                console
+            );
+        }
+
+        const BattleWait state = wait_for_battle_menu(console, context);
+        if (state == BattleWait::OVER){
+            console.log("The battle is over.");
+            return;
+        }
+        if (state == BattleWait::ALL_FAINTED){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "flee_battle(): Every Pokemon of the party fainted.",
+                console
+            );
+        }
+        if (state == BattleWait::NOTHING){
             errors++;
             console.log("flee_battle(): Failed to detect battle menu. Attempt " + std::to_string(errors) + "/5", COLOR_RED);
+            if (in_overworld(console, context)){
+                console.log("In the overworld: the battle is over.");
+                return;
+            }
             continue;
         }
 
+        if (refused >= 2){
+            refused = 0;
+            fights++;
+            console.log("The game does not let us run: fighting with the first move.", COLOR_ORANGE);
+            //  A refusal leaves the cursor on RUN, and fight_with_first_move()
+            //  presses A where it is. The second look puts right what a lost
+            //  press left: from BAG those presses would use an item.
+            for (int i = 0; i < 2; i++){
+                if (!move_cursor_to_option(console, context, BattleMenuOption::FIGHT)){
+                    pbf_press_dpad(context, DPAD_LEFT, 160ms, 160ms);
+                    pbf_press_dpad(context, DPAD_UP, 160ms, 160ms);
+                    context.wait_for_all_requests();
+                }
+            }
+            switch (fight_with_first_move(console, context)){
+            case BattleResult::opponentfainted:
+                //  The user did not ask for a battle: no new move, no evolution.
+                exit_wild_battle(console, context, false, true);
+                return;
+            case BattleResult::playerfainted:
+                continue;
+            case BattleResult::unknown:
+                return; //  The battle ended by itself.
+            case BattleResult::outofpp:
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::SEND_ERROR_REPORT,
+                    "flee_battle(): Running is not possible here, and the first move is out of PP.",
+                    console
+                );
+            }
+        }
+
         console.log("Navigate to Run.");
-        pbf_press_dpad(context, DPAD_RIGHT, 160ms, 160ms);
-        pbf_press_dpad(context, DPAD_DOWN, 160ms, 160ms);
+        //  The cursor does not wrap around: from anywhere to RUN. After a
+        //  try that went wrong, the program looks where the cursor is.
+        if (first_try || !move_cursor_to_option(console, context, BattleMenuOption::RUN)){
+            pbf_press_dpad(context, DPAD_RIGHT, 160ms, 160ms);
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 160ms);
+        }
+        first_try = false;
         pbf_press_button(context, BUTTON_A, 160ms, 320ms);
 
+        AdvanceBattleDialogWatcher ran_away(COLOR_YELLOW);
         int ret2 = wait_until(
             console, context,
             std::chrono::seconds(5),
             { {ran_away} }
         );
-
-        if (ret2 == 0){
-            console.log("Running away...");
-        }
-        else {
-            // Even though we failed to detect the "ran away" dialog, we might have still successfully fled. 
-            // Attempt the next detections as a possible recovery.
-            console.log("flee_battle(): Failed to detect flee dialog.", COLOR_RED);
+        if (ret2 < 0){
+            //  A press was lost and another menu is open, or the text was
+            //  not seen. The top of the loop finds out.
+            errors++;
+            console.log("flee_battle(): Failed to detect flee dialog. Attempt " + std::to_string(errors) + "/5", COLOR_RED);
+            continue;
         }
 
+        BattleMenuWatcher battle_menu(COLOR_RED);
+        BlackScreenOverWatcher battle_over(COLOR_RED);
+        const WallClock pressed = current_time();
         int ret3 = run_until<ProControllerContext>(
             console, context,
             [](ProControllerContext& context){
@@ -587,18 +807,15 @@ void flee_battle(ConsoleHandle& console, ProControllerContext& context){
             console.log("Successfully fled the battle.");
             return;
         }
-        else if (ret3 == 1){
-            errors++;
-            console.log("flee_battle(): Detected battle menu after attempting to flee. Attempt " + std::to_string(errors) + "/5", COLOR_RED);
-            continue;
-        }
-        else {
-            console.log("flee_battle(): failed to detect transition to overworld. Attempting to open start menu to verify successful flee.", COLOR_RED);
-            
-            open_start_menu(console, context);
-            close_start_menu(console, context);
-            context.wait_for_all_requests();
-            return;
+        //  Refused: the menu is back at once. After a try that failed the
+        //  game waits a second, and then the opponent has its turn.
+        if (ret3 == 1 && current_time() - pressed < 1800ms){
+            refused++;
+            console.log("flee_battle(): The menu came straight back: running is refused.", COLOR_ORANGE);
+        }else{
+            refused = 0;
+            failed_tries++;
+            console.log("flee_battle(): Could not escape. Try " + std::to_string(failed_tries) + ".", COLOR_ORANGE);
         }
     }
 }
@@ -1308,6 +1525,54 @@ void exit_battle_after_catch(
     return;
 }
 
+namespace{
+
+//  AIPlaysAll: 30 seconds of a battle in which a Pokemon is being caught: B
+//  at each text that waits for a press, and once every 2 seconds (as
+//  auto_catch() pressed it every half second). Only "Use next POKeMON?" gets
+//  A (YES): B is NO there, which runs from the Pokemon that has to be caught.
+//  B at every half second hit that question before it could be seen.
+//  The question about the nickname has the same box: it gets the B, after two
+//  seconds, in which the catch jingle can still be heard.
+//  The pictures are looked at here and not by a watcher of run_until(): that
+//  would end the session, and the listener for the catch jingle with it.
+void go_through_catch_texts(ConsoleHandle& console, ProControllerContext& context, WallClock& last_activity){
+    AdvanceBattleDialogDetector text_waits(COLOR_RED);
+    StoryQuestionDetector question(COLOR_RED);
+    const WallClock deadline = current_time() + 30s;
+    WallClock last_press = current_time();
+    int question_seen = 0;
+    while (current_time() < deadline){
+        context.wait_for(100ms);
+        VideoSnapshot screen = console.video().snapshot();
+        if (screen && question.detect(screen) && asks_for_next_pokemon(screen)){
+            if (++question_seen < 3){
+                continue;   //  Not on the first picture of the box.
+            }
+            question_seen = 0;
+            console.log("Our Pokemon fainted. YES to the next one.");
+            pbf_press_button(context, BUTTON_A, 200ms, 800ms);
+            context.wait_for_all_requests();
+            last_press = current_time();
+            last_activity = last_press;
+            continue;
+        }
+        question_seen = 0;
+
+        const bool waits = screen && text_waits.detect(screen);
+        if (waits){
+            last_activity = current_time();
+        }
+        if (waits || current_time() - last_press >= 2s){
+            pbf_press_button(context, BUTTON_B, 200ms, 300ms);
+            context.wait_for_all_requests();
+            last_press = current_time();
+        }
+    }
+}
+
+}
+
 int auto_catch(
     ConsoleHandle& console,
     ProControllerContext& context,
@@ -1335,10 +1600,8 @@ int auto_catch(
             context.wait_for_all_requests();
             int ret = run_until<ProControllerContext>(
                 console, context,
-                [](ProControllerContext& context){
-                    for (int i = 0; i < 60; i++){
-                        pbf_press_button(context, BUTTON_B, 200ms, 300ms);
-                    }
+                [&](ProControllerContext& context){
+                    go_through_catch_texts(console, context, last_detected_time);
                 },
                 { battle_menu, party_menu, black_screen, dex_registration, catch_detector },
                 10ms
@@ -1350,10 +1613,10 @@ int auto_catch(
                 break;
             case 1:
                 console.log("Party menu detected. Attempting to send out next Pokemon");
-                pbf_mash_button(context, BUTTON_B, 1000ms);
-                pbf_move_left_joystick(context, { 0, -1 }, 200ms, 300ms);
-                pbf_mash_button(context, BUTTON_A, 1000ms);
-                context.wait_for_all_requests();
+                if (!send_in_next_pokemon(console, context)){
+                    return -1;
+                }
+                last_detected_time = current_time();
                 continue;
             case 2: // either failed catch or fainting -> party menu
                 pbf_wait(context, 200ms);
@@ -1542,6 +1805,9 @@ int grass_spin(ConsoleHandle& console, ProControllerContext& context, bool leftr
                     pbf_move_left_joystick(context, {0, -1}, 33ms, 150ms);
                 }
             }
+            // AIPlaysAll: The black screen comes about 1.5 seconds after the turn that starts the battle.
+            // Without this wait, a battle from the last turns is reported as "no encounter".
+            pbf_wait(context, 2500ms);
         },
         { battle_triggered, battle_entered }
     );

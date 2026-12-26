@@ -21,6 +21,7 @@
 #include "Inference/Menus/PokemonFRLG_PartyHeldItemDetector.h"
 #include "Inference/Menus/PokemonFRLG_PartyMenuDetector.h"
 #include "Inference/Menus/PokemonFRLG_SummaryDetector.h"
+#include "Inference/Menus/PokemonFRLG_SummaryKindReader.h"
 #include "Inference/PokemonFRLG_BallReader.h"
 #include "Inference/PokemonFRLG_BattleLevelUpReader.h"
 #include "Inference/PokemonFRLG_BattleSelectionArrowDetector.h"
@@ -34,6 +35,7 @@
 #include "Inference/PokemonFRLG_WildEncounterReader.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
@@ -73,6 +75,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxGenderReader(database);
     add_tests_BoxSelectionModeDetector(database);
     add_tests_BoxSorter(database);
+    add_tests_EggBreeder(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);
     add_tests_NamingScreenText(database);
@@ -90,6 +93,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_ShinySymbolDetector(database);
     add_tests_SlotMachine(database);
     add_tests_SummaryDetector(database);
+    add_tests_SummaryKindReader(database);
     add_tests_SummarySpriteReader(database);
     add_tests_TrainerIdReader(database);
     add_tests_TypeReader(database);

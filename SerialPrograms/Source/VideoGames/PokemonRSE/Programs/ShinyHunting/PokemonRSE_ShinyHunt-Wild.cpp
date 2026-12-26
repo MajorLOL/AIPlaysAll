@@ -59,10 +59,12 @@ std::unique_ptr<StatsTracker> ShinyHuntWild_Descriptor::make_stats() const{
 ShinyHuntWild::ShinyHuntWild()
     : HOW_TO(
         "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard), with a lead that "
-        "can always run (a Smoke Ball, or faster than the wild ones). To turn in place, stand in the grass or a "
-        "cave facing another way than the first turn: it takes no steps, so it works in the Safari Zone too, and "
-        "it meets the roaming Latios or Latias when it is on the route. To fish, register a rod (it is used with "
-        "the - button) and face the water; for Feebas, stand at a tile of Route 119 where it bites.<br><br>"
+        "can always run: it holds a Smoke Ball or has the ability Run Away. A lead that is only faster cannot run "
+        "from Trapinch, Wobbuffet, Wynaut and the like (Arena Trap, Shadow Tag); it then fights them with its "
+        "first move. To turn in place, stand in the grass or a cave facing another way than the first turn: it "
+        "takes no steps, so it works in the Safari Zone too, and it meets the roaming Latios or Latias when it is "
+        "on the route. To fish, register a rod (it is used with the - button) and face the water; for Feebas, "
+        "stand at a tile of Route 119 where it bites.<br><br>"
         "Experimental: not tried on a console yet."
     )
     , METHOD(
@@ -239,7 +241,20 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
 
         stats.encounters++;
         env.update_stats();
-        flee_battle(env.console, context);
+        //  Two more tries from the start before the hunt ends: it can be days old.
+        for (int tries = 1;; tries++){
+            try{
+                flee_or_fight_battle(env.console, context);
+                break;
+            }catch (OperationFailedException&){
+                stats.errors++;
+                env.update_stats();
+                if (tries >= 3){
+                    throw;
+                }
+                env.log("Still in the battle. Trying again.", COLOR_RED);
+            }
+        }
         context.wait_for_all_requests();
     }
 
