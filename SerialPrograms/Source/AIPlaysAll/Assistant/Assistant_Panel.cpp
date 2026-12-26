@@ -555,6 +555,7 @@ Panel::~Panel(){
     m_service.on_commit = nullptr;
     m_service.on_show_changes = nullptr;
     m_service.on_watch = nullptr;
+    m_service.on_sign_in_ended = nullptr;
 }
 
 QWidget* Panel::make_header(){
@@ -749,6 +750,20 @@ QWidget* Panel::make_chat_page(){
         }
     });
     composer_layout->addLayout(bottom);
+    m_plan_row = new QWidget(composer);
+    m_plan_row->setAutoFillBackground(false);
+    {
+        QHBoxLayout* plan = new QHBoxLayout(m_plan_row);
+        plan->setContentsMargins(0, 0, 0, 0);
+        plan->setSpacing(8);
+        QLabel* using_plan = new QLabel("Using ChatGPT plan", m_plan_row);
+        using_plan->setObjectName("ppAssistantSmall");
+        plan->addWidget(using_plan);
+        plan->addWidget(make_link(m_plan_row, "Manage usage", CHATGPT_USAGE_URL));
+        plan->addStretch(1);
+    }
+    m_plan_row->setVisible(false);
+    composer_layout->addWidget(m_plan_row);
     layout->addWidget(composer);
     return page;
 }
@@ -915,23 +930,21 @@ QWidget* Panel::make_connect_page(){
     other_title("Or use another AI, such as GPT or Gemini");
     layout->addWidget(make_label(
         page, "ppCardText",
-        "OpenAI makes GPT, the AI of ChatGPT: you need a key of OpenAI for it. OpenRouter sells nearly every AI with "
-        "one account: sign in there and choose a model. The chat and AI Plays then work with that one."
+        "OpenAI makes GPT, the AI of ChatGPT: sign in with ChatGPT to use your plan (Plus or Pro), or pay for what you "
+        "use with a key of OpenAI. OpenRouter sells nearly every AI with one account. The chat and AI Plays then work "
+        "with the one that you choose."
     ));
     {
-        QHBoxLayout* others = new QHBoxLayout();
-        others->setSpacing(8);
         const auto add_other = [&](const char* text, AiService service){
             QPushButton* other = make_button(page, "ppSecondary", text);
-            others->addWidget(other);
+            layout->addWidget(other, 0, Qt::AlignLeft);
             connect(other, &QPushButton::clicked, this, [use_service, service](bool){
                 use_service(service);
             });
         };
-        add_other("Use OpenAI instead", AiService::OPENAI);
+        add_other("Use your ChatGPT plan instead", AiService::CHATGPT);
+        add_other("Use a key of OpenAI instead", AiService::OPENAI);
         add_other("Use OpenRouter instead", AiService::OPENROUTER);
-        others->addStretch(1);
-        layout->addLayout(others);
     }
 
     //  Or no key at all: a model of the user's own.
@@ -1015,8 +1028,9 @@ QWidget* Panel::make_settings_page(){
         "For everything that looks at a game: AI Plays, the rescue of AutoStory, the detours of the chat, the "
         "stream's commentary and the look at a running program."
     );
-    layout->addWidget(make_service_box(page, m_openai));
-    layout->addWidget(make_service_box(page, m_openrouter));
+    for (ServiceBox* box : m_boxes){
+        layout->addWidget(make_service_box(page, *box));
+    }
     m_local_box = new QWidget(page);
     m_local_box->setAutoFillBackground(false);
     {
@@ -1616,6 +1630,10 @@ void Panel::connect_agent(){
             line
         );
     };
+    m_service.on_sign_in_ended = [this]{
+        m_chatgpt.key_result->setVisible(false);
+        services_changed();
+    };
 }
 
 void Panel::refresh_where_it_goes(){
@@ -1630,6 +1648,10 @@ void Panel::refresh_where_it_goes(){
     }else if (other.service == AiService::OPENAI){
         m_where_it_goes->setText(tr_ui(
             "Runs on %1, with your key of OpenAI. What you write, and what it looks up with its tools, goes to OpenAI."
+        ).arg(other.shown_name()));
+    }else if (other.service == AiService::CHATGPT){
+        m_where_it_goes->setText(tr_ui(
+            "Runs on %1, on your ChatGPT plan. What you write, and what it looks up with its tools, goes to OpenAI."
         ).arg(other.shown_name()));
     }else if (other.service == AiService::OPENROUTER){
         m_where_it_goes->setText(tr_ui(
@@ -1651,6 +1673,7 @@ void Panel::refresh_where_it_goes(){
 void Panel::refresh_models(){
     refresh_where_it_goes();
     const OtherModel other = m_service.other_model(AiUse::CHAT);
+    m_plan_row->setVisible(other.service == AiService::CHATGPT && other.ready());
     if (other.active()){
         //  Everything goes to the one model of the settings: nothing to choose here.
         const QString line = other.ready()
@@ -1698,8 +1721,105 @@ void Panel::refresh_models(){
     }
 }
 
+namespace{
+
+//  What the settings say about a service.
+struct ServiceWords{
+    AiService service;
+    const char* title;
+    const char* what;
+    const char* where_it_goes;
+    //  Of one with a key.
+    const char* key_hint;
+    const char* key_name;
+    const char* key_forgotten;
+    const char* model_name;
+    const char* play_model_name;
+    const char* test_hint;
+    const char* costs;
+    struct Link{
+        const char* text;
+        const char* url;
+    };
+    Link links[3];
+};
+const ServiceWords SERVICE_WORDS[] = {
+    {
+        AiService::CHATGPT,
+        "ChatGPT (experimental)",
+        "GPT on your own ChatGPT plan: it takes Plus or Pro. What the AI does here counts toward what your plan lets "
+        "you use, and costs nothing on top of that. A program that you start goes on using it until the program stops.",
+        "What you send, with the pictures of the game, goes to OpenAI. OpenAI lets only you use your plan: what viewers "
+        "of your stream start (a detour, a question) does not go there. For that, choose another AI that plays.",
+        "", "", "",
+        "Model on your ChatGPT plan",
+        "Model on your ChatGPT plan that plays",
+        "Asks OpenAI whether the sign-in works, then gives the model a tool to call and a picture to look at, as AI "
+        "Plays does. A few short requests on your plan.",
+        "With ChatGPT the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+        "The cost limits below do not count it: your plan has limits of its own.",
+        {{"Manage usage, at ChatGPT", CHATGPT_USAGE_URL}, {nullptr, nullptr}, {nullptr, nullptr}},
+    },
+    {
+        AiService::OPENAI,
+        "OpenAI (experimental)",
+        "GPT, straight from its maker. You pay OpenAI for what you use: buy credit there first (at least $5). A ChatGPT "
+        "plan does not pay for this: to use yours, choose ChatGPT above.",
+        "What you send, with the pictures of the game, goes to OpenAI. OpenAI says that it does not train its models "
+        "with it unless you allow that there, and that it keeps it for up to 30 days to look for abuse.",
+        "Paste a key: sk-...",
+        "Key of OpenAI",
+        "The key is forgotten here. At OpenAI it still exists, until you delete it there.",
+        "Model at OpenAI",
+        "Model at OpenAI that plays",
+        "Asks OpenAI whether the key works, then gives the model a tool to call and a picture to look at, as AI "
+        "Plays does. A few short requests, at the price of the model: less than a cent for most.",
+        "With OpenAI the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+        "The cost limits below count it, at the prices of December 2026.",
+        {
+            {"Buy credit, at OpenAI", OPENAI_BILLING_URL},
+            {"Make a key, at OpenAI", OPENAI_KEYS_URL},
+            {"What OpenAI does with what you send", OPENAI_DATA_URL},
+        },
+    },
+    {
+        AiService::OPENROUTER,
+        "OpenRouter (experimental)",
+        "OpenRouter sells nearly every AI with one account: GPT, Gemini, Grok, Claude and many open models. You pay "
+        "OpenRouter: buy credit there first, on which it charges a small fee. Some models are free, for a limited "
+        "number of requests a day.",
+        "You have to be 18 or older for it. What you send, with the pictures of the game, goes to OpenRouter and on "
+        "to who runs the model. What they may keep of it is a setting of your account there.",
+        "Or paste a key: sk-or-...",
+        "Key of OpenRouter",
+        "The key is forgotten here. At OpenRouter it still exists, until you delete it there.",
+        "Model at OpenRouter",
+        "Model at OpenRouter that plays",
+        "Asks OpenRouter whether the key works, then gives the model a tool to call and a picture to look at, as AI "
+        "Plays does. A few short requests, at the price of the model: less than a cent for most.",
+        "With OpenRouter the model choices of the chat and of the AI Plays programs are not used: this model answers. "
+        "The cost limits below count it.",
+        {
+            {"Buy credit, at OpenRouter", OPENROUTER_CREDITS_URL},
+            {"Your keys, at OpenRouter", OPENROUTER_KEYS_URL},
+            {"What may be kept of what you send, at OpenRouter", OPENROUTER_PRIVACY_URL},
+        },
+    },
+};
+
+const ServiceWords& words_of(AiService service){
+    for (const ServiceWords& words : SERVICE_WORDS){
+        if (words.service == service){
+            return words;
+        }
+    }
+    return SERVICE_WORDS[0];
+}
+
+}
+
 QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
-    const bool openai = box.service == AiService::OPENAI;
+    const ServiceWords& words = words_of(box.service);
     QWidget* outer = new QWidget(parent);
     box.outer = outer;
     outer->setAutoFillBackground(false);
@@ -1724,62 +1844,20 @@ QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
     };
 
     {
-        QLabel* title = make_label(outer, "ppCardTitle", openai ? "OpenAI (experimental)" : "OpenRouter (experimental)");
+        QLabel* title = make_label(outer, "ppCardTitle", words.title);
         QFont bold = title->font();
         bold.setBold(true);
         title->setFont(bold);
         layout->addWidget(title);
     }
-    layout->addWidget(make_label(outer, "ppCardText", openai
-        ? "GPT, straight from its maker. You pay OpenAI for what you use: buy credit there first (at least $5). A "
-          "ChatGPT plan is something else, and does not pay for this."
-        : "OpenRouter sells nearly every AI with one account: GPT, Gemini, Grok, Claude and many open models. You pay "
-          "OpenRouter: buy credit there first, on which it charges a small fee. Some models are free, for a limited "
-          "number of requests a day."
-    ));
-    layout->addWidget(make_label(outer, "ppCardText", openai
-        ? "What you send, with the pictures of the game, goes to OpenAI. OpenAI says that it does not train its models "
-          "with it unless you allow that there, and that it keeps it for up to 30 days to look for abuse."
-        : "You have to be 18 or older for it. What you send, with the pictures of the game, goes to OpenRouter and on "
-          "to who runs the model. What they may keep of it is a setting of your account there."
-    ));
+    layout->addWidget(make_label(outer, "ppCardText", words.what));
+    layout->addWidget(make_label(outer, "ppCardText", words.where_it_goes));
     box.key_state = make_label(outer, "ppCardText", QString());
     layout->addWidget(box.key_state);
-    if (!openai){
-        layout->addWidget(make_sign_in(box), 0, Qt::AlignLeft);
-    }
-    box.key = new QLineEdit(outer);
-    box.key->setObjectName("ppAssistantField");
-    box.key->setPlaceholderText(openai ? "Paste a key: sk-..." : "Or paste a key: sk-or-...");
-    box.key->setAccessibleName(openai ? "Key of OpenAI" : "Key of OpenRouter");
-    box.key->setEchoMode(QLineEdit::Password);
-    layout->addWidget(box.key);
-    {
-        QHBoxLayout* buttons = new QHBoxLayout();
-        buttons->setSpacing(8);
-        QPushButton* save = make_button(outer, "ppSecondary", "Save");
-        QPushButton* forget = make_button(outer, "ppSecondary", "Forget the key");
-        buttons->addWidget(save);
-        buttons->addWidget(forget);
-        buttons->addStretch(1);
-        layout->addLayout(buttons);
-        connect(save, &QPushButton::clicked, this, [this, &box](bool){
-            save_key_of(box);
-        });
-        connect(box.key, &QLineEdit::returnPressed, this, [this, &box]{
-            save_key_of(box);
-        });
-        connect(forget, &QPushButton::clicked, this, [this, &box, openai](bool){
-            QString error;
-            m_service.secrets().set(box.secret, QString(), error);
-            key_changed(
-                box,
-                !error.isEmpty() ? error :
-                openai
-                    ? tr_ui("The key is forgotten here. At OpenAI it still exists, until you delete it there.")
-                    : tr_ui("The key is forgotten here. At OpenRouter it still exists, until you delete it there.")
-            );
-        });
+    if (box.service == AiService::CHATGPT){
+        add_account_buttons(box, layout);
+    }else{
+        add_key_field(box, layout);
     }
     box.key_result = make_label(outer, "ppCardText", QString());
     box.key_result->setVisible(false);
@@ -1787,7 +1865,7 @@ QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
 
     box.model_label = make_label(outer, "ppCardText", "Model");
     layout->addWidget(box.model_label);
-    box.model_choice = model_box(outer, openai ? "Model at OpenAI" : "Model at OpenRouter");
+    box.model_choice = model_box(outer, words.model_name);
     layout->addWidget(box.model_choice);
     box.model_facts = make_label(outer, "ppAssistantSmall", QString());
     layout->addWidget(box.model_facts);
@@ -1798,13 +1876,13 @@ QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(6);
         row->addWidget(make_label(box.play_row, "ppCardText", "Model that plays"));
-        box.play_choice = model_box(box.play_row, openai ? "Model at OpenAI that plays" : "Model at OpenRouter that plays");
+        box.play_choice = model_box(box.play_row, words.play_model_name);
         row->addWidget(box.play_choice);
         box.play_facts = make_label(box.play_row, "ppAssistantSmall", QString());
         row->addWidget(box.play_facts);
     }
     layout->addWidget(box.play_row);
-    if (!openai){
+    if (box.service == AiService::OPENROUTER){
         box.pictures = new QCheckBox("List only models that see pictures", outer);
         box.pictures->setObjectName("ppAssistantCheck");
         box.pictures->setToolTip("AI Plays and \"look at the game\" need a model that sees pictures. The chat alone does not.");
@@ -1830,12 +1908,7 @@ QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
     take(box.play_choice, box.play_model);
 
     box.test = make_button(outer, "ppPrimary", "Test this AI");
-    box.test->setToolTip(openai
-        ? "Asks OpenAI whether the key works, then gives the model a tool to call and a picture to look at, as AI "
-          "Plays does. A few short requests, at the price of the model: less than a cent for most."
-        : "Asks OpenRouter whether the key works, then gives the model a tool to call and a picture to look at, as AI "
-          "Plays does. A few short requests, at the price of the model: less than a cent for most."
-    );
+    box.test->setToolTip(words.test_hint);
     layout->addWidget(box.test, 0, Qt::AlignLeft);
     connect(box.test, &QPushButton::clicked, this, [this, &box](bool){
         test_service(box);
@@ -1843,54 +1916,127 @@ QWidget* Panel::make_service_box(QWidget* parent, ServiceBox& box){
     box.result = make_label(outer, "ppCardText", QString());
     box.result->setVisible(false);
     layout->addWidget(box.result);
-    layout->addWidget(make_label(outer, "ppAssistantSmall", openai
-        ? "With OpenAI the model choices of the chat and of the AI Plays programs are not used: this model answers. "
-          "The cost limits below count it, at the prices of December 2026."
-        : "With OpenRouter the model choices of the chat and of the AI Plays programs are not used: this model answers. "
-          "The cost limits below count it."
-    ));
-    if (openai){
-        layout->addWidget(make_link(outer, "Buy credit, at OpenAI", OPENAI_BILLING_URL));
-        layout->addWidget(make_link(outer, "Make a key, at OpenAI", OPENAI_KEYS_URL));
-        layout->addWidget(make_link(outer, "What OpenAI does with what you send", OPENAI_DATA_URL));
-    }else{
-        layout->addWidget(make_link(outer, "Buy credit, at OpenRouter", OPENROUTER_CREDITS_URL));
-        layout->addWidget(make_link(outer, "Your keys, at OpenRouter", OPENROUTER_KEYS_URL));
-        layout->addWidget(make_link(outer, "What may be kept of what you send, at OpenRouter", OPENROUTER_PRIVACY_URL));
+    layout->addWidget(make_label(outer, "ppAssistantSmall", words.costs));
+    for (const ServiceWords::Link& link : words.links){
+        if (link.text != nullptr){
+            layout->addWidget(make_link(outer, link.text, link.url));
+        }
     }
     return outer;
 }
 
-QPushButton* Panel::make_sign_in(ServiceBox& box){
-    QPushButton* sign_in = make_button(box.outer, "ppPrimary", "Sign in with OpenRouter");
-    sign_in->setToolTip(
-        "Opens OpenRouter in your browser. Say yes there, and AIPlaysAll gets a key of its own, which you can "
-        "take back at OpenRouter at any time."
+void Panel::add_key_field(ServiceBox& box, QVBoxLayout* layout){
+    const ServiceWords& words = words_of(box.service);
+    if (box.service == AiService::OPENROUTER){
+        box.sign_in = make_button(box.outer, "ppPrimary", "Sign in with OpenRouter");
+        box.sign_in->setToolTip(
+            "Opens OpenRouter in your browser. Say yes there, and AIPlaysAll gets a key of its own, which you can "
+            "take back at OpenRouter at any time."
+        );
+        connect(box.sign_in, &QPushButton::clicked, this, [this, &box](bool){
+            sign_in(box, false);
+        });
+        layout->addWidget(box.sign_in, 0, Qt::AlignLeft);
+    }
+    box.key = new QLineEdit(box.outer);
+    box.key->setObjectName("ppAssistantField");
+    box.key->setPlaceholderText(words.key_hint);
+    box.key->setAccessibleName(words.key_name);
+    box.key->setEchoMode(QLineEdit::Password);
+    layout->addWidget(box.key);
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
+    QPushButton* save = make_button(box.outer, "ppSecondary", "Save");
+    QPushButton* forget = make_button(box.outer, "ppSecondary", "Forget the key");
+    buttons->addWidget(save);
+    buttons->addWidget(forget);
+    buttons->addStretch(1);
+    layout->addLayout(buttons);
+    connect(save, &QPushButton::clicked, this, [this, &box](bool){
+        save_key_of(box);
+    });
+    connect(box.key, &QLineEdit::returnPressed, this, [this, &box]{
+        save_key_of(box);
+    });
+    connect(forget, &QPushButton::clicked, this, [this, &box, forgotten = words.key_forgotten](bool){
+        QString error;
+        m_service.secrets().set(box.secret, QString(), error);
+        key_changed(box, error.isEmpty() ? tr_ui(forgotten) : error);
+    });
+}
+
+void Panel::add_account_buttons(ServiceBox& box, QVBoxLayout* layout){
+    QHBoxLayout* buttons = new QHBoxLayout();
+    buttons->setSpacing(8);
+    box.sign_in = make_button(box.outer, "ppPrimary", "Continue with ChatGPT");
+    box.sign_in->setToolTip(
+        "Opens OpenAI in your browser. Say yes there, and AIPlaysAll can use your plan until you sign out here or "
+        "disconnect it in the settings of ChatGPT."
     );
-    connect(sign_in, &QPushButton::clicked, this, [this, &box](bool){
-        box.key_result->setVisible(true);
-        if (m_service.secrets().locked()){
-            //  The new key could not be kept.
-            box.key_result->setText(key_state_text(box.secret));
-            return;
-        }
+    box.other_account = make_button(box.outer, "ppSecondary", "Another account");
+    box.sign_out = make_button(box.outer, "ppSecondary", "Sign out");
+    for (QPushButton* button : {box.sign_in, box.other_account, box.sign_out}){
+        buttons->addWidget(button);
+    }
+    buttons->addStretch(1);
+    layout->addLayout(buttons);
+    connect(box.sign_in, &QPushButton::clicked, this, [this, &box](bool){
+        sign_in(box, false);
+    });
+    connect(box.other_account, &QPushButton::clicked, this, [this, &box](bool){
+        sign_in(box, true);
+    });
+    connect(box.sign_out, &QPushButton::clicked, this, [this, &box](bool){
         const std::shared_ptr<bool> alive = m_alive;
-        const QUrl page = m_service.sign_in_openrouter([this, alive, &box](const QString& error){
-            if (*alive){
-                key_changed(box, error.isEmpty() ? tr_ui("Signed in. Now choose a model below.") : error);
+        QString error;
+        m_service.chatgpt().sign_out(error, [this, alive, &box](bool confirmed){
+            //  (Unless somebody signed in again in the meantime.)
+            if (*alive && !confirmed && !m_service.chatgpt_account().signed_in()){
+                box.key_result->setText(tr_ui(
+                    "Signed out here, but OpenAI did not confirm it. To be sure, disconnect AIPlaysAll in the settings "
+                    "of ChatGPT too."
+                ));
             }
         });
-        if (page.isEmpty()){
-            box.key_result->setText(tr_ui(
+        key_changed(box, error.isEmpty() ? tr_ui("Signed out.") : error);
+    });
+}
+
+void Panel::sign_in(ServiceBox& box, bool another){
+    const bool chatgpt = box.service == AiService::CHATGPT;
+    box.key_result->setVisible(true);
+    if (m_service.secrets().locked()){
+        //  The new key could not be kept.
+        box.key_result->setText(key_state_text(box.secret));
+        return;
+    }
+    const std::shared_ptr<bool> alive = m_alive;
+    const auto done = [this, alive, chatgpt, &box](const QString& error){
+        if (*alive){
+            key_changed(
+                box,
+                !error.isEmpty() ? error :
+                chatgpt ? tr_ui("Signed in.") : tr_ui("Signed in. Now choose a model below.")
+            );
+            if (chatgpt){
+                //  Its models too, whatever page is open: one of them is chosen then.
+                load_models(box);
+            }
+        }
+    };
+    const QUrl page = chatgpt ? m_service.sign_in_chatgpt(another, done) : m_service.sign_in_openrouter(done);
+    if (page.isEmpty()){
+        box.key_result->setText(chatgpt
+            ? tr_ui("AIPlaysAll could not wait for your browser on this computer.")
+            : tr_ui(
                 "AIPlaysAll could not wait for your browser on this computer. Make a key at OpenRouter and paste "
                 "it here instead."
-            ));
-            return;
-        }
-        box.key_result->setText(tr_ui("Say yes in your browser: AIPlaysAll waits for it."));
-        QDesktopServices::openUrl(page);
-    });
-    return sign_in;
+            )
+        );
+        return;
+    }
+    box.key_result->setText(tr_ui("Say yes in your browser: AIPlaysAll waits for it."));
+    QDesktopServices::openUrl(page);
 }
 
 void Panel::choose_services(){
@@ -1905,7 +2051,7 @@ void Panel::choose_services(){
     settings.service = service;
     settings.play_apart = apart;
     settings.play_service = play_service;
-    for (const ServiceBox* box : {&m_openai, &m_openrouter}){
+    for (const ServiceBox* box : m_boxes){
         if (
             apart && play_service == box->service && service != box->service &&
             (settings.*(box->play_model)).id.isEmpty()
@@ -1935,6 +2081,7 @@ void Panel::refresh_services(){
             box->addItem(tr_ui("The same one"), -1);
         }
         box->addItem(tr_ui("Claude, through Anthropic's API (the default)"), (int)AiService::CLAUDE);
+        box->addItem(tr_ui("ChatGPT: GPT, on your ChatGPT plan"), (int)AiService::CHATGPT);
         box->addItem(tr_ui("OpenAI: GPT, with a key of OpenAI"), (int)AiService::OPENAI);
         box->addItem(tr_ui("OpenRouter: GPT, Gemini and nearly every other AI"), (int)AiService::OPENROUTER);
         box->addItem(tr_ui("A local model (Ollama, LM Studio, llama.cpp...)"), (int)AiService::LOCAL);
@@ -1952,7 +2099,7 @@ void Panel::refresh_services(){
     };
     m_local_box->setVisible(in_use(AiService::LOCAL));
     refresh_local_model();
-    for (ServiceBox* box : {&m_openai, &m_openrouter}){
+    for (ServiceBox* box : m_boxes){
         box->outer->setVisible(in_use(box->service));
         refresh_service(*box);
         if (in_use(box->service) && page() == Page::SETTINGS){
@@ -1966,6 +2113,12 @@ void Panel::refresh_service(ServiceBox& box){
     const ChosenModel& chosen = settings.*box.model;
     const ChosenModel& play_chosen = settings.*box.play_model;
     box.key_state->setText(key_state_text(box.secret));
+    if (box.service == AiService::CHATGPT){
+        const ChatGptAccount account = m_service.chatgpt_account();
+        box.sign_in->setVisible(!account.signed_in());
+        box.other_account->setVisible(!account.signed_in() && !account.client.isEmpty());
+        box.sign_out->setVisible(account.signed_in());
+    }
     const bool answers = settings.service == box.service;
     const bool plays = settings.play_apart && settings.play_service == box.service;
     //  (Only what plays asks this service: then only its model is chosen here.)
@@ -2020,23 +2173,23 @@ void Panel::take_model(ServiceBox& box, QComboBox* combo, ChosenModel& chosen, c
         }else if (text == chosen.name || text == chosen.id){
             next = chosen;
         }else if (
-            box.service == AiService::OPENAI
-                ? is_openai_model_id(text) && !m_service.lacks_model(box.service, text.toLower())
-                : text.contains('/') && !text.contains(' ')
+            box.service == AiService::OPENROUTER
+                ? text.contains('/') && !text.contains(' ')
+                : is_openai_model_id(text) && !m_service.lacks_model(box.service, text.toLower())
         ){
             //  A name as the service wants it ("gpt-6-luna-2026-10-01",
             //  "openai/gpt-6.2-sol"), of a model that its list does not have for
             //  us.
-            next.id = box.service == AiService::OPENAI ? text.toLower() : text;
+            next.id = box.service == AiService::OPENROUTER ? text : text.toLower();
         }else{
             //  Half a name, or something else (a key that was pasted here): what
             //  was chosen stays.
             next = chosen;
             strange = true;
         }
-    }else if (box.service == AiService::OPENAI && (combo == box.model_choice || settings.service != box.service)){
+    }else if (combo == box.model_choice || settings.service != box.service){
         //  Emptied. (What plays may have none: then it is the one above.)
-        next = Settings().openai_model;
+        next = m_service.usual_model(box.service);
     }
     const bool chose = strange || !picked.isEmpty() || combo->lineEdit()->isModified();
     combo->lineEdit()->setModified(false);
@@ -2071,8 +2224,10 @@ void Panel::load_models(ServiceBox& box){
         box.list_note->setVisible(false);
         return;
     }
-    if (box.service == AiService::OPENAI && !m_service.secrets().has(box.secret)){
-        //  It gives its list only to who has a key.
+    if (box.service == AiService::CHATGPT ? !m_service.chatgpt_account().signed_in() :
+        box.service == AiService::OPENAI && !m_service.secrets().has(box.secret)
+    ){
+        //  OpenAI gives its list only to who it knows.
         box.list_note->setVisible(false);
         return;
     }
@@ -2095,7 +2250,7 @@ void Panel::load_models(ServiceBox& box){
 }
 
 void Panel::save_key_of(ServiceBox& box){
-    const QString key = box.key->text().trimmed();
+    const QString key = box.key == nullptr ? QString() : box.key->text().trimmed();
     if (key.isEmpty()){
         return;
     }
@@ -2110,10 +2265,9 @@ void Panel::save_key_of(ServiceBox& box){
 }
 
 void Panel::key_changed(ServiceBox& box, const QString& what){
-    if (box.service == AiService::OPENAI){
+    m_service.stop_signing_in(box.service);
+    if (box.service != AiService::OPENROUTER){
         m_service.forget_service_models(box.service);
-    }else{
-        m_service.stop_signing_in();
     }
     box.key_result->setText(what);
     box.key_result->setVisible(true);
@@ -2160,6 +2314,12 @@ void Panel::test_service(ServiceBox& box){
 
 QString Panel::key_state_text(Secret secret) const{
     const SecretStore& secrets = m_service.secrets();
+    if (secret == Secret::CHATGPT_ACCOUNT && !secrets.locked() && !secrets.unreadable(secret)){
+        const ChatGptAccount account = m_service.chatgpt_account();
+        return !account.signed_in() ? tr_ui("You are not signed in with ChatGPT.") :
+            account.name.isEmpty() ? tr_ui("You are signed in with ChatGPT.") :
+            tr_ui("You are signed in with ChatGPT as %1.").arg(account.name);
+    }
     if (secrets.has(secret)){
         const QString end = secrets.get(secret).right(4);
         return secrets.remembers()
@@ -2171,6 +2331,12 @@ QString Panel::key_state_text(Secret secret) const{
     }
     if (secrets.locked()){
         return tr_ui("The keys are locked with your passphrase: enter it below to use them.");
+    }
+    if (secrets.unreadable(secret) && secret == Secret::CHATGPT_ACCOUNT){
+        return tr_ui(
+            "You were signed in with another Windows account or on another computer, and that cannot be read here. "
+            "Sign in again."
+        );
     }
     if (secrets.unreadable(secret)){
         return tr_ui(
@@ -2380,6 +2546,15 @@ void Panel::refresh_meter(){
     }
     m_meter->setText(usage_text(agent.usage()));
     const OtherModel other = m_service.other_model(AiUse::CHAT);
+    if (other.service == AiService::CHATGPT){
+        m_meter->setToolTip(
+            tr_ui(
+                "What this conversation used so far. It counts toward your ChatGPT plan. Each message sends the "
+                "conversation along again, now about %1 tokens: a new chat starts small."
+            ).arg(QString::number(agent.conversation_tokens()))
+        );
+        return;
+    }
     if (other.service == AiService::OPENAI){
         m_meter->setToolTip(
             tr_ui(
@@ -2454,8 +2629,8 @@ void Panel::show_page(Page target){
         break;
     case Page::SETTINGS:
         m_key_result->setVisible(false);
-        for (ServiceBox* box : {&m_openai, &m_openrouter}){
-            if (box->service != AiService::OPENROUTER || !m_service.signing_in()){
+        for (ServiceBox* box : m_boxes){
+            if (!m_service.signing_in(box->service)){
                 box->key_result->setVisible(false);
             }
             hide_result(*box);

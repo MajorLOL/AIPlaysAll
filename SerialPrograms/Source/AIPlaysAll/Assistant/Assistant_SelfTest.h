@@ -68,9 +68,16 @@ public:
     static const char* const OPENROUTER_KEY;
     void signs_in_with(const QUrl& page);
     std::vector<QByteArray> requests_to_openrouter() const;
-    //  The made-up OpenAI: the same, with a key to paste.
+    //  The made-up OpenAI: the same, with a key to paste. Or signed in with
+    //  ChatGPT: signs_in_with() its page, and "a+code" and CHATGPT_CLIENT come
+    //  back with the browser.
     static const char* const OPENAI_KEY;
+    static const char* const CHATGPT_CLIENT;
+    static const char* const CHATGPT_NAME;
     std::vector<QByteArray> requests_to_openai() const;
+    std::vector<QByteArray> requests_to_chatgpt() const;
+    //  The tokens given until now do not work any more, but the next one does.
+    void ends_chatgpt_token();
 
     //  What it holds: shared with its connections.
     struct Data;
