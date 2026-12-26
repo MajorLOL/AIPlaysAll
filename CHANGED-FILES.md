@@ -230,8 +230,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/DownloadThread.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.cpp`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownload.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/SettingsResourceDownloadRow.cpp`
 - M `SerialPrograms/Source/CommonFramework/StaticGlobals.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
