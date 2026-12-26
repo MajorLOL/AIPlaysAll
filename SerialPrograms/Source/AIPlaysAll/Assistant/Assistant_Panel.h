@@ -123,7 +123,28 @@ private:
     void begin_new_chat();
     void save_key();
     void test_key();
+    void use_claude();
+    //  Whether there is such a key, for the line above its field.
+    QString key_state_text(Secret secret) const;
     void refresh_workspace_note();
+    //  "AI services": who answers, and what each service needs for that.
+    QWidget* make_openrouter_box(QWidget* parent);
+    //  The user chose a service for everything, or for what plays.
+    void choose_services();
+    //  All of "AI services", as the settings have it.
+    void refresh_services();
+    //  After a change of who answers: the rest of the panel follows.
+    void services_changed();
+    void refresh_openrouter();
+    //  Asks OpenRouter for its models, unless the panel has them.
+    void load_openrouter_models();
+    //  The list of models of one of its two choices, as the settings have it.
+    void fill_openrouter_models(QComboBox* box, const ChosenModel& chosen);
+    //  What the user picked or typed in that list.
+    void take_openrouter_model(QComboBox* box, ChosenModel& chosen, const QString& picked = QString());
+    void hide_openrouter_result();
+    void save_openrouter_key();
+    void test_openrouter();
     //  The part of the settings for a local model, as the settings have it.
     void refresh_local_model();
     //  Takes what is in the fields of the local model into the settings.
@@ -175,8 +196,28 @@ private:
     QLineEdit* m_key_field = nullptr;
     QLabel* m_key_error = nullptr;
 
-    //  The settings: where the AI runs (Claude, or a local model).
-    QComboBox* m_source = nullptr;
+    //  The settings: AI services.
+    QComboBox* m_service_choice = nullptr;
+    QComboBox* m_play_choice = nullptr;
+    //  OpenRouter.
+    QWidget* m_openrouter_box = nullptr;
+    QLabel* m_openrouter_key_state = nullptr;
+    QLineEdit* m_openrouter_key = nullptr;
+    QLabel* m_openrouter_key_result = nullptr;
+    QLabel* m_openrouter_model_label = nullptr;
+    QComboBox* m_openrouter_model = nullptr;
+    QLabel* m_openrouter_facts = nullptr;
+    //  Only when what plays is at OpenRouter as well, but may be another model.
+    QWidget* m_openrouter_play_row = nullptr;
+    QComboBox* m_openrouter_play_model = nullptr;
+    QLabel* m_openrouter_play_facts = nullptr;
+    QCheckBox* m_openrouter_pictures = nullptr;
+    QLabel* m_openrouter_list_note = nullptr;
+    QPushButton* m_openrouter_test = nullptr;
+    QLabel* m_openrouter_result = nullptr;
+    //  Its list was asked for and did not come in yet.
+    bool m_openrouter_asking = false;
+    //  A local model.
     QWidget* m_local_box = nullptr;
     QComboBox* m_local_server = nullptr;
     QLineEdit* m_local_url = nullptr;

@@ -41,3 +41,6 @@ sk-ant-...
 #
 # A model's name, the example under the field of a local model.
 qwen3-vl:8b
+#
+# A name of a model that the test of the settings types in.
+gpt-6.2

@@ -1584,6 +1584,7 @@ file(GLOB LIBRARY_SOURCES
     Source/PanelLists.h
     Source/AIPlaysAll/Assistant/Assistant_Agent.cpp
     Source/AIPlaysAll/Assistant/Assistant_Agent.h
+    Source/AIPlaysAll/Assistant/Assistant_AiService.h
     Source/AIPlaysAll/Assistant/Assistant_Budget.cpp
     Source/AIPlaysAll/Assistant/Assistant_Budget.h
     Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp
@@ -1599,6 +1600,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Mcp.h
     Source/AIPlaysAll/Assistant/Assistant_McpServer.cpp
     Source/AIPlaysAll/Assistant/Assistant_McpServer.h
+    Source/AIPlaysAll/Assistant/Assistant_OpenRouter.cpp
+    Source/AIPlaysAll/Assistant/Assistant_OpenRouter.h
     Source/AIPlaysAll/Assistant/Assistant_Panel.cpp
     Source/AIPlaysAll/Assistant/Assistant_Panel.h
     Source/AIPlaysAll/Assistant/Assistant_Play.cpp
