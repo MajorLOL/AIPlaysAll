@@ -1,0 +1,19 @@
+{
+ "<b>Before you start:</b> this is only for a console without an island. With an island on it, the game goes to that island instead of to a new one. Start the game, and start this program while the game is running.<br><br>Each round starts a new game, fills in your name, birthday and style, and looks at the four maps. When one is good, the cursor is put on it and the program stops: press A yourself to take that island. The program never chooses it for you.<br><br>Experimental: not tried on a Switch yet. It reads the maps the way the project island-finder does, which was made on a Switch 2 with the game in Chinese.": "<b>開始する前に：</b>島のないゲーム機専用です。すでに島があると、ゲームは新しい島ではなくその島に進みます。ゲームを起動し、ゲームが動いている状態でこのプログラムを開始してください。<br><br>毎回新しいゲームを始め、名前、誕生日、スタイルを入力して、4つの地図を調べます。良い地図があると、カーソルをその上に合わせてプログラムが停止します。その島にするには、自分でAを押してください。プログラムが代わりに決めることはありません。<br><br>実験的：Switchではまだ試していません。地図の読み取り方はisland-finderプロジェクトと同じです。このプロジェクトは、Switch 2と中国語版のゲームで作られました。",
+ "<b>What the island must have.</b> With all of them on, a good island is rare. Every one you turn off makes it come sooner. The fruit and the colour of the airport cannot be seen on the map.": "<b>島に求める条件。</b>すべてオンにすると、条件に合う島はめったに出ません。1つオフにするたびに、早く見つかるようになります。フルーツと飛行場の色は、地図では確認できません。",
+ "<b>Few rocks in the sea:</b><br>One large rock beside the island, or one at each side, and no small ones.": "<b>海の岩が少ない：</b><br>島の横に大きな岩が1つ、または左右に1つずつあり、小さな岩はない。",
+ "<b>Airport in line with the plaza:</b><br>Both near the middle, and not too close together.": "<b>飛行場と広場が一直線：</b><br>両方が中央の近くにあり、互いに近すぎない。",
+ "<b>Peninsula:</b><br>A block of land that sticks out in the west or the east.": "<b>半島：</b><br>西または東に突き出た陸地がある。",
+ "<b>Secret beach at a side:</b><br>The small beach in the north, where Redd's ship comes, is not in the middle.": "<b>秘密の浜辺が端にある：</b><br>つねきちの船が来る北の小さな浜辺が、中央にない。",
+ "<b>Even beach:</b><br>The coast in the south is a calm line.": "<b>なだらかな浜辺：</b><br>南の海岸線がなだらか。",
+ "<b>River not twice to the south:</b><br>At most one of the two river mouths is in the south.": "<b>河口が2つとも南にない：</b><br>2つの河口のうち、南にあるのは最大で1つ。",
+ "<b>Lowest score:</b><br>How well the island must do on all of these together, from 0 to 1.": "<b>最低スコア：</b><br>これらの条件全体を島がどれだけ満たす必要があるか（0～1）。",
+ "<b>Your name in the game:</b><br>1 to 10 letters, without signs. You cannot change it later in the game.": "<b>ゲームでの名前：</b><br>1～10文字の英字で、記号は使えません。あとからゲーム内で変えることはできません。",
+ "<b>Birthday, month:</b><br>You cannot change it later in the game.": "<b>誕生日（月）：</b><br>あとからゲーム内で変えることはできません。",
+ "<b>Birthday, day:</b>": "<b>誕生日（日）：</b>",
+ "<b>Style:</b><br>Which of the two pictures. You can change your looks later in the game.": "<b>スタイル：</b><br>2枚の写真のどちらを選ぶか。見た目はあとからゲーム内で変えられます。",
+ "<b>Check the name and the birthday:</b><br>Read them from the screen before they are confirmed. Turn this off only if the program says they are wrong while they are right.": "<b>名前と誕生日を確認する：</b><br>決定する前に、画面から読み取って確認します。正しいのにプログラムが間違いと判定する場合だけ、オフにしてください。",
+ "<b>Stop after this many rounds:</b><br>0 goes on until an island is found.": "<b>この回数まで試したら停止：</b><br>0にすると、島が見つかるまで続けます。",
+ "<b>Pictures of the maps to keep:</b><br>One of every round, in Screenshots/IslandFinder. The oldest go first; 0 keeps none.": "<b>残しておく地図の画像の数：</b><br>1回ごとに1枚、Screenshots/IslandFinderに保存します。古いものから削除されます。0にすると1枚も残しません。",
+ "Island found": "島を発見"
+}

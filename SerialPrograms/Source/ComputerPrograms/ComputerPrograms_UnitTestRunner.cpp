@@ -46,6 +46,7 @@
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
 #include "AIPlaysAll/AIPlaysAll_IslandFinder.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
+#include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_PhoneGame.h"
@@ -184,6 +185,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_Tableturf(ret);
     AIPlaysAll::add_tests_IslandFinder(ret);
     AIPlaysAll::add_tests_Forza(ret);
+    AIPlaysAll::add_tests_InazumaEleven(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::PhoneGame::add_tests_PhoneGame(ret);

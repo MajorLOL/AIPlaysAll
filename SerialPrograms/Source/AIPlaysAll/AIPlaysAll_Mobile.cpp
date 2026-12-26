@@ -1801,6 +1801,23 @@ bool MobileAgent::power_locked(bool& locked, QString* error) const{
     return request("GET", "/v1/power?only=locked", QByteArray(), reply, error) && power_value(reply.body, "locked", locked, error);
 }
 
+bool MobileAgent::power_front(QStringList& focus, QStringList& app, QString* error) const{
+    Reply reply;
+    if (!request("GET", "/v1/power?only=front", QByteArray(), reply, error)){
+        return false;
+    }
+    const QJsonObject object = QJsonDocument::fromJson(reply.body).object();
+    if (!object.value("focus").isArray() || !object.value("app").isArray()){
+        if (error != nullptr){
+            *error = "the agent did not say what is in front";
+        }
+        return false;
+    }
+    focus = object.value("focus").toVariant().toStringList();
+    app = object.value("app").toVariant().toStringList();
+    return true;
+}
+
 bool MobileAgent::unlock(QString* error) const{
     return post("/v1/unlock", "{}", error);
 }
@@ -3473,6 +3490,15 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                 QFile::remove(power_file);
                 QFile::remove(window_file);
                 check(phone.power_awake(awake, &error) && awake && phone.power_locked(locked, &error) && !locked, "it is awake and unlocked again when the files are gone");
+                {
+                    QStringList focus;
+                    QStringList app;
+                    say(window_file, "  mCurrentFocus=null\n  mCurrentFocus=Window{7a u0 com.android.chrome/.Main}\n  mFocusedApp=ActivityRecord{8b u0 com.android.chrome/.Main t9}\n");
+                    check(phone.power_front(focus, app, &error) && focus == QStringList{"com.android.chrome/.Main"} && app == focus, "it says what is in front: " + error);
+                    say(window_file, "  mCurrentFocus=Window{7a u0 Application Not Responding: com.x}\n  mFocusedApp=null\n");
+                    check(phone.power_front(focus, app, &error) && focus == QStringList{"Application Not Responding: com.x"} && app.isEmpty(), "also a window that is no app");
+                    QFile::remove(window_file);
+                }
             }
 
             //  The display (agent 0.2.6): what `wm size` says, the files of the agent, and the steps of a change (record, size, reset, forget).
@@ -3730,8 +3756,55 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     check(after_unlock.size() >= 4 && after_unlock.at(0) == "shell dumpsys window" && after_unlock.at(1) == "shell wm dismiss-keyguard"
                           && after_unlock.at(2) == "shell dumpsys window" && after_unlock.at(3).startsWith("shell input swipe"),
                           "after the dismiss it looks again and swipes (" + after_unlock.join(" | ") + ")");
+                    //  In a run it is tried three times; then the person is told once, and the bot waits until the phone is unlocked.
+                    bot.set_waits(PokemonGo::Bot::Waits{0, 1000, 0.2, 0.6, 60, 300});
+                    int pin_told = 0;
+                    bot.set_person_report([&](const QString& title, const QString& what){
+                        pin_told += title == "The phone is locked" && what.contains("PIN") ? 1 : 100;
+                        QFile::remove(window_file);
+                    });
+                    const qsizetype before_waiting = read_lines(adb_log).size();
+                    bot.unlock();
+                    const QStringList waited = read_lines(adb_log).mid(before_waiting);
+                    check(pin_told == 1 && !bot.keyguard_showing() && waited.filter("shell input swipe").size() == 3,
+                          "a lock screen with a PIN is waited for (" + waited.join(" | ") + ")");
+                    //  A phone that says "locked" while the game is in front does not hold up the run.
+                    {
+                        QFile two_things(window_file);
+                        check(two_things.open(QIODevice::WriteOnly | QIODevice::Truncate)
+                              && two_things.write("  isKeyguardShowing=true\n  mCurrentFocus=Window{7a u0 com.nianticlabs.pokemongo/.UnityMainActivity}\n") > 0, "the fake phone says two things");
+                    }
+                    const qsizetype before_nothing = read_lines(adb_log).size();
+                    bot.unlock();
+                    check(pin_told == 1 && bot.keyguard_showing() && read_lines(adb_log).mid(before_nothing).filter("dumpsys window").size() == read_lines(adb_log).size() - before_nothing,
+                          "a lock screen that nobody sees is not waited for and not touched");
                     QFile::remove(window_file);
+                    bot.set_person_report({});
                     check(!PokemonGo::Lock::unlock(bot), "and a phone without a lock screen has nothing to take away");
+                    //  A phone that sleeps is woken before the game starts, not minutes later.
+                    {
+                        const qsizetype before_start = read_lines(adb_log).size();
+                        bot.wake_for_start();
+                        const QStringList start_lines = read_lines(adb_log).mid(before_start);
+                        check(start_lines == QStringList{"shell dumpsys power", "shell input keyevent 224", "shell dumpsys window"},
+                              "a phone that sleeps is woken before the game starts (" + start_lines.join(" | ") + ")");
+                    }
+                    {
+                        //  One question that fails does not start the game behind a dark screen or a lock screen.
+                        QFile off(off_file);
+                        check(off.open(QIODevice::WriteOnly), "the phone does not answer for a moment");
+                        off.close();
+                        const qsizetype before_start = read_lines(adb_log).size();
+                        std::thread answers([&off_file]{
+                            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+                            QFile::remove(off_file);
+                        });
+                        bot.wake_for_start();
+                        answers.join();
+                        const QStringList start_lines = read_lines(adb_log).mid(before_start);
+                        check(start_lines.contains("shell input keyevent 224") && !start_lines.isEmpty() && start_lines.last() == "shell dumpsys window",
+                              "a phone that did not answer once is asked again before the game starts (" + start_lines.join(" | ") + ")");
+                    }
                     {
                         QFile off(off_file);
                         check(off.open(QIODevice::WriteOnly), "the phone is switched off");
@@ -3741,6 +3814,172 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                         QFile::remove(off_file);
                     }
                     QFile::remove(power_file);
+                }
+                {
+                    //  Is Pokémon GO in front?  What the windows of Android mean.
+                    using PokemonGo::Bot::Front;
+                    const QString go = "com.nianticlabs.pokemongo";
+                    const QString go_window = go + "/com.nianticproject.holoholo.libholoholo.unity.UnityMainActivity";
+                    const auto means = [&](const QStringList& focus, const QStringList& app){ return PokemonGo::Bot::what_is_in_front(focus, app, go); };
+                    check(means({go_window}, {go_window}) == Front::GAME && means({go}, {}) == Front::GAME, "the game is in front");
+                    check(means({}, {}) == Front::UNKNOWN && means({"PopupWindow:1a"}, {}) == Front::UNKNOWN, "a phone that does not say it is no reason to stop playing");
+                    check(means({"PopupWindow:1a"}, {go_window}) == Front::GAME && means({"com.samsung.android.game.gametools/.Bar"}, {go_window}) == Front::GAME,
+                          "something small over the game is still the game");
+                    check(means({"NotificationShade"}, {go_window}) == Front::SHADE && means({"StatusBar"}, {go_window}) == Front::SHADE, "the notifications hang over the game");
+                    check(means({"com.sec.android.app.launcher/.activities.LauncherActivity"}, {}) == Front::HOME && means({"com.miui.home/.launcher.Launcher"}, {}) == Front::HOME,
+                          "the home screen is in front");
+                    check(means({"Application Not Responding: " + go}, {go_window}) == Front::BROKEN && means({"Application Error: " + go}, {}) == Front::BROKEN, "the game hangs");
+                    check(means({"com.samsung.android.incallui/.call.InCallActivity"}, {}) == Front::CALL && means({"com.whatsapp/.voipcalling.VoipActivityV2"}, {}) == Front::CALL
+                          && means({"com.google.android.dialer/com.android.incallui.LegacyInCallActivity"}, {}) == Front::CALL, "there is a call");
+                    check(means({"com.google.android.dialer/.extensions.GoogleDialtactsActivity"}, {}) == Front::OTHER, "the app of the dialer is not a call");
+                    check(means({"com.android.chrome/.Main"}, {"com.android.chrome/.Main"}) == Front::OTHER
+                          && means({"com.google.android.permissioncontroller/.GrantPermissionsActivity"}, {}) == Front::OTHER
+                          && means({"org.example.game/com.google.androidbrowserhelper.trusted.LauncherActivity"}, {}) == Front::OTHER, "another app is in front");
+                }
+                {
+                    //  And what the bot does then, when it looks at a screen that it does not know (a grey picture).
+                    const cv::Mat grey(2340, 1080, CV_8UC3, cv::Scalar(90, 90, 90));
+                    const auto say_front = [&](const QByteArray& what){
+                        QFile out(window_file);
+                        check(out.open(QIODevice::WriteOnly | QIODevice::Truncate) && out.write("  mCurrentFocus=Window{7a u0 " + what + "}\n") > 0, "the fake phone has " + QString::fromUtf8(what) + " in front");
+                    };
+                    const auto looks = [&](qsizetype& touches, QStringList& lines){
+                        const qsizetype lines_before = read_lines(adb_log).size();
+                        QString thrown;
+                        try{
+                            bot.screen_class(grey);
+                        }catch (const std::runtime_error& e){
+                            thrown = QString::fromUtf8(e.what());
+                        }
+                        lines = read_lines(adb_log).mid(lines_before);
+                        touches = lines.filter("shell input").size();
+                        return thrown;
+                    };
+                    qsizetype touches = 0;
+                    QStringList lines;
+                    using PokemonGo::Bot::Waits;
+                    //  Takes the other window away as soon as the phone was asked for something `times` times.
+                    const auto away_after = [&](const QString& asked_for, qsizetype times){
+                        return std::thread([&adb_log, &window_file, asked_for, times, from = read_lines(adb_log).size()]{
+                            for (int c = 0; c < 1500 && read_lines(adb_log).mid(from).filter(asked_for).size() < times; c++){
+                                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                            }
+                            QFile::remove(window_file);
+                        });
+                    };
+                    const auto watch = [&](const Waits& waits){
+                        bot.set_waits(waits);
+                        bot.watch_front(true);
+                    };
+                    check(looks(touches, lines).isEmpty() && lines.isEmpty(), "outside a run nobody asks what is in front (" + lines.join(" | ") + ")");
+                    watch(Waits{0, 1000, 0.2, 0.6, 60, 300});
+                    check(looks(touches, lines).isEmpty() && lines == QStringList{"shell dumpsys window"}, "a screen that is not known: is the game in front?  Yes (" + lines.join(" | ") + ")");
+                    watch(Waits{60, 1000, 0.2, 0.6, 60, 300});
+                    looks(touches, lines);
+                    check(looks(touches, lines).isEmpty() && lines.isEmpty(), "and it does not ask that at every look (" + lines.join(" | ") + ")");
+                    watch(Waits{0, 1000, 0.2, 0.6, 60, 300});
+                    say_front("NotificationShade");
+                    std::thread shade = away_after("shell input keyevent 4", 1);
+                    QString why = looks(touches, lines);
+                    shade.join();
+                    check(!why.isEmpty() && lines.contains("shell input keyevent 4") && touches == 1, "the notifications are closed with one BACK (" + why + ": " + lines.join(" | ") + ")");
+                    //  Another app: no touch at all; after a while the game is put in front again, and only when that does not help the person is asked.
+                    int app_told = 0;
+                    bot.set_person_report([&](const QString& title, const QString&){
+                        app_told += title == "Another app is in front of Pokémon GO" ? 1 : 100;
+                        QFile::remove(window_file);
+                    });
+                    say_front("com.android.chrome/.Main");
+                    why = looks(touches, lines);
+                    check(why.contains("com.android.chrome") && app_told == 1 && touches == 0 && lines.filter("com.nianticlabs.pokemongo").size() >= 1 && lines.filter("force-stop").isEmpty(),
+                          "another app is not touched (" + why + ": " + lines.join(" | ") + ")");
+                    watch(Waits{0, 1000, 1.5, 0.5, 60, 300});
+                    say_front("com.android.chrome/.Main");
+                    std::thread in_front = away_after("com.nianticlabs.pokemongo", 1);
+                    why = looks(touches, lines);
+                    in_front.join();
+                    check(!why.isEmpty() && app_told == 1 && touches == 0, "a game that comes in front again is no reason to ask the person (" + why + ": " + lines.join(" | ") + ")");
+                    //  An app that comes back every time: the person is not asked again and again, and from some time on the waiting is time of the run (it would
+                    //  never end).  And who taps on and on in a fight keeps off that app too.
+                    watch(Waits{0, 1000, 0.2, 0.6, 60, 300, 0});
+                    say_front("com.android.chrome/.Main");
+                    {
+                        const double app_from = bot.monotonic();
+                        const double app_played = bot.play_clock();
+                        const std::unique_ptr<PokemonGo::Loop::Tapper> tapper = bot.phone().make_tapper(PokemonGo::Loop::Point{500, 900}, 60);
+                        tapper->go();
+                        std::thread app_closed = away_after("dumpsys window", 8);
+                        why = looks(touches, lines);
+                        app_closed.join();
+                        tapper->close();
+                        const double app_s = bot.monotonic() - app_from;
+                        const QStringList meanwhile = lines.mid(lines.indexOf("shell dumpsys window"), lines.lastIndexOf("shell dumpsys window") - lines.indexOf("shell dumpsys window"));
+                        check(why.contains("com.android.chrome") && app_told == 1 && meanwhile.filter("dumpsys window").size() >= 6, "the person is told of the same app once (" + why + ")");
+                        check(meanwhile.filter("shell input").size() <= 1, "the taps of a fight stop while another app is in front (" + meanwhile.join(" | ") + ")");
+                        check(bot.play_clock() - app_played > app_s / 2, "and after a while the waiting for an app is time of the run");
+                    }
+                    //  A call: the bot waits as long as it takes, starts nothing, and that is not time played.
+                    watch(Waits{0, 1000, 0.2, 0.6, 60, 300});
+                    say_front("com.samsung.android.incallui/.call.InCallActivity");
+                    const double call_from = bot.monotonic();
+                    const double played_from = bot.play_clock();
+                    std::thread hang_up = away_after("dumpsys window", 8);
+                    why = looks(touches, lines);
+                    hang_up.join();
+                    check(why.contains("incallui") && app_told == 1 && touches == 0 && lines.size() >= 8 && lines.size() == lines.filter("dumpsys window").size(),
+                          "a call is waited for (" + why + ": " + lines.join(" | ") + ")");
+                    check((bot.play_clock() - played_from) * 2 < bot.monotonic() - call_from, "and is not time played");
+                    //  A phone that does not answer for a moment in the middle of it does not end the waiting.
+                    say_front("com.samsung.android.incallui/.call.InCallActivity");
+                    {
+                        const auto back_again = [&]{
+                            std::lock_guard<std::mutex> lock(told_lock);
+                            return told.filter("Pokémon GO is in front again").size();
+                        };
+                        const qsizetype back_before = back_again();
+                        qsizetype back_meanwhile = -1;
+                        std::thread hiccup([&, from = read_lines(adb_log).size()]{
+                            const auto wait_until_asked = [&](qsizetype times){
+                                for (int c = 0; c < 1500 && read_lines(adb_log).mid(from).filter("dumpsys window").size() < times; c++){
+                                    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                                }
+                            };
+                            wait_until_asked(3);
+                            {
+                                QFile off(off_file);
+                                (void)off.open(QIODevice::WriteOnly);
+                            }
+                            std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                            QFile::remove(off_file);
+                            wait_until_asked(8);
+                            back_meanwhile = back_again();
+                            QFile::remove(window_file);
+                        });
+                        why = looks(touches, lines);
+                        hiccup.join();
+                        check(why.contains("incallui") && touches == 0 && lines.filter("dumpsys window").size() >= 8 && back_meanwhile == back_before && back_again() == back_before + 1,
+                              "a phone that does not answer for a moment does not end the call (" + why + ": " + lines.join(" | ") + ")");
+                    }
+                    //  Before a screenshot too (the bag, the gifts and the battles do not ask what screen it is): what is not the game goes away first, and
+                    //  the picture is made.  Not when the bot itself closed the game.
+                    watch(Waits{1000, 0, 0.2, 0.6, 60, 300});
+                    say_front("NotificationShade");
+                    shade = away_after("shell input keyevent 4", 1);
+                    qsizetype shot_from = read_lines(adb_log).size();
+                    const cv::Mat after_shade = bot.phone().screenshot();
+                    shade.join();
+                    lines = read_lines(adb_log).mid(shot_from);
+                    check(!after_shade.empty() && lines.value(0) == "shell dumpsys window" && lines.contains("shell input keyevent 4"), "before a screenshot the notifications are closed (" + lines.join(" | ") + ")");
+                    bot.shell({"shell", "am", "force-stop", bot.package()});
+                    say_front("com.android.chrome/.Main");
+                    shot_from = read_lines(adb_log).size();
+                    bot.phone().screenshot();
+                    lines = read_lines(adb_log).mid(shot_from);
+                    check(lines.filter("dumpsys window").isEmpty(), "a game that the bot closed is not looked for (" + lines.join(" | ") + ")");
+                    bot.watch_front(false);
+                    bot.set_person_report({});
+                    bot.set_waits(Waits());
+                    QFile::remove(window_file);
                 }
                 {
                     //  The layout of the game (agent 0.2.6): the bot looks at the shape of the screen, lets Android draw the game in the right shape when it is

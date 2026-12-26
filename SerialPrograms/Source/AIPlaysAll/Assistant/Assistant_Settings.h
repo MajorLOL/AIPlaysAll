@@ -19,6 +19,7 @@
 #define PokemonAutomation_AIPlaysAll_Assistant_Settings_H
 
 #include <QString>
+#include "Assistant_AiService.h"
 #include "Assistant_Models.h"
 
 namespace PokemonAutomation{
@@ -49,14 +50,17 @@ enum class Secret{
     //  The key of the picture of the phone for OBS: no longer used since
     //  13 December 2026 (the phone's page for OBS is gone); kept likewise.
     PHONE_FEED_KEY,
-    //  The key of a local model's server (Assistant_Claude.h, LocalModel),
+    //  The key of a local model's server (Assistant_Claude.h, OtherModel),
     //  only if that server asks for one: in the file of the Claude API key.
     LOCAL_MODEL_KEY,
     //  The stream key of the second destination of the stream (YouTube, Kick,
     //  AIPlaysAll_DirectStream.h): in the file of the first.
     SECOND_STREAM_KEY,
+    //  The key of OpenRouter (Assistant_OpenRouter.h): in the file of the
+    //  Claude API key.
+    OPENROUTER_KEY,
 };
-constexpr int SECRET_COUNT = 11;
+constexpr int SECRET_COUNT = 12;
 
 //  Reads every file with keys in the folder of the settings
 //  ("AIPlaysAll-...-Keys.json", "-Key.json", "-Token.json"), so that no text that
@@ -139,6 +143,15 @@ private:
 };
 
 
+//  A model of a service, as it was chosen from the service's list, with what the
+//  list said of it. The next look at the list brings that up to date.
+struct ChosenModel{
+    QString id;
+    QString name;
+    ModelFacts facts{};
+};
+
+
 struct Settings{
     //  The model of the chat. (A program in which Claude plays has the
     //  model among its own options.)
@@ -161,14 +174,26 @@ struct Settings{
     //  workspace needs it.
     QString api_workspace_id;
 
-    //  A model of the user's own instead of Claude (Assistant_Claude.h,
-    //  LocalModel): on, the address of its server and the model's name
-    //  there. Off (the default): Claude.
-    bool use_local_model = false;
+    //  Who answers (Assistant_AiService.h): for everything, and, with
+    //  "play_apart", another one for what plays.
+    AiService service = AiService::CLAUDE;
+    //  Its name as it was saved, of one that this build does not know.
+    QString service_not_known;
+    bool play_apart = false;
+    AiService play_service = AiService::CLAUDE;
+    QString play_service_not_known;
+
+    //  OpenRouter: the model for everything, and the one that plays when that
+    //  is another one.
+    ChosenModel openrouter_model;
+    ChosenModel openrouter_play_model;
+
+    //  A model of the user's own (Assistant_Claude.h, OtherModel): the address
+    //  of its server and the model's name there.
     QString local_url = "http://localhost:11434";
     QString local_model;
     //  What it costs there: US dollars for a million tokens read and written.
-    //  0: free. Negative: not filled in (LocalModel::price()).
+    //  0: free. Negative: not filled in (OtherModel::price()).
     double local_input_usd = -1;
     double local_output_usd = -1;
 

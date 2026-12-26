@@ -27,7 +27,7 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
     GET  /v1/screen                     the screen as a PNG
     GET  /v1/heat                       {phone}: the temperature of the phone's battery in degrees Celsius (null when it
                                         cannot be read)
-    GET  /v1/power?only=awake|locked    {awake, locked}: is the screen of the phone on (`dumpsys power`), and does it show the
+    GET  /v1/power?only=awake|locked|front  {awake, locked}: is the screen of the phone on (`dumpsys power`), and does it show the
                                         lock screen (`dumpsys window`); `only` asks for one of the two
     GET  /v1/display?only=wm|files      the shape of the screen as Android draws it: {wm} is what `wm size` says (the physical size and the
                                         override), {record, allow, no_adapt, paths} what the agent keeps for the change of the display (the record of
@@ -1393,20 +1393,38 @@ class Phone:
         return {"phone": phone}
 
     #  What `dumpsys window` says when the phone shows its lock screen (keyguard_showing() of spin_stop.py: any of these).
-    KEYGUARD_WORDS = ("mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true")
+    #  isStatusBarKeyguard is that of Android 10, which has none of the others.
+    KEYGUARD_WORDS = ("mKeyguardShowing=true", "isKeyguardShowing=true", "mShowingLockscreen=true", "KeyguardShowing=true", "isStatusBarKeyguard=true")
+
+    #  The windows that have the focus and the apps in front, one of each per display ("null" is left out).
+    FOCUS_RE = re.compile(r"mCurrentFocus=Window\{\S+ (?:u\d+ )?([^}\r\n]+)\}")
+    FRONT_APP_RE = re.compile(r"mFocusedApp=[^\r\n]*?ActivityRecord\{\S+ (?:u\d+ )?([^} \r\n]+)")
+
+    def window_state(self):
+        """`dumpsys window`, without the state that Android 10 to 14 saved when an app did not answer and show first for two hours: those
+        windows are not there any more."""
+        text = self.adb.run("shell", "dumpsys", "window")
+        start = text.find("WINDOW MANAGER LAST ANR")
+        end = text.find("WINDOW MANAGER POLICY STATE", start) if start >= 0 else -1
+        return text[:start] + text[end:] if end >= 0 else text
 
     def power(self, only=None):
         """What the bot asks of the phone now and then: `awake`, is the screen on (`dumpsys power` has mWakefulness=Awake), and `locked`,
         does it show the lock screen (`dumpsys window`, keyguard_showing() of spin_stop.py). `only` ("awake" or "locked") asks for one of them; the
-        other is then left out. A phone that does not answer is an error: neither a yes nor a no."""
-        if only not in (None, "awake", "locked"):
-            raise AgentError(400, "only must be awake or locked")
+        other is then left out. "front", which is only said when it is asked for: `focus`, the windows that have the focus, and `app`, the apps in front.
+        A phone that does not answer is an error: neither a yes nor a no."""
+        if only not in (None, "awake", "locked", "front"):
+            raise AgentError(400, "only must be awake, locked or front")
         answer = {}
         if only in (None, "awake"):
             answer["awake"] = "mWakefulness=Awake" in self.adb.run("shell", "dumpsys", "power")
         if only in (None, "locked"):
-            window = self.adb.run("shell", "dumpsys", "window")
+            window = self.window_state()
             answer["locked"] = any(word in window for word in self.KEYGUARD_WORDS)
+        if only == "front":
+            window = self.window_state()
+            for key, words in (("focus", self.FOCUS_RE), ("app", self.FRONT_APP_RE)):
+                answer[key] = list(dict.fromkeys(found.strip() for found in words.findall(window)))
         return answer
 
     def _record_text(self):

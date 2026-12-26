@@ -185,6 +185,44 @@ bool story_on_switch_home(ConsoleHandle& console, ProControllerContext& context)
     return shows();
 }
 
+namespace{
+
+//  The keyboard of a game in Simplified Chinese opens in Pinyin, which turns
+//  letters into Chinese. Its key for plain letters is in the bottom row, right
+//  under "v". The cursor does not read well on that row, so "v" is the check
+//  after it. The way is GamePilot's (letters_mode.ml).
+bool keyboard_to_letters(SwShStoryBackend& backend, ConsoleHandle& console, ProControllerContext& context){
+    constexpr SystemKeyboardKey V_KEY{.row = 3, .col = 3};
+    auto read_cursor = [&]() -> std::optional<SystemKeyboardKey>{
+        context.wait_for_all_requests();
+        const VideoSnapshot frame = console.video().snapshot();
+        return frame ? read_system_keyboard_cursor(frame) : std::nullopt;
+    };
+    for (size_t c = 0; c < 20; c++){
+        const std::optional<SystemKeyboardKey> cursor = read_cursor();
+        if (!cursor){
+            backend.wait(300ms);
+        }else if (cursor->row > V_KEY.row){
+            backend.tap(DPAD_UP, 300ms);
+        }else if (cursor->col > V_KEY.col){
+            backend.tap(DPAD_LEFT, 300ms);
+        }else if (cursor->col < V_KEY.col){
+            backend.tap(DPAD_RIGHT, 300ms);
+        }else if (cursor->row < V_KEY.row){
+            backend.tap(DPAD_DOWN, 300ms);
+        }else{
+            backend.tap(DPAD_DOWN, 300ms);
+            backend.tap(BUTTON_A, 400ms);
+            backend.tap(DPAD_UP, 300ms);
+            return read_cursor() == V_KEY;
+        }
+    }
+    return false;
+}
+
+}   //  namespace
+
+
 StoryResult make_story_new_game_on_console(
     ConsoleHandle& console, ProControllerContext& context,
     SwShStoryBackend& backend, const StoryNewGameChoices& choices
@@ -201,6 +239,12 @@ StoryResult make_story_new_game_on_console(
                 return std::nullopt;
             },
             [&](const std::string& name) -> StoryResult{
+                if (choices.language == StoryLanguage::CHINESE_SIMPLIFIED && !keyboard_to_letters(backend, console, context)){
+                    return Pokemon::StoryFailure{
+                        .code = "new_game_failed",
+                        .detail = "the keyboard for the name did not go from Pinyin to letters",
+                    };
+                }
                 FastCodeEntry::type_on_system_keyboard(console, context, name);
                 return std::nullopt;
             }

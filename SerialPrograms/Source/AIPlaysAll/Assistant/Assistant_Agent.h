@@ -61,6 +61,8 @@ class Agent{
 public:
     struct Settings{
         QString model;
+        //  Which of the user's choices answers (Assistant_AiService.h).
+        AiUse use = AiUse::CHAT;
         QString system;
         QString effort;
         int max_tokens = 24000;

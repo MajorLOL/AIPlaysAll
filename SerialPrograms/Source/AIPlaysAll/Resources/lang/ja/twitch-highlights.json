@@ -1,0 +1,4 @@
+{
+ "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while live). The links are in the tab Debug and the log.": "<b>クリップとハイライト：</b><br>ジムバッジの獲得、伝説のポケモンの捕獲、チャンピオンへの勝利のたびにタイトル付きのクリップを作成し（最長60秒）、色違いのたびにも作成します（色違いは1分に1本まで、配信中のみ）。リンクは「デバッグ」タブとログにあります。",
+ "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the highlight again. Needs <i>Answer in the chat</i>.": "<b>クリップのリンクをチャットに投稿：</b><br>各クリップのリンクをチャットにも投稿し、視聴者がハイライトをもう一度見られるようにします。<i>チャットに返信</i>をオンにしておく必要があります。"
+}

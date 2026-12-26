@@ -265,6 +265,23 @@ std::map<GameId, GameProfile> make_profiles(){
         PadKind::PRO_CONTROLLER,
         false,
     });
+    add(GameProfile{
+        GameId::INAZUMA_ELEVEN_VICTORY_ROAD,
+        "InazumaElevenVR:ClaudePlays",
+        "Inazuma Eleven VR",
+        "Inazuma Eleven: Victory Road",
+        "Inazuma Eleven: Victory Road",
+        "A football role-playing game. Outside a match: the left stick walks and ZR held runs, A talks, "
+        "examines and confirms, B cancels, X jumps, Y opens the map of the area, MINUS the map and the quests. "
+        "In a match: the left stick moves the player with the ball or the one nearest to it, B passes or "
+        "changes the player, A dodges with the ball and slides without it, X opens the zone in front of the "
+        "goal, L opens the tactics, R shows the special moves, PLUS pauses. The d-pad down gives the match to "
+        "the game's own Commander Mode and takes it back (it is there against an opponent that was beaten "
+        "before). A match goes on while you think: with Commander Mode on, only watch it and go through "
+        "the screens after it.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
     {
         //  Not one game: the console. The program does not know which game
         //  is in it, so it has no name for Claude.
@@ -538,6 +555,7 @@ const std::vector<GameId>& all_games(){
         GameId::ZELDA_BOTW,
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
+        GameId::INAZUMA_ELEVEN_VICTORY_ROAD,
         GameId::SPLATOON_3,
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
         GameId::DRAGON_QUEST_MONSTERS_4,

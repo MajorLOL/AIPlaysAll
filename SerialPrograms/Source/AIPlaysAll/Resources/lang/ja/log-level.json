@@ -1,0 +1,10 @@
+{
+ "<b>Output Window log level:</b>": "<b>出力ウィンドウのログレベル：</b>",
+ "Verbose: show every possible log line": "詳細：すべてのログを表示",
+ "Debug: show debug and other logs below": "デバッグ：デバッグと、この一覧でそれより下のログを表示",
+ "Info: (default) show info and other logs below": "情報：（デフォルト）情報と、この一覧でそれより下のログを表示",
+ "Warning: show warning and other logs below": "警告：警告と、この一覧でそれより下のログを表示",
+ "Error: show error and critical logs": "エラー：エラーと重大なログを表示",
+ "Critical: show only critical logs": "重大：重大なログのみを表示",
+ "Log level:": "ログレベル："
+}

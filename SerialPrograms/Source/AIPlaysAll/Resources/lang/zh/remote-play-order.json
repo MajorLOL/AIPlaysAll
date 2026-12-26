@@ -1,0 +1,6 @@
+{
+ "Press L and R on this board": "在此开发板上按 L 和 R",
+ "To make this board player %1 on the Switch: open Controllers > Change Grip/Order, press L and R on your own controller first (Joy-Cons: on both), then this button, then A on your own controller.": "要让此开发板成为 Switch 上的玩家 %1：打开“手柄”→“更改握法/顺序”，先在你自己的手柄上按 L 和 R（Joy-Con：左右两只都要按），然后点击此按钮，最后在你自己的手柄上按 A。",
+ "The board pressed L and R: on the Change Grip/Order screen it is now the next player. Press A on your own controller to finish.": "开发板已按下 L 和 R：在“更改握法/顺序”画面上，它现在是下一位玩家。请在你自己的手柄上按 A 完成。",
+ "No board for player %1 yet: invite the player or choose their gamepad first, then press this again.": "玩家 %1 还没有开发板：请先邀请该玩家或为其选择手柄，然后再次点击此按钮。"
+}

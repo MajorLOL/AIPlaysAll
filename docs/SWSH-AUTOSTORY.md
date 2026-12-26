@@ -12,7 +12,7 @@
 
 1. A new game needs a user of the console **without a save of this game**. The program never deletes a save: a second user on the Switch is the safe way to try it.
 2. Put the game on the **first tile** of the HOME screen and stay on HOME. A game that is running gets closed without saving. The program takes the user that the console offers first, which is the one who played last: start the game once with the empty user and close it again before the first run.
-3. Set *Game Language* (English, Spanish, French, German or Italian), *Player Look* and *Player Name*. English is the only language it was played in.
+3. Set *Game Language* (English, Spanish, French, German, Italian, Japanese with or without kanji, or Simplified or Traditional Chinese), *Player Look* and *Player Name*. A name has at most 12 characters, and at most 6 in Japanese and Chinese; it is typed in plain letters. English is the only language it was played in.
 4. *Checkpoints* is the part of the story to play. Start with `00.00` for a new game. The starter is always Sobble.
 
 The program saves after every checkpoint and sets the start checkpoint to the next one. To go on after a stop, press Start again.
@@ -29,10 +29,11 @@ With *Start again by itself after an error* the programs page then presses Start
 
 *Experimental, off by default, and only tried without a real model.* With *The AI rescues when stuck* on, [AI Plays](FEATURES.md) gets the game when a checkpoint used up its attempts: at the save before that checkpoint, with its steps and what went wrong as the goal. When it says that it is there, the program plays the next checkpoint and saves only when that passes, because the AI can be wrong and a save in the wrong place would lose the good one. Otherwise the run stops, with the save still before the hard part. After a rescue of the last checkpoint of a run nothing is saved: do that yourself. Each checkpoint is rescued once, and there are limits on the cost, the minutes and the rescues in a run.
 
-It plays with what is set in the *AI Assistant* under *Where the AI runs*:
+It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 
 - **Claude** (the model Haiku), billed to you by Anthropic;
-- **a local model** (Ollama, LM Studio or llama.cpp), which must see pictures and use tools. It costs nothing. On a slow computer, raise *Rescue: minutes at most*.
+- **another AI**, which must see pictures and use tools: that service bills you;
+- **a local model** (Ollama, LM Studio or llama.cpp), which must do the same. It costs nothing. On a slow computer, raise *Rescue: minutes at most*.
 
 ## The checkpoints
 

@@ -45,6 +45,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -54,6 +55,8 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QToolTip>
+#include <QUrl>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
@@ -1613,6 +1616,202 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
 
         panel.show_page(Assistant::Panel::Page::SETTINGS);
         save(window, "night-blue-claude-settings");
+
+        //  Another AI, through OpenRouter: chosen on the settings, signed in with
+        //  the browser, tested, and asked in the chat. The test answers for
+        //  OpenRouter as well.
+        {
+            std::vector<std::string> wrong;
+            const auto expect = [&](bool ok, const std::string& what){
+                if (!ok){
+                    wrong.push_back(what);
+                }
+            };
+            const auto named = [&](auto* like, const char* name){
+                using Widget = std::remove_pointer_t<decltype(like)>;
+                for (Widget* widget : panel.findChildren<Widget*>()){
+                    if (widget->accessibleName() == name){
+                        return widget;
+                    }
+                }
+                return (Widget*)nullptr;
+            };
+            const auto label_with = [&](const char* text){
+                const QList<QLabel*> labels = panel.findChildren<QLabel*>();
+                return std::any_of(labels.begin(), labels.end(), [&](QLabel* label){
+                    return label->isVisible() && label->text().contains(text);
+                });
+            };
+            const auto pick = [](QComboBox* box, int index){
+                box->setCurrentIndex(index);
+                emit box->activated(index);
+            };
+            QComboBox* everything = named((QComboBox*)nullptr, "The AI for everything");
+            QComboBox* plays = named((QComboBox*)nullptr, "The AI that plays");
+            QComboBox* model = named((QComboBox*)nullptr, "Model at OpenRouter");
+            QComboBox* play_model = named((QComboBox*)nullptr, "Model at OpenRouter that plays");
+            QPushButton* test = nullptr;
+            for (QPushButton* button : panel.findChildren<QPushButton*>()){
+                if (button->text() == "Test this AI"){
+                    test = button;
+                }
+            }
+            if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr){
+                expect(false, "the settings have no choice of another AI");
+            }else{
+                using Assistant::AiService;
+                using Assistant::AiUse;
+                expect(!model->isVisible() && everything->count() == 3 && plays->count() == 4, "without OpenRouter its part is hidden");
+                //  As after a new start with OpenRouter chosen: the list comes in
+                //  when the page opens.
+                panel.show_page(Assistant::Panel::Page::CHAT);
+                service.settings().openrouter_model = Assistant::ChosenModel();
+                service.settings().openrouter_play_model = Assistant::ChosenModel();
+                service.settings().service = AiService::OPENROUTER;
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                let_run(200);
+                expect(service.openrouter_models().size() == 4 && model->count() == 3, "the settings open with OpenRouter's list");
+                panel.show_start_page();
+                const QList<QComboBox*> choices = panel.findChildren<QComboBox*>();
+                expect(
+                    panel.page() == Assistant::Panel::Page::CHAT &&
+                    std::any_of(choices.begin(), choices.end(), [](QComboBox* box){
+                        return box->isVisible() && box->currentText() == "No model yet";
+                    }),
+                    "without its key the chat says so, not the page about Claude's key"
+                );
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                let_run(200);
+                expect(
+                    model->isVisible() && !play_model->isVisible() && model->count() == 3,
+                    "OpenRouter's part shows its models that see pictures (" + std::to_string(model->count()) + ")"
+                );
+                expect(
+                    !service.has_ai(AiUse::CHAT) && !service.has_ai(AiUse::PLAY),
+                    "without a key of OpenRouter no AI is ready: Claude does not take its place"
+                );
+                save(window, "night-blue-openrouter-start");
+
+                QString login_error = "no answer";
+                const QUrl login = service.sign_in_openrouter([&](const QString& problem){
+                    login_error = problem;
+                });
+                backend.signs_in_with(login);
+                const QUrl back(QUrlQuery(login).queryItemValue("callback_url", QUrl::FullyDecoded));
+                expect(login.host() == "openrouter.ai" && back.host() == "127.0.0.1", "the page to sign in: " + login.toString().toStdString());
+                QByteArray shown;
+                for (const char* query : {"/favicon.ico", "?code=a%2Bcode"}){
+                    QTcpSocket browser;
+                    browser.connectToHost(QString("127.0.0.1"), (quint16)back.port());
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::ConnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    browser.write("GET " + (query[0] == '/' ? QByteArray() : back.path().toUtf8()) + query + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+                    for (int waited = 0; waited < 3000 && browser.state() != QAbstractSocket::UnconnectedState; waited += 10){
+                        let_run(10);
+                    }
+                    shown += browser.readAll().left(12) + ";";
+                }
+                for (int waited = 0; waited < 3000 && login_error == "no answer"; waited += 10){
+                    let_run(10);
+                }
+                expect(
+                    shown == "HTTP/1.1 404;HTTP/1.1 200;" && login_error.isEmpty() &&
+                    service.secrets().get(Assistant::Secret::OPENROUTER_KEY) == Assistant::TestBackend::OPENROUTER_KEY,
+                    "signing in with the browser gives a key (" + shown.toStdString() + " " + login_error.toStdString() + ")"
+                );
+
+                model->lineEdit()->setText("gpt-6.2");
+                emit model->lineEdit()->editingFinished();
+                expect(
+                    service.settings().openrouter_model.id.isEmpty() && model->currentText().isEmpty(),
+                    "half a name chooses nothing"
+                );
+                pick(model, model->findData("openai/gpt-6.2-sol"));
+                expect(
+                    service.settings().openrouter_model.id == "openai/gpt-6.2-sol" && service.has_ai(AiUse::CHAT) &&
+                    label_with("$2.00 read, $10.00 written"),
+                    "a model is chosen from the list, with its price under it"
+                );
+
+                backend.claude_calls("look_at_screen", QJsonObject());
+                backend.claude_says("Red.");
+                const int to_claude = backend.requests_to_claude();
+                test->click();
+                for (int waited = 0; waited < 5000 && !label_with("It works: this AI can do all"); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    label_with("You can still spend $4.50 with it.") && label_with("It works: this AI can do all") &&
+                    backend.requests_to_openrouter().size() == 2 && backend.requests_to_openrouter().back().contains("image/png"),
+                    "the test of a model: the key, a tool and a picture"
+                );
+                QWidget* above = test->parentWidget();
+                while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr){
+                    above = above->parentWidget();
+                }
+                if (QScrollArea* area = qobject_cast<QScrollArea*>(above)){
+                    area->ensureWidgetVisible(test, 0, 160);
+                }
+                save(window, "night-blue-openrouter-tested");
+
+                //  Another model for what plays.
+                pick(plays, plays->findData((int)AiService::OPENROUTER));
+                pick(play_model, play_model->findData("google/gemini-test"));
+                expect(
+                    play_model->isVisible() &&
+                    service.other_model(AiUse::CHAT).model == "openai/gpt-6.2-sol" &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "what plays has a model of its own"
+                );
+                pick(everything, everything->findData((int)AiService::CLAUDE));
+                expect(
+                    !model->isVisible() && play_model->isVisible() && !service.other_model(AiUse::CHAT).active() &&
+                    service.other_model(AiUse::PLAY).model == "google/gemini-test",
+                    "and keeps it when Claude answers the rest"
+                );
+                pick(everything, everything->findData((int)AiService::OPENROUTER));
+                pick(plays, plays->findData((int)AiService::CLAUDE));
+                expect(
+                    !play_model->isVisible() && !service.other_model(AiUse::PLAY).active() && service.has_ai(AiUse::PLAY) &&
+                    service.other_model(AiUse::CHAT).active(),
+                    "Claude plays, and the chat stays with the other AI"
+                );
+
+                panel.show_start_page();
+                backend.claude_says("Hello from another AI.");
+                panel.send("Who are you?");
+                for (int waited = 0; waited < 5000 && (service.agent().busy() || waited < 100); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    backend.requests_to_openrouter().size() == 3 && backend.requests_to_claude() == to_claude,
+                    "the chat asks the other AI, and Claude nothing"
+                );
+                save(window, "night-blue-openrouter-chat");
+
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(plays, 0);
+                pick(everything, 0);
+                expect(
+                    service.has_ai(AiUse::CHAT) && !service.other_model(AiUse::CHAT).active() && !model->isVisible(),
+                    "and back to Claude"
+                );
+                service.secrets().set(Assistant::Secret::OPENROUTER_KEY, QString(), error);
+            }
+            if (wrong.empty()){
+                logger.log(
+                    "UI test: another AI through a made-up OpenRouter: signed in, chosen, tested and asked, and back to Claude.",
+                    COLOR_BLUE
+                );
+            }
+            for (const std::string& what : wrong){
+                failed++;
+                logger.log("UI test: another AI through OpenRouter did not do as it should: " + what, COLOR_RED);
+            }
+        }
         panel.show_start_page();
         set_look(UiThemeMode::POCKET_DAY);
         save(window, "day-blue-claude");
@@ -3278,6 +3477,16 @@ int check_history_frames(Logger& logger){
             logger.log("History frames test: no video can be written on this computer, so none was looked at.", COLOR_ORANGE);
         }else{
             check(is_finished_mp4(data), "the video of an error report is seen as finished once it is saved");
+
+            //  A clip of the same frames, in a size for a small file.
+            const QString clip_path = folder.filePath("Clip.mp4");
+            constexpr uint64_t CLIP_BYTES = 1024 * 1024;
+            QFile clip(clip_path);
+            const QByteArray clip_data =
+                tracker.save_clip(clip_path.toStdString(), CLIP_BYTES) && clip.open(QIODevice::ReadOnly)
+                    ? clip.readAll()
+                    : QByteArray();
+            check(is_finished_mp4(clip_data) && (uint64_t)clip_data.size() <= CLIP_BYTES, "a clip is written within its size");
         }
     }
 

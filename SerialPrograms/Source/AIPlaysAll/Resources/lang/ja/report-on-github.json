@@ -1,0 +1,6 @@
+{
+ "Report on GitHub": "GitHubで報告",
+ "The report opens in your browser. Drag the test log in from the folder Debug.": "レポートがブラウザーで開きます。Debugフォルダーからテストログをドラッグして追加してください。",
+ "The report opens in your browser. The test log is copied: press Ctrl+V in Debug report, then Submit.": "レポートがブラウザーで開きます。テストログはコピー済みです。「Debug report」の欄でCtrl+Vを押し、「Submit」を押してください。",
+ "Opens a bug report on GitHub, filled in from this run, and copies the test log zip: press Ctrl+V in Debug report, look it over and press Submit. You need a GitHub account; nothing is sent without you.": "この実行の内容を記入したバグ報告をGitHubで開き、テストログのzipをコピーします。「Debug report」の欄でCtrl+Vを押し、内容を確認してから「Submit」を押してください。GitHubアカウントが必要です。勝手に送信されることはありません。"
+}

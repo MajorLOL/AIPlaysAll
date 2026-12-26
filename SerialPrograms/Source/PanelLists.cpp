@@ -87,6 +87,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Splatoon 3, a tile of its own since it has a program of its
     //  own (Draw a post, AIPlaysAll_SplatoonPost.h), with AI Plays and Macro.
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::SPLATOON_3));
+    //  AIPlaysAll: Inazuma Eleven: Victory Road, the same (Repeat matches, Ryry
+    //  Noodles and Hecaton Stairway, AIPlaysAll_InazumaEleven.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::INAZUMA_ELEVEN_VICTORY_ROAD));
     //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
     //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));

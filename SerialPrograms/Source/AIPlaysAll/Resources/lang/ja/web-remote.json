@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>ブラウザーの視聴ページ：</b><br>各ゲーム機の映像とログが見られ、プログラムを開いて開始・停止できるページです。スマホや別のPCからも使えます（Windows、Linux、macOS）。トークン付きのアドレスは、起動時にログに表示されます：http://127.0.0.1:port/?t=token",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>視聴ページのパスワード：</b><br>長いアドレスの代わりに、このパスワードでログインします（http://this-computer:port/login）。空欄：トークン付きのアドレスでのみ使えます。パスワードを5回間違えると、そのデバイスは1分間ロックされます。",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "パスワードでのログインはオフになっています。AIPlaysAllのログに表示されるトークン付きのアドレスを開くか、設定（「視聴ページのパスワード」）でパスワードを設定してください。",
+ "Open a program": "プログラムを開く",
+ "Open": "開く",
+ "Opening...": "開いています...",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "プログラムの一覧がまだありません。AIPlaysAllのウィンドウは開いていますか？",
+ "That did not work:": "うまくいきませんでした：",
+ "AIPlaysAll: sign in": "AIPlaysAll：ログイン",
+ "Sign in": "ログイン",
+ "Wrong password.": "パスワードが違います。",
+ "Too many wrong passwords. Wait a minute and try again.": "パスワードの間違いが多すぎます。1分待ってから、もう一度試してください。"
+}

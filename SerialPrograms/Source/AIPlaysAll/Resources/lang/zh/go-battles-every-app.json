@@ -1,0 +1,5 @@
+{
+ "GO Battle League: fight the battles first, in every Pokémon GO app (each account its own battles). Against real trainers: the likeliest to be reported and banned, and never on a stream": "GO 对战联盟：先进行对战，在每个 Pokémon GO 应用中都进行（每个账号有各自的对战）。对手是真实的训练家：最容易被举报和封号，切勿在直播中进行",
+ "<b>Battles:</b><br>How many battles in one run, for each Pokémon GO app that fights.": "<b>对战场数：</b><br>在一次运行中，每个参与对战的 Pokémon GO 应用进行多少场对战。",
+ "<b>Pokémon GO app:</b><br>In Auto play every Pokémon GO app fights (each one is another account): this is the one that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app, like com.nianticlabs.pokemongo.ares.": "<b>Pokémon GO 应用：</b><br>在 Auto play 中，每个 Pokémon GO 应用都会进行对战（每个都是另一个账号）：此处为最先进行的应用。在其他程序中，则为所玩的应用。留空：第一个应用（com.nianticlabs.pokemongo）。否则填写应用名称，例如 com.nianticlabs.pokemongo.ares。"
+}

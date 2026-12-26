@@ -1,0 +1,7 @@
+{
+ "Player %1: not added": "玩家 %1：未添加",
+ "Player %1: active": "玩家 %1：已激活",
+ "Player %1: not active yet": "玩家 %1：尚未激活",
+ "All %1 co-op controllers are active": "%1 个 Co-op 手柄全部已激活",
+ "%1 of %2 co-op controllers are active": "%2 个 Co-op 手柄中有 %1 个已激活"
+}

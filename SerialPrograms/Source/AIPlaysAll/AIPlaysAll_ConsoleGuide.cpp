@@ -5,7 +5,7 @@
  *
  *  Every text here goes through tr_ui, one sentence or one item of a list at
  *  a time, without tags: the tags are put around it here. A text that is
- *  added must be added to the four languages (Resources/lang): the language
+ *  added must be added to every language (Resources/lang): the language
  *  test checks that each of them has every text of the guide.
  *
  */

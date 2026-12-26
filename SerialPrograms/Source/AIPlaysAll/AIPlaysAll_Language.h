@@ -4,8 +4,9 @@
  *  (https://github.com/PokemonAutomation/).
  *
  *  The language of the menus, the settings and the explanations. English is
- *  the language of the program and stays the default; Dutch, German, French
- *  and Spanish come with it, and "Other" reads a file of your own.
+ *  the language of the program and stays the default; Dutch, German, French,
+ *  Spanish, Japanese and Chinese (Simplified) come with it, and "Other" reads
+ *  a file of your own.
  *
  *  How it works
  *  ------------
@@ -34,7 +35,7 @@
  *  Your own language
  *  -----------------
  *  "Other" in the list reads Languages/custom.json next to the program. The
- *  same file format works for any language; files of the four languages
+ *  same file format works for any language; files of the languages
  *  that come with the program can be overridden the same way
  *  (Languages/nl.json, ...): what is in the file wins. With a language
  *  other than English, the texts that were looked up and not found are

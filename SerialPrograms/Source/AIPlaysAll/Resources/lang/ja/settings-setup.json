@@ -1,0 +1,6 @@
+{
+ "<b>Setup:</b><br>The language, the console and the microcontroller, and the address of a Raspberry Pi or of a console on the network, with the steps for each, full screen like at the first start. These are set there, not here.": "<b>セットアップ：</b><br>言語、ゲーム機、マイコンボード、Raspberry Piやネットワーク上のゲーム機のアドレスを、それぞれの手順に沿って設定します。初回起動時と同じように全画面で表示されます。これらはこのページではなく、セットアップで設定します。",
+ "The address of the Raspberry Pi is not set. Open the setup (Settings, \"Open the setup\") and pick the Wii U: it asks for the address.": "Raspberry Piのアドレスが設定されていません。セットアップを開き（「設定」の「セットアップを開く」）、Wii Uを選んでください。そこでアドレスを入力します。",
+ "The address of the Vita is not set. Open the setup (Settings, \"Open the setup\") and pick the Vita: it asks for the address (Settings, Network, Wi-Fi Settings on the Vita shows it).": "Vitaのアドレスが設定されていません。セットアップを開き（「設定」の「セットアップを開く」）、Vitaを選んでください。そこでアドレスを入力します（Vitaの「設定」 > 「ネットワーク」 > 「Wi-Fi設定」に表示されます）。",
+ "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection).": "3DSのアドレスが設定されていません。セットアップを開き（「設定」の「セットアップを開く」）、3DSを選んでください。そこでアドレスを入力します（Luma3DSのRosalinaメニューの「Misc. settings」 > 「InputRedirection」に表示されます）。"
+}
