@@ -59,8 +59,10 @@ enum class Secret{
     //  The key of OpenRouter (Assistant_OpenRouter.h): in the file of the
     //  Claude API key.
     OPENROUTER_KEY,
+    //  The key of OpenAI (Assistant_OpenAi.h): likewise.
+    OPENAI_KEY,
 };
-constexpr int SECRET_COUNT = 12;
+constexpr int SECRET_COUNT = 13;
 
 //  Reads every file with keys in the folder of the settings
 //  ("AIPlaysAll-...-Keys.json", "-Key.json", "-Token.json"), so that no text that
@@ -183,8 +185,11 @@ struct Settings{
     AiService play_service = AiService::CLAUDE;
     QString play_service_not_known;
 
-    //  OpenRouter: the model for everything, and the one that plays when that
-    //  is another one.
+    //  OpenAI: the model for everything, and the one that plays when that is
+    //  another one. (What they cost is not saved: Assistant_OpenAi.h has it.)
+    ChosenModel openai_model{Models::OPENAI_DEFAULT, QString()};
+    ChosenModel openai_play_model;
+    //  OpenRouter: the same two.
     ChosenModel openrouter_model;
     ChosenModel openrouter_play_model;
 

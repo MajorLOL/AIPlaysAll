@@ -37,7 +37,7 @@ namespace Assistant{
 
 namespace{
 
-const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key", "openrouter_key"};
+const char* const SECRET_NAMES[SECRET_COUNT] = {"claude_api_key", "github_token", "mobile_token", "mcp_token", "twitch_token", "obs_password", "twitch_refresh", "twitch_stream_key", "phone_feed_key", "local_model_key", "second_stream_key", "openrouter_key", "openai_key"};
 
 #ifdef _WIN32
 
@@ -414,6 +414,7 @@ struct ServiceName{
 };
 const ServiceName SERVICE_NAMES[] = {
     {AiService::CLAUDE, "claude"},
+    {AiService::OPENAI, "openai"},
     {AiService::OPENROUTER, "openrouter"},
     {AiService::LOCAL, "local"},
 };
@@ -507,6 +508,11 @@ void Settings::load(const QString& file_path){
             : AiService::CLAUDE;
     }
     play_apart = read_service(object.value("play_service"), play_service, play_service_not_known);
+    text("openai_model", openai_model.id);
+    text("openai_play_model", openai_play_model.id);
+    if (openai_model.id.isEmpty()){
+        openai_model = Settings().openai_model;
+    }
     openrouter_model = read_model(object.value("openrouter_model").toObject());
     openrouter_play_model = read_model(object.value("openrouter_play_model").toObject());
     if (object.value("local_input_usd").isDouble()){
@@ -566,6 +572,8 @@ bool Settings::save(const QString& file_path) const{
             !play_apart ? QString() :
             play_service == AiService::NOT_KNOWN ? play_service_not_known : service_name(play_service)
         },
+        {"openai_model", openai_model.id},
+        {"openai_play_model", openai_play_model.id},
         {"openrouter_model", model_object(openrouter_model)},
         {"openrouter_play_model", model_object(openrouter_play_model)},
         //  (For a build from before OpenRouter.)

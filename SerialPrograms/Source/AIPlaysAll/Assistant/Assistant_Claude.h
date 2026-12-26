@@ -87,7 +87,7 @@ struct ModelChoice{
     QString id;         //  As the API wants it: "claude-sonnet-5-6".
     QString name;       //  "Claude Sonnet 5.6"
     QString line;       //  "opus", "sonnet", "haiku", "fable"... or empty.
-    //  Only of a model of OpenRouter (Assistant_OpenRouter.h).
+    //  Not of a model of Claude (Assistant_Models.h) or of the user's own.
     ModelFacts facts{};
 };
 
@@ -132,9 +132,10 @@ private:
 };
 
 
-//  A model that is not Claude at Anthropic: one at OpenRouter
-//  (Assistant_OpenRouter.h), or one at a server of the user's own. All of
-//  them speak the Messages API of Claude, at an address of their own.
+//  A model that is not Claude at Anthropic: one at OpenAI (Assistant_OpenAi.h)
+//  or at OpenRouter (Assistant_OpenRouter.h), or one at a server of the user's
+//  own. All but OpenAI speak the Messages API of Claude, at an address of their
+//  own.
 //  Whatever the program asks for then goes to that model, under that model's
 //  name; the model of a request (a Claude model) is not used. Nothing goes to
 //  Anthropic.

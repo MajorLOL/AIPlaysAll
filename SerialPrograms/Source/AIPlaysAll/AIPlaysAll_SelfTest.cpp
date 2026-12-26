@@ -1797,8 +1797,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
         save(window, "night-blue-claude-settings");
 
         //  Another AI, through OpenRouter: chosen on the settings, signed in with
-        //  the browser, tested, and asked in the chat. The test answers for
-        //  OpenRouter as well.
+        //  the browser, tested, and asked in the chat. Then one at OpenAI, with a
+        //  key. The test answers for both as well.
         {
             std::vector<std::string> wrong;
             const auto expect = [&](bool ok, const std::string& what){
@@ -1830,17 +1830,25 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             QComboBox* model = named((QComboBox*)nullptr, "Model at OpenRouter");
             QComboBox* play_model = named((QComboBox*)nullptr, "Model at OpenRouter that plays");
             QPushButton* test = nullptr;
+            QPushButton* test_openai = nullptr;
+            QComboBox* model_openai = named((QComboBox*)nullptr, "Model at OpenAI");
+            QLineEdit* key_openai = named((QLineEdit*)nullptr, "Key of OpenAI");
             for (QPushButton* button : panel.findChildren<QPushButton*>()){
                 if (button->text() == "Test this AI"){
-                    test = button;
+                    (model != nullptr && button->parentWidget() == model->parentWidget() ? test : test_openai) = button;
                 }
             }
-            if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr){
+            if (everything == nullptr || plays == nullptr || model == nullptr || play_model == nullptr || test == nullptr ||
+                test_openai == nullptr || model_openai == nullptr || key_openai == nullptr
+            ){
                 expect(false, "the settings have no choice of another AI");
             }else{
                 using Assistant::AiService;
                 using Assistant::AiUse;
-                expect(!model->isVisible() && everything->count() == 3 && plays->count() == 4, "without OpenRouter its part is hidden");
+                expect(
+                    !model->isVisible() && !model_openai->isVisible() && everything->count() == 4 && plays->count() == 5,
+                    "with Claude the parts of the others are hidden"
+                );
                 //  As after a new start with OpenRouter chosen: the list comes in
                 //  when the page opens.
                 panel.show_page(Assistant::Panel::Page::CHAT);
@@ -1849,7 +1857,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 service.settings().service = AiService::OPENROUTER;
                 panel.show_page(Assistant::Panel::Page::SETTINGS);
                 let_run(200);
-                expect(service.openrouter_models().size() == 4 && model->count() == 3, "the settings open with OpenRouter's list");
+                expect(service.service_models(AiService::OPENROUTER).size() == 4 && model->count() == 3, "the settings open with OpenRouter's list");
                 panel.show_start_page();
                 const QList<QComboBox*> choices = panel.findChildren<QComboBox*>();
                 expect(
@@ -1927,11 +1935,14 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     backend.requests_to_openrouter().size() == 2 && backend.requests_to_openrouter().back().contains("image/png"),
                     "the test of a model: the key, a tool and a picture"
                 );
-                QWidget* above = test->parentWidget();
-                while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr){
-                    above = above->parentWidget();
-                }
-                if (QScrollArea* area = qobject_cast<QScrollArea*>(above)){
+                const auto area_of = [](QWidget* inside){
+                    QWidget* above = inside->parentWidget();
+                    while (above != nullptr && qobject_cast<QScrollArea*>(above) == nullptr){
+                        above = above->parentWidget();
+                    }
+                    return qobject_cast<QScrollArea*>(above);
+                };
+                if (QScrollArea* area = area_of(test)){
                     area->ensureWidgetVisible(test, 0, 160);
                 }
                 save(window, "night-blue-openrouter-tested");
@@ -1979,16 +1990,91 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     "and back to Claude"
                 );
                 service.secrets().set(Assistant::Secret::OPENROUTER_KEY, QString(), error);
+
+                //  OpenAI, with a key to paste.
+                pick(everything, everything->findData((int)AiService::OPENAI));
+                expect(
+                    model_openai->isVisible() && !model->isVisible() && model_openai->count() == 4 &&
+                    model_openai->currentText() == "GPT-6.1 Terra" && !service.has_ai(AiUse::CHAT),
+                    "OpenAI's part shows the models that this version knows, and waits for a key"
+                );
+                const auto paste = [&](const char* key){
+                    key_openai->setText(key);
+                    emit key_openai->returnPressed();
+                    let_run(200);
+                };
+                paste("sk-wrong");
+                expect(label_with("OpenAI did not accept the key"), "a wrong key of OpenAI is told at once");
+                paste(Assistant::TestBackend::OPENAI_KEY);
+                expect(
+                    !label_with("OpenAI did not accept the key") && model_openai->count() == 4 &&
+                    model_openai->findData("gpt-6.5-sol") >= 0 && model_openai->findData("gpt-6.3-astra") < 0,
+                    "with the right one the list has what this key can use"
+                );
+                const auto type = [&](const char* text){
+                    model_openai->lineEdit()->setText(text);
+                    model_openai->lineEdit()->setModified(true);
+                    emit model_openai->lineEdit()->editingFinished();
+                    let_run(20);
+                    return service.settings().openai_model.id;
+                };
+                expect(
+                    type("sk-proj-a-key-in-the-wrong-field") == "gpt-6.1-terra" && label_with("There is no such model in the list") &&
+                    type("gpt-6.3-astra") == "gpt-6.1-terra" && model_openai->currentText() == "GPT-6.1 Terra",
+                    "what is no model of this key is not taken for one"
+                );
+                expect(
+                    type("GPT-5.4") == "gpt-5.4" && !label_with("There is no such model in the list") && label_with("$2.50 read, $15.00 written") &&
+                    type("") == "gpt-6.1-terra",
+                    "an older one that the key can use is, and without any it is the usual one"
+                );
+                pick(model_openai, model_openai->findData("gpt-6-luna"));
+                expect(
+                    service.other_model(AiUse::PLAY).model == "gpt-6-luna" && service.has_ai(AiUse::PLAY) &&
+                    label_with("$0.10 read, $0.50 written"),
+                    "a model of OpenAI is chosen, with its price under it"
+                );
+                backend.claude_calls("look_at_screen", QJsonObject());
+                backend.claude_says("Red.");
+                test_openai->click();
+                for (int waited = 0; waited < 5000 && !label_with("It works: this AI can do all"); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    label_with("Key: OpenAI takes it.") && label_with("It works: this AI can do all") &&
+                    backend.requests_to_openai().size() == 2 && backend.requests_to_openai().back().contains("function_call_output") &&
+                    backend.requests_to_openai().back().contains("data:image/png;base64,"),
+                    "the test of a model of OpenAI: the key, a tool and a picture"
+                );
+                if (QScrollArea* area = area_of(test_openai)){
+                    area->ensureWidgetVisible(model_openai, 0, 260);
+                }
+                save(window, "night-blue-openai");
+                panel.show_start_page();
+                backend.claude_says("Hello from GPT.");
+                panel.send("Who are you?");
+                for (int waited = 0; waited < 5000 && (service.agent().busy() || waited < 100); waited += 20){
+                    let_run(20);
+                }
+                expect(
+                    backend.requests_to_openai().size() == 3 && backend.requests_to_openrouter().size() == 3 &&
+                    backend.requests_to_claude() == to_claude,
+                    "the chat asks OpenAI, and nobody else"
+                );
+                panel.show_page(Assistant::Panel::Page::SETTINGS);
+                pick(everything, 0);
+                expect(service.has_ai(AiUse::CHAT) && !model_openai->isVisible(), "and back to Claude from OpenAI");
+                service.secrets().set(Assistant::Secret::OPENAI_KEY, QString(), error);
             }
             if (wrong.empty()){
                 logger.log(
-                    "UI test: another AI through a made-up OpenRouter: signed in, chosen, tested and asked, and back to Claude.",
+                    "UI test: another AI through a made-up OpenRouter and OpenAI: chosen, tested and asked, and back to Claude.",
                     COLOR_BLUE
                 );
             }
             for (const std::string& what : wrong){
                 failed++;
-                logger.log("UI test: another AI through OpenRouter did not do as it should: " + what, COLOR_RED);
+                logger.log("UI test: another AI did not do as it should: " + what, COLOR_RED);
             }
         }
         panel.show_start_page();
