@@ -518,14 +518,15 @@ AutoStory::AutoStory()
         "<b>The AI rescues when stuck (experimental):</b><br>When a step of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
         "same save), the AutoStory plays from the save up to that step again, and AI Plays gets a small budget for "
-        "that one step: the AI (Claude Haiku, "
-        "the cheapest model, with a Claude API key) looks at the screen and plays with the AutoStory's own walking, battles and text. "
+        "that one step: the AI (with a Claude API key: Claude Haiku, "
+        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
         "The program checks on the video whether the player stands where the step ends. If so, the AutoStory goes "
         "on from there by itself; if not, the retries go on as without this. Once a step, and not for buying, "
-        "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\" "
-        "(with your Claude API key each request is billed to you by Anthropic, and the pictures of the game go to Anthropic). Not with "
-        "the Twitch chat on: then the chat's rescue mission does this.<br>"
-        "<b>Not tested on a console yet,</b> and not with a real API key: watch it the first times.",
+        "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\": "
+        "the pictures of the game go to it, and with an API key its service bills you for each request. With the "
+        "Twitch chat on, the chat's rescue mission does this instead. (Not on a ChatGPT plan, which OpenAI lets only "
+        "you use: then it is this one.)<br>"
+        "<b>Not tested on a console yet,</b> and not with a real account: watch it the first times.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
@@ -4115,6 +4116,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.chat_detour_waiting = [stream]{
             return stream->waiting().has_value();
         };
+        //  The streamer hears it now, not after the first vote.
+        const std::string no_detours = AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true);
+        if (!no_detours.empty()){
+            env.log("Twitch: the AI cannot play what the chat votes for: " + no_detours, COLOR_ORANGE);
+        }
     };
     auto stop_twitch = [&]{
         rt.battle.shiny_ask = nullptr;
@@ -4449,7 +4455,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
             const StoryRescueResult way_back = play_story_rescue(
                 env, context, goal, AIPlaysAll::Twitch::global_twitch_settings().MAX_COST, 80, limit_ms,
-                &TAKEOVER, "The AI walks back"
+                &TAKEOVER, "The AI walks back", nullptr, true
             );
             twitch->add_cost(way_back.for_budget);
             back = story_back_to_spot(rt, spot, facing, where);
@@ -4478,13 +4484,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  AutoStory came back to it from the save, and the AI plays that one step
     //  from here, with a tip of the Twitch chat if the chat is on. Reached (the
     //  video is asked where the player stands): the path goes on after it.
+    //  With the chat on and an AI that does not play for viewers (a ChatGPT
+    //  plan), it is the user's own rescue (CLAUDE_RESCUE).
     rt.rescue_here = [&](size_t step) -> size_t{
         const StorySegment& segment = script.segments[current_segment];
         const auto found = rescue_plans.find({current_segment, step});
         rt.rescue_steps.erase({segment.id, step});
-        if (found == rescue_plans.end() || rt.in_safari || rt.laps.on ||
-            (!twitch && (!CLAUDE_RESCUE || claude_rescues >= RESCUE_COUNT))
-        ){
+        if (found == rescue_plans.end() || rt.in_safari || rt.laps.on){
+            return step;
+        }
+        const std::string no_chat_rescue = twitch
+            ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true)
+            : std::string();
+        const bool chat_rescue = twitch && no_chat_rescue.empty();
+        if (!chat_rescue && (!CLAUDE_RESCUE || claude_rescues >= RESCUE_COUNT)){
+            if (twitch){
+                env.log("AI rescue: not possible: " + no_chat_rescue + " The program tries the step itself.", COLOR_ORANGE);
+            }
             return step;
         }
         const StoryRescuePlan plan = found->second;
@@ -4545,7 +4561,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         bool played = false;
         bool reached = false;
         std::string note;
-        if (twitch){
+        if (chat_rescue){
             env.log("Twitch: a rescue mission: the chat gives a tip, and the AI tries this one step: " + label + ".", COLOR_PURPLE);
             const AIPlaysAll::Twitch::Choice tip = twitch->rescue_vote(where, context);
             const ChatDeviationResult rescue = play_chat_deviation(
@@ -5425,7 +5441,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the Twitch chat (its rescue mission) after two failures from
                 //  this save, without it with CLAUDE_RESCUE, then also after
                 //  one where the player did not move after the 3 recoveries of
-                //  the walk. Once a step, and CLAUDE_RESCUE at most RESCUE_COUNT
+                //  the walk. (With the chat on, but an AI that does not play for
+                //  viewers: CLAUDE_RESCUE, after two failures.) Once a step, and CLAUDE_RESCUE at most RESCUE_COUNT
                 //  times in a run. Not for a battle that was lost: the AI
                 //  fights with the program's own battle routine and the same
                 //  team (the chat may have a tip that helps, items say). Not
@@ -5437,9 +5454,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the reset may be a third step's).
                 bool rescue_planned = false;
                 const bool stuck_walking = last_failure.find("does not move") != std::string::npos;
-                const bool rescue_now = twitch
-                    ? failures >= 2
-                    : CLAUDE_RESCUE && claude_rescues < RESCUE_COUNT && !whited_out && (failures >= 2 || stuck_walking);
+                const std::string no_chat_rescue = twitch && failures >= 2
+                    ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true)
+                    : std::string();
+                const bool own_rescue = (!twitch || !no_chat_rescue.empty()) &&
+                    CLAUDE_RESCUE && claude_rescues < RESCUE_COUNT && !whited_out && (failures >= 2 || stuck_walking);
+                const bool rescue_now = own_rescue || (twitch && failures >= 2);
                 if (rescue_now && !place_left_now && resume_segment == current_segment && current_segment <= last &&
                     rt.segment_id == segment.id
                 ){
@@ -5451,7 +5471,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         plan.why_not = "the AI had its try at this step";
                     }
                     if (plan.possible()){
-                        plan.why_not = AIPlaysAll::Assistant::PlaySession::why_unavailable(context);
+                        plan.why_not = own_rescue
+                            ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context)
+                            : no_chat_rescue;
                     }
                     const std::string at = segment_name(segment) + " step " + std::to_string(rt.step_index + 1);
                     if (plan.possible()){

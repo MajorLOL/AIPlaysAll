@@ -1,0 +1,18 @@
+{
+ "<b>Also Those That Need an Item:</b><br>Poliwhirl, Slowpoke, Onix, Scyther, Seadra, Porygon and Clamperl evolve in a trade only while they hold their item. Both games need the National Dex: without it they do not evolve, or cannot come back.": "<b>どうぐが必要なポケモンも含める：</b><br>ニョロゾ（Poliwhirl）、ヤドン（Slowpoke）、イワーク（Onix）、ストライク（Scyther）、シードラ（Seadra）、ポリゴン（Porygon）、パールル（Clamperl）は、対応するどうぐを持っているときだけ、通信交換で進化します。両方のゲームに全国図鑑が必要です。全国図鑑がないと、進化しないか、元のゲームに戻せません。",
+ "<b>Game Language of Console 0:</b>": "<b>Console 0のゲームの言語：</b>",
+ "<b>Game Language of Console 1:</b>": "<b>Console 1のゲームの言語：</b>",
+ "<b>Slot 1:</b>": "<b>1番目：</b>",
+ "<b>Slot 2:</b>": "<b>2番目：</b>",
+ "<b>Slot 3:</b>": "<b>3番目：</b>",
+ "<b>Slot 4:</b>": "<b>4番目：</b>",
+ "<b>Slot 5:</b>": "<b>5番目：</b>",
+ "<b>Slot 6:</b>": "<b>6番目：</b>",
+ "<b>What to Trade:</b>": "<b>交換する内容：</b>",
+ "<b>You need:</b> two Switches with FireRed or LeafGreen, and for each a board and a capture card of its own. Console 0 starts with the ones of the setup page: choose the other two at Console 1.<br><b>Start:</b> in both games, put the Pokémon to trade in the party (two or more in each party, and healed), go to the second floor of a Pokémon Center, and stand right in front of the lady of the DIRECT CORNER, on the right. Go there once by hand if the game has not explained that floor yet. Keep the Switches close together, and leave the HOME button alone: it breaks the connection.<br><b>The games save before and after every trade:</b> a trade for good cannot be undone. The happiness of a traded Pokémon starts at 70 again, also of one that comes back.<br><b>One goes along:</b> for each that evolves, a Pokémon of the other party that does not evolve in a trade goes the other way and comes back, the last one if there are more. Put one there that you do not mind.<br><b>New moves:</b> a Pokémon that knows four moves does not learn a new one when it evolves.<br><b>Experimental:</b> not tried on two Switches yet. Stay with it the first time, and tell us how it goes.": "<b>必要なもの：</b>「ファイアレッド」か「リーフグリーン」が入ったSwitchを2台、それぞれに専用のマイコンボードとキャプチャーボードを1つずつ。Console 0は、最初はセットアップページで選んだものを使います。もう1組はConsole 1で選んでください。<br><b>始め方：</b>両方のゲームで、交換するポケモンを手持ちに入れ（どちらの手持ちも2匹以上で、回復済みにしてください）、ポケモンセンターの2階へ行き、右側にあるダイレクトコーナー（DIRECT CORNER）の女性の正面に立ってください。ゲームで2階の説明をまだ聞いていない場合は、先に一度、自分で行ってください。2台のSwitchは近くに置き、HOMEボタンには触れないでください。押すと通信が切れます。<br><b>ゲームは交換のたびに、その前後でセーブします：</b>戻さない交換は、取り消せません。交換したポケモンのなつき度は70に戻ります。元のゲームに戻ってきたポケモンも同じです。<br><b>代わりに1匹が行き来します：</b>進化するポケモン1匹ごとに、もう一方の手持ちから、交換で進化しないポケモンが1匹、代わりに渡され、また戻ってきます。候補が複数いる場合は、いちばん後ろのポケモンです。そうなってもかまわないポケモンを入れておいてください。<br><b>新しいわざ：</b>わざを4つ覚えているポケモンは、進化しても新しいわざを覚えません。<br><b>実験的：</b>2台のSwitchではまだ試していません。初回はそばで見守り、結果を知らせてください。",
+ "Find the ones that evolve by their names, trade them and trade back": "交換で進化するポケモンを名前で探し、交換してから元に戻す",
+ "Slots to Trade (each goes to the same slot of the other game)": "交換する位置（もう一方のゲームの同じ位置と交換します）",
+ "The ticked slots: trade them and trade back": "チェックした位置：交換してから元に戻す",
+ "The ticked slots: trade them for good": "チェックした位置：交換したままにする",
+ "Trade between two Switches that are both connected to this computer, each with its own board and capture card: for the Pokémon that only evolve in a trade, and for those of the other version.": "このパソコンにつないだ2台のSwitchの間でポケモンを交換します。それぞれに専用のマイコンボードとキャプチャーボードが必要です。通信交換でしか進化しないポケモンや、もう一方のバージョンのポケモンのためのプログラムです。"
+}

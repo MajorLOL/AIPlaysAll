@@ -31,6 +31,16 @@ MultiConsoleSystemOption::MultiConsoleSystemOption(
 {
     for (size_t c = 0; c < m_max_consoles; c++){
         m_consoles.emplace_back(option_factory(c));
+        //  AIPlaysAll: the capture card, the sound and the board of the setup page
+        //  are for the first console. The others wait until theirs are chosen,
+        //  instead of opening the same ones once more.
+        if (c != 0){
+            m_consoles[c]->m_video.m_none_chosen = true;
+            m_consoles[c]->m_audio.m_none_chosen = true;
+            for (ControllerOption& controller : m_consoles[c]->m_controllers){
+                controller.m_first_console = false;
+            }
+        }
         //  AIPlaysAll: one console must not take the capture card of another.
         if (m_max_consoles > 1){
             m_consoles[c]->m_video.m_find_moved_card = false;
@@ -71,7 +81,18 @@ void MultiConsoleSystemOption::load_json(const JsonValue& json){
             size_t c = 0;
             size_t stop = std::min(m_max_consoles, array->size());
             for (; c < stop; c++){
-                m_consoles[c]->load_json((*array)[c]);
+                ConsoleSystemOption& console = *m_consoles[c];
+                console.load_json((*array)[c]);
+                //  AIPlaysAll: settings saved by an older build do not say that
+                //  nothing was chosen for the second console and up.
+                if (c != 0){
+                    if (console.m_video.descriptor()->type == VideoSourceType::None){
+                        console.m_video.m_none_chosen = true;
+                    }
+                    if (console.m_audio.input_source()->type == AudioSourceType::None){
+                        console.m_audio.m_none_chosen = true;
+                    }
+                }
             }
         }
     }
