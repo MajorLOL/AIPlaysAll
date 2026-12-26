@@ -28,6 +28,8 @@ constexpr double BAR_HEIGHT = 0.0037;
 //  The card between the icon and the bar: rows 1021-1025.
 constexpr double CARD_Y = 0.9454;
 constexpr double CARD_HEIGHT = 0.0046;
+//  The scene under the bar: rows 1034-1038.
+constexpr double UNDER_Y = 0.9575;
 
 //  The trough is the card darkened (~0.46x scene + dark charcoal floor).
 //  Keep 0.65 when no HP-colored pixels show (prevents empty slots over shadow
@@ -38,6 +40,10 @@ constexpr double WEAKENED_TROUGH_BRIGHTNESS_RATIO = 0.72;
 constexpr double HP_COLOR_SHARE_MIN = 0.05;
 //  Bars read 0.74+ (a weakened yellow/red bar over dark asphalt); slots without, 0.16 at most.
 constexpr double BAR_SHARE_MIN = 0.5;
+//  A trough without HP color is a dark line: 0.54-0.77 of the scene under it. The edge of
+//  a shadow, which a capture card with too much contrast makes as dark as a trough, is
+//  lighter than what is under it (1.06+).
+constexpr double TROUGH_UNDER_RATIO = 0.9;
 
 bool is_hp_color(Color color){
     const uint32_t r = color.red();
@@ -161,12 +167,14 @@ bool PartyBarDetector::slot_has_hp_bar(const ImageViewRGB32& screen, size_t inde
     const double card_brightness = image_average(card).sum() / 3.0;
     const double strict_trough_max = card_brightness * TROUGH_BRIGHTNESS_RATIO;
     const double relaxed_trough_max = card_brightness * WEAKENED_TROUGH_BRIGHTNESS_RATIO;
+    double bar_brightness = 0;
     size_t hp_count = 0;
     size_t strict_count = 0;
     size_t relaxed_count = 0;
     for (size_t y = 0; y < bar.height(); y++){
         for (size_t x = 0; x < bar.width(); x++){
             const Color color(bar.pixel(x, y));
+            bar_brightness += brightness(color);
             if (is_hp_color(color)){
                 hp_count++;
                 strict_count++;
@@ -180,6 +188,14 @@ bool PartyBarDetector::slot_has_hp_bar(const ImageViewRGB32& screen, size_t inde
         }
     }
     const bool has_hp = (double)hp_count / (double)total >= HP_COLOR_SHARE_MIN;
+    if (!has_hp){
+        ImageFloatBox under = m_bar_boxes[index];
+        under.y = UNDER_Y;
+        under.height = CARD_HEIGHT;
+        if (bar_brightness / (double)total > box_brightness(screen, under) * TROUGH_UNDER_RATIO){
+            return false;
+        }
+    }
     const size_t count = has_hp ? relaxed_count : strict_count;
     return (double)count / (double)total >= BAR_SHARE_MIN;
 }

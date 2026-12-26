@@ -15,18 +15,6 @@ namespace NintendoSwitch{
 namespace PokemonLZA{
 
 
-namespace{
-
-bool near(Color color, int red, int green, int blue, int most){
-    return
-        std::abs((int)color.red() - red) <= most &&
-        std::abs((int)color.green() - green) <= most &&
-        std::abs((int)color.blue() - blue) <= most;
-}
-
-} // namespace
-
-
 bool map_header_shows(const ImageViewRGB32& screen){
     if (screen.width() < 1280 || screen.height() < 720){
         return false;
@@ -76,7 +64,8 @@ TrackedMission read_tracked_mission(const ImageViewRGB32& screen){
             const int b = color.blue();
             //  The hue, not the color itself: that differs from card to card.
             main += r > 205 && g > 150 && g < 228 && r > b + 100 && r > g + 20;
-            side += near(color, 5, 224, 250, 30);
+            //  (0 to 32, 185 to 255, 199 to 255).
+            side += r < 60 && g > 165 && b > 180 && std::abs(b - g) < 50;
             //  From (90, 170, 220) at the left to (150, 145, 230).
             hyperspace += b > 195 && b > g + 25 && b > r + 40 && g > 105 && r > 50;
         }

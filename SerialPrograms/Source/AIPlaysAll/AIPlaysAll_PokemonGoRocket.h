@@ -38,6 +38,8 @@
  *    slides in (no CANCEL yet; the classifier takes it for the page of a Pokémon) is looked at again, never tapped and never taken for the storage;
  *  - the notice of the full storage, the storage itself and the page of a Pokémon are known (25 December 2026: nine walks tapped MANAGE POKÉMON and then
  *    24 times on the page of a Pokémon), and a button that nothing was read of is looked at again before the tap in the middle of the screen;
+ *  - on the team page the best three of your own Pokémon against this Grunt are put in the party first, when the host knows them (picks_party(); the walk
+ *    of that is choose_party() of AIPlaysAll_PokemonGoRocketParty.h, once for each battle).  What the Grunt says before BATTLE tells who it is;
  *  - the person who stops the bot is asked every look, as Python does when it is given a stop function (the host that has none answers 'no');
  *  - a picture that has no height or width is a mistake of the phone (Python stops with a division by zero, here the host's screenshot is trusted).
  *
@@ -47,9 +49,11 @@
 #define PokemonAutomation_AIPlaysAll_PokemonGoRocket_H
 
 #include <array>
+#include <optional>
 #include <opencv2/core.hpp>
 #include <QString>
 #include <QStringList>
+#include "AIPlaysAll_PokemonGoLineups.h"
 #include "AIPlaysAll_PokemonGoMap.h"
 #include "AIPlaysAll_PokemonGoNav.h"
 
@@ -97,8 +101,19 @@ public:
     virtual QString screen_state(const cv::Mat& small) = 0;
     //  rocket_fight(): plays the fight that is going on, until it is over (a port of its own).
     virtual void rocket_fight() = 0;
+
+    //  ---- the best three against the one that is in front of you (AIPlaysAll_PokemonGoRocketParty.h); a host that does not know them keeps the party
+    //  Is the party to be chosen?
+    virtual bool picks_party(){ return false; }
+    //  The best three against `who` (Lineups::who()), with `now` on the screen.  Nothing: the party on the screen is good enough, or it is not known.
+    virtual std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now){ (void)who; (void)now; return std::nullopt; }
+    //  This Pokémon is not to be chosen again (it is not in the list, or it has lost too much HP).
+    virtual void leave_out(const QString& name, int cp){ (void)name; (void)cp; }
 };
 
+
+//  The page with the party for the fight, by its text in capitals.
+bool is_team_page(const QString& text);
 
 //  The way through a fight of Team GO Rocket.  Returns 'map', 'catch', 'full' (the game refuses it: the Pokémon storage is full) or 'failed'.  (Throws what the host throws: a phone that does not answer.)
 QString rocket_battle(Host& host);

@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll : chasse au shiny d'une espèce rare avec un Repousse (Rouge Feu et Vert Feuille).",
+ "%1 (on the water)": "%1 (sur l'eau)",
+ "%1, with a Lv. %2 lead": "%1, avec un premier Pokémon N. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>Avant de commencer :</b> vitesse du texte Rapide et le son du jeu activé (un shiny s'entend). Choisis ci-dessous un Pokémon et un lieu, et mets en tête de l'équipe un Pokémon en bonne santé du niveau indiqué : un Repousse éloigne tous les Pokémon sauvages plus faibles. Donne-lui une Boule Fumée, pour qu'il puisse toujours fuir devant les plus forts qui restent. Place-toi à cet endroit dans les hautes herbes (ou n'importe où dans une grotte), en regardant à gauche ou à droite.<br><br>Le programme tourne sur place. Cela n'use pas de pas du Repousse ni du Parc Safari, donc un seul Repousse suffit pour toute la chasse. Règle aussi la langue du jeu sous \"Rencontres par espèce\" : le programme voit alors aussi si le Repousse agit.<br><br>Expérimental : pas encore essayé sur une Switch.",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>Premier Pokémon :</b><br>Un Pokémon avec le talent Lumiattirance (comme Stari) à la première place fait venir les Pokémon sauvages deux fois plus souvent, même s'il est K.O. Dans ce cas, le Repousse se règle sur le niveau du deuxième. Cela aide surtout dans les grottes.",
+ "<b>Place:</b><br>The best one first.": "<b>Lieu :</b><br>Le meilleur est en haut.",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>Pokémon à chasser :</b><br>Seulement ceux qu'un Repousse aide à trouver.",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>Repousse :</b><br>N'importe quel Repousse convient. Le programme peut le trouver dans le sac d'un jeu anglais ou espagnol.",
+ "A shiny takes about %1 hours on average.": "Un shiny demande environ %1 heures en moyenne.",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "Environ %1 par heure. Sans Repousse, le meilleur lieu est %2, avec environ %3 par heure.",
+ "Also still here: %1.": "Encore présents ici : %1.",
+ "Lead: Lv. %1.": "Premier Pokémon : N. %1.",
+ "Lv. %1 to %2 is nearly as good.": "N. %1 à %2 est presque aussi bon.",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "Avec le Repousse, %1 des Pokémon rencontrés ici sont %2. Sans, c'est %3.",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "Calculé à partir des tables du jeu, avec 17 secondes par combat. Pas encore mesuré sur une console.",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "Chasse une seule espèce rare : avec un Repousse actif et le bon niveau en tête, les communs restent à l'écart."
+}

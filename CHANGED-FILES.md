@@ -230,8 +230,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/DownloadThread.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.cpp`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownload.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/SettingsResourceDownloadRow.cpp`
 - M `SerialPrograms/Source/CommonFramework/StaticGlobals.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
@@ -690,6 +693,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp`
@@ -953,6 +960,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A tile for Splatoon Raiders (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`, `AIPlaysAll_SplatoonRaiders.h`, `AIPlaysAll_SplatoonRaidersScreen.cpp`, `AIPlaysAll_SplatoonRaidersScreen.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/splatoon-raiders.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Macro.cpp`, `AIPlaysAll_Macro.h`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## FRLG Static RNG: Italian Snorlax (11 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.cpp`
@@ -1107,6 +1123,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## The tests that still run are named (23 December 2026)
 
 - M `Common/Cpp/TestRunners/ParallelUnitTestRunner.cpp`, `ParallelUnitTestRunner.h`
+
+## Picture tests in the colors of other capture cards (26 December 2026)
+
+- M `Common/Cpp/TestRunners/TestImageDistortionManager.cpp`, `TestImageDistortionManager.h`, `SerialPrograms/Source/Tests/ImageUnitTest.cpp`, `ImageUnitTest.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`, `AIPlaysAll_TestImageColors.h`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `ML_PaddleOCRPipeline.h` (`cut_off_page_arrow()`)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxCellOccupiedDetector.cpp`, `PokemonFRLG_BoxCellReader.cpp`, `PokemonFRLG_BoxGenderReader.cpp`, `PokemonFRLG_BoxSelectionModeDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests, and the flag in the Linux build)
 
 ## Closing the part that keeps the last video frames (23 December 2026)
 

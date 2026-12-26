@@ -207,10 +207,19 @@ Json CHAPTER10(){
             {"title", "Buy Full Restores, Revives and Ultra Balls"},
             //  Between the rooms everyone who fought gets a Full Restore (and a
             //  Revive first if they fainted).
-            {"steps", buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 2, 15, "BuyFullRestore", {.kind = "restore"})
-                      + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 4, 8, "BuyRevive", {.kind = "revive"})
-                      //  With the money left: Ultra Balls for a shiny.
-                      + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 0, 5, "BuyUltraBalls")
+            //  (team-sim --gauntlet, the League won at the first try with 15
+            //  FULL RESTOREs and 8 REVIVEs, 20 and 4: Squirtle 87 and 97 times
+            //  in 100, Bulbasaur 84 and 88, Charmander 100. More than 4
+            //  REVIVEs change nothing.) Only what is missing: what is left
+            //  after a lost try counts.
+            {"steps", buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 2, 20, "BuyFullRestore", {.kind = "restore", .up_to = true})
+                      + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 4, 4, "BuyRevive", {.kind = "revive", .up_to = true})
+                      //  Ultra Balls for a shiny, but 45000 stays: 15 FULL
+                      //  RESTOREs for a second try. After a lost one the
+                      //  training brings no money (12 December 2026: 20422 was
+                      //  left, 6 of the 15, then 4 each time; the League was won
+                      //  at the 5th try, a day later).
+                      + buy("MAP_INDIGO_PLATEAU_POKEMON_CENTER_1F", {0, 7}, 0, 5, "BuyUltraBalls", {.keep = 45000})
                       + Json{heal(PC("INDIGO"), "ShopToIndigoNurse"), save()}},
         }),
         obj({

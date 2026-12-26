@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_AutoStoryScript.h"
 #include "PokemonFRLG_AutoStoryTools.h"
 
@@ -45,9 +46,11 @@ void story_teach_hm(
 //  RESTORE or MAX POTION, 0 anything else). "up_to": only what is missing
 //  up to "quantity" of that kind (not known how many the bag has: a look in
 //  it; none bought if nothing is missing).
+//  "keep": only with the money above this amount (0: with all of it). Nothing
+//  is bought then if the money cannot be read.
 void story_buy(
     StoryRuntime& rt, int index, int quantity, const std::string& what,
-    int kind = 0, bool up_to = false
+    int kind = 0, bool up_to = false, int keep = 0
 );
 
 //  Between two battles, with items from the bag. The team (team play): a
@@ -77,8 +80,8 @@ void story_heal_after_legendary(StoryRuntime& rt);
 bool story_escape_rope(StoryRuntime& rt);
 
 //  A MAX REPEL (or any REPEL) from the bag. Without one: a warning, the walk
-//  goes on with the wild Pokemon.
-void story_use_repel(StoryRuntime& rt);
+//  goes on with the wild Pokemon. Returns whether the bag had one.
+bool story_use_repel(StoryRuntime& rt, StartMenuContext menu_context = StartMenuContext::STANDARD);
 
 //  The level of a party slot (1-6), from its summary (-1 if not read), and
 //  its species (slug, "" if not read).
@@ -481,6 +484,12 @@ void story_seagallop(StoryRuntime& rt, int row, const std::string& what);
 //  minutes are over, or nothing comes of it (no VS SEEKER in the bag; eight
 //  uses in a row without a battle). Returns the battles won, which are
 //  added to StoryRuntime::trip_wins.
+//  With legs_b and legs_c, a second trainer a few steps away is asked in the
+//  same turn (one use of the VS SEEKER is for every trainer in reach).
+//  p4 = 1, the prize money for the Elite Four: the wins are not added to
+//  trip_wins (the purchases of the money trip go by it), a turn in which
+//  nobody wants a battle is not talked through, and without a VS SEEKER in the
+//  bag (StoryRuntime::no_vs_seeker) the step ends at once.
 int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& step);
 
 

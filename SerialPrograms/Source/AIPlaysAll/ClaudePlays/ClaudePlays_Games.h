@@ -55,6 +55,7 @@ enum class GameId{
     MEGA_MAN_BATTLE_NETWORK_5,
     MEGA_MAN_STAR_FORCE,
     SPLATOON_3,
+    SPLATOON_RAIDERS,
     ANIMAL_CROSSING_NEW_HORIZONS,
     //  Inazuma Eleven: Victory Road, a tile of its own on the Switch
     //  (Repeat matches, Ryry Noodles and Hecaton Stairway,
