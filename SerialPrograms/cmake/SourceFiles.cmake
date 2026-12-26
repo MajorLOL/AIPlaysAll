@@ -1654,6 +1654,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Android.h
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.cpp
     Source/AIPlaysAll/AIPlaysAll_AutoRestart.h
+    Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.cpp
+    Source/AIPlaysAll/AIPlaysAll_BattleNetwork5.h
     Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp
     Source/AIPlaysAll/AIPlaysAll_BoardReady.h
     Source/AIPlaysAll/AIPlaysAll_Brownout.cpp
@@ -1729,6 +1731,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroSteps.h
+    Source/AIPlaysAll/AIPlaysAll_MegaMan.cpp
+    Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
@@ -1766,6 +1770,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
+    Source/AIPlaysAll/AIPlaysAll_StarForce.cpp
+    Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
@@ -1902,6 +1908,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
+    Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp
+    Source/AIPlaysAll/AIPlaysAll_InazumaEleven.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp
@@ -2610,6 +2618,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngDisplays.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngHelper.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngLoopRoutines.cpp

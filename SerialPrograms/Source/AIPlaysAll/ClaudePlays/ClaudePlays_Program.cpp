@@ -53,9 +53,12 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
+#include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
+#include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
+#include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
 namespace PokemonAutomation{
@@ -1648,8 +1651,14 @@ QRgb card_ground(GameId game){
         return qRgb(0x8a, 0x6a, 0x1c);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
+    case GameId::MEGA_MAN_BATTLE_NETWORK_5:
+        return qRgb(0x2a, 0x5f, 0xb4);
+    case GameId::MEGA_MAN_STAR_FORCE:
+        return qRgb(0x1f, 0x3f, 0x8a);
     case GameId::MARIO_KART_8_DELUXE:
         return qRgb(0xb3, 0x34, 0x2f);
+    case GameId::INAZUMA_ELEVEN_VICTORY_ROAD:
+        return qRgb(0x1f, 0x5f, 0xb8);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::SPLATOON_RAIDERS:
@@ -1746,6 +1755,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- AI ----");
     ret.emplace_back(make_claude_plays(m_game));
+    //  Mega Man Battle Network 5: battles and the two traders.
+    if (m_game == GameId::MEGA_MAN_BATTLE_NETWORK_5){
+        add_battle_network_5_programs(ret);
+    }
+    //  Mega Man Star Force: ciphers, cards and battles.
+    if (m_game == GameId::MEGA_MAN_STAR_FORCE){
+        add_star_force_programs(ret);
+    }
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
@@ -1753,6 +1770,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Splatoon Raiders: the same den again and again.
     if (m_game == GameId::SPLATOON_RAIDERS){
         add_splatoon_raiders_programs(ret);
+    }
+    //  Inazuma Eleven: Victory Road: matches again and again in Commander
+    //  Mode, the noodle shop and the training on the stairs.
+    if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
+        add_inazuma_eleven_programs(ret);
     }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){

@@ -12,7 +12,7 @@
 
 1. A new game needs a user of the console **without a save of this game**. The program never deletes a save: a second user on the Switch is the safe way to try it.
 2. Put the game on the **first tile** of the HOME screen and stay on HOME. A game that is running gets closed without saving. The program takes the user that the console offers first, which is the one who played last: start the game once with the empty user and close it again before the first run.
-3. Set *Game Language* (English, Spanish, French, German or Italian), *Player Look* and *Player Name*. English is the only language it was played in.
+3. Set *Game Language* (English, Spanish, French, German, Italian, Japanese with or without kanji, or Simplified or Traditional Chinese), *Player Look* and *Player Name*. A name has at most 12 characters, and at most 6 in Japanese and Chinese; it is typed in plain letters. English is the only language it was played in.
 4. *Checkpoints* is the part of the story to play. Start with `00.00` for a new game. The starter is always Sobble.
 
 The program saves after every checkpoint and sets the start checkpoint to the next one. To go on after a stop, press Start again.

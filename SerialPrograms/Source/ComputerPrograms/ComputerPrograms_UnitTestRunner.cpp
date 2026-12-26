@@ -40,6 +40,9 @@
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
+#include "AIPlaysAll/AIPlaysAll_MegaMan.h"
+#include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
+#include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
@@ -47,6 +50,7 @@
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
 #include "AIPlaysAll/AIPlaysAll_IslandFinder.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
+#include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
@@ -177,6 +181,9 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
     AIPlaysAll::add_tests_SplatoonRaiders(ret);
+    AIPlaysAll::add_tests_MegaMan(ret);
+    AIPlaysAll::add_tests_BattleNetwork5(ret);
+    AIPlaysAll::add_tests_StarForce(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
     AIPlaysAll::add_tests_DragonQuestMonsters(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
@@ -184,6 +191,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_Tableturf(ret);
     AIPlaysAll::add_tests_IslandFinder(ret);
     AIPlaysAll::add_tests_Forza(ret);
+    AIPlaysAll::add_tests_InazumaEleven(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
     AIPlaysAll::Android::add_tests_Android(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
