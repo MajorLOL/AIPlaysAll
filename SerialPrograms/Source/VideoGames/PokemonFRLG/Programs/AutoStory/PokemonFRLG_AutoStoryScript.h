@@ -149,7 +149,8 @@ enum class StepType : uint8_t{
     PUSH,               //  push a Strength boulder toward dir
     BUY,                //  in a Poke Mart menu: p0 = item index, p1 = quantity; p2 = what it is
                         //  for the program's count of the bag (1 REVIVE, 2 FULL RESTORE or MAX
-                        //  POTION); p3 = 1: only what is missing up to p1 (the League again);
+                        //  POTION); p3 = 1: only what is missing up to p1 (before the League);
+                        //  p3 >= 1000: only with the money above p3, that much is kept;
                         //  p4 > 0: only when the money trip won p4 battles or more (REMATCH)
     HEAL_ITEMS,         //  heal the party with items from the bag; p0: 0 after a room of the
                         //  first League, 1 after a legendary Pokemon, 2 after a room of the
@@ -200,7 +201,10 @@ enum class StepType : uint8_t{
                         //  facing it. legs_a: a walk of 100 steps or more that ends there
                         //  again (the VS SEEKER charges with the steps); then the VS SEEKER
                         //  from the bag and A on the trainer: a battle or a line of text.
-                        //  Until p0 battles are won or p1 minutes are over; p2: what one pays
+                        //  Until p0 battles are won or p1 minutes are over; p2: what one pays.
+                        //  legs_b, legs_c: to a second trainer nearby and back, asked by the
+                        //  same use of the VS SEEKER, who pays p3. p4 = 1: prize money ahead of
+                        //  time (SKIP_UNLESS_EARN), not the money trip of chapter 20
     SKIP_IF_ITEM,       //  the bag has the item: skip the next p0 steps (the way to it). p2 > 0:
                         //  the fishing rod p2 - 1; else text = words of its description, one of
                         //  them enough ("a|b", "!c": not with c); p1 = the pocket (0 ITEMS, 1 KEY
@@ -310,6 +314,10 @@ enum class StepType : uint8_t{
     SKIP_UNLESS_SHORT,  //  unless the option "Short story" is on, skip the next p0 steps (a TM
                         //  for the lead, the MAX ELIXIR of Route 23). They stand after the last
                         //  SAVE of a segment and end where they start: a save fits both ways
+    SKIP_UNLESS_EARN,   //  unless the option "Earn money for the Elite Four" is on, skip the
+                        //  next p0 steps (trainers battled again and again for prize money, back
+                        //  to where they start, a SAVE). They count as a place: after two
+                        //  failures in a row they are left out for the run
 };
 
 struct StoryStep{

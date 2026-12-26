@@ -6,7 +6,6 @@
 
 #include <cctype>
 #include <set>
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/Images/ImageFilter.h"
@@ -35,6 +34,21 @@ const Pokemon::PokemonNameReader& gen3_name_reader(){
         return species;
     }());
     return reader;
+}
+
+// The male arrow's tips touch the rest at a corner only and come off above about
+// 3/4 of the text's white: 190 where that is 255, but 160 on a dark capture card
+// (209 to 231). BRIGHT_TEXT_FILTERS starts at 180.
+const std::vector<OCR::TextColorRange>& NIDORAN_SYMBOL_FILTERS(){
+    static const std::vector<OCR::TextColorRange> filters{
+        {combine_rgb(150, 150, 150), combine_rgb(255, 255, 255)},
+        {combine_rgb(160, 160, 160), combine_rgb(255, 255, 255)},
+        {combine_rgb(170, 170, 170), combine_rgb(255, 255, 255)},
+        {combine_rgb(180, 180, 180), combine_rgb(255, 255, 255)},
+        {combine_rgb(190, 190, 190), combine_rgb(255, 255, 255)},
+        {combine_rgb(200, 200, 200), combine_rgb(255, 255, 255)},
+    };
+    return filters;
 }
 
 int parse_level(const std::string& text){
@@ -96,7 +110,7 @@ std::string BoxCellReader::read_name(Logger& logger, Language language, const Im
             candidates.insert(candidate.second.token);
         }
         if (candidates == std::set<std::string>{"nidoran-f", "nidoran-m"}){
-            const std::string name = read_nidoran_symbol(name_ready, BRIGHT_TEXT_FILTERS());
+            const std::string name = read_nidoran_symbol(name_ready, NIDORAN_SYMBOL_FILTERS());
             if (!name.empty()){
                 return name;
             }
@@ -127,11 +141,10 @@ int BoxCellReader::read_level(Logger& logger, const ImageViewRGB32& screen) cons
     return -1;
 }
 
-class Test_BoxCellReader_Name : public UnitTest{
+class Test_BoxCellReader_Name : public ImageUnitTest{
 public:
     Test_BoxCellReader_Name(const std::string& image, const std::string& expected)
-        : UnitTest("PokemonFRLG::BoxCellReader_Name - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        : ImageUnitTest("PokemonFRLG::BoxCellReader_Name - " + image, {image})
         , m_expected(expected)
     {
         //  The test image, plus the PaddleOCR (ONNX) recognition session and its
@@ -139,8 +152,11 @@ public:
         m_memory = MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
     }
 
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        ImageRGB32 image(m_image);
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
         const std::string result = BoxCellReader().read_name(logger, Language::English, image);
         if (result == m_expected){
             return true;
@@ -149,15 +165,13 @@ public:
     }
 
 private:
-    std::string m_image;
     std::string m_expected;
 };
 
-class Test_BoxCellReader_Level : public UnitTest{
+class Test_BoxCellReader_Level : public ImageUnitTest{
 public:
     Test_BoxCellReader_Level(const std::string& image, int expected)
-        : UnitTest("PokemonFRLG::BoxCellReader_Level - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        : ImageUnitTest("PokemonFRLG::BoxCellReader_Level - " + image, {image})
         , m_expected(expected)
     {
         //  The test image, plus the PaddleOCR (ONNX) recognition session and its
@@ -165,8 +179,11 @@ public:
         m_memory = MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
     }
 
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        ImageRGB32 image(m_image);
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
         const int result = BoxCellReader().read_level(logger, image);
         if (result == m_expected){
             return true;
@@ -175,7 +192,6 @@ public:
     }
 
 private:
-    std::string m_image;
     int m_expected;
 };
 

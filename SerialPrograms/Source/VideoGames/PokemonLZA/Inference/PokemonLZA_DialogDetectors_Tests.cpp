@@ -15,6 +15,7 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonLZA_DialogChoiceBox.h"
 #include "PokemonLZA_Inference_Tests.h"
 #include "PokemonLZA_SelectionArrowDetector.h"
@@ -45,7 +46,7 @@ ImageRGB32 solid_frame(uint32_t color){
 }
 
 ImageRGB32 console_frame(std::string_view path){
-    return ImageRGB32(std::format("{}PokemonLZA/{}", UNIT_TEST_RESOURCE_PATH(), path));
+    return load_test_image(std::format("PokemonLZA/{}", path));
 }
 
 //  `path` with the arrow's area (x 1395-1470, y 935-1030) painted white: text not done.
@@ -281,11 +282,11 @@ const FrameCase FRAME_CASES[] = {
 };
 
 UnitTestResult check_frame(const FrameCase& test){
-    const Filesystem::Path path(std::format("{}PokemonLZA/{}", UNIT_TEST_RESOURCE_PATH(), test.input.file));
-    if (!Filesystem::exists(path)){
-        return std::format("{} is missing.", path.string());
+    const std::string path = std::format("PokemonLZA/{}", test.input.file);
+    if (!Filesystem::exists(Filesystem::Path(UNIT_TEST_RESOURCE_PATH() + path))){
+        return std::format("{} is missing.", path);
     }
-    const ImageRGB32 frame(path.string());
+    const ImageRGB32 frame = load_test_image(path);
     const std::optional<DialogChoiceRows> rows = read_dialog_choice_rows(frame);
     if (!same(rows, test.expectation.rows)){
         return std::format("{}: expected {}, read {}.", test.input.file, describe(test.expectation.rows), describe(rows));
@@ -309,8 +310,8 @@ public:
         : UnitTest(std::format("PokemonLZA::AutoStory - {}: {}", prefix, test.name))
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        return check(m_test);
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [this]{ return check(m_test); });
     }
 
 private:

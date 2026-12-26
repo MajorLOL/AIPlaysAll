@@ -125,8 +125,8 @@ using Members = std::vector<std::pair<std::string, int>>;
 using Bag = std::map<std::string, int>;
 
 //  What the story buys at the Indigo Plateau (C10_02_ITEMS).
-constexpr int STORY_FULL_RESTORES = 15;
-constexpr int STORY_REVIVES = 8;
+constexpr int STORY_FULL_RESTORES = 20;
+constexpr int STORY_REVIVES = 4;
 //  --retry-room: how often one room is tried.
 constexpr int ROOM_TRIES = 10;
 
@@ -563,9 +563,9 @@ int team_sim_main(const std::vector<std::string>& argv){
                              "    [--evs N]             effort values of each stat of everyone (60), or six numbers\n"
                              "                          for the lead: HP,ATTACK,DEFENSE,SP.ATK,SP.DEF,SPEED\n"
                              "    [--full-restores N]   in battle below a third of the HP; with --gauntlet one bag for\n"
-                             "                          the League, between the rooms below 60%% (15; without it 0)\n"
+                             "                          the League, between the rooms below 60%% (20; without it 0)\n"
                              "  With --gauntlet:\n"
-                             "    [--revives N]         for who is down between the rooms (8)\n"
+                             "    [--revives N]         for who is down between the rooms (4)\n"
                              "    [--elixirs N] [--max-elixirs N]  between the rooms, 10 PP or all PP for each of\n"
                              "                          the lead's four moves (0)\n"
                              "    [--retry-room]        a lost room again from the save in front of it, 10 tries at most\n");

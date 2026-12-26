@@ -23,6 +23,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_BattleHudDetectors.h"
 #include "VideoGames/PokemonLZA/Inference/Map/PokemonLZA_MapPinReader.h"
 #include "PokemonLZA_AutosaveDetector.h"
@@ -70,8 +71,8 @@ public:
         : UnitTest(std::format("{}{}", prefix, test.name))
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
-        return check(m_test, logger);
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [&]{ return check(m_test, logger); });
     }
 
 private:
@@ -335,7 +336,8 @@ const FrameFolderCase FRAME_FOLDER_CASES[] = {
 };
 
 UnitTestResult check_frame_folder(const FrameFolderCase& test, Logger& logger){
-    const Filesystem::Path folder(std::format("{}PokemonLZA/AutoStoryDetectors/{}/", UNIT_TEST_RESOURCE_PATH(), test.input.folder));
+    const std::string frames_path = std::format("PokemonLZA/AutoStoryDetectors/{}/", test.input.folder);
+    const Filesystem::Path folder(UNIT_TEST_RESOURCE_PATH() + frames_path);
     if (!Filesystem::is_directory(folder)){
         return std::format("{} is not a folder.", folder.string());
     }
@@ -351,7 +353,7 @@ UnitTestResult check_frame_folder(const FrameFolderCase& test, Logger& logger){
         if (!want){
             continue;
         }
-        const DetectorReads got = detectors.read(ImageRGB32(path.string()));
+        const DetectorReads got = detectors.read(load_test_image(frames_path + name));
         logger.log(std::format("{} reads{}", name, firing(got)));
         const std::string wrong = mismatches(got, every_detector(*want));
         if (!wrong.empty()){
@@ -402,8 +404,7 @@ const TutorialCardFrameCase TUTORIAL_CARD_FRAME_CASES[] = {
 };
 
 UnitTestResult check_tutorial_card_frame(const TutorialCardFrameCase& test, Logger&){
-    const std::string path = std::format("{}PokemonLZA/{}", UNIT_TEST_RESOURCE_PATH(), test.input.path);
-    const bool card = tutorial_card_shows(ImageRGB32(path));
+    const bool card = tutorial_card_shows(load_test_image(std::format("PokemonLZA/{}", test.input.path)));
     if (card != test.expectation.card){
         return std::format("{}: expected card {}, got {}", test.input.path, test.expectation.card ? "yes" : "no", card ? "yes" : "no");
     }
@@ -532,7 +533,7 @@ ImageRGB32 map_with(std::initializer_list<Square> squares){
 }
 
 ImageRGB32 zone1_map_frame(std::string_view name){
-    return ImageRGB32(std::format("{}PokemonLZA/AutoStoryDetectors/Zone1Map/{}", UNIT_TEST_RESOURCE_PATH(), name));
+    return load_test_image(std::format("PokemonLZA/AutoStoryDetectors/Zone1Map/{}", name));
 }
 
 std::string describe_pin(const std::optional<MapPoint>& pin){

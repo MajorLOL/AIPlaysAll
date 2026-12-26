@@ -134,13 +134,20 @@ const char* health_lamp_name(HealthLamp lamp){
     return "?";
 }
 
+const char* const REACTION_COUNTS_FROM = "from";
+const char* const REACTION_FROM_PRESS = "press";
+
+bool reaction_from_press(const QJsonObject& entry){
+    return entry.value(REACTION_COUNTS_FROM).toString() == REACTION_FROM_PRESS;
+}
+
 ReactionTime newest_reaction(const QJsonObject& saved){
     ReactionTime out;
     for (auto iter = saved.begin(); iter != saved.end(); ++iter){
         const QJsonObject entry = iter.value().toObject();
         ReactionTime r;
         r.presses = entry.value("presses").toInt(0);
-        if (r.presses <= 0){
+        if (r.presses <= 0 || !reaction_from_press(entry)){
             continue;
         }
         r.known = true;
@@ -150,7 +157,7 @@ ReactionTime newest_reaction(const QJsonObject& saved){
         r.median_ms = entry.value("median_ms").toInt(0);
         r.p99_ms = entry.value("p99_ms").toInt(0);
         r.passed = entry.value("passed").toBool(false);
-        //  The newest; on the same day the slowest (the lamp would rather
+        //  The newest; at the same time the slowest (the lamp would rather
         //  warn once too often).
         if (!out.known || r.date > out.date || (r.date == out.date && r.p99_ms > out.p99_ms)){
             out = r;
@@ -1321,6 +1328,7 @@ int run_health_tests(QStringList& report){
         old_entry.insert("median_ms", 40);
         old_entry.insert("p99_ms", 70);
         old_entry.insert("date", "2026-12-01");
+        old_entry.insert(REACTION_COUNTS_FROM, REACTION_FROM_PRESS);
         saved.insert("switch1", old_entry);
         QJsonObject new_entry = old_entry;
         new_entry.insert("passed", false);
@@ -1331,11 +1339,20 @@ int run_health_tests(QStringList& report){
         QJsonObject empty_entry;
         empty_entry.insert("presses", 0);
         empty_entry.insert("date", "2026-12-10");
+        empty_entry.insert(REACTION_COUNTS_FROM, REACTION_FROM_PRESS);
         saved.insert("xbox", empty_entry);
+        //  Counted from the end of the press, as before 24 December 2026.
+        QJsonObject from_the_end = old_entry;
+        from_the_end.insert("median_ms", 1);
+        from_the_end.insert("p99_ms", 2);
+        from_the_end.insert("date", "2026-12-11");
+        from_the_end.remove(REACTION_COUNTS_FROM);
+        saved.insert("ps5", from_the_end);
         const ReactionTime reaction = newest_reaction(saved);
         check(reaction.known && reaction.console == "ps4" && reaction.median_ms == 60 && reaction.p99_ms == 140,
             "the newest reaction test with presses is taken (" + QString::fromStdString(reaction.console) + ")");
         check(!newest_reaction(QJsonObject()).known, "no reaction test: not known");
+        check(!newest_reaction(QJsonObject{{"ps5", from_the_end}}).known, "a reaction test that counted from the end of the press: not known");
 
         rules.set_reaction(reaction);
         check(rules.lamp(why) == HealthLamp::AMBER && why.find("not steady") != std::string::npos,

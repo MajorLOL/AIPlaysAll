@@ -95,7 +95,7 @@ bool chevron_blob(const PackedBinaryMatrix& mask, const WaterfillObject& blob, d
     if (aspect < 1.4 || aspect > 2.1){
         return false;
     }
-    return stray_share(mask, blob, size_t(4 * scale + 0.5)) <= 0.09 && v_match(blob) >= 0.45;
+    return stray_share(mask, blob, size_t(4 * scale + 0.5)) <= 0.16 && v_match(blob) >= 0.50;
 }
 
 bool chevron_in(const ImageViewRGB32& area, double scale, uint32_t mins, uint32_t maxs){
@@ -125,14 +125,23 @@ void AdvanceArrowDetector::make_overlays(VideoOverlaySet& items) const{
     items.add(m_color, m_area);
 }
 
-//  On JPEG frames the chevron fills the V 0.51-0.71 with at most 6% stray pixels; the
-//  closest other shape (a dark blade) 0.48 with 13%, so strays are allowed up to 9%.
+//  The chevron fills the V 0.51-0.71 (0.51 for a dark one and on a dark capture card)
+//  with at most 15% stray pixels; the closest other shape (a petal) 0.48, so 0.50 sits
+//  just between them.
 //  JPEG halves colour resolution, so white over orange loses blue at its edges: white
-//  asks for blue 220 (190-230 all work).
+//  asks for less blue. White is read at three levels: a dark capture card (MYPIN) shows
+//  it as 227, and one with too much contrast turns a pale background white too, so that
+//  only the chevron's own full white stands out.
 bool AdvanceArrowDetector::detect(const ImageViewRGB32& screen){
     const double scale = double(screen.height()) / 1080;
     const ImageViewRGB32 area = extract_box_reference(screen, m_area);
-    return chevron_in(area, scale, /*mins=*/0x00ebebdc, /*maxs=*/0xffffffff) || chevron_in(area, scale, /*mins=*/0x00000000, /*maxs=*/0xff6e6e6e);
+    constexpr uint32_t WHITES[] = {0x00ebebdc, 0x00d2d2be, 0x00fefef3};
+    for (uint32_t white : WHITES){
+        if (chevron_in(area, scale, /*mins=*/white, /*maxs=*/0xffffffff)){
+            return true;
+        }
+    }
+    return chevron_in(area, scale, /*mins=*/0x00000000, /*maxs=*/0xff6e6e6e);
 }
 
 

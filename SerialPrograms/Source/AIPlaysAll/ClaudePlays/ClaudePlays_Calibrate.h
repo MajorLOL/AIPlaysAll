@@ -10,7 +10,10 @@
  *
  *  -   How late the picture comes: DOWN is pressed, and the time from the
  *      end of the press until the picture changes is taken, a few times.
- *      The median is the delay.
+ *      The median is the delay. (From the end, because that is what the
+ *      waits after a press need. A picture that comes while the button is
+ *      still down counts as 0: to compare two boards there is
+ *      steadiness(), which counts from the moment the button goes down.)
  *
  *  -   The shortest press that arrives: DOWN is pressed shorter and shorter
  *      (and each time it arrived, UP puts the cursor back, so nothing
@@ -43,13 +46,21 @@ public:
     //  Presses DOWN ("down") or UP for "ms", and returns once the press is
     //  over.
     virtual void press(bool down, int ms) = 0;
-    //  Nothing pressed for "ms".
+    //  The same, but returns as soon as the press is on its way: the picture
+    //  can be looked at while the button is still down. A console that can
+    //  only return once the press is over does that (its times are then
+    //  never shorter than the press).
+    virtual void start_press(bool down, int ms) = 0;
+    //  Nothing pressed for "ms", after a press that still lasts.
     virtual void wait(int ms) = 0;
-    //  Takes the picture that the next calls of changed() compare with.
-    //  False: no video.
+    //  Lets "ms" pass without a word to the console: a press that still
+    //  lasts goes on.
+    virtual void pause(int ms) = 0;
+    //  Takes the picture that the next calls of changed() compare with, once
+    //  a press that still lasts is over. False: no video.
     virtual bool mark() = 0;
-    //  How much of the picture differs from the marked one now, 0 to 1.
-    //  Negative: no video.
+    //  How much of the picture differs from the marked one right now, 0 to 1,
+    //  without waiting for a press that still lasts. Negative: no video.
     virtual double changed() = 0;
     //  A clock, in milliseconds.
     virtual double now_ms() = 0;
@@ -58,7 +69,8 @@ public:
 struct Calibration{
     //  It could be measured: a menu was on the screen and DOWN moved in it.
     bool measured = false;
-    //  From the end of a press until the picture changed (the median).
+    //  From the end of a press until the picture changed (the median). 0 or
+    //  about 1: it came while the button was still down.
     int delay_ms = 0;
     //  Each try's.
     std::vector<int> delays_ms;
@@ -80,11 +92,14 @@ InputTiming calibrated_timing(const InputTiming& base, const Calibration& measur
 
 
 //  A stricter test of the whole chain (after GamePilot's, by dayfine, MIT):
-//  DOWN and UP in turn, "presses" times, each with a press that surely
-//  arrives, and each time the time from the end of the press until the
-//  picture changed. The chain passes when not one press was missed and the
-//  slowest 1% came at most 50 ms after the median: then the program can
-//  count on every press, and on the picture coming at one time.
+//  DOWN and UP in turn, "presses" times, and each time the time from the
+//  moment the button goes down until the picture changed: a game reacts when
+//  the button goes down, so this is the whole chain, and two boards can be
+//  compared. The chain passes when not one press was missed and the slowest
+//  1% came less than 50 ms after the median: then the program can count on
+//  every press, and on the picture coming at one time.
+//  (Until 24 December 2026 the time counted from the end of a press of 150
+//  ms: everything the picture showed within those 150 ms read as about 1 ms.)
 struct Steadiness{
     //  It could be done: a menu was on the screen and DOWN moved in it.
     bool tested = false;
@@ -102,8 +117,13 @@ struct Steadiness{
 //  The largest spread between the median and p99 that passes.
 extern const int STEADY_SPREAD_MS;
 
-//  Tests with a menu on the screen that DOWN and UP move in.
-Steadiness steadiness(CalibrationProbe& probe, int presses = 100);
+//  How long the test holds a button when nothing else is said: a direction
+//  on the Switch (InputTiming::direction_ms).
+extern const int STEADY_PRESS_MS;
+
+//  Tests with a menu on the screen that DOWN and UP move in, with presses of
+//  "press_ms": short, but long enough to arrive on this console.
+Steadiness steadiness(CalibrationProbe& probe, int presses = 100, int press_ms = STEADY_PRESS_MS);
 //  What is judged, from the times measured (-1: missed). Apart from the
 //  measuring so that it can be checked on its own.
 Steadiness judge_steadiness(const std::vector<int>& times_ms);

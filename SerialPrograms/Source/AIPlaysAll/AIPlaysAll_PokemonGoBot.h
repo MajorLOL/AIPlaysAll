@@ -60,6 +60,7 @@
 #include "AIPlaysAll_PokemonGoDaily.h"
 #include "AIPlaysAll_PokemonGoGifts.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
+#include "AIPlaysAll_PokemonGoLineups.h"
 #include "AIPlaysAll_PokemonGoLock.h"
 #include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
@@ -255,6 +256,13 @@ public:
     //  ---- Rocket::Host
     QString screen_state(const cv::Mat& small) override;
     void rocket_fight() override;
+    bool type_in(const QString& text, int erase) override{ return m_phone.type_in(text, erase); }
+    //  The best three of this game's own Pokémon (the last scan of its storage) against this one, with the line-ups given with set_lineups() (none
+    //  without them, or when the switch "rocket_counters" is off).
+    bool picks_party() override{ return m_lineups != nullptr && wanted("rocket_counters"); }
+    std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now) override;
+    void leave_out(const QString& name, int cp) override;
+    void set_lineups(Lineups::Book* lineups){ m_lineups = lineups; }
 
     //  ---- Step::Host
     std::pair<std::optional<double>, std::optional<double>> read_heat() override;
@@ -501,6 +509,12 @@ private:
     QStringList m_lines;                                //  the last lines of the log, and how many there were in all
     uint64_t m_lines_count = 0;
     Parts::LineWatch m_line_watch;
+    Lineups::Book* m_lineups = nullptr;                 //  the line-ups of Team GO Rocket (owned by the program)
+    struct LeftOut{
+        Lineups::LeftOut mons;
+        double since = 0;                               //  (after LEFT_OUT_FOR they are tried again: the person can have healed them)
+    };
+    std::map<QString, LeftOut> m_left_out;              //  by game: the Pokémon that are not chosen against Team GO Rocket
     int m_rocket_fights = 0;                            //  the fights that were on the screen in this go at Team GO Rocket
     double m_encounter_s = 0;                           //  the time on the catch screen of this Pokémon, without the look at it that goes on:
     std::optional<double> m_encounter_from;             //  since when that goes on

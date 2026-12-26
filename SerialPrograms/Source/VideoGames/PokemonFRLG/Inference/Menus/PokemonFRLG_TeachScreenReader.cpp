@@ -15,6 +15,7 @@
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonTools/Images/SolidColorTest.h"
 #include "CommonTools/OCR/OCR_SmallDictionaryMatcher.h"
 #include "Tests/ImageUnitTest.h"
 #include "Tests/TestUtils.h"
@@ -56,31 +57,51 @@ ImageViewRGB32 game_crop(const ImageViewRGB32& screen, const GameBox& box){
     );
 }
 
-//  The box is all one color, near `color`.
-bool solid(const ImageViewRGB32& screen, const GameBox& box, const FloatPixel& color){
-    const ImageStats stats = image_stats(game_crop(screen, box));
-    return euclidean_distance(stats.average, color) < 40 && stats.stddev.sum() < 40;
+//  A color by its hue: each channel's share of the sum, how far a capture's
+//  may be from that, and the lowest sum. A capture card changes the
+//  brightness most (white's sum is 765 on one card and 683 on another).
+struct ScreenColor{
+    FloatPixel ratio;
+    double max_distance;
+    double min_sum;
+};
+
+bool is_color(const ImageStats& stats, const ScreenColor& color, double max_stddev_sum){
+    return stats.average.sum() >= color.min_sum
+        && is_solid(stats, color.ratio, color.max_distance, max_stddev_sum);
 }
 
-//  The box is a fine pattern of light colors averaging near `color`.
-bool patterned(const ImageViewRGB32& screen, const GameBox& box, const FloatPixel& color){
-    const ImageStats stats = image_stats(game_crop(screen, box));
-    return euclidean_distance(stats.average, color) < 30 && stats.stddev.sum() < 70;
+//  The box is all one color, `color`: its stddev is under 10 on the captures.
+bool solid(const ImageViewRGB32& screen, const GameBox& box, const ScreenColor& color){
+    return is_color(image_stats(game_crop(screen, box)), color, 15);
 }
 
-//  Measured on the captures (console B, 2026-11-03). Left of the title, the
-//  frame's color tells the screen: the bag's orange, the TM CASE's mint,
-//  the party menu's dark teal.
+//  The box is a fine pattern of light colors averaging `color`: its stddev
+//  is 20 to 28 on the captures.
+bool patterned(const ImageViewRGB32& screen, const GameBox& box, const ScreenColor& color){
+    const ImageStats stats = image_stats(game_crop(screen, box));
+    return stats.stddev.sum() > 10 && is_color(stats, color, 70);
+}
+
+//  Measured on the captures (console B, 2026-11-03) and on the same in three
+//  other cards' colors. Left of the title, the frame's color tells the
+//  screen: the bag's orange, the TM CASE's mint, the party menu's dark teal.
 constexpr GameBox CORNER{6, 14, 8, 4};
-const FloatPixel BAG_ORANGE(255, 210, 94);
-const FloatPixel TM_CASE_MINT(193, 234, 207);
-const FloatPixel PARTY_TEAL(18, 109, 107);
-const FloatPixel WHITE(255, 255, 255);
-//  The TM's scene: pale blue diamonds on both sides of the member, around
-//  (198, 234, 255) with a stddev near 30 for the pattern.
+//  (255, 211, 95); (220, 190, 93) on a dark card, (255, 207, 126) on one that
+//  shows more blue: within 0.064. A battle in a cave has the same hue there,
+//  but its sum is at most 440.
+const ScreenColor BAG_ORANGE{{0.439, 0.395, 0.170}, 0.080, 470};
+//  (194, 234, 207) to (226, 255, 237): within 0.012. The TM's scene, light on
+//  a card that clips, is 0.028 away.
+const ScreenColor TM_CASE_MINT{{0.309, 0.365, 0.326}, 0.020, 530};
+//  (18, 109, 107), but red is 0 on one card and 33 on another: within 0.10.
+const ScreenColor PARTY_TEAL{{0.073, 0.490, 0.437}, 0.130, 170};
+const ScreenColor WHITE{{0.333, 0.333, 0.333}, 0.030, 600};
+//  The TM's scene: pale blue diamonds on both sides of the member, (199, 235,
+//  255) to (231, 255, 255): within 0.020. White is 0.044 away.
 constexpr GameBox SCENE_LEFT{0, 20, 16, 90};
 constexpr GameBox SCENE_RIGHT{224, 20, 16, 90};
-const FloatPixel SCENE_BLUE(198, 234, 255);
+const ScreenColor SCENE_BLUE{{0.298, 0.343, 0.358}, 0.025, 570};
 
 //  The item menu's box, between its rows (OPEN at y 109, REGISTER 125,
 //  CANCEL 141); blue text box or list below it when it is closed.

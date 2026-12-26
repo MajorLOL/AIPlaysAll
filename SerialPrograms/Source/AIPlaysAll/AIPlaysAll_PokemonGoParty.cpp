@@ -24,7 +24,6 @@ namespace{
 
 //  Places on the party screen, in fractions of the screen (1768 x 2208).
 const double USE_BOX[4] = {0.855, 0.885, 0.36, 0.64};       //  the middle of USE THIS PARTY (top, bottom, left, right)
-const double TILE_X[3] = {0.312, 0.499, 0.687};             //  the middle of the three tiles
 const double CP_Y = 0.674;                                  //  the row of the CP numbers, when none is read
 const double TILE_HALF = 0.055;                             //  half a tile
 const double TILE_Y[2] = {0.030, 0.150};                    //  the tile and the name that is under it, under the row of the CP
@@ -115,7 +114,9 @@ const double SWAP_SECONDS = 60;                             //  no new search th
 const int TAKES = 2;                                        //  the tile and DONE are tapped this often when the list stays open
 const int REFUSED = 2;                                      //  the list stayed open for this many Pokémon: no other one is tried
 
-//  The word Search in the list of the Pokémon: nothing is typed there yet.
+}   //  namespace
+
+
 const Nav::Word* search_word(const Nav::Lines& lines){
     for (const Nav::Line& line : lines){
         for (const Nav::Word& word : line.words){
@@ -127,7 +128,6 @@ const Nav::Word* search_word(const Nav::Lines& lines){
     return nullptr;
 }
 
-//  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).
 const Nav::Word* cancel_word(const Nav::Lines& lines, int h){
     for (const Nav::Line& line : lines){
         for (const Nav::Word& word : line.words){
@@ -138,9 +138,6 @@ const Nav::Word* cancel_word(const Nav::Lines& lines, int h){
     }
     return nullptr;
 }
-
-}   //  namespace
-
 
 bool use_off(const cv::Mat& shot){
     if (!usable(shot)){

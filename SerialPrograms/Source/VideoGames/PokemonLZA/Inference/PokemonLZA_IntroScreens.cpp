@@ -22,6 +22,11 @@ namespace PokemonLZA{
 
 namespace{
 
+//  The colors here were measured on one capture card. The limits also hold what the
+//  card with the darkest white (MYPIN) and the one with the most contrast (a Mirabox)
+//  make of them: the tests show both, with --augment-color-distortions. A card that
+//  makes the dark parts darker still (Win-Mirabox-Dark) is not covered.
+
 constexpr size_t LANGUAGE_LIST_ROWS = 5;
 constexpr size_t LANGUAGE_LIST_SIZE = 2 * LANGUAGE_LIST_ROWS;
 constexpr size_t LOOK_COLUMNS = 4;
@@ -111,18 +116,19 @@ ImageFloatBox confirm_row_strip(size_t row){
 }
 
 //  Highlighted: white, flat; others slate. The highlight's glow raises the next row's
-//  spread up to 20.
+//  spread up to 27.
 constexpr SlateRows CONFIRM_ROWS_SLATE{
-    .min_red = 20, .max_red = 55,
-    .min_green = 40, .max_green = 80,
-    .min_blue = 65, .max_blue = 115,
-    .min_blue_over_red = 25,
-    .max_spread = 30,
+    .min_red = 5, .max_red = 55,
+    .min_green = 10, .max_green = 80,
+    .min_blue = 40, .max_blue = 115,
+    .min_blue_over_red = 20,
+    .max_spread = 35,
 };
 
 //  The dotted background between the choices and "Ready!" and right of all three:
-//  (10-13, 29-59, 63-106), spread up to 51 under the highlight's glow. Dark and blue
-//  with little red; the intro's other screens are not.
+//  (10-13, 29-59, 63-106), spread up to 51 under the highlight's glow, and as little as
+//  (3, 14, 42) on a dark card. Dark and blue with little red; the intro's other screens
+//  are not.
 bool confirm_background_dark(const ImageViewRGB32& frame){
     const ImageFloatBox boxes[] = {
         ImageFloatBox(620.0 / 1920, 742.0 / 1080, 100.0 / 1920, 40.0 / 1080),
@@ -133,7 +139,7 @@ bool confirm_background_dark(const ImageViewRGB32& frame){
         if (stats.count == 0 || brightness(stats) >= 90 || stats.stddev.sum() > 80){
             return false;
         }
-        if (stats.average.r > 30 || stats.average.b < stats.average.r + 40){
+        if (stats.average.r > 30 || stats.average.b < stats.average.r + 33){
             return false;
         }
     }
@@ -149,10 +155,11 @@ ImageFloatBox language_box_strip(size_t index){
 }
 
 //  Highlighted: flat 255 white; others slate, about (54, 60-76, 82-107), spread under 3.
+//  Other cards show them as (33-45, 37-62, 62-103).
 constexpr SlateRows LANGUAGE_LIST_ROWS_SLATE{
-    .min_red = 35, .max_red = 90,
-    .min_green = 45, .max_green = 110,
-    .min_blue = 65, .max_blue = 140,
+    .min_red = 28, .max_red = 90,
+    .min_green = 32, .max_green = 110,
+    .min_blue = 55, .max_blue = 140,
     .min_blue_over_red = 15,
     .max_spread = 20,
 };
@@ -191,7 +198,8 @@ enum class LookCorner{
 };
 
 //  Measured on 67 frames: highlighted card (240-248, 245-250, 246-251), spread under
-//  17; other tiles or background (21-34, 29-57, 56-91), spread under 32.
+//  17; other tiles or background (21-34, 29-57, 56-91), spread under 32. On other cards
+//  they are (2-26, 4-40, 37-80), on a dark one 20 bluer than red at the least.
 LookCorner classify_look_corner(const ImageStats& stats){
     if (stats.count == 0){
         return LookCorner::OTHER;
@@ -201,7 +209,7 @@ LookCorner classify_look_corner(const ImageStats& stats){
     if (average.r >= 200 && average.g >= 200 && average.b >= 200 && spread <= 40){
         return LookCorner::WHITE;
     }
-    if (brightness(stats) < 90 && average.r <= 50 && average.b >= average.r + 20 && spread <= 50){
+    if (brightness(stats) < 90 && average.r <= 50 && average.b >= average.r + 12 && spread <= 50){
         return LookCorner::DARK;
     }
     return LookCorner::OTHER;
@@ -312,8 +320,9 @@ bool is_look_picker(const ImageViewRGB32& frame){
 
 //  Question area (x 1056-1824, y 54-184): flat 27 (spread 3) in all ten languages;
 //  other intro screens are 46+ or busy. Light theme: key row y 929-950 averages
-//  205-211 (elsewhere <= 160). Dark theme: the area is navy (27, spread 4), and the
-//  bar at y 1010-1042 is flat grey 76 (other screens <= 56, HOME's dark theme 51).
+//  205-211, 181 on a dark card (elsewhere <= 160). Dark theme: the area is navy (27,
+//  spread 4), and the bar at y 1010-1042 is flat grey 76, 60 on a dark card (other
+//  screens <= 56, HOME's dark theme 51).
 bool is_name_keyboard(const ImageViewRGB32& frame){
     if (!usable(frame)){
         return false;
@@ -323,11 +332,11 @@ bool is_name_keyboard(const ImageViewRGB32& frame){
         return false;
     }
     const ImageStats keys = box_stats(frame, ImageFloatBox(0.03, 0.86, 0.80, 0.02));
-    if (keys.count > 0 && brightness(keys) >= 185){
+    if (keys.count > 0 && brightness(keys) >= 172){
         return true;
     }
     const ImageStats bar = box_stats(frame, ImageFloatBox(0.10, 0.935, 0.35, 0.03));
-    return bar.count > 0 && brightness(bar) >= 65 && brightness(bar) <= 90 && bar.stddev.sum() < 10;
+    return bar.count > 0 && brightness(bar) >= 58 && brightness(bar) <= 90 && bar.stddev.sum() < 10;
 }
 
 //  White text from x 345: language row y 400-450, name row y 468-522.

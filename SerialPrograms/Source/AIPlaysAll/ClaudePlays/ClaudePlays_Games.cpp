@@ -196,6 +196,30 @@ std::map<GameId, GameProfile> make_profiles(){
         false,
     });
     add(GameProfile{
+        GameId::MONSTER_HUNTER_RISE,
+        "MonsterHunterRise:ClaudePlays",
+        "MH Rise",
+        "Monster Hunter Rise (with or without Sunbreak)",
+        "Monster Hunter Rise",
+        "An action game: hunts of large monsters, with a village in between. The left stick walks, the right "
+        "stick turns the camera, and R held runs. A talks, gathers and confirms, B cancels and, with the "
+        "weapon out, dodges. X draws the weapon and attacks, Y puts it away and uses the chosen item.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::MONSTER_HUNTER_XX,
+        "MonsterHunterXX:ClaudePlays",
+        "MHXX / GU",
+        "Monster Hunter XX (Monster Hunter Generations Ultimate outside Japan)",
+        "Monster Hunter XX / GU",
+        "An action game: hunts of large monsters, with villages in between. The left stick walks, the right "
+        "stick turns the camera, and R held runs. A talks, gathers and confirms, B cancels and, with the "
+        "weapon out, dodges. X draws the weapon and attacks, Y puts it away and uses the chosen item.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
         GameId::OCTOPATH_TRAVELER_0,
         "OctopathTraveler0:ClaudePlays",
         "Octopath Traveler 0",
@@ -582,6 +606,8 @@ const std::vector<GameId>& all_games(){
         GameId::GOLD_SILVER_CRYSTAL,
         GameId::ZELDA_TOTK,
         GameId::ZELDA_BOTW,
+        GameId::MONSTER_HUNTER_RISE,
+        GameId::MONSTER_HUNTER_XX,
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::INAZUMA_ELEVEN_VICTORY_ROAD,

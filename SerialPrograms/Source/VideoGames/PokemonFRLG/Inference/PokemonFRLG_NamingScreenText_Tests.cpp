@@ -15,10 +15,10 @@
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_NamingScreenText.h"
 #include "PokemonFRLG_NamingScreenText_Tests.h"
@@ -385,18 +385,18 @@ public:
 
 
 //  A box's title on one of Pokemon Automation's test pictures of the box.
-class Test_BoxTitle : public UnitTest{
+class Test_BoxTitle : public ImageUnitTest{
 public:
     Test_BoxTitle(const std::string& image, std::u32string title, std::u32string other)
-        : UnitTest("PokemonFRLG::NamingScreenText - box title - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + "PokemonFRLG/Box/" + image)
+        : ImageUnitTest("PokemonFRLG::NamingScreenText - box title - " + image, {"PokemonFRLG/Box/" + image})
         , m_title(std::move(title))
         , m_other(std::move(other))
     {}
 
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        ImageRGB32 image(m_image);
-        ImageViewRGB32 game = extract_box_reference(image, GameSettings::instance().GAME_BOX);
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        ImageViewRGB32 game = extract_box_reference(images[0], GameSettings::instance().GAME_BOX);
         const Pixel pixel = game_pixels(game.data(), game.bytes_per_row(), game.width(), game.height());
         const TitleLook title = look_at_title(pixel, m_title);
         if (!title.shows_name()){
@@ -410,7 +410,6 @@ public:
     }
 
 private:
-    std::string m_image;
     std::u32string m_title;
     std::u32string m_other;
 };

@@ -110,6 +110,11 @@ Json CHAPTER3(){
                 //  to Vermilion City (25,7), right in the way to the Pokemon Center.
                 setst({{"flags", {"FLAG_DEFEATED_LT_SURGE", "FLAG_BADGE03_GET", "FLAG_GOT_TM34_FROM_SURGE"}},
                        {"clear_flags", {"FLAG_HIDE_VERMILION_CITY_OAKS_AIDE"}}}),
+                //  VermilionCity_PokemonCenter_1F_EventScript_VSSeekerWoman, left of
+                //  the tile in front of the nurse: the VS SEEKER, for the prize
+                //  money on Route 13 (C6_02B) and the money trips of chapter 20.
+                talk(PC("VERMILION"), {.xy = {6, 4}, .mode = "talk", .label = "VsSeekerWoman", .dirs = {"left"}}),
+                setst({{"flags", {"FLAG_GOT_VS_SEEKER"}}}),
                 heal(PC("VERMILION"), "SurgeToVermilionPC"),
                 save(),
             }},

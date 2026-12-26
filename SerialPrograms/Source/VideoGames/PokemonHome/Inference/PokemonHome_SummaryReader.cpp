@@ -94,17 +94,20 @@ std::string read_text(
     if (language == Language::None)
         return "";
 
-    std::string best_raw;
     for (auto& [image, pixel_count] : to_blackwhite_rgb32_range(extract_box_reference(screen, box), filters)){
         if (pixel_count == 0)
             continue;
-        std::string candidate = OCR::ocr_read(language, image, OCR::PageSegMode::SINGLE_LINE);
+        //  Normalize before the check: a reading without any letter or digit counts as
+        //  nothing, so the next filter gets its turn. On a dark capture card (MYPIN) the
+        //  first filter makes the trainer name "O" so bold that it reads as a bullet.
+        std::string candidate = utf32_to_str(OCR::normalize_utf32(
+            OCR::ocr_read(language, image, OCR::PageSegMode::SINGLE_LINE)
+        ));
         if (!candidate.empty()){
-            best_raw = candidate;
-            break;
+            return candidate;
         }
     }
-    return utf32_to_str(OCR::normalize_utf32(best_raw));
+    return "";
 }
 
 int read_number(
@@ -817,8 +820,7 @@ void add_tests_SummaryReader(UnitTestDatabase& database){
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/scorbunny_Regular_none_1792424952390.png", "zazuba2", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/seismitoad_Regular_none_1792424952847.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sharpedo_Regular_none_1792424953289.png", "kev1n", Language::English);
-    //  AIPlaysAll: left out. The name is Japanese, and "2de" was what the English model made of it by chance.
-    //database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shellos_Regular_none_1792424953738.png", "2de", Language::English);
+    database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shellos_Regular_none_1792424953738.png", "シールト", Language::Japanese);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/shiinotic_Regular_none_1792424954189.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sizzlipede_Regular_none_1792424954668.png", "kev1n", Language::English);
     database.add<Test_SummaryReader_OtName>("PokemonHome/SummaryScreen/sizzlipede_Regular_none_1792424955123.png", "kev1n", Language::English);

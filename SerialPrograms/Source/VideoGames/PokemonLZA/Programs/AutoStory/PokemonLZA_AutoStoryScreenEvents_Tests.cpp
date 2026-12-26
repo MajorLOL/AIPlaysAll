@@ -14,6 +14,7 @@
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonLZA_AutoStoryPlan.h"
 #include "PokemonLZA_AutoStoryScreenEvents.h"
 #include "PokemonLZA_AutoStoryStarts.h"
@@ -38,7 +39,7 @@ std::string to_text(const PromptAndControl& events){
 
 PromptAndControl observed(const std::string& path){
     PlzaScreenObserver observer;
-    const ScreenEvents events = observer.read(ImageRGB32(path));
+    const ScreenEvents events = observer.read(load_test_image(path));
     return PromptAndControl{
         .interact_prompt = events.has(ScreenEvent::INTERACT_PROMPT),
         .can_move = events.has(ScreenEvent::PLAYER_CAN_MOVE),
@@ -135,9 +136,8 @@ const FrameCase FRAME_CASES[] = {
 };
 
 UnitTestResult check_frame(const FrameCase& test){
-    const std::string path = std::format("{}PokemonLZA/{}", UNIT_TEST_RESOURCE_PATH(), test.input.path);
     PlzaScreenObserver observer;
-    const ScreenEvents events = observer.read(ImageRGB32(path));
+    const ScreenEvents events = observer.read(load_test_image(std::format("PokemonLZA/{}", test.input.path)));
     const std::pair<std::string_view, std::pair<ScreenEvent, std::optional<bool>>> checks[] = {
         {"A prompt", {ScreenEvent::INTERACT_PROMPT, test.expectation.interact_prompt}},
         {"party bar", {ScreenEvent::PLAYER_CAN_MOVE, test.expectation.can_move}},
@@ -180,7 +180,8 @@ const FolderCase FOLDER_CASES[] = {
 };
 
 UnitTestResult check_folder(const FolderCase& test){
-    const Filesystem::Path folder(std::format("{}PokemonLZA/{}/", UNIT_TEST_RESOURCE_PATH(), test.input.folder));
+    const std::string frames_path = std::format("PokemonLZA/{}/", test.input.folder);
+    const Filesystem::Path folder(UNIT_TEST_RESOURCE_PATH() + frames_path);
     if (!Filesystem::is_directory(folder)){
         return std::format("{} is not a folder.", folder.string());
     }
@@ -192,7 +193,7 @@ UnitTestResult check_folder(const FolderCase& test){
             continue;
         }
         frames++;
-        const PromptAndControl got = observed(path.string());
+        const PromptAndControl got = observed(frames_path + name);
         if (got != as_named(name)){
             failures += std::format(" {}: {};", name, to_text(got));
         }
@@ -422,11 +423,11 @@ const StartFrameCase START_FRAME_CASES[] = {
 };
 
 UnitTestResult check_start_frame(const StartFrameCase& test){
-    const std::string path = std::format("{}PokemonLZA/AutoStoryStarts/{}", UNIT_TEST_RESOURCE_PATH(), test.input.file);
-    if (!Filesystem::exists(Filesystem::Path(path))){
+    const std::string path = std::format("PokemonLZA/AutoStoryStarts/{}", test.input.file);
+    if (!Filesystem::exists(Filesystem::Path(UNIT_TEST_RESOURCE_PATH() + path))){
         return UnitTestResult(UnitTestResult::SKIPPED, std::format("{} is not in the test images.", test.input.file));
     }
-    StartSignature read = read_start_screen(ImageRGB32(path));
+    StartSignature read = read_start_screen(load_test_image(path));
     if (read.wild_zone){
         return std::format("{}: read {}: the screen alone must not decide wild_zone", test.input.file, to_string(read));
     }
@@ -447,8 +448,8 @@ public:
         : UnitTest(std::format("{}{}", prefix, test_case.name))
         , m_case(test_case)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        return check(m_case);
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [this]{ return check(m_case); });
     }
 private:
     const Case& m_case;

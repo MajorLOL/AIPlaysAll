@@ -5498,6 +5498,7 @@ int check_money_trip(Logger& logger){
     int joins = 0;
     bool joins_fine = true;
     int purchases = 0;
+    int earn_rematches = 0;
     bool money_segment = false;
     for (size_t s = 0; s < script.segment_count; s++){
         const StorySegment& segment = script.segments[s];
@@ -5523,9 +5524,14 @@ int check_money_trip(Logger& logger){
                 const bool faces = !legs.empty() && script.leg(legs.back()).end == LegEnd::INTERACT &&
                     script.leg(legs.back()).face != DPAD_NONE;
                 walks_fine &= plain && walked >= 100 && dx == 0 && dy == 0 && faces && step.p0 > 0 && step.p2 > 0;
-                shortest_walk = rematches == 0 ? walked : std::min(shortest_walk, walked);
-                rematches++;
-                rematch_wins += step.p0;
+                shortest_walk = rematches + earn_rematches == 0 ? walked : std::min(shortest_walk, walked);
+                if (step.p4 == 1){
+                    //  (The money for the Elite Four in chapter 6: check_prize_money().)
+                    earn_rematches++;
+                }else{
+                    rematches++;
+                    rematch_wins += step.p0;
+                }
             }
             if (step.type == StepType::BUY && step.p4 > 0){
                 purchases++;
@@ -5554,7 +5560,7 @@ int check_money_trip(Logger& logger){
     //  of 4 and 5 (22 battles, 215600, for the 199000 of the packs): 5 steps, 22 battles
     //  there, so 19 steps and 80 battles in all.
     check(
-        money_segment && rematches == 19 && rematch_wins == 80 && walks_fine && purchases == 4,
+        money_segment && rematches == 19 && rematch_wins == 80 && earn_rematches == 2 && walks_fine && purchases == 4,
         "the money trip in the story's data: the walk for the VS SEEKER, the purchases"
     );
     check(joins >= 8 && joins_fine, "the steps skipped when a Safari Game is not joined");
@@ -6735,6 +6741,134 @@ int check_short_story(Logger& logger){
 
     logger.log(
         "AutoStory test: the short story: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The FRLG AutoStory's option "Earn money for the Elite Four": the VS SEEKER
+//  from Vermilion City, the two trainers of Route 13 in the data of the three
+//  stories, and what is bought at the Indigo Plateau with it.
+int check_prize_money(Logger& logger){
+    using namespace NintendoSwitch;
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory prize money: " + what, COLOR_RED);
+        }
+    };
+
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        size_t seeker_at = (size_t)-1;
+        size_t earn_at = (size_t)-1;
+        size_t koga_at = (size_t)-1;
+        long long prize = 0;
+        int sets = 0;
+        std::string bought;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            const std::string id = segment.id;
+            koga_at = id == "C6_03_GRIND_KOGA" ? s : koga_at;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::TALK && std::string(step.label) == "VsSeekerWoman" && seeker_at == (size_t)-1){
+                    seeker_at = s;
+                }
+                //  In front of the nurse, but after a talk: a turn first, or the
+                //  A is for whoever was talked to.
+                if (step.type == StepType::HEAL && k > 0){
+                    check(
+                        script->step(segment, k - 1).type != StepType::TALK,
+                        "a talk right before the nurse, without a turn to her: " + id
+                    );
+                }
+                if (step.type == StepType::BUY && id == "C10_02_ITEMS"){
+                    bought += std::string(step.label) + " " + std::to_string(step.p1) + "/" + std::to_string(step.p3) + ";";
+                }
+                if (step.type != StepType::SKIP_UNLESS_EARN){
+                    continue;
+                }
+                //  A set: at its end the nurse and a save, on the tile where it
+                //  starts (it is left out after two failures, and the story
+                //  goes on there).
+                check(id == "C6_02B_ROUTE13_TRAINERS", "only on Route 13, not in " + id);
+                earn_at = s;
+                const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                const bool ends = last > k + 1 && last < segment.step_count &&
+                    script->step(segment, last).type == StepType::SAVE &&
+                    script->step(segment, last - 1).type == StepType::HEAL;
+                check(ends, "a set ends with the nurse and a save");
+                if (!ends){
+                    break;
+                }
+                check(
+                    last + 1 == segment.step_count || script->step(segment, last + 1).type == StepType::SKIP_UNLESS_EARN,
+                    "nothing but the sets in this segment"
+                );
+                const StoryTile start = story_tile_before(*script, segment, k + 1);
+                //  (The way to the nurse, the step before the HEAL.)
+                const StoryTile end = story_tile_after(*script, segment, last - 1);
+                check(start.known && start.x == 7 && start.y == 4, "a set starts in front of the nurse");
+                check(end.known && end.map == start.map && end.x == start.x && end.y == start.y, "a set ends where it starts");
+                int rematches = 0;
+                for (size_t j = k + 1; j < last; j++){
+                    const StoryStep& inner = script->step(segment, j);
+                    if (inner.type != StepType::REMATCH){
+                        continue;
+                    }
+                    rematches++;
+                    //  To the second trainer and back: one step to the side.
+                    const std::vector<int32_t> over = script->leg_list(inner.legs_b);
+                    const std::vector<int32_t> back = script->leg_list(inner.legs_c);
+                    const bool walks = over.size() == 1 && back.size() == 1;
+                    check(walks, "one walk to the second trainer and one back");
+                    if (walks){
+                        for (const int32_t index : {over.front(), back.front()}){
+                            const StoryLeg& leg = script->leg(index);
+                            check(leg.end == LegEnd::INTERACT && leg.face == DPAD_UP, "each walk ends facing a trainer");
+                        }
+                        const StoryTile first = story_leg_end_tile(*script, script->leg(back.front()));
+                        const StoryTile second = story_leg_end_tile(*script, script->leg(over.front()));
+                        check(
+                            first.known && second.known && first.map == second.map &&
+                            second.x == first.x + 1 && second.y == first.y,
+                            "the second trainer stands to the right of the first"
+                        );
+                        //  They walked up to the player at the first battles
+                        //  and stay on y = 9 until the map is left: a row
+                        //  lower in the first set.
+                        sets++;
+                        check(first.y == (sets == 1 ? 10 : 8), "in front of the trainers in set " + std::to_string(sets));
+                    }
+                    check(
+                        inner.p4 == 1 && inner.p2 == 2088 && inner.p3 == 1944,
+                        "what Beauty Sheila and Beauty Lola pay (72 a level of their last Pokemon: 29 and 27)"
+                    );
+                    prize += (long long)inner.p0 * (inner.p2 + inner.p3) / 2;
+                }
+                check(rematches == 1, "one REMATCH step in a set");
+                k = last;
+            }
+        }
+        check(seeker_at < earn_at && earn_at + 1 == koga_at, "the VS SEEKER first, and then right before the training for Koga");
+        //  With the first battle of each: 24 battles.
+        check(prize >= 44000 && prize <= 45000, "the prize money: " + std::to_string(prize));
+        check(
+            bought == "BuyFullRestore 20/1;BuyRevive 4/1;BuyUltraBalls 5/45000;",
+            "what is bought at the Indigo Plateau: " + bought
+        );
+    }
+
+    logger.log(
+        "AutoStory test: the prize money for the Elite Four: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -10483,6 +10617,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_look_after_stop(logger);
         failed += check_place(logger);
         failed += check_short_story(logger);
+        failed += check_prize_money(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);

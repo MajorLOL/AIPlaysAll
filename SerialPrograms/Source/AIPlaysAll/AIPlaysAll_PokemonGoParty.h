@@ -54,7 +54,8 @@ bool use_off(const cv::Mat& shot);
 //  The Pokémon that the game does not take: which of the three (0, 1, 2) are faded or missing.  `cps`: the CP numbers that were read (Nav::party_cps()).
 std::vector<int> slots_out(const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps);
 
-//  Which of the three (0, 1, 2) this CP belongs to.
+//  Which of the three (0, 1, 2) this CP belongs to, and the middle of their tiles (part of the width).
+inline constexpr double TILE_X[3] = {0.312, 0.499, 0.687};
 int column_of(const Nav::PartyCp& cp, int w);
 
 //  Is this the party screen of a cup?  Its title (the upper half of the screen) or the league that was chosen on the list of the leagues says CUP.
@@ -74,6 +75,11 @@ struct Tile{
 //  `search_y`: the height of the search field, when Search is not read in it (0: where it is on a narrow phone).  Everything under it keeps its
 //  distance to it: on an unfolded phone the field is lower and the tiles are higher.
 std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search_y = 0);
+
+//  The word Search in the list of the Pokémon: nothing is typed there yet.
+const Nav::Word* search_word(const Nav::Lines& lines);
+//  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).
+const Nav::Word* cancel_word(const Nav::Lines& lines, int h);
 
 //  The search for the Pokémon of `from` to `to` CP without the ones in `skip` ("cp1395-1496,cp1500"); "" when nothing is left.
 QString cp_search(int from, int to, const std::set<int>& skip);

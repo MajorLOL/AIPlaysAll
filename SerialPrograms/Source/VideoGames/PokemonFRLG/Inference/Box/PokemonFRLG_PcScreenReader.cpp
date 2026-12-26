@@ -61,9 +61,11 @@ const ImageFloatBox CHOOSER_BOX_NUMBER = gba(144, 74, 16, 12);
 //  text and frames nearby under 0.25).
 constexpr double ARROW_DARK = 0.25;
 //  The share of a party slot's hand area the hand's white covers (0.10 to
-//  0.16 measured, the top right slot's cut by the screen's edge; a
+//  0.22 measured, the top right slot's cut by the screen's edge; a
 //  Pokemon's icon at most 0.03).
 constexpr double HAND_WHITE = 0.06;
+//  The hand's white is 255 on most capture cards and 227 on a dark one.
+constexpr uint8_t MIN_WHITE = 210;
 //  The game screen's average under this (of 765): a fade.
 constexpr double DARK_SCREEN = 150;
 
@@ -88,7 +90,7 @@ double white_share(const ImageViewRGB32& game, const ImageFloatBox& box){
             const Color pixel(image.pixel(x, y));
             const uint8_t low = std::min({pixel.red(), pixel.green(), pixel.blue()});
             const uint8_t high = std::max({pixel.red(), pixel.green(), pixel.blue()});
-            white += low >= 235 && high - low < 20 ? 1 : 0;
+            white += low >= MIN_WHITE && high - low < 20 ? 1 : 0;
         }
     }
     const size_t area = image.width() * image.height();

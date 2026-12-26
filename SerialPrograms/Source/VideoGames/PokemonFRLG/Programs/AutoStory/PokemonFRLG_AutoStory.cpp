@@ -480,6 +480,16 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , EARN_MONEY(
+        "<b>Earn money for the Elite Four (experimental):</b><br>Before the training for Koga, battle two trainers "
+        "on Route 13 again and again with the VS Seeker, which the story picks up in Vermilion City. That brings "
+        "about 48,000 for the 20 Full Restores of the Elite Four, and leaves enough for a second try if the first one "
+        "is lost. The battles also train the starter for Koga, so it should cost hardly any extra time.<br>"
+        "That is calculated, not tested on a console yet. If it fails twice, or without the VS Seeker (a save from "
+        "after Lt. Surge that did not get it), the story goes on without it.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , KEEP_SWEET_SCENT(
         "<b>Keep Sweet Scent:</b><br>When a Pokemon can learn SWEET SCENT (Bulbasaur at level 25, Ivysaur and "
         "Venusaur at 29), it learns it in place of its weakest move, and it is never forgotten after that, as an "
@@ -663,6 +673,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(EXTRA_LEVELS);
     PA_ADD_OPTION(X_ITEMS);
     PA_ADD_OPTION(SHORT_STORY);
+    PA_ADD_OPTION(EARN_MONEY);
     PA_ADD_OPTION(KEEP_SWEET_SCENT);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
@@ -2095,6 +2106,30 @@ void AutoStory::run_segment(
                 env.log(label + " Yes (option \"Short story\").", COLOR_BLUE);
             }
             break;
+        case StepType::SKIP_UNLESS_EARN:{
+            //  Trainers battled again and again, for the healing items of the
+            //  Elite Four. The story does not need it: when it fails twice in a
+            //  row, or without a VS SEEKER, it goes on after these steps.
+            const std::string place = story_prize_money_place();
+            const std::string why_not =
+                !rt.earn_money ? std::string("option \"Earn money for the Elite Four\" is off") :
+                rt.no_vs_seeker ? std::string("the bag has no VS SEEKER") :
+                rt.places.place_out(place) ? "it failed " + std::to_string(STORY_PLACE_FAILURES) + " times in a row" :
+                std::string();
+            if (!why_not.empty()){
+                env.log(
+                    label + " No (" + why_not + "): the next " + std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (option \"Earn money for the Elite Four\").", COLOR_BLUE);
+                rt.trip_place = place;
+                rt.trip_last = i + (size_t)std::max(0, (int)step.p0);
+                rt.trip_fishing = false;
+            }
+            break;
+        }
         case StepType::SKIP_IF_OWNED:{
             //  A Pokemon that is there once (a gift, one that stands on the
             //  map): the table has it from a run before.
@@ -2810,13 +2845,21 @@ void AutoStory::run_segment(
                 break;
             }
             int quantity = step.p1;
-            if (step.p3 == 1 && league_again_segment(segment.id)){
+            const int keep = step.p3 >= 1000 ? (int)step.p3 : 0;
+            bool up_to = step.p3 == 1;
+            if (up_to && !league_again_segment(segment.id) && (step.p2 == 1 ? rt.bag_revives : rt.bag_restores) < 0){
+                //  Before the first League, and how many the bag has is not
+                //  known: the bag has none, or what a lost try left. All of them,
+                //  rather than count on some that may not be there.
+                up_to = false;
+            }
+            if (up_to && league_again_segment(segment.id)){
                 //  The healing items of the League again: how many depends
                 //  on the team.
                 check_short_team(env, rt);
                 quantity = story_league_kit(quantity, step.p2, rt.short_team);
             }
-            story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, step.p3 == 1);
+            story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, up_to, keep);
             if (step.p4 > 0){
                 rt.short_of_balls = false;
             }
@@ -3423,6 +3466,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             COLOR_BLUE
         );
     }
+    rt.earn_money = EARN_MONEY;
     rt.short_story = SHORT_STORY;
     rt.short_team = rt.short_story;
     rt.battle.keep_return = rt.short_story;
@@ -4757,7 +4801,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             stats.segments++;
             env.update_stats();
-            failures = 0;
+            //  (Not after a segment that was passed over without a save, its
+            //  option being off: a reset comes back to in front of it, and a
+            //  failure after it is one more from the same save.)
+            if (rt.resume_at != (size_t)-1){
+                failures = 0;
+            }
             if (std::string(segment.id).find("_CHAMPION") != std::string::npos){
                 league_again_losses = 0;
             }

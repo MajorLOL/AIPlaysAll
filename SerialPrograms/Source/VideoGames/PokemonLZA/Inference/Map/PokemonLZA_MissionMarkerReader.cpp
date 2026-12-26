@@ -39,11 +39,13 @@ bool is_orange(Color color, int){
     return r > 205 && g > 148 && g < 228 && b < 105 && r - b > 140 && r - g > 25 && r - g < 95;
 }
 
-//  A mission of Mega Dimension: purple at the top, blue at the bottom.
+//  A mission of Mega Dimension: purple at the top, blue at the bottom. Its blue is 255,
+//  and down to 200 on a dark card, which makes the rest darker by as much.
 bool is_hyperspace(Color color, int down){
-    const double r = color.red() - (160 - 4.2 * down);
-    const double g = color.green() - (164 + 0.85 * down);
-    const double b = color.blue() - 255;
+    const double light = std::clamp(color.blue() / 255.0, 0.78, 1.0);
+    const double r = color.red() / light - (160 - 4.2 * down);
+    const double g = color.green() / light - (164 + 0.85 * down);
+    const double b = color.blue() / light - 255;
     return color.blue() > color.green() + 40 && r * r + g * g + b * b < 40 * 40;
 }
 

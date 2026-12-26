@@ -6,13 +6,15 @@
 
 #include <algorithm>
 #include <cmath>
-#include "CommonFramework/GlobalAutoPaths.h"
+#include <utility>
+#include <vector>
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonTools/ImageMatch/WaterfillTemplateMatcher.h"
 #include "CommonTools/Images/WaterfillUtilities.h"
 #include "Kernels/Waterfill/Kernels_Waterfill_Types.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonFRLG_BoxSelectionModeDetector.h"
 
 namespace PokemonAutomation{
@@ -21,6 +23,12 @@ namespace PokemonFRLG{
 namespace{
 
 const ImageFloatBox HAND_SEARCH_BOX(0.33, 0.0, 0.67, 0.95);
+
+using ColorRanges = std::vector<std::pair<uint32_t, uint32_t>>;
+//  The lowest color has to be under the white hand's gray (195 on most capture cards, 176 on a dark
+//  one, 229 on one that clips) and over the light pixels that touch the hand (up to 169, 159 and 199).
+const ColorRanges WHITE_HAND{{0xffa5a5a5, 0xffffffff}, {0xffb4b4b4, 0xffffffff}, {0xffd2d2d2, 0xffffffff}};
+const ColorRanges GOLD_HAND{{0xffb47800, 0xffffff96}};
 
 class SelectionHandMatcher : public ImageMatch::WaterfillTemplateMatcher{
 public:
@@ -36,29 +44,28 @@ struct HandStyle{
     SelectionHandMatcher matcher;
     BoxSelectionMode mode;
     bool inverted;
-    uint32_t min_color;
-    uint32_t max_color;
+    const ColorRanges& colors;
     bool closed = false;
 };
 
 const auto& hand_styles(){
     static const HandStyle styles[] = {
         {{"PokemonFRLG/Box/SelectionHand_White.png", Color(180, 180, 180), Color(255, 255, 255)},
-            BoxSelectionMode::Normal, false, 0xffb4b4b4, 0xffffffff},
+            BoxSelectionMode::Normal, false, WHITE_HAND},
         {{"PokemonFRLG/Box/SelectionHand_White2.png", Color(180, 180, 180), Color(255, 255, 255)},
-            BoxSelectionMode::Normal, false, 0xffb4b4b4, 0xffffffff},
+            BoxSelectionMode::Normal, false, WHITE_HAND},
         {{"PokemonFRLG/Box/SelectionHand_White_Inverted.png", Color(180, 180, 180), Color(255, 255, 255)},
-            BoxSelectionMode::Normal, true, 0xffb4b4b4, 0xffffffff},
+            BoxSelectionMode::Normal, true, WHITE_HAND},
         {{"PokemonFRLG/Box/SelectionHand_Gold.png", Color(180, 120, 0), Color(255, 255, 150)},
-            BoxSelectionMode::Relocate, false, 0xffb47800, 0xffffff96},
+            BoxSelectionMode::Relocate, false, GOLD_HAND},
         {{"PokemonFRLG/Box/SelectionHand_Gold2.png", Color(180, 120, 0), Color(255, 255, 150)},
-            BoxSelectionMode::Relocate, false, 0xffb47800, 0xffffff96},
+            BoxSelectionMode::Relocate, false, GOLD_HAND},
         {{"PokemonFRLG/Box/SelectionHand_Gold_Inverted.png", Color(180, 120, 0), Color(255, 255, 150)},
-            BoxSelectionMode::Relocate, true, 0xffb47800, 0xffffff96},
+            BoxSelectionMode::Relocate, true, GOLD_HAND},
         {{"PokemonFRLG/Box/SelectionHand_Closed_White.png", Color(180, 180, 180), Color(255, 255, 255)},
-            BoxSelectionMode::Normal, false, 0xffb4b4b4, 0xffffffff, true},
+            BoxSelectionMode::Normal, false, WHITE_HAND, true},
         {{"PokemonFRLG/Box/SelectionHand_Closed_Gold.png", Color(180, 120, 0), Color(255, 255, 150)},
-            BoxSelectionMode::Relocate, false, 0xffb47800, 0xffffff96, true},
+            BoxSelectionMode::Relocate, false, GOLD_HAND, true},
     };
     return styles;
 }
@@ -130,7 +137,7 @@ std::optional<BoxSelection> BoxSelectionModeDetector::detect(const ImageViewRGB3
     for (const HandStyle& style : hand_styles()){
         match_template_by_waterfill(
             game_screen.size(), region, style.matcher,
-            {{style.min_color, style.max_color}}, {min_area, SIZE_MAX}, best_rmsd,
+            style.colors, {min_area, SIZE_MAX}, best_rmsd,
             [&](Kernels::Waterfill::WaterfillObject& object){
                 const ImageFloatBox hand = translate_to_parent(game_screen, HAND_SEARCH_BOX, object);
                 if (hand.width < 0.03 || hand.width > 0.085 || hand.height < 0.06 || hand.height > 0.15){
@@ -172,19 +179,21 @@ bool BoxSelectionModeWatcher::process_frame(const ImageViewRGB32& frame, WallClo
     return false;
 }
 
-class Test_BoxSelectionModeDetector : public UnitTest{
+class Test_BoxSelectionModeDetector : public ImageUnitTest{
 public:
     Test_BoxSelectionModeDetector(
         const std::string& image, BoxSelectionMode mode, BoxSelectionLocation location,
         size_t row = 0, size_t column = 0, bool closed = false
     )
-        : UnitTest("PokemonFRLG::BoxSelectionModeDetector - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        : ImageUnitTest("PokemonFRLG::BoxSelectionModeDetector - " + image, {image})
         , m_expected{mode, location, closed, row, column}
     {}
 
-    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
-        ImageRGB32 image(m_image);
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
         const auto result = BoxSelectionModeDetector().detect(image);
         if (!result){
             return "Expected: " + selection_string(m_expected) + ", received no hand.";
@@ -198,7 +207,6 @@ public:
     }
 
 private:
-    std::string m_image;
     BoxSelection m_expected;
 };
 

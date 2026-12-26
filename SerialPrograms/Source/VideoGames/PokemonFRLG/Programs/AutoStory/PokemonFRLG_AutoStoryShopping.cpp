@@ -111,6 +111,10 @@ int mart_count(size_t money, int price, int wanted, int in_bag){
     return std::max(0, count);
 }
 
+size_t mart_money_above(size_t money, int keep){
+    return keep <= 0 ? money : money <= (size_t)keep ? 0 : money - (size_t)keep;
+}
+
 std::string mart_quantity_presses(int target, int most){
     if (target <= 1 || most <= 1 || target > most){
         return "";
@@ -254,6 +258,21 @@ public:
                     "money {}, price {}, wanted {}, in the bag {}: expected {}, got {}.",
                     c.money, c.price, c.wanted, c.in_bag, c.expected, got
                 );
+            }
+        }
+        //  Five ULTRA BALLs before the League, with 45000 kept for a second try.
+        struct Kept{ size_t money; int keep; int expected; };
+        for (const Kept& c : {
+            Kept{51000, 45000, 5},
+            Kept{49799, 45000, 3},      //  money for 3 above it
+            Kept{46199, 45000, 0},
+            Kept{45000, 45000, 0},
+            Kept{3000, 45000, 0},       //  less than what is kept
+            Kept{3000, 0, 2},           //  nothing kept
+        }){
+            const int got = mart_count(mart_money_above(c.money, c.keep), 1200, 5);
+            if (got != c.expected){
+                return std::format("money {}, {} kept: expected {}, got {}.", c.money, c.keep, c.expected, got);
             }
         }
         return true;

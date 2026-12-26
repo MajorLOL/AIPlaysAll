@@ -28,6 +28,7 @@
 #include <QJsonObject>
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
+#include "AIPlaysAll_PokemonGoRocketParty.h"
 #include "AIPlaysAll_PokemonGoStory.h"
 
 namespace PokemonAutomation{
@@ -140,6 +141,7 @@ cv::Rect box(double y0, double y1, double x0, double x1){
 const cv::Rect USE = box(0.826, 0.902, 0.326, 0.679);
 const cv::Rect DONE = box(0.826, 0.931, 0.543, 0.919);
 const cv::Rect CANCEL = box(0.850, 0.910, 0.170, 0.390);
+const cv::Rect BATTLE = box(0.846, 0.929, 0.262, 0.747);
 const cv::Rect FIRST = box(0.640, 0.760, 0.090, 0.280);         //  the first Pokémon of the list
 const cv::Rect DOOR = box(0.062, 0.128, 0.062, 0.146);
 const std::array<double, 3> TILES = {0.312, 0.499, 0.687};      //  the Pokémon of the party ...
@@ -353,7 +355,6 @@ int run_party_checks(QStringList& report){
 
 //  ---- the pretend game with a full storage: BATTLE brings the notice, its button MANAGE POKÉMON the storage, and a tap there the page of a Pokémon
 
-const cv::Rect BATTLE = box(0.846, 0.929, 0.262, 0.747);
 const cv::Rect MANAGE = box(0.534, 0.643, 0.285, 0.769);
 const cv::Rect UPGRADES = box(0.700, 0.745, 0.300, 0.700);
 const cv::Rect NOTICE_X = box(0.878, 0.925, 0.458, 0.541);
@@ -496,6 +497,312 @@ int run_storage_checks(QStringList& report){
     return failed;
 }
 
+
+//  ---- the pretend game where the best three against this Grunt are put in the party: what it says, the team page with the HP of the three, and the list
+//  with its search
+
+class PickGame : public Pretend::Game, public Rocket::Host{
+public:
+    enum class Page{GRUNT, TEAM, LIST, FIGHT};
+    struct Pokemon{
+        QString name;
+        int cp;
+        double health = 1.0;
+    };
+    Page page = Page::GRUNT;
+    std::array<Pokemon, 3> party = {{{"METAGROSS", 3536}, {"ZAMAZENTA", 3554}, {"RILLABOOM", 3352}}};
+    std::vector<Pokemon> storage = {{"METAGROSS", 3536}, {"ZAMAZENTA", 3554}, {"RILLABOOM", 3352}, {"KYOGRE", 3400}, {"SWAMPERT", 2974}, {"RHYPERIOR", 3100},
+        {"GOLEM", 2650}, {"FERALIGATR", 2700}, {"PIDGEY", 505}};
+    std::array<std::vector<Pokemon>, 3> best;           //  the ones that are wanted for each slot, the best first; none: this slot is good
+    QString said = "DO YOU KNOW HOW HOT POKEMON FIRE BREATH CAN GET?";
+    bool picks = true;
+    bool opens = true;                                  //  a tap on a Pokémon opens the list
+    bool types = true;                                  //  there is a keyboard to type with
+    bool finds = true;                                  //  the search does something
+    bool closes = true;                                 //  DONE closes the list
+    bool bars = true;                                   //  the HP is seen
+    bool names = true;                                  //  the names under the three are read
+    bool field_seen = true;                             //  the word Search is read in an empty field
+    bool numbers = true;                                //  the CP numbers are read with the rest of the screen, else only on their own
+    int late = 0;                                       //  so many looks at the team page do not give the numbers
+    int sticks = 0;                                     //  so many times the keyboard stays open after ENTER: the next tap only closes it
+    int refuses = 0;                                    //  the CP of a Pokémon that the game does not take
+    int lists = 0;                                      //  what happened
+    int fights = 0;
+    int asked = 0;
+    QStringList searched;
+    std::vector<std::pair<QString, int>> out;           //  left out
+    Lineups::Party seen;                                //  the party as it was read last
+    QString asked_for;
+
+    bool picks_party() override{ return picks; }
+    std::optional<Lineups::Choice> best_party(const QString& who, const Lineups::Party& now) override{
+        asked++;
+        asked_for = who;
+        seen = now;
+        Lineups::Choice choice;
+        bool other = false;
+        for (size_t i = 0; i < 3; i++){
+            choice.party[i] = {now[i].name, now[i].cp};
+            for (const Pokemon& one : best[i]){
+                if (std::find(out.begin(), out.end(), std::pair<QString, int>{one.name, one.cp}) == out.end()){
+                    choice.party[i] = {one.name, one.cp};
+                    break;
+                }
+            }
+            other = other || choice.party[i].second != now[i].cp;
+        }
+        return other ? std::optional<Lineups::Choice>(choice) : std::nullopt;
+    }
+    void leave_out(const QString& name, int cp) override{ out.emplace_back(name, cp); }
+    bool type_in(const QString& text, int erase) override{
+        if (!types){
+            return false;
+        }
+        t += 0.05 * erase;
+        m_keyboard = sticks > 0;
+        sticks--;
+        if (m_focus){
+            m_field.chop(erase);
+            m_field += text;
+        }
+        m_focus = false;
+        searched << m_field;
+        return true;
+    }
+    QStringList now_in() const{
+        return {party[0].name, party[1].name, party[2].name};
+    }
+
+    cv::Mat picture() override{
+        cv::Mat img(CANVAS_H, CANVAS_W, CV_8UC3, page == Page::LIST ? cv::Scalar(246, 255, 247) : cv::Scalar(128, 101, 59));
+        if (page == Page::GRUNT){
+            green_pill(img, BATTLE, "B      E");
+        }else if (page == Page::LIST){
+            cv::rectangle(img, box(0.790, 1.0, 0.0, 1.0), cv::Scalar(255, 255, 255), cv::FILLED);
+            green_pill(img, DONE, "DONE");
+        }else if (page == Page::TEAM){
+            cv::rectangle(img, box(0.565, 0.944, 0.066, 0.933), cv::Scalar(243, 254, 248), cv::FILLED);
+            green_pill(img, USE, "USE THIS PARTY");
+            for (size_t i = 0; bars && i < 3; i++){
+                const double left = TILES[i] - 0.0448;
+                cv::rectangle(img, box(0.7868, 0.7915, left, left + 0.0896), cv::Scalar(214, 222, 214), cv::FILLED);
+                if (party[i].health > 0){               //  (green, then yellow and red)
+                    cv::rectangle(img, box(0.7868, 0.7915, left, left + 0.0896 * party[i].health),
+                        party[i].health >= 0.5 ? cv::Scalar(184, 237, 110) : cv::Scalar(90, 200, 250), cv::FILLED);
+                }
+            }
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        if (page == Page::GRUNT){
+            Nav::Lines out_lines{line_of(0.609, {{"GRUNT", 0.175}}), line_of(0.675, {{"TEAM", 0.125}, {"GO", 0.200}, {"ROCKET", 0.280}})};
+            if (!said.isEmpty()){
+                Nav::Line quote = line_of(0.727, {{"QUOTE", 0.300}});
+                quote.text = said;
+                out_lines.push_back(quote);
+            }
+            return out_lines;
+        }
+        if (page == Page::FIGHT){
+            return {};
+        }
+        if (page == Page::LIST){
+            Nav::Lines shown{line_of(0.100, {{"TAGS", 0.269}, {"POKEMON", 0.729}})};
+            if (!m_field.isEmpty()){
+                shown.push_back(line_of(FIELD_Y, {{"SOMETHING", 0.527}}));
+                shown.back().text = shown.back().words[0].text = m_field;
+            }else if (field_seen){
+                shown.push_back(line_of(FIELD_Y, {{"SEARCH", 0.527}}));
+            }
+            const std::vector<Pokemon> tiles = found();
+            for (size_t i = 0; numbers && i < std::min<size_t>(tiles.size(), 3); i++){
+                Nav::Line number = line_of(ROW_Y, {{"0", TILE_AT[i]}});
+                number.text = number.words[0].text = QString::number(tiles[i].cp);
+                shown.push_back(number);
+            }
+            shown.push_back(line_of(0.879, {{"CANCEL", 0.278}}));
+            return shown;
+        }
+        Nav::Lines out_lines{line_of(0.526, {{"CHOOSE", 0.413}, {"YOUR", 0.514}, {"PARTY", 0.601}}),
+            line_of(0.597, {{"RECOMMENDED", 0.403}, {"BATTLE", 0.576}, {"PARTY", 0.673}})};
+        if (late-- > 0){
+            return out_lines;
+        }
+        Nav::Line cp = line_of(0.674, {{"0", NUMBERS[0]}, {"0", NUMBERS[1]}, {"0", NUMBERS[2]}});
+        Nav::Line name = line_of(0.822, {{"0", TILES[0]}, {"0", TILES[1]}, {"0", TILES[2]}});
+        for (size_t i = 0; i < 3; i++){
+            cp.words[i].text = QString::number(party[i].cp);
+            name.words[i].text = party[i].name;
+        }
+        cp.text = QString("%1 %2 %3").arg(cp.words[0].text, cp.words[1].text, cp.words[2].text);
+        if (!numbers){
+            cp.words.pop_back();
+        }
+        name.text = now_in().join(' ');
+        out_lines.push_back(cp);
+        if (names){
+            out_lines.push_back(name);
+        }
+        return out_lines;
+    }
+    //  A piece of the screen on its own: the number that stands there.
+    QString ocr_line(const cv::Mat& img, int) override{
+        cv::Size whole;
+        cv::Point corner;
+        img.locateROI(whole, corner);
+        const double x = (corner.x + img.cols / 2.0) / CANVAS_W;
+        const double y = (corner.y + img.rows / 2.0) / CANVAS_H;
+        const std::vector<Pokemon> tiles = found();
+        for (size_t i = 0; i < 3; i++){
+            if (page == Page::LIST && i < tiles.size() && std::abs(x - TILE_AT[i]) < 0.03 && std::abs(y - ROW_Y) < 0.01){
+                return QString("cP %1").arg(tiles[i].cp);
+            }
+            if (page == Page::TEAM && late <= 0 && std::abs(x - TILES[i]) < 0.03 && std::abs(y - 0.674) < 0.01){
+                return QString("cpe%1").arg(party[i].cp);
+            }
+        }
+        return QString();
+    }
+    void touch(int x, int y) override{
+        const cv::Point at(x, y);
+        if (page == Page::GRUNT){
+            page = BATTLE.contains(at) ? Page::TEAM : page;
+        }else if (page == Page::TEAM){
+            if (USE.contains(at)){
+                page = Page::FIGHT;
+                return;
+            }
+            for (size_t i = 0; opens && i < 3; i++){
+                if (box(0.696, 0.800, TILES[i] - 0.065, TILES[i] + 0.065).contains(at)){
+                    page = Page::LIST;
+                    m_slot = i;
+                    m_field.clear();
+                    m_chosen.reset();
+                    lists++;
+                }
+            }
+            map = map || DOOR.contains(at);
+        }else if (page == Page::LIST){
+            if (m_keyboard){
+                m_keyboard = false;
+                return;
+            }
+            m_focus = box(FIELD_Y - 0.02, FIELD_Y + 0.02, 0.05, 0.95).contains(at);
+            const std::vector<Pokemon> tiles = found();
+            for (size_t i = 0; i < std::min<size_t>(tiles.size(), 3); i++){
+                if (box(ROW_Y + 0.01, ROW_Y + 0.13, TILE_AT[i] - 0.10, TILE_AT[i] + 0.10).contains(at) && tiles[i].cp != refuses){
+                    m_chosen = tiles[i];
+                }
+            }
+            if (CANCEL.contains(at)){
+                page = Page::TEAM;
+            }else if (closes && DONE.contains(at)){
+                page = Page::TEAM;
+                if (m_chosen.has_value()){
+                    party[m_slot] = *m_chosen;
+                }
+            }
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{
+        if (page == Page::LIST && !m_focus){
+            page = Page::TEAM;
+        }
+        m_focus = false;                                //  (BACK closes the keyboard first)
+    }
+    std::pair<QString, double> screen_class(const cv::Mat&) override{
+        return page == Page::LIST ? std::pair<QString, double>{"summaryScreen", 0.6} : std::pair<QString, double>{"rocketScreen", 0.9};
+    }
+    QString screen_state(const cv::Mat&) override{ return page == Page::FIGHT ? "fight" : "other"; }
+    void rocket_fight() override{
+        fights++;
+        map = true;
+    }
+
+private:
+    //  The Pokémon that the search shows ("Kyogre&cp3400").
+    std::vector<Pokemon> found() const{
+        std::vector<Pokemon> shown;
+        const QStringList parts = m_field.split('&');
+        for (const Pokemon& one : storage){
+            if (m_field.isEmpty() || !finds || (parts.size() == 2 && one.name.startsWith(parts[0], Qt::CaseInsensitive) && parts[1] == QString("cp%1").arg(one.cp))){
+                shown.push_back(one);
+            }
+        }
+        return shown;
+    }
+    static constexpr double FIELD_Y = 0.431;
+    static constexpr double ROW_Y = 0.603;
+    static constexpr std::array<double, 3> TILE_AT = {0.197, 0.500, 0.803};
+    size_t m_slot = 0;
+    QString m_field;
+    bool m_focus = false;
+    bool m_keyboard = false;
+    std::optional<Pokemon> m_chosen;
+};
+
+}
+
+
+int run_rocket_party_checks(QStringList& report){
+    int failed = 0;
+    int played = 0;
+    const auto walk = [&](const QString& what, const std::function<void(PickGame&)>& set, const QStringList& party, const std::function<bool(const PickGame&)>& good){
+        PickGame game;
+        game.best[0] = {{"KYOGRE", 3400}, {"FERALIGATR", 2700}};
+        game.best[2] = {{"SWAMPERT", 2974}, {"RHYPERIOR", 3100}, {"GOLEM", 2650}};
+        set(game);
+        const double start = game.t;
+        const QString got = rocket_battle(game);
+        played++;
+        //  (Whatever happens on the way: the battle is fought, once, and the choice does not take longer than it may.)
+        if (got != "map" || game.fights != 1 || game.now_in() != party || game.t - start > SECONDS + 60 || !good(game)){
+            report << QString("FAILED: the party against Team GO Rocket, %1: '%2' after %3 s, %4 fights with %5, %6 lists, searched for %7, %8 left out: %9")
+                .arg(what, got).arg(game.t - start).arg(game.fights).arg(game.now_in().join(", ")).arg(game.lists).arg(game.searched.join(" ")).arg(game.out.size())
+                .arg(game.told.join(" | "));
+            failed++;
+        }
+    };
+    const QStringList recommended{"METAGROSS", "ZAMAZENTA", "RILLABOOM"};
+    const QStringList chosen{"KYOGRE", "ZAMAZENTA", "SWAMPERT"};
+    const auto told = [](const PickGame& g, const QString& text){ return g.told.join('\n').contains(text); };
+
+    walk("two of the three are changed", [](PickGame&){}, chosen, [&](const PickGame& g){
+        return g.lists == 2 && g.out.empty() && g.asked_for == "fire" && g.seen[1].name == "ZAMAZENTA" && g.searched == QStringList{"KYOGRE&cp3400", "SWAMPERT&cp2974"} && told(g, "this is the fire Grunt");
+    });
+    walk("the party is good as it is", [](PickGame& g){ g.best = {}; }, recommended, [](const PickGame& g){ return g.lists == 0 && g.asked == 1; });
+    walk("the choice is off", [](PickGame& g){ g.picks = false; }, recommended, [](const PickGame& g){ return g.lists == 0 && g.asked == 0; });
+    walk("it was not read who it is", [](PickGame& g){ g.said.clear(); }, recommended, [&](const PickGame& g){
+        return g.lists == 0 && g.asked == 0 && told(g, "it was not read who this is");
+    });
+    walk("the names of the party are not read", [](PickGame& g){ g.names = false; }, chosen, [](const PickGame& g){ return g.lists == 2 && g.seen[1].name.isEmpty(); });
+    walk("the numbers are only read on their own", [](PickGame& g){ g.numbers = false; }, chosen, [](const PickGame& g){ return g.lists == 2 && g.out.empty(); });
+    walk("the numbers come a look later", [](PickGame& g){ g.late = 2; }, chosen, [](const PickGame& g){ return g.lists == 2; });
+    //  The HP: the game does not heal after such a battle.
+    walk("the best one has lost most of its HP", [](PickGame& g){ g.storage[3].health = 0.3; }, {"FERALIGATR", "ZAMAZENTA", "SWAMPERT"}, [&](const PickGame& g){
+        return g.lists == 3 && g.out.size() == 1 && g.out[0].first == "KYOGRE";
+    });
+    walk("a Pokémon with two thirds of its HP", [](PickGame& g){ g.storage[3].health = 0.66; }, chosen, [](const PickGame& g){
+        return g.lists == 2 && std::abs(g.seen[0].health - 0.66) < 0.03 && g.seen[1].health > 0.97;
+    });
+    walk("the HP is not seen on this phone", [](PickGame& g){ g.bars = false; }, chosen, [](const PickGame& g){ return g.lists == 2 && g.out.empty(); });
+    //  The list.
+    walk("the best one is not there any more", [](PickGame& g){ g.storage.erase(g.storage.begin() + 3); }, {"FERALIGATR", "ZAMAZENTA", "SWAMPERT"},
+        [](const PickGame& g){ return g.lists == 3 && g.out.size() == 1; });
+    walk("the keyboard stays open", [](PickGame& g){ g.sticks = 1; }, chosen, [](const PickGame& g){ return g.lists == 3 && g.out.empty(); });
+    walk("the game does not take one of them", [](PickGame& g){ g.refuses = 2974; }, {"KYOGRE", "ZAMAZENTA", "RHYPERIOR"}, [](const PickGame& g){ return g.out.size() == 1; });
+    //  It does not work out: the recommended party fights.
+    walk("the list does not open", [](PickGame& g){ g.opens = false; }, recommended, [&](const PickGame& g){ return told(g, "did not open"); });
+    walk("nothing can be typed", [](PickGame& g){ g.types = false; }, recommended, [&](const PickGame& g){ return g.lists == 1 && told(g, "cannot be typed"); });
+    walk("the search field is not read", [](PickGame& g){ g.field_seen = false; }, recommended, [&](const PickGame& g){ return g.lists == 1 && told(g, "search field"); });
+    walk("the storage is that of another trainer", [](PickGame& g){ g.storage = {{"PIDGEY", 505}, {"RATTATA", 300}}; }, recommended, [&](const PickGame& g){
+        return g.lists == 3 && told(g, "3 Pokémon could not be put in the party");
+    });
+    report << QString("the party against Team GO Rocket: %1 walks played on the pretend team page, %2 went wrong").arg(played).arg(failed);
+    return failed;
 }
 
 

@@ -3,8 +3,9 @@
 When a tester reports a fault and sends a picture of it, the picture becomes a test here, so that the
 fix stays fixed. Every build runs the program's own readers on each picture again and checks that they
 read what a person sees on it (one unit test per case, "AIPlaysAll::TesterPictures - &lt;case&gt;", run by
-`--command-line-test-mode` in CI). When a later change to a reader breaks a case, the build fails and
-names the picture.
+`--command-line-test-mode` in CI, and in the Linux build also with the picture in the colors of three
+other capture cards, once `AIPlaysAll_TestImageColors.cpp` says which card took it). When a later
+change to a reader breaks a case, the build fails and names the picture.
 
 For a fault that takes a few seconds (a fade, a black screen that does not end), use
 [FrameReplay](../FrameReplay/README.md) instead: frames and a watcher.

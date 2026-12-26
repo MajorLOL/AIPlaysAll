@@ -91,6 +91,15 @@ public:
     // running the recognition model.
     std::string recognize(Language language, const ImageViewRGB32& image);
 
+    // Multi-line OCR: detect all text regions in `image` and recognize each of them as
+    // text in `language`.
+    // Results are in reading order: top to bottom, then left to right within a line.
+    // Regions without text, or read with less than `MIN_CONFIDENCE`, are left out.
+    // AIPlaysAll: public, for programs that need the place of each text.
+    std::vector<PaddleOCRTextResult> detect_and_recognize(
+        Language language, const ImageViewRGB32& image
+    );
+
     // Multi-line OCR returning plain text: each detected line is one line of the
     // result, joined by '\n'. Text regions on the same line are joined by a space,
     // except for Chinese and Japanese which do not use spaces between words.
@@ -127,14 +136,6 @@ private:
     // Call it after `load_dictionary()`.
     // Throws InternalProgramError if a list is missing or empty.
     void load_language_filter_for_ChineseJapanese_group();
-
-    // Multi-line OCR: detect all text regions in `image` and recognize each of them as
-    // text in `language`.
-    // Results are in reading order: top to bottom, then left to right within a line.
-    // Regions without text, or read with less than `MIN_CONFIDENCE`, are left out.
-    std::vector<PaddleOCRTextResult> detect_and_recognize(
-        Language language, const ImageViewRGB32& image
-    );
 
     // Run the recognition model on a BGR image (CV_8UC3) that is already cropped
     // tightly around a single line of text in `language`. Resizes it to the model height,
@@ -178,6 +179,13 @@ cv::Mat crop_to_text_region_with_padding(const cv::Mat& image, int image_index);
 // get too small. The width stays as it is.
 // Assumes the input image is BGR.
 cv::Mat crop_empty_rows(const cv::Mat& image);
+
+// Cut off the arrow at the end of a line of text that asks for a button: filled, pointing
+// down, with a gap before it (the red one of FireRed). Next to the text it is part of the
+// detected line, and the recognition model reads it as V, Y or T. Returns the image as it
+// is if the line does not end with that shape, and an empty one if there is nothing else.
+// Assumes the input image is BGR.
+cv::Mat cut_off_page_arrow(const cv::Mat& image);
 
 // returns binary image of given image
 // text pixels are white.

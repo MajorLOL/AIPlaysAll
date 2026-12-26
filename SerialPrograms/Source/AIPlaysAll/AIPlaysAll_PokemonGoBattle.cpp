@@ -603,6 +603,11 @@ bool move_by_id(const QString& id, Move& out){
     return make_move(id, out);
 }
 
+QStringList species_fast(const QString& species){
+    const MonRow* row = mon_row(species);
+    return row == nullptr ? QStringList() : row->fast;
+}
+
 QStringList species_charged(const QString& species){
     const MonRow* row = mon_row(species);
     return row == nullptr ? QStringList() : row->charged;

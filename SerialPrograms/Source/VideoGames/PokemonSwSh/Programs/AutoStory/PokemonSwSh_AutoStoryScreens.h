@@ -5,7 +5,8 @@
  *
  *  The places and limits are those of GamePilot's Sword and Shield readers
  *  (https://github.com/dayfine/GamePilot, MIT, Copyright (c) 2026 dayfine),
- *  measured on 1080p frames of a Switch.
+ *  measured on 1080p frames of a Switch. White and the red of the X menu are
+ *  wider here, for capture cards that show the game darker or with more contrast.
  *
  */
 

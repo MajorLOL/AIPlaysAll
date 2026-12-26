@@ -43,6 +43,9 @@ int mart_most(size_t money, int price);
 //  more).
 int mart_count(size_t money, int price, int wanted, int in_bag = -1);
 
+//  The money there is to spend when `keep` of it stays for something else.
+size_t mart_money_above(size_t money, int keep);
+
 //  The presses ('U' up, 'D' down, 'R' right, 'L' left) that take the
 //  quantity from 1 to `target`, the most being `most`; empty for 1. The
 //  game (menu_helpers.c AdjustQuantityAccordingToDPadInput): UP +1, past

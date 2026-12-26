@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include "Common/Cpp/Color.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -48,14 +49,24 @@ bool between(double value, double low, double high){
     return low <= value && value <= high;
 }
 
+//  The game's white is 253 of 255, and 225 to 227 on a dark capture card (MYPIN).
+//  Next below it is the edge of the new game's screens: 203, 210, 208 there.
+bool is_white(const FloatPixel& color){
+    return all_at_least(color, 215) &&
+        std::max({color.r, color.g, color.b}) - std::min({color.r, color.g, color.b}) <= 12;
+}
+
 
 bool main_menu_shows(const ImageViewRGB32& frame){
-    //  The red band along the top.
+    //  The red band along the top: 254, 46, 60, but 198, 27, 51 on a dark capture
+    //  card and 255, 0, 47 on one with a high contrast. The red dome over Motostoke
+    //  has hardly any blue: at most 209, 0, 0 and 191, 0, 4, but 224, 0, 13 on a card
+    //  with a lighter picture. It is less even: 8.5 to 16.3, the band 5 or less.
     const ImageStats band = stats(frame, {500, 20, 900, 50});
-    return band.average.r >= 200 &&
-        between(band.average.g, 20, 90) &&
-        between(band.average.b, 25, 90) &&
-        band.stddev.sum() <= 20;
+    return band.average.r >= 180 &&
+        band.average.g <= 90 &&
+        between(band.average.b, 15, 90) &&
+        band.stddev.sum() <= 8;
 }
 
 std::optional<size_t> read_battle_slot(const ImageViewRGB32& frame){
@@ -71,7 +82,7 @@ std::optional<size_t> read_battle_slot(const ImageViewRGB32& frame){
                 return std::nullopt;
             }
             selected = c;
-        }else if (!all_at_least(pill.average, 220)){
+        }else if (!is_white(pill.average)){
             return std::nullopt;
         }
     }
@@ -83,7 +94,7 @@ StoryDialog read_dialog(const ImageViewRGB32& frame){
     if (box.stddev.sum() > 12){
         return StoryDialog::NONE;
     }
-    if (all_at_least(box.average, 225)){
+    if (is_white(box.average)){
         return StoryDialog::WHITE;
     }
     if (all_at_least(box.average, 20) && all_at_most(box.average, 75)){
@@ -104,7 +115,8 @@ StoryFade read_fade(const ImageViewRGB32& frame){
     if (all_at_most(top.average, 15) && all_at_most(bottom.average, 15)){
         return StoryFade::BLACK;
     }
-    if (all_at_least(top.average, 235) && all_at_least(bottom.average, 235)){
+    //  As white at the top as at the bottom: not a dialog under a light sky.
+    if (is_white(top.average) && is_white(bottom.average) && std::abs(top.average.sum() - bottom.average.sum()) <= 30){
         return StoryFade::WHITE;
     }
     return StoryFade::NONE;
@@ -187,7 +199,7 @@ std::optional<StoryOptionsColumn> read_options_column(const ImageViewRGB32& fram
 
 bool new_game_background(const ImageViewRGB32& frame){
     const ImageStats corner = stats(frame, {96, 32, 192, 32});
-    return all_at_least(corner.average, 240) && all_at_most(corner.stddev, 10);
+    return is_white(corner.average) && all_at_most(corner.stddev, 10);
 }
 
 //  The mint green of what is highlighted.

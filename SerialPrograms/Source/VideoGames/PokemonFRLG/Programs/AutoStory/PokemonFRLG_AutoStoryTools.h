@@ -236,6 +236,12 @@ struct StoryRuntime{
     //  (p4 >> 16). "starter": BULBASAUR, SQUIRTLE or CHARMANDER.
     bool x_items = false;
     std::string starter;
+    //  The option "Earn money for the Elite Four" (experimental): the trainers
+    //  of Route 13 battled again and again (StepType::SKIP_UNLESS_EARN). Not
+    //  without the VS SEEKER ("no_vs_seeker": a look in the bag did not find
+    //  it, a save from before the story picked it up in Vermilion City).
+    bool earn_money = false;
+    bool no_vs_seeker = false;
     //  The option "Short story" (experimental, PokemonFRLG_AutoStoryShort.h):
     //  what the GRIND steps ask for, and the tries in the first League.
     bool short_story = false;

@@ -87,19 +87,27 @@ enum class HealthWarning{
 const char* health_warning_code(HealthWarning warning);
 
 //  The last reaction test of AI Plays (ClaudePlays_Calibrate.h, steadiness):
-//  from the end of a press until the picture changed.
+//  from the moment the button goes down until the picture changed.
 struct ReactionTime{
     bool known = false;
-    std::string console;    //  the console code it was measured on
-    std::string date;       //  "2026-12-10"
+    std::string console;    //  the console and the kind of controller: "switch wired"
+    std::string date;       //  "2026-12-24 22:51"
     int presses = 0;
     int missed = 0;
     int median_ms = 0;
     int p99_ms = 0;
     bool passed = false;    //  no press missed, and p99 close to the median
 };
-//  The newest entry of ClaudePlays-Steadiness.json (console code -> {passed,
-//  presses, missed, median_ms, p99_ms, date}); not known when it has none.
+//  An entry of ClaudePlays-Steadiness.json says from where its times count
+//  ("from": "press"). One without that is from before 24 December 2026: its
+//  times count from the end of a press of 150 ms, so most say about 1 ms. It
+//  cannot be compared and is left out.
+extern const char* const REACTION_COUNTS_FROM;
+extern const char* const REACTION_FROM_PRESS;
+bool reaction_from_press(const QJsonObject& entry);
+//  The newest entry of ClaudePlays-Steadiness.json (console and kind of
+//  controller -> {passed, presses, missed, median_ms, p99_ms, date, from});
+//  not known when it has none that counts from the press.
 ReactionTime newest_reaction(const QJsonObject& saved);
 
 //  The lamp in front of the line of the programs page.

@@ -1067,7 +1067,9 @@ void story_teach_hm(
 
 
 
-void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& what, int kind, bool up_to){
+void story_buy(
+    StoryRuntime& rt, int index, int quantity, const std::string& what, int kind, bool up_to, int keep
+){
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     //  Maybe healing items: look in the bag again when one is needed.
@@ -1169,13 +1171,16 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
     const std::optional<size_t> money = price > 0 ? read_money() : std::nullopt;
     if (money.has_value()){
         const int in_bag = have != nullptr ? *have : -1;
-        const int count = mart_count(*money, price, quantity, in_bag);
+        const size_t to_spend = mart_money_above(*money, keep);
+        const int count = mart_count(to_spend, price, quantity, in_bag);
         int bought = 0;
         rt.money_seen = (long long)*money;
         if (count == 0){
             console.log(
-                "Money: " + std::to_string(*money) + ". " + what + " costs " + std::to_string(price) +
-                " each: " + (*money < (size_t)price ? "not enough for one" : "the bag has no room") + ", none bought.",
+                "Money: " + std::to_string(*money) +
+                (keep > 0 ? " (" + std::to_string(keep) + " of it is kept)" : std::string()) +
+                ". " + what + " costs " + std::to_string(price) +
+                " each: " + (to_spend < (size_t)price ? "not enough for one" : "the bag has no room") + ", none bought.",
                 COLOR_ORANGE
             );
         }else{
@@ -1185,6 +1190,7 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
                 "Money: " + std::to_string(*money) + ". " + what + " (item " + std::to_string(index + 1) + ") costs " +
                 std::to_string(price) + " each: buying " + std::to_string(count) +
                 (quantity > 0 ? " of " + std::to_string(quantity) + " wanted" : std::string(", as many as the money allows")) +
+                (keep > 0 ? " (" + std::to_string(keep) + " is kept)" : std::string()) +
                 ", in one purchase (" + (presses.empty() ? std::string("1 as it is") : std::to_string(presses.size()) + " presses: " + presses) +
                 "), for " + std::to_string((size_t)count * (size_t)price) + ".",
                 COLOR_BLUE
@@ -1221,6 +1227,17 @@ void story_buy(StoryRuntime& rt, int index, int quantity, const std::string& wha
             //  Not checked: not known, a look in the bag when it counts.
             *have = bought >= 0 ? std::max(0, *have) + bought : -1;
         }
+        return;
+    }
+
+    if (keep > 0){
+        console.log(
+            "The money was not read, and " + std::to_string(keep) + " of it is to be kept: no " + what + ".",
+            COLOR_ORANGE
+        );
+        press(context, BUTTON_B, 2000ms);       //  close the list
+        context.wait_for_all_requests();
+        story_back_to_overworld(rt, "Poke Mart");
         return;
     }
 
@@ -5073,6 +5090,13 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
     const int wanted = std::max(1, (int)step.p0);
     const auto limit = std::chrono::minutes(std::max(5, (int)step.p1));
     const int prize = std::max(0, (int)step.p2);
+    //  A second trainer, asked by the same use of the VS SEEKER.
+    const std::vector<int32_t> to_next = script.leg_list(step.legs_b);
+    const std::vector<int32_t> to_first = script.leg_list(step.legs_c);
+    const bool two = !to_next.empty() && !to_first.empty();
+    const int next_prize = two ? std::max(0, (int)step.p3) : 0;
+    //  Prize money for the Elite Four (chapter 6), not the money trip.
+    const bool earn = step.p4 == 1;
     const std::vector<int32_t> walk = script.leg_list(step.legs_a);
     if (walk.empty()){
         OperationFailedExceptionWithScreenshot::fire(
@@ -5082,9 +5106,12 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
         );
     }
     console.log(
-        label + ": prize money. Up to " + std::to_string(wanted) + " battles with the trainer here (" +
-        std::to_string(prize) + " each): 100 steps and more, the VS SEEKER, A on the trainer, again and again. "
-        "The trainer wants a battle 7 times in 10.",
+        label + ": prize money. Up to " + std::to_string(wanted) + " battles with the " +
+        (two
+            ? "two trainers here (" + std::to_string(prize) + " and " + std::to_string(next_prize)
+            : "trainer here (" + std::to_string(prize) + " each") +
+        "): 100 steps and more, the VS SEEKER, A on the trainer, again and again. "
+        "A trainer wants a battle 7 times in 10.",
         COLOR_BLUE
     );
     const WallClock start = current_time();
@@ -5092,47 +5119,24 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
     int uses = 0;
     int rounds = 0;
     int dry = 0;                //  rounds in a row without a battle
+    long long earned = 0;
     bool have_seeker = true;
     bool lead_down = false;
     std::string stopped;
-    while (wins < wanted){
-        if (current_time() - start > limit){
-            stopped = "the " + std::to_string((int)step.p1) + " minutes of this step are over";
-            break;
-        }
-        if (dry >= 8){
-            stopped = "eight rounds in a row without a battle";
-            break;
-        }
-        rounds++;
-        //  The battery: 100 steps with the VS SEEKER in the bag.
-        for (int32_t leg : walk){
+    //  The lead fainted, is low on HP or has few attacks left (story_battle()).
+    auto worn_out = [&](){
+        return rt.lead_fainted || rt.flee_until_heal;
+    };
+    auto walk_legs = [&](const std::vector<int32_t>& legs){
+        for (int32_t leg : legs){
             rt.walking_leg = leg;
             walk_leg(rt, script, leg);
         }
         rt.walking_leg = -1;
-        //  At the hundredth step after a use that found someone, the game
-        //  stops for a moment and the trainers stand as before
-        //  (EventScript_VsSeekerChargingDone).
-        pbf_wait(context, 1000ms);
-        context.wait_for_all_requests();
-
-        SeekerUse use = SeekerUse::NOT_IN_BAG;
-        if (have_seeker){
-            use = use_vs_seeker(rt, label);
-            if (use == SeekerUse::NOT_IN_BAG){
-                have_seeker = false;
-                console.log(
-                    label + ": no VS SEEKER in the bag (the woman left of the nurse in the Vermilion City "
-                    "Pokemon Center gives it). Without it a trainer battles only once.",
-                    COLOR_RED
-                );
-            }else{
-                uses++;
-            }
-        }
-
-        //  A on the trainer: the words before a battle, or a line of text.
+    };
+    //  A on the trainer the player faces: the words before a battle, or a line
+    //  of text. True: a battle, won.
+    auto ask = [&](int pays){
         story_talk_start(rt, label);
         //  What the trainer says, for the log only: the words before a
         //  rematch, or the line of one who does not want it. (16 November
@@ -5155,21 +5159,83 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
             battle = true;
             lead_down |= result == StoryBattleResult::LEAD_FAINTED;
         }
-        if (battle){
-            wins++;
+        if (!battle){
+            return false;
+        }
+        wins++;
+        earned += pays;
+        if (!earn){
             rt.trip_wins++;
-            if (rt.money_seen >= 0){
-                rt.money_seen += prize;
+        }
+        if (rt.money_seen >= 0){
+            rt.money_seen += pays;
+        }
+        rt.daycare_poor = false;
+        console.log(
+            label + ": battle " + std::to_string(wins) + " of " + std::to_string(wanted) + " won (round " +
+            std::to_string(rounds) + "): " + std::to_string(pays) + " more." +
+            (earn ? std::string() : " Battles won on this trip: " + std::to_string(rt.trip_wins) + "."),
+            COLOR_BLUE
+        );
+        story_note(rt, label + ": " + std::to_string(wins) + " of " + std::to_string(wanted) + " battles won");
+        return true;
+    };
+    while (wins < wanted){
+        if (current_time() - start > limit){
+            stopped = "the " + std::to_string((int)step.p1) + " minutes of this step are over";
+            break;
+        }
+        if (dry >= 8){
+            stopped = "eight rounds in a row without a battle";
+            break;
+        }
+        //  Worn out, also by the two battles before this step: to the nurse
+        //  with what was won, rather than lose it all with the party.
+        if (earn && worn_out()){
+            stopped = rt.lead_fainted ? "the lead fainted" : "the lead is worn out";
+            break;
+        }
+        rounds++;
+        //  The battery: 100 steps with the VS SEEKER in the bag.
+        walk_legs(walk);
+        //  At the hundredth step after a use that found someone, the game
+        //  stops for a moment and the trainers stand as before
+        //  (EventScript_VsSeekerChargingDone).
+        pbf_wait(context, 1000ms);
+        context.wait_for_all_requests();
+
+        SeekerUse use = SeekerUse::NOT_IN_BAG;
+        if (have_seeker){
+            use = use_vs_seeker(rt, label);
+            if (use == SeekerUse::NOT_IN_BAG){
+                have_seeker = false;
+                console.log(
+                    label + ": no VS SEEKER in the bag (the woman left of the nurse in the Vermilion City "
+                    "Pokemon Center gives it). Without it a trainer battles only once.",
+                    COLOR_RED
+                );
+                if (earn){
+                    //  Both were beaten on the way here.
+                    rt.no_vs_seeker = true;
+                    stopped = "no VS SEEKER";
+                    break;
+                }
+            }else{
+                uses++;
             }
-            rt.daycare_poor = false;
+        }
+
+        bool battle = false;
+        if (!earn || use == SeekerUse::USED){
+            battle = ask(prize);
+            if (two && !lead_down && !(earn && worn_out()) && wins < wanted){
+                walk_legs(to_next);
+                battle |= ask(next_prize);
+                walk_legs(to_first);
+            }
+        }
+        if (battle){
             dry = 0;
-            console.log(
-                label + ": battle " + std::to_string(wins) + " of " + std::to_string(wanted) + " won (round " +
-                std::to_string(rounds) + "): " + std::to_string(prize) + " more. Battles won on this trip: " +
-                std::to_string(rt.trip_wins) + ".",
-                COLOR_BLUE
-            );
-            story_note(rt, label + ": " + std::to_string(wins) + " of " + std::to_string(wanted) + " battles won");
         }else{
             dry++;
             console.log(
@@ -5185,7 +5251,9 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
             //  way over the water ended a row too low, the player stood
             //  somewhere on the beach, and eight rounds went by, 16
             //  minutes, before the step gave up.)
-            if (rt.trip_wins == 0 && dry >= 3){
+            //  (The two of Route 13 say nothing 9 times in 100, three rounds
+            //  in a row once in 1400: the count is this step's own there.)
+            if ((earn ? wins : rt.trip_wins) == 0 && dry >= 3){
                 OperationFailedExceptionWithScreenshot::fire(
                     ErrorReportMode::SEND_ERROR_REPORT,
                     "story_rematch(): No battle in the first " + std::to_string(dry) +
@@ -5215,7 +5283,7 @@ int story_rematch(StoryRuntime& rt, const StoryScript& script, const StoryStep& 
     const auto took = std::chrono::duration_cast<std::chrono::minutes>(current_time() - start).count();
     console.log(
         label + ": " + std::to_string(wins) + " battles won in " + std::to_string(took) + " minutes (" +
-        std::to_string(uses) + " uses of the VS SEEKER): " + std::to_string((long long)wins * prize) +
+        std::to_string(uses) + " uses of the VS SEEKER): " + std::to_string(earned) +
         " prize money." + (stopped.empty() ? std::string() : " Stopped: " + stopped + "."),
         wins >= wanted ? COLOR_BLUE : COLOR_ORANGE
     );

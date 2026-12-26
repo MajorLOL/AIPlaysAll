@@ -104,6 +104,8 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Battle Network",  0xff2a5fb4, 0xffd8402b},
         {"Star Force",      0xff1f3f8a, 0xff3aa0e0},
         {"Animal Crossing", 0xff3a8658, 0xfff0c94a},
+        {"Hunter Rise",     0xff8c2b33, 0xffe0b04a},
+        {"Hunter XX",       0xff6b4a24, 0xff4f7a5a},
         {"Dragon Quest",    0xff6e7430, 0xff3f8fd0},
         {"Android",         0xff3da35d, 0xff3da35d},
         {"Forza",           0xffc83a6e, 0xff2a2a3a},

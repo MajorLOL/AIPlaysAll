@@ -20,8 +20,8 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonLZA/Inference/PokemonLZA_Inference_Tests.h"
 #include "PokemonLZA_MinimapReader.h"
 #include "PokemonLZA_MissionMarkerReader.h"
@@ -35,7 +35,7 @@ namespace PokemonLZA{
 namespace{
 
 ImageRGB32 picture(const std::string& path){
-    return ImageRGB32(UNIT_TEST_RESOURCE_PATH() + "PokemonLZA/" + path);
+    return load_test_image("PokemonLZA/" + path);
 }
 
 double between(double from, double to){
@@ -90,6 +90,12 @@ const std::vector<MinimapCase> MINIMAP_CASES{
         .camera = 18.2, .player = 198.6, .gates = 1, .lifts = 1,
         .ground = {{0, -20, MinimapGround::ZONE}, {30, 20, MinimapGround::BUILDING}, {54, 5, MinimapGround::OUTSIDE}},
     },
+    //  A wild Pokemon sees the player: the rim glows, and colors what is near it.
+    {
+        .path = "AlertEyeDetector/zone_6_alpha_houndour_1_True.png",
+        .camera = 17.4, .player = 15.0, .gates = 1, .lifts = 1,
+        .ground = {{-20, 20, MinimapGround::ZONE}, {20, 5, MinimapGround::BUILDING}, {45, 5, MinimapGround::UNKNOWN}, {0, 48, MinimapGround::UNKNOWN}},
+    },
     {
         .path = "AlertEyeDetector/zone_17_chespin_alert_True.png",
         .night = true, .camera = 31.7, .player = 22.1, .gates = 2,
@@ -126,14 +132,16 @@ UnitTestResult check_direction(const char* name, const std::optional<double>& ex
     return true;
 }
 
-class MinimapTest : public UnitTest{
+class MinimapTest : public ImageUnitTest{
 public:
     explicit MinimapTest(const MinimapCase& test)
-        : UnitTest("PokemonLZA::Minimap - " + test.path)
+        : ImageUnitTest("PokemonLZA::Minimap - " + test.path, {"PokemonLZA/" + test.path})
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        const std::optional<MinimapView> view = read_minimap(picture(m_test.path));
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        const std::optional<MinimapView> view = read_minimap(images[0]);
         if (view.has_value() != m_test.shows){
             return view ? "a minimap where there is none" : "no minimap";
         }
@@ -199,14 +207,16 @@ const std::vector<MarkerCase> MARKER_CASES{
     {"AutoStoryDialogChoices/elevator_3rows_row0.png", false, std::nullopt},
 };
 
-class MarkerTest : public UnitTest{
+class MarkerTest : public ImageUnitTest{
 public:
     explicit MarkerTest(const MarkerCase& test)
-        : UnitTest("PokemonLZA::MissionMarker - " + test.path)
+        : ImageUnitTest("PokemonLZA::MissionMarker - " + test.path, {"PokemonLZA/" + test.path})
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        const std::optional<MissionMarker> marker = read_mission_marker(picture(m_test.path), m_test.with_minimap);
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        const std::optional<MissionMarker> marker = read_mission_marker(images[0], m_test.with_minimap);
         if (marker.has_value() != m_test.turn.has_value()){
             return marker ? std::format("a marker at ({:.0f}, {:.0f}) where there is none", marker->x, marker->y) : std::string("no marker");
         }
@@ -224,6 +234,54 @@ public:
 private:
     MarkerCase m_test;
 };
+
+
+//  As another capture card shows the picture, or a smaller one. Pokemon
+//  Automation measured these cards (CommandLineTests, CaptureCardCalibration).
+struct Card{
+    const char* name;
+    double shown[3][4];
+    size_t height = 1080;
+};
+constexpr Card CARDS[] = {
+    {"at 720p", {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}, 720},
+    {"a cheap card", {{1.4122, -0.21622, -0.04304, -12.67694}, {0.07505, 1.0146, 0.05472, -9.0462}, {-0.0788, -0.15477, 1.38583, -12.73906}}},
+    {"MYPIN", {{0.98086, -0.05106, -0.00127, -4.94545}, {0.03679, 0.89118, -0.00783, -3.77839}, {-0.00877, -0.06012, 0.99703, -7.10424}}},
+    {"Mirabox with a high contrast", {{1.51067, -0.15809, -0.0213, -32.00621}, {-0.06806, 1.42838, -0.01734, -31.61054}, {-0.06685, -0.1788, 1.55569, -30.84256}}},
+    {"Mirabox with a green shift", {{1.16851, -0.16505, -0.01268, 4.13036}, {-0.04841, 1.0481, -0.0126, 6.95238}, {-0.05374, -0.16332, 1.20848, 3.91503}}},
+    {"MYPIN at 720p", {{0.98086, -0.05106, -0.00127, -4.94545}, {0.03679, 0.89118, -0.00783, -3.77839}, {-0.00877, -0.06012, 0.99703, -7.10424}}, 720},
+};
+
+ImageRGB32 through(const Card& card, const ImageRGB32& screen){
+    ImageRGB32 result = screen.copy();
+    for (size_t y = 0; y < result.height(); y++){
+        for (size_t x = 0; x < result.width(); x++){
+            const Color color(result.pixel(x, y));
+            uint8_t shown[3];
+            for (int c = 0; c < 3; c++){
+                const double* of = card.shown[c];
+                shown[c] = (uint8_t)std::clamp(of[0] * color.red() + of[1] * color.green() + of[2] * color.blue() + of[3] + 0.5, 0.0, 255.0);
+            }
+            result.pixel(x, y) = combine_rgb(shown[0], shown[1], shown[2]);
+        }
+    }
+    return card.height == result.height() ? std::move(result) : result.scale_to(card.height * 16 / 9, card.height);
+}
+
+//  A test on a picture with something painted on it: also through every card.
+UnitTestResult check_through_cards(const ImageRGB32& screen, UnitTestResult (*check)(const ImageViewRGB32&)){
+    UnitTestResult result = check(screen);
+    if (result.result != UnitTestResult::PASSED){
+        return result;
+    }
+    for (const Card& card : CARDS){
+        result = check(through(card, screen));
+        if (result.result != UnitTestResult::PASSED){
+            return std::format("{}: {}", card.name, result.message);
+        }
+    }
+    return true;
+}
 
 
 //  No picture of the city has shown a followed mission of Mega Dimension yet,
@@ -260,6 +318,10 @@ public:
         ImageRGB32 screen = picture("OverworldPartySelectionDetector/mac_zone_10_0_5.png");
         paint_hyperspace_marker(screen, 140, 230, 12, -26);
         paint_hyperspace_marker(screen, 1200, 500, 8, -24);
+        return check_through_cards(screen, check);
+    }
+private:
+    static UnitTestResult check(const ImageViewRGB32& screen){
         const std::optional<MinimapView> view = read_minimap(screen);
         if (!view || !view->mission){
             return "no mission on the minimap";
@@ -282,38 +344,6 @@ public:
     }
 };
 
-
-//  As another capture card shows the picture, or a smaller one. Pokemon
-//  Automation measured these cards (CommandLineTests, CaptureCardCalibration).
-struct Card{
-    const char* name;
-    double shown[3][4];
-    size_t height = 1080;
-};
-constexpr Card CARDS[] = {
-    {"at 720p", {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}, 720},
-    {"a cheap card", {{1.4122, -0.21622, -0.04304, -12.67694}, {0.07505, 1.0146, 0.05472, -9.0462}, {-0.0788, -0.15477, 1.38583, -12.73906}}},
-    {"MYPIN", {{0.98086, -0.05106, -0.00127, -4.94545}, {0.03679, 0.89118, -0.00783, -3.77839}, {-0.00877, -0.06012, 0.99703, -7.10424}}},
-    {"Mirabox with a high contrast", {{1.51067, -0.15809, -0.0213, -32.00621}, {-0.06806, 1.42838, -0.01734, -31.61054}, {-0.06685, -0.1788, 1.55569, -30.84256}}},
-    {"Mirabox with a green shift", {{1.16851, -0.16505, -0.01268, 4.13036}, {-0.04841, 1.0481, -0.0126, 6.95238}, {-0.05374, -0.16332, 1.20848, 3.91503}}},
-    {"MYPIN at 720p", {{0.98086, -0.05106, -0.00127, -4.94545}, {0.03679, 0.89118, -0.00783, -3.77839}, {-0.00877, -0.06012, 0.99703, -7.10424}}, 720},
-};
-
-ImageRGB32 through(const Card& card, const ImageRGB32& screen){
-    ImageRGB32 result = screen.copy();
-    for (size_t y = 0; y < result.height(); y++){
-        for (size_t x = 0; x < result.width(); x++){
-            const Color color(result.pixel(x, y));
-            uint8_t shown[3];
-            for (int c = 0; c < 3; c++){
-                const double* of = card.shown[c];
-                shown[c] = (uint8_t)std::clamp(of[0] * color.red() + of[1] * color.green() + of[2] * color.blue() + of[3] + 0.5, 0.0, 255.0);
-            }
-            result.pixel(x, y) = combine_rgb(shown[0], shown[1], shown[2]);
-        }
-    }
-    return card.height == result.height() ? std::move(result) : result.scale_to(card.height * 16 / 9, card.height);
-}
 
 //  The minimap reads the same through every card.
 class CardTest : public UnitTest{
@@ -419,6 +449,10 @@ public:
                 }
             }
         }
+        return check_through_cards(screen, check);
+    }
+private:
+    static UnitTestResult check(const ImageViewRGB32& screen){
         const std::optional<MinimapView> view = read_minimap(screen);
         if (!view || !view->mission){
             return view ? "no mission" : "no minimap";
@@ -437,7 +471,11 @@ public:
         : UnitTest("PokemonLZA::Minimap - a mission in the north, " + path)
         , m_path(path)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [this]{ return check(); });
+    }
+private:
+    UnitTestResult check() const{
         const ImageRGB32 marker = picture("AutoStoryStarts/Spanish_0306_start.png");
         const ImageRGB32 screen = picture(m_path);
         const std::optional<MinimapView> plain = read_minimap(screen);
@@ -465,7 +503,7 @@ public:
         }
         return true;
     }
-private:
+
     std::string m_path;
 };
 
@@ -487,14 +525,16 @@ const std::vector<TrackedCase> TRACKED_CASES{
     {"MapDetector/hyperspace_2_True.png", TrackedMission::NONE},
 };
 
-class TrackedTest : public UnitTest{
+class TrackedTest : public ImageUnitTest{
 public:
     explicit TrackedTest(const TrackedCase& test)
-        : UnitTest("PokemonLZA::TrackedMission - " + test.path)
+        : ImageUnitTest("PokemonLZA::TrackedMission - " + test.path, {"PokemonLZA/" + test.path})
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        const ImageRGB32 screen = picture(m_test.path);
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& screen = images[0];
         if (!map_header_shows(screen)){
             return "the map does not read as open";
         }
@@ -523,6 +563,8 @@ void add_tests_PilotReaders(UnitTestDatabase& database){
             "AlertEyeDetector/zone_17_chespin_alert_True.png",
             //  A zone so green that a cheap card cuts it off.
             "AlertEyeDetector/zone_20_carbink_barbaracle_alert_True.png",
+            //  The rim glows.
+            "AlertEyeDetector/zone_6_alpha_houndour_1_True.png",
         }){
             database.add<CardTest>(card, path);
         }

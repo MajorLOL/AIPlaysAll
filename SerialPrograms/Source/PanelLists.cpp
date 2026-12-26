@@ -100,6 +100,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
     //  AIPlaysAll_ZeldaBotW.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ZELDA_BOTW));
+    //  AIPlaysAll: Monster Hunter Rise and Monster Hunter XX (GU outside
+    //  Japan), the same (AIPlaysAll_MonsterHunter.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_RISE));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_XX));
     //  AIPlaysAll: Dragon Quest Monsters 4, the same (Reload Until Found, Monster
     //  Marathons and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::DRAGON_QUEST_MONSTERS_4));

@@ -27,8 +27,12 @@ const int DELAY_TRIES = 5;
 const int PRESS_TRIES = 3;
 //  The short presses tried, shortest first: 2 to 6 frames at 60 a second.
 const int SHORT_PRESSES_MS[] = {34, 50, 67, 84, 100};
-//  How often the picture is looked at while waiting for it to change.
+//  How often the picture is looked at while waiting for it to change. The
+//  strict test looks more often: it has to tell two boards apart. (On Windows
+//  a wait ends on the tick of its clock, up to 15.6 ms later; that is the same
+//  for each board, and the median of 100 presses evens it out.)
 const int POLL_MS = 10;
+const int STEADY_POLL_MS = 4;
 //  The part of the picture that has to change for a press to count, at
 //  least, and at least three times what changes by itself.
 const double LEAST_CHANGE = 0.006;
@@ -54,11 +58,11 @@ bool mark_still(CalibrationProbe& probe, double& noise){
     return false;
 }
 
-//  After a press: the time until the picture changed, -1 if it did not
-//  within "limit_ms", -2 if the video stopped.
-double time_to_change(CalibrationProbe& probe, double noise, double limit_ms){
+//  The time from "start" (probe.now_ms()) until the picture changed, looked
+//  at every "poll_ms". -1 if it did not within "limit_ms", -2 if the video
+//  stopped.
+double time_to_change(CalibrationProbe& probe, double start, double noise, double limit_ms, int poll_ms){
     const double threshold = std::max(LEAST_CHANGE, noise * 3);
-    const double start = probe.now_ms();
     while (probe.now_ms() - start <= limit_ms){
         const double moved = probe.changed();
         if (moved < 0){
@@ -67,7 +71,7 @@ double time_to_change(CalibrationProbe& probe, double noise, double limit_ms){
         if (moved >= threshold){
             return probe.now_ms() - start;
         }
-        probe.wait(POLL_MS);
+        probe.pause(poll_ms);
     }
     return -1;
 }
@@ -85,7 +89,8 @@ Calibration calibrate(CalibrationProbe& probe){
             return result;
         }
         probe.press(true, SURE_PRESS_MS);
-        const double took = time_to_change(probe, noise, LONGEST_DELAY_MS);
+        //  From the end of the press: what calibrated_timing() needs.
+        const double took = time_to_change(probe, probe.now_ms(), noise, LONGEST_DELAY_MS, POLL_MS);
         if (took == -2){
             result.report = "The video stopped while measuring.";
             return result;
@@ -124,7 +129,7 @@ Calibration calibrate(CalibrationProbe& probe){
                 break;
             }
             probe.press(true, press);
-            if (time_to_change(probe, noise, limit) < 0){
+            if (time_to_change(probe, probe.now_ms(), noise, limit, POLL_MS) < 0){
                 continue;
             }
             arrived++;
@@ -142,8 +147,8 @@ Calibration calibrate(CalibrationProbe& probe){
         each += (each.empty() ? "" : ", ") + std::to_string(delay);
     }
     result.report =
-        "The picture showed a press " + std::to_string(result.delay_ms) + " ms after it (each time: " + each +
-        " ms). " + (result.shortest_press_ms > 0
+        "The picture showed a press " + std::to_string(result.delay_ms) + " ms after its end (each time: " + each +
+        " ms; a press lasts " + std::to_string(SURE_PRESS_MS) + " ms). " + (result.shortest_press_ms > 0
             ? "The shortest press that arrived every time: " + std::to_string(result.shortest_press_ms) + " ms."
             : std::string("None of the short presses arrived every time: the console's own presses stay."));
     return result;
@@ -162,14 +167,18 @@ InputTiming calibrated_timing(const InputTiming& base, const Calibration& measur
     //  The program looks whether an action changed the picture after the
     //  wait that follows it (the gap of "press", the settle of "hold"), and
     //  after the delay: together they have to be longer than the picture
-    //  takes, by a margin.
+    //  takes, by a margin. The delay was measured after a press of
+    //  SURE_PRESS_MS, and the game reacts when the button goes down: after
+    //  the end of a shorter press the picture takes that much longer.
+    const int shorter = std::max(0, SURE_PRESS_MS - timing.direction_ms);
     const int already = std::min(timing.gap_ms, timing.settle_ms);
-    timing.video_delay_ms = std::clamp(measured.delay_ms + 50 - already, 0, 1000);
+    timing.video_delay_ms = std::clamp(measured.delay_ms + shorter + 50 - already, 0, 1000);
     return timing;
 }
 
 
 const int STEADY_SPREAD_MS = 50;
+const int STEADY_PRESS_MS = InputTiming().direction_ms;
 
 Steadiness judge_steadiness(const std::vector<int>& times_ms){
     Steadiness result;
@@ -198,9 +207,10 @@ Steadiness judge_steadiness(const std::vector<int>& times_ms){
     result.report =
         std::string(result.passed ? "Passed" : "Failed") + ": " +
         std::to_string(result.presses - result.missed) + " of " + std::to_string(result.presses) +
-        " presses seen, median " + std::to_string(result.median_ms) + " ms, p99 " +
-        std::to_string(result.p99_ms) + " ms (" + std::to_string(spread) + " ms after the median, at most " +
-        std::to_string(STEADY_SPREAD_MS - 1) + " passes), slowest " + std::to_string(result.slowest_ms) + " ms.";
+        " presses seen. From the button going down to the picture: median " + std::to_string(result.median_ms) +
+        " ms, p99 " + std::to_string(result.p99_ms) + " ms (" + std::to_string(spread) +
+        " ms after the median, at most " + std::to_string(STEADY_SPREAD_MS - 1) + " passes), slowest " +
+        std::to_string(result.slowest_ms) + " ms.";
     if (result.missed > 0){
         result.report += " " + std::to_string(result.missed) +
             " missed: a wireless board, a loose cable or a busy USB port loses presses.";
@@ -210,7 +220,7 @@ Steadiness judge_steadiness(const std::vector<int>& times_ms){
     return result;
 }
 
-Steadiness steadiness(CalibrationProbe& probe, int presses){
+Steadiness steadiness(CalibrationProbe& probe, int presses, int press_ms){
     std::vector<int> times;
     bool down = true;
     for (int press = 0; press < presses; press++){
@@ -223,8 +233,12 @@ Steadiness steadiness(CalibrationProbe& probe, int presses){
                 std::to_string(press) + " presses: the test stopped.";
             return result;
         }
-        probe.press(down, SURE_PRESS_MS);
-        const double took = time_to_change(probe, noise, LONGEST_DELAY_MS);
+        //  The clock starts when the button goes down, and the picture is
+        //  looked at while it is still held: the game does not wait for the
+        //  release.
+        const double start = probe.now_ms();
+        probe.start_press(down, press_ms);
+        const double took = time_to_change(probe, start, noise, LONGEST_DELAY_MS, STEADY_POLL_MS);
         if (took == -2){
             Steadiness result = judge_steadiness(times);
             result.tested = false;
@@ -258,27 +272,40 @@ int calibration_tests(std::string& report){
     };
 
     //  A made-up console with a menu: a press of DOWN of at least
-    //  "min_press" moves the cursor, and the picture shows it "delay" later.
+    //  "min_press" moves the cursor, and the picture shows it "delay" after
+    //  the button went down, as a game does it, whether or not the button is
+    //  still down then.
     class MadeUp : public CalibrationProbe{
     public:
         double delay = 120;
         int min_press = 50;
+        //  Of every ten presses one takes this long. 0: none.
+        double tenth_delay = 0;
         //  The cursor does not move: no menu.
         bool menu = true;
         //  The picture changes by itself all the time.
         bool restless = false;
 
         virtual void press(bool down, int ms) override{
-            clock += ms;
+            start_press(down, ms);
+            clock = std::max(clock, released);
+        }
+        virtual void start_press(bool down, int ms) override{
+            pressed++;
+            released = clock + ms;
             if (menu && ms >= min_press){
                 cursor += down ? 1 : -1;
-                changes.push_back({clock + delay, cursor});
+                changes.push_back({clock + (tenth_delay > 0 && pressed % 10 == 0 ? tenth_delay : delay), cursor});
             }
         }
         virtual void wait(int ms) override{
+            clock = std::max(clock, released) + ms;
+        }
+        virtual void pause(int ms) override{
             clock += ms;
         }
         virtual bool mark() override{
+            clock = std::max(clock, released);
             marked = shown();
             return true;
         }
@@ -299,6 +326,8 @@ int calibration_tests(std::string& report){
             int cursor;
         };
         double clock = 0;
+        double released = 0;
+        int pressed = 0;
         int cursor = 0;
         int marked = 0;
         std::vector<Change> changes;
@@ -314,14 +343,16 @@ int calibration_tests(std::string& report){
         }
     };
 
-    for (double delay : {40.0, 120.0, 300.0}){
+    for (double delay : {40.0, 120.0, 300.0, 600.0}){
         for (int min_press : {30, 60, 90}){
+            //  Counted from the end of a press of SURE_PRESS_MS.
+            const int after = std::max(0, (int)delay - SURE_PRESS_MS);
             MadeUp console;
             console.delay = delay;
             console.min_press = min_press;
             const Calibration measured = calibrate(console);
             const int expected_press = min_press <= 34 ? 34 : min_press <= 50 ? 50 : min_press <= 67 ? 67 : min_press <= 84 ? 84 : 100;
-            if (!measured.measured || std::abs(measured.delay_ms - (int)delay) > 2 * POLL_MS ||
+            if (!measured.measured || std::abs(measured.delay_ms - after) > 2 * POLL_MS ||
                 measured.shortest_press_ms != expected_press || measured.report.empty()
             ){
                 fail(
@@ -332,7 +363,8 @@ int calibration_tests(std::string& report){
             }
             const InputTiming base = console_traits("switch").timing;
             const InputTiming timing = calibrated_timing(base, measured);
-            const int looked = std::min(timing.gap_ms, timing.settle_ms) + timing.video_delay_ms;
+            //  From the moment the button goes down until the program looks.
+            const int looked = timing.direction_ms + std::min(timing.gap_ms, timing.settle_ms) + timing.video_delay_ms;
             if (looked < (int)delay || timing.direction_ms < min_press || timing.press_ms < timing.direction_ms){
                 fail("the timing from a measurement of " + std::to_string((int)delay) + " ms is too short");
             }
@@ -384,6 +416,32 @@ int calibration_tests(std::string& report){
             std::abs(tested.median_ms - 80) > 2 * POLL_MS
         ){
             fail("an even console fails the steadiness test: " + tested.report);
+        }
+    }
+    //  It counts from the moment the button goes down: the times of two
+    //  boards that differ by 20 ms can be told apart, also when the picture
+    //  comes before the button is let go.
+    {
+        int before = 0;
+        for (double delay : {25.0, 70.0, 90.0, 110.0, 130.0, 170.0, 300.0}){
+            MadeUp console;
+            console.delay = delay;
+            const Steadiness tested = steadiness(console, 100);
+            if (!tested.passed || std::abs(tested.median_ms - (int)delay) > 2 * STEADY_POLL_MS || tested.median_ms <= before){
+                fail("a picture " + std::to_string((int)delay) + " ms after the press is not measured as that: " + tested.report);
+            }
+            before = tested.median_ms;
+        }
+    }
+    //  A picture that comes at uneven times fails, also when every one of
+    //  them comes before the end of a long press.
+    {
+        MadeUp console;
+        console.delay = 40;
+        console.tenth_delay = 120;
+        const Steadiness tested = steadiness(console, 100);
+        if (!tested.tested || tested.passed || tested.missed != 0 || std::abs(tested.p99_ms - 120) > 2 * STEADY_POLL_MS){
+            fail("a picture at uneven times passes the steadiness test: " + tested.report);
         }
     }
     //  No menu: not tested.

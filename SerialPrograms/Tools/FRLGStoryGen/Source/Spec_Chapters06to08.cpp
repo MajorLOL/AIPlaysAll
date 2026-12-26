@@ -20,6 +20,40 @@ bool can_fly(const std::string& starter){
 //  ---------------------------------------------------------------- chapter 6
 //  Snorlax -> Routes 12-15 -> Fuchsia: Safari Zone (Surf, Gold Teeth),
 //  Warden (Strength), Soul Badge.
+
+//  Prize money for the Elite Four: the Beauties Sheila (42,7) and Lola (43,7)
+//  of Route 13, side by side in a blind alley that no walk of the story goes
+//  through. They pay 2088 and 1944 a battle, and with the VS SEEKER they battle
+//  again and again. Before the training for Koga, since the battles are that
+//  training too: 848 and 1130 experience points for the lead, more an hour than
+//  the grass of Route 15 gives. Their Pokemon (level 27 to 29) are no danger to
+//  any of the three starters by then (simulated from level 36 on: twelve battles
+//  in a row without a nurse nine times in ten; the Beauties of Route 15 have an
+//  IVYSAUR, which Blastoise does not like).
+//  The first set starts with the two battles they want anyway: each walks up
+//  to the player at the mouth of the alley (y = 10) and stays there, on y = 9,
+//  until the player has left the route. In the second set they are back on y = 7.
+static Json route13_rematches(int player_y, int wins, const std::string& label){
+    return L(
+        talk("MAP_ROUTE13", {.xy = {42, player_y - 1}, .mode = "plain", .label = "To" + label, .dirs = {"up"}}),
+        obj({{"rematch", obj({
+                {"wins", wins}, {"minutes", 60}, {"prize", 2088}, {"far", {"MAP_ROUTE13", 30, 13}}, {"loops", 3},
+                {"next", {"MAP_ROUTE13", 43, player_y}}, {"next_prize", 1944}, {"earn", true},
+             })},
+             {"label", "Beauties on Route 13"}}),
+        heal(PC("FUCHSIA"), label + "ToFuchsiaPC")
+    );
+}
+static Json route13_money(){
+    return earn_money({
+        L(
+            go("MAP_ROUTE13", {{43, 10}}, "ToLola"),
+            go("MAP_ROUTE13", {{42, 10}}, "ToSheila")
+        ) + route13_rematches(10, 10, "Route13Beauties"),
+        route13_rematches(8, 12, "Route13Beauties2"),
+    }, "Earn money for the Elite Four?");
+}
+
 Json CHAPTER6(){
     return {
         obj({
@@ -81,6 +115,11 @@ Json CHAPTER6(){
                     teach_tm(1, "WATER PULSE|WATER GUN"),
                 }, "SURF and WATER PULSE for Blastoise?"),
             }},
+        }),
+        obj({
+            {"id", "C6_02B_ROUTE13_TRAINERS"}, {"chapter", 6},
+            {"title", "Prize money for the Elite Four: two trainers on Route 13, again and again (the VS SEEKER)"},
+            {"steps", L(route13_money())},
         }),
         obj({
             {"id", "C6_03_GRIND_KOGA"}, {"chapter", 6},
