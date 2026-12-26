@@ -1,0 +1,4 @@
+{
+ "<b>Clips and highlights:</b><br>A clip with a title at each badge, legendary Pokemon caught and the Champion (up to 60 seconds), and at each shiny (at most one a minute for the shinies, only while live). The links are in the tab Debug and the log.": "<b>剪辑和精彩集锦：</b><br>每次获得徽章、捕捉到传说的宝可梦以及成为冠军时，生成一段带标题的剪辑（最长 60 秒）；每次出现异色时也会生成（异色剪辑每分钟最多一段，仅在直播时）。链接在“调试”标签页和日志中。",
+ "<b>Clip links in the chat:</b><br>The link of each clip in the chat as well, so that viewers see the highlight again. Needs <i>Answer in the chat</i>.": "<b>在聊天中发送剪辑链接：</b><br>同时把每段剪辑的链接发到聊天中，让观众可以重温精彩瞬间。需要开启<i>在聊天中回复</i>。"
+}

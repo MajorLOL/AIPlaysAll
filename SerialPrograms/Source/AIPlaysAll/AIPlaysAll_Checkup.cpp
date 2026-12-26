@@ -713,8 +713,65 @@ CheckResult check_wait_times(const CheckupInputs& inputs){
     return result("wait_times", "Speed of the computer and the picture", CheckState::WARNING, detail, fix);
 }
 
-CheckResult check_local_model(const CheckupInputs& inputs){
-    const Assistant::LocalModel local = inputs.local_model;
+//  "AI Assistant, Settings, AI services" is the way there in the program.
+CheckResult check_openrouter(const CheckupInputs& inputs, const Assistant::OtherModel& model){
+    if (!inputs.network){
+        return result("claude_api", "OpenRouter", CheckState::SKIPPED, say("A key is saved; the network was not asked."));
+    }
+    std::unique_ptr<Assistant::HttpTransport> transport = Assistant::make_network_transport();
+    Assistant::OpenRouterKey key;
+    std::vector<Assistant::ModelChoice> models;
+    QString error;
+    std::shared_ptr<Assistant::HttpCall> key_call;
+    std::shared_ptr<Assistant::HttpCall> models_call;
+    int waiting = 2;
+    const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
+        const auto one = [&waiting, finished]{
+            if (--waiting == 0){
+                finished();
+            }
+        };
+        key_call = Assistant::check_openrouter_key(*transport, model.key, [&key, one](const Assistant::OpenRouterKey& answer){
+            key = answer;
+            one();
+        });
+        models_call = Assistant::list_openrouter_models(
+            *transport,
+            [&models, &error, one](const std::vector<Assistant::ModelChoice>& list, const QString& message){
+                models = list;
+                error = message;
+                one();
+            }
+        );
+    });
+    if (!answered){
+        key_call->abort();
+        models_call->abort();
+        return result("claude_api", "OpenRouter", CheckState::FAILED,
+            say("OpenRouter did not answer in %1 seconds.", {QString::number(NETWORK_LIMIT_MS / 1000)}),
+            say("Check the internet connection (and a firewall or proxy for openrouter.ai), then run the self-test again.")
+        );
+    }
+    if (!key.error.isEmpty() || !error.isEmpty()){
+        return result("claude_api", "OpenRouter", CheckState::FAILED, plain(key.error.isEmpty() ? error : key.error),
+            say("AI Assistant, Settings, AI services: sign in at OpenRouter again, or check the key.")
+        );
+    }
+    const bool listed = std::any_of(models.begin(), models.end(), [&](const Assistant::ModelChoice& entry){
+        return entry.id == model.model;
+    });
+    if (!listed){
+        return result("claude_api", "OpenRouter", CheckState::WARNING,
+            say("The key works, but OpenRouter does not list the model %1 among the ones that can use tools.", {model.model}),
+            say("AI Assistant, Settings, AI services: choose another model from the list.")
+        );
+    }
+    return result("claude_api", "OpenRouter", CheckState::OK,
+        say("The key works, and OpenRouter has the model %1. (Asking costs nothing.)", {model.model})
+    );
+}
+
+CheckResult check_local_model(const CheckupInputs& inputs, const Assistant::OtherModel& local){
     if (!inputs.network){
         return result("claude_api", "Local AI model", CheckState::SKIPPED, say("A local model is set up; the network was not asked."));
     }
@@ -722,12 +779,11 @@ CheckResult check_local_model(const CheckupInputs& inputs){
     std::unique_ptr<Assistant::ClaudeClient> client = std::make_unique<Assistant::ClaudeClient>(
         *transport, []{ return QString(); }
     );
-    client->set_local_model([local]{ return local; });
     std::vector<Assistant::ModelChoice> models;
     QString error;
     std::shared_ptr<Assistant::HttpCall> call;
     const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
-        call = client->list_models([&models, &error, finished](const std::vector<Assistant::ModelChoice>& list, const QString& message){
+        call = client->list_models(local, [&models, &error, finished](const std::vector<Assistant::ModelChoice>& list, const QString& message){
             models = list;
             error = message;
             finished();
@@ -739,12 +795,12 @@ CheckResult check_local_model(const CheckupInputs& inputs){
         }
         return result("claude_api", "Local AI model", CheckState::FAILED,
             say("The local model's server at %1 did not answer in %2 seconds.", {local.base_url, QString::number(NETWORK_LIMIT_MS / 1000)}),
-            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, Where the AI runs.")
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, AI services.")
         );
     }
     if (!error.isEmpty()){
         return result("claude_api", "Local AI model", CheckState::FAILED, plain(error),
-            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, Where the AI runs.")
+            say("Start the server (Ollama, LM Studio, llama.cpp), or check its address in the AI Assistant, Settings, AI services.")
         );
     }
     bool found = false;
@@ -754,7 +810,7 @@ CheckResult check_local_model(const CheckupInputs& inputs){
     if (!found){
         return result("claude_api", "Local AI model", CheckState::WARNING,
             say("The server at %1 answers, but does not list the model %2.", {local.base_url, local.model}),
-            say("AI Assistant, Settings, Where the AI runs: press \"Test the connection\" and pick the model from the list.")
+            say("AI Assistant, Settings, AI services: press \"Test the connection\" and pick the model from the list.")
         );
     }
     return result("claude_api", "Local AI model", CheckState::OK,
@@ -763,9 +819,6 @@ CheckResult check_local_model(const CheckupInputs& inputs){
 }
 
 CheckResult check_claude(const CheckupInputs& inputs){
-    if (inputs.local_model.active()){
-        return check_local_model(inputs);
-    }
     if (inputs.claude_key_unreadable){
         return result("claude_api", "Claude API key", CheckState::FAILED,
             say("A key is saved, but it cannot be read here: it was saved by another Windows account or on another computer."),
@@ -814,6 +867,21 @@ CheckResult check_claude(const CheckupInputs& inputs){
     return result("claude_api", "Claude API key", CheckState::OK,
         say("The key works: it can use %1 models. (Asking costs nothing.)", {QString::number(models)})
     );
+}
+
+CheckResult check_ai(const CheckupInputs& inputs, const Assistant::OtherModel& other){
+    if (!other.active()){
+        return check_claude(inputs);
+    }
+    if (!other.ready()){
+        return result("claude_api", "The AI", CheckState::WARNING,
+            say("An AI is chosen, but not set up yet: its key, its address or its model is missing."),
+            say("AI Assistant, Settings, AI services: fill in what is missing.")
+        );
+    }
+    return other.service == Assistant::AiService::OPENROUTER
+        ? check_openrouter(inputs, other)
+        : check_local_model(inputs, other);
 }
 
 CheckResult check_phone(const CheckupInputs& inputs){
@@ -1124,11 +1192,20 @@ CheckupInputs current_checkup_inputs(){
 
     //  The key of Claude's panel: the panel's own when it is there (a key
     //  that is kept in memory only is not in the file).
+    const auto read_choices = [&inputs](const Assistant::Settings& settings, const Assistant::SecretStore& secrets){
+        using namespace Assistant;
+        const AiService service = chosen_service(settings, AiUse::CHAT);
+        const AiService plays = chosen_service(settings, AiUse::PLAY);
+        inputs.other_model = model_of(settings, secrets, service, AiUse::CHAT);
+        inputs.play_model = model_of(settings, secrets, plays, AiUse::PLAY);
+        inputs.play_apart =
+            plays != service || inputs.play_model.model != inputs.other_model.model;
+    };
     if (Assistant::Service* service = Assistant::Service::instance()){
         inputs.claude_key = service->secrets().get(Assistant::Secret::CLAUDE_API_KEY);
         inputs.claude_key_unreadable = inputs.claude_key.isEmpty() && service->secrets().unreadable(Assistant::Secret::CLAUDE_API_KEY);
         inputs.claude_workspace = service->settings().api_workspace_id;
-        inputs.local_model = service->local_model();
+        read_choices(service->settings(), service->secrets());
     }else{
         const Assistant::SecretStore secrets(inputs.settings_folder + ASSISTANT_KEYS_FILE);
         inputs.claude_key = secrets.get(Assistant::Secret::CLAUDE_API_KEY);
@@ -1136,11 +1213,7 @@ CheckupInputs current_checkup_inputs(){
         Assistant::Settings settings;
         settings.load(inputs.settings_folder + ASSISTANT_SETTINGS_FILE);
         inputs.claude_workspace = settings.api_workspace_id;
-        if (settings.use_local_model){
-            inputs.local_model.base_url = Assistant::normalize_local_url(settings.local_url);
-            inputs.local_model.model = settings.local_model.trimmed();
-            inputs.local_model.key = secrets.get(Assistant::Secret::LOCAL_MODEL_KEY).trimmed();
-        }
+        read_choices(settings, secrets);
     }
 
     GlobalSettings& settings = GlobalSettings::instance();
@@ -1201,12 +1274,21 @@ CheckupReport run_checkups(const CheckupInputs& inputs, const std::function<void
         [&]{ return check_board(inputs, missing_drivers(find_usb_boards())); },
         [&]{ return check_timing(inputs); },
         [&]{ return check_wait_times(inputs); },
-        [&]{ return check_claude(inputs); },
+        [&]{ return check_ai(inputs, inputs.other_model); },
         [&]{ return check_phone(inputs); },
         [&]{ return check_tesseract(inputs); },
         [&]{ return check_models(inputs); },
         [&]{ return check_updates(inputs); },
     };
+    if (inputs.play_apart){
+        checks.push_back([&]{
+            CheckResult done = check_ai(inputs, inputs.play_model);
+            done.id = "play_ai";
+            done.name = "The AI that plays";
+            done.name_shown = tr_ui("The AI that plays");
+            return done;
+        });
+    }
     {
         std::lock_guard<std::mutex> lg(extra_lock());
         for (const auto& extra : extra_checks()){

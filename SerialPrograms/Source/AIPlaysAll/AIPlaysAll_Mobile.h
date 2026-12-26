@@ -168,6 +168,8 @@ public:
     //  (`dumpsys window`)?  False (and `error`) when the agent or the phone does not answer: that is neither a yes nor a no.
     bool power_awake(bool& awake, QString* error = nullptr) const;
     bool power_locked(bool& locked, QString* error = nullptr) const;
+    //  What is in front on the phone (/v1/power?only=front, from `dumpsys window`): the windows that have the focus and the apps, one of each per display.
+    bool power_front(QStringList& focus, QStringList& app, QString* error = nullptr) const;
     //  Take the swipe lock screen away (/v1/unlock: `wm dismiss-keyguard`; a PIN or a pattern stays).
     bool unlock(QString* error = nullptr) const;
     //  The display of the phone (/v1/display, the feature "display" of agent 0.2.6): what `wm size` says (the physical size and the override), and the

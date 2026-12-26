@@ -95,6 +95,10 @@ const EnumDropdownDatabase<StoryLanguage>& language_database(){
         {StoryLanguage::FRENCH,  "fr", "Fran\xc3\xa7" "ais"},
         {StoryLanguage::GERMAN,  "de", "Deutsch"},
         {StoryLanguage::ITALIAN, "it", "Italiano"},
+        {StoryLanguage::JAPANESE_KANA,       "ja-hira", "\xe3\x81\xab\xe3\x81\xbb\xe3\x82\x93\xe3\x81\x94"},
+        {StoryLanguage::JAPANESE_KANJI,      "ja",      "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e"},
+        {StoryLanguage::CHINESE_SIMPLIFIED,  "zh-hans", "\xe7\xae\x80\xe4\xbd\x93\xe4\xb8\xad\xe6\x96\x87"},
+        {StoryLanguage::CHINESE_TRADITIONAL, "zh-hant", "\xe7\xb9\x81\xe9\xab\x94\xe4\xb8\xad\xe6\x96\x87"},
     };
     return database;
 }
@@ -106,6 +110,13 @@ Language ocr_language(StoryLanguage language){
     case StoryLanguage::FRENCH:     return Language::French;
     case StoryLanguage::GERMAN:     return Language::German;
     case StoryLanguage::ITALIAN:    return Language::Italian;
+    case StoryLanguage::JAPANESE_KANA:
+    case StoryLanguage::JAPANESE_KANJI:
+        return Language::Japanese;
+    case StoryLanguage::CHINESE_SIMPLIFIED:
+        return Language::ChineseSimplified;
+    case StoryLanguage::CHINESE_TRADITIONAL:
+        return Language::ChineseTraditional;
     }
     return Language::English;
 }
@@ -205,7 +216,7 @@ AutoStory::AutoStory()
     )
     , PLAYER_NAME(
         false,
-        "<b>Player Name:</b><br>For a new game. At most 12 letters without accents, digits and - / : ' , . ? !",
+        "<b>Player Name:</b><br>For a new game. At most 12 letters (6 in Japanese and Chinese) without accents, digits and - / : ' , . ? !",
         LockMode::LOCK_WHILE_RUNNING,
         "Shield", "Shield"
     )
@@ -230,13 +241,13 @@ AutoStory::AutoStory()
     , AI_RESCUE(
         "<b>The AI rescues when stuck (experimental):</b><br>When a checkpoint fails as often as set above, AI Plays "
         "gets the game at the save before it, with the steps of that checkpoint as its goal. When it says that "
-        "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It plays with what is set in the "
-        "AI Assistant: Claude (Haiku, billed to you by Anthropic) or a local model that sees pictures and uses tools.",
+        "it got there, the program plays the next checkpoint and only saves after that. Once for each checkpoint. It is the AI that "
+        "is set in the AI Assistant: Claude (Haiku, billed to you by Anthropic), or another one that sees pictures and uses tools.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
     , RESCUE_MAX_COST(
-        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from Anthropic's public prices. A local model costs nothing.",
+        "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices. A model on your own computer costs nothing.",
         LockMode::LOCK_WHILE_RUNNING,
         0.50, 0.01, 10
     )

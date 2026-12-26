@@ -1,0 +1,4 @@
+{
+ "<b>Predictions:</b><br>When a gym leader's part of the story begins, the chat may bet for 2 minutes with !bet win or !bet lose. A right guess is a point (no money, no coins); the best are named after the battle. Points are kept in AIPlaysAll-Commentary-Predictions.json.": "<b>竞猜：</b><br>剧情进入某位道馆馆主的部分时，聊天观众可以在 2 分钟内用 !bet win 或 !bet lose 下注。猜对得一分（不涉及金钱或代币）；对战结束后会公布得分最高的观众。分数保存在 AIPlaysAll-Commentary-Predictions.json 中。",
+ "<b>Summary of the run every so many minutes:</b><br>What the run did (chapters, badges, lost battles, detours) on the stream, in Discord (Stream) and as a marker; also when the run ends. 0: never.": "<b>每隔多少分钟总结一次运行：</b><br>总结此次运行的成果（章节、徽章、输掉的对战、绕道），显示在直播中，发送到 Discord（标签 Stream），并添加一个直播标记；运行结束时也会总结。0：从不。"
+}

@@ -1,0 +1,15 @@
+{
+ "Up / Down": "上／下",
+ "Type": "文字入力",
+ "Start the program that is chosen (Stop while it runs: the button)": "選択中のプログラムを開始（実行中の「停止」はボタンで）",
+ "Choose a program, a game or a row": "プログラム、ゲーム、行を選択",
+ "Search the programs of a game": "ゲームのプログラムを検索",
+ "Go to the next button (Shift+Tab: back)": "次のボタンに移動（Shift+Tab：戻る）",
+ "Give the keyboard back, leave the big picture, end the tour": "キーボード操作を解除、大きい映像を閉じる、ツアーを終了",
+ "Search in Settings": "「設定」内を検索",
+ "Make the window small": "ウィンドウを小さくする",
+ "This card": "このキー一覧",
+ "Any key or click closes this card.": "いずれかのキーを押すかクリックすると、このカードが閉じます。",
+ "F1: all keys": "F1：キー一覧",
+ "Larger or smaller text in the log": "ログの文字を大きく/小さくする"
+}

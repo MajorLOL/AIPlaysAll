@@ -1,0 +1,5 @@
+{
+ "Which capture card shows your console?": "ゲーム機が映るキャプチャーボードは？",
+ "Plug the capture card into this computer: it shows here by itself. You can also go on and choose it later.": "キャプチャーボードをこのPCに接続すると、自動でここに表示されます。このまま進んで、あとで選ぶこともできます。",
+ "Pick the card and look at the picture: it must be the console of this installation. Each installation keeps its own card.": "キャプチャーボードを選び、映像を確認してください。このインスタンスのゲーム機が映っている必要があります。インスタンスごとに別々のキャプチャーボードを設定できます。"
+}

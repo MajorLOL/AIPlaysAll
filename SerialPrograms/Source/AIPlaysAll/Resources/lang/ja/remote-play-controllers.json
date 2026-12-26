@@ -1,0 +1,18 @@
+{
+ "Board connected (the board of the program that is open)": "マイコンボード接続済み（開いているプログラムのマイコンボード）",
+ "No board chosen": "マイコンボード未選択",
+ "Board not connected: %1 is not on this computer": "マイコンボード未接続：%1はこのPCにありません",
+ "The board on %1 is starting": "%1のマイコンボードが起動中です",
+ "Board connected on %1": "マイコンボード接続済み（%1）",
+ "Player %1 is connected": "プレイヤー%1は接続済み",
+ "Player %1 is joining": "プレイヤー%1が接続中...",
+ "Waiting for player %1": "プレイヤー%1を待っています",
+ "Not invited": "未招待",
+ "Controller of player %1": "プレイヤー%1のコントローラー",
+ "Board:": "マイコンボード：",
+ "%1 (not connected)": "%1（未接続）",
+ "Buttons: pressed": "ボタン：入力あり",
+ "Buttons: quiet": "ボタン：入力なし",
+ "Copy the link (with the code in it) or read them the code.": "「リンクをコピー」でリンク（コード入り）をコピーして送るか、コードを読み上げて伝えてください。",
+ "Add a controller (player %1)": "コントローラーを追加（プレイヤー%1）"
+}

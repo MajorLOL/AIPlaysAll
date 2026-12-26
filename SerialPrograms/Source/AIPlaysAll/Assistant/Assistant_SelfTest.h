@@ -8,7 +8,7 @@
  *  not use one, so the test answers for Claude and for GitHub itself.
  *
  *  -   A made-up Claude and GitHub behind the same connection the real ones
- *      are reached through. Everything in front of it is the real thing:
+ *      are reached through, and a made-up OpenRouter. Everything in front of it is the real thing:
  *      the conversation, the tools, the commit to a branch, the panel.
  *  -   Checks of the parts that need no connection at all: reading the
  *      API's stream, the prices, line ends, the keys' file.
@@ -20,9 +20,11 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 #include <QByteArray>
 #include <QJsonObject>
 #include <QString>
+#include <QUrl>
 #include "Assistant_Http.h"
 
 namespace PokemonAutomation{
@@ -56,6 +58,14 @@ public:
     bool has_branch(const QString& branch) const;
     QByteArray file_on(const QString& branch, const QString& path) const;
     int requests_to_claude() const;
+
+    //  The made-up OpenRouter: its key, which signing in gives (the code is
+    //  "a+code", and "page" is the one that the program opens for it), and what
+    //  its models were asked. They answer what claude_calls() and claude_says()
+    //  set.
+    static const char* const OPENROUTER_KEY;
+    void signs_in_with(const QUrl& page);
+    std::vector<QByteArray> requests_to_openrouter() const;
 
     //  What it holds: shared with its connections.
     struct Data;

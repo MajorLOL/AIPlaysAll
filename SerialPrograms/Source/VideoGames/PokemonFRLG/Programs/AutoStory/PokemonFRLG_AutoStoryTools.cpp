@@ -892,8 +892,11 @@ StoryBattleResult story_battle(
         ){
             rt.warned_no_sound = true;
             rt.console.log(
-                "No sound comes in from the capture card: shiny Pokemon cannot be noticed. "
-                "Set the audio input (and turn the game's sound on) to have them caught.",
+                std::string("No sound comes in from the capture card: shiny Pokemon ") + (
+                    GameSettings::instance().SHINY_COLORS
+                        ? "are noticed by their colors only. "
+                        : "cannot be noticed. "
+                ) + "Set the audio input (and turn the game's sound on) to have them caught.",
                 COLOR_RED
             );
         }

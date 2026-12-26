@@ -1,0 +1,6 @@
+{
+ "The last run crashed": "上次运行时崩溃",
+ "AIPlaysAll closed unexpectedly the last time (%1). What went wrong is saved in the folder Debug/%2.": "AIPlaysAll 上次意外关闭（%1）。出错的详细信息已保存在 Debug/%2 文件夹中。",
+ "Open the folder": "打开文件夹",
+ "Not now": "暂时不要"
+}

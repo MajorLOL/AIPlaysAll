@@ -1,0 +1,18 @@
+{
+ "Board connected (the board of the program that is open)": "开发板已连接（当前打开的程序所用的开发板）",
+ "No board chosen": "未选择开发板",
+ "Board not connected: %1 is not on this computer": "开发板未连接：这台电脑上没有 %1",
+ "The board on %1 is starting": "%1 上的开发板正在启动",
+ "Board connected on %1": "%1 上的开发板已连接",
+ "Player %1 is connected": "玩家 %1 已连接",
+ "Player %1 is joining": "玩家 %1 正在加入",
+ "Waiting for player %1": "正在等待玩家 %1",
+ "Not invited": "未邀请",
+ "Controller of player %1": "玩家 %1 的手柄",
+ "Board:": "开发板：",
+ "%1 (not connected)": "%1（未连接）",
+ "Buttons: pressed": "按键：已按下",
+ "Buttons: quiet": "按键：无操作",
+ "Copy the link (with the code in it) or read them the code.": "复制链接（其中已包含代码），或者把代码念给对方听。",
+ "Add a controller (player %1)": "添加手柄（玩家 %1）"
+}

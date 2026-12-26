@@ -15,6 +15,7 @@
 #include "Common/Cpp/PrettyPrint.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonFramework/Recording/StreamHistorySession.h"
 #include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
@@ -67,15 +68,26 @@ bool clip_can_be_sent(uint64_t bytes){
 }
 
 
+ShinyClipScope::ShinyClipScope(const StreamHistorySession& history)
+    : m_history(history)
+{
+    m_history.add_clip_user();
+}
+ShinyClipScope::~ShinyClipScope(){
+    m_history.remove_clip_user();
+}
+
+
 std::string save_shiny_clip(VideoStream& stream, const std::string& program){
     const std::string folder = SCREENSHOTS_PATH() + "ShinyClips/";
     const std::string name = clip_file_name(program, now_to_filestring());
     const std::string path = folder + name;
     try{
         Filesystem::create_directories(Filesystem::Path(folder));
-        if (!stream.save_stream_history(path)){
+        if (!stream.history().save_clip(path, CLIP_VIDEO_BYTES)){
             stream.log(
-                "No clip of the shiny: the stream history is off (\"History (seconds)\" is 0) or has nothing in it yet.",
+                "No clip of the shiny: \"Stream History\" is off in the settings (or its \"History (seconds)\" is 0), "
+                "has nothing in it yet, or could not be written.",
                 COLOR_ORANGE
             );
             return std::string();
@@ -116,8 +128,7 @@ void send_shiny_clip(
     if (error || !clip_can_be_sent(size)){
         stream.log(
             "The clip (" + clip_size_text(size) + ") is over what a message takes (" +
-            clip_size_text(CLIP_SEND_LIMIT) + "): it stays in the folder. A shorter \"History (seconds)\" "
-            "or a lower picture rate makes it smaller.",
+            clip_size_text(CLIP_SEND_LIMIT) + "): it stays in the folder.",
             COLOR_ORANGE
         );
         return;

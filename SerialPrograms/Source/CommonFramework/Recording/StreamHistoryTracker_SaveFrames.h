@@ -21,6 +21,7 @@
 #include "Common/Cpp/Concurrency/AsyncTask.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
+#include "AIPlaysAll/AIPlaysAll_ClipRate.h"
 
 
 namespace PokemonAutomation{
@@ -41,7 +42,10 @@ struct AudioBlock{
 
 struct CompressedVideoFrame{
     WallClock timestamp;
-    std::vector<unsigned char> compressed_frame;
+    //  AIPlaysAll: shared, so that a save only copies the pointers under the lock.
+    std::shared_ptr<const std::vector<unsigned char>> compressed_frame;
+    //  AIPlaysAll: more than the user's rate, for a clip (AIPlaysAll_ClipRate.h).
+    bool clip_only;
 };
 
 QImage decompress_video_frame(const std::vector<uchar> &compressed_buffer);
@@ -65,13 +69,30 @@ public:
 
     bool save(const std::string& filename) const;
 
+    //  AIPlaysAll: keep the last seconds at a rate that is enough for a clip,
+    //  or no longer (AIPlaysAll_ClipRate.h).
+    void set_clip_rate(bool on);
+    //  AIPlaysAll: only those last seconds, at that rate, in a size that keeps
+    //  the file within "max_bytes".
+    bool save_clip(const std::string& filename, uint64_t max_bytes) const;
+
 public:
     void on_samples(const float* data, size_t frames);
     void on_frame(std::shared_ptr<const VideoFrame> frame);
 
 private:
+    struct PendingFrame{
+        std::shared_ptr<const VideoFrame> frame;
+        bool clip_only;
+    };
+
     void clear_old();
     void worker_loop(); // The function that runs in the thread
+    //  "max_bytes": 0 for the size that the frames have.
+    bool write_video(
+        const std::string& filename, const std::deque<CompressedVideoFrame>& frames,
+        size_t fps, uint64_t max_bytes
+    ) const;
 
 private:
     static constexpr size_t MAX_PENDING_FRAMES = 10;
@@ -87,8 +108,7 @@ private:
     // const double m_microseconds_per_sample;
     // const bool m_has_video;
     size_t m_target_fps;
-    std::chrono::microseconds m_frame_interval;
-    WallClock m_next_frame_time;
+    AIPlaysAll::HistoryRate m_rate;
 
     //  We use shared_ptr here so it's fast to snapshot when we need to copy
     //  everything asynchronously.
@@ -102,7 +122,7 @@ private:
     // Queue for the worker thread
     Mutex m_queue_lock;
     ConditionVariable m_cv;
-    std::deque<std::shared_ptr<const VideoFrame>> m_pending_frames;
+    std::deque<PendingFrame> m_pending_frames;
     //  Frames dropped since the last line about it in the log (under
     //  m_queue_lock).
     size_t m_frames_dropped = 0;

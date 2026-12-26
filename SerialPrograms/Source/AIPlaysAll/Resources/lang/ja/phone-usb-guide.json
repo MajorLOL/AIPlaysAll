@@ -1,0 +1,10 @@
+{
+ "No board (USB on the computer)": "マイコンボードなし（PCのUSB）",
+ "The phone sends its screen over USB": "スマホが画面をUSBで送信",
+ "The phone is plugged straight into the computer over USB. AIPlaysAll sees its screen and taps it itself, with adb and scrcpy's server. There is no board, no capture card and no Raspberry Pi.": "スマホをUSBでPCに直接接続します。AIPlaysAllはadbとscrcpyのサーバーを使い、自分でスマホの画面を見てタップします。マイコンボードも、キャプチャーボードも、Raspberry Piも使いません。",
+ "An Android phone with USB debugging turned on, and a USB cable that carries data.": "USBデバッグ（USB debugging）をオンにしたAndroidスマホと、データ通信に対応したUSBケーブル。",
+ "In the setup, pick Android phone and press Test the connection: the screen of the phone should appear.": "セットアップで「Androidスマホ」を選び、「接続テスト」を押してください。スマホの画面が表示されれば成功です。",
+ "Slower than a board: every tap goes through the phone's own input, and the picture comes as video over USB. Fine for Pokemon GO, not for games where a fraction of a second counts.": "マイコンボードより遅めです。タップはすべてスマホ自体の入力機能を通り、映像はUSB経由の動画として届きます。Pokémon GOには十分ですが、一瞬の差が勝負を分けるゲームには向きません。",
+ "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.": "スマホをPCのUSBに直接接続します。映像はscrcpyのサーバーから動画として届き、タップはscrcpyの操作機能を通ります。間にネットワークは入りません。",
+ "New, being looked at: a gamepad over UHID, for games with buttons.": "新しい方法として調査中：ボタンで操作するゲーム向けの、UHID経由のゲームパッド。"
+}

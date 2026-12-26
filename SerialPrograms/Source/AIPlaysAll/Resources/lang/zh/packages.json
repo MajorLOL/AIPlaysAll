@@ -1,0 +1,8 @@
+{
+ "Go on without them": "不使用它们并继续",
+ "%1 of %2 MB, %3 of %4 files": "%1 / %2 MB，%3 / %4 个文件",
+ "Downloading the files of Pokémon Automation that its programs read the games with. This happens once.": "正在下载 Pokémon Automation 的文件，它的程序靠这些文件识别游戏。只需下载一次。",
+ "The download of Pokémon Automation's files was stopped.": "Pokémon Automation 文件的下载已停止。",
+ "%1 files of Pokémon Automation could not be downloaded.": "有 %1 个 Pokémon Automation 文件未能下载。",
+ "Without them, Pokémon Automation's programs cannot read the games. Check the internet connection and try again.": "没有这些文件，Pokémon Automation 的程序就无法识别游戏。请检查网络连接后重试。"
+}

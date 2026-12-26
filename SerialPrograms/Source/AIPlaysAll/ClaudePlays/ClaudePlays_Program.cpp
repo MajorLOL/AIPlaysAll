@@ -57,6 +57,7 @@
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
+#include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 
 namespace PokemonAutomation{
@@ -973,9 +974,10 @@ std::string setup_text(const GameProfile& profile){
         "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, or a model on your own computer. With Claude each request is billed to you by "
-        "Anthropic, and the pictures of the game and the text read from it are sent to Anthropic. What "
-        "a session used is in the log and under the video. Without either: set \"Who plays\" to "
+        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
+        "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
+        "the video. Without one: set \"Who plays\" to "
         "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
         "that option).<br>"
         "<b>Setup:</b> " +
@@ -1489,7 +1491,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         PlaySession claude(make_setup(game, model));
         env.log(
-            std::string("AI Plays: ") + model_id(model) + ", at most " + std::to_string(limits.max_actions) +
+            "AI Plays: " + PlaySession::who_answers(controller, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
             " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
             ". Goal: " + one_line(goal, 300),
             COLOR_BLUE
@@ -1681,6 +1683,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x7a, 0x5c, 0x2e);
     case GameId::MARIO_KART_8_DELUXE:
         return qRgb(0xb3, 0x34, 0x2f);
+    case GameId::INAZUMA_ELEVEN_VICTORY_ROAD:
+        return qRgb(0x1f, 0x5f, 0xb8);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::ZELDA_BOTW:
@@ -1778,6 +1782,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
+    }
+    //  Inazuma Eleven: Victory Road: matches again and again in Commander
+    //  Mode, the noodle shop and the training on the stairs.
+    if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
+        add_inazuma_eleven_programs(ret);
     }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){

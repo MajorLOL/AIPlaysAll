@@ -449,19 +449,32 @@ void travel_from_celio_to_kanto(ConsoleHandle& console, ProControllerContext& co
     console.log("Arrived at the Vermilion docks.");
 }
 
-void travel_to_route1(ConsoleHandle& console, ProControllerContext& context){
+// Returns false if the Repel wore off on the way: the player is still in Pallet Town, with its message open.
+// The message has to be seen during the walk: it stops the player, and a next direction closes it.
+bool travel_to_route1(ConsoleHandle& console, ProControllerContext& context){
     open_fly_map_from_overworld(console, context);
     fly_from_kanto_map(console, context, KantoFlyLocation::pallettown);
 
-    // walk to the boundary of route 1
-    pbf_move_left_joystick(context, {+1, 0}, 1370ms, 300ms);
-    pbf_move_left_joystick(context, {0, +1}, 1450ms, 300ms);
-    pbf_move_left_joystick(context, {+1, 0}, 300ms,  300ms);
-    pbf_move_left_joystick(context, {0, +1}, 800ms, 300ms);
-
-    pbf_wait(context, 500ms);
+    WhiteDialogWatcher repel_over(COLOR_RED);
     context.wait_for_all_requests();
+    int ret = run_until<ProControllerContext>(
+        console, context,
+        [](ProControllerContext& context){
+            // walk to the boundary of route 1
+            pbf_move_left_joystick(context, {+1, 0}, 1370ms, 300ms);
+            pbf_move_left_joystick(context, {0, +1}, 1450ms, 300ms);
+            pbf_move_left_joystick(context, {+1, 0}, 300ms,  300ms);
+            pbf_move_left_joystick(context, {0, +1}, 800ms, 300ms);
+
+            pbf_wait(context, 500ms);
+        },
+        { repel_over }
+    );
+    if (ret == 0){
+        return false;
+    }
     console.log("Arrived at Route 1.");
+    return true;
 }
 
 void use_repel(ConsoleHandle& console, ProControllerContext& context){
@@ -502,30 +515,63 @@ int watch_for_shiny_encounter(ConsoleHandle& console, ProControllerContext& cont
     return encounter_shiny ? 1 : 0;
 }
 
+// Closes "REPEL's effect wore off..." and uses the next one.
+static void renew_repel(ConsoleHandle& console, ProControllerContext& context){
+    console.log("The Repel wore off.");
+    pbf_mash_button(context, BUTTON_B, 1000ms);
+    use_repel(console, context);
+}
+
 int encounter_roamer(
     ConsoleHandle& console, ProControllerContext& context, 
     Language language, const std::set<std::string>& subset
 ){
     travel_from_celio_to_kanto(console, context);
-    int attempts = 0;
-    while (true){
-        if (attempts >= 250){
-            console.log("encounter_roamer(): Failed to encounter roamer in 250 attempts.");
-            return -1;
-        }
-        if ((attempts % 5) == 0){
-            travel_to_route1(console, context);
-        }
-        if (attempts == 0){
-            use_repel(console, context);
+
+    // The game never moves the roamer to the map where the player was two map changes ago. Stepping back and forth
+    // over the border of Route 1 makes that map Route 1 itself each time, and then the roamer is there in 0.25% of
+    // the visits. After a warp, such as Fly, it is 4.6%. So fly before every visit.
+    // The step back to Pallet Town comes first: with a Fly from Route 1 itself, Route 1 would be that map again.
+    // 8 seconds in the grass find it in 86% of those visits, so 4.0% of all visits end in the battle.
+    // 120 visits without it happen about once in 130 times.
+    const int MAX_ATTEMPTS = 120;
+    for (int attempts = 0; attempts < MAX_ATTEMPTS; attempts++){
+        int ret = -1;
+        if (attempts > 0){
+            // The turn towards Pallet Town is still in the grass and can start a battle. No spin, only the wait for it.
+            pbf_move_left_joystick(context, {0, -1}, 200ms, 0ms);
+            ret = grass_spin(console, context, true, 0s);
+            VideoSnapshot screen = console.video().snapshot();
+            if (ret < 0 && screen && WhiteDialogDetector(COLOR_RED).detect(screen)){
+                renew_repel(console, context);
+            }
         }
 
-        context.wait_for_all_requests();
-        pbf_move_left_joystick(context, {0, +1}, 200ms, 800ms);
-        int ret = grass_spin(console, context, true, 8s);
         if (ret < 0){
-            attempts++;
-            pbf_move_left_joystick(context, {0, -1}, 200ms, 800ms);
+            if (!travel_to_route1(console, context)){
+                renew_repel(console, context);
+                continue;
+            }
+            if (attempts == 0){
+                use_repel(console, context);
+            }
+
+            context.wait_for_all_requests();
+            pbf_move_left_joystick(context, {0, +1}, 200ms, 0ms);
+            context.wait_for_all_requests();
+
+            // The start of a battle with the roamer makes the lower screen white too, for a third of a second.
+            // Do not look longer: grass_spin() has to be there before the black screen of a battle from this step.
+            DetectorToFinder<WhiteDialogDetector> repel_over("RepelOver", 500ms, COLOR_RED);
+            if (wait_until(console, context, 1200ms, {repel_over}) == 0){
+                renew_repel(console, context);
+                continue;
+            }
+
+            ret = grass_spin(console, context, true, 8s);
+        }
+
+        if (ret < 0){
             continue;
         }else if (ret == 1){
             return ret;
@@ -541,13 +587,15 @@ int encounter_roamer(
             if (encounter.name == "pidgey" || encounter.name == "rattata"){
                 flee_battle(console, context);
                 use_repel(console, context);
-                pbf_move_left_joystick(context, {0, -1}, 200ms, 800ms);
                 continue;
             }
 
             return ret; // 0
         }
     }
+
+    console.log("encounter_roamer(): Failed to encounter the roamer in " + std::to_string(MAX_ATTEMPTS) + " attempts.");
+    return -1;
 }
 
 bool check_for_shiny(

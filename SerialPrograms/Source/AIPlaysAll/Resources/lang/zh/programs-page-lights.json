@@ -1,0 +1,6 @@
+{
+ "Video: the picture of the capture card. Green: pictures come in.": "画面：采集卡的画面。绿色：有画面传入。",
+ "Audio: the sound of the capture card. Green: sound comes in.": "声音：采集卡的声音。绿色：有声音传入。",
+ "Board: the microcontroller that presses the buttons. Green: it answers.": "开发板：负责按下按键的微控制器。绿色：有响应。",
+ "Keys: the keyboard of this window. Green: a key pressed here reached the page. Play with the keyboard (on the picture) sends the keys to the console.": "键盘按键：此窗口的键盘。绿色：在这里按下的键已传到页面。“用键盘游玩”（位于画面上）会将按键发送到主机。"
+}

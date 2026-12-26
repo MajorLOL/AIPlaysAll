@@ -1,0 +1,5 @@
+{
+ "<b>First app (minutes):</b><br>How long the first app (com.nianticlabs.pokemongo) may play in a run, then the next app plays. 0: an equal share of the time above.": "<b>1つ目のアプリ（分）：</b><br>1回の実行で1つ目のアプリ（com.nianticlabs.pokemongo）をプレイする時間です。その後、次のアプリをプレイします。0：上の時間を均等に分けます。",
+ "<b>Second app (minutes):</b><br>The same for the second app (com.nianticlabs.pokemongo.ares). 0: an equal share of the time above.": "<b>2つ目のアプリ（分）：</b><br>2つ目のアプリ（com.nianticlabs.pokemongo.ares）についての同じ設定です。0：上の時間を均等に分けます。",
+ "<b>Pokémon GO app:</b><br>Which of the Pokémon GO apps on the phone fights (each one is another account). Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app as the bot's web interface lists it, like com.nianticlabs.pokemongo.ares.": "<b>Pokémon GOアプリ：</b><br>スマホのどのPokémon GOアプリでバトルするかを指定します（それぞれ別のアカウントです）。空欄：1つ目のアプリ（com.nianticlabs.pokemongo）。それ以外は、ボットのウェブ画面に表示されるアプリの名前を入力してください（例：com.nianticlabs.pokemongo.ares）。"
+}

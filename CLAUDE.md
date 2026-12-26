@@ -29,13 +29,13 @@ shares no git history with Pokémon Automation.
 | Path | What |
 |---|---|
 | `SerialPrograms/Source/AIPlaysAll/` | All of AIPlaysAll's own C++: interface (Setup, Home, Panel, Theme, Intro), installations, languages, firmware, the panel AI Assistant (`Assistant/`), AI Plays (`ClaudePlays/`), phone/Pokémon GO port (`AIPlaysAll_PokemonGo*.cpp`, `*Check.cpp` = checks against the Python golden files). Notes: `ASSISTANT.md`, `FIXES.md`, `ISSUES.md`, `OTHERS.md`. |
-| `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json` (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`. |
+| `SerialPrograms/Source/AIPlaysAll/Resources/lang/` | Translations `nl.json`, `de.json`, `fr.json`, `es.json`, `ja.json` (Japanese), `zh.json` (Simplified Chinese) (English text -> translation), plus small files per change in `nl/`, `de/`, `fr/`, `es/`, `ja/`, `zh/`. `GLOSSARY.md` there: the words to use in Japanese and Chinese. |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG/` | FRLG programs, including the fork's AutoStory. Its route generator (C++, also Emerald's): `SerialPrograms/Tools/FRLGStoryGen/`. |
 | `SerialPrograms/cmake/SourceFiles.cmake` | Explicit list of source files: **every new .cpp/.h must be added here.** |
 | `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the Python reference of the phone's HTTP protocol (picture, taps, display, sound), run by `--mobile-test`; the program's own agent is `AIPlaysAll_PhoneUsb.cpp`. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -79,15 +79,18 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
 - **Translations:** user-facing text stays English in the source (`tr_ui("...")`, or the
   filter on labels/buttons). New or changed text in the interface goes in a small file
   of its own per change, with the same name in each language:
-  `Resources/lang/nl/<subject>.json`, `de/`, `fr/`, `es/` (same format as `nl.json`).
+  `Resources/lang/nl/<subject>.json`, `de/`, `fr/`, `es/`, `ja/`, `zh/` (same format as
+  `nl.json`; for ja and zh keep to the word list in `lang/GLOSSARY.md`).
   The program reads `<code>.json` and then these files; the build finds them by itself
   (no `.qrc` line). This keeps parallel PRs from clashing in the big `<code>.json`
   files; only change those to fix an existing text. Keep `%1`, tags and line breaks.
-  `--language-test` checks this, the same file names in all four languages, and that no
+  `--language-test` checks this, the same file names in every language, and that no
   text gets two different translations in two files.
   The `Translations` workflow (`.github/scripts/check_translations.py`, no build) fails
   when a text of `tr_ui(...)`, a widget or the options of a translated program has no
-  line in one of the four; texts that stay English go in `lang/english-only.txt`.
+  line in nl, de, fr or es; texts that stay English go in `lang/english-only.txt`.
+  Japanese and Chinese (since 25 December 2026) may lag behind: what they miss is a
+  warning in both checks and stays English on screen. Add them all the same.
 - **Upstream sync:** Pokémon Automation's commits are taken one by one with
   `git cherry-pick -x` (no merge; the histories are unrelated). Record what was taken,
   what was already here and what was left out in `CHANGES.md` section 1. The steps: start
