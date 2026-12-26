@@ -1768,6 +1768,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_RunStats.h
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.cpp
     Source/AIPlaysAll/AIPlaysAll_SplatoonPost.h
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.h
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_SplatoonRaidersScreen.h
     Source/AIPlaysAll/AIPlaysAll_Tableturf.cpp
     Source/AIPlaysAll/AIPlaysAll_Tableturf.h
     Source/AIPlaysAll/AIPlaysAll_TasMovie.cpp
@@ -2701,10 +2705,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryRunAway.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp

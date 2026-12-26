@@ -72,9 +72,12 @@ private:
     std::string m_name;
     Mutex& m_lock;
     ConditionVariable& m_cv;
-    DownloadThread m_download_thread;
 
+    //  AIPlaysAll: before "m_download_thread", so that it goes after it: that
+    //  thread still calls the listeners until its destructor has waited for it.
     ListenerSet<Listener> m_listeners;
+
+    DownloadThread m_download_thread;
 
 };
 

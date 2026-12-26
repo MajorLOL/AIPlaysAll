@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: caza de shiny de una especie rara con un Repelente (Rojo Fuego y Verde Hoja).",
+ "%1 (on the water)": "%1 (en el agua)",
+ "%1, with a Lv. %2 lead": "%1, con un primer Pokémon de Nv. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>Antes de empezar:</b> velocidad del texto Rápida y el sonido del juego activado (un shiny se oye). Elige abajo un Pokémon y un lugar, y pon el primero del equipo un Pokémon sano del nivel que se indica: un Repelente aleja a todos los Pokémon salvajes más débiles. Dale una Bola Humo, para que siempre pueda huir de los fuertes que quedan. Ponte en ese lugar en la hierba (o en cualquier sitio de una cueva), mirando a la izquierda o a la derecha.<br><br>El programa gira en el sitio. Eso no gasta pasos del Repelente ni de la Zona Safari, así que un solo Repelente basta para toda la caza. Pon también el idioma del juego en \"Encuentros por especie\": así el programa también ve si el Repelente funciona.<br><br>Experimental: aún no probado en una Switch.",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>Primer Pokémon:</b><br>Un Pokémon con la habilidad Iluminación (como Staryu) en el primer puesto hace que los Pokémon salvajes salgan el doble de veces, también si está debilitado. En ese caso, el Repelente se guía por el nivel del segundo. Ayuda sobre todo en cuevas.",
+ "<b>Place:</b><br>The best one first.": "<b>Lugar:</b><br>El mejor está arriba.",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>Pokémon que buscas:</b><br>Solo los que un Repelente ayuda a encontrar.",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>Repelente:</b><br>Sirve cualquier Repelente. El programa puede encontrarlo en la bolsa de un juego en inglés o español.",
+ "A shiny takes about %1 hours on average.": "Un shiny tarda de media unas %1 horas.",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "Unos %1 por hora. Sin Repelente, el mejor lugar es %2, con unos %3 por hora.",
+ "Also still here: %1.": "También quedan aquí: %1.",
+ "Lead: Lv. %1.": "Primer Pokémon: Nv. %1.",
+ "Lv. %1 to %2 is nearly as good.": "Nv. %1 a %2 es casi igual de bueno.",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "Con el Repelente, el %1 de los Pokémon que encuentras aquí es %2. Sin él, el %3.",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "Calculado con las tablas del propio juego, con 17 segundos por combate. Aún no medido en una consola.",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "Caza una sola especie rara: con un Repelente activo y el nivel adecuado en cabeza, los comunes no aparecen."
+}
