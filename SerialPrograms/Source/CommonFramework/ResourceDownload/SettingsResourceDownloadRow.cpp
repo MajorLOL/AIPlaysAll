@@ -127,6 +127,8 @@ SettingsResourceDownloadRow::~SettingsResourceDownloadRow(){
     // cout << "~SettingsResourceDownloadRow" << endl;
     if (m_data->m_download_ptr){
         m_data->m_download_ptr->remove_listener(*this); 
+        //  AIPlaysAll: this one was added too, in connect_with_download().
+        m_data->m_download_ptr->remove_listener(m_progress_bar);
     }
     m_data->m_pre_download_thread.wait_and_ignore_exceptions();
     m_data->m_delete_thread.wait_and_ignore_exceptions();
