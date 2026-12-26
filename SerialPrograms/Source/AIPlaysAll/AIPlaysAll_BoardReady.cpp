@@ -98,6 +98,8 @@ bool ask_board(const QString& console, const QString& port, QString& device){
         if (!ok){
             device += ": it cannot be a controller of this console";
         }
+        //  The board that answers in this installation is its board.
+        remember_board_port(name);
     }else if (brownouts_seen() != brownouts){
         device = "the board on " + port + " restarted from too little power (brownout)";
     }else if (connection->port_refused()){

@@ -2431,6 +2431,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachTextReader.h
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TradeScreenReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TradeScreenReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TrainerCardDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TrainerCardDetector.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_BallReader.cpp
@@ -2694,6 +2696,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_SoundListener.h
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_TestPartyInference.cpp
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_TestPartyInference.h
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_DirectCornerReader.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_DirectCornerReader.h
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.h
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradePlan.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradePlan.h
     Source/VideoGames/PokemonFRLG/Resources/PokemonFRLG_PokemonSprites.cpp
     Source/VideoGames/PokemonFRLG/Resources/PokemonFRLG_PokemonSprites.h
     Source/VideoGames/PokemonHome/Inference/PokemonHome_AlphaDetector.cpp
