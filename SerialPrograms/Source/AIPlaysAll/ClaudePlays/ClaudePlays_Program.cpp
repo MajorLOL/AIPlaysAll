@@ -1649,14 +1649,14 @@ QRgb card_ground(GameId game){
         return qRgb(0x8a, 0x6a, 0x1c);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
-    case GameId::MARIO_KART_8_DELUXE:
-        return qRgb(0xb3, 0x34, 0x2f);
-    case GameId::SPLATOON_3:
-        return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::MEGA_MAN_BATTLE_NETWORK_5:
         return qRgb(0x2a, 0x5f, 0xb4);
     case GameId::MEGA_MAN_STAR_FORCE:
         return qRgb(0x1f, 0x3f, 0x8a);
+    case GameId::MARIO_KART_8_DELUXE:
+        return qRgb(0xb3, 0x34, 0x2f);
+    case GameId::SPLATOON_3:
+        return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::ZELDA_BOTW:
         return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
@@ -1749,10 +1749,6 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- AI ----");
     ret.emplace_back(make_claude_plays(m_game));
-    //  Splatoon 3 has a program of its own: a picture drawn on a post.
-    if (m_game == GameId::SPLATOON_3){
-        add_splatoon_programs(ret);
-    }
     //  Mega Man Battle Network 5: battles and the two traders.
     if (m_game == GameId::MEGA_MAN_BATTLE_NETWORK_5){
         add_battle_network_5_programs(ret);
@@ -1760,6 +1756,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Mega Man Star Force: ciphers, cards and battles.
     if (m_game == GameId::MEGA_MAN_STAR_FORCE){
         add_star_force_programs(ret);
+    }
+    //  Splatoon 3 has a program of its own: a picture drawn on a post.
+    if (m_game == GameId::SPLATOON_3){
+        add_splatoon_programs(ret);
     }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
