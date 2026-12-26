@@ -1,0 +1,4 @@
+{
+ "Board: the board of the setup page, once player 2 is invited or has a gamepad": "マイコンボード：セットアップページのマイコンボード（プレイヤー2を招待するか、ゲームパッドを選んだあと）",
+ "Board: the board of the program that is open, else the board of the setup page": "マイコンボード：開いているプログラムのマイコンボード、なければセットアップページのマイコンボード"
+}

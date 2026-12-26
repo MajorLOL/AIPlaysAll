@@ -21,22 +21,27 @@
 #include "Inference/Menus/PokemonFRLG_PartyHeldItemDetector.h"
 #include "Inference/Menus/PokemonFRLG_PartyMenuDetector.h"
 #include "Inference/Menus/PokemonFRLG_SummaryDetector.h"
+#include "Inference/Menus/PokemonFRLG_SummaryKindReader.h"
 #include "Inference/PokemonFRLG_BallReader.h"
 #include "Inference/PokemonFRLG_BattleLevelUpReader.h"
 #include "Inference/PokemonFRLG_BattleSelectionArrowDetector.h"
 #include "Inference/PokemonFRLG_NamingScreenText_Tests.h"
 #include "Inference/PokemonFRLG_PartyLevelUpReader.h"
 #include "Inference/PokemonFRLG_PokemonSpriteReader.h"
+#include "Inference/PokemonFRLG_ShinyColorReader.h"
 #include "Inference/PokemonFRLG_ShinySymbolDetector.h"
 #include "Inference/PokemonFRLG_StatsReader.h"
+#include "Inference/PokemonFRLG_SummaryNumberReader.h"
 #include "Inference/PokemonFRLG_TrainerIdReader.h"
 #include "Inference/PokemonFRLG_TypeReader.h"
 #include "Inference/PokemonFRLG_WildEncounterReader.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
 #include "Inference/Box/PokemonFRLG_PcScreenReader.h"
 #include "Inference/Menus/PokemonFRLG_ItemListReader.h"
@@ -72,6 +77,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxGenderReader(database);
     add_tests_BoxSelectionModeDetector(database);
     add_tests_BoxSorter(database);
+    add_tests_EggBreeder(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);
     add_tests_NamingScreenText(database);
@@ -83,11 +89,15 @@ void add_tests(UnitTestDatabase& database){
     add_tests_RngPlanTracker(database);
     add_tests_RngTargetSearch(database);
     add_tests_PartySlotDetector(database);
+    add_tests_SidSearch(database);
     add_tests_StatsReader(database);
+    add_tests_SummaryNumberReader(database);
     add_tests_SelectionDialogDetector(database);
+    add_tests_ShinyColorReader(database);
     add_tests_ShinySymbolDetector(database);
     add_tests_SlotMachine(database);
     add_tests_SummaryDetector(database);
+    add_tests_SummaryKindReader(database);
     add_tests_SummarySpriteReader(database);
     add_tests_TrainerIdReader(database);
     add_tests_TypeReader(database);

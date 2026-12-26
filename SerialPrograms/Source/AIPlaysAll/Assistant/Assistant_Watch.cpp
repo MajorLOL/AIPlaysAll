@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
+#include "CommonFramework/Logging/Logger.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "Assistant_Service.h"
 #include "Assistant_Models.h"
@@ -50,6 +51,7 @@ ClaudeRequest watch_request(const QByteArray& picture, const QString& program){
         (unsigned char)picture[1] == 0xd8 &&
         (unsigned char)picture[2] == 0xff;
     ClaudeRequest request;
+    request.use = AiUse::PLAY;
     request.model = WATCH_MODEL;
     request.max_tokens = 300;
     request.effort = "low";
@@ -151,6 +153,13 @@ void Watcher::check_now(){
     look(false);
 }
 
+void Watcher::no_verdict(const QString& why){
+    if (why != m_problem && !why.isEmpty()){
+        global_logger_tagged().log("The AI's watch: no verdict on the picture. " + why.toStdString(), COLOR_ORANGE);
+    }
+    m_problem = why;
+}
+
 void Watcher::look(bool second){
     if (m_call || !m_hooks.open_program || !m_hooks.look_at_game){
         return;
@@ -159,6 +168,11 @@ void Watcher::look(bool second){
     if (!program.open || !program.running){
         //  Nothing runs: what was reported is over.
         m_reported = false;
+        return;
+    }
+    const OtherModel other = m_claude.other_model(AiUse::PLAY);
+    if (!other.pictures){
+        no_verdict(no_pictures_text(other));
         return;
     }
     const GameLook picture = m_hooks.look_at_game("full", 1);
@@ -178,6 +192,7 @@ void Watcher::look(bool second){
             m_call.reset();
             if (!reply.ok){
                 //  No key, the limit of the day, the network: no verdict.
+                no_verdict(reply.error_message);
                 return;
             }
             QString text;
@@ -186,7 +201,9 @@ void Watcher::look(bool second){
                     text += block.toObject().value("text").toString();
                 }
             }
-            judged(parse_watch_answer(text), second, name);
+            const WatchVerdict verdict = parse_watch_answer(text);
+            no_verdict(verdict.state == WatchState::UNKNOWN ? watch_state_text(WatchState::UNKNOWN) : QString());
+            judged(verdict, second, name);
         }
     );
 }

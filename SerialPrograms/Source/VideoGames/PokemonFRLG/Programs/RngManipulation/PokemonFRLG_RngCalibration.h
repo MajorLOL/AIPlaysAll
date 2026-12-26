@@ -70,6 +70,12 @@ std::string to_hex_string(const uint32_t& val);
 // true if a search hit matches the target seed and advance
 bool have_hit_target(uint32_t target_seed, uint64_t target_advances, const AdvRngState& hit);
 
+// The RNG methods among the search hits on the target seed and advance. On one frame each method gives
+// the same nature and shininess, but other IVs.
+std::vector<AdvRngMethod> methods_on_target(
+    uint32_t target_seed, uint64_t target_advances, const std::vector<AdvRngState>& hits
+);
+
 // if previous resets had uncertain advances, slightly nudge the seed offset to try
 // to land on a different target. Cycles through {0, +1, -1, +2, -2} frames.
 void apply_seed_bump(RngCalibrations& calibrations, const RngUncertainHistory& uncertain_history);

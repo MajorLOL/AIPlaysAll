@@ -1,0 +1,6 @@
+{
+ "Test update message": "测试更新消息",
+ "Not sent: no webhook has the tag Updates or Notifs. Add Updates to the tags of a channel's webhook below.": "未发送：没有任何 Webhook 带有标签 Updates 或 Notifs。请在下方将 Updates 添加到某个频道的 Webhook 的标签中。",
+ "The test of the update message went to %1 webhook(s): look in your channels. The tab Debug says what Discord answered.": "更新消息的测试已发送到 %1 个 Webhook：请查看你的频道。“调试”标签页会显示 Discord 的响应。",
+ "No webhook has the tag Updates or Notifs: a newer build of AIPlaysAll is not said in Discord. Add Updates to the tags of a channel's webhook.": "没有任何 Webhook 带有标签 Updates 或 Notifs：AIPlaysAll 有新版本时不会在 Discord 中通知。请将 Updates 添加到某个频道的 Webhook 的标签中。"
+}

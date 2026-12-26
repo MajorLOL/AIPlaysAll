@@ -130,6 +130,11 @@ RoamingLegendaryRng::RoamingLegendaryRng()
     , m_program_settings(
         "<font size=4><b>Program Settings</b></font>"
     )
+    , REPEL_SETUP(
+        "<b>Repels:</b> in the second place of the Items pocket, right below the Rare Candies. A reset takes about 2 Max Repels "
+        "and sometimes 8; they are back after the next reset. The first Pokémon of your party has to be level 6 to 50: "
+        "above 50, a Repel also keeps the legendary Pokémon away."
+    )
     , USE_TEACHY_TV(
         "<b>Use Teachy TV:</b>"
         "<br>Opens the Teachy TV to quickly advance the RNG at 314x speed.<br>"
@@ -202,6 +207,7 @@ RoamingLegendaryRng::RoamingLegendaryRng()
     PA_ADD_OPTION(SEED);
     PA_ADD_OPTION(ADVANCES);
     PA_ADD_OPTION(m_program_settings);
+    PA_ADD_STATIC(REPEL_SETUP);
     PA_ADD_OPTION(USE_TEACHY_TV);
     PA_ADD_OPTION(SEED_RADIUS);
     PA_ADD_OPTION(MAX_RESETS);
@@ -329,7 +335,9 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
             env.log("Failed to encounter the Roaming Legendary 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "Failed to encounter the Roaming Legendary 5 times in a row",
+                "Failed to encounter the Roaming Legendary 5 times in a row. "
+                "Check that the first Pokemon of the party is level 6 to 50 (above 50, a Repel also keeps the legendary away) "
+                "and that the Repels are in the second place of the Items pocket.",
                 env.console
             ); 
             break;

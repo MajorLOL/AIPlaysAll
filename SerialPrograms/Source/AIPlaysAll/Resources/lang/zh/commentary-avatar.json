@@ -1,0 +1,6 @@
+{
+ "<b>Avatar of the commentary (experimental):</b><br>A small figure in the bottom left corner of the game on the stream without OBS. Its mouth moves while a line is spoken (or read), and its face follows what happened: happy at a badge, sad at a lost battle, surprised at a shiny.": "<b>解说的虚拟形象（实验性）：</b><br>在不使用 OBS 的直播中，游戏画面左下角会出现一个小角色。念出（或显示）解说时，它的嘴会动，表情也会随情况变化：获得徽章时开心，对战失败时难过，遇到异色时惊讶。",
+ "None": "无",
+ "Robot": "机器人",
+ "Blob": "Blob"
+}

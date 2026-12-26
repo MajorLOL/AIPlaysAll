@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Stream History, nu zonder geluid genoemd en met wat een shinyjacht bewaart.",
+ "<b>History (seconds):</b><br>Keep this many seconds of video (without sound) for video capture and debugging purposes.<br><br><font color=\"orange\">Do not set this too large as it will consume a lot of memory and may exceed the attachment size limit for Discord notifications.</font>": "<b>Geschiedenis (seconden):</b><br>Bewaar zoveel seconden video (zonder geluid) om vast te leggen en te debuggen.<br><br><font color=\"orange\">Maak dit niet te groot: het kost veel geheugen en kan de limiet voor bijlagen van Discord-meldingen overschrijden.</font>",
+ "<b>Video Frames per second:</b><br>Lower = choppier video, smaller file size.<br>Higher = smoother video, larger file size.<br>A program that saves a clip of a shiny keeps the last 12 seconds at 15 FPS or more while it runs.": "<b>Videobeelden per seconde:</b><br>Lager = schokkerigere video, kleiner bestand.<br>Hoger = vloeiendere video, groter bestand.<br>Een programma dat een clip van een shiny opslaat, bewaart de laatste 12 seconden met 15 FPS of meer zolang het draait."
+}

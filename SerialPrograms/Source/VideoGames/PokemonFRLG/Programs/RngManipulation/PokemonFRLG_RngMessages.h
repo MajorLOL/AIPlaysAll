@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "Pokemon/Pokemon_AdvRng.h"
 
 namespace PokemonAutomation{
@@ -21,6 +22,10 @@ namespace PokemonFRLG{
 //  The target was hit and was not shiny. The programs do not know the TID and SID that the
 //  user searched the target with, so they cannot tell whether that was the plan.
 std::string nonshiny_hit_message();
+
+//  Wild RNG: the target frame was hit, but the caught Pokemon only fits other RNG methods than the
+//  one of the target, so its IVs are not the ones that were wanted.
+std::string other_method_message(Pokemon::AdvRngMethod wanted, const std::vector<Pokemon::AdvRngMethod>& found);
 
 //  "Find the target myself" has ruled out every possible SID.
 std::string no_sid_left_message(uint16_t tid);

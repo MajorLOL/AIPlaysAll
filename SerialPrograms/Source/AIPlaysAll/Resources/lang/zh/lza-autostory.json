@@ -1,0 +1,14 @@
+{
+ "<b>Attempts per Checkpoint:</b><br>A failed checkpoint that started from a save loads it and tries again, up to this many times in all. Any other failure goes back to the latest save as often, and the story goes on from there.": "<b>每个检查点的尝试次数：</b><br>从存档开始的检查点失败时，会读取该存档并重试，总共最多尝试这么多次。其他失败则会回到最近一次存档，次数上限相同，然后剧情从那里继续。",
+ "<b>Game Language:</b><br>For a new game: 01.00a picks it on the game's language list, 01.00b checks it on \"Confirm Choices\".": "<b>游戏语言：</b><br>用于新游戏：01.00a 在游戏的语言列表中选择它，01.00b 在“Confirm Choices”画面上核对它。",
+ "<b>Load the save first:</b><br>A run from a checkpoint after 01.00b loads the latest save before it starts. Off: it starts from wherever the game is, which must be that checkpoint's start.": "<b>先读取存档：</b><br>从 01.00b 之后的检查点开始运行时，会先读取最近一次存档再开始。关闭时：从游戏当前所在的位置开始，该位置必须是所选检查点的起点。",
+ "<b>Player Look:</b><br>For a new game: 1 to 4 along the top row of the game's choices, 5 to 8 along the bottom.": "<b>玩家外观：</b><br>用于新游戏：1 到 4 对应游戏选项的上排，5 到 8 对应下排。",
+ "<b>Player Name:</b><br>For a new game. Letters, digits and - / : ' , . ? ! (the keyboard's first page); at most 12 characters, 6 in Japanese, Korean and Chinese.": "<b>玩家名字：</b><br>用于新游戏。可使用字母、数字和 - / : ' , . ? !（键盘第一页上的字符）；最多 12 个字符，日语、韩语和中文最多 6 个。",
+ "<b>Start again by itself after an error:</b><br>When the program stops because something in the game went wrong (after its attempts), the programs page presses Start again after a minute: the story goes on from the latest save. At most 3 times an hour, and not again when a restart from a save stops again before it saves. Never after Stop, a setup error (board, capture card, the start), in a new game before its first save, or with \"Load the save first\" off. Close the error card to prevent it.": "<b>出错后自动重新开始：</b><br>程序因游戏中出了问题而停止时（尝试次数用完之后），程序页面会在一分钟后再次点击“开始”：剧情从最近一次存档继续。每小时最多 3 次；如果从存档重新开始后，还没存档就又停止，则不再重试。以下情况绝不会自动重新开始：点击“停止”之后、设置错误（开发板、采集卡、起点）、新游戏第一次存档之前，或“先读取存档”已关闭时。关闭错误卡片即可阻止自动重新开始。",
+ "<b>Starter:</b><br>The starter to pick in 01.03.": "<b>初始宝可梦：</b><br>在 01.03 中选择的初始宝可梦。",
+ "Checkpoints": "检查点",
+ "<b>Start checkpoint:</b><br>The program starts from this checkpoint's save.": "<b>起始检查点：</b><br>程序从这个检查点的存档开始。",
+ "<b>End checkpoint:</b><br>The program stops after this checkpoint.": "<b>结束检查点：</b><br>程序在完成这个检查点后停止。",
+ "Blind Mash": "盲目连按",
+ "Use most type-effective move.": "使用属性效果最好的招式。"
+}

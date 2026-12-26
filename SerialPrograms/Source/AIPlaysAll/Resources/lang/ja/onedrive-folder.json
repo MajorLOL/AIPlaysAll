@@ -1,0 +1,4 @@
+{
+ "AIPlaysAll is in a folder of OneDrive (%1). It writes settings, logs and pictures there all the time, and OneDrive can lock or move them: settings get lost, and a long run can stop.": "AIPlaysAllがOneDriveのフォルダー（%1）にあります。AIPlaysAllはそこに設定、ログ、画像を絶えず書き込みますが、OneDriveがそれらをロックしたり移動したりすることがあります。その結果、設定が失われたり、長時間の実行が止まったりするおそれがあります。",
+ "Close AIPlaysAll and move its whole folder to a place outside OneDrive, such as C:\\AIPlaysAll. Your settings are in that folder and move with it.": "AIPlaysAllを閉じて、フォルダー全体をOneDriveの外の場所（C:\\AIPlaysAllなど）に移動してください。設定はそのフォルダーの中にあるので、一緒に移動します。"
+}

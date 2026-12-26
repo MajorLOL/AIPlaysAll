@@ -1,0 +1,3 @@
+{
+ "<b>At most 60 fps from the capture card:</b><br>On unless you turn it off: no console sends more than 60 pictures a second. A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in a little sooner, at most 8 ms, but the computer does twice the work. Untick this only on a fast computer with time to spare. It counts from the next start of the video.": "<b>采集卡最高 60 fps：</b><br>除非你将其关闭，否则为开启状态：没有主机每秒输出超过 60 帧画面。帧率更高的采集卡（Elgato HD60 X 可提供 1080p、120 fps）能让每帧画面稍早到达，最多早 8 ms，但电脑要承担两倍的工作量。仅当电脑速度快且性能有余时才取消勾选。更改会在下次启动视频时生效。"
+}

@@ -34,12 +34,14 @@
 #define PokemonAutomation_AIPlaysAll_Assistant_Claude_H
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <vector>
 #include <QByteArray>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QString>
+#include "Assistant_AiService.h"
 #include "Assistant_Http.h"
 
 namespace PokemonAutomation{
@@ -85,6 +87,8 @@ struct ModelChoice{
     QString id;         //  As the API wants it: "claude-sonnet-5-6".
     QString name;       //  "Claude Sonnet 5.6"
     QString line;       //  "opus", "sonnet", "haiku", "fable"... or empty.
+    //  Only of a model of OpenRouter (Assistant_OpenRouter.h).
+    ModelFacts facts{};
 };
 
 //  The models offered before the API was asked for its list.
@@ -128,6 +132,56 @@ private:
 };
 
 
+//  A model that is not Claude at Anthropic: one at OpenRouter
+//  (Assistant_OpenRouter.h), or one at a server of the user's own. All of
+//  them speak the Messages API of Claude, at an address of their own.
+//  Whatever the program asks for then goes to that model, under that model's
+//  name; the model of a request (a Claude model) is not used. Nothing goes to
+//  Anthropic.
+//
+//  A server of the user's own: Ollama 0.14 and later, LM Studio 0.4.1 and
+//  later, llama.cpp's server since December 2025, each at
+//  "<address>/v1/messages". The address can also be one on the internet: a
+//  service that sells such a model.
+//
+//  What it costs is counted at its price, and it is held to the limits of the
+//  settings like Claude is.
+struct OtherModel : public ModelFacts{
+    //  CLAUDE: there is no other model, Claude answers.
+    AiService service = AiService::CLAUDE;
+    //  As normalize_local_url() gives it.
+    QString base_url;
+    //  The model's name there ("qwen3-vl:8b", "openai/gpt-6.2-sol"...).
+    QString model;
+    //  How it is called for the user. Empty: as "model".
+    QString name;
+    //  A local model: only if the server asks for one. Empty: a stand-in is
+    //  sent.
+    QString key;
+
+    //  The user chose it.
+    bool active() const{ return service != AiService::CLAUDE; }
+    //  And everything that it needs is there. A request to one that is not
+    //  ready fails: it never goes to Claude instead.
+    bool ready() const;
+    const QString& shown_name() const{ return name.isEmpty() ? model : name; }
+
+    enum class Price{
+        FREE,       //  It costs nothing, or runs on the user's own network.
+        KNOWN,      //  As filled in, or as the service lists it.
+        UNKNOWN,    //  Somewhere else, and nothing (or half of it) is known.
+    };
+    Price price() const;
+    //  What tokens cost at that price. 0 unless it is known.
+    double cost(const Usage& used) const;
+};
+
+//  What to tell the user about one that is not ready().
+QString not_ready_text(const OtherModel& model);
+//  And about one that sees no pictures, where it has to look at a game.
+QString no_pictures_text(const OtherModel& model);
+
+
 struct ClaudeRequest{
     QString model;
     //  The most the answer may be, thinking included.
@@ -139,6 +193,10 @@ struct ClaudeRequest{
     QString effort;
     //  Of a conversation that only grows. Empty: the API keeps nothing.
     std::shared_ptr<MessageThread> thread;
+    //  Which of the user's choices answers.
+    AiUse use = AiUse::CHAT;
+    //  This one instead, whatever the user chose: for a test of it.
+    std::shared_ptr<const OtherModel> ask;
 };
 
 struct ClaudeReply{
@@ -179,8 +237,8 @@ public:
     std::function<void(const QString& name)> on_tool;
     //  The request asked for what Claude notes between two tool calls: a
     //  thinking block with a text is such a note then, and goes to on_text as a
-    //  paragraph of its own. (Never set it for a local model: its thinking
-    //  blocks have the whole thinking.)
+    //  paragraph of its own. (Never set it for another model than Claude: its
+    //  thinking blocks have the whole thinking.)
     bool notes_in_thinking = false;
 
     void feed(const QByteArray& piece);
@@ -195,6 +253,9 @@ public:
     bool failed() const{ return m_failed; }
     const QString& error_type() const{ return m_error_type; }
     const QString& error_message() const{ return m_error_message; }
+    //  OpenRouter says with a number what went wrong, as in the status of an
+    //  answer. 0: there is none.
+    int error_status() const{ return m_error_status; }
 
     const QString& stop_reason() const{ return m_stop_reason; }
     const QString& model() const{ return m_model; }
@@ -204,6 +265,12 @@ public:
     QStringList broken_tool_calls() const{ return m_broken_tool_calls; }
     //  Tokens only: no price.
     Usage usage() const{ return m_usage; }
+    //  The same of an answer that is stopped halfway. How much was written only
+    //  comes at its end: until then some four characters are counted as a token.
+    Usage usage_so_far() const;
+    //  What the service itself says that the answer cost, in US dollars.
+    //  Negative: it does not say.
+    double reported_usd() const{ return m_reported_usd; }
 
 private:
     struct Block{
@@ -240,11 +307,13 @@ private:
     bool m_failed = false;
     QString m_error_type;
     QString m_error_message;
+    int m_error_status = 0;
     QString m_stop_reason;
     QString m_model;
     QString m_id;
     QStringList m_broken_tool_calls;
     Usage m_usage;
+    double m_reported_usd = -1;
 };
 
 
@@ -261,40 +330,6 @@ struct ClaudeEvents{
 };
 
 
-//  A model that runs on this computer (or another one of the network)
-//  instead of Claude: a server that speaks the same Messages API as
-//  Claude's, at its own address. Ollama, LM Studio and llama.cpp's server
-//  all do (Ollama 0.14 and later, LM Studio 0.4.1 and later, llama.cpp
-//  since December 2025), each at "<address>/v1/messages". Whatever the
-//  program asks for then goes to that model, under that model's name; the
-//  model of a request (a Claude model) is not used. Nothing goes to
-//  Anthropic.
-//
-//  The address can also be one on the internet: a service that sells such a
-//  model. What that costs is counted at the price that the user filled in,
-//  and it is held to the limits of the settings like Claude is.
-struct LocalModel{
-    //  As normalize_local_url() gives it. Empty: Claude, not a local model.
-    QString base_url;
-    //  The model's name on that server ("qwen3-vl:8b", "gemma3:12b"...).
-    QString model;
-    //  Only if the server asks for one. Empty: a stand-in is sent.
-    QString key;
-    //  What the user filled in as its price: US dollars for a million tokens.
-    //  0: free. Negative: nothing was filled in.
-    double input_usd = -1;
-    double output_usd = -1;
-
-    bool active() const{ return !base_url.isEmpty() && !model.isEmpty(); }
-
-    enum class Price{
-        FREE,       //  Filled in as free, or on the user's own network.
-        KNOWN,      //  As filled in.
-        UNKNOWN,    //  Somewhere else, and nothing (or half of it) filled in.
-    };
-    Price price() const;
-};
-
 //  Whether an address is this computer or one of the user's own network: by
 //  its form (localhost, a private address, a name without a dot or one that
 //  ends in ".local"), without asking the network.
@@ -310,6 +345,11 @@ QString normalize_local_url(const QString& entered);
 //  What to tell the user about an error of a local model's server.
 //  "base_url": where it was asked. (Also for the tests.)
 QString local_error_text(const QString& type, int status, const QString& message, const QString& base_url);
+
+
+//  A conversation without what the AI thought: all of it, as a service takes a
+//  conversation without any, not one with some left out.
+QJsonArray without_thinking(const QJsonArray& messages);
 
 
 class ClaudeClient{
@@ -335,33 +375,41 @@ public:
     );
 
     //  The models the key can use, the newest of each line first. Costs no
-    //  tokens: also the test of a key. An empty error: it worked. With a
-    //  local model: the models its server has (their names as ids), in the
-    //  server's order.
+    //  tokens: also the test of a key. An empty error: it worked.
     std::shared_ptr<HttpCall> list_models(
+        std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
+    ){
+        return list_models(OtherModel(), std::move(done));
+    }
+    //  Of a local model: the models that its server has (their names as ids),
+    //  in the server's order. (Those of OpenRouter: Assistant_OpenRouter.h.)
+    std::shared_ptr<HttpCall> list_models(
+        const OtherModel& local,
         std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
     );
 
     //  The request's body, as it is sent. (Also for the tests.)
     QByteArray request_body(const ClaudeRequest& request) const;
-    //  The same, for that local model (not active: for Claude).
-    QByteArray request_body(const ClaudeRequest& request, const LocalModel& local) const;
-    //  The headers of a request, as they are sent now. (Also for the tests.)
+    //  The same, for that model (not active: for Claude).
+    QByteArray request_body(const ClaudeRequest& request, const OtherModel& other) const;
+    //  The headers of a request to Claude, as they are sent now. (Also for the
+    //  tests.)
     std::vector<HttpHeader> request_headers() const;
-    //  The same, with what this request needs besides them.
-    std::vector<HttpHeader> request_headers(const ClaudeRequest& request, const LocalModel& local) const;
+    //  Of a request to that model (not active: to Claude), with what this
+    //  request needs.
+    std::vector<HttpHeader> request_headers(const ClaudeRequest& request, const OtherModel& other) const;
 
-    //  A model of the user's own instead of Claude (see LocalModel), asked
-    //  for at each request. No source, or one that is not active: Claude.
-    void set_local_model(std::function<LocalModel()> source){
-        m_local = std::move(source);
+    //  Another model instead of Claude (see OtherModel), asked for at each
+    //  request. No source, or one that is not active: Claude.
+    void set_other_model(std::function<OtherModel(AiUse use)> source){
+        m_other = std::move(source);
     }
     //  As its source gives it now.
-    LocalModel local_model() const;
+    OtherModel other_model(AiUse use) const;
     //  Who answers a request for that model of Claude now: that model, or the
-    //  local one (with its address). What one of them thought cannot go to
+    //  other one (with its address). What one of them thought cannot go to
     //  another: a conversation that moves goes on without it (Agent).
-    QString answers(const QString& model) const;
+    QString answers(const QString& model, AiUse use) const;
 
     //  Times between tries: 0 for the tests.
     void set_retry_scale(double scale){ m_retry_scale = scale; }
@@ -383,7 +431,7 @@ private:
     QString current_key() const;
     QString current_workspace() const;
     //  This request asks for the notes between the tool calls.
-    bool asks_for_notes(const ClaudeRequest& request, const LocalModel& local) const;
+    bool asks_for_notes(const ClaudeRequest& request, const OtherModel& other) const;
 
     //  What a request does with the thread of its conversation.
     enum class ThreadUse{
@@ -391,11 +439,25 @@ private:
         CREATE,         //  It sends everything, for the API to keep.
         CONTINUE,       //  It sends what the API does not have yet.
     };
-    ThreadUse thread_use(const ClaudeRequest& request, const LocalModel& local) const;
+    ThreadUse thread_use(const ClaudeRequest& request, const OtherModel& other) const;
     //  The body without the messages.
-    QJsonObject request_frame(const ClaudeRequest& request, const LocalModel& local) const;
+    QJsonObject request_frame(const ClaudeRequest& request, const OtherModel& other) const;
     //  What has to stay the same for every request of a thread.
-    QByteArray thread_fixed(const ClaudeRequest& request, const LocalModel& local) const;
+    QByteArray thread_fixed(const ClaudeRequest& request, const OtherModel& other) const;
+
+    //  What an API turned out not to take (see send()): left out from then on.
+    struct Refused{
+        bool auto_cache = false;
+        bool effort = false;
+        bool notes = false;
+        bool version = false;
+        bool thinking = false;
+        //  A model that was free when it was chosen, and costs money now.
+        bool charged = false;
+    };
+    //  Apart for Claude's API and for each model of OpenRouter.
+    static QString refused_by(const OtherModel& other);
+    Refused refused(const OtherModel& other) const;
 
     HttpTransport& m_transport;
     KeySource m_key;
@@ -403,13 +465,8 @@ private:
     double m_retry_scale = 1.0;
     std::function<QString()> m_spend_check;
     std::function<void(const Usage& used)> m_spend_record;
-    std::function<LocalModel()> m_local;
-    //  What this API turned out not to take (see send()): left out from
-    //  then on.
-    bool m_no_auto_cache = false;
-    bool m_no_effort = false;
-    bool m_no_notes = false;
-    bool m_old_version = false;
+    std::function<OtherModel(AiUse use)> m_other;
+    std::map<QString, Refused> m_refused;
     //  Set when the client is gone: operations still on their way stop.
     std::shared_ptr<bool> m_alive;
 };

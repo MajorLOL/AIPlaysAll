@@ -1,0 +1,15 @@
+{
+ "Pick a program": "プログラムを選択",
+ "Click a program to see what it does. A double-click starts it, the same as Start.": "プログラムをクリックすると、何をするプログラムかが表示されます。ダブルクリックすると、「開始」と同じようにプログラムが始まります。",
+ "Its options": "プログラムのオプション",
+ "What the program should do. What you change here is kept for the next time.": "プログラムに何をさせるかを決めます。ここで変更した内容は、次回のために保存されます。",
+ "Pick the capture card that shows your console. 1080p at 60 fps works best.": "ゲーム機を映すキャプチャーボードを選んでください。1080p、60 fpsが最適です。",
+ "Layout": "レイアウト",
+ "A larger picture, or more room for the log: pick the layout that suits your screen.": "大きな映像にするか、ログを広くするか：画面に合ったレイアウトを選んでください。",
+ "Starts the program. While it runs, the same button stops it.": "プログラムを開始します。実行中は、同じボタンで停止します。",
+ "When something goes wrong": "問題が起きたとき",
+ "Stream": "配信",
+ "OBS, Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "OBS、Twitch、Discordです。ロゴをクリックするとオン/オフが切り替わり、右クリックするとパネルが開きます。「配信を開始」で配信が始まります。",
+ "Run a second installation next to this one, for example the phone and a Switch at the same time.": "このインスタンスと並べて、2つ目のインスタンスを実行できます。たとえば、スマホとSwitchを同時に動かせます。",
+ "Updates, what is new, and the self-test that checks the capture card, the board and more.": "アップデート、更新内容、そしてキャプチャーボードやマイコンボードなどを確認するセルフテスト。"
+}
