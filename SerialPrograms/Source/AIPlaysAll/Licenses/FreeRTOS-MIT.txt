@@ -2,6 +2,7 @@ MIT License
 
 Copyright (C) 2021 Amazon.com, Inc. or its affiliates.  All Rights Reserved.
 Copyright (c) 2015-2019 Cadence Design Systems, Inc. (the port for Xtensa)
+Copyright (C) 2003, 2006, 2010 Tensilica Inc. (the Xtensa HAL)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

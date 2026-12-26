@@ -5,14 +5,17 @@
  *
  */
 
+#include <errno.h>
 #include <chrono>
 #include <QCoreApplication>
 #include <QFile>
+#include <QFileInfo>
 #include <QProcess>
 #include <QTemporaryDir>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
+#include "Common/Cpp/SerialConnection/SerialConnection.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "AIPlaysAll_CardClaim.h"
@@ -146,6 +149,13 @@ void put_firmware_on_board(
     const QString other = parse_wrong_chip(output);
     if (!other.isEmpty()){
         throw UserSetupError(env.logger(), "This board is an " + other.toStdString() + ", and this firmware is for an " + (chip == "esp32" ? "ESP32" : "ESP32-S3") + ".");
+    }
+    if (output.contains("Permission denied")){
+        //  Linux. (Windows says "Access is denied" when another program has it.)
+        throw UserSetupError(
+            env.logger(),
+            serial_open_error_posix(system_name.toStdString(), EACCES, QFileInfo(system_name).group().toStdString())
+        );
     }
     if (output.contains("could not open", Qt::CaseInsensitive)){
         throw UserSetupError(

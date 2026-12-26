@@ -34,6 +34,7 @@
 #include "Controllers/PABotBase2/PABotBase2_DeviceHandle.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h"
 #include "Switch2Wireless/main/BoardCore.h"
+#include "AIPlaysAll_SwitchInputState.h"
 #include "AIPlaysAll_Switch2Wireless.h"
 
 namespace PokemonAutomation{
@@ -432,6 +433,14 @@ public:
             bench.controller.cancel();
             bench.run_ms(10'000);
             checks.check(bench.radio.calling, "a tap calls it all the same");
+            bench.run_ms(60'000);
+            checks.check(!bench.radio.calling, "for its 20 seconds");
+            bench.press(5000, neutral_state());
+            bench.run_ms(500);
+            checks.check(bench.radio.calling, "the next program calls it back again");
+            bench.controller.cancel();
+            bench.run_ms(1);
+            checks.check(!bench.radio.calling, "and that ends with Stop too");
         }
         {
             Bench bench(false);
@@ -805,6 +814,14 @@ public:
             checks.check(wait_until_true([&]{ return pressed(board.radio().state()) == "A"; }), "a long press");
             controller.cancel_all_commands();
             checks.check(wait_until_true([&]{ return pressed(board.radio().state()) == "-"; }), "that is stopped");
+
+            //  A player of co-op on this board.
+            ProControllerState held;
+            held.buttons = BUTTON_A;
+            controller.run_controller_input(SwitchInputState(held));
+            checks.check(wait_until_true([&]{ return pressed(board.radio().state()) == "A"; }), "co-op holds a button");
+            controller.run_controller_input(SwitchInputState());
+            checks.check(wait_until_true([&]{ return pressed(board.radio().state()) == "-"; }), "co-op lets it go");
 
             if (session == 1){
                 board.say_goodbye();

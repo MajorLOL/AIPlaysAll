@@ -1322,7 +1322,15 @@ public:
         if (m_type_set.load() || !ready()){
             return;
         }
-        if (m_session->controller_type() != ControllerType::NintendoSwitch_WiredProController){
+        const std::vector<ControllerType> types = m_session->available_controllers();
+        if (types.empty()){
+            return;
+        }
+        //  A board that cannot be that one stays what it is: that of "Wireless
+        //  Switch 2 Board" is always the Pro Controller of a Switch 2.
+        if (m_session->controller_type() != ControllerType::NintendoSwitch_WiredProController &&
+            std::find(types.begin(), types.end(), ControllerType::NintendoSwitch_WiredProController) != types.end()
+        ){
             m_session->set_controller(ControllerType::NintendoSwitch_WiredProController);
         }
         m_type_set.store(true);

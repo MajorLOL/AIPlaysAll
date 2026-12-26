@@ -613,6 +613,7 @@ namespace{
 std::mutex g_kept_board_lock;
 bool g_kept_board_read = false;
 QString g_kept_board;
+}
 
 QString kept_board_port(){
     std::lock_guard<std::mutex> lg(g_kept_board_lock);
@@ -625,6 +626,8 @@ QString kept_board_port(){
     }
     return g_kept_board;
 }
+
+namespace{
 QByteArray board_port_key(const QString& port){
     //  "COM4" and "com4" are one port.
     return "board-port:" + port.trimmed().toUpper().toUtf8();

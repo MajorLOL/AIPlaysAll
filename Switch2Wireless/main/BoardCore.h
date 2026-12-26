@@ -221,6 +221,9 @@ public:
                     if (m_calling){
                         m_call_changed_us = now_us;
                     }
+                }else if (!m_want_console && !m_calling){
+                    //  Not what is left of the last press.
+                    m_call_to_end = false;
                 }
                 m_want_console = true;
             }

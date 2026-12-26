@@ -258,6 +258,8 @@ QString pick_board_port(const std::vector<PortInfo>& ports);
 //  not plugged in.)
 QString board_port_name(const QString& port);
 void remember_board_port(const std::string& port);
+//  The one that was remembered; empty: none yet.
+QString kept_board_port();
 //  The installation that has the port open, in plain words ("installation 1
 //  (GO)"); empty: free, or this installation has it.
 QString board_port_holder(const QString& port);

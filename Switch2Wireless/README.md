@@ -37,7 +37,7 @@ idf.py build
 idf.py merge-bin -o switch2-wireless-esp32s3.bin
 ```
 
-Not with a version before 6.1. After pairing, the console wants to talk to its controller every 5 ms, which is faster than Bluetooth allows. Older versions refuse that on the ESP32-S3, and the connection stops after some seconds.
+Not with a version before 6.1. After pairing, the console wants to talk to its controller every 5 ms, which is faster than Bluetooth allows. Most older versions refuse that on the ESP32-S3, and the connection stops after some seconds. The last ones of 5.4, 5.5 and 6.0 accept it, but the makers of espp only tried 6.1.
 
 The file in `bin/` is made this way and goes into the program. The same source always gives the same file. After a change of the firmware, raise `FIRMWARE_VERSION` in `main/BoardCore.h` and `PROJECT_VER` in `CMakeLists.txt`, and put the new file there: the workflow *Switch 2 Wireless firmware* builds it too, and fails when the one in `bin/` is not made from the source next to it.
 
