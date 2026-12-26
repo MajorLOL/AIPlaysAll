@@ -68,6 +68,7 @@
 #include "AIPlaysAll_PokemonGoMinigame.h"
 #include "AIPlaysAll_Usage.h"
 #include "AIPlaysAll_PokemonGoLayout.h"
+#include "AIPlaysAll_PokemonGoLineups.h"
 #include "AIPlaysAll_PokemonGoParts.h"
 #include "AIPlaysAll_PokemonGoParty.h"
 #include "AIPlaysAll_PokemonGoLock.h"
@@ -93,6 +94,7 @@
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
+#include "AIPlaysAll_PokemonGoRocketParty.h"
 #include "AIPlaysAll_PokemonGoDaily.h"
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
@@ -2753,6 +2755,19 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
             }
         }
         check(differ == 0, rocket_report.isEmpty() ? QString("the way through Team GO Rocket is walked as gamebot.py walks it") : rocket_report.last());
+    }
+    //  The best three of your own Pokémon against Team GO Rocket: the line-ups of LeekDuck, who is on the screen, the choice, and the way through the lists
+    //  of the team page on a pretend game (nothing is downloaded).
+    {
+        QStringList lineup_report;
+        int lineups_wrong = PokemonGo::Lineups::run_lineup_checks(lineup_report);        //  (this one loads the data that the other needs too)
+        lineups_wrong += PokemonGo::Rocket::run_rocket_party_checks(lineup_report);
+        for (const QString& line : lineup_report){
+            if (line.startsWith("FAILED: ")){
+                check(false, line.mid(8));
+            }
+        }
+        check(lineups_wrong == 0, lineup_report.isEmpty() ? QString("the party against Team GO Rocket is chosen by its line-ups") : lineup_report.join("; "));
     }
     //  The fight against Team GO Rocket itself, ported to C++ (issue #31): the fast taps, the shield, the charged attacks, the little game of the type
     //  of the attack, until the fight is over, played on the real pictures of fights and little games (tests/fixtures/rocketfight_golden.json.qz).

@@ -28,7 +28,8 @@ namespace PokemonFRLG{
 double pokemon_center_floor_share(const ImageViewRGB32& game);
 
 //  Whether `screen`, the console's frame, shows a Center's ground floor.
-//  False for an empty frame.
+//  False for an empty frame. Only for the overworld: the cream lists of the
+//  bag and of the Mart read as the floor too.
 bool shows_pokemon_center_floor(const ImageViewRGB32& screen);
 
 

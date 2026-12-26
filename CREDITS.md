@@ -78,11 +78,12 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |
 | [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
+| [ArknightsAssets/ArknightsGamedata](https://github.com/ArknightsAssets/ArknightsGamedata) | What the English version of Arknights writes on its screens, and which operators can come from a recruitment with which tags (no file taken) |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
-| [ArknightsAssets/ArknightsGamedata](https://github.com/ArknightsAssets/ArknightsGamedata) | What the English version of Arknights writes on its screens, and which operators can come from a recruitment with which tags (no file taken) |
-| [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events, read while the program runs |
+| [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
+| [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt of Team GO Rocket says, and how their battles work |
 
 Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
 

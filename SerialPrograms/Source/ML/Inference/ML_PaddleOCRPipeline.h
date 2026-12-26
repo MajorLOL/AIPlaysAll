@@ -180,6 +180,13 @@ cv::Mat crop_to_text_region_with_padding(const cv::Mat& image, int image_index);
 // Assumes the input image is BGR.
 cv::Mat crop_empty_rows(const cv::Mat& image);
 
+// Cut off the arrow at the end of a line of text that asks for a button: filled, pointing
+// down, with a gap before it (the red one of FireRed). Next to the text it is part of the
+// detected line, and the recognition model reads it as V, Y or T. Returns the image as it
+// is if the line does not end with that shape, and an empty one if there is nothing else.
+// Assumes the input image is BGR.
+cv::Mat cut_off_page_arrow(const cv::Mat& image);
+
 // returns binary image of given image
 // text pixels are white.
 // uses Otsu thresholding

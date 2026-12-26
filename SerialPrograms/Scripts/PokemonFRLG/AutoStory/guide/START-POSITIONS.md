@@ -42,6 +42,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C5_04_POKEMON_TOWER](#c5_04_pokemon_tower) — Pokemon Tower: Marowak ghost, Rockets, Mr. Fuji (Poke Flute)
 - [C6_01_SNORLAX_TO_FUCHSIA](#c6_01_snorlax_to_fuchsia) — Wake Snorlax (Poke Flute), Routes 12-15 to Fuchsia City
 - [C6_02_SAFARI_ZONE](#c6_02_safari_zone) — Safari Zone: HM03 Surf and the Gold Teeth, the Warden gives HM04 Strength
+- [C6_02B_ROUTE13_TRAINERS](#c6_02b_route13_trainers) — Prize money for the Elite Four: two trainers on Route 13, again and again (the VS SEEKER)
 - [C6_03_GRIND_KOGA](#c6_03_grind_koga) — Train on Route 15 for Koga
 - [C6_04_KOGA](#c6_04_koga) — Defeat Koga (Soul Badge)
 - [C7_01_TO_SAFFRON](#c7_01_to_saffron) — To Saffron City (the gate guard gets the Tea)
@@ -507,7 +508,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Vermilion City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: Sailor Dwayne |
-| **24** | Vermilion City Gym | (4, 2) | right | After a save | WALK: SurgeToVermilionPC |
+| **24** | Vermilion City Gym | (4, 2) | right | After a save | WALK: VsSeekerWoman |
 
 **Step 1:** Vermilion City Pokemon Center 1F (7, 4), facing up
 
@@ -664,6 +665,19 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 **Step 1:** Fuchsia City Pokemon Center 1F (7, 4), facing up
 
 ![C6_02_SAFARI_ZONE step 1](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+## C6_02B_ROUTE13_TRAINERS
+
+*Prize money for the Elite Four: two trainers on Route 13, again and again (the VS SEEKER)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Fuchsia City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | SKIP_UNLESS_EARN: Earn money for the Elite Four? |
+| **16** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_UNLESS_EARN: Earn money for the Elite Four? |
+
+**Step 1, 16:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C6_02B_ROUTE13_TRAINERS step 1, 16](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
 
 ## C6_03_GRIND_KOGA
 

@@ -30,12 +30,15 @@ constexpr double WINDOW_MAX_X = 540;
 constexpr double WINDOW_MIN_Y = 170;
 constexpr double WINDOW_MAX_Y = 290;
 
-//  The arrow's blue (0, 160, 255); its white rim and the cone (95, 200, 235) are out.
-constexpr uint32_t ARROW_MIN = 0xff0080e1;
+//  The arrow's blue (0, 160, 255), (24, 140, 211) on a dark capture card; its white rim
+//  and the cone (95, 200, 235) are out.
+constexpr uint32_t ARROW_MIN = 0xff0080c3;
 constexpr uint32_t ARROW_MAX = 0xff40c0ff;
 
-//  The arrow reads 536 px at 1080p, 465 with a corner under the zone's badge.
+//  The arrow reads 536 px at 1080p, 465 with a corner under the zone's badge. A larger
+//  blue (a sky, a sign) is not the arrow, but a screen that is not the map.
 constexpr double ARROW_MIN_AREA = 150;
+constexpr double ARROW_MAX_AREA = 1000;
 
 } // namespace
 
@@ -59,7 +62,7 @@ std::optional<MapPoint> read_map_pin(const ImageViewRGB32& screen){
     size_t best_area = 0;
     WaterfillObject blob;
     while (iter->find_next(blob, false)){
-        if (blob.area <= best_area){
+        if (blob.area <= best_area || (double)blob.area > ARROW_MAX_AREA * scale * scale){
             continue;
         }
         best_area = blob.area;
