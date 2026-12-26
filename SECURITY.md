@@ -8,7 +8,8 @@ There is no telemetry and no analytics. At its start, installation 1 asks GitHub
 
 | What | Where to | When |
 | --- | --- | --- |
-| The conversation with the AI: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use the AI Assistant or AI Plays (with another AI chosen under *AI services*: to `openrouter.ai`, which passes it on to who runs that model, or to the address of your own model instead) |
+| The conversation with the AI: your messages, pictures of the screen, text read from it, lines of the log and the options of the open program (cleaned, see below) | `api.anthropic.com` | Only with a Claude API key entered, and while you use the AI Assistant or AI Plays (with another AI chosen under *AI services*: to `api.openai.com`, with a key of OpenAI or signed in with ChatGPT, to `openrouter.ai`, which passes it on to who runs that model, or to the address of your own model instead) |
+| Signing in with ChatGPT or OpenRouter: the name AIPlaysAll and a number made up for this installation (ChatGPT only), a code that your browser brings back, and the tokens that ChatGPT's sign-in gives, which are renewed every hour of use | `auth.openai.com`, `openrouter.ai` | Only when you press the button for it under *AI services*, and for ChatGPT while you use it and when you sign out |
 | Source files and branches of this repository | `api.github.com`, `raw.githubusercontent.com` | Only with the AI; a commit only when you press **Commit** |
 | The list of releases of this fork (the numbers of its builds), to say whether a newer build is out. No key, no token, nothing of yours; the request carries what any web request does: your address and the user agent `AIPlaysAll` | `api.github.com` | When you press **Check for updates** in the About window, and once a few seconds after the start (off with **Check for updates when AIPlaysAll starts**, in About) |
 | A newer build: its `AIPlaysAll-Windows.zip`, the same request without anything of yours. It is installed only when its SHA-256 is the one GitHub lists for the file, and, in a build that has the public key of the releases, only when its Ed25519 signature (`<zip>.sig`, downloaded next to it) is right; another file is deleted unused. The new build replaces the program's files and leaves the settings, installations, languages, pictures and logs alone; when a file cannot be replaced, everything is put back | `github.com` and GitHub's server for the files of releases | Only when you press **Install** in the window of the update |
@@ -27,6 +28,7 @@ The program listens only for what you switch on, and by default only on this com
 | --- | --- | --- |
 | The picture of the capture card for another installation (CardFeed) | 8767 | Only this computer |
 | The MCP server for Claude Code | the one you set | Only this computer |
+| The address that your browser comes back to when you sign in with ChatGPT or OpenRouter | a free one, for at most 10 minutes | Only this computer, and only with the secret of that sign-in |
 | The page to watch along | the one you set | This computer; with the home network switched on, also the other computers of the network, with a key |
 | The picture of a 3DS (UDP, from the 3DS itself) | the 3DS's stream port | The network, while that program runs |
 | The page for co-op players 2, 3 and 4 | a free port | Only this computer; Cloudflare's quick tunnel brings the players you invited to it, and each needs their own code |
@@ -35,7 +37,7 @@ The Discord bot and the Discord Social SDK (a remote control, and a rich presenc
 
 ## What is kept, and how
 
-- **The Claude key and the GitHub token** are in `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account. The AI never sees them.
+- **The Claude key, the keys and the sign-in of other AI services, and the GitHub token** are in `UserSettings/AIPlaysAll-Assistant-Keys.json`, encrypted with your Windows account. The AI never sees them.
 - **The token of the Raspberry Pi of the Wii U** is in `UserSettings/AIPlaysAll-Mobile-Token.json`, encrypted the same way. AIPlaysAll talks to the Pi over TLS with a pinned certificate (see "The Raspberry Pi of the Wii U" below).
 - **Discord webhook addresses, the Discord token and the developer token** are in the settings file, sealed in the same way (`dpapi1:...`). A settings file from before is read as it is and sealed at the next save. A file copied to another account or computer cannot be opened: the secret has to be entered again.
 - This protects against another Windows account and against a copied folder. It does not protect against a program that runs as you (see the next part).

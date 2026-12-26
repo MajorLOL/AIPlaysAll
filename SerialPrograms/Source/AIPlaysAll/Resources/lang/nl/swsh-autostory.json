@@ -8,5 +8,5 @@
   "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices. A model on your own computer costs nothing.": "<b>Hulp van de AI: kost hoogstens (US-dollar):</b><br>Per keer, geschat met de openbare prijzen. Een model op je eigen computer kost niets.",
   "<b>Rescue: minutes at most:</b><br>For each rescue. A local model on a slow computer needs more.": "<b>Hulp van de AI: hoogstens zoveel minuten:</b><br>Per keer. Een lokaal model op een trage computer heeft meer nodig.",
   "<b>Rescues in a run at most:</b>": "<b>Hulp van de AI: hoogstens zo vaak per run:</b>",
-  "<b>Player Name:</b><br>For a new game. At most 12 letters without accents, digits and - / : ' , . ? !": "<b>Naam van de speler:</b><br>Voor een nieuw spel. Hoogstens 12 letters zonder accenten, cijfers en - / : ' , . ? !"
+  "<b>Player Name:</b><br>For a new game. At most 12 letters (6 in Japanese and Chinese) without accents, digits and - / : ' , . ? !": "<b>Naam van de speler:</b><br>Voor een nieuw spel. Hoogstens 12 letters (6 in het Japans en Chinees) zonder accenten, cijfers en - / : ' , . ? !"
 }

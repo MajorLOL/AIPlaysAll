@@ -39,6 +39,7 @@
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
@@ -54,8 +55,11 @@
 #include "Inference/Menus/PokemonFRLG_SaveCardReader.h"
 #include "Inference/Menus/PokemonFRLG_SummaryMovesReader.h"
 #include "Inference/Menus/PokemonFRLG_TeachScreenReader.h"
+#include "Inference/Menus/PokemonFRLG_TradeScreenReader.h"
 #include "Inference/PokemonFRLG_BattleTextBoxDetector.h"
 #include "Overworld/PokemonFRLG_PokemonCenterFloorReader.h"
+#include "Programs/Trading/PokemonFRLG_DirectCornerReader.h"
+#include "Programs/Trading/PokemonFRLG_TradePlan.h"
 #include "Tests/TestUtils.h"
 
 #include "PokemonFRLG_Tests.h"
@@ -91,6 +95,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_RepelSpots(database);
     add_tests_ShinyHuntRepel(database);
     add_tests_RngPlanTracker(database);
+    add_tests_RngFishing(database);
     add_tests_RngTargetSearch(database);
     add_tests_PartySlotDetector(database);
     add_tests_SidSearch(database);
@@ -118,6 +123,10 @@ void add_tests(UnitTestDatabase& database){
     add_tests_SaveCardReader(database);
     add_tests_SummaryMovesReader(database);
     add_tests_TeachScreenReader(database);
+    //  AIPlaysAll: the trade between two Switches.
+    add_tests_TradeScreenReader(database);
+    add_tests_DirectCornerReader(database);
+    TradePlan::add_tests(database);
 }
 
 

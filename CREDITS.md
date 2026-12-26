@@ -42,6 +42,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [pvpoke/pvpoke](https://github.com/pvpoke/pvpoke), MIT, Copyright (c) 2019 pvpoke. In `Mobile/models/battle_data.json`, which the program carries. The license text: [Mobile/NOTICE.md](Mobile/NOTICE.md) (`PokemonGO-NOTICE.md`).
 
+- **IEVR Helper**: the order of the presses and the times of *Ryry Noodles* and *Hecaton Stairway* for Inazuma Eleven: Victory Road
+
+  From [veerack/ievr-automatch](https://github.com/veerack/ievr-automatch), MIT, Copyright (c) 2025 veerack (`ievr-automatch-MIT.txt`), its `base/ramen.py`, `base/beans/blue.py` and `base/settings.py`; written anew in C++ in `AIPlaysAll_InazumaEleven.*`. Its part for ranked matches online was left out.
+
 - **Vanilla**: the library that lets a Raspberry Pi be the GamePad of a Wii U
 
   From [vanilla-wiiu/vanilla](https://github.com/vanilla-wiiu/vanilla), GPL-2.0. Only the separate bridge in [WiiU/vanilla-bridge](WiiU/vanilla-bridge) uses it, which is GPL-2.0 for that reason; it is not part of the builds.
@@ -50,6 +54,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
 
+- **sunbreak-augment-automation**: how Qurious Crafting for Monster Hunter Rise: Sunbreak reads the results and goes through the questions
+
+  From [pace-menggoyang/sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), MIT, Copyright (c) 2026 pace-menggoyang (`sunbreak-augment-automation-MIT.txt`), made for the game on a PC. Written anew in C++ from its `state_machine.py`, `ocr.py`, `decision.py`, `configs/regions.yaml` and the names in `data/skills.json`, in `AIPlaysAll_Qurious*`. Its pictures are not here.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -57,11 +65,16 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | **Source** | **What for** |
 | --- | --- |
 | [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands |
+| [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
+| [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |
+| [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
+| [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
-| [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events, read while the program runs |
+| [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
+| [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt of Team GO Rocket says, and how their battles work |
 
 Projects that were read for ideas, without taking code, are in [OTHERS.md](SerialPrograms/Source/AIPlaysAll/OTHERS.md).
 

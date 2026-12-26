@@ -22,6 +22,7 @@ enum class AiPlace{
     ANTHROPIC,      //  Claude, at Anthropic (the default).
     OWN_NETWORK,    //  A model on this computer or another one of the network.
     ELSEWHERE,      //  A model at an address on the internet.
+    NOT_FOR_VIEWERS,    //  One that may not be asked what viewers start (serves()).
 };
 
 inline std::atomic<AiPlace>& ai_place(){

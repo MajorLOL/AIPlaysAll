@@ -1,7 +1,6 @@
 {
  "<b>Force Full Color Range:</b><br>Treat YUV frames as full range (0-255) instead of whatever the capture device reports. Many capture cards deliver full range YUV but do not say so, which makes saturated colors come out over-saturated and breaks color-based detection. Symptom: detectors never recognize a state even though the video looks fine. Only affects the frames sent to detection, not the on-screen preview.": "<b>强制使用全范围色彩：</b><br>将 YUV 帧按全范围（0-255）处理，不管采集设备报告的是什么。许多采集卡输出的是全范围 YUV，却没有注明，导致饱和度高的颜色过度饱和，使基于颜色的检测失效。症状：视频看起来正常，但检测器始终识别不出状态。此选项只影响送去检测的帧，不影响屏幕上的预览。",
  "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.": "<b>画面质量（10 到 100）：</b><br>NTR-HR 的 JPEG 图片的质量。数值越低，通过 Wi-Fi 传输越快。",
- "<b>Press HOME as a test:</b><br>The program presses HOME once: the 3DS should show its HOME menu. Off: nothing is pressed.": "<b>按一下 HOME 作为测试：</b><br>程序会按一次 HOME：3DS 应显示 HOME 菜单。关闭时：不会按任何按键。",
  "<b>Press HOME as a test:</b><br>When connected, the program presses HOME once: the Wii U's HOME menu should open on the GamePad's screen. Off: no button is pressed.": "<b>按一下 HOME 作为测试：</b><br>连接后，程序会按一次 HOME：GamePad 的屏幕上应打开 Wii U 的 HOME 菜单。关闭时：不会按任何按键。",
  "<b>Press the PS button as a test:</b><br>The program presses PS once: the Vita should go to its home screen or the LiveArea. Off: nothing is pressed.": "<b>按一下 PS 键作为测试：</b><br>程序会按一次 PS：Vita 应回到主屏幕或 LiveArea。关闭时：不会按任何按键。",
  "<b>Save a picture of both screens</b> in the folder 3DS of the program's user files.": "<b>保存两个屏幕的截图</b>到程序用户文件中的 3DS 文件夹。",

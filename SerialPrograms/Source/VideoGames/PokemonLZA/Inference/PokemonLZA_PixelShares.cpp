@@ -20,11 +20,13 @@ double cyan_share(const ImageViewRGB32& screen, const ImageFloatBox& box){
     });
 }
 
-//  Dimmer cyan glow (red margins 40 and 25, blue over 70): autosave glow over dark scenes.
+//  Dimmer cyan glow (red margins 40 and 25, blue over 70, blue >= green - 30: a capture
+//  card that shifts to green takes the glow over a green wall that far): autosave glow
+//  over dark scenes.
 double dim_cyan_share(const ImageViewRGB32& screen, const ImageFloatBox& box){
     return share_of(screen, box, [](Color pixel){
         return pixel.blue() > pixel.red() + 40 && pixel.green() > pixel.red() + 25 && pixel.blue() > 70 &&
-            pixel.blue() + 20 >= pixel.green();
+            pixel.blue() + 30 >= pixel.green();
     });
 }
 

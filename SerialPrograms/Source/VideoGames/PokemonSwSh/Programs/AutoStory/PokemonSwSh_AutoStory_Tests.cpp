@@ -25,6 +25,7 @@
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "PokemonSwSh_AutoStory.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
@@ -368,8 +369,8 @@ public:
         : UnitTest("PokemonSwSh::AutoStory - " + name)
         , m_check(std::move(check))
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
-        return m_check(scope);
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [&]{ return m_check(scope); });
     }
 private:
     Check m_check;
@@ -666,6 +667,27 @@ UnitTestResult check_new_game(CancellableScope& scope){
             return std::format("the name \"{}\" was taken", name);
         }
     }
+    //  The right column of the list, and its shorter names.
+    for (const StoryLanguage language : {
+        StoryLanguage::JAPANESE_KANA, StoryLanguage::JAPANESE_KANJI,
+        StoryLanguage::CHINESE_SIMPLIFIED, StoryLanguage::CHINESE_TRADITIONAL,
+    }){
+        MadeUpNewGame asian(scope);
+        const StoryResult played = make_story_new_game(
+            asian, {.language = language, .look = 1, .name = "Shield"},
+            [&]() -> StoryResult{ asian.page = MadeUpNewGame::Page::LANGUAGE; return std::nullopt; },
+            [&](const std::string& name) -> StoryResult{ asian.name = name; return std::nullopt; }
+        );
+        if (played){
+            return text_of(played);
+        }
+        if (asian.language != (size_t)language || asian.name != "Shield" || asian.page != MadeUpNewGame::Page::STARTED){
+            return std::format("language {} instead of {}, name {}", asian.language, (size_t)language, asian.name);
+        }
+        if (!new_game_problem({.language = language, .name = "Shields"})){
+            return std::format("7 letters were taken in language {}", (size_t)language);
+        }
+    }
     return true;
 }
 
@@ -863,13 +885,13 @@ UnitTestResult check_frames(CancellableScope&){
     expected["motostoke-dome-above-200"];
     expected["living-room"];
 
-    const std::string folder = UNIT_TEST_RESOURCE_PATH() + FRAMES + "menus/";
-    if (!std::filesystem::exists(folder)){
+    const std::string folder = std::string(FRAMES) + "menus/";
+    if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
     std::string wrong;
     for (auto& [name, screen] : expected){
-        const ImageRGB32 frame(folder + name + ".jpg");
+        const ImageRGB32 frame = load_test_image(folder + name + ".jpg");
         if (!frame){
             return name + ".jpg cannot be read";
         }
@@ -892,13 +914,13 @@ UnitTestResult check_frames(CancellableScope&){
 }
 
 UnitTestResult check_new_game_frames(CancellableScope&){
-    const std::string folder = UNIT_TEST_RESOURCE_PATH() + FRAMES + "menus/";
-    if (!std::filesystem::exists(folder)){
+    const std::string folder = std::string(FRAMES) + "menus/";
+    if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
-    const StoryNewGameScreen language = read_new_game_screen(ImageRGB32(folder + "new_game_language.jpg"));
-    const StoryNewGameScreen look = read_new_game_screen(ImageRGB32(folder + "new_game_look.jpg"));
-    const StoryNewGameScreen confirm = read_new_game_screen(ImageRGB32(folder + "new_game_confirm.jpg"));
+    const StoryNewGameScreen language = read_new_game_screen(load_test_image(folder + "new_game_language.jpg"));
+    const StoryNewGameScreen look = read_new_game_screen(load_test_image(folder + "new_game_look.jpg"));
+    const StoryNewGameScreen confirm = read_new_game_screen(load_test_image(folder + "new_game_confirm.jpg"));
     if (language.language != 0 || language.look || language.confirm_yes){
         return "the list of languages is read wrong";
     }
@@ -912,15 +934,15 @@ UnitTestResult check_new_game_frames(CancellableScope&){
 }
 
 UnitTestResult check_y_comm_frames(CancellableScope&){
-    const std::string folder = UNIT_TEST_RESOURCE_PATH() + FRAMES + "y_comm/";
-    if (!std::filesystem::exists(folder)){
+    const std::string folder = std::string(FRAMES) + "y_comm/";
+    if (!std::filesystem::exists(UNIT_TEST_RESOURCE_PATH() + folder)){
         return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
     }
     std::string wrong;
     size_t frames = 0;
-    for (const auto& entry : std::filesystem::directory_iterator(folder)){
+    for (const auto& entry : std::filesystem::directory_iterator(UNIT_TEST_RESOURCE_PATH() + folder)){
         const std::string name = entry.path().stem().string();
-        const ImageRGB32 frame(entry.path().string());
+        const ImageRGB32 frame = load_test_image(folder + entry.path().filename().string());
         if (!frame){
             continue;
         }

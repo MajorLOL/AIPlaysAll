@@ -21,14 +21,18 @@ namespace NintendoSwitch{
 namespace PokemonSwSh{
 
 
-//  By their place in the game's list. The list has five more (Japanese twice,
-//  Korean and Chinese twice), whose keyboards this does not type on.
+//  By their place in the game's list: down the left column, then down the right
+//  one. The list has one more, Korean (7).
 enum class StoryLanguage{
     ENGLISH = 0,
     SPANISH = 1,
     FRENCH  = 2,
     GERMAN  = 3,
     ITALIAN = 4,
+    JAPANESE_KANA       = 5,    //  Without kanji.
+    JAPANESE_KANJI      = 6,
+    CHINESE_SIMPLIFIED  = 8,
+    CHINESE_TRADITIONAL = 9,
 };
 
 struct StoryNewGameChoices{
@@ -37,6 +41,9 @@ struct StoryNewGameChoices{
     size_t look = 1;
     std::string name = "Shield";
 };
+
+//  The characters that a name can have at most.
+size_t story_name_limit(StoryLanguage language);
 
 //  Why these cannot be played, for the user. None: they can.
 std::optional<std::string> new_game_problem(const StoryNewGameChoices& choices);

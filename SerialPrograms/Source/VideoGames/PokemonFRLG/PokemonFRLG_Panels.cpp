@@ -52,6 +52,7 @@
 #include "Programs/TestPrograms/PokemonFRLG_ReadBoxInfo.h"
 #include "Programs/TestPrograms/PokemonFRLG_SafariOptimalActionTest.h"
 #include "Programs/TestPrograms/PokemonFRLG_TestPartyInference.h"
+#include "Programs/Trading/PokemonFRLG_TradeBetweenSwitches.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -88,6 +89,7 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<EggBreeder>());
     ret.emplace_back(make_SingleSwitchProgram<BoxNamer>());
     ret.emplace_back(make_SingleSwitchProgram<InputTimingTest>());
+    ret.emplace_back(make_MultiSwitchProgram<TradeBetweenSwitches>());
 
     ret.emplace_back("---- Farming ----");
     ret.emplace_back(make_SingleSwitchProgram<NuggetBridgeFarmer>());
