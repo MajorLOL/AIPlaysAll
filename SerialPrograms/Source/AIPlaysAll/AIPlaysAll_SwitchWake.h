@@ -82,8 +82,6 @@ private:
         INSTALL_ESP32S3,
     };
 
-    void install(ProgramEnvironment& env, CancellableScope& scope, const std::string& chip);
-
     StaticTextOption HOW_TO;
     EnumDropdownOption<Task> TASK;
     StringOption PORT;

@@ -2626,7 +2626,6 @@
  "Nothing found yet.": "まだ何も見つかっていません。",
  "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.": "AIPlaysAllは常に最速の方法をおすすめします。PCとゲーム機の間の中継が最も少なく、ゲーム機が対応していれば有線の方法です。",
  "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT).": "新しい方法（調査中）：Raspberry Piを有線コントローラー（NS PC Control）またはBluetoothコントローラー（NXBT）として使う方法。",
- "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE.": "新しい方法（調査中）：AIPlaysAll独自のファームウェア（espp）をESP32-S3に入れ、Bluetooth LEでSwitch 2のコントローラーとして動かす方法。",
  "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID.": "より速い方法（調査中）：PCからscrcpyで直接接続する方法。スマホの映像は35～70 msで届き、ゲームパッドはUHID経由で使います。",
  "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower.": "PS3モードのOGX-Mini-2026。PSボタンが必要な場合にのみ使います。USBの中継が1つ増えるため、少し遅くなります。",
  "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.": "ESP32-S3をPico（OGX-Mini）につなぎます。これが唯一の方法で、USBの中継は2つです。",

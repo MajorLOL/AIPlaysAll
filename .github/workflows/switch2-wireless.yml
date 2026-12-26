@@ -1,0 +1,52 @@
+name: Switch 2 Wireless firmware
+
+# Builds the firmware of Switch2Wireless/ (an ESP32-S3 as a wireless Pro
+# Controller 2) when it changes, with Espressif's own image. The file is for
+# Switch2Wireless/bin, which goes into the program: take it from the run after
+# a change of the firmware. The last step fails when the file there is not the
+# one that this source gives. It also has a few files of Common/ in it: a change
+# of only those does not start this, and shows up here the next time.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Switch2Wireless/**'
+      - '.github/workflows/switch2-wireless.yml'
+  pull_request:
+    paths:
+      - 'Switch2Wireless/**'
+      - '.github/workflows/switch2-wireless.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (esp32s3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: espressif/idf:v6.1.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Get espp
+        run: sh Switch2Wireless/get_espp.sh
+      - name: Build
+        shell: bash
+        working-directory: Switch2Wireless
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py build
+          idf.py merge-bin -o switch2-wireless-esp32s3.bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: switch2-wireless-esp32s3
+          path: Switch2Wireless/build/switch2-wireless-esp32s3.bin
+      - name: The file in Switch2Wireless/bin is made from this source
+        working-directory: Switch2Wireless
+        run: cmp build/switch2-wireless-esp32s3.bin bin/switch2-wireless-esp32s3.bin

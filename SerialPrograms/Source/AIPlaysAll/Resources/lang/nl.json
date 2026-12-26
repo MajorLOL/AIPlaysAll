@@ -2625,7 +2625,6 @@
  "Nothing found yet.": "Nog niets gevonden.",
  "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.": "AIPlaysAll raadt altijd de snelste manier aan: de minste stappen tussen de computer en de console, bedraad waar de console dat neemt.",
  "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT).": "Nieuw, wordt onderzocht: een Raspberry Pi als bedrade controller (NS PC Control), of als Bluetooth-controller (NXBT).",
- "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE.": "Nieuw, wordt onderzocht: eigen firmware van AIPlaysAll op de ESP32-S3 (espp), met de Switch 2-controller via Bluetooth LE.",
  "Quicker, being looked at: scrcpy straight from the computer, with the phone's picture in 35 to 70 ms and a gamepad over UHID.": "Sneller, wordt onderzocht: scrcpy rechtstreeks vanaf de computer, met het beeld van de telefoon in 35 tot 70 ms en een gamepad via UHID.",
  "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower.": "OGX-Mini-2026 in zijn PS3-modus, alleen als de PS-knop nodig is: één USB-stap meer, dus iets trager.",
  "The ESP32-S3 into a Pico with OGX-Mini: the only way, with two USB steps.": "De ESP32-S3 in een Pico met OGX-Mini: de enige manier, met twee USB-stappen.",
