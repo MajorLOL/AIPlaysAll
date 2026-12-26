@@ -43,6 +43,9 @@ const std::vector<Rule>& rules(){
         //  GitHub tokens, the new and the old forms.
         list.push_back({QRegularExpression("github_pat_[A-Za-z0-9_]{20,}"), "<token>"});
         list.push_back({QRegularExpression("\\bgh[pousr]_[A-Za-z0-9]{20,}"), "<token>"});
+        //  A token of a sign-in (a JWT: three parts of base64, the first of them
+        //  is JSON).
+        list.push_back({QRegularExpression("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"), "<token>"});
         //  A Discord bot token: three parts with dots.
         list.push_back({QRegularExpression("\\b[MNO][A-Za-z0-9_-]{23,27}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,}"), "<token>"});
         //  A Twitch stream key, alone or at the end of the address of the

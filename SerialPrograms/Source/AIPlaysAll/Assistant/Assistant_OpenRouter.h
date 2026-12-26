@@ -102,13 +102,6 @@ public:
     //  when the program cannot wait here.
     QUrl start();
 
-    //  What goes along with the page: the hash of the secret, as PKCE wants it.
-    static QByteArray challenge_of(const QByteArray& verifier);
-    //  The code in the first line of what the browser asks ("GET
-    //  /<path>?code=... HTTP/1.1"). False: it is not about signing in. An empty
-    //  code: the user said no.
-    static bool read_answer(const QByteArray& request, const QByteArray& path, QString& code);
-
 private:
     struct Shared;
     std::shared_ptr<Shared> m_shared;

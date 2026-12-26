@@ -135,7 +135,7 @@ const std::vector<Guide>& guides(){
                 STEP_PORTS,
                 STEP_VIDEO,
             },
-            "Wired (ESP32-S3) is the quickest and steadiest: no radio in between. Bluetooth adds a few milliseconds and can drop out when other wireless devices are near.",
+            "Wired (ESP32-S3) is the steadiest: no radio in between. Bluetooth varies by a few milliseconds more and can drop out when other wireless devices are near. Which of the two reacts sooner was not measured yet.",
             {
                 "The programs of Pokemon Automation for the Pokemon games (Sword and Shield, Scarlet and Violet, Legends, Let's Go, Home and more).",
                 GAMES_CLAUDE_PLAYS,
@@ -179,7 +179,7 @@ const std::vector<Guide>& guides(){
                 "Set the TV output of the Switch 2 to 1080p, so a capture card that takes 1080p gets a picture.",
                 STEP_VIDEO,
             },
-            "Wired (ESP32-S3) is the quickest and steadiest: no radio in between. Bluetooth adds a few milliseconds and can drop out when other wireless devices are near.",
+            "Wired (ESP32-S3) is the steadiest: no radio in between. Bluetooth varies by a few milliseconds more and can drop out when other wireless devices are near. Which of the two reacts sooner was not measured yet.",
             {
                 "The programs of Pokemon Automation, for the Switch games that run on the Switch 2 and for its own games where they say so.",
                 GAMES_CLAUDE_PLAYS,
@@ -778,10 +778,10 @@ const Guide* find_guide(const QString& code){
 
 //  The quickest way on each console, recommended at the top of its page and
 //  in the table of the overview: what to pick today, and what is being looked
-//  at that would be quicker or new (nullptr: nothing found). From the code
-//  (the pauses between presses of each controller type, in the controller
-//  classes of Pokemon Automation) and the measurements the projects give
-//  themselves; nothing of it was tried on a console here.
+//  at that would be quicker or new (nullptr: nothing found). From what the
+//  projects say and measured themselves; nothing of it was tried on a console
+//  here, and nobody measured a wired board against a wireless one: on the
+//  Switch the wired one is recommended because it is the steadiest.
 struct Quickest{
     const char* code;
     const char* today;
@@ -789,16 +789,16 @@ struct Quickest{
 };
 const Quickest QUICKEST[] = {
     {"switch",
-        "The ESP32-S3, wired in the dock, as NS1: Wired Pro Controller: 8 ms between two presses and no variation in the timing. A wireless board needs 15 ms and varies by about 10 ms.",
+        "The ESP32-S3, wired in the dock, as NS1: Wired Pro Controller: the steadiest timing (it varies by less than 1 ms, a wireless board by 2 to 10 ms, says Pokemon Automation). Whether the game also reacts sooner was not measured yet.",
         "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
     {"switch2",
-        "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller is the quickest of all (5 ms between two presses, no variation). AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller (8 ms, no variation). The wireless types vary by about 10 ms.",
+        "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller could be the quickest: a Switch 2 asks its own controller for its buttons every 4 ms by cable. AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller. Both are steadier than the wireless types; which reacts soonest was not measured yet.",
         "New, not tried on a console yet: an ESP32-S3 as a wireless pad of the Switch 2 itself, with the program Wireless Switch 2 Board in the list Nintendo Switch. Whether that reacts as soon as the cable was not measured yet."},
     {"mobile",
         "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.",
         "New, being looked at: a gamepad over UHID, for games with buttons."},
     {"ps3",
-        "The ESP32-S3 straight into the PlayStation 3, as NS1: Wired Controller (8 ms between two presses, no variation): the quickest there is for it.",
+        "The ESP32-S3 straight into the PlayStation 3, as NS1: Wired Controller: wired, with nothing in between, the shortest way there is for it.",
         "OGX-Mini-2026 in its PS3 mode, only if the PS button is needed: one USB step more, so a little slower."},
     {"xbox",
         "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.",
@@ -930,7 +930,7 @@ const char* const HEADINGS[] = {
     "AIPlaysAll always recommends the quickest way: the fewest steps between the computer and the console, wired where the console takes it.",
     "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.",
     "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
-    "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
+    "Nintendo Switch and Switch 2: the wired ESP32-S3 is the steadiest (it varies by less than 1 ms, says Pokemon Automation). A wireless board over Bluetooth needs no cable to the console, but varies by 2 to 10 ms and can drop out. Which of the two reacts sooner was not measured yet.",
     "On every console",
     "AI Plays: an AI plays any game; it looks at the video and presses the buttons.",
     "Macro: record what you press on the keyboard or a controller and play it back, as often and as fast as you want. In every list without programs of its own (not on the Wii U, the Vita and the 3DS).",
@@ -1091,7 +1091,7 @@ QString overview_html(){
     html += list({
         "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.",
         "Xbox One and Series: direct, through a Brook Wingman XB 3, is the quickest. Remote Play, through a Pico with OGX-Mini, needs no adapter to buy, but is slow.",
-        "Nintendo Switch and Switch 2: the wired ESP32-S3 is the quickest and steadiest (8 ms between two presses, no variation). A wireless board over Bluetooth needs no cable to the console, but needs 15 ms and varies by about 10 ms.",
+        "Nintendo Switch and Switch 2: the wired ESP32-S3 is the steadiest (it varies by less than 1 ms, says Pokemon Automation). A wireless board over Bluetooth needs no cable to the console, but varies by 2 to 10 ms and can drop out. Which of the two reacts sooner was not measured yet.",
     }, false);
     html += heading("On every console", theme);
     html += list({

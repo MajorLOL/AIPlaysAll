@@ -1,6 +1,6 @@
 # The AI in AIPlaysAll
 
-The button "AI Assistant" along the top of the window opens a panel at the right of it: a conversation with an AI (Claude, the AI model of Anthropic, nearly every other AI through OpenRouter, or a model on your own computer). It answers questions about the programs, and it builds or fixes a program in the source of this repository. Its changes never go to the branch the builds are made from: they go to a branch of their own, which you turn into a pull request. In the program "AI Plays", the AI plays the game itself.
+The button "AI Assistant" along the top of the window opens a panel at the right of it: a conversation with an AI (Claude, the AI model of Anthropic, GPT with a key of OpenAI or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer). It answers questions about the programs, and it builds or fixes a program in the source of this repository. Its changes never go to the branch the builds are made from: they go to a branch of their own, which you turn into a pull request. In the program "AI Plays", the AI plays the game itself.
 
 **Status: experimental.** The connection follows Anthropic's and GitHub's documentation as of November 2026. Every build tests it against made-up answers (see "How it is tested" below), but the build machine has no key, so it has not run against the real Claude API or made a real commit until someone with a key tries it. AI Plays has run neither with a key nor on a console. If something does not work, the panel (or the program's log) shows what the API answered: that text is what to report.
 
@@ -128,7 +128,7 @@ What to know: the server follows the MCP specification for Streamable HTTP as fa
 
 ## What it costs
 
-Claude's use is counted in tokens (about four characters each) and billed by Anthropic; a model at OpenRouter costs what OpenRouter says of each answer (or else its listed price), and a model on your own computer costs nothing. Under the box you write in, the panel shows what the conversation used so far and what that costs at the public prices this build knows (December 2026, per million tokens of input / output):
+Claude's use is counted in tokens (about four characters each) and billed by Anthropic; a model at OpenAI costs its price of December 2026 (shown under it), GPT on your ChatGPT plan counts toward that plan and costs nothing on top of it, a model at OpenRouter what OpenRouter says of each answer (or else its listed price), and a model on your own computer costs nothing. Under the box you write in, the panel shows what the conversation used so far and what that costs at the public prices this build knows (December 2026, per million tokens of input / output):
 
 | Model | Price | For |
 |---|---|---|
@@ -144,7 +144,7 @@ The amount is an estimate: Anthropic's invoice is what counts, and prices change
 - The AI reads the whole conversation again with every message. **New chat** starts a small one: use it for a new subject.
 - "Ask before a conversation costs more than" (under "Settings", $1 unless you change it) stops and asks before going on.
 - "Effort" (under "Settings") sets how much the model thinks and looks up before it answers.
-- "The most the AI may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, AI Plays and the AI's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`AIPlaysAll-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. A version of Claude whose price the program does not know counts at the price of its line. A model at OpenRouter counts at what it cost there, and a model at another address on the internet at the price you fill in next to it ("AI services"). The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its AI to $4 a day and $120 a month.
+- "The most the AI may cost per day" and "per month" (under "Settings", no limit unless you set one) hold for every request of the program together: the chat, AI Plays and the AI's watch, across conversations, sessions and restarts. What each request cost is added to a small file in the settings folder (`AIPlaysAll-Assistant-Spending.json`, one amount per day); once today's or this month's amount reaches its limit, nothing more is sent and the panel or the program says why. The panel shows what was spent today and this month. A version of Claude or of GPT whose price the program does not know counts at the price of its line. A model at OpenRouter counts at what it cost there, and a model at another address on the internet at the price you fill in next to it ("AI services"). GPT on your ChatGPT plan does not count: the plan has limits of its own, and these do not stop it. The idea is from dayfine's lab (`lab/scripts/lab_claude.py` on the `agents` branch of github.com/dayfine/Arduino-Source), which keeps its AI to $4 a day and $120 a month.
 
 Set a spending limit in Anthropic's console as well: that one holds whatever this program does.
 
@@ -154,7 +154,7 @@ A program that runs for hours can go on pressing buttons at a screen that is no 
 
 ## What is sent where
 
-- **To Anthropic** (with another AI under "AI services": to OpenRouter and who runs that model, or to the address of your own model, instead)**:** what you write, the line about the open program, and what the tools returned (lines of the log, the open program's options, parts of the source). From the chat, when the AI asks for it with `look_at_game`: a picture of the game, as a JPEG. From AI Plays: the goal and what you wrote about the game, what the program read from the screen, and the pictures of the game the AI asked for. The log can have the name of your Windows account in a path. How Anthropic handles what the API receives is in its own terms.
+- **To Anthropic** (with another AI under "AI services": to OpenAI, to OpenRouter and who runs that model, or to the address of your own model, instead)**:** what you write, the line about the open program, and what the tools returned (lines of the log, the open program's options, parts of the source). From the chat, when the AI asks for it with `look_at_game`: a picture of the game, as a JPEG. From AI Plays: the goal and what you wrote about the game, what the program read from the screen, and the pictures of the game the AI asked for. The log can have the name of your Windows account in a path. How Anthropic handles what the API receives is in its own terms.
 - **To Claude Code (when it plays):** the tools' results, pictures of the game included, on a connection to 127.0.0.1 that only this computer can make. What Claude Code sends on is Claude Code's, not this program's.
 - **To GitHub:** the requests to read the repository and, with your token, the commits. A commit is public, like the repository.
 - **Nowhere else.** Nothing of a conversation goes to Pokemon Automation or to anyone else, and this fork's builds send no error reports.
@@ -184,6 +184,8 @@ The code is in [Assistant](Assistant):
 |---|---|
 | `Assistant_Http` | A request and its answer, behind an interface that the tests replace. |
 | `Assistant_Claude` | The Messages API: the request, the stream of the answer, retries, prices. |
+| `Assistant_AiService`, `Assistant_OpenAi`, `Assistant_OpenRouter` | The other AI services: what is known of a model, a request and an answer of OpenAI's Responses API as the Messages API has them, OpenRouter's list and signing in. |
+| `Assistant_ChatGpt`, `Assistant_BrowserLogin` | GPT on the user's ChatGPT plan: signing in, the tokens (each lasts an hour, and each renews once), what the plan does not take in a request; and what signing in with the browser has in common. What viewers start (`AiUse::VIEWERS`) does not go there. |
 | `Assistant_Tools`, `Assistant_Agent` | A tool, and the loop of a conversation: the AI asks for tools, they run, their results go back. |
 | `Assistant_GitHub`, `Assistant_Workspace` | The repository: reading, the changes of a conversation, the commit to a `claude/...` branch, the state of a branch and its build. |
 | `Assistant_ChatTools` | The tools of the chat. A new tool is one more entry here. |

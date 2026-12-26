@@ -42,6 +42,10 @@ public:
 public:
     bool m_default_enable_mode;
     bool m_enable_input = true;
+    //  AIPlaysAll: of the first console, or of the only one. The board of the
+    //  setup page is for that one, and the board that works there is the one
+    //  the setup page keeps. (Not saved: MultiConsoleSystemOption sets it.)
+    bool m_first_console = true;
 
 private:
     std::shared_ptr<ControllerDescriptor> m_descriptor;

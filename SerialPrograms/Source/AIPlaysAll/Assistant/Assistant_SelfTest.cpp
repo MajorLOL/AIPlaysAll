@@ -14,6 +14,7 @@
 #include <QColor>
 #include <QCryptographicHash>
 #include <QDate>
+#include <QDateTime>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -24,15 +25,20 @@
 #include <QObject>
 #include <QSslSocket>
 #include <QStringList>
+#include <QTcpSocket>
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "AIPlaysAll/AIPlaysAll_Scrub.h"
 #include "Assistant_Agent.h"
+#include "Assistant_BrowserLogin.h"
 #include "Assistant_Budget.h"
+#include "Assistant_ChatGpt.h"
 #include "Assistant_Claude.h"
 #include "Assistant_Mcp.h"
 #include "Assistant_Models.h"
+#include "Assistant_OpenAi.h"
 #include "Assistant_OpenRouter.h"
 #include "Assistant_McpServer.h"
 #include "Assistant_Play.h"
@@ -50,6 +56,9 @@ const char* const TestBackend::BASE_BRANCH = "main";
 const char* const TestBackend::SOURCE_FILE =
     "SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStory.cpp";
 const char* const TestBackend::OPENROUTER_KEY = "sk-or-made-up-for-the-test";
+const char* const TestBackend::OPENAI_KEY = "sk-proj-made-up-for-the-test";
+const char* const TestBackend::CHATGPT_CLIENT = "client-of-the-test";
+const char* const TestBackend::CHATGPT_NAME = "someone@example.com";
 
 
 namespace{
@@ -83,6 +92,60 @@ const char* const OPENROUTER_MODELS = R"json({"data":[
 {"id":"openrouter/auto","name":"Auto Router","architecture":{"input_modalities":["text","image"]},
  "pricing":{"prompt":"-1","completion":"-1"},"supported_parameters":["tools"]}
 ]})json";
+
+//  And OpenAI: names alone, of all it sells.
+const char* const OPENAI_MODELS = R"json({"object":"list","data":[
+{"id":"gpt-6.2-sol","object":"model","created":1793000000,"owned_by":"system"},
+{"id":"gpt-6-luna","object":"model"},{"id":"gpt-6-luna-2026-10-06","object":"model"},
+{"id":"gpt-6.1-terra","object":"model"},{"id":"gpt-5.4","object":"model"},{"id":"gpt-5-sol","object":"model"},
+{"id":"gpt-6.5-sol","object":"model"},{"id":"gpt-6.4-sol","object":"model"},{"id":"gpt-6.4-sol-pro","object":"model"},
+{"id":"gpt-image-3","object":"model"},{"id":"text-embedding-3-large","object":"model"}
+]})json";
+
+//  What a ChatGPT plan has, which comes in another form.
+const char* const CHATGPT_MODELS = R"json({"models":[
+{"slug":"gpt-6.2-sol","display_name":"GPT-6.2 Sol","visibility":"list","input_modalities":["text","image"]},
+{"slug":"gpt-6.1-terra","display_name":"GPT-6.1 Terra","visibility":"list"},
+{"slug":"gpt-6-blind","display_name":"","visibility":"list","input_modalities":["text"]},
+{"slug":"gpt-6-inside","display_name":"GPT-6 Inside","visibility":"hide"}
+]})json";
+
+//  What OpenAI gives to who signed in. "claims": of whom it is.
+QByteArray base64_of_url(const QByteArray& bytes){
+    return bytes.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+}
+QString made_up_token(const QJsonObject& claims){
+    return QString::fromLatin1(
+        base64_of_url("{\"alg\":\"RS256\"}") + "." +
+        base64_of_url(QJsonDocument(claims).toJson(QJsonDocument::Compact)) + "." + base64_of_url("no signature")
+    );
+}
+QJsonObject claims_for(const QString& client, const QString& user, const QByteArray& nonce){
+    return QJsonObject{
+        {"iss", "https://auth.openai.com"}, {"aud", client}, {"sub", user}, {"email", TestBackend::CHATGPT_NAME},
+        {"exp", QDateTime::currentSecsSinceEpoch() + 3600}, {"nonce", QString::fromLatin1(nonce)},
+    };
+}
+QJsonObject chatgpt_tokens(const QString& access, const QString& refresh, const QString& identity){
+    QJsonObject answer{
+        {"access_token", access}, {"token_type", "Bearer"}, {"expires_in", 3600},
+        {"scope", "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"},
+    };
+    if (!refresh.isEmpty()){
+        answer["refresh_token"] = refresh;
+    }
+    if (!identity.isEmpty()){
+        answer["id_token"] = identity;
+    }
+    return answer;
+}
+//  The fields of a form.
+QUrlQuery form_of(const QByteArray& body){
+    return QUrlQuery(QString::fromLatin1(body));
+}
+QString field_of(const QUrlQuery& form, const char* name){
+    return form.queryItemValue(QLatin1String(name), QUrl::FullyDecoded);
+}
 
 const char* const TEST_REPOSITORY = "/repos/MajorLOL/AIPlaysAll";
 
@@ -147,6 +210,83 @@ QByteArray make_stream(const QJsonArray& blocks, const QString& stop_reason){
     return stream;
 }
 
+//  One answer of OpenAI's Responses API as it streams in: first what the model
+//  thought, then the same blocks as above. Without "deltas" each comes whole.
+QByteArray make_openai_stream(const QJsonArray& blocks, bool deltas = true){
+    QByteArray stream;
+    int number = 0;
+    const auto event = [&](const QString& type, QJsonObject data){
+        data["type"] = type;
+        data["sequence_number"] = number++;
+        stream += "event: " + type.toUtf8() + "\ndata: " + QJsonDocument(data).toJson(QJsonDocument::Compact) + "\n\n";
+    };
+    const auto in_pieces = [&](const QString& type, int place, const QString& text){
+        for (qsizetype at = 0; deltas && at < text.size(); at += 24){
+            event(type, QJsonObject{{"output_index", place}, {"content_index", 0}, {"delta", text.mid(at, 24)}});
+        }
+    };
+    QJsonObject response{
+        {"id", "resp_test"}, {"object", "response"}, {"status", "in_progress"}, {"model", "gpt-6.2-sol"},
+        {"output", QJsonArray()}, {"usage", QJsonValue()}, {"error", QJsonValue()}, {"incomplete_details", QJsonValue()},
+    };
+    event("response.created", QJsonObject{{"response", response}});
+    event("response.in_progress", QJsonObject{{"response", response}});
+    QJsonArray output{QJsonObject{
+        {"type", "reasoning"}, {"id", "rs_1"}, {"summary", QJsonArray()}, {"encrypted_content", "thought-of-gpt"},
+    }};
+    if (deltas){
+        event("response.output_item.added", QJsonObject{{"output_index", 0}, {"item", output.at(0)}});
+        event("response.output_item.done", QJsonObject{{"output_index", 0}, {"item", output.at(0)}});
+    }
+    for (const QJsonValue& value : blocks){
+        const QJsonObject block = value.toObject();
+        const int place = (int)output.size();
+        const QString id = "item_" + QString::number(place);
+        QJsonObject item;
+        if (block.value("type").toString() == "text"){
+            item = QJsonObject{
+                {"type", "message"}, {"id", id}, {"status", "in_progress"}, {"role", "assistant"}, {"content", QJsonArray()},
+            };
+        }else{
+            item = QJsonObject{
+                {"type", "function_call"}, {"id", id}, {"status", "in_progress"}, {"call_id", block.value("id")},
+                {"name", block.value("name")}, {"arguments", ""},
+            };
+        }
+        if (deltas){
+            event("response.output_item.added", QJsonObject{{"output_index", place}, {"item", item}});
+        }
+        if (block.value("type").toString() == "text"){
+            in_pieces("response.output_text.delta", place, block.value("text").toString());
+            item["content"] = QJsonArray{QJsonObject{
+                {"type", "output_text"}, {"text", block.value("text")}, {"annotations", QJsonArray()},
+            }};
+        }else{
+            const QString json = QString::fromUtf8(
+                QJsonDocument(block.value("input").toObject()).toJson(QJsonDocument::Compact)
+            );
+            in_pieces("response.function_call_arguments.delta", place, json);
+            item["arguments"] = json;
+        }
+        item["status"] = "completed";
+        output.append(item);
+        if (deltas){
+            event("response.output_item.done", QJsonObject{{"output_index", place}, {"item", item}});
+        }
+    }
+    response["status"] = "completed";
+    response["output"] = output;
+    response["usage"] = QJsonObject{
+        {"input_tokens", 5300},
+        {"input_tokens_details", QJsonObject{{"cached_tokens", 3100}, {"cache_write_tokens", 400}}},
+        {"output_tokens", 240},
+        {"output_tokens_details", QJsonObject{{"reasoning_tokens", 128}}},
+        {"total_tokens", 5540},
+    };
+    event("response.completed", QJsonObject{{"response", response}});
+    return stream;
+}
+
 HttpResponse json_response(int status, const QJsonValue& value){
     HttpResponse response;
     response.status = status;
@@ -165,12 +305,29 @@ HttpResponse not_found(){
 
 
 struct TestBackend::Data{
-    //  Claude: the answers to come.
-    std::deque<QByteArray> answers;
+    //  Claude, or the other AI that is asked: the answers to come.
+    struct Answer{
+        QJsonArray blocks;
+        QString stop_reason;
+    };
+    std::deque<Answer> answers;
+    //  The next one, as a stream of Claude's API or of OpenAI's.
+    QByteArray next_answer(bool openai = false){
+        const Answer next = answers.front();
+        answers.pop_front();
+        return openai ? make_openai_stream(next.blocks) : make_stream(next.blocks, next.stop_reason);
+    }
     int claude_requests = 0;
     //  What the page of signing in brought along, and what its models got.
     QByteArray openrouter_challenge;
     std::vector<QByteArray> openrouter_requests;
+    std::vector<QByteArray> openai_requests;
+    QByteArray chatgpt_challenge;
+    QByteArray chatgpt_nonce;
+    //  The number of the tokens that work now. 0: none.
+    int chatgpt_token = 0;
+    QString chatgpt_ended;
+    std::vector<QByteArray> chatgpt_requests;
     int next_call = 1;
 
     //  GitHub: files by their id, the files of each tree, the commits, and
@@ -220,7 +377,7 @@ struct TestBackend::Data{
             const QByteArray verifier = body.value("code_verifier").toString().toLatin1();
             if (
                 body.value("code").toString() != "a+code" ||
-                openrouter_challenge.isEmpty() || OpenRouterLogin::challenge_of(verifier) != openrouter_challenge
+                openrouter_challenge.isEmpty() || BrowserLogin::challenge_of(verifier) != openrouter_challenge
             ){
                 return json_response(403, QJsonObject{{"error", QJsonObject{{"message", "Invalid code"}, {"code", 403}}}});
             }
@@ -239,8 +396,95 @@ struct TestBackend::Data{
         if (path != "/api/v1/messages" || answers.empty()){
             return json_response(400, QJsonObject{{"error", QJsonObject{{"message", "The test has no answer left."}}}});
         }
-        stream = answers.front();
-        answers.pop_front();
+        stream = next_answer();
+        return response;
+    }
+
+    //  Signing in with ChatGPT: each token works until the next one is asked for.
+    QString chatgpt_name(const char* kind) const{
+        return QString(kind) + "-" + QString::number(chatgpt_token);
+    }
+    HttpResponse answer_sign_in(const HttpRequest& request, const QString& path){
+        if (path == "/.well-known/openid-configuration"){
+            return json_response(200, QJsonObject{{"revocation_endpoint", "https://auth.openai.com/api/accounts/oauth/revoke"}});
+        }
+        const QUrlQuery form = form_of(request.body);
+        if (path == "/api/accounts/oauth/revoke" && field_of(form, "token") == chatgpt_name("refresh")){
+            chatgpt_token = 0;
+            return json_response(200, QJsonObject());
+        }
+        if (path != "/api/accounts/oauth/token" || field_of(form, "client_id") != TestBackend::CHATGPT_CLIENT){
+            return json_response(400, QJsonObject{{"error", "invalid_client"}});
+        }
+        QString identity;
+        if (field_of(form, "grant_type") == "authorization_code"){
+            if (
+                field_of(form, "code") != "a+code" || chatgpt_challenge.isEmpty() ||
+                BrowserLogin::challenge_of(field_of(form, "code_verifier").toLatin1()) != chatgpt_challenge ||
+                !field_of(form, "redirect_uri").startsWith("http://127.0.0.1:")
+            ){
+                return json_response(400, QJsonObject{{"error", "invalid_grant"}});
+            }
+            identity = made_up_token(claims_for(TestBackend::CHATGPT_CLIENT, "user-1", chatgpt_nonce));
+        }else if (chatgpt_token == 0 || field_of(form, "refresh_token") != chatgpt_name("refresh")){
+            return json_response(400, QJsonObject{{"error", "invalid_grant"}});
+        }
+        chatgpt_token++;
+        return json_response(200, chatgpt_tokens(chatgpt_name("access"), chatgpt_name("refresh"), identity));
+    }
+    //  And its models: a request has to be as the plan takes it.
+    HttpResponse answer_chatgpt(const HttpRequest& request, const QString& path, QByteArray& stream){
+        HttpResponse response;
+        response.status = 200;
+        if (path == "/v1/models"){
+            response.body = CHATGPT_MODELS;
+            return response;
+        }
+        chatgpt_requests.push_back(request.body);
+        const QJsonObject body = QJsonDocument::fromJson(request.body).object();
+        const QJsonArray tools = body.value("tools").toArray();
+        if (
+            path != "/v1/responses" || answers.empty() || body.contains("max_output_tokens") || body.value("store").toBool(true) ||
+            (!tools.isEmpty() && tools.at(0).toObject().value("type").toString() != "namespace")
+        ){
+            return json_response(400, QJsonObject{{"error", QJsonObject{
+                {"message", "Not for a plan."}, {"type", "invalid_request_error"},
+                {"code", "subscription_sharing_unsupported_capability"},
+            }}});
+        }
+        stream = next_answer(true);
+        return response;
+    }
+
+    //  OpenAI, with its key.
+    HttpResponse answer_openai(const HttpRequest& request, const QString& path, QByteArray& stream){
+        const auto error = [](int status, const char* message, const char* type, const char* code){
+            return json_response(status, QJsonObject{{"error", QJsonObject{
+                {"message", message}, {"type", type}, {"param", QJsonValue()}, {"code", code},
+            }}});
+        };
+        const auto has = [&](const QString& key){
+            return std::any_of(request.headers.begin(), request.headers.end(), [&](const HttpHeader& header){
+                return header.name == "authorization" && header.value == "Bearer " + key.toLatin1();
+            });
+        };
+        if (chatgpt_token > 0 && has(chatgpt_name("access")) && chatgpt_name("access") != chatgpt_ended){
+            return answer_chatgpt(request, path, stream);
+        }
+        if (!has(TestBackend::OPENAI_KEY)){
+            return error(401, "Incorrect API key provided: sk-wrong.", "invalid_request_error", "invalid_api_key");
+        }
+        HttpResponse response;
+        response.status = 200;
+        if (path == "/v1/models"){
+            response.body = OPENAI_MODELS;
+            return response;
+        }
+        openai_requests.push_back(request.body);
+        if (path != "/v1/responses" || answers.empty()){
+            return error(400, "The test has no answer left.", "invalid_request_error", "");
+        }
+        stream = next_answer(true);
         return response;
     }
 
@@ -260,9 +504,14 @@ struct TestBackend::Data{
                 });
             }
             response.status = 200;
-            stream = answers.front();
-            answers.pop_front();
+            stream = next_answer();
             return response;
+        }
+        if (host == "api.openai.com"){
+            return answer_openai(request, path, stream);
+        }
+        if (host == "auth.openai.com"){
+            return answer_sign_in(request, path);
         }
         if (host == "openrouter.ai"){
             return answer_openrouter(request, path, stream);
@@ -430,6 +679,36 @@ private:
     QObject m_context;
 };
 
+//  One that gives what it is told to: first the errors, then the stream.
+class ScriptedTransport : public HttpTransport{
+public:
+    virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
+        requests.push_back(request);
+        HttpResponse response;
+        response.status = 200;
+        QByteArray answer = stream;
+        if (!errors.empty()){
+            response.status = errors.front().first;
+            response.body = errors.front().second;
+            errors.erase(errors.begin());
+            answer.clear();
+        }
+        QTimer::singleShot(0, &m_context, [answer, response, on_data, on_done]{
+            if (on_data && !answer.isEmpty()){
+                on_data(answer);
+            }
+            on_done(response);
+        });
+        return std::make_shared<TestCall>();
+    }
+    QByteArray stream;
+    std::vector<HttpRequest> requests;
+    std::vector<std::pair<int, QByteArray>> errors;
+
+private:
+    QObject m_context;
+};
+
 }
 
 
@@ -475,7 +754,7 @@ void TestBackend::claude_calls(const QString& tool, const QJsonObject& input, co
         {"name", tool},
         {"input", input},
     });
-    m_data->answers.push_back(make_stream(blocks, "tool_use"));
+    m_data->answers.push_back(Data::Answer{blocks, "tool_use"});
 }
 
 void TestBackend::claude_calls_at_once(const std::vector<std::pair<QString, QJsonObject>>& calls){
@@ -488,11 +767,11 @@ void TestBackend::claude_calls_at_once(const std::vector<std::pair<QString, QJso
             {"input", call.second},
         });
     }
-    m_data->answers.push_back(make_stream(blocks, "tool_use"));
+    m_data->answers.push_back(Data::Answer{blocks, "tool_use"});
 }
 
 void TestBackend::claude_says(const QString& text){
-    m_data->answers.push_back(make_stream(QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}, "end_turn"));
+    m_data->answers.push_back(Data::Answer{QJsonArray{QJsonObject{{"type", "text"}, {"text", text}}}, "end_turn"});
 }
 
 bool TestBackend::has_branch(const QString& branch) const{
@@ -516,11 +795,31 @@ int TestBackend::requests_to_claude() const{
 }
 
 void TestBackend::signs_in_with(const QUrl& page){
-    m_data->openrouter_challenge = QUrlQuery(page).queryItemValue("code_challenge", QUrl::FullyDecoded).toLatin1();
+    const QUrlQuery query(page);
+    const QByteArray challenge = field_of(query, "code_challenge").toLatin1();
+    if (page.host() == "openrouter.ai"){
+        m_data->openrouter_challenge = challenge;
+        return;
+    }
+    m_data->chatgpt_challenge = challenge;
+    m_data->chatgpt_nonce = field_of(query, "nonce").toLatin1();
 }
 
 std::vector<QByteArray> TestBackend::requests_to_openrouter() const{
     return m_data->openrouter_requests;
+}
+
+std::vector<QByteArray> TestBackend::requests_to_openai() const{
+    return m_data->openai_requests;
+}
+
+std::vector<QByteArray> TestBackend::requests_to_chatgpt() const{
+    return m_data->chatgpt_requests;
+}
+
+void TestBackend::ends_chatgpt_token(){
+    //  (Only who has the token to renew with gets the next one.)
+    m_data->chatgpt_ended = m_data->chatgpt_name("access");
 }
 
 
@@ -1661,34 +1960,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         }
         check(read_openrouter_models("<html>").empty() && read_openrouter_models("{}").empty(), "no list, no models");
 
-        class RouterTransport : public HttpTransport{
-        public:
-            virtual std::shared_ptr<HttpCall> send(const HttpRequest& request, DataHandler on_data, DoneHandler on_done) override{
-                requests.push_back(request);
-                HttpResponse response;
-                response.status = 200;
-                QByteArray answer = stream;
-                if (!errors.empty()){
-                    response.status = errors.front().first;
-                    response.body = errors.front().second;
-                    errors.erase(errors.begin());
-                    answer.clear();
-                }
-                QTimer::singleShot(0, &m_context, [answer, response, on_data, on_done]{
-                    if (on_data && !answer.isEmpty()){
-                        on_data(answer);
-                    }
-                    on_done(response);
-                });
-                return std::make_shared<TestCall>();
-            }
-            QByteArray stream;
-            std::vector<HttpRequest> requests;
-            std::vector<std::pair<int, QByteArray>> errors;
-        private:
-            QObject m_context;
-        };
-        RouterTransport transport;
+        ScriptedTransport transport;
         transport.stream = DOCUMENTED_STREAM;
         transport.stream.replace("\r\n", "\n");
         ClaudeClient client(transport, []{
@@ -1963,22 +2235,981 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
 
         //  (The example of RFC 7636, appendix B.)
         check(
-            OpenRouterLogin::challenge_of("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") ==
+            BrowserLogin::challenge_of("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") ==
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             "what goes along with the sign-in, as PKCE wants it"
         );
-        QString code;
+        const auto brought = [](const char* line) -> QString{
+            QUrlQuery fields;
+            return BrowserLogin::read_request(line, "/sign/in", fields)
+                ? field_of(fields, "code") + "/" + field_of(fields, "error") : QString("no");
+        };
         check(
-            OpenRouterLogin::read_answer("GET /openrouter/x?code=a%2Bcode HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", "/openrouter/x", code) &&
-            code == "a+code" &&
-            OpenRouterLogin::read_answer("GET /openrouter/x?error=access_denied HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
-            code.isEmpty() &&
-            !OpenRouterLogin::read_answer("GET /openrouter/y?code=a HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
-            !OpenRouterLogin::read_answer("GET /favicon.ico HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
-            !OpenRouterLogin::read_answer("POST /openrouter/x?code=a HTTP/1.1\r\n\r\n", "/openrouter/x", code) &&
-            !OpenRouterLogin::read_answer("", "/openrouter/x", code),
+            brought("GET /sign/in?code=a%2Bcode HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n") == "a+code/" &&
+            brought("GET /sign/in?error=access_denied HTTP/1.1\r\n\r\n") == "/access_denied" &&
+            brought("GET /sign/other?code=a HTTP/1.1\r\n\r\n") == "no" && brought("GET /favicon.ico HTTP/1.1\r\n\r\n") == "no" &&
+            brought("POST /sign/in?code=a HTTP/1.1\r\n\r\n") == "no" && brought("") == "no",
             "the code of the browser is taken from its own page alone"
         );
+    }
+
+    //  OpenAI: its models, a request as its API wants it, an answer as it streams
+    //  in, what goes back to it, what it costs, and what goes wrong.
+    {
+        QStringList ids;
+        const OpenAiList has = read_openai_models(OPENAI_MODELS);
+        for (const ModelChoice& model : has.models){
+            ids.append(model.id + "=" + model.name);
+        }
+        check(
+            ids == QStringList({
+                "gpt-6-luna=GPT-6 Luna", "gpt-6.1-terra=GPT-6.1 Terra", "gpt-6.2-sol=GPT-6.2 Sol", "gpt-6.5-sol=GPT-6.5 Sol",
+            }),
+            ("OpenAI's models that fit here, and the newest one of a line: " + ids.join(' ')).toLatin1().constData()
+        );
+        const OpenAiList none = read_openai_models("<html>");
+        const OpenAiList older = read_openai_models(R"json({"data":[{"id":"gpt-5.4-mini"},{"id":"gpt-image-3"}]})json");
+        check(
+            none.models.empty() && none.ids.isEmpty() && !none.lacks("gpt-6-luna") && has.ids.size() == 11 &&
+            has.lacks("gpt-6.3-astra") && !has.lacks("gpt-5.4") &&
+            older.models.size() == 1 && older.models[0].name == "GPT-5.4 Mini",
+            "what a key can use, and what is known of it without a list"
+        );
+        bool each = !openai_models().empty();
+        for (const ModelChoice& model : openai_models()){
+            each = each && model.facts.counted_like.isEmpty() && model.facts.pictures && model.facts.effort &&
+                model.facts.input_usd > 0 && model.facts.cache_read_usd < model.facts.input_usd &&
+                model.facts.cache_write_usd > model.facts.input_usd && openai_model(model.id).name == model.name;
+        }
+        check(
+            each && openai_model(Models::OPENAI_DEFAULT).facts.counted_like.isEmpty(),
+            "each model of OpenAI that is offered has its price"
+        );
+        const auto costs = [](const char* id, double input, double output, const char* like, const char* name){
+            const ModelChoice model = openai_model(id);
+            return
+                about_equal(model.facts.input_usd, input) && about_equal(model.facts.output_usd, output) &&
+                model.facts.counted_like == like && model.name == name;
+        };
+        check(
+            costs("gpt-6-luna-2026-10-06", 0.1, 0.5, "", "gpt-6-luna-2026-10-06") &&
+            costs("gpt-5.6-sol", 5, 30, "", "GPT-5.6 Sol") && costs("gpt-5.4-2026-03-05", 2.5, 15, "", "gpt-5.4-2026-03-05"),
+            "an older model of OpenAI counts at its own price, not at that of the newest one"
+        );
+        check(
+            costs("gpt-7-luna", 0.1, 0.5, "GPT-6 Luna", "GPT-7 Luna") &&
+            costs("gpt-5-sol", 30, 180, "GPT-5.5 Pro", "GPT-5 Sol") &&
+            costs("gpt-6.2-sol-pro", 30, 180, "GPT-5.5 Pro", "gpt-6.2-sol-pro") &&
+            costs("o9-something-new", 30, 180, "GPT-5.5 Pro", "o9-something-new") &&
+            model_facts_text(openai_model("gpt-7-luna").facts).contains("counted like GPT-6 Luna"),
+            "one that is not known counts like the one before it, or like the most expensive one"
+        );
+        check(
+            is_openai_model_id("gpt-6.2-sol") && is_openai_model_id("GPT-6-Luna-2026-10-06") && is_openai_model_id("o4-mini") &&
+            is_openai_model_id("ft:gpt-5.4:me::x1") && !is_openai_model_id("sk-proj-a-b-c") && !is_openai_model_id("") &&
+            !is_openai_model_id("gpt 6 luna") && !is_openai_model_id("text-embedding-3-large"),
+            "a key that is pasted for a model is not taken for one"
+        );
+
+        OtherModel gpt;
+        static_cast<ModelFacts&>(gpt) = openai_model("gpt-6.2-sol").facts;
+        gpt.service = AiService::OPENAI;
+        gpt.base_url = OPENAI_URL;
+        gpt.model = "gpt-6.2-sol";
+        gpt.name = "GPT-6.2 Sol";
+        gpt.key = " sk-proj-test\n";
+        {
+            Usage used;
+            used.input = 72000;
+            used.cache_read = 200000;
+            used.output = 1000;
+            const double normal = gpt.cost(used);
+            used.input++;
+            check(
+                about_equal(normal, 0.144 + 0.02 + 0.01) && about_equal(gpt.cost(used), 2 * (0.144002 + 0.02) + 0.015),
+                "a very long request to OpenAI costs more"
+            );
+        }
+
+        ScriptedTransport transport;
+        const QJsonArray said{
+            QJsonObject{{"type", "text"}, {"text", "The door is locked, so I look for the key first."}},
+            QJsonObject{{"type", "tool_use"}, {"id", "call_1"}, {"name", "look"}, {"input", QJsonObject{{"area", "whole screen"}}}},
+        };
+        transport.stream = make_openai_stream(said);
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-not-for-openai");
+        });
+        client.set_retry_scale(0);
+        double spent = 0;
+        client.set_spending(nullptr, [&](const Usage& used){
+            spent += used.cost_usd;
+        });
+        client.set_other_model([&gpt](AiUse){
+            return gpt;
+        });
+        const QJsonObject picture{
+            {"type", "image"}, {"source", QJsonObject{{"type", "base64"}, {"media_type", "image/jpeg"}, {"data", "AAAA"}}},
+        };
+        const auto text_of = [](const char* text){
+            return QJsonObject{{"type", "text"}, {"text", text}};
+        };
+        ClaudeRequest request;
+        request.model = "claude-sonnet-5-6";
+        request.max_tokens = 32000;
+        request.effort = "low";
+        request.system = "You play.";
+        request.use = AiUse::PLAY;
+        request.thread = std::make_shared<MessageThread>();
+        request.tools = QJsonArray{QJsonObject{
+            {"name", "look"}, {"description", "Looks."}, {"input_schema", QJsonObject{{"type", "object"}}},
+        }};
+        const QJsonArray start{
+            QJsonObject{{"role", "user"}, {"content", "Play."}},
+            QJsonObject{{"role", "assistant"}, {"content", QJsonArray{
+                QJsonObject{{"type", "thinking"}, {"thinking", "Hm."}, {"signature", "of-claude"}},
+                text_of("I look."),
+                QJsonObject{{"type", "tool_use"}, {"id", "a"}, {"name", "look"}, {"input", QJsonObject()}},
+                QJsonObject{{"type", "tool_use"}, {"id", "b"}, {"name", "look"}, {"input", QJsonObject{{"x", 1}}}},
+            }}},
+            QJsonObject{{"role", "user"}, {"content", QJsonArray{
+                QJsonObject{{"type", "tool_result"}, {"tool_use_id", "a"}, {"content", QJsonArray{text_of("Seen."), picture}}},
+                QJsonObject{{"type", "tool_result"}, {"tool_use_id", "b"}, {"content", "No."}, {"is_error", true}},
+                text_of("Go on."), picture,
+            }}},
+        };
+        request.messages = start;
+        QString text_shown;
+        QStringList tools_shown;
+        const auto ask = [&]{
+            text_shown.clear();
+            tools_shown.clear();
+            ClaudeEvents events;
+            events.text = [&](const QString& text){
+                text_shown += text;
+            };
+            events.restart = [&]{
+                text_shown.clear();
+            };
+            events.tool = [&](const QString& name){
+                tools_shown.append(name);
+            };
+            QEventLoop wait;
+            ClaudeReply answered;
+            answered.error_message = "no answer";
+            const std::shared_ptr<HttpCall> asked = client.send(request, events, [&](const ClaudeReply& answer){
+                answered = answer;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            return answered;
+        };
+        const auto body_sent = [&]{
+            return QJsonDocument::fromJson(transport.requests.back().body).object();
+        };
+        //  "reasoning function_call message"
+        const auto input_sent = [&](qsizetype from){
+            QStringList types;
+            const QJsonArray input = body_sent().value("input").toArray();
+            for (qsizetype index = from; index < input.size(); index++){
+                const QJsonObject item = input.at(index).toObject();
+                types.append(item.contains("type") ? item.value("type").toString() : item.value("role").toString());
+            }
+            return types.join(' ');
+        };
+
+        ClaudeReply reply = ask();
+        check(
+            reply.ok && transport.requests.size() == 1 &&
+            transport.requests[0].url.toString() == "https://api.openai.com/v1/responses",
+            ("OpenAI is asked at its own address: " + reply.error_message).toLatin1().constData()
+        );
+        const std::vector<HttpHeader>& headers = transport.requests.front().headers;
+        check(
+            headers.size() == 2 && headers[0].name == "authorization" && headers[0].value == "Bearer sk-proj-test" &&
+            headers[1].name == "content-type",
+            "OpenAI gets its own key, and nothing of Claude's"
+        );
+        const QJsonObject body = body_sent();
+        QStringList fields = body.keys();
+        fields.sort();
+        check(
+            fields.join(' ') == "input instructions max_output_tokens model reasoning store stream tools" &&
+            body.value("model").toString() == "gpt-6.2-sol" && body.value("instructions").toString() == "You play." &&
+            body.value("max_output_tokens").toInt() == 32000 && body.value("stream").toBool() &&
+            body.value("store").isBool() && !body.value("store").toBool() &&
+            body.value("reasoning").toObject().value("effort").toString() == "low",
+            ("a request as OpenAI wants it, which it does not keep: " + fields.join(' ')).toLatin1().constData()
+        );
+        const QJsonObject tool = body.value("tools").toArray().at(0).toObject();
+        check(
+            tool.value("type").toString() == "function" && tool.value("name").toString() == "look" &&
+            tool.value("parameters").toObject().value("type").toString() == "object" &&
+            tool.value("strict").isBool() && !tool.value("strict").toBool() && !tool.contains("input_schema"),
+            "a tool as OpenAI wants it"
+        );
+        const QJsonArray input = body.value("input").toArray();
+        check(
+            input_sent(0) == "user assistant function_call function_call function_call_output function_call_output user" &&
+            input.at(3).toObject().value("arguments").toString() == "{\"x\":1}" &&
+            input.at(3).toObject().value("call_id").toString() == "b" &&
+            !transport.requests.back().body.contains("Hm.") && !transport.requests.back().body.contains("of-claude"),
+            ("a conversation with Claude goes on, without what Claude thought: " + input_sent(0)).toLatin1().constData()
+        );
+        const QJsonArray seen = input.at(4).toObject().value("output").toArray();
+        const QJsonArray told = input.at(6).toObject().value("content").toArray();
+        check(
+            input.at(4).toObject().value("call_id").toString() == "a" && seen.size() == 2 &&
+            seen.at(0).toObject().value("type").toString() == "input_text" &&
+            seen.at(1).toObject().value("type").toString() == "input_image" &&
+            seen.at(1).toObject().value("image_url").toString() == "data:image/jpeg;base64,AAAA" &&
+            input.at(5).toObject().value("output").toString() == "Error: No." &&
+            told.size() == 2 && told.at(1).toObject().value("type").toString() == "input_image",
+            "a picture is the result of a tool, and a tool that failed says so"
+        );
+
+        check(
+            reply.stop_reason == "tool_use" && reply.model == "gpt-6.2-sol" && reply.broken_tool_calls.isEmpty() &&
+            text_shown == "The door is locked, so I look for the key first." && tools_shown == QStringList("look"),
+            ("what OpenAI answers is shown as it comes in: " + text_shown).toLatin1().constData()
+        );
+        QStringList blocks;
+        for (const QJsonValue& block : reply.content){
+            blocks.append(block.toObject().value("type").toString());
+        }
+        check(
+            blocks.join(' ') == "thinking text tool_use" &&
+            reply.content.at(2).toObject().value("id").toString() == "call_1" &&
+            reply.content.at(2).toObject().value("input").toObject().value("area").toString() == "whole screen",
+            ("an answer of OpenAI in Claude's form: " + blocks.join(' ')).toLatin1().constData()
+        );
+        const double at_price = (1800 * 2 + 400 * 2.5 + 3100 * 0.1 + 240 * 10) / 1000000.0;
+        check(
+            reply.usage.input == 1800 && reply.usage.cache_write == 400 && reply.usage.cache_read == 3100 &&
+            reply.usage.output == 240 && reply.usage.cost_known && about_equal(reply.usage.cost_usd, at_price) &&
+            about_equal(spent, at_price),
+            "what an answer of OpenAI cost: what it still had costs less"
+        );
+
+        //  The next request: the answer goes back as it came.
+        const auto go_on = [&](const QJsonArray& answer, const char* call){
+            request.messages = start;
+            request.messages.append(QJsonObject{{"role", "assistant"}, {"content", answer}});
+            request.messages.append(QJsonObject{{"role", "user"}, {"content", QJsonArray{
+                QJsonObject{{"type", "tool_result"}, {"tool_use_id", call}, {"content", QJsonArray{text_of("Seen.")}}},
+            }}});
+        };
+        const QJsonArray answered = reply.content;
+        go_on(answered, "call_1");
+        ask();
+        check(
+            input_sent(7) == "reasoning message function_call function_call_output" &&
+            transport.requests.back().body.contains("\"encrypted_content\":\"thought-of-gpt\"") &&
+            body_sent().value("input").toArray().last().toObject().value("output").toString() == "Seen.",
+            ("what OpenAI's model thought goes back to it: " + input_sent(7)).toLatin1().constData()
+        );
+        go_on(QJsonArray{answered.at(0), answered.at(1)}, "call_1");
+        ask();
+        check(
+            input_sent(7) == "assistant function_call_output",
+            "but not once a part of that answer was left out"
+        );
+
+        //  The same answer however it comes in.
+        const auto read = [](const QByteArray& stream, qsizetype piece){
+            std::pair<MessageStream, QString> both;
+            MessageStream& out = both.first;
+            QString& shown = both.second;
+            out.on_text = [&shown](const QString& text){
+                shown += text;
+            };
+            OpenAiStream in(out);
+            for (qsizetype at = 0; at < stream.size(); at += piece){
+                in.feed(stream.mid(at, piece));
+            }
+            in.finish();
+            out.finish();
+            out.on_text = nullptr;
+            return both;
+        };
+        const auto by_byte = read(transport.stream, 1);
+        const auto at_once = read(make_openai_stream(said, false).replace("\n", "\r\n"), 1000000);
+        check(
+            by_byte.first.complete() && by_byte.first.content() == answered &&
+            at_once.first.complete() && at_once.first.content() == answered && at_once.second == by_byte.second,
+            "an answer of OpenAI in pieces, and one that only comes at its end"
+        );
+        const auto two_texts = read(make_openai_stream(QJsonArray{text_of("One."), text_of("Two.")}), 100);
+        check(two_texts.second == "One.\n\nTwo." && two_texts.first.stop_reason() == "end_turn", "two texts are two paragraphs");
+        const auto broken_off = read(transport.stream.left(transport.stream.indexOf("event: response.completed")), 100);
+        check(!broken_off.first.complete() && !broken_off.first.failed(), "an answer that breaks off is not taken for a whole one");
+
+        //  Cut off, refused, or with nothing in it.
+        const auto ending = [&](QByteArray stream, const char* status, const char* details){
+            const qsizetype at = stream.indexOf("event: response.completed");
+            QByteArray end = stream.mid(at);
+            end.replace("response.completed", QByteArray("response.") + status);
+            end.replace("\"status\":\"completed\",\"usage\"", QByteArray("\"status\":\"") + status + "\",\"usage\"");
+            end.replace("\"incomplete_details\":null", QByteArray("\"incomplete_details\":") + details);
+            return stream.left(at) + end;
+        };
+        const auto cut_off = read(ending(transport.stream, "incomplete", "{\"reason\":\"max_output_tokens\"}"), 100);
+        const QJsonObject no_thought = cut_off.first.content().at(0).toObject();
+        check(
+            cut_off.first.complete() && cut_off.first.stop_reason() == "max_tokens" &&
+            no_thought.value("type").toString() == "thinking" && no_thought.value("signature").toString().isEmpty() &&
+            cut_off.first.usage().output == 240,
+            "an answer that is cut off, without the thought of half an answer"
+        );
+        const auto filtered = read(ending(transport.stream, "incomplete", "{\"reason\":\"content_filter\"}"), 100);
+        QByteArray refusal = make_openai_stream(QJsonArray{text_of("I cannot help with that.")});
+        refusal.replace("response.output_text.delta", "response.refusal.delta");
+        refusal.replace("\"type\":\"output_text\"", "\"type\":\"refusal\"").replace("\"text\":\"I cannot", "\"refusal\":\"I cannot");
+        const auto refused = read(refusal, 100);
+        check(
+            filtered.first.stop_reason() == "refusal" && refused.first.stop_reason() == "refusal" &&
+            refused.second == "I cannot help with that.",
+            ("OpenAI refuses, in its own words: " + refused.second).toLatin1().constData()
+        );
+        const auto nothing = read(make_openai_stream(QJsonArray()), 100);
+        check(nothing.first.complete() && nothing.first.content().isEmpty(), "an answer with only a thought is empty");
+
+        //  An answer that OpenAI did not end: it is billed all the same, but
+        //  only its end would have said how much.
+        {
+            const double pictures = 2 * 1200 * 2 / 1000000.0;
+            const QByteArray whole = transport.stream;
+            request.messages = start;
+            spent = 0;
+            std::shared_ptr<HttpCall> stopped;
+            QEventLoop wait;
+            ClaudeEvents events;
+            events.text = [&](const QString&){
+                stopped->abort();
+                QTimer::singleShot(50, &wait, &QEventLoop::quit);
+            };
+            bool came = false;
+            stopped = client.send(request, events, [&](const ClaudeReply&){
+                came = true;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            check(
+                !came && spent > pictures && spent < pictures * 1.2,
+                ("an answer of OpenAI that is stopped halfway counts for what was sent: $" + QString::number(spent, 'f', 6)).toLatin1().constData()
+            );
+
+            transport.stream = whole.left(whole.indexOf("event: response.completed"));
+            spent = 0;
+            const size_t before = transport.requests.size();
+            reply = ask();
+            const double times = (double)(transport.requests.size() - before);
+            check(
+                !reply.ok && times >= 1 && spent > times * pictures && spent < times * pictures * 1.4,
+                ("and so does one that breaks off: $" + QString::number(spent, 'f', 6)).toLatin1().constData()
+            );
+
+            transport.stream =
+                "data: {\"type\":\"response.created\",\"response\":{\"id\":\"r\",\"model\":\"gpt-6.2-sol\"}}\n\n"
+                "data: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":"
+                "{\"code\":\"invalid_prompt\",\"message\":\"No.\"},\"usage\":{\"input_tokens\":5000,"
+                "\"input_tokens_details\":{\"cached_tokens\":4000},\"output_tokens\":10}}}\n\n";
+            spent = 0;
+            reply = ask();
+            check(
+                !reply.ok && about_equal(spent, (1000 * 2 + 4000 * 0.1 + 10 * 10) / 1000000.0),
+                "one that failed counts for what OpenAI says"
+            );
+            transport.stream = whole;
+        }
+
+        //  What goes wrong.
+        request.messages = start;
+        const auto error_of = [](const char* type, const char* code, const char* message){
+            return QByteArray("{\"error\":{\"type\":\"") + type + "\",\"code\":\"" + code + "\",\"param\":null,\"message\":\"" + message + "\"}}";
+        };
+        const auto tries = [&](int status, const QByteArray& error, ClaudeReply& got){
+            transport.errors = {{status, error}};
+            const size_t before = transport.requests.size();
+            got = ask();
+            transport.errors.clear();
+            return transport.requests.size() - before;
+        };
+        size_t made = tries(429, error_of("rate_limit_error", "rate_limit_exceeded", "Rate limit reached"), reply);
+        check(made == 2 && reply.ok, "too many requests: OpenAI is asked again");
+        made = tries(503, error_of("service_unavailable_error", "server_is_overloaded", "Overloaded"), reply);
+        check(made == 2 && reply.ok, "OpenAI is busy: it is asked again");
+        made = tries(429, error_of("insufficient_quota", "insufficient_quota", "You exceeded your current quota"), reply);
+        check(
+            made == 1 && !reply.ok && reply.status == 402 && reply.error_message.contains("credit at OpenAI"),
+            ("without credit OpenAI is not asked again: " + reply.error_message).toLatin1().constData()
+        );
+        made = tries(400, error_of("invalid_request_error", "invalid_encrypted_content", "The encrypted content could not be verified."), reply);
+        check(made == 2 && reply.ok, "a thought that it does not take back is left out");
+        go_on(answered, "call_1");
+        ask();
+        check(
+            input_sent(7) == "assistant function_call function_call_output" &&
+            !transport.requests.back().body.contains("thought-of-gpt"),
+            ("and stays left out: " + input_sent(7)).toLatin1().constData()
+        );
+        request.messages = start;
+        {
+            //  Halfway an answer.
+            const QByteArray whole = transport.stream;
+            const QByteArray begun = whole.left(whole.indexOf("event: response.function_call_arguments"));
+            transport.stream = begun +
+                "event: response.failed\ndata: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\",\"error\":"
+                "{\"code\":\"insufficient_quota\",\"message\":\"No quota left\"}}}\n\n";
+            const size_t before = transport.requests.size();
+            reply = ask();
+            check(
+                !reply.ok && reply.status == 402 && transport.requests.size() == before + 1 &&
+                reply.error_message.contains("No quota left"),
+                ("an answer that fails halfway: " + reply.error_message).toLatin1().constData()
+            );
+            transport.stream = begun +
+                "event: error\ndata: {\"type\":\"error\",\"code\":\"server_error\",\"message\":\"Sorry\",\"param\":null}\n\n";
+            const size_t first = transport.requests.size();
+            reply = ask();
+            check(
+                !reply.ok && transport.requests.size() > first + 1 && reply.error_message.contains("busy or out of order"),
+                "and one that fails at OpenAI's own fault is asked for again"
+            );
+            transport.stream = whole;
+        }
+        made = tries(429, error_of("x", "organization_usage_limit_exceeded", "Limit"), reply);
+        check(made == 1 && !reply.ok && reply.status == 402, "at a limit of the account OpenAI is not asked again");
+        gpt.key.clear();
+        {
+            const size_t before = transport.requests.size();
+            reply = ask();
+            check(
+                !reply.ok && reply.error_type == "no_key" && reply.error_message.contains("no key of OpenAI") &&
+                transport.requests.size() == before,
+                "without a key of OpenAI nothing is asked, also not Claude"
+            );
+        }
+        const auto words = [&](int status, const char* type, const char* code, const char* message){
+            const OpenAiError error = read_openai_error(status, error_of(type, code, message));
+            return openai_error_text(error.type, error.message, error.code);
+        };
+        check(
+            words(401, "invalid_request_error", "invalid_api_key", "Incorrect API key").contains("did not accept the key") &&
+            words(429, "x", "project_spend_limit_exceeded", "Limit").contains("spending limit") &&
+            words(429, "x", "rate_limit_exceeded", "Limit").contains("slow down") &&
+            words(400, "invalid_request_error", "", "Your organization must be verified to stream this model.").contains("to be verified") &&
+            words(400, "invalid_request_error", "context_length_exceeded", "Too long").contains("too large for this AI") &&
+            words(404, "invalid_request_error", "model_not_found", "No such model").contains("does not know this model") &&
+            words(403, "x", "unsupported_country_region_territory", "Country not supported").contains("not available in your country") &&
+            words(403, "invalid_request_error", "missing_scope", "No.").contains("this key may not do that") &&
+            words(401, "invalid_request_error", "", "You have insufficient permissions for this operation. Missing scopes: x")
+                .contains("this key may not do that") &&
+            words(429, "x", "organization_usage_limit_exceeded", "Limit").contains("spending limit") &&
+            words(429, "x", "billing_hard_limit_reached", "Limit").contains("spending limit") &&
+            openai_error_text("network", "Host not found", QString()).contains("No answer from OpenAI") &&
+            read_openai_error(502, "<html>Bad gateway</html>").type == "overloaded_error",
+            "words for the user when OpenAI fails"
+        );
+
+        //  The list of models, as the test of a key.
+        const auto list = [&](int status, const QByteArray& answer){
+            OpenAiList came;
+            came.error = "no answer";
+            QEventLoop wait;
+            transport.errors = {{status, answer}};
+            const std::shared_ptr<HttpCall> asked = list_openai_models(transport, "sk-proj-test", [&](const OpenAiList& got){
+                came = got;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            wait.exec();
+            transport.errors.clear();
+            return came;
+        };
+        const OpenAiList all = list(200, OPENAI_MODELS);
+        check(all.error.isEmpty() && all.models.size() == 4 && all.ids.size() == 11, "OpenAI's list for a key");
+        const auto hidden = [&](const OpenAiList& got){
+            return got.error.isEmpty() && got.ids.isEmpty() && got.models.size() == openai_models().size();
+        };
+        check(
+            hidden(list(403, error_of("invalid_request_error", "missing_scope", "Missing scopes: api.model.read"))) &&
+            hidden(list(401, error_of("invalid_request_error", "", "You have insufficient permissions for this operation."))),
+            "a key that may not see the list can still work"
+        );
+        const OpenAiList wrong_key = list(401, error_of("invalid_request_error", "invalid_api_key", "Incorrect API key provided"));
+        const OpenAiList abroad = list(403, error_of("x", "unsupported_country_region_territory", "Country not supported"));
+        check(
+            wrong_key.error_type == "authentication_error" && wrong_key.error.contains("did not accept the key") &&
+            abroad.error_type == "permission_error" && abroad.error.contains("not available in your country") &&
+            list(500, "").error_type == "overloaded_error",
+            "but not a wrong key, or one from a country that OpenAI does not serve"
+        );
+    }
+
+    //  Signing in with ChatGPT: what OpenAI gives, and what is not for this
+    //  program.
+    {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        const QString client = "client-1";
+        const auto signed_in = [&](const QJsonObject& claims, ChatGptAccount account, QJsonObject also = {}){
+            QJsonObject answer = chatgpt_tokens("access-1", "refresh-1", made_up_token(claims));
+            for (auto field = also.begin(); field != also.end(); ++field){
+                answer[field.key()] = field.value();
+            }
+            account.client = client;
+            const QByteArray nonce = "nonce-1";
+            const QString error = read_chatgpt_tokens(QJsonDocument(answer).toJson(), now, &nonce, account);
+            return std::make_pair(account, error);
+        };
+        const QJsonObject good = claims_for(client, "user-1", "nonce-1");
+        const auto with = [&](const char* name, const QJsonValue& value){
+            QJsonObject claims = good;
+            claims[QLatin1String(name)] = value;
+            return claims;
+        };
+        const auto [account, error] = signed_in(good, ChatGptAccount());
+        const ChatGptAccount again = ChatGptAccount::read(account.text());
+        check(
+            error.isEmpty() && again.signed_in() && again.client == client && again.user == "user-1" &&
+            again.name == TestBackend::CHATGPT_NAME && again.access == "access-1" && again.refresh == "refresh-1" &&
+            again.expires == now + 3600 && !ChatGptAccount::read("").signed_in(),
+            ("what a sign-in with ChatGPT gives, and as it is kept: " + error).toLatin1().constData()
+        );
+        const auto refused = [&](const QJsonObject& claims){
+            const auto [none, why] = signed_in(claims, ChatGptAccount());
+            return !none.signed_in() && why.contains("not about this sign-in");
+        };
+        check(
+            refused(with("nonce", "nonce-2")) && refused(with("aud", "another-client")) &&
+            refused(with("iss", "https://example.com")) && refused(with("sub", "")) && refused(QJsonObject()) &&
+            signed_in(with("aud", QJsonArray{"another-client", client}), ChatGptAccount()).second.isEmpty(),
+            "a token of another sign-in or of another program is not taken"
+        );
+        ChatGptAccount before;
+        before.user = "user-2";
+        check(
+            signed_in(good, before).second.contains("another ChatGPT account") &&
+            signed_in(good, ChatGptAccount(), QJsonObject{{"scope", "openid email"}}).second.contains("Plus or Pro") &&
+            signed_in(good, ChatGptAccount(), QJsonObject{{"access_token", ""}}).second.contains("no token"),
+            "another account than before, or one without a plan, is told"
+        );
+        const std::vector<ModelChoice> models = read_chatgpt_models(CHATGPT_MODELS);
+        check(
+            models.size() == 3 && models[0].id == "gpt-6.2-sol" && models[0].name == "GPT-6.2 Sol" && models[0].facts.pictures &&
+            models[1].facts.pictures && models[2].name == "gpt-6-blind" && !models[2].facts.pictures &&
+            model_facts_text(models[0].facts).contains("toward your ChatGPT plan") && read_chatgpt_models("<html>").empty(),
+            "the models of a ChatGPT plan"
+        );
+        const QString secret = made_up_token(good);
+        check(
+            !scrub_private_text("token " + secret + " end").contains(secret.section('.', 1, 1)) &&
+            scrub_private_text("token " + secret + " end").endsWith(" end"),
+            "a token of a sign-in does not end up in a report"
+        );
+    }
+
+    //  The browser: the whole sign-in, and who comes by in the meantime.
+    {
+        ScriptedTransport transport;
+        ChatGptAccount got;
+        QString error = "no answer";
+        QEventLoop wait;
+        ChatGptLogin login(transport, ChatGptAccount(), [&](const ChatGptAccount& account, const QString& why){
+            got = account;
+            error = why;
+            wait.quit();
+        });
+        const QUrl page = login.start();
+        const QUrlQuery asked(page);
+        const QUrl back(field_of(asked, "redirect_uri"));
+        check(
+            page.toString().startsWith("https://auth.openai.com/api/accounts/authorize?") && back.host() == "127.0.0.1" &&
+            back.path() == "/auth/callback" && field_of(asked, "client_id") == "dynamic_agent_client" &&
+            field_of(asked, "agent_name_hint") == "AIPlaysAll" && field_of(asked, "ext_agent_host_id").startsWith("urn:uuid:") &&
+            field_of(asked, "scope").split(' ').contains("chatgpt.tokens.use.direct") &&
+            field_of(asked, "resource") == "https://api.openai.com/v1" && field_of(asked, "code_challenge_method") == "S256" &&
+            field_of(asked, "nonce") != field_of(asked, "state") && field_of(asked, "state").size() >= 40,
+            ("the page to sign in with ChatGPT: " + page.toString()).toLatin1().constData()
+        );
+        const auto browse = [&](const QByteArray& target){
+            QTcpSocket browser;
+            QEventLoop reading;
+            QObject::connect(&browser, &QTcpSocket::disconnected, &reading, &QEventLoop::quit);
+            QObject::connect(&browser, &QTcpSocket::connected, &browser, [&]{
+                browser.write("GET " + target + " HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+            });
+            browser.connectToHost(QString("127.0.0.1"), (quint16)back.port());
+            QTimer::singleShot(5000, &reading, &QEventLoop::quit);
+            reading.exec();
+            return QString::fromLatin1(browser.readAll().left(12));
+        };
+        transport.errors = {{200, QJsonDocument(chatgpt_tokens(
+            "access-1", "refresh-1", made_up_token(claims_for("client-1", "user-1", field_of(asked, "nonce").toLatin1()))
+        )).toJson()}};
+        const QString stranger = browse("/auth/callback?code=stolen&state=guessed&client_id=client-1");
+        check(
+            stranger == "HTTP/1.1 404" && browse("/favicon.ico") == "HTTP/1.1 404" && transport.requests.empty() && error == "no answer",
+            "somebody else's page does not end the sign-in"
+        );
+        const QString came = browse("/auth/callback?code=a%2Bcode&client_id=client-1&state=" + field_of(asked, "state").toLatin1());
+        QTimer::singleShot(5000, &wait, &QEventLoop::quit);
+        if (error == "no answer"){
+            wait.exec();
+        }
+        const QUrlQuery sent = transport.requests.empty() ? QUrlQuery() : form_of(transport.requests.front().body);
+        check(
+            came == "HTTP/1.1 200" && error.isEmpty() && got.signed_in() && got.client == "client-1" && got.host.startsWith("urn:uuid:") &&
+            transport.requests.size() == 1 && transport.requests[0].url.toString() == "https://auth.openai.com/api/accounts/oauth/token" &&
+            field_of(sent, "code") == "a+code" && field_of(sent, "redirect_uri") == back.toString() &&
+            field_of(sent, "grant_type") == "authorization_code" &&
+            QString::fromLatin1(BrowserLogin::challenge_of(field_of(sent, "code_verifier").toLatin1())) == field_of(asked, "code_challenge"),
+            ("signing in with ChatGPT: " + came + " " + error).toLatin1().constData()
+        );
+
+        //  Once more, with what was kept of the first time. The user says no.
+        got.sign_out();
+        const ChatGptAccount kept = got;
+        ChatGptLogin second(transport, kept, [&](const ChatGptAccount& account, const QString& why){
+            got = account;
+            error = why;
+            wait.quit();
+        });
+        const QUrl next = second.start();
+        const QUrlQuery asks(next);
+        check(
+            field_of(asks, "client_id") == "client-1" && !asks.hasQueryItem("agent_name_hint") &&
+            field_of(asks, "login_hint") == TestBackend::CHATGPT_NAME && field_of(asks, "ext_agent_host_id") == kept.host &&
+            field_of(asks, "state") != field_of(asked, "state"),
+            "the second time OpenAI knows this program"
+        );
+        {
+            QTcpSocket browser;
+            QObject::connect(&browser, &QTcpSocket::connected, &browser, [&]{
+                browser.write("GET /auth/callback?error=access_denied&state=" + field_of(asks, "state").toLatin1() + " HTTP/1.1\r\n\r\n");
+            });
+            error = "no answer";
+            browser.connectToHost(QString("127.0.0.1"), (quint16)QUrl(field_of(asks, "redirect_uri")).port());
+            QTimer::singleShot(5000, &wait, &QEventLoop::quit);
+            wait.exec();
+        }
+        check(
+            error.contains("was not completed") && !got.signed_in() && got.client == "client-1" && transport.requests.size() == 1,
+            ("who says no in the browser is not signed in: " + error).toLatin1().constData()
+        );
+    }
+
+    //  Its tokens: each lasts an hour, and each renews once.
+    {
+        const QString path = folder + "/Assistant-SelfTest-ChatGpt.json";
+        QFile::remove(path);
+        ScriptedTransport transport;
+        SecretStore store(path);
+        ChatGptTokens tokens(transport, store, folder + "/Assistant-SelfTest-ChatGpt.lock");
+        const auto wait_for = [](const std::function<bool()>& done){
+            QEventLoop wait;
+            QTimer look;
+            QObject::connect(&look, &QTimer::timeout, &wait, [&]{
+                if (done()){
+                    wait.quit();
+                }
+            });
+            look.start(5);
+            QTimer::singleShot(5000, &wait, &QEventLoop::quit);
+            if (!done()){
+                wait.exec();
+            }
+        };
+        const auto next = [](const char* access, const char* refresh){
+            return std::make_pair(200, QJsonDocument(chatgpt_tokens(access, refresh, QString())).toJson());
+        };
+        bool passes = false;
+        int ended = 0;
+        tokens.on_end = [&]{
+            ended++;
+        };
+        const auto get = [&](const QString& refused){
+            std::pair<QString, QString> got;
+            bool came = false;
+            tokens.get(refused, [&](const QString& token, const QString& error, bool may_pass){
+                got = {token, error};
+                passes = may_pass;
+                came = true;
+            });
+            wait_for([&]{ return came; });
+            return got;
+        };
+        QString error;
+        check(get(QString()).second.contains("not signed in") && transport.requests.empty(), "no token without a sign-in");
+        ChatGptAccount account;
+        account.host = "urn:uuid:1";
+        account.client = "client-1";
+        account.user = "user-1";
+        account.name = TestBackend::CHATGPT_NAME;
+        account.access = "access-1";
+        account.refresh = "refresh-1";
+        account.expires = QDateTime::currentSecsSinceEpoch() + 3600;
+        check(
+            tokens.keep(account, error) && get(QString()).first == "access-1" && get("access-0").first == "access-1" &&
+            transport.requests.empty(),
+            "a token is used as long as it lasts"
+        );
+        {
+            std::vector<QString> got;
+            transport.errors = {next("access-2", "refresh-2")};
+            for (int time = 0; time < 2; time++){
+                tokens.get("access-1", [&](const QString& token, const QString&, bool){
+                    got.push_back(token);
+                });
+            }
+            wait_for([&]{ return got.size() == 2; });
+            const QUrlQuery sent = transport.requests.empty() ? QUrlQuery() : form_of(transport.requests.back().body);
+            check(
+                got == std::vector<QString>{"access-2", "access-2"} && transport.requests.size() == 1 &&
+                field_of(sent, "grant_type") == "refresh_token" && field_of(sent, "refresh_token") == "refresh-1" &&
+                field_of(sent, "client_id") == "client-1",
+                "two requests with a token that is over get the next one, which is asked for once"
+            );
+            SecretStore later(path);
+            const ChatGptAccount saved = ChatGptAccount::read(later.get(Secret::CHATGPT_ACCOUNT));
+            check(saved.refresh == "refresh-2" && saved.access == "access-2" && saved.host == account.host, "and it is kept for a new start");
+        }
+        account = tokens.account();
+        account.expires = QDateTime::currentSecsSinceEpoch() + 30;
+        tokens.keep(account, error);
+        transport.errors = {{503, "<html>"}};
+        const size_t until_now = transport.requests.size();
+        check(
+            get(QString()).first == "access-2" && transport.requests.size() == until_now + 1,
+            "OpenAI does not answer: the token is used until its time is over"
+        );
+        transport.errors = {{503, "<html>"}};
+        const std::pair<QString, QString> not_taken = get("access-2");
+        const bool passes_then = passes;
+        account.expires = QDateTime::currentSecsSinceEpoch() - 5;
+        tokens.keep(account, error);
+        transport.errors = {{503, "<html>"}};
+        const std::pair<QString, QString> busy = get(QString());
+        check(
+            not_taken.first.isEmpty() && passes_then && busy.first.isEmpty() && !busy.second.isEmpty() && passes &&
+            tokens.account().refresh == "refresh-2" && ended == 0,
+            ("and then it is told, still signed in: " + busy.second).toLatin1().constData()
+        );
+        {
+            //  Another start of the program did it in the meantime.
+            SecretStore other(path);
+            ChatGptAccount theirs = account;
+            theirs.access = "access-3";
+            theirs.refresh = "refresh-3";
+            theirs.expires = QDateTime::currentSecsSinceEpoch() + 3600;
+            other.set(Secret::CHATGPT_ACCOUNT, theirs.text(), error);
+            const size_t before = transport.requests.size();
+            check(
+                get(QString()).first == "access-3" && tokens.account().refresh == "refresh-3" && transport.requests.size() == before,
+                "the token that another start of the program got is taken over"
+            );
+        }
+        transport.errors = {{400, "{\"error\":\"invalid_grant\",\"error_description\":\"No.\"}"}};
+        const std::pair<QString, QString> over = get("access-3");
+        const size_t asked = transport.requests.size();
+        check(
+            over.second.contains("not signed in") && !passes && ended == 1 && !tokens.account().signed_in() &&
+            tokens.account().client == "client-1" &&
+            get(QString()).first.isEmpty() && transport.requests.size() == asked,
+            "a sign-in that OpenAI ended is told, and not asked for again"
+        );
+        const auto sign_out = [&](const char* where, int status){
+            account.access = "access-4";
+            account.refresh = "refresh-4";
+            tokens.keep(account, error);
+            transport.requests.clear();
+            transport.errors = {{200, QByteArray("{\"revocation_endpoint\":\"") + where + "\"}"}, {status, "{}"}};
+            int confirmed = -1;
+            tokens.sign_out(error, [&](bool yes){
+                confirmed = yes ? 1 : 0;
+            });
+            const bool at_once = !tokens.account().signed_in();
+            wait_for([&]{ return confirmed >= 0; });
+            transport.errors.clear();
+            return at_once ? confirmed : -2;
+        };
+        check(
+            sign_out("https://auth.openai.com/api/accounts/oauth/revoke", 200) == 1 && transport.requests.size() == 2 &&
+            field_of(form_of(transport.requests[1].body), "token") == "refresh-4" &&
+            sign_out("https://auth.openai.com/api/accounts/oauth/revoke", 500) == 0 &&
+            sign_out("https://example.com/revoke", 200) == 0 && transport.requests.size() == 1,
+            "signing out ends it here at once, and then at OpenAI alone"
+        );
+        QFile::remove(path);
+    }
+
+    //  A request on a ChatGPT plan.
+    {
+        ScriptedTransport transport;
+        transport.stream = make_openai_stream(QJsonArray{
+            QJsonObject{{"type", "text"}, {"text", "A door."}},
+            QJsonObject{{"type", "tool_use"}, {"id", "call_1"}, {"name", "look"}, {"input", QJsonObject()}},
+        });
+        OtherModel plan;
+        static_cast<ModelFacts&>(plan) = read_chatgpt_models(CHATGPT_MODELS).front().facts;
+        plan.service = AiService::CHATGPT;
+        plan.base_url = OPENAI_URL;
+        plan.model = "gpt-6.2-sol";
+        plan.name = "GPT-6.2 Sol";
+        plan.key = "access-0";
+        ClaudeClient client(transport, []{
+            return QString("sk-ant-not-for-openai");
+        });
+        client.set_retry_scale(0);
+        double spent = 0;
+        client.set_spending(
+            []{
+                return QString("The limit of the day is reached.");
+            },
+            [&](const Usage& used){
+                spent += used.cost_usd;
+            }
+        );
+        client.set_other_model([&plan](AiUse){
+            return plan;
+        });
+        int number = 1;
+        int busy = 0;
+        client.set_token_source([&](const QString& refused, ClaudeClient::TokenDone done){
+            if (busy > 0){
+                busy--;
+                done(QString(), "busy", true);
+                return;
+            }
+            if (refused == "access-" + QString::number(number)){
+                number++;
+            }
+            done(number > 90 ? QString() : "access-" + QString::number(number), "signed out", false);
+        });
+        ClaudeRequest request;
+        request.model = "claude-sonnet-5-6";
+        request.max_tokens = 32000;
+        request.effort = "low";
+        request.system = "You play.";
+        request.use = AiUse::PLAY;
+        request.tools = QJsonArray{QJsonObject{
+            {"name", "look"}, {"description", "Looks."}, {"input_schema", QJsonObject{{"type", "object"}}},
+        }};
+        request.messages = QJsonArray{
+            QJsonObject{{"role", "user"}, {"content", "Play."}},
+            QJsonObject{{"role", "assistant"}, {"content", QJsonArray{
+                QJsonObject{{"type", "tool_use"}, {"id", "a"}, {"name", "look"}, {"input", QJsonObject()}},
+            }}},
+            QJsonObject{{"role", "user"}, {"content", QJsonArray{
+                QJsonObject{{"type", "tool_result"}, {"tool_use_id", "a"}, {"content", "Seen."}},
+            }}},
+        };
+        const auto ask = [&]{
+            QEventLoop wait;
+            ClaudeReply answered;
+            answered.error_message = "no answer";
+            const std::shared_ptr<HttpCall> asked = client.send(request, ClaudeEvents(), [&](const ClaudeReply& answer){
+                answered = answer;
+                wait.quit();
+            });
+            QTimer::singleShot(10000, &wait, &QEventLoop::quit);
+            if (answered.error_message == "no answer"){
+                wait.exec();
+            }
+            return answered;
+        };
+        const auto bearer = [&](size_t index){
+            for (const HttpHeader& header : transport.requests.at(index).headers){
+                if (header.name == "authorization"){
+                    return QString::fromLatin1(header.value);
+                }
+            }
+            return QString();
+        };
+        ClaudeReply reply = ask();
+        const QJsonObject body = QJsonDocument::fromJson(transport.requests.back().body).object();
+        QStringList fields = body.keys();
+        fields.sort();
+        const QJsonObject group = body.value("tools").toArray().at(0).toObject();
+        check(
+            reply.ok && transport.requests.size() == 1 && transport.requests[0].url.toString() == "https://api.openai.com/v1/responses" &&
+            bearer(0) == "Bearer access-1" && fields.join(' ') == "input instructions model reasoning store stream tools" &&
+            !body.value("store").toBool(true) && body.value("stream").toBool() && body.value("input").isArray(),
+            ("a request on a ChatGPT plan, without what it refuses: " + fields.join(' ') + " " + reply.error_message).toLatin1().constData()
+        );
+        check(
+            body.value("tools").toArray().size() == 1 && group.value("type").toString() == "namespace" &&
+            group.value("tools").toArray().at(0).toObject().value("name").toString() == "look" &&
+            body.value("input").toArray().at(1).toObject().value("namespace").toString() == group.value("name").toString() &&
+            reply.stop_reason == "tool_use" && reply.content.last().toObject().value("name").toString() == "look",
+            "its tools are in a group, and are called by their own name"
+        );
+        check(
+            reply.usage.cost_known && reply.usage.cost_usd == 0 && spent == 0 && reply.usage.tokens() > 0,
+            "it costs nothing, and the cost limits do not stop it"
+        );
+
+        const auto error_of = [](const char* type, const char* code, const char* message){
+            return QByteArray("{\"error\":{\"type\":\"") + type + "\",\"code\":\"" + code + "\",\"message\":\"" + message + "\"}}";
+        };
+        const auto after = [&](std::vector<std::pair<int, QByteArray>> errors){
+            transport.requests.clear();
+            transport.errors = std::move(errors);
+            const ClaudeReply answered = ask();
+            transport.errors.clear();
+            return answered;
+        };
+        const QByteArray expired = error_of("authentication_error", "token_expired", "Your token has expired.");
+        reply = after({{401, expired}});
+        check(
+            reply.ok && transport.requests.size() == 2 && bearer(0) == "Bearer access-1" && bearer(1) == "Bearer access-2",
+            "a token that is over: once more with the next one"
+        );
+        reply = after({{401, expired}, {401, expired}});
+        check(
+            !reply.ok && transport.requests.size() == 2 && reply.error_message.contains("Sign in again"),
+            ("and only once: " + reply.error_message).toLatin1().constData()
+        );
+        reply = after({{429, error_of("rate_limit_error", "subscription_sharing_usage_limit_exceeded", "Later.")}});
+        check(
+            !reply.ok && transport.requests.size() == 1 && reply.error_message.contains("used up for now"),
+            ("a plan that is used up is not asked again: " + reply.error_message).toLatin1().constData()
+        );
+        reply = after({{403, error_of("permission_error", "subscription_sharing_user_not_eligible", "No.")}});
+        check(!reply.ok && transport.requests.size() == 1 && reply.error_message.contains("Plus or Pro"), "a plan that does not have this");
+        reply = after({{503, error_of("server_error", "subscription_sharing_usage_unavailable", "Busy.")}});
+        check(reply.ok && transport.requests.size() == 2, "OpenAI does not know for a moment: it is asked again");
+        busy = 2;
+        reply = after({});
+        const bool survived = reply.ok && transport.requests.size() == 1 && busy == 0;
+        busy = 1000;
+        reply = after({});
+        check(
+            survived && !reply.ok && reply.error_type == "network" && reply.error_message == "busy" && transport.requests.empty() &&
+            busy > 900,
+            "a sign-in that cannot be renewed for a moment does not end a request, one that stays so does"
+        );
+        busy = 0;
+
+        request.use = AiUse::VIEWERS;
+        reply = after({});
+        check(
+            !reply.ok && transport.requests.empty() && reply.error_type == "not_for_viewers" &&
+            reply.error_message.contains("viewers of the stream"),
+            "what viewers of the stream start does not go to the user's plan"
+        );
+        plan.service = AiService::OPENAI;
+        plan.key = "sk-proj-test";
+        client.set_spending(nullptr, nullptr);
+        reply = after({});
+        check(reply.ok && bearer(0) == "Bearer sk-proj-test", "but it does to a key of OpenAI");
+        plan.service = AiService::CHATGPT;
+        request.use = AiUse::CHAT;
+        number = 91;
+        reply = after({});
+        check(!reply.ok && transport.requests.empty() && reply.error_message == "signed out", "signed out in the meantime: nothing is asked");
     }
 
     //  Text files: their line ends and the mark in front come back as they were.
@@ -2226,6 +3457,8 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         settings.openrouter_model.facts.output_usd = 10;
         settings.openrouter_model.facts.max_output = 128000;
         settings.openrouter_model.facts.effort = true;
+        settings.openai_model.id = "gpt-6-luna";
+        settings.openai_play_model.id = "gpt-6.2-sol";
         check(settings.save(settings_path), "the settings are saved");
         Settings again;
         again.load(settings_path);
@@ -2254,6 +3487,11 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             again.openrouter_model.facts.effort && again.openrouter_model.facts.pictures &&
             again.openrouter_play_model.id.isEmpty(),
             "the model at OpenRouter is back after a new start, with its price"
+        );
+        check(
+            again.openai_model.id == "gpt-6-luna" && again.openai_play_model.id == "gpt-6.2-sol" &&
+            Settings().openai_model.id == Models::OPENAI_DEFAULT && Settings().openai_play_model.id.isEmpty(),
+            "the models at OpenAI are back after a new start, and one is chosen from the start"
         );
         {
             //  As an earlier build saved it.

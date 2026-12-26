@@ -4,6 +4,8 @@
  *
  */
 
+#include "CommonFramework/ImageTools/ImageBoxes.h"
+#include "CommonFramework/ImageTools/ImageStats.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "PokemonLZA_PixelShares.h"
@@ -16,10 +18,19 @@ namespace PokemonLZA{
 
 namespace{
 
-//  The controls hint's sky blue: blue over 200, green over 160, blue over red by 60.
+//  The controls hint's sky blue: blue over 180, green over 145, blue over red by 50 (a
+//  dark capture card shows it as (117, 184, 207)).
 double sky_blue_share(const ImageViewRGB32& screen, const ImageFloatBox& box){
     return share_of(screen, box, [](Color pixel){
-        return pixel.blue() > 200 && pixel.green() > 160 && pixel.blue() > pixel.red() + 60;
+        return pixel.blue() > 180 && pixel.green() > 145 && pixel.blue() > pixel.red() + 50;
+    });
+}
+
+//  The share of `box` with green under 85% of `card`'s average green: the "?" on it.
+double darker_share(const ImageViewRGB32& screen, const ImageFloatBox& box, const ImageFloatBox& card){
+    const double limit = 0.85 * image_average(extract_box_reference(screen, card)).g;
+    return share_of(screen, box, [limit](Color pixel){
+        return pixel.green() < limit;
     });
 }
 
@@ -46,9 +57,10 @@ void ControlsHintDetector::make_overlays(VideoOverlaySet& items) const{
     }
 }
 
-//  With the hint up the card is 88%+ sky blue, the "?" at most 48%, nothing around it.
-//  A sky behind comes closest (card 76%, but "?" 100%, around 54%). More rows raise the
-//  card (three rows: 16-24 px), so it is searched from 60 px above to 20 px below.
+//  With the hint up the card is 88%+ sky blue, nothing around it, and the "?" is darker
+//  than the card on 56%+ of its box, also on the capture cards with the most different
+//  colors. A sky behind has no "?". More rows raise the card (three rows: 16-24 px), so
+//  it is searched from 60 px above to 20 px below.
 bool ControlsHintDetector::detect(const ImageViewRGB32& screen){
     for (double dy = -60; dy <= 20; dy += 2){
         if (card_at(screen, dy)){
@@ -59,7 +71,8 @@ bool ControlsHintDetector::detect(const ImageViewRGB32& screen){
 }
 
 bool ControlsHintDetector::card_at(const ImageViewRGB32& screen, double dy) const{
-    if (sky_blue_share(screen, shifted(m_card, /*dx=*/0, dy)) < 0.80 || sky_blue_share(screen, shifted(m_glyph, /*dx=*/0, dy)) > 0.70){
+    const ImageFloatBox card = shifted(m_card, /*dx=*/0, dy);
+    if (sky_blue_share(screen, card) < 0.80 || darker_share(screen, shifted(m_glyph, /*dx=*/0, dy), card) < 0.35){
         return false;
     }
     for (const ImageFloatBox& box : m_around){

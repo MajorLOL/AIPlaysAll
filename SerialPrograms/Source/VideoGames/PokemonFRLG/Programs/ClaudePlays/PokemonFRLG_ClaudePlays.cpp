@@ -1184,7 +1184,7 @@ ClaudePlays::ClaudePlays()
         "AutoStory. It is slow next to a program made for one task (every decision is a request to the AI), "
         "and it can get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
@@ -1525,6 +1525,13 @@ ChatDeviationResult play_chat_deviation(
             return result;
         }
     }
+    //  (Before the chat hears that it starts, and bets on it.)
+    const std::string unavailable = PlaySession::why_unavailable(context, true, true);
+    if (!unavailable.empty()){
+        env.log("Twitch: the deviation cannot be played: " + unavailable, COLOR_RED);
+        result.note = "The AI is not available right now, so nothing was played.";
+        return result;
+    }
     const int64_t limit = stream.next_limit();
     stream.deviation_begins(limit);
     env.log(
@@ -1532,12 +1539,6 @@ ChatDeviationResult play_chat_deviation(
         Twitch::clock_text(limit) + ".",
         COLOR_PURPLE
     );
-    const std::string unavailable = PlaySession::why_unavailable(context);
-    if (!unavailable.empty()){
-        env.log("Twitch: the deviation cannot be played: " + unavailable, COLOR_RED);
-        result.note = "The AI is not available right now, so nothing was played.";
-        return result;
-    }
     result.played = true;
 
     //  The deviation plays in a scope of its own, that the watch cancels at
@@ -1574,8 +1575,9 @@ ChatDeviationResult play_chat_deviation(
     FrlgGame game(session, &layer, takeover);
     const TakeOverState state(take_over, rt);
     DetourHost host(session, stream, takeover, limit, (bool)rescue_goal, take_over);
-    const Plays::Model model = option.MODEL;
-    PlaySession claude(Plays::make_setup(game, model));
+    PlaySession::Setup setup = Plays::make_setup(game, option.MODEL);
+    setup.viewers = true;
+    PlaySession claude(std::move(setup));
     Plays::Limits limits;
     limits.max_actions = 300;
     limits.max_cost = option.MAX_COST;
@@ -1685,10 +1687,11 @@ StoryRescueResult play_story_rescue(
     const std::string& goal, double max_cost, uint32_t max_actions, int64_t limit_ms,
     AIPlaysAll::ClaudePlays::TakeoverOptions* takeover_options,
     const std::string& title,
-    const StoryTakeOver* take_over
+    const StoryTakeOver* take_over,
+    bool viewers
 ){
     StoryRescueResult result;
-    const std::string unavailable = PlaySession::why_unavailable(context);
+    const std::string unavailable = PlaySession::why_unavailable(context, true, viewers);
     if (!unavailable.empty()){
         result.note = "The AI cannot play: " + unavailable;
         return result;
@@ -1726,7 +1729,9 @@ StoryRescueResult play_story_rescue(
     FrlgGame game(session, &layer, takeover);
     FrlgHost host(session, nullptr, takeover, take_over);
     //  The cheapest model: a rescue is a short walk, and its budget small.
-    PlaySession claude(Plays::make_setup(game, Plays::Model::HAIKU));
+    PlaySession::Setup setup = Plays::make_setup(game, Plays::Model::HAIKU);
+    setup.viewers = viewers;
+    PlaySession claude(std::move(setup));
     Plays::Limits limits;
     limits.max_actions = max_actions;
     limits.max_cost = max_cost;

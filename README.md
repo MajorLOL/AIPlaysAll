@@ -35,7 +35,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game to the Wild Area ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
-| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
+| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT with a key or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen, Ruby / Sapphire / Emerald, and Game Boy and Game Boy Color games such as Pokémon Red and Gold, in the built-in mGBA emulator |
 | 🔶 | **Twitch** (in test, being debugged on live streams now): AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you. Detours and chat commands still go wrong at times |

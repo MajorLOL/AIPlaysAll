@@ -28,9 +28,11 @@
 #include <QStringList>
 #include "Assistant_Agent.h"
 #include "Assistant_Budget.h"
+#include "Assistant_ChatGpt.h"
 #include "Assistant_Claude.h"
 #include "Assistant_GitHub.h"
 #include "Assistant_Http.h"
+#include "Assistant_OpenAi.h"
 #include "Assistant_OpenRouter.h"
 #include "Assistant_Settings.h"
 #include "Assistant_Tools.h"
@@ -118,8 +120,9 @@ public:
     Agent& agent(){ return *m_agent; }
     const ToolSet& tools() const{ return m_tools; }
 
-    //  The AI that the user chose for that is set up: Claude with its key, a
-    //  model at OpenRouter, or a local one.
+    //  The AI that the user chose for that is set up, and may be used for it:
+    //  Claude, a model at OpenAI or OpenRouter with its key, the user's ChatGPT
+    //  plan, or a local one.
     bool has_ai(AiUse use) const;
 
     //  Who answers when it is not Claude (not active: Claude does), as the
@@ -127,7 +130,8 @@ public:
     //  then, and no other AI takes its place (Assistant_Claude.h).
     OtherModel other_model(AiUse use) const;
     //  That service's model as the settings have it, whether the user chose the
-    //  service now or not. "use": OpenRouter can have one for each.
+    //  service now or not. "use": each can have one for the chat, and one for
+    //  what plays.
     OtherModel model_of(AiService service, AiUse use) const{
         return Assistant::model_of(m_settings, *m_secrets, service, use);
     }
@@ -135,20 +139,34 @@ public:
     //  The models of the local model's server, once a test asked it (their
     //  names).
     const std::vector<ModelChoice>& local_models() const{ return m_local_models; }
-    //  The models of OpenRouter, once refresh_openrouter_models() asked for
-    //  them.
-    const std::vector<ModelChoice>& openrouter_models() const{ return m_openrouter_models; }
+    //  The models of a service with a list, once refresh_service_models() asked
+    //  for them. (Before that, of OpenAI: the ones that this version knows.)
+    const std::vector<ModelChoice>& service_models(AiService service) const;
+    bool has_service_models(AiService service) const{ return m_service_models.count(service) != 0; }
     //  Also brings the prices of the models in the settings up to date. An
     //  empty error: it worked.
-    void refresh_openrouter_models(std::function<void(const QString& error)> done);
+    void refresh_service_models(AiService service, std::function<void(const QString& error)> done);
+    //  Another key or account: the list of OpenAI and of ChatGPT depends on it.
+    void forget_service_models(AiService service);
+    //  The model that a service answers with as long as the user chose none.
+    //  Without an id: they have to choose one.
+    ChosenModel usual_model(AiService service) const;
+    //  Whether its list came in, and does not have this model.
+    bool lacks_model(AiService service, const QString& id) const;
     //  Signs in at OpenRouter with the browser and keeps the key. Returns the
     //  page to open (empty: it cannot be done here). An empty error: there is a
     //  key now.
     QUrl sign_in_openrouter(std::function<void(const QString& error)> done);
+    //  The user's sign-in with ChatGPT (Assistant_ChatGpt.h).
+    ChatGptTokens& chatgpt(){ return *m_chatgpt; }
+    ChatGptAccount chatgpt_account() const{ return m_chatgpt->account(); }
+    //  Signs in with the browser, as sign_in_openrouter() does. "another": not
+    //  with the account of the last time.
+    QUrl sign_in_chatgpt(bool another, std::function<void(const QString& error)> done);
     //  It waits for the browser.
-    bool signing_in() const{ return m_openrouter_login != nullptr; }
+    bool signing_in(AiService service) const;
     //  Waits no longer, and says nothing about it.
-    void stop_signing_in(){ m_openrouter_login.reset(); }
+    void stop_signing_in(AiService service);
 
     //  Tries a model of another service: whether the service answers and takes
     //  the key, whether the model calls a tool, and whether it sees the picture
@@ -166,6 +184,8 @@ public:
     //  What Claude's watch has to tell: a line for the user, and whether it
     //  is a problem.
     std::function<void(const QString& line, bool problem)> on_watch;
+    //  OpenAI ended the sign-in with ChatGPT.
+    std::function<void()> on_sign_in_ended;
 
     //  The repository the tools work on.
     Repository repository() const;
@@ -195,6 +215,9 @@ public:
     std::function<void()> on_show_changes;
 
 private:
+    void list_chatgpt(
+        const QString& refused, std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
+    );
     //  Tells the rest of the program where the AI that plays is
     //  (Assistant_Place.h).
     void tell_place() const;
@@ -205,6 +228,7 @@ private:
     std::unique_ptr<SecretStore> m_secrets;
     Settings m_settings;
     std::unique_ptr<SpendLedger> m_ledger;
+    std::unique_ptr<ChatGptTokens> m_chatgpt;
     std::unique_ptr<ClaudeClient> m_claude;
     std::unique_ptr<GitHubClient> m_github;
     std::unique_ptr<Workspace> m_workspace;
@@ -212,8 +236,11 @@ private:
     std::unique_ptr<Agent> m_agent;
     std::vector<ModelChoice> m_models;
     std::vector<ModelChoice> m_local_models;
-    std::vector<ModelChoice> m_openrouter_models;
+    std::map<AiService, std::vector<ModelChoice>> m_service_models;
+    //  All that OpenAI listed for the key: see OpenAiList.
+    QStringList m_openai_ids;
     std::unique_ptr<OpenRouterLogin> m_openrouter_login;
+    std::unique_ptr<ChatGptLogin> m_chatgpt_login;
     //  After the client: it goes first.
     std::unique_ptr<Watcher> m_watcher;
     std::map<const void*, std::function<void()>> m_at_end;

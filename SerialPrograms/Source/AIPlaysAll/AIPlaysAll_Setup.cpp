@@ -2997,9 +2997,9 @@ private:
             row.literal = true;
             row.chips = wired_only
                 ? std::vector<MenuChip>{{"For this console", ChipKind::ORANGE_FILL}, {"Wired", ChipKind::RING}}
-                //  The quickest, recommended first: wired, no Bluetooth in
-                //  between (8 ms between two presses against 15 ms, and no
-                //  variation in the timing).
+                //  Recommended first: wired, no Bluetooth in between, so the
+                //  timing varies by less than 1 ms against 2 to 10 ms (Pokemon
+                //  Automation's list of controllers).
                 : std::vector<MenuChip>{{"Fastest", ChipKind::ORANGE_FILL}, {"Wired", ChipKind::RING}};
             if (wireless_only){
                 row.dim = true;
@@ -3634,33 +3634,34 @@ const BoardSpec& spec_for(const QString& board, const QString& console){
     };
     static const BoardSpec PICO_SPEC = {
         PICO, sizeof(PICO) / sizeof(PICO[0]),
-        "Wireless, set up over USB. Seven short steps. The wired ESP32-S3 is quicker.", "NS1: Wireless Pro Controller",
+        "Wireless, set up over USB. Seven short steps. The wired ESP32-S3 is steadier.", "NS1: Wireless Pro Controller",
         2, 3, 4, 5, 6, false
     };
     static const BoardSpec ESP32_SPEC = {
         ESP32, sizeof(ESP32) / sizeof(ESP32[0]),
-        "Wireless. The program flashes it for you. Seven short steps. The wired ESP32-S3 is quicker.", "NS1: Wireless Pro Controller",
+        "Wireless. The program flashes it for you. Seven short steps. The wired ESP32-S3 is steadier.", "NS1: Wireless Pro Controller",
         1, 3, 4, 5, 6, false
     };
     static const BoardSpec ESP32S3_SPEC = {
         ESP32S3, sizeof(ESP32S3) / sizeof(ESP32S3[0]),
-        "Wired: the quickest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
+        "Wired: the steadiest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
         2, -1, 4, 5, 5, true
     };
-    //  The Switch 2: the same steps, but its own Pro Controller type is the
-    //  quickest (5 ms between two presses against 8 ms). Pokemon Automation
+    //  The Switch 2: the same steps, but its own Pro Controller type could be
+    //  the quickest (the console asks its own pad for its buttons every 4 ms
+    //  by cable; not measured with a board). Pokemon Automation
     //  offers the NS2 types only in its developer mode; AIPlaysAll lets them
     //  through as experimental (controller_is_valid() in SerialPABotBase.cpp),
     //  but the board's firmware must list the type too, and today's does not
     //  list the NS2 Pro Controller yet. So the step names both.
     static const StepText ESP32S3_SWITCH2[] = {
         ESP32S3[0], ESP32S3[1], ESP32S3[2], ESP32S3[3], ESP32S3[4],
-        {"Connect to the Switch", "Pick NS2: Wired Pro Controller as the type if the list has it: the quickest, 5 ms between two presses. It is experimental, not yet tested on a Switch 2, and it shows up only once the board's firmware offers it, which today's firmware does not yet. Otherwise pick NS1: Wired Pro Controller, 8 ms. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
+        {"Connect to the Switch", "Pick NS2: Wired Pro Controller as the type if the list has it: possibly the quickest. It is experimental, not yet tested on a Switch 2, and it shows up only once the board's firmware offers it, which today's firmware does not yet. Otherwise pick NS1: Wired Pro Controller. Click the video and press Enter. A controller shows up on the Switch.", Action::NONE},
         ESP32S3[6],
     };
     static const BoardSpec ESP32S3_SWITCH2_SPEC = {
         ESP32S3_SWITCH2, sizeof(ESP32S3_SWITCH2) / sizeof(ESP32S3_SWITCH2[0]),
-        "Wired: the quickest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
+        "Wired: the steadiest and the most reliable. The program flashes it for you. Seven short steps.", "NS1: Wired Pro Controller",
         2, -1, 4, 5, 5, true
     };
     if (board == "esp32"){
@@ -17497,7 +17498,7 @@ const std::vector<Canvas::TourStep>& Canvas::tour_steps() const{
         {"app:settings", "Settings",
             "The capture card, the sound, the language, the theme and the console. Ctrl+F searches them."},
         {"app:claude", "AI Assistant",
-            "Ask the AI about a program or the log, or let AI Plays play a game. It works with Claude, with nearly every other AI through OpenRouter, or with a model on your own computer."},
+            "Ask the AI about a program or the log, or let AI Plays play a game. It works with Claude, with GPT at OpenAI, with nearly every other AI through OpenRouter, or with a model on your own computer."},
         {"app:stream|app:twitch|app:discord", "Stream",
             "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live."},
         {"instances", "Installations",

@@ -12,7 +12,6 @@
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Logging/AbstractLogger.h"
-#include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/Time.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "Controllers/ControllerConnection.h"
@@ -20,7 +19,6 @@
 #include "Controllers/PABotBase2/SerialPABotBase2_Connection.h"
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
 #include "AIPlaysAll_BoardFirmware.h"
-#include "AIPlaysAll_Firmware.h"
 #include "AIPlaysAll_Switch2Wireless.h"
 
 namespace PokemonAutomation{
@@ -44,10 +42,6 @@ std::string ask_board(Logger& logger, CancellableScope& scope, const std::string
     if (poller.get_port(port).isNull()){
         return "";
     }
-    //  A connection that works makes its board the one of this installation.
-    //  This one only asks: who has a board already, keeps it.
-    const std::string kept = kept_board_port().toStdString();
-    ScopeExit keep([&]{ remember_board_port(kept); });
     SerialPABotBase::SerialPABotBase2_Connection connection(logger, port);
     const WallClock end = current_time() + std::chrono::seconds(15);
     while (connection.status() == ControllerConnection::Status::NOT_CONNECTED && current_time() < end){

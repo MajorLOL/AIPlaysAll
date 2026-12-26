@@ -1298,12 +1298,15 @@ void set_seat_target(int seat, Target target){
 //  The board of player 3 or 4: a board of its own on a serial port, with a
 //  connection of Pokemon Automation's (as a program opens it), not tied to a
 //  program. Made and dropped in the thread of the window.
+//  "installation_board": it is the board of the installation, for player 2
+//  without a program. The others are not remembered as that board.
 class ExtraBoard{
 public:
-    explicit ExtraBoard(const std::string& port)
+    ExtraBoard(const std::string& port, bool installation_board)
         : m_port(port)
         , m_option(true)
     {
+        m_option.m_first_console = installation_board;
         m_option.set_descriptor(std::make_shared<SerialPABotBase::SerialPABotBase2_Descriptor>(port));
         m_session.reset(new ControllerSession(global_logger_tagged(), m_option, std::nullopt));
     }
@@ -2193,7 +2196,7 @@ public:
         if (port.empty() || port == board_port(1) || port == board_port(2)){
             return;
         }
-        m_own.reset(new ExtraBoard(port));
+        m_own.reset(new ExtraBoard(port, true));
         ExtraBoard* board = m_own.get();
         set_seat_target(0, [board](const ControllerInputState& state){
             return board->send(state);
@@ -2234,7 +2237,7 @@ public:
         set_seat_target(seat, nullptr);
         m_boards[seat].reset();
         if (!port.empty()){
-            m_boards[seat].reset(new ExtraBoard(port));
+            m_boards[seat].reset(new ExtraBoard(port, false));
             ExtraBoard* board = m_boards[seat].get();
             set_seat_target(seat, [board](const ControllerInputState& state){
                 return board->send(state);

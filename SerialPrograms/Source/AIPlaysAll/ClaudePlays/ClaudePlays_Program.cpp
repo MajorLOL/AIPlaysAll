@@ -5,6 +5,7 @@
  *
  */
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <functional>
@@ -47,6 +48,7 @@
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Takeover.h"
+#include "AIPlaysAll/AIPlaysAll_ControllerRoute.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
@@ -55,6 +57,7 @@
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
@@ -316,6 +319,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -702,6 +711,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -761,6 +776,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -857,6 +878,12 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
+        return screen_now(use);
+    }
+    virtual void let_pass(std::chrono::milliseconds duration) override{
+        m_context.now().wait_for(duration);
+    }
+    virtual bool screen_now(const std::function<void(const ImageViewRGB32&)>& use) override{
         VideoSnapshot snapshot = m_env.console.video().snapshot();
         if (!snapshot){
             return false;
@@ -950,7 +977,7 @@ std::string setup_text(const GameProfile& profile){
         "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
@@ -1110,7 +1137,9 @@ GameRescueResult play_game_rescue(
     options.readers = game_has_readers(game_id);
     const ConsoleTraits& traits = console_traits(profile.console);
     options.picture_aspects = traits.picture_aspects;
-    options.timing = saved_timing(traits.code, traits.timing, [&](const std::string& text){
+    //  Kept for this console with this kind of controller (wired or wireless).
+    const std::string kept_as = measured_name(traits.code, controller_route(env.console.controller(0)));
+    options.timing = saved_timing(kept_as, traits.timing, [&](const std::string& text){
         env.log(text, COLOR_BLUE);
     });
 
@@ -1416,6 +1445,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
 
     //  The session, on the game's controller.
     auto session = [&](PlayConsole& console, CancellableScope& controller){
+        //  What is measured is kept for this console with this kind of
+        //  controller (wired or wireless).
+        const std::string kept_as = measured_name(traits.code, controller_route(env.console.controller(0)));
         ProgramHost host(env, controller, stats, OVERLAY_NOTES, &takeover);
         AnyGameOptions session_options = options;
         if (measure_timing){
@@ -1423,7 +1455,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             bool ok = false;
             std::string report;
             session_options.timing = measured_timing(
-                console, traits.code, options.timing,
+                console, kept_as, options.timing,
                 [&](const std::string& text, bool measured){
                     env.log(text, measured ? COLOR_BLUE : COLOR_ORANGE);
                     ok = measured;
@@ -1435,7 +1467,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             host.show(report, ok ? COLOR_GREEN : COLOR_ORANGE);
         }else if (press_ms == 0 && video_delay_ms == 0){
             //  Measured before on this console: that.
-            session_options.timing = saved_timing(traits.code, options.timing, [&](const std::string& text){
+            session_options.timing = saved_timing(kept_as, options.timing, [&](const std::string& text){
                 env.log(text, COLOR_BLUE);
             });
         }
@@ -1443,7 +1475,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             host.show("Testing the reaction time (100 x DOWN and UP in the menu)...", COLOR_PURPLE);
             bool passed = false;
             std::string report;
-            steadiness_test(console, traits.code, [&](const std::string& text, bool ok){
+            //  With the console's own press, or a longer one for a slow game.
+            const int test_press_ms = std::max(traits.timing.direction_ms, options.timing.direction_ms);
+            steadiness_test(console, kept_as, test_press_ms, [&](const std::string& text, bool ok){
                 env.log(text, ok ? COLOR_BLUE : COLOR_ORANGE);
                 passed = ok;
                 report = text;
@@ -1662,6 +1696,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::ZELDA_BOTW:
         return qRgb(0x2f, 0x6e, 0x8c);
+    case GameId::MONSTER_HUNTER_RISE:
+        return qRgb(0x8c, 0x2b, 0x33);
+    case GameId::MONSTER_HUNTER_XX:
+        return qRgb(0x6b, 0x4a, 0x24);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
@@ -1776,6 +1814,13 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){
         add_botw_programs(ret);
+    }
+    //  Monster Hunter Rise: Qurious Crafting and melding. XX: Kelbi Horns.
+    if (m_game == GameId::MONSTER_HUNTER_RISE){
+        add_monster_hunter_rise_programs(ret);
+    }
+    if (m_game == GameId::MONSTER_HUNTER_XX){
+        add_monster_hunter_xx_programs(ret);
     }
     //  Dragon Quest Monsters 4: loading the save until the screen shows the
     //  right words, the Monster Marathons and training with Auto-Battle.

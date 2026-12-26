@@ -8,9 +8,9 @@
 #include <string>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "PokemonFRLG_PokemonCenterFloorReader.h"
 
@@ -22,14 +22,19 @@ namespace PokemonFRLG{
 namespace{
 
 //  Measured on console B's 1080p captures (2026-11-12/13): the Fuchsia
-//  Center's floor reads 245..246, 241..242, 164..167. The range leaves out
-//  Route 21's sand (248, 233, 120) and Pallet Town's paths.
+//  Center's floor reads 245..246, 241..242, 164..167, and (217, 219, 150) in
+//  a dark capture card's colors. The blue of most of its shades is 0.61 to
+//  0.80 of the lower of red and green on the cards of the tests; that of
+//  Route 21's sand (248, 233, 120) and most of Pallet Town's paths is 0.44 to
+//  0.55. A card that shows more blue brings them closer: 0.59 for the sand on
+//  an Elgato, and 0.65 on a Shadowcast, where the sand reads as the floor.
 bool is_floor_colour(uint32_t pixel){
     const int red = (pixel >> 16) & 0xff;
     const int green = (pixel >> 8) & 0xff;
     const int blue = pixel & 0xff;
     const int red_green = red > green ? red - green : green - red;
-    return red >= 225 && green >= 225 && blue >= 140 && blue <= 200 && red_green <= 20;
+    const int low = red < green ? red : green;
+    return low >= 200 && 100 * blue >= 60 * low && 100 * blue <= 83 * low && red_green <= 20;
 }
 
 //  The floor covered 15 to 21% of the screen in the Center's far corner,
@@ -74,22 +79,24 @@ class Test_PokemonCenterFloorReader : public UnitTest{
 public:
     Test_PokemonCenterFloorReader(std::string image, bool expected)
         : UnitTest("PokemonFRLG::PokemonCenterFloorReader - " + image)
-        , m_image(UNIT_TEST_RESOURCE_PATH() + image)
+        , m_image(std::move(image))
         , m_expected(expected)
     {}
 
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        bool read = false;
-        try{
-            read = shows_pokemon_center_floor(ImageRGB32(m_image));
-        }catch (FileException& e){
-            //  The frames aren't in CI's CommandLineTests yet.
-            return UnitTestResult(UnitTestResult::SKIPPED, "File not found: " + e.message());
-        }
-        if (read == m_expected){
-            return true;
-        }
-        return std::format("Expected {}, read {}.", m_expected ? "a Center" : "no Center", read ? "a Center" : "none");
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        return run_with_test_image_distortions(logger, scope, name(), [this]() -> UnitTestResult{
+            bool read = false;
+            try{
+                read = shows_pokemon_center_floor(load_test_image(m_image));
+            }catch (FileException& e){
+                //  The frames aren't in CI's CommandLineTests yet.
+                return UnitTestResult(UnitTestResult::SKIPPED, "File not found: " + e.message());
+            }
+            if (read == m_expected){
+                return true;
+            }
+            return std::format("Expected {}, read {}.", m_expected ? "a Center" : "no Center", read ? "a Center" : "none");
+        });
     }
 
 private:

@@ -480,6 +480,16 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , EARN_MONEY(
+        "<b>Earn money for the Elite Four (experimental):</b><br>Before the training for Koga, battle two trainers "
+        "on Route 13 again and again with the VS Seeker, which the story picks up in Vermilion City. That brings "
+        "about 48,000 for the 20 Full Restores of the Elite Four, and leaves enough for a second try if the first one "
+        "is lost. The battles also train the starter for Koga, so it should cost hardly any extra time.<br>"
+        "That is calculated, not tested on a console yet. If it fails twice, or without the VS Seeker (a save from "
+        "after Lt. Surge that did not get it), the story goes on without it.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , KEEP_SWEET_SCENT(
         "<b>Keep Sweet Scent:</b><br>When a Pokemon can learn SWEET SCENT (Bulbasaur at level 25, Ivysaur and "
         "Venusaur at 29), it learns it in place of its weakest move, and it is never forgotten after that, as an "
@@ -518,14 +528,15 @@ AutoStory::AutoStory()
         "<b>The AI rescues when stuck (experimental):</b><br>When a step of the story fails and its own "
         "recoveries do not help (the player does not move after its 3 recoveries, or any failure twice from the "
         "same save), the AutoStory plays from the save up to that step again, and AI Plays gets a small budget for "
-        "that one step: the AI (Claude Haiku, "
-        "the cheapest model, with a Claude API key) looks at the screen and plays with the AutoStory's own walking, battles and text. "
+        "that one step: the AI (with a Claude API key: Claude Haiku, "
+        "the cheapest model) looks at the screen and plays with the AutoStory's own walking, battles and text. "
         "The program checks on the video whether the player stands where the step ends. If so, the AutoStory goes "
         "on from there by itself; if not, the retries go on as without this. Once a step, and not for buying, "
-        "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\" "
-        "(with your Claude API key each request is billed to you by Anthropic, and the pictures of the game go to Anthropic). Not with "
-        "the Twitch chat on: then the chat's rescue mission does this.<br>"
-        "<b>Not tested on a console yet,</b> and not with a real API key: watch it the first times.",
+        "training, catching and the PC boxes. Needs an AI, connected in the panel \"AI Assistant\": "
+        "the pictures of the game go to it, and with an API key its service bills you for each request. With the "
+        "Twitch chat on, the chat's rescue mission does this instead. (Not on a ChatGPT plan, which OpenAI lets only "
+        "you use: then it is this one.)<br>"
+        "<b>Not tested on a console yet,</b> and not with a real account: watch it the first times.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
@@ -662,6 +673,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(EXTRA_LEVELS);
     PA_ADD_OPTION(X_ITEMS);
     PA_ADD_OPTION(SHORT_STORY);
+    PA_ADD_OPTION(EARN_MONEY);
     PA_ADD_OPTION(KEEP_SWEET_SCENT);
     PA_ADD_OPTION(RESET_AT_START);
     PA_ADD_OPTION(SAVE_AFTER_HEAL);
@@ -2094,6 +2106,30 @@ void AutoStory::run_segment(
                 env.log(label + " Yes (option \"Short story\").", COLOR_BLUE);
             }
             break;
+        case StepType::SKIP_UNLESS_EARN:{
+            //  Trainers battled again and again, for the healing items of the
+            //  Elite Four. The story does not need it: when it fails twice in a
+            //  row, or without a VS SEEKER, it goes on after these steps.
+            const std::string place = story_prize_money_place();
+            const std::string why_not =
+                !rt.earn_money ? std::string("option \"Earn money for the Elite Four\" is off") :
+                rt.no_vs_seeker ? std::string("the bag has no VS SEEKER") :
+                rt.places.place_out(place) ? "it failed " + std::to_string(STORY_PLACE_FAILURES) + " times in a row" :
+                std::string();
+            if (!why_not.empty()){
+                env.log(
+                    label + " No (" + why_not + "): the next " + std::to_string(step.p0) + " steps are skipped.",
+                    COLOR_BLUE
+                );
+                i += (size_t)std::max(0, (int)step.p0);
+            }else{
+                env.log(label + " Yes (option \"Earn money for the Elite Four\").", COLOR_BLUE);
+                rt.trip_place = place;
+                rt.trip_last = i + (size_t)std::max(0, (int)step.p0);
+                rt.trip_fishing = false;
+            }
+            break;
+        }
         case StepType::SKIP_IF_OWNED:{
             //  A Pokemon that is there once (a gift, one that stands on the
             //  map): the table has it from a run before.
@@ -2809,13 +2845,21 @@ void AutoStory::run_segment(
                 break;
             }
             int quantity = step.p1;
-            if (step.p3 == 1 && league_again_segment(segment.id)){
+            const int keep = step.p3 >= 1000 ? (int)step.p3 : 0;
+            bool up_to = step.p3 == 1;
+            if (up_to && !league_again_segment(segment.id) && (step.p2 == 1 ? rt.bag_revives : rt.bag_restores) < 0){
+                //  Before the first League, and how many the bag has is not
+                //  known: the bag has none, or what a lost try left. All of them,
+                //  rather than count on some that may not be there.
+                up_to = false;
+            }
+            if (up_to && league_again_segment(segment.id)){
                 //  The healing items of the League again: how many depends
                 //  on the team.
                 check_short_team(env, rt);
                 quantity = story_league_kit(quantity, step.p2, rt.short_team);
             }
-            story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, step.p3 == 1);
+            story_buy(rt, step.p0, quantity, label, step.p2 > 0 ? step.p2 : 0, up_to, keep);
             if (step.p4 > 0){
                 rt.short_of_balls = false;
             }
@@ -3422,6 +3466,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             COLOR_BLUE
         );
     }
+    rt.earn_money = EARN_MONEY;
     rt.short_story = SHORT_STORY;
     rt.short_team = rt.short_story;
     rt.battle.keep_return = rt.short_story;
@@ -4115,6 +4160,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.chat_detour_waiting = [stream]{
             return stream->waiting().has_value();
         };
+        //  The streamer hears it now, not after the first vote.
+        const std::string no_detours = AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true);
+        if (!no_detours.empty()){
+            env.log("Twitch: the AI cannot play what the chat votes for: " + no_detours, COLOR_ORANGE);
+        }
     };
     auto stop_twitch = [&]{
         rt.battle.shiny_ask = nullptr;
@@ -4449,7 +4499,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
             const StoryRescueResult way_back = play_story_rescue(
                 env, context, goal, AIPlaysAll::Twitch::global_twitch_settings().MAX_COST, 80, limit_ms,
-                &TAKEOVER, "The AI walks back"
+                &TAKEOVER, "The AI walks back", nullptr, true
             );
             twitch->add_cost(way_back.for_budget);
             back = story_back_to_spot(rt, spot, facing, where);
@@ -4478,13 +4528,23 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     //  AutoStory came back to it from the save, and the AI plays that one step
     //  from here, with a tip of the Twitch chat if the chat is on. Reached (the
     //  video is asked where the player stands): the path goes on after it.
+    //  With the chat on and an AI that does not play for viewers (a ChatGPT
+    //  plan), it is the user's own rescue (CLAUDE_RESCUE).
     rt.rescue_here = [&](size_t step) -> size_t{
         const StorySegment& segment = script.segments[current_segment];
         const auto found = rescue_plans.find({current_segment, step});
         rt.rescue_steps.erase({segment.id, step});
-        if (found == rescue_plans.end() || rt.in_safari || rt.laps.on ||
-            (!twitch && (!CLAUDE_RESCUE || claude_rescues >= RESCUE_COUNT))
-        ){
+        if (found == rescue_plans.end() || rt.in_safari || rt.laps.on){
+            return step;
+        }
+        const std::string no_chat_rescue = twitch
+            ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true)
+            : std::string();
+        const bool chat_rescue = twitch && no_chat_rescue.empty();
+        if (!chat_rescue && (!CLAUDE_RESCUE || claude_rescues >= RESCUE_COUNT)){
+            if (twitch){
+                env.log("AI rescue: not possible: " + no_chat_rescue + " The program tries the step itself.", COLOR_ORANGE);
+            }
             return step;
         }
         const StoryRescuePlan plan = found->second;
@@ -4545,7 +4605,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         bool played = false;
         bool reached = false;
         std::string note;
-        if (twitch){
+        if (chat_rescue){
             env.log("Twitch: a rescue mission: the chat gives a tip, and the AI tries this one step: " + label + ".", COLOR_PURPLE);
             const AIPlaysAll::Twitch::Choice tip = twitch->rescue_vote(where, context);
             const ChatDeviationResult rescue = play_chat_deviation(
@@ -4741,7 +4801,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             }
             stats.segments++;
             env.update_stats();
-            failures = 0;
+            //  (Not after a segment that was passed over without a save, its
+            //  option being off: a reset comes back to in front of it, and a
+            //  failure after it is one more from the same save.)
+            if (rt.resume_at != (size_t)-1){
+                failures = 0;
+            }
             if (std::string(segment.id).find("_CHAMPION") != std::string::npos){
                 league_again_losses = 0;
             }
@@ -5425,7 +5490,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the Twitch chat (its rescue mission) after two failures from
                 //  this save, without it with CLAUDE_RESCUE, then also after
                 //  one where the player did not move after the 3 recoveries of
-                //  the walk. Once a step, and CLAUDE_RESCUE at most RESCUE_COUNT
+                //  the walk. (With the chat on, but an AI that does not play for
+                //  viewers: CLAUDE_RESCUE, after two failures.) Once a step, and CLAUDE_RESCUE at most RESCUE_COUNT
                 //  times in a run. Not for a battle that was lost: the AI
                 //  fights with the program's own battle routine and the same
                 //  team (the chat may have a tip that helps, items say). Not
@@ -5437,9 +5503,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 //  the reset may be a third step's).
                 bool rescue_planned = false;
                 const bool stuck_walking = last_failure.find("does not move") != std::string::npos;
-                const bool rescue_now = twitch
-                    ? failures >= 2
-                    : CLAUDE_RESCUE && claude_rescues < RESCUE_COUNT && !whited_out && (failures >= 2 || stuck_walking);
+                const std::string no_chat_rescue = twitch && failures >= 2
+                    ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context, true, true)
+                    : std::string();
+                const bool own_rescue = (!twitch || !no_chat_rescue.empty()) &&
+                    CLAUDE_RESCUE && claude_rescues < RESCUE_COUNT && !whited_out && (failures >= 2 || stuck_walking);
+                const bool rescue_now = own_rescue || (twitch && failures >= 2);
                 if (rescue_now && !place_left_now && resume_segment == current_segment && current_segment <= last &&
                     rt.segment_id == segment.id
                 ){
@@ -5451,7 +5520,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         plan.why_not = "the AI had its try at this step";
                     }
                     if (plan.possible()){
-                        plan.why_not = AIPlaysAll::Assistant::PlaySession::why_unavailable(context);
+                        plan.why_not = own_rescue
+                            ? AIPlaysAll::Assistant::PlaySession::why_unavailable(context)
+                            : no_chat_rescue;
                     }
                     const std::string at = segment_name(segment) + " step " + std::to_string(rt.step_index + 1);
                     if (plan.possible()){

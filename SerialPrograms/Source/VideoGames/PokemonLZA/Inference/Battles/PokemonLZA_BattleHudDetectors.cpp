@@ -51,8 +51,9 @@ constexpr double LEFT_END_WIDTH = 0.03;
 constexpr double LEFT_END_SHARE = 0.8;
 
 //  BattleMarkersDetector: five 16 x 12 slots at x 405-513 (27 apart), y 806 on 1080p.
-//  In battle: one slot over 20% triangle blue (measured 0.27-0.44), and 3+ others
-//  6-50% white (measured 0.06-0.38 over light paving stone too) with no blue.
+//  In battle: one slot over 20% triangle blue (measured 0.30-0.50), and 3+ others
+//  6-70% white (measured 0.06-0.38 over light paving stone too, up to 0.62 on a capture
+//  card with too much contrast) with no blue.
 constexpr double SLOT_CENTRES_X[] = {405, 432, 459, 486, 513};
 constexpr double SLOT_WIDTH = 16;
 constexpr double SLOT_HEIGHT = 12;
@@ -61,14 +62,17 @@ constexpr double SLOT_TOP = 800;
 constexpr double TRIANGLE_SHARE = 0.2;
 constexpr double NO_TRIANGLE_SHARE = 0.05;
 constexpr double DOT_SHARE_MIN = 0.06;
-constexpr double DOT_SHARE_MAX = 0.5;
+constexpr double DOT_SHARE_MAX = 0.7;
 constexpr size_t DOTS_MIN = 3;
 constexpr int DOT_CHANNEL_SPREAD_MAX = 30;
 
-//  The triangle's blue: red 70 or less, green 150 to 210, blue 225 or more.
+//  The triangle's blue: red 70 or less, green 120 to 225, blue 185 or more and 15 over
+//  green (a dark capture card shows its blue as 210, one that shifts to green its green
+//  as 196 with blue 219).
 double triangle_share(const ImageViewRGB32& screen, const ImageFloatBox& box){
     return share_of(screen, box, [](Color pixel){
-        return pixel.red() <= 70 && pixel.green() >= 150 && pixel.green() <= 210 && pixel.blue() >= 225;
+        return pixel.red() <= 70 && pixel.green() >= 120 && pixel.green() <= 225 &&
+            pixel.blue() >= 185 && pixel.blue() >= pixel.green() + 15;
     });
 }
 
@@ -96,9 +100,12 @@ constexpr double TRAINER_BALL_BOTTOM_H = 8.0;
 constexpr double TRAINER_BALL_SHARE = 0.4;
 constexpr int TRAINER_BALL_WHITE_SPREAD_MAX = 40;
 
+//  Coral red (248, 98, 104): green no more than 40 over blue, which keeps out an orange
+//  roof (245, 165, 29).
 double trainer_ball_red_share(const ImageViewRGB32& screen, const ImageFloatBox& box){
     return share_of(screen, box, [](Color pixel){
-        return pixel.red() > 190 && pixel.red() > pixel.green() + 70 && pixel.red() > pixel.blue() + 60;
+        return pixel.red() > 190 && pixel.red() > pixel.green() + 70 && pixel.red() > pixel.blue() + 60 &&
+            pixel.green() <= pixel.blue() + 40;
     });
 }
 

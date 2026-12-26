@@ -103,7 +103,10 @@ ColorTransform3x4 compose(const ColorTransform3x4& first, const ColorTransform3x
 
 
 
-TestImageDistortionManager::TestImageDistortionManager(const std::string& test_repo_path){
+TestImageDistortionManager::TestImageDistortionManager(
+    const std::string& test_repo_path,
+    const std::map<std::string, std::string>& more_image_labels
+){
     const std::string folder = normalized_path(test_repo_path + "/") + "CaptureCardCalibration/";
 
     //  Capture setup label -> the transform from the true colors to the colors that setup captures.
@@ -132,6 +135,7 @@ TestImageDistortionManager::TestImageDistortionManager(const std::string& test_r
         for (const auto& item : json.to_object_throw(filename)){
             const std::string& label = item.second.to_string_throw(filename);
             if (label == "Unknown"){
+                m_unknown_images.emplace(item.first);
                 continue;
             }
             if (!setup_transforms.contains(label)){
@@ -143,15 +147,27 @@ TestImageDistortionManager::TestImageDistortionManager(const std::string& test_r
             m_image_labels.emplace(item.first, label);
         }
     }
+    for (const auto& item : more_image_labels){
+        if (!setup_transforms.contains(item.second)){
+            throw ParseException(
+                "\"" + item.first + "\" has the distortion label \"" + item.second +
+                "\", which has no transform in color_profile_to_transform.json."
+            );
+        }
+        m_more_labels.emplace(normalized_path(item.first), item.second);
+    }
 
     //  For each capture setup used by a test image, combine undoing its distortion with applying
     //  each test distortion. E.g. for an image captured with "Win-CheapCard" and the test distortion
     //  "Win-MYPIN", the combined transform turns the cheap card's colors into MYPIN's colors.
+    std::set<std::string> used_labels;
     for (const auto& item : m_image_labels){
-        const std::string& label = item.second;
-        if (m_transforms.contains(label)){
-            continue;
-        }
+        used_labels.emplace(item.second);
+    }
+    for (const auto& item : m_more_labels){
+        used_labels.emplace(item.second);
+    }
+    for (const std::string& label : used_labels){
         const ColorTransform3x4 undo = invert(setup_transforms.at(label), label);
         std::vector<std::optional<ColorTransform3x4>>& per_test_time_transform = m_transforms[label];
         for (size_t c = 0; c < m_test_distortion_labels.size(); c++){
@@ -200,8 +216,26 @@ const std::string* TestImageDistortionManager::image_label(const std::string& im
             "Test image paths must be relative to the test repo folder: " + image_path
         );
     }
-    auto iter = m_image_labels.find(normalized_path(image_path));
-    return iter == m_image_labels.end() ? nullptr : &iter->second;
+    std::string key = normalized_path(image_path);
+    auto iter = m_image_labels.find(key);
+    if (iter != m_image_labels.end()){
+        return &iter->second;
+    }
+    if (m_unknown_images.contains(key)){
+        return nullptr;
+    }
+    //  The image itself, then each folder it is in.
+    while (true){
+        iter = m_more_labels.find(key);
+        if (iter != m_more_labels.end()){
+            return &iter->second;
+        }
+        const size_t slash = key.rfind('/');
+        if (slash == std::string::npos){
+            return nullptr;
+        }
+        key.resize(slash);
+    }
 }
 
 
@@ -219,7 +253,10 @@ std::atomic<const TestImageDistortionManager*> global_manager(nullptr);
 }
 
 
-void enable_test_image_distortions(const std::string& test_repo_path){
+void enable_test_image_distortions(
+    const std::string& test_repo_path,
+    const std::map<std::string, std::string>& more_image_labels
+){
     static Mutex lock;
     //  Loaded once and kept until the program exits, so turning the runs off and on again
     //  doesn't reload the files.
@@ -227,7 +264,7 @@ void enable_test_image_distortions(const std::string& test_repo_path){
 
     std::lock_guard<Mutex> lg(lock);
     if (!manager){
-        manager = std::make_unique<const TestImageDistortionManager>(test_repo_path);
+        manager = std::make_unique<const TestImageDistortionManager>(test_repo_path, more_image_labels);
     }
     global_manager.store(manager.get(), std::memory_order_release);
 }

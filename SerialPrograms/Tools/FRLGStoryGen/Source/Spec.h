@@ -121,6 +121,7 @@ Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, 
 Json teach(int hm_rank, int party_slot, const std::string& move, const std::string& label = "", int forget = -1);
 Json teach_tm(int party_slot, const std::string& move);
 Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label);
+Json earn_money(const std::vector<Json>& sets, const std::string& label);
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls = 5);
 Json probe(const std::string& map_id, const Json& hub, const Json& targets, const std::string& name, const std::string& label = "");
 Json elevator(
@@ -135,6 +136,7 @@ struct BuyOpt{
     std::string kind = "";
     bool up_to = false;
     int wins = 0;
+    int keep = 0;
 };
 Json buy(const std::string& map_id, const Json& clerk_xy, int item_index, int quantity, const std::string& label, const BuyOpt& o = {});
 int ROPE_INDEX(const std::string& mart);

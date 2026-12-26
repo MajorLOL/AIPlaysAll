@@ -87,6 +87,7 @@ protected:
 
 private:
     class Card;
+    struct ServiceBox;
 
     QWidget* make_header();
     QWidget* make_chat_page();
@@ -128,23 +129,32 @@ private:
     QString key_state_text(Secret secret) const;
     void refresh_workspace_note();
     //  "AI services": who answers, and what each service needs for that.
-    QWidget* make_openrouter_box(QWidget* parent);
+    QWidget* make_service_box(QWidget* parent, ServiceBox& box);
+    //  Its field for a key, with the buttons under it.
+    void add_key_field(ServiceBox& box, QVBoxLayout* layout);
+    //  Of ChatGPT: the buttons to sign in and out.
+    void add_account_buttons(ServiceBox& box, QVBoxLayout* layout);
+    //  Signs in with the browser. "another": at ChatGPT, not with the account of
+    //  the last time.
+    void sign_in(ServiceBox& box, bool another);
     //  The user chose a service for everything, or for what plays.
     void choose_services();
     //  All of "AI services", as the settings have it.
     void refresh_services();
     //  After a change of who answers: the rest of the panel follows.
     void services_changed();
-    void refresh_openrouter();
-    //  Asks OpenRouter for its models, unless the panel has them.
-    void load_openrouter_models();
+    void refresh_service(ServiceBox& box);
+    //  Asks the service for its models, unless the panel has them.
+    void load_models(ServiceBox& box);
     //  The list of models of one of its two choices, as the settings have it.
-    void fill_openrouter_models(QComboBox* box, const ChosenModel& chosen);
+    void fill_models(const ServiceBox& box, QComboBox* combo, const ChosenModel& chosen);
     //  What the user picked or typed in that list.
-    void take_openrouter_model(QComboBox* box, ChosenModel& chosen, const QString& picked = QString());
-    void hide_openrouter_result();
-    void save_openrouter_key();
-    void test_openrouter();
+    void take_model(ServiceBox& box, QComboBox* combo, ChosenModel& chosen, const QString& picked = QString());
+    void hide_result(ServiceBox& box);
+    void save_key_of(ServiceBox& box);
+    //  Another key, or none.
+    void key_changed(ServiceBox& box, const QString& what);
+    void test_service(ServiceBox& box);
     //  The part of the settings for a local model, as the settings have it.
     void refresh_local_model();
     //  Takes what is in the fields of the local model into the settings.
@@ -199,24 +209,50 @@ private:
     //  The settings: AI services.
     QComboBox* m_service_choice = nullptr;
     QComboBox* m_play_choice = nullptr;
-    //  OpenRouter.
-    QWidget* m_openrouter_box = nullptr;
-    QLabel* m_openrouter_key_state = nullptr;
-    QLineEdit* m_openrouter_key = nullptr;
-    QLabel* m_openrouter_key_result = nullptr;
-    QLabel* m_openrouter_model_label = nullptr;
-    QComboBox* m_openrouter_model = nullptr;
-    QLabel* m_openrouter_facts = nullptr;
-    //  Only when what plays is at OpenRouter as well, but may be another model.
-    QWidget* m_openrouter_play_row = nullptr;
-    QComboBox* m_openrouter_play_model = nullptr;
-    QLabel* m_openrouter_play_facts = nullptr;
-    QCheckBox* m_openrouter_pictures = nullptr;
-    QLabel* m_openrouter_list_note = nullptr;
-    QPushButton* m_openrouter_test = nullptr;
-    QLabel* m_openrouter_result = nullptr;
-    //  Its list was asked for and did not come in yet.
-    bool m_openrouter_asking = false;
+    //  A service with a key or an account, and a list of models.
+    struct ServiceBox{
+        AiService service;
+        Secret secret;
+        ChosenModel Settings::* model;
+        ChosenModel Settings::* play_model;
+
+        QWidget* outer = nullptr;
+        QLabel* key_state = nullptr;
+        //  (Not of ChatGPT: it has the three buttons.)
+        QLineEdit* key = nullptr;
+        QPushButton* sign_in = nullptr;
+        QPushButton* other_account = nullptr;
+        QPushButton* sign_out = nullptr;
+        QLabel* key_result = nullptr;
+        QLabel* model_label = nullptr;
+        QComboBox* model_choice = nullptr;
+        QLabel* model_facts = nullptr;
+        //  Only when what plays asks this service as well, but may have another
+        //  model.
+        QWidget* play_row = nullptr;
+        QComboBox* play_choice = nullptr;
+        QLabel* play_facts = nullptr;
+        //  Only at OpenRouter: the models of OpenAI all see pictures.
+        QCheckBox* pictures = nullptr;
+        QLabel* list_note = nullptr;
+        QPushButton* test = nullptr;
+        QLabel* result = nullptr;
+        //  Its list was asked for and did not come in yet.
+        bool asking = false;
+    };
+    ServiceBox m_openai{
+        AiService::OPENAI, Secret::OPENAI_KEY, &Settings::openai_model, &Settings::openai_play_model
+    };
+    ServiceBox m_chatgpt{
+        AiService::CHATGPT, Secret::CHATGPT_ACCOUNT, &Settings::chatgpt_model, &Settings::chatgpt_play_model
+    };
+    ServiceBox m_openrouter{
+        AiService::OPENROUTER, Secret::OPENROUTER_KEY, &Settings::openrouter_model, &Settings::openrouter_play_model
+    };
+    ServiceBox* const m_boxes[3] = {&m_chatgpt, &m_openai, &m_openrouter};
+    //  Where the user sees how much of a ChatGPT plan is used: under the box to
+    //  write in, while the chat runs on it.
+    QWidget* m_plan_row = nullptr;
     //  A local model.
     QWidget* m_local_box = nullptr;
     QComboBox* m_local_server = nullptr;
