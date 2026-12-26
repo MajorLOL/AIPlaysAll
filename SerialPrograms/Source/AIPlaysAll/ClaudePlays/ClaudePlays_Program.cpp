@@ -60,6 +60,7 @@
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrre.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
@@ -964,6 +965,7 @@ std::string setup_text(const GameProfile& profile){
     const bool ps3 = profile.pad == PadKind::PS3_CONTROLLER;
     const bool xbox = profile.pad == PadKind::XBOX_CONTROLLER;
     const bool retro = profile.console == "retro";
+    const std::string retro_console = profile.id == GameId::POKEMON_COLOSSEUM ? "GameCube" : profile.category;
     const std::string& console = profile.console;
     return
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
@@ -1046,11 +1048,11 @@ std::string setup_text(const GameProfile& profile){
                 "Classic mode, which is plugged into a controller port of the console. Not tried on a "
                 "PlayStation Classic yet: first check in its menu that the d-pad moves and that CROSS picks")
             : retro
-            ? std::string("a ") + profile.category + " with a game on the screen, and a BlueRetro adapter (an "
+            ? "a " + retro_console + " with a game on the screen, and a BlueRetro adapter (an "
                 "ESP32 with the BlueRetro firmware) in its first controller port. A wireless board (a Pico W, "
                 "a Pico 2 W or an ESP32) with NS1: Wireless Pro Controller as the type pairs with the adapter "
                 "as a Switch Pro Controller, and the adapter plays the console's own pad. Not tried on a " +
-                profile.category + " yet: first check that the d-pad moves in a menu and that the buttons are "
+                retro_console + " yet: first check that the d-pad moves in a menu and that the buttons are "
                 "where the program says"
             : profile.built_in_mgba
             ? std::string(
@@ -1059,7 +1061,11 @@ std::string setup_text(const GameProfile& profile){
                 "game (.gb or .gbc); as the controller, TCP: mGBA Link with its default address. Not tried with a "
                 "whole game yet: first check that the d-pad moves")
             : std::string("the game on the screen, with the controller its other programs use") +
-              (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "")) +
+              (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "") +
+              (profile.id == GameId::POKEMON_XD
+                  ? ". This is for the GameCube app of the Switch 2: for the game on a GameCube, take AI Plays under "
+                    "GameCube games, which knows where its buttons are"
+                  : "")) +
         ". Text is read in the language set under \"Language of the text\" (English unless you change it).";
 }
 
@@ -1703,6 +1709,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x8c, 0x2b, 0x33);
     case GameId::MONSTER_HUNTER_XX:
         return qRgb(0x6b, 0x4a, 0x24);
+    case GameId::POKEMON_XD:
+        return qRgb(0x4a, 0x3a, 0x86);
+    case GameId::POKEMON_COLOSSEUM:
+        return qRgb(0xa8, 0x5a, 0x24);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
@@ -1817,6 +1827,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
         add_animal_crossing_programs(ret);
+    }
+    //  The two GameCube games in Orre: rounds of a colosseum, and the shiny
+    //  Eevee of Pokemon XD.
+    if (m_game == GameId::POKEMON_XD){
+        add_pokemon_xd_programs(ret);
+    }
+    if (m_game == GameId::POKEMON_COLOSSEUM){
+        add_pokemon_colosseum_programs(ret);
     }
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){

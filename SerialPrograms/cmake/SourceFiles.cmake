@@ -1921,6 +1921,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoThrowPlayCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoVision.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrre.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonXdEevee.h
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.cpp
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp

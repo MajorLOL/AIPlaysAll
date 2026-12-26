@@ -408,6 +408,8 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool usum_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
+            bool xd_ok = false;
+            bool colosseum_ok = false;
             int retro_ok = 0;
             bool retro_wrong = false;
             bool switch_ok = true;
@@ -441,6 +443,9 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                 const bool android = listed_game.name == Android::ANDROID_LIST_NAME;
                 //  A game of the PC with a program of its own: AI Plays, Drive on its own and Macro.
                 const bool forza = listed_game.name == "Forza Horizon";
+                //  The two GameCube games in Orre: Pokemon XD is on the Switch 2 too, in its GameCube app.
+                const bool xd = listed_game.name.endsWith(" XD: Gale of Darkness");
+                const bool colosseum = listed_game.name.endsWith(" Colosseum");
                 const auto only = [&](const char* console){
                     bool fine = game_is_for_console(listed_game, console) &&
                         !game_is_for_console(listed_game, "switch") && !game_is_for_console(listed_game, "switch2");
@@ -465,6 +470,10 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     n3ds_ok = listed_game.programs == (int)ThreeDS::program_count() && only("3ds");
                 }else if (forza){
                     forza_ok = listed_game.programs == 3 && only("steam");
+                }else if (xd){
+                    xd_ok = listed_game.programs == 4 && listed_game.consoles == QStringList{"switch2", "retro"};
+                }else if (colosseum){
+                    colosseum_ok = listed_game.programs == 3 && only("retro");
                 }else if (android){
                     android_ok = listed_game.programs == (int)Android::android_program_count() && only("mobile");
                 }else if (usum){
@@ -491,7 +500,7 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || !xd_ok || !colosseum_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
             }
