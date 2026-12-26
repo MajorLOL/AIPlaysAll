@@ -42,6 +42,7 @@ void MgbaCore::copy_frame(uint32_t* pixels) const{
 std::vector<uint8_t> MgbaCore::read(uint32_t, size_t bytes) const{ return std::vector<uint8_t>(bytes, 0); }
 std::string MgbaCore::save_state(const std::string&){ return NOT_BUILT; }
 std::string MgbaCore::load_state(const std::string&){ return NOT_BUILT; }
+std::vector<uint8_t> MgbaCore::save_data() const{ return std::vector<uint8_t>(); }
 void MgbaCore::reset(){}
 
 }
@@ -50,6 +51,7 @@ void MgbaCore::reset(){}
 #else
 
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
 #include <algorithm>
@@ -367,6 +369,20 @@ std::string MgbaCore::load_state(const std::string& file){
     const bool ok = mCoreLoadStateNamed(m_data->core, vf, SAVESTATE_ALL);
     vf->close(vf);
     return ok ? std::string() : "libmgba could not load the state " + file + ".";
+}
+
+std::vector<uint8_t> MgbaCore::save_data() const{
+    std::vector<uint8_t> ret;
+    if (!m_data->loaded){
+        return ret;
+    }
+    void* data = nullptr;
+    const size_t bytes = m_data->core->savedataClone(m_data->core, &data);
+    if (data != nullptr){
+        ret.assign((const uint8_t*)data, (const uint8_t*)data + bytes);
+        free(data);
+    }
+    return ret;
 }
 
 void MgbaCore::reset(){

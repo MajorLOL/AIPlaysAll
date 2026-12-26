@@ -94,6 +94,10 @@ public:
     std::string save_state(const std::string& file);
     std::string load_state(const std::string& file);
 
+    //  The cartridge's save as it is now (what is, or will be, in the file).
+    //  Empty: none (yet).
+    std::vector<uint8_t> save_data() const;
+
     void reset();
 
 private:

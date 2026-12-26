@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <chrono>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -44,6 +45,17 @@ public:
         std::string host,
         uint16_t port,
         std::chrono::milliseconds timeout = std::chrono::seconds(5)
+    );
+
+    //  AIPlaysAll: to a bridge in this program (AIPlaysAll_MgbaBuiltIn), which
+    //  takes each line and returns its reply at once. No socket. "name" is for
+    //  the log.
+    using LocalBridge = std::function<std::string(std::string_view line)>;
+    Connection(
+        Logger& logger,
+        ThreadPool& thread_pool,
+        std::string name,
+        LocalBridge bridge
     );
     ~Connection();
 
@@ -93,6 +105,7 @@ private:
     const std::string m_host;
     const uint16_t m_port;
     const std::chrono::milliseconds m_timeout;
+    const LocalBridge m_bridge;
 
     //  Held for a whole command: one request in flight at a time.
     Mutex m_command_lock;
@@ -104,6 +117,7 @@ private:
     std::optional<std::string> m_disconnect_error;
     bool m_opened = false;
     bool m_aborted = false;
+    bool m_said_bye = false;            //  To the local bridge.
     LineSplitter m_splitter;
     std::deque<std::string> m_replies;
 

@@ -79,6 +79,7 @@
 #include "AIPlaysAll/AIPlaysAll_UpdateDialog.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
+#include "AIPlaysAll/AIPlaysAll_StoryRun.h"
 #include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "GlobalSettingsPanel.h"
 #include "GlobalServices.h"
@@ -221,10 +222,18 @@ int run_program(int argc, char *argv[]){
         Integration::DiscordWebhook::DiscordWebhookSender::instance().finish_and_stop(std::chrono::seconds(5));
     });
 
+    //  The AutoStory in the built-in mGBA, without a window
+    //  (AIPlaysAll_StoryRun.h): a folder of its own for its data, and a clock
+    //  that skips waiting. Before the first thread and the first path.
+    const std::optional<std::string> story_run_folder = AIPlaysAll::story_run_folder(argc, argv);
+    if (story_run_folder && !AIPlaysAll::prepare_story_run(*story_run_folder)){
+        return 2;
+    }
+
     //  A run of the tests does not report itself to the overview, does not
     //  start other processes and does not take the lock of its installation.
     {
-        bool test_run = false;
+        bool test_run = story_run_folder.has_value();
         for (int i = 1; i < argc; i++){
             if (strcmp(argv[i], AIPlaysAll::UI_SCREENSHOTS_OPTION) == 0 ||
                 strcmp(argv[i], AIPlaysAll::SETUP_TEST_OPTION) == 0 ||
@@ -514,7 +523,7 @@ int run_program(int argc, char *argv[]){
     //  The test of typing in the main window (--embed-test): the program itself, in a window it was given, with its
     //  settings open at once (no intro, no setup).
     const bool settings_probe = AIPlaysAll::is_embed_settings_probe(argc, argv);
-    if (settings_probe){
+    if (settings_probe || story_run_folder){
         play_intro = false;
     }
     {
@@ -619,6 +628,9 @@ int run_program(int argc, char *argv[]){
         }
         if (settings_probe){
             embed_probe = false;
+            ask_setup = false;
+        }
+        if (story_run_folder){
             ask_setup = false;
         }
         if (language_test){
@@ -754,6 +766,10 @@ int run_program(int argc, char *argv[]){
     //  Force all the Qt thread pools to be constructed now on the main thread.
     GlobalThreadPools::qt_worker_threadpool();
     GlobalThreadPools::qt_event_threadpool();
+
+    if (story_run_folder){
+        return AIPlaysAll::run_story(application);
+    }
 
     // Handle command line args
     if (args.command_line_test_mode){

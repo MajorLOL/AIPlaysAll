@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 #include "Common/Cpp/Concurrency/AsyncTask.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
@@ -191,11 +192,23 @@ public:
 private:
     friend class VideoWidget_MgbaLink;
 
+    //  AIPlaysAll: a picture of the built-in mGBA as the game drew it.
+    struct RawPicture{
+        std::shared_ptr<const std::vector<uint32_t>> pixels;
+        size_t width = 0;
+        size_t height = 0;
+        WallClock timestamp;
+
+        ImageRGB32 compose() const;
+    };
+
     void poll_loop();
     void run_connection(Logger& logger, const std::string& host, uint16_t port);
     void poll_connected(Logger& logger, MgbaLink::Connection& connection);
     void poll_builtin(MgbaLink::Connection& connection);
     void publish_frame(ImageRGB32 frame, WallClock timestamp);
+    void publish_raw_picture(RawPicture picture);
+    void compose_raw_picture_locked();
     bool wait_or_stop(std::chrono::milliseconds duration);
 
 private:
@@ -208,6 +221,9 @@ private:
     ConditionVariable m_cv;
     bool m_stopping = false;
     VideoSnapshot m_last;
+    //  With the virtual clock on: a newer picture than "m_last", made into a
+    //  snapshot when somebody asks for one.
+    RawPicture m_raw;
     //  The poller's open connection, if any; the destructor aborts it so it
     //  never waits out a reply timeout.
     MgbaLink::Connection* m_connection = nullptr;

@@ -24,6 +24,7 @@
 #define PokemonAutomation_AIPlaysAll_StoryProgress_H
 
 #include <stdint.h>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -118,6 +119,24 @@ StoryProgress story_progress();
 //  What was told last, also after the end (running is false then): where a
 //  story program was when it ended, for the message to Discord.
 StoryProgress last_story_progress();
+
+
+//  Someone who follows a story program from inside it (AIPlaysAll_StoryRun.h):
+//  called on the thread of the program, which goes on when the call returns.
+struct StoryMoment{
+    enum class Kind{
+        SAVED,      //  The game was saved, and the program's files are written.
+        FAILED,     //  A step failed: the game is still as the failure left it.
+    };
+    Kind kind = Kind::SAVED;
+    std::string part_id;            //  "C1_05_BROCK": where the program goes on from the last save
+    size_t step = 0;                //  1-based, in that part
+    std::string why;                //  FAILED: the message of the failure
+    std::string picture;            //  FAILED: the kept screen, empty if none
+};
+//  One follower at a time; empty for none. Not while a story program runs.
+void set_story_follower(std::function<void(const StoryMoment& moment)> follower);
+void story_moment(const StoryMoment& moment);
 
 
 //  The programs of this process (ProgramSession.cpp tells), for the card of

@@ -3551,7 +3551,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     const std::string round_file = SETTINGS_PATH() + "PokemonFRLG-AutoStory-EliteFour.txt";
     const auto seconds_now = []{
         return (int64_t)std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch()
+            current_time().time_since_epoch()
         ).count();
     };
     if (!new_game){
@@ -3647,6 +3647,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             //  The list of the PC's boxes as this save has them.
             write_boxes_file(env, rt, "The PC's boxes", false);
         }
+        write_friend_file(env, rt);
         for (size_t i = 0; i < script.segment_count; i++){
             if (segment_id == script.segments[i].id){
                 START_SEGMENT.set_value(i);
@@ -3658,6 +3659,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         //  caught, the POKeDEX table) go to the settings file now: a copy
         //  of UserSettings made while the program is open has them.
         request_panel_settings_save();
+        AIPlaysAll::story_moment({AIPlaysAll::StoryMoment::Kind::SAVED, segment_id, step, "", ""});
     };
 
     const size_t first_step = start_step;
@@ -3986,6 +3988,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.log("Could not write the program's files in " + SETTINGS_PATH() + ".", COLOR_ORANGE);
         }
         env.log("New game saved in the bedroom: the story from " + std::string(script.segments[0].id) + ", step 1.", COLOR_BLUE);
+        AIPlaysAll::story_moment({AIPlaysAll::StoryMoment::Kind::SAVED, script.segments[0].id, 1, "", ""});
         //  "Start a new game" is off now, also in the settings file: written
         //  at once, not only when the window closes. (Build 0.2.0.137: the
         //  box was still on at the next start, after a window that was not
@@ -5025,6 +5028,10 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     kept_picture = kept;
                 }
             }
+            AIPlaysAll::story_moment({
+                AIPlaysAll::StoryMoment::Kind::FAILED, resume_segment < script.segment_count ? script.segments[resume_segment].id : "",
+                resume_step + 1, e.message(), kept_picture
+            });
             story_note(
                 rt,
                 std::string(segment.id) + ": a step failed (see the log). Failures in a row: " +

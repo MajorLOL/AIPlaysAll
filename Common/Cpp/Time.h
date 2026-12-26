@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_Time_H
 #define PokemonAutomation_Time_H
 
+#include <atomic>
 #include <chrono>
 #include "Common/Compiler.h"
 
@@ -37,7 +38,15 @@ PA_FORCE_INLINE bool wrapsafe_cmpge(WallClock x, WallClock y){
 using Milliseconds = std::chrono::milliseconds;
 using Seconds = std::chrono::seconds;
 
+//  AIPlaysAll: the clock that skips waits (Concurrency/VirtualClock.h), which a
+//  tool can turn on when it starts. Off otherwise.
+extern std::atomic<bool> virtual_time_in_use;
+WallClock current_virtual_time() noexcept;
+
 inline WallClock current_time(){
+    if (virtual_time_in_use.load(std::memory_order_acquire)){
+        return current_virtual_time();
+    }
     return std::chrono::system_clock::now();
 }
 std::string current_time_to_str();
