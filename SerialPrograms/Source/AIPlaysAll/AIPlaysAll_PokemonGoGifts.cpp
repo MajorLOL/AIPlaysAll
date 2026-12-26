@@ -17,6 +17,7 @@
 #include <QJsonValue>
 #include "AIPlaysAll_PokemonGoGifts.h"
 #include "AIPlaysAll_PokemonGoPy.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -395,8 +396,11 @@ void save_gift_state(Host& host, const State& state){
 //  ---- the visits
 
 bool back_to_list(Host& host){
+    bool go_back = true;
     for (int k = 0; k < 3; k++){
-        host.back();
+        if (go_back){
+            host.back();
+        }
         host.sleep(2.5);
         const cv::Mat img = host.screenshot();
         if (is_friend_list(host, img)){
@@ -405,6 +409,7 @@ bool back_to_list(Host& host){
         if (host.on_map(img)){                          //  one BACK too many: from here BACK only asks 'Do you want to exit Pokémon GO?'
             return false;
         }
+        go_back = !host.repaired(img, Repair::IN_MENUS);    //  (a card that a repair took away: perhaps the list was behind it)
     }
     return false;
 }

@@ -19,6 +19,7 @@
 #include "AIPlaysAll_PokemonGoBag.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPy.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -587,7 +588,7 @@ void bag_to_map(Host& host){
             leave_question(host, kind, lines);                  //  never confirm either of them
         }else if (kind == "menu" || kind == "bag"){
             host.tap(MENU_BTN.x, MENU_BTN.y);                   //  the round X button at the bottom closes both
-        }else{
+        }else if (!host.repaired(img, Repair::IN_MENUS)){       //  (a card that is newer than this build)
             host.back();
         }
         host.sleep(2);

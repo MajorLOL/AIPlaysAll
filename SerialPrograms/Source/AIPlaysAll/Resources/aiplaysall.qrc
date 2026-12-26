@@ -4,6 +4,7 @@
         <file alias="battle_data.json">../../../../Mobile/models/battle_data.json</file>
         <file alias="credits.md">../../../../CREDITS.md</file>
         <file alias="testers.md">../../../../docs/TESTERS.md</file>
+        <file>recognition/pokemon-go.json</file>
         <file>widgets.qss</file>
         <file>Jersey20-Regular.ttf</file>
         <file>intro.mp4</file>

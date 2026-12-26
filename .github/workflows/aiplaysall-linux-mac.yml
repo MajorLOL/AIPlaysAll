@@ -25,10 +25,16 @@ name: AIPlaysAll - Linux and macOS build
 # linuxdeploy by its SHA-256.
 
 on:
+  #  (the repairs for the screens of the games alone need no build, as in the
+  #  Windows workflow: aiplaysall-recognition.yml)
   push:
     branches: [main]
+    paths-ignore:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
   workflow_dispatch:
 
 permissions:

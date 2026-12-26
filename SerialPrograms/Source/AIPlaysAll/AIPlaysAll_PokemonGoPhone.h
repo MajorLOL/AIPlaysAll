@@ -41,14 +41,17 @@
 #include <QStringList>
 #include "AIPlaysAll_Mobile.h"
 #include "AIPlaysAll_PokemonGoBattle.h"
+#include "AIPlaysAll_PokemonGoBrain.h"
 #include "AIPlaysAll_PokemonGoLoop.h"
 #include "AIPlaysAll_PokemonGoModels.h"
 #include "AIPlaysAll_PokemonGoStart.h"
 #include "AIPlaysAll_PokemonGoText.h"
+#include "AIPlaysAll_Recognition.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
 namespace PokemonGo{
+namespace Repair{ class Kit; }
 namespace Phone{
 
 using Loop::Fingers;
@@ -71,6 +74,7 @@ struct Options{
     QString package = "com.nianticlabs.pokemongo";   //  the Pokémon GO app that is closed and started
     QString models;                     //  the folder of the ONNX models of the screen classifier (AIPLAYSALL_MODELS); empty: none
     QString test_logs;                  //  where a test log zip goes when the game had to be started again 3 times in 30 minutes (once); empty: none
+    std::shared_ptr<Repair::Kit> repairs;   //  what is repaired of the screens without a new build (AIPlaysAll_PokemonGoRepairs.h); empty: nothing
 };
 
 //  What only the program that runs the bot knows.  Every one may be empty.
@@ -239,6 +243,19 @@ public:
     std::pair<QString, double> screen_class(const cv::Mat& img) override;
     std::pair<QString, double> guess_screen(const cv::Mat& img);            //  (without the look at what is in front)
     void restart_game() override;
+    //  The repairs of new screens of the game (Options::repairs).
+    bool repaired(const cv::Mat& img, const QString& screen) override;
+    Brain::Thresholds repaired_thresholds(const Brain::Thresholds& usual) const;
+    //  As long as one of these is there, everything is read as the game says it: no repair of words. For what cannot be undone (the bag).
+    class AsItSays{
+    public:
+        explicit AsItSays(AgentHost& host) : m_host(host){ m_host.m_as_it_says++; }
+        ~AsItSays(){ m_host.m_as_it_says--; }
+        AsItSays(const AsItSays&) = delete;
+        AsItSays& operator=(const AsItSays&) = delete;
+    private:
+        AgentHost& m_host;
+    };
     //  The other readers of the models (the ONNX models of the folder of Options::models): what the map shows (Brain._ssd with the map
     //  detector on the picture as it is given) and the buttons that can be clicked.  Nothing when there are no models.
     bool has_models();
@@ -314,7 +331,7 @@ private:
     bool m_live_told = false;
     std::atomic<long long> m_saved_us{0};               //  the time settle() did not wait
     std::atomic<double> m_last_touch{0};                //  now_seconds() when the last touch began
-    void touched(){ m_last_touch = now_seconds(); }
+    void touched(){ m_last_touch = now_seconds(); m_seen_old = true; }
     QString m_address;
     int m_port;
     QString m_token;
@@ -364,6 +381,16 @@ private:
     std::vector<double> m_restarts;                 //  now_seconds() of the starts of the game again, the last 30 minutes
     bool m_test_log_made = false;
     QString m_started_package;                      //  the app that restart_game() started last
+    //  The last picture that was looked at, for a repair of the place of a tap (only kept while there is one); it is old after a touch.
+    std::mutex m_seen_lock;
+    cv::Mat m_seen;
+    std::atomic<bool> m_seen_old{true};
+    void keep_seen(const cv::Mat& canvas);
+    cv::Mat seen_now();
+    std::atomic<int> m_as_it_says{0};               //  AsItSays
+    //  Where a tap goes now; nothing: it is not made.
+    std::optional<Point> repaired_place(int x, int y);
+    Recognition::Look look_at(const cv::Mat& img);
     void test_log_when_stuck();
 };
 
