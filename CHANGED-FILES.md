@@ -1181,6 +1181,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp`, `PokemonSwSh_GameEntry.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/user-profile-position.json`
 
+## Mega Man Battle Network 5 and Mega Man Star Force (25 December 2026)
+
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A picture that is black all over, and a folder in OneDrive (24 December 2026)
 
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`, `StartProgramChecks.h`
