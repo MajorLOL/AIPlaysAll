@@ -458,6 +458,11 @@ Macro::Macro(GameId game, VideoOverlay& overlay)
         "milliseconds off (about 8 to 15 ms per press): a few long presses repeat better than many short ones."
     )
     , BUTTON_NAMES(button_names_text(game))
+    , SHARE(
+        game,
+        [this]{ return shared_page(); },
+        [this](const MacroPage& page){ fill_in(page); }
+    )
     , MODE(
         "<b>What to do:</b>",
         {
@@ -533,6 +538,7 @@ Macro::Macro(GameId game, VideoOverlay& overlay)
 {
     PA_ADD_OPTION(HOW_TO);
     PA_ADD_OPTION(BUTTON_NAMES);
+    PA_ADD_OPTION(SHARE);
     PA_ADD_OPTION(MODE);
     PA_ADD_OPTION(NAME);
     PA_ADD_OPTION(OVERWRITE);
@@ -557,6 +563,44 @@ void Macro::on_config_value_changed(void*){
     STEPS.set_visibility(
         MODE == Mode::PLAY_STEPS ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
     );
+}
+
+
+MacroPage Macro::shared_page() const{
+    MacroPage page;
+    page.what = MODE == Mode::PLAY_STEPS ? MacroPage::What::STEPS : MacroPage::What::MACRO;
+    page.name = NAME;
+    page.rounds = LOOPS;
+    page.pause_ms = PAUSE_MS;
+    page.speed = SPEED;
+    page.until_goal = UNTIL == Until::GOAL;
+    page.difference = GOAL_DIFFERENCE;
+    page.steps = STEPS.steps();
+    return page;
+}
+void Macro::fill_in(const MacroPage& page){
+    //  A table that does not use the name of the page comes without one.
+    if (!page.name.empty()){
+        NAME.set(page.name);
+    }
+    if (page.has_settings){
+        LOOPS.set(page.rounds);
+        PAUSE_MS.set(page.pause_ms);
+        SPEED.set(page.speed);
+    }
+    //  Without a goal picture in the file there is nothing to stop at.
+    UNTIL.set(page.until_goal ? Until::GOAL : Until::ROUNDS);
+    //  The user's own table compares its pictures with it too: a macro without a
+    //  picture leaves it alone.
+    if (page.until_goal || page.what == MacroPage::What::STEPS){
+        GOAL_DIFFERENCE.set(page.difference);
+    }
+    if (page.what == MacroPage::What::STEPS){
+        STEPS.set_steps(page.steps);
+        MODE.set(Mode::PLAY_STEPS);
+    }else{
+        MODE.set(Mode::PLAY);
+    }
 }
 
 
@@ -2493,6 +2537,7 @@ void add_tests_Macro(UnitTestDatabase& database){
     database.add<Test_MacroGoalFiles>();
     database.add<Test_TitanTwo>();
     add_tests_MacroSteps(database);
+    add_tests_MacroShare(database);
 }
 
 

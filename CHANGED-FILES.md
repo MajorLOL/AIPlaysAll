@@ -403,6 +403,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Logo.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Macro.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroShare.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MacroSteps.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Twitch.cpp`
