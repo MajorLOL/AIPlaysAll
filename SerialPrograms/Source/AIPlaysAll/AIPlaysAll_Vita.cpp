@@ -732,9 +732,9 @@ public:
             "pressed, buttons and sticks held, a button mashed, the touch screen touched. A picture takes a "
             "moment over Wi-Fi (the bridge sends about 2 MB a second), so this is for menus and games that wait, "
             "not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the Vita\" once first."
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the Vita\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("vita")), LockMode::LOCK_WHILE_RUNNING, 0

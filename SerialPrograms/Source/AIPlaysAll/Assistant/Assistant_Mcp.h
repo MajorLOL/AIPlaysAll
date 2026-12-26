@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  AI Plays without the program's API key: a Claude that the user runs
- *  (Claude Code, on a Claude subscription) connects to a server of this
+ *  AI Plays without the program's API key: an AI program that the user runs
+ *  (Claude Code or Codex, on a subscription) connects to a server of this
  *  program (Assistant_McpServer.h) and calls the tools of the game. The
  *  server lives in the thread of the interface; the program that plays
  *  lives in a thread of its own. This is what lies between them, as
@@ -37,7 +37,7 @@ namespace Assistant{
 //  Made once, at random (32 bytes from the system's source of randomness),
 //  and kept in a file of its own in "settings_folder" (encrypted for the
 //  user, as the other tokens are): the same at every start, so the client
-//  is added to Claude Code once. "make_new" makes a new one: the client
+//  is added to the AI program once. "make_new" makes a new one: the client
 //  that has the old one is refused from then on. Empty, with "error" saying
 //  why, if none can be made. If the file cannot be written the token is
 //  returned anyway, with "error" saying so: it holds until the program
@@ -45,8 +45,8 @@ namespace Assistant{
 std::string mcp_token(const std::string& settings_folder, bool make_new, std::string& error);
 
 
-//  What the user needs to connect Claude Code to the server: the command that
-//  adds it, and how it is used. It holds the token, so it goes in a file of
+//  What the user needs to connect an AI program to the server (Claude Code,
+//  Codex, Antigravity, any other): how it is added, and how it is used. It holds the token, so it goes in a file of
 //  its own in "settings_folder" (AIPlaysAll-Mcp-Connect.txt) and not in the log,
 //  which people post when they ask for help. The path of the file, or empty
 //  with "error" saying why not.
@@ -92,6 +92,9 @@ public:
     //  calls came in, so far.
     uint64_t clients() const;
     uint64_t calls() const;
+    //  How many calls the client stopped waiting for: its connection closed or it
+    //  cancelled them. Those that had not begun are not handed out any more.
+    uint64_t given_up() const;
 
 private:
     struct Shared;

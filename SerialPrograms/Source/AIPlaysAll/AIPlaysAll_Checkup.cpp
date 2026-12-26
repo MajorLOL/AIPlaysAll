@@ -923,7 +923,7 @@ CheckResult check_claude(const CheckupInputs& inputs){
     }
     if (inputs.claude_key.isEmpty()){
         return result("claude_api", "Claude API key", CheckState::SKIPPED,
-            say("No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not)."),
+            say("No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code or Codex does not)."),
             say("AI Assistant, Connect: the steps to get a key.")
         );
     }

@@ -123,7 +123,7 @@ private:
     //  Only shown in the list of a console that has well-known games
     //  (ClaudePlays_KnownGames.h): which of them it is, if one. 0: another.
     IntegerEnumDropdownOption KNOWN_GAME;
-    //  Who plays: the program asks Claude, or Claude Code does.
+    //  Who plays: the program asks Claude, or another AI program does.
     WhoPlays WHO;
     TextEditOption GOAL;
     TextEditOption ABOUT;

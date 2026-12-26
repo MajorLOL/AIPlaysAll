@@ -261,7 +261,7 @@ const size_t JOURNAL_LINES = 6;
 //  session.
 const int MAX_NUDGES = 3;
 
-//  How long a call of Claude Code waits for the player to give the
+//  How long a call of another AI program waits for the player to give the
 //  controller back before it is refused (its client may give up on a call
 //  that takes longer). A session through the API waits as long as it takes:
 //  that costs nothing.
@@ -642,9 +642,10 @@ Ending serve_external(
     Ending ending;
     uint64_t actions = 0;
     uint64_t clients_seen = 0;
+    uint64_t given_up_seen = 0;
     Clock::time_point last = Clock::now();
     bool called = false;
-    //  When the result of the last call went out: Claude Code's turn is from
+    //  When the result of the last call went out: that AI program's turn is from
     //  then until the next call.
     Clock::time_point answered;
     bool waiting_for_turn = false;
@@ -657,6 +658,16 @@ Ending serve_external(
             host.log("AI Plays: a client connected (" + std::to_string(clients) + " so far).", COLOR_BLUE);
             //  Somebody is there: the wait for the first call starts over.
             last = Clock::now();
+        }
+        const uint64_t given_up = mcp.given_up();
+        if (given_up != given_up_seen){
+            given_up_seen = given_up;
+            host.log(
+                "AI Plays: the AI program stopped waiting for the answer of a call: it was closed, it cancelled the "
+                "call, or its time limit for a tool is too short. AIPlaysAll-Mcp-Connect.txt in the settings folder "
+                "says how to raise that limit.",
+                COLOR_ORANGE
+            );
         }
         PlayCall call;
         if (!mcp.wait(host.scope(), std::chrono::milliseconds(250), call)){
@@ -687,6 +698,7 @@ Ending serve_external(
                 mcp.finish(call, std::move(result));
                 waiting_for_turn = true;
                 answered = Clock::now();
+                last = answered;
                 continue;
             }
             ending.reached = reached;
@@ -731,6 +743,8 @@ Ending serve_external(
         }
         mcp.finish(call, std::move(result));
         answered = Clock::now();
+        //  A long call (a battle) is no silence.
+        last = answered;
         waiting_for_turn = true;
     }
 

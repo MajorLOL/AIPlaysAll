@@ -27,7 +27,7 @@ The program listens only for what you switch on, and by default only on this com
 | What | Port | Who can reach it |
 | --- | --- | --- |
 | The picture of the capture card for another installation (CardFeed) | 8767 | Only this computer |
-| The MCP server for Claude Code | the one you set | Only this computer |
+| The MCP server for an AI program of your own that plays (Claude Code, Codex) | the one you set | Only this computer, and only with its token |
 | The address that your browser comes back to when you sign in with ChatGPT or OpenRouter | a free one, for at most 10 minutes | Only this computer, and only with the secret of that sign-in |
 | The page to watch along | the one you set | This computer; with the home network switched on, also the other computers of the network, with a key |
 | The picture of a 3DS (UDP, from the 3DS itself) | the 3DS's stream port | The network, while that program runs |

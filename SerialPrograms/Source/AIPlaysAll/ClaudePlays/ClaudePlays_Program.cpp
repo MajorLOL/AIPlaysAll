@@ -81,7 +81,7 @@ namespace{
 std::string description_of(const GameProfile& profile){
     return
         "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
-        " Claude Code): it looks at the screen, has the text on it read, and "
+        " Claude Code or Codex): it looks at the screen, has the text on it read, and "
         "works the controller.";
 }
 
@@ -981,7 +981,7 @@ std::string setup_text(const GameProfile& profile){
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
-        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "\"Another AI program\", and let one of your own play, such as Claude Code or Codex, with this program's tools (see "
         "that option).<br>"
         "<b>Setup:</b> " +
         (other
@@ -1349,7 +1349,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         COLOR_BLUE
     );
 
-    //  Claude Code plays: it has its own goal, and the program has no key to
+    //  Another AI program plays: it has its own goal, and the program has no key to
     //  ask for.
     const bool external = WHO.claude_code();
     const std::string goal = trimmed(GOAL);

@@ -321,7 +321,8 @@ std::vector<PlayTool> game_tools(bool allow_save){
         "look",
         "A picture of the game's screen as it is now, with what the program itself reads from it. A picture "
         "costs far more tokens than the text every tool returns: use it when that text is not enough.",
-        R"({"type":"object","properties":{}})"
+        R"({"type":"object","properties":{}})",
+        true
     });
     tools.push_back(PlayTool{
         "press",
@@ -471,7 +472,9 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
         "game through a capture card and presses the buttons you ask for. " +
         (external
-            ? "The user who runs it gave you the goal in this conversation and reads along in the program's log.\n"
+            ? "The user who runs it gave you the goal in this conversation and reads along in the program's log. "
+              "Look before you act, and call done when the goal is reached or cannot be. A call can take minutes "
+              "(a battle): wait for its result before you make the next one.\n"
             : "The user who started it gave you a goal and reads along in the program's log.\n") +
         "\n"
         "How to play\n"
@@ -566,7 +569,7 @@ struct Session{
     //  The game's language: the screen is read in it for the rules.
     Language language = Language::English;
     bool overlay = true;
-    //  Claude Code plays, through the program's server.
+    //  An AI program of the user's own plays, through the program's server.
     bool external = false;
     //  The calls that ran, in order ("walk up 3", "press A, A"), for the way
     //  back after a chat's detour. Kept only when not null.
@@ -1188,7 +1191,7 @@ ClaudePlays::ClaudePlays()
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
-        "\"Another AI program\", and let one of your own play, such as Claude Code, with this program's tools (see "
+        "\"Another AI program\", and let one of your own play, such as Claude Code or Codex, with this program's tools (see "
         "that option).<br>"
         "<b>Setup:</b> as for the AutoStory. In the game options: Text Speed: Fast. Battle Scene: Off. Battle "
         "Style: Set. Button Mode: not L=A. The game in any of its languages (see \"Game language\")."
@@ -1303,7 +1306,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
 
     env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (FRLG AI Plays, experimental)", COLOR_BLUE);
 
-    //  Claude Code plays: it has its own goal, and the program has no key to
+    //  Another AI program plays: it has its own goal, and the program has no key to
     //  ask for.
     const bool external = WHO.claude_code();
     const std::string goal = trimmed(GOAL);

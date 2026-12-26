@@ -63,7 +63,6 @@
  "Install the newest build. If it stays, run the self-test again and give the report to the AI Assistant.": "Installeer de nieuwste build. Blijft het, draai de zelftest dan opnieuw en geef het rapport aan de AI-assistent.",
  "This is a fault of the build, not of your setup: give the report and the log to the AI Assistant.": "Dit is een fout van de build, niet van je opstelling: geef het rapport en het log aan de AI-assistent.",
  "AI Assistant, Connect: paste the key again and press \"Test the key\".": "AI-assistent, Koppelen: plak de sleutel opnieuw en druk op \"Sleutel testen\".",
- "No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not).": "Er is geen API-sleutel bewaard. Alleen de AI-assistent en AI Plays met een eigen sleutel hebben er een nodig (AI Plays via Claude Code niet).",
  "AI Assistant, Connect: the steps to get a key.": "AI-assistent, Koppelen: de stappen om een sleutel te krijgen.",
  "AI Assistant, Connect: check the key there, or make a new one in the Claude Console.": "AI-assistent, Koppelen: controleer daar de sleutel, of maak een nieuwe in de Claude Console.",
  "Give the report and the log to the AI Assistant.": "Geef het rapport en het log aan de AI-assistent.",

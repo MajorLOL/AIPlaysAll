@@ -213,8 +213,8 @@ struct AnyGameOptions{
     bool allow_save = false;
     //  The user lets Claude press HOME.
     bool allow_home = false;
-    //  The Claude that plays is one the user runs (Claude Code, through the
-    //  program's MCP server), not the program's own conversation: it has the
+    //  The AI that plays is one the user runs (Claude Code or Codex, through
+    //  the program's MCP server), not the program's own conversation: it has the
     //  goal from the user already, and nobody starts its conversation over.
     bool external = false;
     //  The console's readers say what they recognize on the screen

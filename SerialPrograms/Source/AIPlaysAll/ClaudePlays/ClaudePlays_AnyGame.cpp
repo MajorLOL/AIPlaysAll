@@ -1206,14 +1206,16 @@ std::vector<PlayTool> any_game_tools(
         "look",
         "A picture of the screen as it is now, or of a part of it at twice the detail. A picture costs far "
         "more tokens than text: use it to see what is where, and read_text to read.",
-        area_parameter
+        area_parameter,
+        true
     });
     tools.push_back(PlayTool{
         "read_text",
         "The text on the screen, or in a part of it, as the program reads it, line by line from the top: "
         "dialogs, menus, names, numbers. Cheaper and more exact than a picture where there is text. It can "
         "miss stylized text, and it does not say where on the screen a line is.",
-        area_parameter
+        area_parameter,
+        true
     });
     tools.push_back(PlayTool{
         "press",
@@ -1279,7 +1281,8 @@ std::string any_game_instructions(
 ){
     std::string text = options.external
         ? "You are the AI that plays a game on " + layout.console + " through the tools of the program " + PROGRAM_NAME +
-          ". The program " + layout.seen_by + " and works " + layout.name +
+          ". Look before you act, and call done when the goal is reached or cannot be. A call can take minutes: "
+          "wait for its result before you make the next one. The program " + layout.seen_by + " and works " + layout.name +
           " for you. The user who runs it gave you the goal in this conversation and reads along in the "
           "program's log.\n"
           "\n"

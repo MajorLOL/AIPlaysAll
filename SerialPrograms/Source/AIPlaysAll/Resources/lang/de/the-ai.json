@@ -63,7 +63,6 @@
  "Install the newest build. If it stays, run the self-test again and give the report to the AI Assistant.": "Installiere den neuesten Build. Bleibt es so, führe den Selbsttest noch einmal aus und gib den Bericht dem KI-Assistenten.",
  "This is a fault of the build, not of your setup: give the report and the log to the AI Assistant.": "Das ist ein Fehler des Builds, nicht deines Aufbaus: gib den Bericht und das Protokoll dem KI-Assistenten.",
  "AI Assistant, Connect: paste the key again and press \"Test the key\".": "KI-Assistent, Verbinden: füge den Schlüssel noch einmal ein und drücke \"Schlüssel testen\".",
- "No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not).": "Kein API-Schlüssel ist gespeichert. Nur der KI-Assistent und AI Plays mit einem eigenen Schlüssel brauchen einen (AI Plays über Claude Code nicht).",
  "AI Assistant, Connect: the steps to get a key.": "KI-Assistent, Verbinden: die Schritte zu einem Schlüssel.",
  "AI Assistant, Connect: check the key there, or make a new one in the Claude Console.": "KI-Assistent, Verbinden: prüfe dort den Schlüssel oder erstelle einen neuen in der Claude Console.",
  "Give the report and the log to the AI Assistant.": "Gib den Bericht und das Protokoll dem KI-Assistenten.",

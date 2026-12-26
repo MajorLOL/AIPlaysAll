@@ -3596,7 +3596,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         check(w == 400 && h == 200 && !wide.isNull(), "a picture is never larger than the frame");
     }
 
-    //  The server that Claude Code plays through (Assistant_McpServer.h):
+    //  The server that another AI program plays through (Assistant_McpServer.h):
     //  what it answers, and what it refuses. No network: the protocol and the
     //  HTTP side are checked as functions, the sockets by the test of the
     //  interface.
@@ -3608,21 +3608,25 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             bool hold = false;
             std::function<void(PlayResult)> held;
             PlayResult next;
+            uint64_t number = 100;
+            std::vector<uint64_t> given_up;
 
             virtual std::string server_name() const override{ return "check-server"; }
             virtual std::string server_version() const override{ return "9.9"; }
             virtual std::string instructions() const override{ return "Play well."; }
             virtual std::vector<PlayTool> tools() const override{
                 return {
-                    PlayTool{"look", "Looks at the screen.", R"({"type":"object","properties":{"area":{"type":"string"}}})"},
+                    PlayTool{"look", "Looks at the screen.", R"({"type":"object","properties":{"area":{"type":"string"}}})", true},
                     PlayTool{"done", "Ends the session.", ""},
                 };
             }
             virtual void initialized() override{ started++; }
-            virtual void call(
+            virtual void give_up(uint64_t call) override{ given_up.push_back(call); }
+            virtual uint64_t call(
                 const std::string& name, const std::string& arguments,
                 std::function<void(PlayResult result)> done
             ) override{
+                number++;
                 last_call = name + " " + arguments;
                 PlayResult made = next;
                 if (made.text.empty()){
@@ -3631,9 +3635,10 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 if (hold){
                     held = std::move(done);
                     held_result = made;
-                    return;
+                    return number;
                 }
                 done(std::move(made));
+                return number;
             }
             PlayResult held_result;
         };
@@ -3714,6 +3719,11 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
                 "the tools are listed, in order"
             );
             check(
+                tools[0].toObject().value("annotations").toObject().value("readOnlyHint").toBool() &&
+                !tools[1].toObject().contains("annotations"),
+                "a tool that only looks says so"
+            );
+            check(
                 tools[0].toObject().value("inputSchema").toObject().value("properties").toObject().contains("area") &&
                 tools[0].toObject().value("description").toString() == "Looks at the screen.",
                 "a tool has its schema and its description"
@@ -3775,7 +3785,59 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
             late.text = "late but there";
             backend.held(late);
             check(slow->got && slow->status == 200 && slow->object().value("id").toInt() == 10, "the answer comes when the program has it");
+
+            //  A call that is cancelled: the program hears which.
+            const std::vector<McpRunningCall> running = protocol.handle(
+                R"({"jsonrpc":"2.0","id":"q","method":"tools/call","params":{"name":"look","_meta":{"progressToken":7}}})",
+                "2025-06-18", [](McpReply){}
+            );
+            check(
+                running.size() == 1 && running[0].number == backend.number && running[0].progress_token.toInt() == 7,
+                "a call that runs on is told, with what the client wants to hear of it by"
+            );
+            const auto other = send(R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"r"}})");
+            const auto over = send(R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":10}})");
+            const auto nothing = send(R"({"jsonrpc":"2.0","method":"notifications/cancelled"})");
+            check(
+                other->status == 202 && over->status == 202 && nothing->status == 202 && backend.given_up.empty(),
+                "cancelling what does not run, or is over, does nothing"
+            );
+            const auto cancelled = send(R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"q","reason":"too long"}})");
+            check(
+                cancelled->status == 202 && backend.given_up == std::vector<uint64_t>{backend.number} &&
+                !protocol.awaited(backend.number),
+                "a call that the client cancels is given up, and nobody waits for it any more"
+            );
+            backend.held(backend.held_result);
+            const std::function<void(PlayResult)> first_held = [&]{
+                send(R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"look"}})");
+                return backend.held;
+            }();
+            send(R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"look"}})");
+            send(R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})");
+            check(backend.given_up.size() == 1, "an id that two clients use at once cancels neither");
+            first_held(backend.held_result);
+            backend.held(backend.held_result);
+            //  A client that went away while its call runs, and the next one, which
+            //  counts from the same number.
+            send(R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"look"}})");
+            const std::function<void(PlayResult)> left_held = backend.held;
+            const bool was_awaited = protocol.awaited(backend.number);
+            protocol.forget(backend.number);
+            send(R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"look"}})");
+            send(R"({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":2}})");
+            check(
+                was_awaited && !protocol.awaited(backend.number - 1) && backend.given_up.size() == 2 &&
+                backend.given_up.back() == backend.number,
+                "a client that starts again cancels its own call, not that of before"
+            );
+            left_held(backend.held_result);
+            backend.held(backend.held_result);
             backend.hold = false;
+            check(
+                protocol.handle(R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"look"}})", "", [](McpReply){}).empty(),
+                "a call that is over at once does not run on"
+            );
         }
 
         //  What is not a request it can serve.
@@ -3933,7 +3995,7 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         check(check_mcp_request(make("POST", "/other", good_host, good_auth), port, token) == 404, "another path is not found");
         check(check_mcp_request(make("POST", "/mcp?x=1", good_host, good_auth), port, token) == 404, "the path is exact");
         check(check_mcp_request(make("POST", "/mcp/", good_host, good_auth), port, token) == 404, "also with a slash after it");
-        check(check_mcp_request(make("GET", "/mcp", good_host, good_auth), port, token) == 405, "a GET is not allowed (there is no stream of events)");
+        check(check_mcp_request(make("GET", "/mcp", good_host, good_auth), port, token) == 405, "a GET is not allowed (the server has nothing to say of its own)");
         check(check_mcp_request(make("DELETE", "/mcp", good_host, good_auth), port, token) == 405, "a DELETE is not allowed (there are no sessions)");
         check(check_mcp_request(make("POST", "/other", good_host, "Bearer wrong"), port, token) == 401, "a stranger is told nothing of what is there: 401 before 404");
         check(check_mcp_request(make("GET", "/mcp", good_host, QByteArray()), port, token) == 401, "a stranger is told nothing of the method either");
@@ -3944,6 +4006,29 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         check(mcp_http_response(405, "", false).contains("Allow: POST\r\n"), "a 405 says what is allowed");
         check(!mcp_http_response(202, "", false).contains("Content-Type: "), "a 202 has no type: it has no body");
         check(mcp_http_response(202, "", false).contains("Content-Length: 0\r\n"), "but it has a length");
+
+        //  An answer that takes long: a stream of events.
+        const QByteArray head = mcp_stream_head();
+        check(
+            head.startsWith("HTTP/1.1 200 OK\r\n") && head.contains("Content-Type: text/event-stream\r\n") &&
+            head.contains("Connection: close\r\n") && !head.contains("Content-Length") && head.endsWith("\r\n\r\n"),
+            "a stream begins as one, without a length"
+        );
+        check(mcp_stream_event("{\"a\":1}") == "event: message\ndata: {\"a\":1}\n\n", "an event is a line of JSON");
+        const std::vector<McpRunningCall> asked = {
+            McpRunningCall{1, QJsonValue("t")}, McpRunningCall{2, QJsonValue(QJsonValue::Null)}, McpRunningCall{3, QJsonValue(5)}
+        };
+        const QByteArray events = mcp_progress_events(asked, 4);
+        check(
+            events.count("event: message\n") == 2 && events.count("\"method\":\"notifications/progress\"") == 2 &&
+            events.count("\"progress\":4") == 2 && events.contains("\"progressToken\":\"t\"") &&
+            events.contains("\"progressToken\":5"),
+            "each call that asked for it is told of, by its own token"
+        );
+        check(
+            mcp_progress_events({McpRunningCall{2, QJsonValue(QJsonValue::Null)}}, 1) == ": still running\n\n",
+            "a call that did not ask gets a comment, which a client skips"
+        );
     }
 
     //  The token of the server and the file that says how to use it.
@@ -4003,8 +4088,30 @@ CheckResult run_checks(const QString& folder, const std::function<void(const QSt
         //  The file that tells how to connect.
         const std::string text = mcp_connect_text(4321, first);
         check(
-            text.find("claude mcp add --transport http aiplaysall http://127.0.0.1:4321/mcp --header \"Authorization: Bearer " + first + "\"") != std::string::npos,
-            "the file tells the command that adds the server to Claude Code"
+            text.find("claude mcp add --scope user --transport http aiplaysall http://127.0.0.1:4321/mcp --header \"Authorization: Bearer " + first + "\"") != std::string::npos,
+            "the file tells the command that adds the server to Claude Code, for every folder"
+        );
+        check(
+            text.find("   claude mcp remove --scope user aiplaysall\r\n") != std::string::npos,
+            "and the one that takes it out of there"
+        );
+        check(
+            text.find(
+                "   [mcp_servers.aiplaysall]\r\n"
+                "   url = \"http://127.0.0.1:4321/mcp\"\r\n"
+                "   http_headers = { \"Authorization\" = \"Bearer " + first + "\" }\r\n"
+                "   tool_timeout_sec = 1800\r\n"
+            ) != std::string::npos,
+            "the lines for Codex, with the time a battle can take"
+        );
+        check(
+            text.find("agy mcp add --type http -H \"Authorization: Bearer " + first + "\" aiplaysall http://127.0.0.1:4321/mcp\r\n") != std::string::npos,
+            "the command for Antigravity"
+        );
+        check(
+            text.find("Address:  http://127.0.0.1:4321/mcp\r\n") != std::string::npos &&
+            text.find("Header:   Authorization: Bearer " + first + "\r\n") != std::string::npos,
+            "what any other AI program asks for"
         );
         check(text.find("\r\n") != std::string::npos && text.find("Port 4321") != std::string::npos, "with the line ends of Windows, and the port");
         std::string write_error;
