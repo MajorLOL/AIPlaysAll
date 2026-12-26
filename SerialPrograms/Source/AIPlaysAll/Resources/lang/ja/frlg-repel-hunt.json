@@ -1,0 +1,17 @@
+{
+ "%1 (on the water)": "%1（水上）",
+ "%1, with a Lv. %2 lead": "%1、先頭はLv. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>開始する前に：</b>「はなしのはやさ（Text Speed）」を「はやい（Fast）」にし、ゲームの音声をオンにします（色違いは音で判別します）。下でポケモンと場所を選び、そこに表示されるレベルの元気なポケモンを手持ちの先頭にしてください。むしよけスプレーは、それより弱い野生のポケモンをすべて遠ざけます。残った強いポケモンから必ず逃げられるように、けむりだまを持たせてください。その場所の草むら（洞窟ならどこでも）に、左か右を向いて立ちます。<br><br>プログラムはその場で向きを変えます。むしよけスプレーの歩数もサファリゾーンの歩数も減らないので、1回の色違い探しにむしよけスプレーは1個で足ります。「ポケモンの種類ごとの遭遇数」でゲームの言語も設定してください。むしよけスプレーが効いているかどうかも、プログラムが確認できるようになります。<br><br>実験的：Switchではまだ試していません。",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>先頭のポケモン：</b><br>とくせい「はっこう」のポケモン（ヒトデマンなど）を先頭にすると、野生のポケモンが2倍出やすくなります。ひんしの状態でも効果があります。その場合、むしよけスプレーは2番目のポケモンのレベルを基準にします。洞窟で最も役に立ちます。",
+ "<b>Place:</b><br>The best one first.": "<b>場所：</b><br>最もよい場所が一番上です。",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>探すポケモン：</b><br>むしよけスプレーで見つけやすくなるポケモンだけです。",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>むしよけスプレー：</b><br>スプレーの種類は問いません。英語版かスペイン語版のゲームなら、プログラムがバッグの中から見つけます。",
+ "A shiny takes about %1 hours on average.": "色違いが出るまで、平均で約%1時間かかります。",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "1時間に約%1匹。むしよけスプレーなしで最もよい場所は%2で、1時間に約%3匹です。",
+ "Also still here: %1.": "ここにはほかに%1も出ます。",
+ "Lead: Lv. %1.": "先頭のポケモン：Lv. %1。",
+ "Lv. %1 to %2 is nearly as good.": "Lv. %1～%2でもほぼ同じです。",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "むしよけスプレーを使うと、ここで出会うポケモンの%1が%2です。使わない場合は%3です。",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "ゲーム内の出現データをもとに、バトル1回を17秒として計算した値です。ゲーム機ではまだ計測していません。",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "珍しいポケモン1種類を狙います。むしよけスプレーを使い、先頭のポケモンを適切なレベルにすると、よく出るポケモンは出なくなります。"
+}
