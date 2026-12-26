@@ -97,6 +97,12 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Animal Crossing: New Horizons, the same (Wish on stars and
     //  Craft in bulk, AIPlaysAll_AnimalCrossing.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ANIMAL_CROSSING_NEW_HORIZONS));
+    //  AIPlaysAll: the two GameCube games in Orre, the same (Colosseum Rounds,
+    //  and Shiny Eevee of Pokemon XD, AIPlaysAll_PokemonOrre.h). Pokemon XD is
+    //  shown for the Switch 2 (its GameCube app) and for the retro consoles,
+    //  Pokemon Colosseum for the retro consoles.
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_XD));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::POKEMON_COLOSSEUM));
     //  AIPlaysAll: Breath of the Wild, the same (Snowball bowling,
     //  AIPlaysAll_ZeldaBotW.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::ZELDA_BOTW));

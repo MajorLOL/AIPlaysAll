@@ -59,6 +59,8 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 
 Monster Hunter Rise and Monster Hunter XX / GU have a tile of their own since 25 December 2026, **experimental**, not tried on a Switch: *Qurious Crafting* and *Meld talismans* for Rise, *Kelbi Horns for talismans* for XX / GU. Next: pictures of both games on a Switch, for tests of what the programs read.
 
+Pokémon XD and Pokémon Colosseum each have a tile of their own since 26 December 2026: *Colosseum Rounds* for both, and *Shiny Eevee* for XD in the GameCube app of the Switch 2 (experimental, not tried on a console). Next: Mt. Battle, and the shadow Pokémon of XD with the right IVs.
+
 For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
 
 Inazuma Eleven: Victory Road has, since 25 December 2026, a tile of its own on the Switch with three programs: *Repeat matches*, *Ryry Noodles* and *Hecaton Stairway* (experimental, not tried on a console; only for playing against the game itself). Next: the other bean trainings, which have to be read from the picture.

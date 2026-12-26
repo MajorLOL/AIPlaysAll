@@ -300,6 +300,26 @@ std::map<GameId, GameProfile> make_profiles(){
         PadKind::PRO_CONTROLLER,
         false,
     });
+    //  The GameCube games in Orre. (The buttons are from the manual and from
+    //  videos, December 2026.)
+    const std::string ORRE_NOTES =
+        "A role-playing game with double battles, two against two. The stick walks. A talks, checks what is in front "
+        "of the player and confirms, B cancels. X opens the menu, and the game is saved from there. In a battle each "
+        "of the player's two gets a command: FIGHT, then one of its four moves, then whom to use it on. The trainers "
+        "have Shadow Pokemon, which can be caught with a ball.";
+    add(GameProfile{
+        GameId::POKEMON_XD,
+        "PokemonXD:ClaudePlays",
+        POKEMON + " XD",
+        "Pokemon XD: Gale of Darkness",
+        POKEMON + " XD: Gale of Darkness",
+        ORRE_NOTES + " It is a GameCube game, played on a Switch 2 in the app Nintendo GameCube: START is PLUS on "
+        "this controller, the stick is the left stick and the C stick the right one. MINUS opens the app's own menu "
+        "(the Suspend Menu): Reset Game there loses what was not saved, and Create Suspend Point can replace an "
+        "older one.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
     //  (From guides and players, December 2026: not seen on a Switch here.)
     add(GameProfile{
         GameId::DRAGON_QUEST_MONSTERS_4,
@@ -402,6 +422,21 @@ std::map<GameId, GameProfile> make_profiles(){
         "for the console's menu.") + BLUERETRO,
         PadKind::GAMECUBE_CONTROLLER
     );
+    {
+        //  A GameCube game with programs of its own.
+        GameProfile colosseum{
+            GameId::POKEMON_COLOSSEUM,
+            "PokemonColosseum:ClaudePlays",
+            POKEMON + " Colosseum",
+            "Pokemon Colosseum",
+            POKEMON + " Colosseum",
+            ORRE_NOTES + " The console is a Nintendo GameCube." + BLUERETRO,
+            PadKind::GAMECUBE_CONTROLLER,
+            false,
+        };
+        colosseum.console = "retro";
+        add(std::move(colosseum));
+    }
     retro(
         GameId::NINTENDO_64, "Nintendo64:ClaudePlays", "Nintendo 64", "Nintendo 64 games",
         std::string("The console is a Nintendo 64. In most games A confirms and B goes back, START opens the game's "
@@ -549,7 +584,8 @@ bool has_only_claude_plays(GameId id){
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
-    //  bulk, and Dragon Quest Monsters 4 with Reload Until Found.)
+    //  bulk, Dragon Quest Monsters 4 with Reload Until Found, and Pokemon XD
+    //  and Pokemon Colosseum with Colosseum Rounds.)
     case GameId::RED_BLUE_YELLOW:
     case GameId::GOLD_SILVER_CRYSTAL:
     case GameId::PLAYSTATION_3:
@@ -580,6 +616,11 @@ bool is_other_games_choice(GameId id){
 }
 
 std::vector<std::string> consoles_of_list(const std::string& list_name){
+    //  The app with the GameCube's games is for the Switch 2 only. The programs
+    //  of Pokemon XD play it on a GameCube too.
+    if (list_name == game_profile(GameId::POKEMON_XD).title){
+        return {"switch2", "retro"};
+    }
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
         //  (A game of another console with programs of its own, Forza Horizon,
@@ -615,6 +656,7 @@ const std::vector<GameId>& all_games(){
         GameId::MEGA_MAN_BATTLE_NETWORK_5,
         GameId::MEGA_MAN_STAR_FORCE,
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
+        GameId::POKEMON_XD,
         GameId::DRAGON_QUEST_MONSTERS_4,
         GameId::OTHER_GAMES,
         GameId::PLAYSTATION_3,
@@ -622,6 +664,7 @@ const std::vector<GameId>& all_games(){
         GameId::PLAYSTATION_1,
         GameId::PLAYSTATION_2,
         GameId::GAMECUBE,
+        GameId::POKEMON_COLOSSEUM,
         GameId::NINTENDO_64,
         GameId::DREAMCAST,
         GameId::XBOX_360,

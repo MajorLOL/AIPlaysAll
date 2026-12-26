@@ -44,6 +44,8 @@
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonOrreScreen.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonXdEevee.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
@@ -186,6 +188,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_StarForce(ret);
     AIPlaysAll::add_tests_AnimalCrossing(ret);
     AIPlaysAll::add_tests_DragonQuestMonsters(ret);
+    AIPlaysAll::add_tests_PokemonOrreScreen(ret);
+    AIPlaysAll::add_tests_PokemonXdEevee(ret);
     AIPlaysAll::add_tests_ResetPictures(ret);
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);

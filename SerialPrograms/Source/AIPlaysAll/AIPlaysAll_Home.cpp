@@ -107,6 +107,8 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Hunter Rise",     0xff8c2b33, 0xffe0b04a},
         {"Hunter XX",       0xff6b4a24, 0xff4f7a5a},
         {"Dragon Quest",    0xff6e7430, 0xff3f8fd0},
+        {"Gale of Darkness", 0xff4a3a86, 0xff8a8f9c},
+        {"Colosseum",       0xffa85a24, 0xffc8a04a},
         {"Android",         0xff3da35d, 0xff3da35d},
         {"Forza",           0xffc83a6e, 0xff2a2a3a},
         {"Gran Turismo",    0xff1c2c5e, 0xffd8282f},
