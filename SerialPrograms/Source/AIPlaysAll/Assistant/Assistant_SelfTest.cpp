@@ -318,6 +318,7 @@ struct TestBackend::Data{
         return openai ? make_openai_stream(next.blocks) : make_stream(next.blocks, next.stop_reason);
     }
     int claude_requests = 0;
+    QByteArray last_request;
     //  What the page of signing in brought along, and what its models got.
     QByteArray openrouter_challenge;
     std::vector<QByteArray> openrouter_requests;
@@ -496,6 +497,7 @@ struct TestBackend::Data{
 
         if (host == "api.anthropic.com"){
             claude_requests++;
+            last_request = request.body;
             HttpResponse response;
             if (answers.empty()){
                 return json_response(500, QJsonObject{
@@ -792,6 +794,9 @@ QByteArray TestBackend::file_on(const QString& branch, const QString& path) cons
 
 int TestBackend::requests_to_claude() const{
     return m_data->claude_requests;
+}
+QByteArray TestBackend::last_request() const{
+    return m_data->last_request;
 }
 
 void TestBackend::signs_in_with(const QUrl& page){

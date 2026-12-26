@@ -20,6 +20,7 @@
 #include <QStringList>
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "ClaudePlays_Tries.h"
 #include "ClaudePlays_AnyGame.h"
 
 namespace PokemonAutomation{
@@ -369,6 +370,63 @@ double thumb_difference(const ScreenThumb& first, const ScreenThumb& second){
         differ += cell_differs(first, second, cell) ? 1 : 0;
     }
     return (double)differ / (double)cells;
+}
+
+bool is_recent(WallClock taken){
+    //  (The built-in mGBA's frames are up to half a second behind.)
+    return taken + std::chrono::seconds(1) >= current_time();
+}
+
+ScreenSight screen_sight(const ImageViewRGB32& picture){
+    ScreenSight sight;
+    sight.thumb = screen_thumb(picture);
+    if (!sight.thumb.valid()){
+        return sight;
+    }
+    const size_t width = picture.width();
+    const size_t height = picture.height();
+    const size_t columns = std::min(width, (size_t)ScreenSight::WIDTH);
+    const size_t rows = std::min(height, (size_t)ScreenSight::HEIGHT);
+    sight.cells.resize(columns * rows);
+    size_t at = 0;
+    for (size_t row = 0; row < rows; row++){
+        const size_t y0 = height * row / rows;
+        const size_t y1 = height * (row + 1) / rows;
+        for (size_t column = 0; column < columns; column++){
+            const size_t x0 = width * column / columns;
+            const size_t x1 = width * (column + 1) / columns;
+            //  Every other pixel each way.
+            uint32_t sum = 0;
+            uint32_t count = 0;
+            for (size_t y = y0; y < y1; y += 2){
+                for (size_t x = x0; x < x1; x += 2){
+                    const uint32_t pixel = picture.pixel(x, y);
+                    sum += ((pixel >> 16) & 0xff) + 2 * ((pixel >> 8) & 0xff) + (pixel & 0xff);
+                    count++;
+                }
+            }
+            sight.cells[at++] = (uint8_t)(sum / (4 * std::max<uint32_t>(count, 1)));
+        }
+    }
+    return sight;
+}
+
+bool same_sight(const ScreenSight& first, const ScreenSight& second){
+    if (!first.valid() || !second.valid() || first.cells.size() != second.cells.size()){
+        return false;
+    }
+    //  The noise of a capture card's JPEG moves a cell by up to 13 steps.
+    const int TOLERANCE = 24;
+    for (size_t cell = 0; cell < first.cells.size(); cell++){
+        if (std::abs((int)first.cells[cell] - (int)second.cells[cell]) > TOLERANCE){
+            return false;
+        }
+    }
+    return thumb_difference(first.thumb, second.thumb) == 0;
+}
+
+bool screen_stayed(const ScreenSight& before, const ScreenSight& after, const ScreenSight& later){
+    return !thumb_is_black(later.thumb) && same_sight(before, after) && same_sight(before, later);
 }
 
 bool thumb_is_black(const ScreenThumb& thumb){
@@ -789,6 +847,14 @@ ScreenThumb see(PlayConsole& console, const PictureBox& box = PictureBox()){
         thumb = screen_thumb(boxed(frame, box));
     });
     return thumb;
+}
+
+ScreenSight see_well(PlayConsole& console, const PictureBox& box){
+    ScreenSight sight;
+    console.screen([&](const ImageViewRGB32& frame){
+        sight = screen_sight(boxed(frame, box));
+    });
+    return sight;
 }
 
 //  The picture of an area as it goes to Claude.
@@ -1342,7 +1408,8 @@ std::string any_game_instructions(
         + std::string(options.external
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
-              "last few actions come along, so keep the notes up to date.\n") +
+              "last few actions come along (and what was tried in vain on the screen as it is then), so keep the "
+              "notes up to date.\n") +
         "\n"
         "Rules\n"
         "- Work toward the goal in steps you can check. Before each tool call, say in one short sentence "
@@ -1380,7 +1447,22 @@ AnyGame::AnyGame(PlayConsole& console, GameFacts facts, AnyGameOptions options)
     : m_console(console)
     , m_facts(std::move(facts))
     , m_options(options)
+    , m_tries(std::make_shared<Tries>())
 {}
+
+std::string AnyGame::tried() const{
+    if (m_tries->empty()){
+        return "";
+    }
+    const ScreenSight now = see_well(m_console, m_box);
+    return m_console.picture_is_new() ? m_tries->here(now) : std::string();
+}
+void AnyGame::done(const PlayCall& call){
+    m_tries->done(
+        action_words(call),
+        std::chrono::steady_clock::now() + milliseconds(m_options.timing.video_delay_ms)
+    );
+}
 
 std::vector<PlayTool> AnyGame::tools() const{
     return any_game_tools(m_console.layout(), m_options, m_console.can_save());
@@ -1456,17 +1538,40 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
         return result;
     }
 
-    const ScreenThumb before = see(m_console, m_box);
+    //  What was tried and changed nothing (ClaudePlays_Tries.h).
+    using Clock = std::chrono::steady_clock;
+    if (looks || reads){
+        //  A look right behind a touch is there to see what that did, which
+        //  takes a moment.
+        const Clock::time_point now = Clock::now();
+        const Clock::time_point shows_at = m_tries->shows_at();
+        if (shows_at > now){
+            m_console.wait(std::chrono::duration_cast<milliseconds>(shows_at - now) + milliseconds(1));
+        }
+    }
+    const Clock::time_point before_at = Clock::now();
+    const ScreenSight before = see_well(m_console, m_box);
+    bool sees_well = m_console.picture_is_new();
+    if (!sees_well){
+        m_tries->not_seen();
+    }
+    std::string told = m_tries->before(before, !looks && !reads && call.name != "wait", before_at);
 
     Outcome outcome;
+    //  An action that is meant to change the screen. (Not a wait, and not
+    //  save_game: the screen is as before once the game is saved.)
+    bool counts = false;
     if (looks || reads){
         outcome.acted = false;
     }else if (call.name == "press"){
         outcome = press_buttons(m_console, m_options, input);
+        counts = true;
     }else if (call.name == "hold"){
         outcome = hold_inputs(m_console, m_options, input);
+        counts = true;
     }else if (call.name == "mash"){
         outcome = mash_button(m_console, m_options, input);
+        counts = true;
     }else if (call.name == "wait"){
         outcome = wait_for(m_console, input);
     }else if (call.name == "save_game" && m_options.allow_save && m_console.can_save()){
@@ -1486,15 +1591,17 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     if (outcome.acted && m_options.timing.video_delay_ms > 0){
         m_console.wait(milliseconds(m_options.timing.video_delay_ms));
     }
-    const ScreenThumb after = see(m_console, m_box);
+    const ScreenSight after = see_well(m_console, m_box);
+    sees_well = sees_well && m_console.picture_is_new();
     m_console.wait(MOTION_WINDOW);
-    ScreenThumb later;
+    ScreenSight later;
     std::string words;
     std::string seen;
+    const Clock::time_point later_at = Clock::now();
     const bool video = m_console.screen([&](const ImageViewRGB32& frame){
         //  The thumb in the box of before (the change is measured in it), the
         //  picture and the text in the box as it is now.
-        later = screen_thumb(boxed(frame, m_box));
+        later = screen_sight(boxed(frame, m_box));
         m_box = find_box(frame, m_options, m_box);
         const ImageViewRGB32 game = boxed(frame, m_box);
         seen = m_console.sees(frame);
@@ -1505,7 +1612,26 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
             words = area_text(m_console, game, *read_area);
         }
     });
-    result.text += (result.text.empty() ? "" : " ") + screen_line(before, after, later, outcome.acted);
+    result.text += (result.text.empty() ? "" : " ") + screen_line(before.thumb, after.thumb, later.thumb, outcome.acted);
+    sees_well = sees_well && m_console.picture_is_new();
+    if (!sees_well){
+        m_tries->not_seen();
+        told.clear();
+    }else{
+        told += m_tries->seen(later, later_at);
+        const bool stayed = screen_stayed(before, after, later);
+        if (!stayed){
+            //  The screen changed in this very call, if only for a moment:
+            //  nothing is said of what left it as it was before that.
+            told.clear();
+            m_tries->take_back();
+        }
+        //  (Black before and after: a scene loads, and nothing can be said.)
+        if (counts && outcome.acted && !(thumb_is_black(before.thumb) && thumb_is_black(later.thumb))){
+            const std::string more = m_tries->after(action_words(call), stayed, later_at);
+            told = more.empty() ? told : more;
+        }
+    }
     if (!video){
         return result;
     }
@@ -1523,6 +1649,7 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
             ? "\nThe program reads no text " + where + "."
             : "\nText " + where + ", as the program reads it:\n" + words;
     }
+    result.text += told;
     return result;
 }
 

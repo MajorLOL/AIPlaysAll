@@ -131,8 +131,9 @@ std::vector<PlayTool> session_tools(){
     tools.push_back(PlayTool{
         "note",
         "Writes a line down for yourself. The program starts the conversation over now and then to save "
-        "tokens, and only your notes and the last few actions come along: note where the player is, what is "
-        "done and what comes next whenever that changes. A note holds " +
+        "tokens, and only your notes and the last few actions come along (and what was tried in vain on the "
+        "screen as it is then): note where the player is, what is done and what comes next whenever that "
+        "changes. A note holds " +
         std::to_string(Notes::NOTE_CHARACTERS) + " characters, all of them together " +
         std::to_string(Notes::ALL_CHARACTERS) + ". Give what changes an \"about\": the new note then takes "
         "the place of the old one about the same.",
@@ -349,7 +350,9 @@ QJsonObject input_of(const PlayCall& call){
 }
 
 //  What a conversation begins with.
-std::string first_message(const Kept& kept, const std::string& goal, const std::string& screen){
+std::string first_message(
+    const Kept& kept, const std::string& goal, const std::string& screen, const std::string& tried
+){
     std::string text = "Goal: " + goal + "\n\n";
     if (kept.actions > 0){
         text += "The program started this conversation over to save tokens, after " +
@@ -362,6 +365,9 @@ std::string first_message(const Kept& kept, const std::string& goal, const std::
             for (const std::string& line : kept.journal){
                 text += "- " + line + "\n";
             }
+        }
+        if (!tried.empty()){
+            text += "Tried on the screen as it is now, which was the same again afterwards: " + tried + ".\n";
         }
         text += "\n";
     }
@@ -398,7 +404,7 @@ Ending play(
 
     //  The bytes of the pictures in the conversation that goes on.
     uint64_t picture_bytes = 0;
-    claude.start(first_message(kept, goal, game.screen()));
+    claude.start(first_message(kept, goal, game.screen(), game.tried()));
 
     std::string summary;
     int nudges = 0;
@@ -605,7 +611,7 @@ Ending play(
             );
             picture_bytes = 0;
             told_to_note = false;
-            claude.start(first_message(kept, goal, game.screen()));
+            claude.start(first_message(kept, goal, game.screen(), game.tried()));
             continue;
         }
         if (!told_to_note && (

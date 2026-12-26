@@ -20,11 +20,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstddef>
 #include <string>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "Tests/ImageUnitTest.h"
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Calibrate.h"
@@ -35,6 +38,7 @@
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Sees_Tests.h"
 #include "ClaudePlays_Takeover.h"
+#include "ClaudePlays_Tries.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -321,6 +325,314 @@ public:
     }
 };
 
+//  What was tried and changed nothing: when the AI is told, when it is not
+//  because nobody can be sure, and what is remembered of a screen that was left.
+class Test_Tries : public UnitTest{
+public:
+    Test_Tries()
+        : UnitTest("ClaudePlays::Tries - the same action again and again without a change")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        //  A screen of 1920 x 1080 in one color, with a row of its menu lit, or
+        //  a small number on it that has one stroke more, or a small spot.
+        auto draw = [](uint32_t color, int row = -1, int strokes = 0, uint32_t spot = 0){
+            const size_t WIDTH = 1920;
+            const size_t HEIGHT = 1080;
+            std::vector<uint32_t> pixels(WIDTH * HEIGHT, 0xff000000 | color * 0x010101);
+            auto fill = [&](size_t x0, size_t y0, size_t width, size_t height, uint32_t with){
+                for (size_t y = y0; y < y0 + height; y++){
+                    std::fill_n(pixels.begin() + (std::ptrdiff_t)(y * WIDTH + x0), width, with);
+                }
+            };
+            if (row >= 0){
+                fill(200, 100 + (size_t)row * 60, 400, 50, 0xff202020);
+            }
+            if (strokes >= 1){
+                fill(1000, 500, 5, 28, 0xff101010);
+            }
+            if (strokes >= 2){
+                fill(1000, 512, 10, 4, 0xff101010);
+            }
+            if (spot != 0){
+                fill(1000, 500, 20, 20, 0xff000000 | spot * 0x010101);
+            }
+            return screen_sight(ImageViewRGB32(pixels.data(), WIDTH * sizeof(uint32_t), WIDTH, HEIGHT));
+        };
+        const ScreenSight wall = draw(200);
+        const ScreenSight hall = draw(120);
+        std::string failures;
+        auto check = [&](bool good, const std::string& what){
+            if (!good){
+                failures += what + ". ";
+            }
+        };
+        const std::string TOLD = "actions left this screen as it was, as far as it can tell: ";
+        //  An AI takes a few seconds for an answer.
+        Tries::Time now{};
+        const std::chrono::milliseconds SHORT(100);
+        const std::chrono::milliseconds SOON(1000);
+        const std::chrono::milliseconds LONG(3000);
+
+        {
+            Tries tries;
+            check(tries.empty(), "nothing at the start");
+            std::vector<std::string> told;
+            for (int time = 0; time < 10; time++){
+                tries.before(wall, true, now += LONG);
+                told.push_back(tries.after("press A", true, now += SHORT));
+            }
+            for (int time = 0; time < 10; time++){
+                check(told[time].empty() == (time != 2 && time != 4 && time != 9), "told at " + std::to_string(time + 1));
+            }
+            check(
+                told[2].rfind("\nThe program: 3 " + TOLD + "press A (3 times). ", 0) == 0,
+                "the third time: \"" + told[2] + "\""
+            );
+            check(told[9].find("may not get them") == std::string::npos, "one button says nothing of the others");
+            check(tries.here(wall) == "press A (10 times)", "what goes along into a new conversation");
+            check(tries.here(hall).empty() && tries.here(ScreenSight()).empty(), "nothing was tried on another screen");
+        }
+        {
+            //  Another room and back: it is still known.
+            Tries tries;
+            for (int time = 0; time < 2; time++){
+                tries.before(wall, true, now += LONG);
+                check(tries.after("press A", true, now += SHORT).empty(), "told too early");
+            }
+            tries.before(wall, true, now += LONG);
+            check(tries.after("walk left", false, now += SHORT).empty(), "a step that worked");
+            tries.before(hall, true, now += LONG);
+            tries.after("walk right", false, now += SHORT);
+            check(tries.here(wall) == "press A (2 times)" && tries.here(hall).empty(), "remembered by the screen");
+            tries.before(wall, true, now += LONG);
+            check(
+                tries.after("press A", true, now += SHORT).find("press A (3 times)") != std::string::npos,
+                "back on the screen where it did nothing"
+            );
+            //  Now it works: it is forgotten.
+            tries.before(wall, true, now += LONG);
+            check(tries.after("press A", false, now += SHORT).empty() && tries.here(wall).empty(), "it works now");
+            //  A game that is played round after round: B does nothing, A
+            //  works. That is told once, and not that nothing works.
+            size_t told = 0;
+            for (int time = 0; time < 30; time++){
+                tries.before(wall, true, now += LONG);
+                told += tries.after("press B", true, now += SHORT).empty() ? 0 : 1;
+                tries.before(wall, true, now += LONG);
+                tries.after("press A", false, now += SHORT);
+                tries.before(hall, true, now += LONG);
+                tries.after("press A", false, now += SHORT);
+            }
+            check(told == 1, "round after round: told " + std::to_string(told) + " times");
+        }
+        {
+            //  Different actions, none of which does anything.
+            Tries tries;
+            std::string told;
+            const char* const WORDS[] = {"press A", "press B", "press START", "hold up", "press A"};
+            for (int time = 0; time < 5; time++){
+                check(told.empty(), "different actions: told too early");
+                tries.before(wall, true, now += LONG);
+                told = tries.after(WORDS[time], true, now += SHORT);
+            }
+            check(
+                told.find("5 " + TOLD + "press A (2 times), hold up, press START, press B. ") != std::string::npos &&
+                told.find("may not get them") == std::string::npos,
+                "five actions: \"" + told + "\""
+            );
+            for (int time = 0; time < 5; time++){
+                tries.before(wall, true, now += LONG);
+                told = tries.after("mash " + std::to_string(time), true, now += SHORT);
+            }
+            check(told.find("the game may not get them: say so and call done.") != std::string::npos, "ten actions");
+            check(told.find(", press START and 1 other.") != std::string::npos, "the list has an end: \"" + told + "\"");
+        }
+        {
+            //  A cursor one line lower is another screen, also when the player
+            //  moved it.
+            Tries tries;
+            for (int row = 0; row < 8; row++){
+                tries.before(draw(200, row), true, now += LONG);
+                check(tries.after("press A", true, now += SHORT).empty(), "a menu, line by line");
+            }
+            //  What an action did comes late, and shows at the next call: it is
+            //  not counted, however often that is.
+            for (int time = 0; time < 6; time++){
+                tries.before(wall, true, now += LONG);
+                check(tries.after("press A", true, now += SHORT).empty(), "a menu that loads slowly");
+                tries.before(hall, false, now += LONG);
+                check(tries.here(hall).empty() && tries.here(wall).empty(), "the slow action is taken back");
+            }
+            //  It shows only during the next action of the same answer, or
+            //  after it: neither of the two is counted.
+            for (int time = 0; time < 6; time++){
+                tries.before(wall, true, now += LONG);
+                tries.after("press A", true, now += SHORT);
+                tries.before(wall, true, now += SHORT);
+                check(tries.after("press X", false, now += SHORT).empty(), "a slow action, and one behind it");
+                check(tries.here(wall).empty(), "the slow one is taken back: " + tries.here(wall));
+
+                tries.before(wall, true, now += LONG);
+                tries.after("press A", true, now += SHORT);
+                tries.before(wall, true, now += SHORT);
+                check(tries.after("press X", true, now += SHORT).empty(), "two actions, and nothing yet");
+                tries.before(hall, true, now += LONG);
+                check(tries.here(wall).empty(), "both are taken back: " + tries.here(wall));
+            }
+            //  Not what was done long before: the screen has shown that it did
+            //  nothing.
+            tries.before(wall, true, now += LONG);
+            tries.after("press A", true, now += SHORT);
+            tries.before(wall, true, now += LONG);
+            tries.after("press X", false, now += SHORT);
+            check(tries.here(wall) == "press A", "an old action stays: " + tries.here(wall));
+        }
+        {
+            //  Touches: what they did shows in the next picture that comes late
+            //  enough.
+            Tries tries;
+            const std::string TOUCH = "touch 10 20";
+            tries.seen(wall, now);
+            std::string told;
+            for (int time = 0; time < 3; time++){
+                check(told.empty(), "touches: told too early");
+                tries.done(TOUCH, now += LONG);
+                told = tries.before(wall, false, now += SOON);
+                told += tries.seen(wall, now += SHORT);
+            }
+            check(told.find("3 " + TOLD + "touch 10 20 (3 times)") != std::string::npos, "three touches: \"" + told + "\"");
+            //  On the next screen, which came by itself: once is once. (The last
+            //  touch may have done that: it is no longer counted.)
+            tries.before(wall, false, now += LONG);
+            tries.seen(hall, now += LONG);
+            tries.done(TOUCH, now += LONG);
+            check(tries.before(hall, false, now += LONG).empty() && tries.here(hall) == TOUCH, "a touch on another screen");
+            tries.seen(hall, now);
+            tries.done(TOUCH, now += LONG);
+            check(tries.before(draw(120, 3), false, now += LONG).empty() && tries.here(hall).empty(), "a touch that did something");
+            check(tries.shows_at() < now, "no touch is waited for");
+            tries.done(TOUCH, now);
+            check(tries.shows_at() > now + SHORT && tries.shows_at() < now + LONG, "when a picture tells of a touch");
+            tries.not_seen();
+
+            //  The look comes in the same answer, before anything can show: the
+            //  picture after that one tells.
+            for (int time = 0; time < 5; time++){
+                tries.seen(wall, now += LONG);
+                tries.done("touch map", now += LONG);
+                check(
+                    tries.before(wall, false, now += SHORT).empty() && tries.seen(hall, now += SHORT).empty() &&
+                    tries.before(hall, true, now += LONG).empty() && tries.after("press B", false, now += SHORT).empty(),
+                    "a touch that works, and a look right behind it"
+                );
+            }
+            check(tries.here(wall) == "touch 10 20 (2 times)", "a touch that works is not in the list: " + tries.here(wall));
+
+            //  Open and close: each did something.
+            for (int time = 0; time < 5; time++){
+                tries.seen(wall, now += LONG);
+                tries.done("touch open", now += LONG);
+                tries.done("touch close", now += LONG);
+                check(tries.before(wall, false, now += LONG).empty(), "two touches between two pictures");
+            }
+            //  A touch, and a press right behind it.
+            tries.seen(wall, now += LONG);
+            tries.done("touch open", now += LONG);
+            tries.before(wall, true, now += SHORT);
+            tries.after("press B", true, now += SHORT);
+            check(tries.here(wall) == "press B, touch 10 20 (2 times)", "a touch and a press: " + tries.here(wall));
+
+            //  A touch that works, but only after the look behind it, and then
+            //  one more without a look in between.
+            Tries slow;
+            for (int time = 0; time < 5; time++){
+                slow.before(wall, false, now += LONG);
+                slow.seen(wall, now);
+                slow.done(TOUCH, now += LONG);
+                check(slow.before(wall, false, now += SOON).empty() && slow.seen(wall, now).empty(), "a slow touch");
+                slow.done("touch next", now += LONG);
+                check(slow.before(hall, false, now += LONG).empty() && slow.here(wall).empty(), "it is taken back");
+            }
+            //  A touch that did nothing for a long time, and one that works
+            //  behind it, round after round.
+            for (int time = 0; time < 3; time++){
+                slow.before(wall, false, now += LONG);
+                slow.seen(wall, now);
+                slow.done(TOUCH, now += LONG);
+                told = slow.before(wall, false, now += LONG);
+                slow.seen(wall, now);
+                slow.done("touch next", now += LONG);
+                slow.before(hall, false, now += LONG);
+                check(
+                    slow.here(wall) == TOUCH + (time == 0 ? "" : " (" + std::to_string(time + 1) + " times)"),
+                    "the dead one stays: " + slow.here(wall)
+                );
+            }
+            check(told.find("touch 10 20 (3 times)") != std::string::npos, "the dead one is told: \"" + told + "\"");
+
+            //  No picture before it, or a stream that stands still.
+            Tries blind;
+            blind.done(TOUCH, now += LONG);
+            check(blind.before(wall, false, now += LONG).empty() && blind.empty(), "a touch without a picture before it");
+            blind.seen(wall, now);
+            blind.done(TOUCH, now += LONG);
+            blind.not_seen();
+            check(blind.before(wall, false, now += LONG).empty() && blind.empty(), "a touch while no picture comes in");
+            blind.before(wall, true, now += LONG);
+            blind.after("press A", true, now += SHORT);
+            blind.not_seen();
+            check(blind.here(wall).empty(), "a press, and then no picture comes in");
+            blind.before(wall, true, now += LONG);
+            blind.after("press A", true, now += SHORT);
+            blind.before(wall, false, now += SHORT);
+            blind.take_back();
+            check(blind.here(wall).empty(), "a press, and then the screen changed for a moment");
+        }
+
+        PlayCall call;
+        call.name = "press";
+        call.input = R"({"read": "bottom", "buttons": ["A", "B"], "look": "full"})";
+        check(action_words(call) == R"(press {"buttons":["A","B"]})", "the words of a press: " + action_words(call));
+        call.name = "save_game";
+        call.input = "{}";
+        check(action_words(call) == "save_game", "the words of a call without input");
+        call.name = "press";
+        std::string buttons;
+        for (int button = 0; button < 19; button++){
+            buttons += "\"RIGHT\",";
+        }
+        call.input = "{\"buttons\":[" + buttons + "\"A\"]}";
+        const std::string ends_with_a = action_words(call);
+        call.input = "{\"buttons\":[" + buttons + "\"B\"]}";
+        check(action_words(call) != ends_with_a, "two long presses");
+
+        //  The same screen is the same in every cell.
+        check(screen_stayed(wall, wall, wall), "the same screen");
+        check(!screen_stayed(wall, draw(200, 2), draw(200, 2)), "a cursor that moved");
+        check(!screen_stayed(wall, wall, draw(200, 2)), "a cursor that moves late, or something that moves by itself");
+        check(!screen_stayed(wall, hall, hall), "another screen");
+        check(!screen_stayed(draw(0), draw(0), draw(0)), "a black screen");
+        check(!screen_stayed(wall, wall, ScreenSight()), "no video");
+        const ScreenSight one = draw(230, -1, 1);
+        const ScreenSight two = draw(230, -1, 2);
+        check(thumb_difference(one.thumb, two.thumb) == 0, "a small number is too small for the Screen line");
+        check(screen_stayed(one, one, one) && !screen_stayed(one, two, two), "a small number that changed");
+        //  Between the noise of a video (8 steps) and what a change is (30).
+        check(screen_stayed(draw(200), draw(213), draw(187)), "the noise of the video");
+        const ScreenSight spot = draw(200, -1, 0, 170);
+        check(!screen_stayed(draw(200), spot, spot), "a small spot that is a little darker");
+        check(
+            is_recent(current_time()) && !is_recent(current_time() - std::chrono::seconds(3)) && !is_recent(WallClock::min()),
+            "a capture card that stands still"
+        );
+
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
 //  A picture of Legends Z-A: does game_sees() have this phrase?
 class Test_Sees : public ImageUnitTest{
 public:
@@ -381,6 +693,7 @@ void add_tests_Sees(UnitTestDatabase& database){
     database.add<Test_LegendsZaWords>();
     database.add<Test_ConsoleDifferences>();
     database.add<Test_ScreenLine>();
+    database.add<Test_Tries>();
 
     //  The main menu (PokemonLZA_MainMenuDetector.cpp).
     database.add<Test_Sees>("PokemonLZA/MainMenuDetector/french_main_menu_True.png", MAIN_MENU, true);

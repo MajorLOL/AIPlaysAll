@@ -371,6 +371,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h`
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
 - A `SerialPrograms/Source/AIPlaysAll/FIXES.md`
 - A `SerialPrograms/Source/AIPlaysAll/ISSUES.md`

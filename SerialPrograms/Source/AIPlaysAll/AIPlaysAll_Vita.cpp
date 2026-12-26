@@ -532,6 +532,9 @@ public:
     virtual std::string screen() override{
         return m_any.screen();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch"){
             return m_any.run(call);
@@ -556,6 +559,7 @@ public:
         int sy = 0;
         touch_point(x, y, m_options.picture_width, m_options.picture_height, sx, sy);
         m_console.touch(sx, sy, std::chrono::milliseconds(ms));
+        m_any.done(call);
         result.text = "Touched (" + std::to_string(x) + ", " + std::to_string(y) + ") for " + std::to_string(ms) +
             " ms. Look to see what it did.";
         return result;

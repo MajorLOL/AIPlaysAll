@@ -105,6 +105,10 @@ constexpr int64_t PICTURE_OLD_MS = 3000;
 constexpr int64_t NO_PICTURE_MS = 60000;
 //  "age_ms": how long ago the picture came, -1 for none.
 bool picture_too_old(int64_t age_ms);
+//  Both screens are as the pictures show them: the one a second of each still
+//  comes in. (Else nobody can tell whether an action changed anything.)
+constexpr int64_t PICTURE_NEW_MS = 1500;
+bool pictures_are_new(int64_t top_age_ms, int64_t bottom_age_ms);
 
 //  NTR is asked for its stream again: after 3 seconds without a picture (some
 //  versions start only then), and from then on every 5 seconds, 12 times at

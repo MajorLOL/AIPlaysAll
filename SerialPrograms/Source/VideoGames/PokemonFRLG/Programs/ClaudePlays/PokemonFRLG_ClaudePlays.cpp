@@ -58,6 +58,7 @@
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
@@ -495,7 +496,8 @@ std::string claude_plays_instructions(bool allow_save, bool external, const Clau
         + std::string(external
             ? ""
             : "- The program starts the conversation over now and then to save tokens. Only your notes and the "
-              "last few actions come along, so keep the notes up to date.\n") +
+              "last few actions come along (and what was tried in vain on the screen as it is then), so keep the "
+              "notes up to date.\n") +
         "\n" + frlg_game_knowledge() + "\n"
         "Rules\n"
         "- Work toward the goal in steps you can check. Before each tool call, say in one short sentence what "
@@ -571,6 +573,8 @@ struct Session{
     //  The calls that ran, in order ("walk up 3", "press A, A"), for the way
     //  back after a chat's detour. Kept only when not null.
     std::vector<std::string>* trail = nullptr;
+    //  What was tried and changed nothing.
+    Plays::Tries tries;
 
     void show(const std::string& text, Color color = COLOR_WHITE) const{
         if (overlay){
@@ -593,6 +597,9 @@ struct Outcome{
     //  Of press: the buttons that were pressed, also of a call that was refused
     //  halfway.
     std::string pressed;
+    //  Something came of it, also where the screen is as before afterwards: a
+    //  battle that is over, a text that was read, a healed party, a saved game.
+    bool worked = false;
 
     static Outcome error(std::string why){
         Outcome outcome;
@@ -837,6 +844,7 @@ Outcome battle(Session& session, const JsonObject& input){
     Outcome outcome;
     outcome.text = battle_text(result);
     if (result != StoryBattleResult::NO_BATTLE){
+        outcome.worked = true;
         outcome.text += after_battle(session.rt);
     }
     return outcome;
@@ -874,6 +882,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
     outcome.text += battle_started
         ? "Then a battle came up: call battle."
         : "The player can move again.";
+    outcome.worked = battle_started || before.busy;
     return outcome;
 }
 
@@ -903,12 +912,14 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
         //  The routine walks up to the counter, and ends in front of it.
         story_heal(session.rt, "AI Plays", true);
         outcome.text = "The nurse healed the party.";
+        outcome.worked = true;
         return outcome;
     }
     if (call.name == "save_game" && session.allow_save){
         story_save(session.rt, input.get_boolean_default("has_pokedex", true));
         story_saved(session.rt, 0);
         outcome.text = "The game is saved.";
+        outcome.worked = true;
         return outcome;
     }
     if (call.name == "wait"){
@@ -918,6 +929,15 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
         return outcome;
     }
     return Outcome::error("There is no tool \"" + one_line(call.name, 40) + "\" in this session.");
+}
+
+//  The screen, to tell whether an action changed it. Nothing while the capture
+//  card stands still: its last picture does not tell.
+Plays::ScreenSight see_screen(StoryRuntime& rt){
+    const VideoSnapshot snapshot = rt.console.video().snapshot();
+    return snapshot && Plays::is_recent(snapshot.timestamp)
+        ? Plays::screen_sight(*snapshot.frame)
+        : Plays::ScreenSight();
 }
 
 //  One call of Claude, run on the console, with what the screen shows
@@ -961,6 +981,9 @@ PlayResult run_call(Session& session, const PlayCall& call){
         session.trail->push_back(line);
     };
     bool gave_up = false;
+    const bool acts = call.name != "look" && call.name != "wait";
+    const Plays::ScreenSight before = see_screen(session.rt);
+    session.tries.before(before, acts);
     try{
         outcome = run_tool(session, call, input);
     }catch (OperationCancelledException&){
@@ -984,14 +1007,33 @@ PlayResult run_call(Session& session, const PlayCall& call){
     PlayResult result;
     result.is_error = outcome.is_error;
     result.text = outcome.text;
+    const Plays::ScreenSight after = see_screen(session.rt);
     const ScreenRead screen = read_screen(session.rt);
     result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") + screen_words(session.rt, screen);
+    //  An action that did nothing, again and again on the same screen. (A
+    //  refused one has its reason in its answer. A walk of no steps can have
+    //  turned the player: that is another screen.)
+    std::string told;
+    if (acts && (!outcome.is_error || gave_up)){
+        const Plays::ScreenSight later = see_screen(session.rt);
+        if (before.valid() && after.valid() && later.valid()){
+            told = session.tries.after(
+                call.name == "walk" ? "walk " + input.get_string_default("direction", "?") : Plays::action_words(call),
+                !outcome.worked && outcome.steps == 0 && Plays::screen_stayed(before, after, later)
+            );
+        }else{
+            session.tries.not_seen();
+        }
+    }else if (before.valid() && after.valid() && !Plays::same_sight(before, after)){
+        session.tries.take_back();
+    }
     if (call.name == "look" || input.get_boolean_default("look", false)){
         result.image = take_picture(session.rt, session.enlarge);
         if (result.image.empty()){
             result.text += " (No picture could be taken.)";
         }
     }
+    result.text += told;
     return result;
 }
 
@@ -1015,6 +1057,9 @@ public:
     }
     virtual std::string screen() override{
         return screen_words(m_session.rt, read_screen(m_session.rt));
+    }
+    virtual std::string tried() const override{
+        return m_session.tries.empty() ? std::string() : m_session.tries.here(see_screen(m_session.rt));
     }
     virtual PlayResult run(const PlayCall& call) override{
         if (m_layer == nullptr || m_takeover == nullptr){
