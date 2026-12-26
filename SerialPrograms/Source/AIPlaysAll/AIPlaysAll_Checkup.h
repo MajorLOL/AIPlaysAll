@@ -121,6 +121,8 @@ struct CheckupInputs{
     //  And who plays, when that is at another service.
     bool play_apart = false;
     Assistant::OtherModel play_model;
+    //  When the token of the sign-in with ChatGPT ends, in seconds since 1970.
+    qint64 chatgpt_expires = 0;
     QString mobile_host;
     int mobile_port = 0;
     QString mobile_token;

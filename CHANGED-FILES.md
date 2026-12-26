@@ -325,6 +325,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_AiService.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.h`
@@ -428,6 +432,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGame.cpp`
@@ -437,6 +443,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneGamePretend.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Scrub.cpp`
@@ -909,7 +919,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Text reader: only characters of the game's language (25 December 2026)
 
 - Pokémon Automation's #2199, fitted into this fork's version:
-- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence)
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence; `detect_and_recognize()` is public, for Qurious Crafting of Monster Hunter Rise)
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
 - As it is there: `ML_PaddleOCRRecognizer.cpp`, `.h`, `OCR_PaddleOCR.h`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the commit of Packages)

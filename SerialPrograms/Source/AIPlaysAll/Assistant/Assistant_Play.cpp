@@ -262,7 +262,7 @@ bool PlaySession::Shared::open(){
     }
 
     agent = std::make_unique<Agent>(current->claude(), tools);
-    agent->settings().use = AiUse::PLAY;
+    agent->settings().use = setup.viewers ? AiUse::VIEWERS : AiUse::PLAY;
     Agent::Events events;
     events.text = [weak](const QString& text){
         if (const std::shared_ptr<Shared> self = weak.lock()){
@@ -453,14 +453,17 @@ bool ask_interface(CancellableScope& scope, std::function<std::string()> questio
 
 }
 
-std::string PlaySession::why_unavailable(CancellableScope& scope, bool pictures){
+std::string PlaySession::why_unavailable(CancellableScope& scope, bool pictures, bool viewers){
     std::string text;
-    const bool asked = ask_interface(scope, [pictures]() -> std::string{
+    const bool asked = ask_interface(scope, [pictures, viewers]() -> std::string{
         const Service* service = Service::instance();
         if (service == nullptr){
             return "The AI is not available in this window.";
         }
         const OtherModel other = service->other_model(AiUse::PLAY);
+        if (viewers && !serves(other.service, AiUse::VIEWERS)){
+            return not_for_viewers_text().toStdString();
+        }
         if (!service->has_ai(AiUse::PLAY)){
             return other.active()
                 ? not_ready_text(other).toStdString()

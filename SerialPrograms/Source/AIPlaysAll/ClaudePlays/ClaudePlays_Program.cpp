@@ -55,6 +55,7 @@
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
+#include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
@@ -1662,6 +1663,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::ZELDA_BOTW:
         return qRgb(0x2f, 0x6e, 0x8c);
+    case GameId::MONSTER_HUNTER_RISE:
+        return qRgb(0x8c, 0x2b, 0x33);
+    case GameId::MONSTER_HUNTER_XX:
+        return qRgb(0x6b, 0x4a, 0x24);
     case GameId::ANIMAL_CROSSING_NEW_HORIZONS:
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
@@ -1776,6 +1781,13 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Breath of the Wild: Snowball bowling.
     if (m_game == GameId::ZELDA_BOTW){
         add_botw_programs(ret);
+    }
+    //  Monster Hunter Rise: Qurious Crafting and melding. XX: Kelbi Horns.
+    if (m_game == GameId::MONSTER_HUNTER_RISE){
+        add_monster_hunter_rise_programs(ret);
+    }
+    if (m_game == GameId::MONSTER_HUNTER_XX){
+        add_monster_hunter_xx_programs(ret);
     }
     //  Dragon Quest Monsters 4: loading the save until the screen shows the
     //  right words, the Monster Marathons and training with Auto-Battle.

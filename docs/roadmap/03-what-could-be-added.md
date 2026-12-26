@@ -57,6 +57,8 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | **A watch page in the browser** for every run | **Done, experimental**: setting *Watch page in the browser* opens `http://127.0.0.1:8770/` with the picture, the log and Stop. Since 5 December 2026 also Open and Start, and a sign-in with a password on `/login`. **Linux and macOS builds** (experimental, built and tested without a screen): [docs/LINUX-MAC.md](../LINUX-MAC.md). | - |
 | **A status page for the phone** | **Done** (issue #13): the agent serves it at `/` and `/status`. | - |
 
+Monster Hunter Rise and Monster Hunter XX / GU have a tile of their own since 25 December 2026, **experimental**, not tried on a Switch: *Qurious Crafting* and *Meld talismans* for Rise, *Kelbi Horns for talismans* for XX / GU. Next: pictures of both games on a Switch, for tests of what the programs read.
+
 For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
 
 Inazuma Eleven: Victory Road has, since 25 December 2026, a tile of its own on the Switch with three programs: *Repeat matches*, *Ryry Noodles* and *Hecaton Stairway* (experimental, not tried on a console; only for playing against the game itself). Next: the other bean trainings, which have to be read from the picture.

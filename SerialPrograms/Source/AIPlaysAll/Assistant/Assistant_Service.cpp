@@ -6,6 +6,7 @@
  */
 
 #include <algorithm>
+#include <initializer_list>
 #include <utility>
 #include <QBuffer>
 #include <QImage>
@@ -27,6 +28,7 @@ Service* g_instance = nullptr;
 const char* const KEYS_FILE = "AIPlaysAll-Assistant-Keys.json";
 const char* const SETTINGS_FILE = "AIPlaysAll-Assistant.json";
 const char* const SPENDING_FILE = "AIPlaysAll-Assistant-Spending.json";
+const char* const CHATGPT_LOCK_FILE = "AIPlaysAll-ChatGPT.lock";
 
 }
 
@@ -54,6 +56,15 @@ Service::Service(AppHooks hooks, std::unique_ptr<HttpTransport> transport)
             return m_settings.api_workspace_id;
         }
     );
+    m_chatgpt = std::make_unique<ChatGptTokens>(*m_transport, *m_secrets, m_hooks.settings_folder + CHATGPT_LOCK_FILE);
+    m_chatgpt->on_end = [this]{
+        if (on_sign_in_ended){
+            on_sign_in_ended();
+        }
+    };
+    m_claude->set_token_source([this](const QString& refused, ClaudeClient::TokenDone done){
+        m_chatgpt->get(refused, std::move(done));
+    });
     m_claude->set_other_model([this](AiUse use){
         return other_model(use);
     });
@@ -126,6 +137,7 @@ void Service::tell_place() const{
     const OtherModel other = other_model(AiUse::PLAY);
     ai_place() =
         !other.active() ? AiPlace::ANTHROPIC :
+        !serves(other.service, AiUse::VIEWERS) ? AiPlace::NOT_FOR_VIEWERS :
         other.service == AiService::LOCAL && on_own_network(other.base_url) ? AiPlace::OWN_NETWORK : AiPlace::ELSEWHERE;
 }
 
@@ -182,7 +194,7 @@ void Service::new_conversation(){
 
 bool Service::has_ai(AiUse use) const{
     const OtherModel other = other_model(use);
-    return other.active() ? other.ready() : m_secrets->has(Secret::CLAUDE_API_KEY);
+    return other.active() ? other.ready() && serves(other.service, use) : m_secrets->has(Secret::CLAUDE_API_KEY);
 }
 
 OtherModel Service::other_model(AiUse use) const{
@@ -190,13 +202,13 @@ OtherModel Service::other_model(AiUse use) const{
 }
 
 AiService chosen_service(const Settings& settings, AiUse use){
-    return use == AiUse::PLAY && settings.play_apart ? settings.play_service : settings.service;
+    return use != AiUse::CHAT && settings.play_apart ? settings.play_service : settings.service;
 }
 
 OtherModel model_of(const Settings& settings, const SecretStore& secrets, AiService service, AiUse use){
     OtherModel model;
     model.service = service;
-    const bool apart = use == AiUse::PLAY && settings.play_apart && settings.play_service == service;
+    const bool apart = use != AiUse::CHAT && settings.play_apart && settings.play_service == service;
     switch (service){
     case AiService::CLAUDE:
         break;
@@ -209,6 +221,19 @@ OtherModel model_of(const Settings& settings, const SecretStore& secrets, AiServ
         model.model = chosen.id;
         model.name = chosen.name;
         model.key = secrets.get(Secret::OPENAI_KEY).trimmed();
+        break;
+    }
+    case AiService::CHATGPT:{
+        const ChosenModel& chosen =
+            apart && !settings.chatgpt_play_model.id.isEmpty() ? settings.chatgpt_play_model : settings.chatgpt_model;
+        static_cast<ModelFacts&>(model) = chosen.facts;
+        model.on_plan = true;
+        model.input_usd = 0;
+        model.output_usd = 0;
+        model.base_url = OPENAI_URL;
+        model.model = chosen.id;
+        model.name = chosen.name;
+        model.key = ChatGptAccount::read(secrets.get(Secret::CHATGPT_ACCOUNT)).access;
         break;
     }
     case AiService::OPENROUTER:{
@@ -280,11 +305,33 @@ void Service::refresh_service_models(AiService service, std::function<void(const
         if (!*alive){
             return;
         }
+        const bool on_plan = service == AiService::CHATGPT;
+        if (on_plan && !m_chatgpt->account().signed_in()){
+            //  Signed out while it was asked: this is nobody's list.
+            if (done){
+                done(QString());
+            }
+            return;
+        }
         if (error.isEmpty()){
             m_service_models[service] = models;
-            for (ChosenModel* chosen : {&m_settings.openrouter_model, &m_settings.openrouter_play_model}){
+            if (on_plan && m_settings.chatgpt_model.id.isEmpty()){
+                m_settings.chatgpt_model = usual_model(service);
+            }
+            if (
+                on_plan && m_settings.play_apart && m_settings.play_service == service &&
+                m_settings.service != service && m_settings.chatgpt_play_model.id.isEmpty()
+            ){
+                //  Only what plays asks it: then only its model can be seen.
+                m_settings.chatgpt_play_model = m_settings.chatgpt_model;
+            }
+            const std::initializer_list<ChosenModel*> choices = {
+                on_plan ? &m_settings.chatgpt_model : &m_settings.openrouter_model,
+                on_plan ? &m_settings.chatgpt_play_model : &m_settings.openrouter_play_model,
+            };
+            for (ChosenModel* chosen : choices){
                 for (const ModelChoice& model : models){
-                    if (service == AiService::OPENROUTER && model.id == chosen->id){
+                    if (service != AiService::OPENAI && model.id == chosen->id){
                         chosen->name = model.name;
                         chosen->facts = model.facts;
                     }
@@ -319,9 +366,110 @@ void Service::refresh_service_models(AiService service, std::function<void(const
             }
             listed(list.models, list.error);
         });
+    }else if (service == AiService::CHATGPT){
+        list_chatgpt(QString(), listed);
     }else{
         list_openrouter_models(*m_transport, listed);
     }
+}
+
+void Service::list_chatgpt(
+    const QString& refused, std::function<void(const std::vector<ModelChoice>& models, const QString& error)> done
+){
+    const std::shared_ptr<bool> alive = m_alive;
+    m_chatgpt->get(refused, [this, alive, refused, done](const QString& token, const QString& error, bool){
+        if (!*alive){
+            return;
+        }
+        if (token.isEmpty()){
+            done({}, error);
+            return;
+        }
+        list_chatgpt_models(*m_transport, token, [this, alive, refused, token, done](
+            const std::vector<ModelChoice>& models, const QString& problem, bool not_taken
+        ){
+            if (!*alive){
+                return;
+            }
+            const ChatGptAccount now = m_chatgpt->account();
+            if (now.signed_in() && now.access != token){
+                //  Signed in with another account since then, or with a new token.
+                list_chatgpt(QString(), done);
+            }else if (not_taken && refused.isEmpty()){
+                list_chatgpt(token, done);
+            }else{
+                done(models, problem);
+            }
+        });
+    });
+}
+
+ChosenModel Service::usual_model(AiService service) const{
+    if (service == AiService::OPENAI){
+        return Settings().openai_model;
+    }
+    if (service != AiService::CHATGPT){
+        return ChosenModel();
+    }
+    //  The one of OpenAI, if the plan has it, or else the first in its list.
+    const std::vector<ModelChoice>& models = service_models(service);
+    const ModelChoice* usual = models.empty() ? nullptr : &models.front();
+    for (const ModelChoice& model : models){
+        if (model.id == QLatin1String(Models::OPENAI_DEFAULT)){
+            usual = &model;
+        }
+    }
+    return usual == nullptr ? ChosenModel() : ChosenModel{usual->id, usual->name, usual->facts};
+}
+
+bool Service::signing_in(AiService service) const{
+    return service == AiService::CHATGPT ? m_chatgpt_login != nullptr :
+        service == AiService::OPENROUTER && m_openrouter_login != nullptr;
+}
+
+void Service::stop_signing_in(AiService service){
+    if (service == AiService::CHATGPT){
+        m_chatgpt_login.reset();
+    }else if (service == AiService::OPENROUTER){
+        m_openrouter_login.reset();
+    }
+}
+
+QUrl Service::sign_in_chatgpt(bool another, std::function<void(const QString& error)> done){
+    ChatGptAccount before = m_chatgpt->account();
+    if (another){
+        const QString host = before.host;
+        before = ChatGptAccount();
+        before.host = host;
+    }
+    if (before.host.isEmpty()){
+        before.host = m_settings.chatgpt_host;
+    }
+    const std::shared_ptr<bool> alive = m_alive;
+    m_chatgpt_login = std::make_unique<ChatGptLogin>(
+        *m_transport, before,
+        [this, alive, done](const ChatGptAccount& account, const QString& error){
+            if (!*alive){
+                return;
+            }
+            QString problem = error;
+            if (problem.isEmpty()){
+                m_chatgpt->keep(account, problem);
+                forget_service_models(AiService::CHATGPT);
+            }
+            if (m_settings.chatgpt_host != account.host){
+                m_settings.chatgpt_host = account.host;
+                save_settings();
+            }
+            m_chatgpt_login.reset();
+            done(problem);
+        }
+    );
+    const QUrl page = m_chatgpt_login->start();
+    if (page.isEmpty()){
+        m_chatgpt_login.reset();
+    }
+    return page;
 }
 
 QUrl Service::sign_in_openrouter(std::function<void(const QString& error)> done){
@@ -550,6 +698,21 @@ void Service::test_ai(const OtherModel& model, std::function<void(const QString&
     const std::shared_ptr<bool> alive = m_alive;
     const std::shared_ptr<AiTest> test = std::make_shared<AiTest>(*m_claude, m_alive, model, std::move(done));
 
+    if (model.service == AiService::CHATGPT){
+        refresh_service_models(model.service, [this, test, model](const QString& error){
+            if (!error.isEmpty()){
+                test->tell(error, false);
+                test->end();
+                return;
+            }
+            test->tell(tr_ui("Sign-in: OpenAI takes it."));
+            if (lacks_model(model.service, model.model)){
+                test->tell(tr_ui("Your ChatGPT plan does not list the model %1. Trying it anyway.").arg(model.shown_name()));
+            }
+            test->try_tool();
+        });
+        return;
+    }
     if (model.service == AiService::OPENAI){
         refresh_service_models(model.service, [this, test, model](const QString& error){
             if (!error.isEmpty()){

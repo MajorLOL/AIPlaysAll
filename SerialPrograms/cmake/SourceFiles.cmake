@@ -1585,8 +1585,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Agent.cpp
     Source/AIPlaysAll/Assistant/Assistant_Agent.h
     Source/AIPlaysAll/Assistant/Assistant_AiService.h
+    Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.cpp
+    Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.h
     Source/AIPlaysAll/Assistant/Assistant_Budget.cpp
     Source/AIPlaysAll/Assistant/Assistant_Budget.h
+    Source/AIPlaysAll/Assistant/Assistant_ChatGpt.cpp
+    Source/AIPlaysAll/Assistant/Assistant_ChatGpt.h
     Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp
     Source/AIPlaysAll/Assistant/Assistant_Claude.cpp
     Source/AIPlaysAll/Assistant/Assistant_Claude.h
@@ -2038,6 +2042,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.cpp
     Source/AIPlaysAll/AIPlaysAll_VirtualPadSetup.h
     Source/AIPlaysAll/AIPlaysAll_VirtualPad_Tests.cpp
+    Source/AIPlaysAll/AIPlaysAll_MonsterHunter.cpp
+    Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h
+    Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp
+    Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.h
+    Source/AIPlaysAll/AIPlaysAll_QuriousScreen.cpp
+    Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.cpp
     Source/AIPlaysAll/AIPlaysAll_ZeldaBotW.h
     Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp
