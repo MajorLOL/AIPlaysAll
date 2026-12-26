@@ -381,13 +381,19 @@ jobs:
           fi
 
       #  Pokemon Automation's unit tests (--command-line-test-mode), with the
-      #  same pictures as the Windows build.
+      #  same pictures as the Windows build. The Linux build on x86-64 also
+      #  shows every test its pictures in the colors of three other capture
+      #  cards (--augment-color-distortions, about 6 minutes more): wrong
+      #  colors are what many people have, and a reader that was only made
+      #  for one card fails there. The other builds take the pictures as they
+      #  are: the colors do not depend on the system, and Windows is the build
+      #  that takes longest already.
       - name: Checkout CommandLineTests
         if: always() && steps.own_tests.outcome != 'skipped'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: '878d9eb73fbd399789dc62eab52f249c15427337'  # the same as the Windows build
+          ref: 'a1f612ff365de45547f84841ad3b52994f10e66b'  # the same as the Windows build
           path: 'CommandLineTests'
 
       #  The FRLG readers taken from dayfine's fork have their pictures in
@@ -480,6 +486,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           TESSDATA_PREFIX: ${{ github.workspace }}/Arduino-Source/SerialPrograms/bin/Resources/Tesseract
+          OTHER_CARDS: ${{ matrix.name == 'Linux' && '--augment-color-distortions' || '' }}
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
             EXE="./SerialPrograms.app/Contents/MacOS/SerialPrograms"
@@ -487,7 +494,7 @@ jobs:
             EXE="./AIPlaysAll"
           fi
           cd Arduino-Source/SerialPrograms/bin
-          "$EXE" --command-line-test-mode --disable-file-logger
+          "$EXE" --command-line-test-mode --disable-file-logger ${OTHER_CARDS:+"$OTHER_CARDS"}
 
       #  Qt for ARM also brings the GStreamer media plugin, without the
       #  GStreamer libraries it needs (libgstplay, libgstphotography). The

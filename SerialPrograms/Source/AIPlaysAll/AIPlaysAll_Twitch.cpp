@@ -931,11 +931,21 @@ std::string privacy_text(Assistant::AiPlace place){
     case Assistant::AiPlace::ELSEWHERE:
         ideas = "Your ideas go to the AI that plays them, at an online service that the streamer chose. ";
         break;
+    case Assistant::AiPlace::NOT_FOR_VIEWERS:
+        ideas = "Your ideas go to no AI: the one of this stream does not play for viewers. ";
+        break;
     }
     return
         std::string("This stream keeps your Twitch name with your chaos coins (gone after 180 days without a visit) and with ") +
         "the detours you proposed (the Hall of Fame). " + ideas +
         "Type !forgetme to remove your coins and your name.";
+}
+
+//  The AI that plays may not be asked what viewers start: then there is no vote
+//  either, because nobody could play what wins it.
+static const char* const NO_DETOURS_TEXT = "there are no detours now: the AI of this stream does not play for viewers.";
+static bool for_nobody(){
+    return Assistant::ai_place() == Assistant::AiPlace::NOT_FOR_VIEWERS;
 }
 
 const char* phase_name(Phase phase){
@@ -1010,6 +1020,10 @@ PollEvent Poll::propose(const ChatMessage& message, const std::string& idea, int
         event.reply = who + "the chat can propose again in " + clock_text(m_cooldown_end - now) + ".";
         return event;
     default:;
+    }
+    if (for_nobody() && !m_rescue){
+        event.reply = who + NO_DETOURS_TEXT;
+        return event;
     }
     if (budget_spent() && !m_rescue){
         event.reply = who + "the detours of this stream have used their budget: no more today.";
@@ -1181,6 +1195,10 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
             event.reply = "@" + message.name + " the mystery box opens after the vote or the detour that is on now.";
             return event;
         }
+        if (for_nobody()){
+            event.reply = "@" + message.name + " " + NO_DETOURS_TEXT;
+            return event;
+        }
         if (budget_spent()){
             event.reply = "@" + message.name + " the detours of this stream have used their budget: the box stays shut.";
             return event;
@@ -1218,7 +1236,9 @@ PollEvent Poll::handle(const ChatMessage& message, int64_t now){
         }
         switch (phase(now)){
         case Phase::AUTO_PLAY:
-            event.reply = "The game plays its own path. Spotted something special? Propose a detour with !detour <idea>.";
+            event.reply = for_nobody()
+                ? "The game plays its own path."
+                : "The game plays its own path. Spotted something special? Propose a detour with !detour <idea>.";
             break;
         case Phase::COOLDOWN:
             event.reply = "The game plays its own path. The chat can propose again in " + clock_text(m_cooldown_end - now) + ".";
@@ -2341,6 +2361,24 @@ std::string twitch_test_failures(){
         check(event.winner && event.winner->by == "the mystery box", "by the box");
         check(poll.phase(1000) == Phase::DEVIATION, "it plays, cooldown or not");
         check(poll.handle(mod, 2000).reply.find("after") != std::string::npos, "not during a detour");
+
+        //  An AI that does not play for viewers.
+        const Assistant::AiPlace place = Assistant::ai_place();
+        Assistant::ai_place() = Assistant::AiPlace::NOT_FOR_VIEWERS;
+        Poll closed(rules);
+        viewer.text = "!detour talk to the old man";
+        const PollEvent proposed = closed.handle(viewer, 1000);
+        const PollEvent opened = closed.handle(mod, 1000);
+        viewer.text = "!status";
+        check(
+            proposed.reply.find("does not play for viewers") != std::string::npos && !opened.winner &&
+            opened.reply.find("does not play for viewers") != std::string::npos && closed.phase(1000) == Phase::AUTO_PLAY &&
+            closed.handle(viewer, 2000).reply.find("!detour") == std::string::npos,
+            "no vote and no box when the AI does not play for viewers"
+        );
+        Assistant::ai_place() = place;
+        viewer.text = "!detour talk to the old man";
+        check(closed.handle(viewer, 3000).reply.find("does not play for viewers") == std::string::npos, "and with another AI there is");
     }
 
     //  Chaos coins and bets.
@@ -2373,15 +2411,16 @@ std::string twitch_test_failures(){
             const std::string claude = privacy_text(Assistant::AiPlace::ANTHROPIC);
             const std::string own = privacy_text(Assistant::AiPlace::OWN_NETWORK);
             const std::string elsewhere = privacy_text(Assistant::AiPlace::ELSEWHERE);
+            const std::string nobody = privacy_text(Assistant::AiPlace::NOT_FOR_VIEWERS);
             check(
                 parse_command("!privacy").kind == CommandKind::PRIVACY &&
-                claude.size() <= 500 && own.size() <= 500 && elsewhere.size() <= 500,
+                claude.size() <= 500 && own.size() <= 500 && elsewhere.size() <= 500 && nobody.size() <= 500,
                 "!privacy"
             );
             check(
                 claude.find("Anthropic") != std::string::npos && own.find("Anthropic") == std::string::npos &&
                 own.find("own computer") != std::string::npos && elsewhere.find("Anthropic") == std::string::npos &&
-                elsewhere.find("online service") != std::string::npos,
+                elsewhere.find("online service") != std::string::npos && nobody.find("to no AI") != std::string::npos,
                 "!privacy says where the ideas go"
             );
         }

@@ -7,19 +7,15 @@
 
 #include <algorithm>
 #include <utility>
-#include <QCryptographicHash>
 #include <QDate>
-#include <QHostAddress>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
-#include <QRandomGenerator>
 #include <QStringList>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTimer>
 #include <QUrlQuery>
 #include "AIPlaysAll/AIPlaysAll_Language.h"
+#include "Assistant_BrowserLogin.h"
 #include "Assistant_OpenRouter.h"
 
 namespace PokemonAutomation{
@@ -32,8 +28,6 @@ namespace{
 const char* const SIGN_IN_PAGE = "https://openrouter.ai/auth";
 //  How long the program waits for the browser.
 const int SIGN_IN_MS = 10 * 60 * 1000;
-//  The most a browser sends before its first empty line.
-const qsizetype MOST_OF_A_REQUEST = 32 * 1024;
 
 //  What an answer of OpenRouter that is not a success says.
 QString error_of(const HttpResponse& response){
@@ -289,7 +283,9 @@ const int SMALL_CONTEXT = 60000;
 
 QString model_facts_text(const ModelFacts& facts){
     QStringList parts;
-    if (facts.input_usd == 0 && facts.output_usd == 0){
+    if (facts.on_plan){
+        parts.append(tr_ui("It counts toward your ChatGPT plan, and costs nothing on top of that."));
+    }else if (facts.input_usd == 0 && facts.output_usd == 0){
         parts.append(tr_ui("Free, for a limited number of requests a day."));
     }else if (!facts.counted_like.isEmpty()){
         parts.append(
@@ -353,60 +349,52 @@ struct OpenRouterLogin::Shared{
 
     HttpTransport& transport;
     std::function<void(const QString& key, const QString& error)> done;
-    //  The secret of this one time, and the path only this program knows.
+    //  The secret of this one time.
     QByteArray verifier;
-    QByteArray path;
-    std::unique_ptr<QTcpServer> server;
-    QTimer limit;
+    BrowserLogin browser;
     std::shared_ptr<HttpCall> call;
 
-    void finish(const QString& key, const QString& error){
-        limit.stop();
-        if (server){
-            server->close();
-        }
-        call.reset();
-        const std::function<void(const QString& key, const QString& error)> told = std::move(done);
-        done = nullptr;
-        if (told){
-            told(key, error);
-        }
+    //  Never from inside a handler of one of its own parts: "told" can end the
+    //  signing in.
+    static void finish(const std::weak_ptr<Shared>& weak, const QString& key, const QString& error){
+        QTimer::singleShot(0, [weak, key, error]{
+            if (const std::shared_ptr<Shared> shared = weak.lock()){
+                if (const auto told = std::exchange(shared->done, nullptr)){
+                    told(key, error);
+                }
+            }
+        });
     }
-    //  The same, from a handler of one of its own parts: "told" can end the
-    //  signing in, and that part has to outlive its handler.
-    static void finish_from_inside(const std::weak_ptr<Shared>& weak, const QString& key, const QString& error){
-        if (const std::shared_ptr<Shared> shared = weak.lock()){
-            QTimer::singleShot(0, [shared]{});
-            shared->finish(key, error);
+
+    //  The browser is back. What it shows then.
+    static QString came_back(const std::weak_ptr<Shared>& weak, const QUrlQuery* brought){
+        const std::shared_ptr<Shared> shared = weak.lock();
+        const QString code = brought == nullptr ? QString() : brought->queryItemValue("code", QUrl::FullyDecoded);
+        if (!shared || code.isEmpty()){
+            finish(weak, QString(), tr_ui("OpenRouter gave no key: the sign-in was not completed."));
+            return tr_ui("Not signed in. You can close this page and go back to AIPlaysAll.");
         }
+        HttpRequest exchange;
+        exchange.method = "POST";
+        exchange.url = QUrl(OPENROUTER_URL + QStringLiteral("/v1/auth/keys"));
+        exchange.headers = {{"content-type", "application/json"}};
+        exchange.idle_timeout_ms = 30000;
+        exchange.body = QJsonDocument(QJsonObject{
+            {"code", code},
+            {"code_verifier", QString::fromLatin1(shared->verifier)},
+            {"code_challenge_method", "S256"},
+        }).toJson(QJsonDocument::Compact);
+        shared->call = shared->transport.send(exchange, nullptr, [weak](const HttpResponse& response){
+            const QString key = QJsonDocument::fromJson(response.body).object().value("key").toString();
+            finish(
+                weak, response.ok() ? key : QString(),
+                !response.ok() ? error_of(response) :
+                key.isEmpty() ? tr_ui("OpenRouter gave no key: the sign-in was not completed.") : QString()
+            );
+        });
+        return tr_ui("Go back to AIPlaysAll: it finishes signing in. You can close this page.");
     }
 };
-
-namespace{
-
-QByteArray random_text(){
-    quint32 numbers[8];
-    QRandomGenerator::system()->fillRange(numbers);
-    return QByteArray((const char*)numbers, sizeof(numbers)).toBase64(
-        QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals
-    );
-}
-
-//  What the browser shows at the end.
-void answer_browser(QTcpSocket& socket, const char* status, const QString& text){
-    const QByteArray page =
-        "<!doctype html><meta charset=\"utf-8\"><title>AIPlaysAll</title>"
-        "<body style=\"font:18px sans-serif;margin:15vh auto;max-width:32em;padding:0 1em\"><p>" +
-        text.toHtmlEscaped().toUtf8() + "</p></body>";
-    socket.write(
-        QByteArray("HTTP/1.1 ") + status + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " +
-        QByteArray::number(page.size()) + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n" + page
-    );
-    socket.flush();
-    socket.disconnectFromHost();
-}
-
-}
 
 OpenRouterLogin::OpenRouterLogin(
     HttpTransport& transport,
@@ -422,100 +410,23 @@ OpenRouterLogin::~OpenRouterLogin(){
     if (m_shared->call){
         m_shared->call->abort();
     }
-    m_shared->finish(QString(), QString());
-}
-
-QByteArray OpenRouterLogin::challenge_of(const QByteArray& verifier){
-    return QCryptographicHash::hash(verifier, QCryptographicHash::Sha256).toBase64(
-        QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals
-    );
-}
-
-bool OpenRouterLogin::read_answer(const QByteArray& request, const QByteArray& path, QString& code){
-    const QList<QByteArray> words = request.left(request.indexOf('\r')).split(' ');
-    if (words.size() != 3 || words[0] != "GET"){
-        return false;
-    }
-    const QUrl target = QUrl::fromEncoded("http://127.0.0.1" + words[1]);
-    if (path.isEmpty() || target.path().toUtf8() != path){
-        return false;
-    }
-    code = QUrlQuery(target).queryItemValue("code", QUrl::FullyDecoded);
-    return true;
 }
 
 QUrl OpenRouterLogin::start(){
     const std::weak_ptr<Shared> weak = m_shared;
-    m_shared->verifier = random_text();
-    m_shared->path = "/openrouter/" + random_text();
-    m_shared->server = std::make_unique<QTcpServer>();
-    QTcpServer* server = m_shared->server.get();
-    if (!server->listen(QHostAddress::LocalHost)){
+    m_shared->verifier = BrowserLogin::random_text();
+    //  (A path that only this program knows.)
+    if (!m_shared->browser.wait("/openrouter/" + BrowserLogin::random_text(), SIGN_IN_MS, [weak](const QUrlQuery* brought){
+        return Shared::came_back(weak, brought);
+    })){
         return QUrl();
     }
-    QObject::connect(server, &QTcpServer::newConnection, server, [weak, server]{
-        while (QTcpSocket* socket = server->nextPendingConnection()){
-            QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
-            QObject::connect(socket, &QTcpSocket::readyRead, socket, [weak, socket]{
-                const std::shared_ptr<Shared> shared = weak.lock();
-                const QByteArray request = socket->peek(MOST_OF_A_REQUEST);
-                if (!shared || (request.indexOf("\r\n\r\n") < 0 && request.size() < MOST_OF_A_REQUEST)){
-                    return;
-                }
-                socket->readAll();
-                QString code;
-                if (shared->call || !read_answer(request, shared->path, code)){
-                    //  The icon of the page, or something that is not the
-                    //  browser that signed in.
-                    answer_browser(*socket, "404 Not Found", QString());
-                    return;
-                }
-                if (code.isEmpty()){
-                    answer_browser(*socket, "200 OK", tr_ui("Not signed in. You can close this page and go back to AIPlaysAll."));
-                    Shared::finish_from_inside(
-                        weak, QString(), tr_ui("OpenRouter gave no key: the sign-in was not completed.")
-                    );
-                    return;
-                }
-                answer_browser(*socket, "200 OK", tr_ui("Go back to AIPlaysAll: it finishes signing in. You can close this page."));
-
-                shared->limit.stop();
-                HttpRequest exchange;
-                exchange.method = "POST";
-                exchange.url = QUrl(OPENROUTER_URL + QStringLiteral("/v1/auth/keys"));
-                exchange.headers = {{"content-type", "application/json"}};
-                exchange.idle_timeout_ms = 30000;
-                exchange.body = QJsonDocument(QJsonObject{
-                    {"code", code},
-                    {"code_verifier", QString::fromLatin1(shared->verifier)},
-                    {"code_challenge_method", "S256"},
-                }).toJson(QJsonDocument::Compact);
-                shared->call = shared->transport.send(exchange, nullptr, [weak](const HttpResponse& response){
-                    const QString key = QJsonDocument::fromJson(response.body).object().value("key").toString();
-                    Shared::finish_from_inside(
-                        weak, response.ok() ? key : QString(),
-                        !response.ok() ? error_of(response) :
-                        key.isEmpty() ? tr_ui("OpenRouter gave no key: the sign-in was not completed.") : QString()
-                    );
-                });
-            });
-        }
-    });
-    m_shared->limit.setSingleShot(true);
-    QObject::connect(&m_shared->limit, &QTimer::timeout, server, [weak]{
-        Shared::finish_from_inside(
-            weak, QString(), tr_ui("OpenRouter gave no key: the sign-in was not completed.")
-        );
-    });
-    m_shared->limit.start(SIGN_IN_MS);
-
-    const QByteArray back = "http://127.0.0.1:" + QByteArray::number(server->serverPort()) + m_shared->path;
     return QUrl::fromEncoded(
-        QByteArray(SIGN_IN_PAGE) + "?callback_url=" + QUrl::toPercentEncoding(QString::fromLatin1(back)) +
-        "&code_challenge=" + challenge_of(m_shared->verifier) + "&code_challenge_method=S256"
+        QByteArray(SIGN_IN_PAGE) + "?callback_url=" +
+        QUrl::toPercentEncoding(QString::fromLatin1(m_shared->browser.address())) +
+        "&code_challenge=" + BrowserLogin::challenge_of(m_shared->verifier) + "&code_challenge_method=S256"
     );
 }
-
 
 
 }

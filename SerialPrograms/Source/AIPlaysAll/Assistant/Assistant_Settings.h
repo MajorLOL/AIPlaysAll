@@ -61,8 +61,11 @@ enum class Secret{
     OPENROUTER_KEY,
     //  The key of OpenAI (Assistant_OpenAi.h): likewise.
     OPENAI_KEY,
+    //  The user's sign-in with ChatGPT (JSON: Assistant_ChatGpt.h,
+    //  ChatGptAccount): likewise.
+    CHATGPT_ACCOUNT,
 };
-constexpr int SECRET_COUNT = 13;
+constexpr int SECRET_COUNT = 14;
 
 //  Reads every file with keys in the folder of the settings
 //  ("AIPlaysAll-...-Keys.json", "-Key.json", "-Token.json"), so that no text that
@@ -83,6 +86,12 @@ public:
     //  False if the file could not be written ("error" says why): the key
     //  is then kept until the program closes.
     bool set(Secret secret, const QString& value, QString& error);
+    //  Forgets one that the file has, also while the keys are locked. False: it
+    //  has none. ("error": the file could not be written.)
+    bool forget(Secret secret, QString& error);
+    //  What the file has of it at this moment: another start of the program with
+    //  the same settings may have written it. Empty: nothing that can be read.
+    QString in_file(Secret secret) const;
 
     //  A key is in the file that could not be read here: saved by another
     //  Windows account, or on another computer.
@@ -145,6 +154,12 @@ private:
 };
 
 
+//  For a copy of the settings: takes the sign-in with ChatGPT out of it. It works
+//  in one place, because each of its tokens renews once. True: there was one.
+//  ("error": it could not be taken out.)
+bool forget_copied_sign_in(const QString& settings_folder, QString& error);
+
+
 //  A model of a service, as it was chosen from the service's list, with what the
 //  list said of it. The next look at the list brings that up to date.
 struct ChosenModel{
@@ -189,6 +204,13 @@ struct Settings{
     //  another one. (What they cost is not saved: Assistant_OpenAi.h has it.)
     ChosenModel openai_model{Models::OPENAI_DEFAULT, QString()};
     ChosenModel openai_play_model;
+    //  ChatGPT: the same two. (Which models a plan has, only OpenAI knows: empty
+    //  until its list came in.)
+    ChosenModel chatgpt_model;
+    ChosenModel chatgpt_play_model;
+    //  The name of this installation for OpenAI (ChatGptAccount::host), also where
+    //  the keys are not remembered.
+    QString chatgpt_host;
     //  OpenRouter: the same two.
     ChosenModel openrouter_model;
     ChosenModel openrouter_play_model;

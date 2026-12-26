@@ -196,6 +196,30 @@ std::map<GameId, GameProfile> make_profiles(){
         false,
     });
     add(GameProfile{
+        GameId::MONSTER_HUNTER_RISE,
+        "MonsterHunterRise:ClaudePlays",
+        "MH Rise",
+        "Monster Hunter Rise (with or without Sunbreak)",
+        "Monster Hunter Rise",
+        "An action game: hunts of large monsters, with a village in between. The left stick walks, the right "
+        "stick turns the camera, and R held runs. A talks, gathers and confirms, B cancels and, with the "
+        "weapon out, dodges. X draws the weapon and attacks, Y puts it away and uses the chosen item.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::MONSTER_HUNTER_XX,
+        "MonsterHunterXX:ClaudePlays",
+        "MHXX / GU",
+        "Monster Hunter XX (Monster Hunter Generations Ultimate outside Japan)",
+        "Monster Hunter XX / GU",
+        "An action game: hunts of large monsters, with villages in between. The left stick walks, the right "
+        "stick turns the camera, and R held runs. A talks, gathers and confirms, B cancels and, with the "
+        "weapon out, dodges. X draws the weapon and attacks, Y puts it away and uses the chosen item.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
         GameId::OCTOPATH_TRAVELER_0,
         "OctopathTraveler0:ClaudePlays",
         "Octopath Traveler 0",
@@ -232,6 +256,21 @@ std::map<GameId, GameProfile> make_profiles(){
         "it), pressing the right stick in uses the special weapon when it is charged. Y resets the camera, X "
         "opens the menu. The game can also aim by the motion of the controller, which the program cannot "
         "make: aim with the right stick.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::SPLATOON_RAIDERS,
+        "SplatoonRaiders:ClaudePlays",
+        "Splatoon Raiders",
+        "Splatoon Raiders",
+        "Splatoon Raiders",
+        "Raids into dens full of Salmonids, from a ship. The left stick moves, the right stick turns the camera "
+        "and aims. B jumps, ZR fires the weapon, ZL held is the squid form (swimming in the player's own ink refills "
+        "it, letting go stands up), L, R and on some tanks A use the gadgets, pressing the right stick in is the "
+        "Showstopper when it is charged. In a raid X calls the Bot Buddy, Y resets the camera and PLUS pauses. On "
+        "the ship X opens the menu, with the Treasure Map to start a raid. A raid is cleared by filling the bar of "
+        "Power Eggs at the top and then touching the treasure chest that comes up. The game saves by itself.",
         PadKind::PRO_CONTROLLER,
         false,
     });
@@ -582,10 +621,13 @@ const std::vector<GameId>& all_games(){
         GameId::GOLD_SILVER_CRYSTAL,
         GameId::ZELDA_TOTK,
         GameId::ZELDA_BOTW,
+        GameId::MONSTER_HUNTER_RISE,
+        GameId::MONSTER_HUNTER_XX,
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::INAZUMA_ELEVEN_VICTORY_ROAD,
         GameId::SPLATOON_3,
+        GameId::SPLATOON_RAIDERS,
         GameId::MEGA_MAN_BATTLE_NETWORK_5,
         GameId::MEGA_MAN_STAR_FORCE,
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,

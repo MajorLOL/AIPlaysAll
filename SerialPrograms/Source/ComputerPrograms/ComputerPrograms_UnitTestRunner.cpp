@@ -32,6 +32,7 @@
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_FrameReplay.h"
+#include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
@@ -41,6 +42,7 @@
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
+#include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_MegaMan.h"
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
@@ -50,6 +52,8 @@
 #include "AIPlaysAll/AIPlaysAll_TasMovie.h"
 #include "AIPlaysAll/AIPlaysAll_Tableturf.h"
 #include "AIPlaysAll/AIPlaysAll_IslandFinder.h"
+#include "AIPlaysAll/AIPlaysAll_MonsterHunter.h"
+#include "AIPlaysAll/AIPlaysAll_QuriousCrafting.h"
 #include "AIPlaysAll/AIPlaysAll_Forza.h"
 #include "AIPlaysAll/AIPlaysAll_InazumaEleven.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
@@ -183,6 +187,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_SwitchWake(ret);
     AIPlaysAll::SwShRng::add_tests_SwShRngMonitor(ret);
     AIPlaysAll::add_tests_SplatoonPost(ret);
+    AIPlaysAll::add_tests_SplatoonRaiders(ret);
     AIPlaysAll::add_tests_MegaMan(ret);
     AIPlaysAll::add_tests_BattleNetwork5(ret);
     AIPlaysAll::add_tests_StarForce(ret);
@@ -192,6 +197,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_TasMovie(ret);
     AIPlaysAll::add_tests_Tableturf(ret);
     AIPlaysAll::add_tests_IslandFinder(ret);
+    AIPlaysAll::add_tests_QuriousCrafting(ret);
+    AIPlaysAll::add_tests_MonsterHunter(ret);
     AIPlaysAll::add_tests_Forza(ret);
     AIPlaysAll::add_tests_InazumaEleven(ret);
     AIPlaysAll::ThreeDS::add_tests_ThreeDS(ret);
@@ -263,7 +270,7 @@ size_t add_tests_matching(const std::string& filter, AddTest&& add_test){
 
 
 void enable_and_log_test_image_distortions(Logger& logger){
-    enable_test_image_distortions(UNIT_TEST_RESOURCE_PATH());
+    enable_test_image_distortions(UNIT_TEST_RESOURCE_PATH(), AIPlaysAll::more_test_image_labels());
     const TestImageDistortionManager& manager = *test_image_distortion_manager();
     std::string labels;
     for (size_t c = 0; c < manager.num_test_distortions(); c++){

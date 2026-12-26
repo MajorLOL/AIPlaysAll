@@ -100,8 +100,9 @@ struct MonSpec{
 bool make_mon(const MonSpec& spec, Mon& out);
 
 
-//  The move with this id, and the charged moves that a species can have (in the order of the data).
+//  The move with this id, and the fast and the charged moves that a species can have (in the order of the data).
 bool move_by_id(const QString& id, Move& out);
+QStringList species_fast(const QString& species);
 QStringList species_charged(const QString& species);
 
 

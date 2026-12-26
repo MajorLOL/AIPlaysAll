@@ -612,7 +612,7 @@ CheckResult check_timing(const CheckupInputs& inputs){
             slow += iter.key();
         }
     }
-    const Said detail = say("Measured from a press to the picture, and the shortest press that arrived: %1.", {lines.join("; ")});
+    const Said detail = say("Measured from the end of a press to the picture, and the shortest press that arrived: %1.", {lines.join("; ")});
     if (!slow.isEmpty()){
         return result("timing", "Reaction time", CheckState::WARNING,
             joined(detail, say("Slower than %1 ms on: %2.", {QString::number(SLOW_DELAY_MS), slow.join(", ")})),
@@ -816,6 +816,57 @@ CheckResult check_openai(const CheckupInputs& inputs, const Assistant::OtherMode
     );
 }
 
+CheckResult check_chatgpt(const CheckupInputs& inputs, const Assistant::OtherModel& model){
+    if (!inputs.network){
+        return result("claude_api", "ChatGPT", CheckState::SKIPPED,
+            say("You are signed in with ChatGPT; the network was not asked.")
+        );
+    }
+    //  (Getting the next token is up to the panel: each works once.)
+    if (inputs.chatgpt_expires < QDateTime::currentSecsSinceEpoch() + NETWORK_LIMIT_MS / 1000){
+        return result("claude_api", "ChatGPT", CheckState::SKIPPED,
+            say("You are signed in with ChatGPT. OpenAI was not asked: AIPlaysAll renews the sign-in at the next question."),
+            say("AI Assistant, Settings, AI services: press \"Test this AI\" there, which asks the model something.")
+        );
+    }
+    std::unique_ptr<Assistant::HttpTransport> transport = Assistant::make_network_transport();
+    std::vector<Assistant::ModelChoice> models;
+    QString error;
+    bool refused = false;
+    std::shared_ptr<Assistant::HttpCall> call;
+    const bool answered = wait_until(NETWORK_LIMIT_MS, [&](std::function<void()> finished){
+        call = Assistant::list_chatgpt_models(*transport, model.key,
+            [&models, &error, &refused, finished](const std::vector<Assistant::ModelChoice>& list, const QString& message, bool no){
+                models = list;
+                error = message;
+                refused = no;
+                finished();
+            }
+        );
+    });
+    if (!answered){
+        call->abort();
+        return result("claude_api", "ChatGPT", CheckState::FAILED,
+            say("OpenAI did not answer in %1 seconds.", {QString::number(NETWORK_LIMIT_MS / 1000)}),
+            say("Check the internet connection (and a firewall or proxy for api.openai.com), then run the self-test again.")
+        );
+    }
+    if (!error.isEmpty()){
+        return result("claude_api", "ChatGPT", CheckState::FAILED, plain(error),
+            refused ? say("AI Assistant, Settings, AI services: sign out there, and sign in with ChatGPT again.") : Said()
+        );
+    }
+    if (std::none_of(models.begin(), models.end(), [&](const Assistant::ModelChoice& one){ return one.id == model.model; })){
+        return result("claude_api", "ChatGPT", CheckState::WARNING,
+            say("The sign-in works, but your ChatGPT plan does not list the model %1.", {model.model}),
+            say("AI Assistant, Settings, AI services: choose another model from the list.")
+        );
+    }
+    return result("claude_api", "ChatGPT", CheckState::OK,
+        say("The sign-in works, and your ChatGPT plan has the model %1. (Asking for that costs nothing.)", {model.model})
+    );
+}
+
 CheckResult check_local_model(const CheckupInputs& inputs, const Assistant::OtherModel& local){
     if (!inputs.network){
         return result("claude_api", "Local AI model", CheckState::SKIPPED, say("A local model is set up; the network was not asked."));
@@ -918,6 +969,12 @@ CheckResult check_ai(const CheckupInputs& inputs, const Assistant::OtherModel& o
     if (!other.active()){
         return check_claude(inputs);
     }
+    if (!other.ready() && other.service == Assistant::AiService::CHATGPT){
+        return result("claude_api", "ChatGPT", CheckState::WARNING,
+            say("ChatGPT is chosen, but you are not signed in, or no model is chosen yet."),
+            say("AI Assistant, Settings, AI services: fill in what is missing.")
+        );
+    }
     if (!other.ready()){
         return result("claude_api", "The AI", CheckState::WARNING,
             say("An AI is chosen, but not set up yet: its key, its address or its model is missing."),
@@ -925,6 +982,7 @@ CheckResult check_ai(const CheckupInputs& inputs, const Assistant::OtherModel& o
         );
     }
     return
+        other.service == Assistant::AiService::CHATGPT ? check_chatgpt(inputs, other) :
         other.service == Assistant::AiService::OPENAI ? check_openai(inputs, other) :
         other.service == Assistant::AiService::OPENROUTER ? check_openrouter(inputs, other) :
         check_local_model(inputs, other);
@@ -1244,6 +1302,7 @@ CheckupInputs current_checkup_inputs(){
         const AiService plays = chosen_service(settings, AiUse::PLAY);
         inputs.other_model = model_of(settings, secrets, service, AiUse::CHAT);
         inputs.play_model = model_of(settings, secrets, plays, AiUse::PLAY);
+        inputs.chatgpt_expires = ChatGptAccount::read(secrets.get(Secret::CHATGPT_ACCOUNT)).expires;
         inputs.play_apart =
             plays != service || inputs.play_model.model != inputs.other_model.model;
     };

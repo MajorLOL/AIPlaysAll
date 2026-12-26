@@ -155,7 +155,9 @@ StoryRescueResult play_story_rescue(
     //  What the video's log calls it.
     const std::string& title = "AI rescue",
     //  The step the AI takes over at. Null: not in front of a step.
-    const StoryTakeOver* take_over = nullptr
+    const StoryTakeOver* take_over = nullptr,
+    //  It belongs to something that viewers of the stream started.
+    bool viewers = false
 );
 
 //  After a chat's detour that the AutoStory paused in the middle of a step:

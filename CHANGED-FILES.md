@@ -325,6 +325,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_AiService.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_BrowserLogin.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatGpt.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.h`
@@ -421,10 +425,16 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TwitchStream.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_OldSettings.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MonsterHunter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Packages.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ProgramList.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousCrafting.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_QuriousScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Scrub.cpp`
@@ -911,7 +921,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Text reader: only characters of the game's language (25 December 2026)
 
 - Pokémon Automation's #2199, fitted into this fork's version:
-- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence)
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `.h` (`is_model_available()` takes the place of `language_available()`, `ensure_downloaded()` takes a language group, `decode_CTC()` keeps the confidence; `detect_and_recognize()` is public, for Qurious Crafting of Monster Hunter Rise)
 - M `SerialPrograms/Source/CommonTools/OCR/OCR_PaddleOCR.cpp`
 - As it is there: `ML_PaddleOCRRecognizer.cpp`, `.h`, `OCR_PaddleOCR.h`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the commit of Packages)
@@ -944,6 +954,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/dragon-quest-monsters.json`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`, `AIPlaysAll_ResetPictures.h`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A tile for Splatoon Raiders (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`, `AIPlaysAll_SplatoonRaiders.h`, `AIPlaysAll_SplatoonRaidersScreen.cpp`, `AIPlaysAll_SplatoonRaidersScreen.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/splatoon-raiders.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Macro.cpp`, `AIPlaysAll_Macro.h`
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
@@ -1102,6 +1121,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## The tests that still run are named (23 December 2026)
 
 - M `Common/Cpp/TestRunners/ParallelUnitTestRunner.cpp`, `ParallelUnitTestRunner.h`
+
+## Picture tests in the colors of other capture cards (26 December 2026)
+
+- M `Common/Cpp/TestRunners/TestImageDistortionManager.cpp`, `TestImageDistortionManager.h`, `SerialPrograms/Source/Tests/ImageUnitTest.cpp`, `ImageUnitTest.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_TestImageColors.cpp`, `AIPlaysAll_TestImageColors.h`
+- M `SerialPrograms/Source/ML/Inference/ML_PaddleOCRPipeline.cpp`, `ML_PaddleOCRPipeline.h` (`cut_off_page_arrow()`)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxCellOccupiedDetector.cpp`, `PokemonFRLG_BoxCellReader.cpp`, `PokemonFRLG_BoxGenderReader.cpp`, `PokemonFRLG_BoxSelectionModeDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (the pin of CommandLineTests, and the flag in the Linux build)
 
 ## Closing the part that keeps the last video frames (23 December 2026)
 
