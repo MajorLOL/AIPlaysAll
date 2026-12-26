@@ -184,6 +184,8 @@ int ShinyHuntWild::fish(SingleSwitchProgramEnvironment& env, ProControllerContex
 
 void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     ShinyHuntWild_Descriptor::Stats& stats = env.current_stats<ShinyHuntWild_Descriptor::Stats>();
+    //  AIPlaysAll: enough pictures a second for the clip of a shiny.
+    AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
     shiny_sound_check(env.console);
     home_black_border_check(env.console, context);
