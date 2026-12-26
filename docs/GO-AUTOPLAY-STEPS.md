@@ -206,11 +206,11 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **When:** *Team GO Rocket at a PokéStop* is on and a Rocket stop is in view: it comes before catching.
 
-Opens that stop, talks to the grunt, chooses the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take is left by the round button with the door. With the option off, a Rocket stop is left alone for 30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, and left alone for 30 minutes when the game says so instead of opening it. When the game says so at BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.
+Opens that stop, talks to the grunt, takes the recommended party (a third Pokémon when a slot is empty) and fights: fast attacks, charged attacks with their little game, shields. With *choose the best three of my own Pokémon* on (experimental), what the grunt says tells its type, or the name on the screen the leader; LeekDuck knows the Pokémon of each of them. The best three of the last scan against those are searched in the list by name and CP and take the places of the recommended ones, when they do clearly better. One with less than half of its HP is left out for 12 hours. When anything does not work out, the party on the screen fights. Afterwards the Shadow Pokémon is caught by the normal play. A party that the game does not take is left by the round button with the door. With the option off, a Rocket stop is left alone for 30 minutes. While the Pokémon storage is full the game refuses the fight: the stop is only spun then, and left alone for 30 minutes when the game says so instead of opening it. When the game says so at BATTLE, its notice is closed with the X (never MANAGE POKÉMON) and there is no battle for 30 minutes.
 
-**In the log:** `Team GO Rocket at the stop - battling`, `rocket: USE THIS PARTY`, `rocket: the fight has started`, `rocket: fight ended after`, `rocket: back on the map`, `rocket: the party was not taken`, `no battles with Team GO Rocket for`, `Team Rocket - not battling`
+**In the log:** `Team GO Rocket at the stop - battling`, `rocket: this is`, `rocket: better against`, `rocket: no better party against`, `rocket: USE THIS PARTY`, `rocket: the fight has started`, `rocket: fight ended after`, `rocket: back on the map`, `rocket: the party was not taken`, `no battles with Team GO Rocket for`, `Team Rocket - not battling`
 
-**Picture:** `g_rocket.png`, `g_rocket_s<n>.png`
+**Picture:** `g_rocket.png`, `g_rocket_s<n>.png`, `g_rocket_list.png`
 
 **Then:** Catching the Shadow Pokémon, then the map.
 

@@ -16,6 +16,7 @@
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
+#include "AIPlaysAll_PokemonGoRocketParty.h"
 #include "AIPlaysAll_PokemonGoVision.h"
 
 namespace PokemonAutomation{
@@ -92,11 +93,6 @@ QString text_of(const Nav::Lines& lines){
         texts << line.text;
     }
     return texts.join(' ').toUpper();
-}
-
-//  The page with the party for the fight.  (CHOOSE YOUR PARTY stands over every party, RECOMMENDED only on the one that the game made.)
-bool is_team_page(const QString& text){
-    return text.contains("USE THIS PARTY") || text.contains("RECOMMENDED") || text.contains("CHOOSE YOUR PARTY");
 }
 
 //  _canvas(img, x, y): a place on the picture as a place on the canvas.
@@ -176,6 +172,12 @@ void leave_party(Host& host){
 }
 
 
+//  (CHOOSE YOUR PARTY stands over every party, RECOMMENDED only on the one that the game made.)
+bool is_team_page(const QString& text){
+    return text.contains("USE THIS PARTY") || text.contains("RECOMMENDED") || text.contains("CHOOSE YOUR PARTY");
+}
+
+
 QString rocket_battle(Host& host){
     bool picked = false;
     bool fought = false;
@@ -187,6 +189,9 @@ QString rocket_battle(Host& host){
     int storage_looks = 0;                                  //  looks at the Pokémon storage or the page of a Pokémon
     int button_looks = 0;                                   //  looks at a button that nothing was read of
     bool party = false;                                     //  the team page or its list was seen
+    const bool picks = host.picks_party();                  //  the best three against this one are put in the party ...
+    bool chosen = false;                                    //  ... and that was done
+    QString who;                                            //  who it is, as far as it was said
     //  The battle does not work out: off the team page first, where BACK does nothing.  (The step does not come back here before it saw the map.)
     const auto give_up = [&](const QString& why){
         host.log("rocket: " + why);
@@ -263,6 +268,22 @@ QString rocket_battle(Host& host){
         }
         if ((green.has_value() || picker || opening) && ++party_looks > PARTY_LOOKS){
             return give_up(QString("the party was not taken in %1 looks - leaving").arg(PARTY_LOOKS));
+        }
+        if (picks && !fought && !team && !list){
+            const QString said = Lineups::who(lines);
+            if (!said.isEmpty() && said != who){
+                who = said;
+                host.log("rocket: this is " + Lineups::title(who));
+            }
+        }
+        if (picks && !chosen && team && green.has_value()){
+            chosen = true;
+            if (who.isEmpty()){
+                host.log("rocket: it was not read who this is - the party stays as it is");
+            }else{
+                choose_party(host, who);
+            }
+            continue;                                       //  (whatever came of it: the next look sees what is on the screen)
         }
         if (text.contains("ROCKET RADAR")){
             const std::optional<Spot> yes = find_word(ws, "YES");

@@ -1860,6 +1860,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketFight.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketParty.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketParty.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoSight.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoNav.cpp
@@ -1867,6 +1869,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayout.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLayoutCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineups.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineups.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoLineupsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLock.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoLockCheck.cpp
