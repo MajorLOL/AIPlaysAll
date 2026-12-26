@@ -1,0 +1,8 @@
+{
+ "CPU %1": "CPU %1",
+ "RAM %1": "RAM %1",
+ "RAM %1 of %2": "RAM %1 / %2",
+ "The installation that runs uses": "起動中のインスタンスの使用量",
+ "The %1 installations that run use": "起動中の%1個のインスタンスの使用量",
+ "The whole PC: %1": "PC全体：%1"
+}

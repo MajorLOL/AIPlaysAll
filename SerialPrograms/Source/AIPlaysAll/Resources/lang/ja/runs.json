@@ -1,0 +1,21 @@
+{
+ "Runs": "実行履歴",
+ "Runs: %1": "実行回数：%1",
+ "Badges: %1": "ジムバッジ：%1",
+ "Shinies: %1": "色違い：%1",
+ "Errors: %1": "エラー：%1",
+ "Today": "今日",
+ "All runs": "すべての実行",
+ "Last 7 days": "過去7日間",
+ "Clear the list": "一覧をクリア",
+ "Done: %1": "完了：%1",
+ "Stopped: %1": "停止：%1",
+ "Remove all runs from the list? The programs' own counters stay.": "一覧からすべての実行を削除しますか？プログラム自体のカウンターは残ります。",
+ "Ended": "終了日時",
+ "Installation": "インスタンス",
+ "Ran": "実行時間",
+ "Badges": "ジムバッジ",
+ "Shinies": "色違い",
+ "Resets": "リセット",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save. For a Text source in OBS (\"Read from file\"): %1": "終了したプログラムは、すべてのインスタンスの分がここに記録されます：実行時間、終わり方、ストーリーを進めるプログラムが獲得したジムバッジ、カウンターに記録された色違いの数、セーブまで戻ったリセットの回数。OBSのテキストソース（「ファイルからの読み取り（Read from file）」）用：%1"
+}

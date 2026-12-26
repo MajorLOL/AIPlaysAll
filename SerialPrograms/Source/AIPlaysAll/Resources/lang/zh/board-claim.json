@@ -1,0 +1,4 @@
+{
+ "The board on %1 is in use in %2. Windows gives a COM port to one program at a time: stop the program there, or plug in a second board and choose its port in this installation.": "%1 上的开发板正被%2 占用。Windows 同一时间只允许一个程序使用 COM 端口：请在那边停止程序，或者插入第二块开发板，并在此实例中选择它的端口。",
+ "%1: in use in %2": "%1：正被%2 占用"
+}

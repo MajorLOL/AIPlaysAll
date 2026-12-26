@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>浏览器中的观看页面：</b><br>一个显示各主机画面和日志的页面，你可以在其中打开、开始和停止程序，也可以从手机或其他电脑上操作（Windows、Linux 和 macOS）。页面启动时，其地址（含令牌）会写入日志：http://127.0.0.1:port/?t=token。",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>观看页面的密码：</b><br>在 http://this-computer:port/login 上用此密码登录，不必使用长地址。留空：只有带令牌的地址可用。输错五次密码后，该设备会被锁定一分钟。",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "密码登录已关闭。请打开 AIPlaysAll 在日志中显示的带令牌的地址，或在设置中设定密码（“观看页面的密码”）。",
+ "Open a program": "打开程序",
+ "Open": "打开",
+ "Opening...": "正在打开…",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "程序列表尚未就绪。AIPlaysAll 的窗口打开了吗？",
+ "That did not work:": "操作未成功：",
+ "AIPlaysAll: sign in": "AIPlaysAll：登录",
+ "Sign in": "登录",
+ "Wrong password.": "密码错误。",
+ "Too many wrong passwords. Wait a minute and try again.": "输错密码的次数过多。请等待一分钟后重试。"
+}

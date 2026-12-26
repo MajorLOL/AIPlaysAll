@@ -1,0 +1,5 @@
+{
+ "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices; the invoice is what counts. A rescue stops there wherever it is.": "<b>救援：费用上限（美元）：</b><br>针对每次救援，根据公开价格估算；以账单为准。达到上限后，无论救援进行到哪里都会停止。",
+ "<b>Rescue: minutes at most:</b><br>For each rescue. Then it is stopped wherever it is, and the save is loaded again.": "<b>救援：最长分钟数：</b><br>针对每次救援。到时间后，无论进行到哪里都会停止，并重新读取存档。",
+ "<b>Rescues in a run at most:</b><br>Together with the cost above this is the most a run can spend on rescues (3 x 0.25 = 0.75 US dollars).": "<b>一次运行中的最多救援次数：</b><br>与上方的费用一起，决定了一次运行在救援上的最高花费（3 x 0.25 = 0.75 美元）。"
+}

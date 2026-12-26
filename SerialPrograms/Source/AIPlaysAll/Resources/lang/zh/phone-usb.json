@@ -1,0 +1,21 @@
+{
+ "Plug the phone into this computer": "将手机插到这台电脑上",
+ "Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.": "正在查找手机。首次使用时，AIPlaysAll 会下载 adb 和 scrcpy 的服务端：可能需要一分钟。",
+ "On the phone": "在手机上",
+ "Turn on the Developer options: in Settings > About phone > Software information, tap Build number seven times.": "开启开发者选项：在“设置（Settings）”→“关于手机（About phone）”→“软件信息（Software information）”中，连续点按“编译编号（Build number）”七次。",
+ "In Settings > Developer options, turn on USB debugging.": "在“设置（Settings）”→“开发者选项（Developer options）”中，开启 USB 调试（USB debugging）。",
+ "Plug the phone into this computer with a USB cable that carries data. Does the phone ask what the USB connection is for? Pick 'Transferring files'.": "用能传输数据的 USB 线将手机插到这台电脑上。如果手机询问 USB 连接的用途，请选择“传输文件（Transferring files）”。",
+ "Unlock the phone: it asks 'Allow USB debugging?'. Tick 'Always allow from this computer' and tap Allow.": "解锁手机：手机会询问“允许 USB 调试吗？（Allow USB debugging?）”。勾选“始终允许使用这台计算机进行调试（Always allow from this computer）”，然后点按“允许（Allow）”。",
+ "Press Test the connection. Not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver).": "点击“测试连接”。在 Windows 上找不到手机？请安装手机厂商的 USB 驱动程序（三星手机请安装 Samsung Android USB Driver）。",
+ "the phone has not allowed this computer yet": "手机尚未允许这台电脑",
+ "more than one phone is plugged into this computer": "这台电脑上插了不止一部手机",
+ "no phone is found on the USB of this computer": "在这台电脑的 USB 上找不到手机",
+ "the phone does not answer": "手机没有响应",
+ "Unplug the other phones and tablets, and close Android emulators.": "拔下其他手机和平板电脑，并关闭 Android 模拟器。",
+ "Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).": "用能传输数据的 USB 线（不是只能充电的线）将手机插到这台电脑上。",
+ "Does the phone ask what the USB connection is for? Pick 'Transferring files'.": "如果手机询问 USB 连接的用途，请选择“传输文件（Transferring files）”。",
+ "Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.": "在 Windows 上仍然找不到？请安装手机厂商的 USB 驱动程序（三星手机请安装 Samsung Android USB Driver），然后重新插入手机。",
+ "AIPlaysAll could not start its connection to the phone: %1.": "AIPlaysAll 无法启动与手机的连接：%1。",
+ "No phone: %1.": "没有手机：%1。",
+ "Connected to %1 over USB.": "已通过 USB 连接到 %1。"
+}

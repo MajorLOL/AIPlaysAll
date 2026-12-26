@@ -1,0 +1,14 @@
+{
+ "<b>Also stream to:</b><br>The same stream, at the same time as Twitch. It takes no extra work of the processor, but twice the upload.": "<b>同时直播到：</b><br>与 Twitch 同时进行的同一场直播。不会增加处理器的工作量，但上传量会翻倍。",
+ "Nowhere else": "不推送到其他平台",
+ "Another server (Kick, Facebook or your own)": "其他服务器（Kick、Facebook 或你自己的服务器）",
+ "<b>Address of the other server:</b><br>That site shows it next to the stream key. It starts with rtmps:// or rtmp://.": "<b>另一个服务器的地址：</b><br>该网站会在串流密钥旁边显示它。地址以 rtmps:// 或 rtmp:// 开头。",
+ "The key of that site. YouTube: YouTube Studio > Create > Go live > Stream > Stream key (the first time, YouTube takes up to 24 hours to turn on live streaming). Kick: Creator Dashboard > Settings > Stream key, which shows the address too. Twitch allows this as long as the stream is not better elsewhere and no links in the chat, the panels or the overlay send viewers away.": "该网站的密钥。YouTube：YouTube Studio > Create > Go live > Stream > Stream key（首次使用时，YouTube 最多需要 24 小时才会开通直播功能）。Kick：Creator Dashboard > Settings > Stream key，那里也会显示地址。Twitch 允许这样做，前提是其他平台上的直播质量不比 Twitch 更好，并且聊天、面板或叠加层中没有把观众引到别处的链接。",
+ "The stream key of YouTube or the other server": "YouTube 或另一个服务器的串流密钥",
+ "Tested: this server takes the key.": "测试通过：此服务器接受该密钥。",
+ "The other server": "另一个服务器",
+ "also live on YouTube": "同时在 YouTube 直播",
+ "also live on the other server": "同时在另一个服务器直播",
+ "not on YouTube yet": "尚未在 YouTube 直播",
+ "not on the other server yet": "尚未在另一个服务器直播"
+}

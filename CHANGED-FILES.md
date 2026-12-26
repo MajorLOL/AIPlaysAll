@@ -470,7 +470,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/ja.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/nl.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/zh.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Bold.ttf`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Medium.ttf`
@@ -647,6 +649,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_SlotMachine_Tests.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_BlindNavigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngCalibration.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngMessages.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RngNavigation.cpp`
@@ -791,6 +797,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`
+
+## FRLG: a shiny is known by its colors too (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp`, `PokemonFRLG_ShinyColorReader.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-colors.json`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Navigation.cpp` (`handle_encounter()`), `PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`, `PokemonFRLG_Tests.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## FRLG RNG: advice when nothing matches (after build 102)
 
@@ -1122,6 +1134,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
 
+## SID Finder: the Secret ID of a save from one shiny (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.cpp`, `PokemonFRLG_SidFinder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.cpp`, `PokemonFRLG_SidSearch.h`, `PokemonFRLG_SidSearch_Tests.cpp`, `PokemonFRLG_SidSearch_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp`, `PokemonFRLG_SummaryNumberReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)
@@ -1152,6 +1172,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_black_all_over()`, with its tests)
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.cpp`, `AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/onedrive-folder.json`
+
+## Inazuma Eleven: Victory Road (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp`, `AIPlaysAll_InazumaEleven.h` (with their test), `Licenses/ievr-automatch-MIT.txt`, `Resources/lang/*/inazuma-eleven.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (a tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## A serial port that does not open says why (24 December 2026)
 

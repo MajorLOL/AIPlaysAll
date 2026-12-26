@@ -1034,6 +1034,11 @@ private:
             env.log(game + ": " + news.title().toStdString() + ". " + news.what().toStdString(), COLOR_ORANGE);
             Discord::needs_person(news.title().toStdString(), fields, news.full);
         });
+        //  Something that only the person can take away (a lock screen with a PIN): the run waits for them.
+        bot.set_person_report([&env](const QString& title, const QString& what){
+            env.log(title.toStdString() + ". " + what.toStdString(), COLOR_RED);
+            Discord::needs_person(title.toStdString(), {{"What to do:", what.toStdString()}}, true);
+        });
         //  The shinies of the last day go to Discord (tag Showcase), with the picture of the storage: looked at when a game is closed after
         //  a catch.  Only when a channel takes them (the look costs half a minute).
         if (Discord::webhooks_for({"Showcase"}) > 0){

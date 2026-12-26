@@ -1,0 +1,8 @@
+{
+ "Stopped with an error": "因错误而停止",
+ "The program could not find the Home menu of the Switch. Check that the picture shows the Switch and that the Board light is green, then press Start again.": "程序找不到 Switch 的 HOME 菜单。请检查画面是否显示 Switch，以及“开发板”指示灯是否为绿色，然后再次点击“开始”。",
+ "The program did not see the game where it expected it: perhaps a menu or a battle was open. Go back to walking around in the game and press Start again.": "游戏画面与程序预期的不符：可能打开了某个菜单，或正在对战。请在游戏中回到可以四处走动的状态，然后再次点击“开始”。",
+ "The player did not get where the route expected: something was in the way. Press Start: the story goes on from the last save.": "主角没有到达路线预期的位置：有东西挡住了路。请点击“开始”：剧情会从上次存档继续。",
+ "The board stopped answering. Unplug it, plug it in again and press Start.": "开发板停止响应。请将它拔下后重新插入，然后点击“开始”。",
+ "The picture of the capture card stopped. Check its cable, and that no other program has the card.": "采集卡的画面中断了。请检查它的线，并确认没有其他程序正在占用采集卡。"
+}

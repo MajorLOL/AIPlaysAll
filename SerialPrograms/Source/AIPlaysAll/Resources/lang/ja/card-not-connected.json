@@ -1,0 +1,10 @@
+{
+ "%1, the capture card of this installation, is not connected. This is the picture of %2. Plug %1 in, and its picture comes back by itself. To use %2 from now on, click on its name below and pick it.": "このインスタンスのキャプチャーボード「%1」が接続されていません。今映っているのは「%2」の映像です。「%1」を接続すると、その映像に自動で戻ります。これから「%2」を使う場合は、下の名前をクリックして選んでください。",
+ "%1, the capture card of this installation, is not connected. Plug it into this computer.": "このインスタンスのキャプチャーボード「%1」が接続されていません。このPCに接続してください。",
+ "%1, the capture card of this installation, is not connected. Plug it into this computer, or click on its name below and pick another one.": "このインスタンスのキャプチャーボード「%1」が接続されていません。このPCに接続するか、下の名前をクリックして別のものを選んでください。",
+ "This can be another %1 than the one of this installation: that one is not connected, or it is in another USB port. Is this the right picture? Then click on the name below and pick it.": "これは、このインスタンスのものとは別の「%1」かもしれません。元のほうは接続されていないか、別のUSBポートに接続されています。この映像で合っていますか？その場合は、下の名前をクリックして選んでください。",
+ "%1, the capture card of this installation, is not connected.": "このインスタンスのキャプチャーボード「%1」が接続されていません。",
+ "Plug it into this computer and press Start again. Is it plugged in, or do you want to use another one? Then click on the name of the card below the picture and pick it.": "このPCに接続して、もう一度「開始」を押してください。すでに接続している場合や、別のものを使いたい場合は、映像の下にあるキャプチャーボードの名前をクリックして選んでください。",
+ "Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.": "このインスタンスのキャプチャーボード「%1」が接続されると、すぐに自動でもう一度開始します。開始したくない場合は、このメッセージを閉じてください。",
+ "Plug it into this computer. To use another one, click on the name of the card under the picture, on the page with the programs, and pick it.": "このPCに接続してください。別のものを使う場合は、プログラムのページで、映像の下にあるキャプチャーボードの名前をクリックして選んでください。"
+}

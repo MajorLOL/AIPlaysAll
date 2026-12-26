@@ -19,8 +19,6 @@ using namespace std::chrono_literals;
 
 namespace{
 
-constexpr size_t NAME_LIMIT = 12;
-
 Pokemon::StoryFailure failed(std::string detail){
     return Pokemon::StoryFailure{.code = "new_game_failed", .detail = std::move(detail)};
 }
@@ -142,6 +140,18 @@ StoryResult confirm(SwShStoryBackend& backend){
 }   //  namespace
 
 
+size_t story_name_limit(StoryLanguage language){
+    switch (language){
+    case StoryLanguage::JAPANESE_KANA:
+    case StoryLanguage::JAPANESE_KANJI:
+    case StoryLanguage::CHINESE_SIMPLIFIED:
+    case StoryLanguage::CHINESE_TRADITIONAL:
+        return 6;
+    default:
+        return 12;
+    }
+}
+
 std::optional<std::string> new_game_problem(const StoryNewGameChoices& choices){
     if (choices.look < 1 || choices.look > NEW_GAME_LOOKS){
         return std::format("The player look is 1 to {}.", NEW_GAME_LOOKS);
@@ -155,8 +165,12 @@ std::optional<std::string> new_game_problem(const StoryNewGameChoices& choices){
             return "The player name can only have letters without accents, digits and - / : ' , . ? !";
         }
     }
-    if (choices.name.size() > NAME_LIMIT){
-        return std::format("The player name has {} characters. The game takes at most {}.", choices.name.size(), NAME_LIMIT);
+    const size_t limit = story_name_limit(choices.language);
+    if (choices.name.size() > limit){
+        return std::format(
+            "The player name has {} characters. The game takes at most {} in this language.",
+            choices.name.size(), limit
+        );
     }
     return std::nullopt;
 }

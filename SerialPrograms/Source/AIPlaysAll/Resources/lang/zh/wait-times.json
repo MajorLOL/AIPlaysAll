@@ -1,0 +1,18 @@
+{
+ "<b>Wait times:</b><br>How long the programs wait for what they look for, such as a menu or the YES/NO box. Automatic: measured at the start of each program (how fast this computer gets the picture of the capture card) and learned per game and console (a game that needs longer, such as slow text, gets more time the next waits). Never shorter than the program's own times. The measurement and its advice are in the log and in the self-test.": "<b>等待时间：</b><br>程序等待所寻找的内容（例如菜单或 YES/NO 选择框）的时间。自动（Automatic）：在每个程序开始时测量（此电脑获取采集卡画面的速度），并按游戏和主机分别学习（需要更久的游戏，例如文字速度较慢的，之后的等待会获得更多时间）。绝不会短于程序自身设定的时间。测量结果和建议在日志和自检中。",
+ "Speed of the computer and the picture": "电脑和画面的速度",
+ "No picture came from the capture card at the start of the program: choose it under the video.": "程序开始时没有收到采集卡的画面：请在视频下方选择采集卡。",
+ "The picture is %1: set the capture card to 1080p under the video. The programs read 1080p, a larger picture is only more work.": "画面为 %1：请在视频下方将采集卡设为 1080p。程序读取的是 1080p，更大的画面只会增加负担。",
+ "The capture card sends %1 frames a second and this computer needs %2 ms for each: set it to 1080p60 under the video (60 is enough for every console), that is half the work.": "采集卡每秒发送 %1 帧，而此电脑处理每帧需要 %2 ms：请在视频下方将其设为 1080p60（对所有主机来说，60 都足够），这样负担就会减半。",
+ "The capture card sends only %1 frames a second: put it in a USB 3 port (blue), or a lower resolution under the video.": "采集卡每秒只发送 %1 帧：请将它插入 USB 3 接口（蓝色），或在视频下方选择较低的分辨率。",
+ "This computer needs %1 ms to convert a picture: close the preview in OBS and other programs that use the card or the processor.": "此电脑转换一帧画面需要 %1 ms：请关闭 OBS 中的预览，以及其他正在使用采集卡或处理器的程序。",
+ "The picture is %1 ms old when the program can use it: a capture card without passthrough delay, 60 frames a second, and fewer programs on the computer help.": "程序能够使用画面时，画面已经延迟了 %1 ms：使用没有直通延迟的采集卡、每秒 60 帧，以及减少电脑上运行的程序，都会有所改善。",
+ "The processor was %1% busy: close what is not needed (a browser with video, a game, OBS's preview).": "处理器占用率为 %1%：请关闭不需要的程序（正在播放视频的浏览器、游戏、OBS 的预览）。",
+ "Not measured yet: it is measured at the start of each program (Settings, \"Wait times\" on Automatic).": "尚未测量：会在每个程序开始时测量（“设置”中的“等待时间”设为自动（Automatic）时）。",
+ "Last measured (%1): picture %2x%3 at %4 frames a second, %5 ms to get one, %6 ms old when used.": "上次测量（%1）：画面 %2x%3，每秒 %4 帧，获取一帧需要 %5 ms，使用时已延迟 %6 ms。",
+ "Last measured (%1): no picture.": "上次测量（%1）：无画面。",
+ "Processor: %1, %2 threads.": "处理器：%1，%2 个线程。",
+ "The programs wait x%1 as long for this hardware.": "针对此硬件，程序的等待时间为原来的 %1 倍。",
+ "Learned longer waits: %1.": "学习到的更长等待时间：%1。",
+ "A game that needs longer waits often has its text speed on Slow or Mid: put it on Fast in the game's options.": "需要更长等待时间的游戏，往往是因为文字速度设为 Slow 或 Mid：请在游戏的选项中将其设为 Fast。"
+}
