@@ -37,7 +37,7 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 | ⬜ | **Arknights** on the same phone (English version): the daily round, and a stage again and again |
 | ⬜ | **Fate/Grand Order** on the same phone: a quest again and again, Friend Point summons and event lotteries |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
-| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
+| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
 | ⬜ | FireRed / LeafGreen, Ruby / Sapphire / Emerald, and Game Boy and Game Boy Color games such as Pokémon Red and Gold, in the built-in mGBA emulator |
 | 🔶 | **Twitch** (in test, being debugged on live streams now): AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you. Detours and chat commands still go wrong at times |

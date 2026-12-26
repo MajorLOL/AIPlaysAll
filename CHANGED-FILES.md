@@ -324,6 +324,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ASSISTANT.md`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Agent.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_AiService.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_ChatTools.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Claude.h`
@@ -332,6 +333,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Http.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Http.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Models.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenAi.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenAi.h`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenRouter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_OpenRouter.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Panel.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Panel.h`
 - A `SerialPrograms/Source/AIPlaysAll/Assistant/Assistant_Play.cpp`
@@ -1172,6 +1177,11 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.cpp`, `PokemonSwSh_GameEntry.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/user-profile-position.json`
 
+## Mega Man Battle Network 5 and Mega Man Star Force (25 December 2026)
+
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A picture that is black all over, and a folder in OneDrive (24 December 2026)
 
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`, `StartProgramChecks.h`
@@ -1208,6 +1218,18 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 ## Scarlet/Violet Egg Autonomous saves before it stops (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
+
+## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_TradeBetweenSwitches.cpp`, `PokemonFRLG_TradeBetweenSwitches.h`, `PokemonFRLG_TradePlan.cpp`, `PokemonFRLG_TradePlan.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Trading/PokemonFRLG_DirectCornerReader.cpp`, `PokemonFRLG_DirectCornerReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TradeScreenReader.cpp`, `PokemonFRLG_TradeScreenReader.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/MultiConsoleSystemOption.cpp` (only the first console starts with the setup page's capture card and board)
+- M `SerialPrograms/Source/Controllers/ControllerOption.h`, `ControllerSession.cpp`, `PABotBase2/SerialPABotBase2_Connection.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardReady.cpp` (the setup's check remembers the board itself), `AIPlaysAll_RemotePlay.cpp` (the boards of players 3 and 4 are not remembered as the installation's)
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-trade-two-switches.json`
 
 ## Fate/Grand Order on the Android phone (25 December 2026)
 

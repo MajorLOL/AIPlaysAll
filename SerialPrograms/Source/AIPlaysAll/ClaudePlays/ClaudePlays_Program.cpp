@@ -52,6 +52,8 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
+#include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
+#include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
 #include "AIPlaysAll/AIPlaysAll_DragonQuestMonsters.h"
 #include "AIPlaysAll/AIPlaysAll_ZeldaBotW.h"
@@ -948,7 +950,7 @@ std::string setup_text(const GameProfile& profile){
         "It is slow next to a program made for one task (every decision is a request to the AI), and it can "
         "get lost: it is for things no program exists for.<br>"
         "<b>What it needs:</b> an AI, connected in the panel \"AI Assistant\" (along the top of the window): Claude "
-        "with an API key of your own, another AI (GPT, Gemini and more) through OpenRouter, or a model on your own "
+        "with an API key of your own, another AI (GPT, Gemini and more) at OpenAI or OpenRouter, or a model on your own "
         "computer. The pictures of the game and the text read from it are sent to the AI that you chose, and its "
         "service bills you for each request (Anthropic, for Claude). What a session used is in the log and under "
         "the video. Without one: set \"Who plays\" to "
@@ -1648,6 +1650,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x8a, 0x6a, 0x1c);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
+    case GameId::MEGA_MAN_BATTLE_NETWORK_5:
+        return qRgb(0x2a, 0x5f, 0xb4);
+    case GameId::MEGA_MAN_STAR_FORCE:
+        return qRgb(0x1f, 0x3f, 0x8a);
     case GameId::MARIO_KART_8_DELUXE:
         return qRgb(0xb3, 0x34, 0x2f);
     case GameId::INAZUMA_ELEVEN_VICTORY_ROAD:
@@ -1746,6 +1752,14 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- AI ----");
     ret.emplace_back(make_claude_plays(m_game));
+    //  Mega Man Battle Network 5: battles and the two traders.
+    if (m_game == GameId::MEGA_MAN_BATTLE_NETWORK_5){
+        add_battle_network_5_programs(ret);
+    }
+    //  Mega Man Star Force: ciphers, cards and battles.
+    if (m_game == GameId::MEGA_MAN_STAR_FORCE){
+        add_star_force_programs(ret);
+    }
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);

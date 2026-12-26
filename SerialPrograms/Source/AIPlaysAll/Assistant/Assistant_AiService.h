@@ -20,6 +20,7 @@ namespace Assistant{
 
 enum class AiService{
     CLAUDE,         //  Claude, at Anthropic's own API (the default).
+    OPENAI,         //  GPT, at OpenAI's own API (Assistant_OpenAi.h).
     OPENROUTER,     //  Nearly every AI, at https://openrouter.ai (Assistant_OpenRouter.h).
     LOCAL,          //  A model of the user's own, or one at an address they entered.
     NOT_KNOWN,      //  One that a later version of the program can ask, and this one cannot.
@@ -45,6 +46,14 @@ struct ModelFacts{
     //  Tokens. 0: not known.
     int context = 0;
     int max_output = 0;
+    //  A request that sends more than so many tokens costs so many times as
+    //  much, for what it sends and for what it writes. 0: no such rule.
+    int long_tokens = 0;
+    double long_input = 1;
+    double long_output = 1;
+    //  Not empty: the price is not known, and this is that of the model with this
+    //  name.
+    QString counted_like;
     //  It sees pictures.
     bool pictures = true;
     //  It thinks before it answers, and can be told how much.

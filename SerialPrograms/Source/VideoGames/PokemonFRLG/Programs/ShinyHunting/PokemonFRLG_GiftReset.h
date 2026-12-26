@@ -8,6 +8,7 @@
 #define PokemonAutomation_PokemonFRLG_GiftReset_H
 
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
@@ -49,6 +50,8 @@ private:
         fossils,
     };
     EnumDropdownOption<Target> TARGET;
+    //  AIPlaysAll: the program looks at the sixth place in the party only.
+    StaticTextOption PARTY_SETUP;
 
     BooleanCheckBoxOption TAKE_VIDEO;
 

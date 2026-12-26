@@ -1,0 +1,18 @@
+{
+ "<b>Also Those That Need an Item:</b><br>Poliwhirl, Slowpoke, Onix, Scyther, Seadra, Porygon and Clamperl evolve in a trade only while they hold their item. Both games need the National Dex: without it they do not evolve, or cannot come back.": "<b>也包括需要道具的宝可梦：</b><br>蚊香君（Poliwhirl）、呆呆兽（Slowpoke）、大岩蛇（Onix）、飞天螳螂（Scyther）、海刺龙（Seadra）、多边兽（Porygon）和珍珠贝（Clamperl）只有携带对应道具时，才会在交换中进化。两个游戏都需要全国图鉴：没有它，这些宝可梦不会进化，或者换不回来。",
+ "<b>Game Language of Console 0:</b>": "<b>Console 0 的游戏语言：</b>",
+ "<b>Game Language of Console 1:</b>": "<b>Console 1 的游戏语言：</b>",
+ "<b>Slot 1:</b>": "<b>位置 1：</b>",
+ "<b>Slot 2:</b>": "<b>位置 2：</b>",
+ "<b>Slot 3:</b>": "<b>位置 3：</b>",
+ "<b>Slot 4:</b>": "<b>位置 4：</b>",
+ "<b>Slot 5:</b>": "<b>位置 5：</b>",
+ "<b>Slot 6:</b>": "<b>位置 6：</b>",
+ "<b>What to Trade:</b>": "<b>交换内容：</b>",
+ "<b>You need:</b> two Switches with FireRed or LeafGreen, and for each a board and a capture card of its own. Console 0 starts with the ones of the setup page: choose the other two at Console 1.<br><b>Start:</b> in both games, put the Pokémon to trade in the party (two or more in each party, and healed), go to the second floor of a Pokémon Center, and stand right in front of the lady of the DIRECT CORNER, on the right. Go there once by hand if the game has not explained that floor yet. Keep the Switches close together, and leave the HOME button alone: it breaks the connection.<br><b>The games save before and after every trade:</b> a trade for good cannot be undone. The happiness of a traded Pokémon starts at 70 again, also of one that comes back.<br><b>One goes along:</b> for each that evolves, a Pokémon of the other party that does not evolve in a trade goes the other way and comes back, the last one if there are more. Put one there that you do not mind.<br><b>New moves:</b> a Pokémon that knows four moves does not learn a new one when it evolves.<br><b>Experimental:</b> not tried on two Switches yet. Stay with it the first time, and tell us how it goes.": "<b>你需要：</b>两台装有火红或叶绿的 Switch，每台都要有自己的开发板和采集卡。Console 0 一开始使用设置向导页面中选择的那一套：请在 Console 1 选择另一套。<br><b>开始：</b>在两个游戏中，把要交换的宝可梦放进队伍（每个队伍至少两只，并且已经恢复体力），前往宝可梦中心二楼，站在右侧 DIRECT CORNER 的女士正前方。如果游戏还没有介绍过二楼，请先自己去一次。让两台 Switch 靠近放置，不要按 HOME 键：那会断开连接。<br><b>每次交换前后，游戏都会存档：</b>永久交换无法撤销。被交换的宝可梦的亲密度会重新从 70 开始，换回来的也一样。<br><b>会有一只陪同交换：</b>每有一只要进化的宝可梦，另一个队伍中就会有一只不会因交换而进化的宝可梦换过去，之后再换回来；如果有多只，就选最后一只。请在队伍的最后放一只你不介意被这样换来换去的宝可梦。<br><b>新招式：</b>已经学会四个招式的宝可梦在进化时不会学习新招式。<br><b>实验性：</b>尚未在两台 Switch 上试过。第一次运行时请在旁边看着，并告诉我们结果如何。",
+ "Find the ones that evolve by their names, trade them and trade back": "按名字找出会因交换而进化的宝可梦，交换后再换回来",
+ "Slots to Trade (each goes to the same slot of the other game)": "要交换的位置（每个都与另一个游戏的相同位置交换）",
+ "The ticked slots: trade them and trade back": "勾选的位置：交换后再换回来",
+ "The ticked slots: trade them for good": "勾选的位置：永久交换",
+ "Trade between two Switches that are both connected to this computer, each with its own board and capture card: for the Pokémon that only evolve in a trade, and for those of the other version.": "在两台都连接到这台电脑的 Switch 之间交换宝可梦，每台都有自己的开发板和采集卡：适用于只有通过交换才会进化的宝可梦，以及另一个版本的宝可梦。"
+}

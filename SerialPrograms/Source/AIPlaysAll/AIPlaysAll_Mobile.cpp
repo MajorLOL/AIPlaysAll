@@ -1228,7 +1228,7 @@ QString mobile_advice(const QString& error){
     }
     if (phone_refuses_touches(error)){
         return tr_ui("On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.") + "\n"
-             + tr_ui("On an OPPO, realme or OnePlus: turn off 'Permission monitoring' in the Developer options.") + "\n"
+             + tr_ui("On an OPPO, realme or OnePlus: turn on 'Disable permission monitoring' in the Developer options (on newer phones: 'Disable system optimization').") + "\n"
              + tr_ui("Start the phone again, then press Test the connection again.");
     }
     return tr_ui("Unplug the phone and plug it in again.") + "\n"
