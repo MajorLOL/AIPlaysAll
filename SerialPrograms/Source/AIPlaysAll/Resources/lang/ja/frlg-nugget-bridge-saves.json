@@ -1,0 +1,3 @@
+{
+ "<b>Periodically Save:</b><br>Save the game at the start and every this many nuggets (sooner after a failed round). When a round fails, the game is reset and goes on from the last save, without the nuggets since then. Set to zero to never save: a failed round then stops the program.": "<b>定期的にセーブする：</b><br>開始時と、きんのたまをこの数だけ手に入れるたびに、ゲームをセーブします（ラウンドに失敗したあとは、それより早くセーブします）。ラウンドに失敗すると、ゲームをリセットして最後のセーブから続けます。それ以降のきんのたまは失われます。0にするとセーブしません。その場合、ラウンドに失敗するとプログラムが停止します。"
+}

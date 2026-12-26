@@ -464,7 +464,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/ja.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/nl.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/zh.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Bold.ttf`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Medium.ttf`
@@ -789,6 +791,12 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceDescriptor.h`, `VideoSourceOption.cpp`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`
+
+## FRLG: a shiny is known by its colors too (25 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp`, `PokemonFRLG_ShinyColorReader.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-colors.json`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Navigation.cpp` (`handle_encounter()`), `PokemonFRLG_Settings.cpp`, `PokemonFRLG_Settings.h`, `PokemonFRLG_Tests.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## FRLG RNG: advice when nothing matches (after build 102)
 

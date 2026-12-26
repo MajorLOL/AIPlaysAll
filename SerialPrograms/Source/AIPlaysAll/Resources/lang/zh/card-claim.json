@@ -1,0 +1,9 @@
+{
+ "another AIPlaysAll window": "另一个 AIPlaysAll 窗口",
+ "installation %1": "实例 %1",
+ "installation %1 (%2)": "实例 %1（%2）",
+ "The capture card is in use by a program in %1. Windows gives a capture card to one program at a time: stop the program there, or choose another capture card for this installation.": "采集卡正被%1 中的程序占用。Windows 同一时间只允许一个程序使用采集卡：请在那边停止程序，或者为此实例选择其他采集卡。",
+ "The capture card is in use in %1, which did not let go of it. Close that installation, or choose another capture card for this installation.": "采集卡正被%1 占用，且它没有释放采集卡。请关闭该实例，或者为此实例选择其他采集卡。",
+ "The capture card is in use by a program in %1: its picture is shown here from there. A program here needs the card itself: stop the program there first.": "采集卡正被%1 中的程序占用：此处显示的画面来自那边。此处的程序需要直接使用采集卡：请先在那边停止程序。",
+ "The capture card is in use in %1: its picture is shown here from there. Start a program here and the card comes here.": "采集卡正被%1 占用：此处显示的画面来自那边。在此处启动程序后，采集卡就会转到这里。"
+}

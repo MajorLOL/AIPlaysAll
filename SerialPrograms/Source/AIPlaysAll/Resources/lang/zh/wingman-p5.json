@@ -1,0 +1,19 @@
+{
+ "ESP32-S3 and a Brook Wingman XE or P5": "ESP32-S3 和 Brook Wingman XE 或 P5",
+ "Through a bought Brook Wingman XE or P5": "通过购买的 Brook Wingman XE 或 P5",
+ "Not this tile: PS4 and PS5, direct, with a Brook Wingman XE or P5, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.": "请不要选这个磁贴：“PS4 和 PS5，直连”使用 Brook Wingman XE 或 P5，速度更快，因为中间没有串流。Remote Play 的串流会增加 50 到 100 ms 或更多的延迟。",
+ "This is the quickest way for a PS4 or PS5: wired all the way, through the Brook Wingman XE or P5, with the picture through the capture card.": "这是 PS4 或 PS5 最快的方式：全程有线，通过 Brook Wingman XE 或 P5 连接，画面通过采集卡获取。",
+ "Wired, through a bought Brook Wingman XE or P5, straight into the console. Experimental. Seven steps.": "有线，通过购买的 Brook Wingman XE 或 P5 直接连接主机。实验性。共七个步骤。",
+ "Brook Wingman": "Brook Wingman",
+ "A PlayStation 4 or 5": "一台 PlayStation 4 或 5",
+ "The ESP32-S3 plays a Switch pad into a bought Brook Wingman XE or P5, which plays a PlayStation controller and answers the console's check of a pad. No network and no stream: quicker than Remote Play.": "ESP32-S3 作为 Switch 手柄接入购买的 Brook Wingman XE 或 P5，后者则充当 PlayStation 手柄，并通过主机对手柄的验证。没有网络，也没有串流：比 Remote Play 更快。",
+ "A Brook Wingman XE (bought, about 40 dollars or euros; on a PS5 only PS4 games) or a Wingman P5 (about 70 to 80; PS5 games too, says Brook): it answers the console's check": "一个 Brook Wingman XE（需购买，约 40 美元或欧元；在 PS5 上只能玩 PS4 游戏）或 Wingman P5（约 70 到 80；据 Brook 称也能玩 PS5 游戏）：用于通过主机的验证",
+ "Update the Brook Wingman to its latest firmware with Brook's updater. A PlayStation 5 takes the Wingman XE in PS4 games only; the Wingman P5 plays PS5 games too, says Brook.": "请使用 Brook 的更新程序，将 Brook Wingman 更新到最新固件。PlayStation 5 只在 PS4 游戏中接受 Wingman XE；据 Brook 称，Wingman P5 也能玩 PS5 游戏。",
+ "The adapter has to be bought: these consoles check that a pad is licensed, and open firmware such as GP2040-CE can only pass that check on to a licensed device.": "适配器必须购买：这些主机会检查手柄是否获得授权，而 GP2040-CE 等开源固件只能将这项验证转交给已获授权的设备。",
+ "Being looked at: a Raspberry Pi Pico with the free firmware GP2040-CE and a licensed device for the check, instead of the Wingman. Probably not quicker: it takes as many USB steps.": "研究中：用装有免费固件 GP2040-CE 的 Raspberry Pi Pico 和一个用于验证的授权设备，代替 Wingman。速度很可能不会更快：经过的 USB 环节同样多。",
+ "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.": "PS4 和 PS5：通过 Brook Wingman 直连最快：有线连接，需要购买一个适配器。Wingman XE（约 40 美元或欧元）在 PS5 上只能玩 PS4 游戏；据 Brook 称，Wingman P5（约 70 到 80）也能玩 PS5 游戏。Remote Play 不需要购买任何东西，但串流会让它变慢。",
+ "A Brook Wingman XB 3 (bought; not the XB 2, which no longer works on these consoles, says Brook): it answers the console's check": "一个 Brook Wingman XB 3（需购买；不是 XB 2，据 Brook 称后者在这些主机上已无法使用）：用于通过主机的验证",
+ "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.": "ESP32-S3 接入装有 OGX-Mini 的 Pico：这是目前设置向导中唯一的方式，要经过两个 USB 环节。",
+ "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way in the setup today, with two USB steps.": "ESP32-S3 接入装有 OGX-Mini-2026 的 Pico：这是目前设置向导中唯一的方式，要经过两个 USB 环节。",
+ "It works at first, then the console stops taking the pad (after about 8 minutes, or sooner): the console's check failed. Update the adapter, plug it in without a hub, then unplug it and plug it in again.": "一开始可以使用，之后主机不再接受手柄（约 8 分钟后，或更早）：说明没有通过主机的验证。请更新适配器，不经集线器直接插入，然后拔下并重新插上。"
+}

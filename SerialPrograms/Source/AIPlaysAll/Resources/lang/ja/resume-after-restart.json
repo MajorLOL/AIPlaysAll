@@ -1,0 +1,20 @@
+{
+ "AIPlaysAll was closed while %1 ran: a crash, a power cut or a restart of the computer.": "%1の実行中にAIPlaysAllが終了しました。クラッシュ、停電、またはPCの再起動によるものです。",
+ "Going on where it was": "前回の続きから再開",
+ "Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.": "%1秒後に自動で再開します。ストーリーを進めるプログラムは最後のセーブから始まります。再開させたくない場合は、このカードを閉じてください。",
+ "\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.": "設定で「クラッシュや再起動のあとに再開する」がオンになっています。再開する前に、ゲーム機とゲームが起動していることを確認してください。",
+ "<b>Start again after a crash or a restart:</b><br>When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer for an update), the next start opens that program's page and starts it again after a minute, from the last save for a story program. Close the card on the picture to prevent it. At most 3 times an hour, and not when it was ended more than a day ago. For a stream or a night run.": "<b>クラッシュや再起動のあとに再開する：</b><br>プログラムの実行中にAIPlaysAllが終了した場合（クラッシュ、停電、またはWindowsがアップデートのために行ったPCの再起動）、次の起動時にそのプログラムのページを開き、1分後に再開します。ストーリーを進めるプログラムは最後のセーブから始まります。再開させたくない場合は、映像の上のカードを閉じてください。1時間に最大3回までで、終了してから1日以上たっている場合は再開しません。配信や夜間の実行に便利です。",
+ "<b>Start AIPlaysAll when Windows starts:</b><br>Windows opens AIPlaysAll when you sign in, so that with the option above a program goes on after a restart of the computer by itself. Set in installation 1; it is for the whole program. For a restart without signing in, turn on automatic sign-in in Windows yourself.": "<b>Windowsの起動時にAIPlaysAllを起動する：</b><br>サインインするとWindowsがAIPlaysAllを開くため、上のオプションと組み合わせると、PCの再起動後もプログラムが自動で続きます。インスタンス1で設定し、プログラム全体に適用されます。サインインの操作なしで再起動後も続けるには、Windowsの自動サインインを自分でオンにしてください。",
+ "There is no build to go back to: it is kept after an update by the program itself, until the next one.": "戻せるビルドがありません。プログラム自体の機能でアップデートすると、次のアップデートまで前のビルドが残ります。",
+ "The build before could not be started to put itself back.": "元に戻すために前のビルドを起動しようとしましたが、できませんでした。",
+ "the build before": "前のビルド",
+ "build %1": "ビルド%1",
+ "AIPlaysAll did not start properly the last %1 times.": "AIPlaysAllは直近の%1回、正常に起動しませんでした。",
+ "This is build %1. Go back to %2, the build you had before the last update? Your settings stay. You can update again later in About.": "現在のビルドは%1です。前回のアップデート前に使っていた%2に戻しますか？設定はそのまま残ります。あとで「バージョン情報」からもう一度アップデートできます。",
+ "Go back to %1": "%1に戻す",
+ "Start anyway": "それでも起動する",
+ "<b>Go back.</b> The last update kept the build you had before. When this build does not work for you, go back to it: AIPlaysAll closes, puts the old build back and starts again. Your settings stay, and this build is not offered again at the start.": "<b>前のビルドに戻す。</b>前回のアップデートで、それまで使っていたビルドが残されています。このビルドがうまく動かない場合は、前のビルドに戻せます。AIPlaysAllが閉じ、古いビルドを元に戻して、もう一度起動します。設定はそのまま残り、起動時にこのビルドが再び案内されることはありません。",
+ "Press again to close and go back to %1": "もう一度押すと、閉じて%1に戻します",
+ "A program that runs is stopped.": "実行中のプログラムは停止します。",
+ "AIPlaysAll closes now and starts again as %1.": "AIPlaysAllを閉じて、%1として起動し直します。"
+}

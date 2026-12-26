@@ -1,0 +1,6 @@
+{
+ "<b>Welcome new viewers:</b><br>The commentary greets each viewer by name at their first message of the day (a few at once in one line). Needs the chat on the stream without OBS.": "<b>新しい視聴者を歓迎する：</b><br>その日初めてメッセージを書いた視聴者に、実況が名前を呼んであいさつします（同時に何人かいる場合は1つのセリフにまとめます）。OBSなしの配信にチャットが表示されている必要があります。",
+ "<b>Answer the chat:</b><br>A viewer who names the avatar (\"Blob\", or !blob) gets a short answer, at most one a minute for each viewer and 20 an hour.": "<b>チャットに答える：</b><br>アバターの名前（「Blob」、または!blob）を書いた視聴者に、短く答えます。視聴者1人につき1分に1回まで、全体で1時間に20回までです。",
+ "<b>Small talk after so many quiet minutes:</b><br>While a program runs and nothing was said for this long, a line about where the run is. A new chapter of the story gets a line too. 0: only at events.": "<b>静かな時間がこの分数続いたら雑談する：</b><br>プログラムの実行中、この時間ずっと何も話していないと、今どこまで進んでいるかを一言話します。ストーリーが新しい章に入ったときも一言話します。0：出来事があったときだけ。",
+ "lively and friendly": "元気で親しみやすく"
+}

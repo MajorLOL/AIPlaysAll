@@ -1,0 +1,4 @@
+{
+ "<b>MCP server for AI agents (experimental):</b><br>Lets an AI agent on this computer, like Claude Code or Codex, see the consoles of the open page and press their buttons while no program runs (Pokemon Automation's MCP server). Only this computer can reach it, without a password: any program on this computer can then press buttons. Off, it takes no processor or memory. The address is in the log when it starts.": "<b>供 AI 智能体使用的 MCP 服务器（实验性）：</b><br>让这台电脑上的 AI 智能体（例如 Claude Code 或 Codex）在没有程序运行时，查看当前打开页面中的主机并按下它们的按键（Pokémon Automation 的 MCP 服务器）。只有这台电脑能访问它，且无需密码：因此这台电脑上的任何程序都可以按下按键。关闭时，它不占用处理器或内存。启动时，地址会显示在日志中。",
+ "<b>MCP server, port:</b><br>20545 is Pokemon Automation's port. While it is 20545, installation 2 uses 20546, installation 3 uses 20547, and so on, so that each installation can have the server.": "<b>MCP 服务器端口：</b><br>20545 是 Pokémon Automation 的端口。保持为 20545 时，实例 2 使用 20546，实例 3 使用 20547，依此类推，这样每个实例都可以有自己的服务器。"
+}

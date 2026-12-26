@@ -1,0 +1,6 @@
+{
+ "<b>A run seems stuck (while it runs):</b><br>Nothing changed for the minutes below (the counters, where a story program is), or it went back to its save (or Pokemon GO was started again) as often as below in 30 minutes; and a message when it moves again. Also when the Pokemon storage of Pokemon GO is full, so that nothing is caught. Pings, as an error does, so that Discord on your phone buzzes. An error that stops the program is the message above. Tags: Programs, Stuck, Notifs.": "<b>运行似乎卡住时（运行期间）：</b><br>在下方设置的分钟数内没有任何变化（各项计数、剧情程序所在的位置），或者在 30 分钟内返回存档（或 Pokémon GO 被重新启动）的次数达到下方设置的次数；重新有进展时也会发送消息。Pokémon GO 的宝可梦盒已满而无法捕捉时也会发送。会像出错时一样提及（ping）你，让手机上的 Discord 振动。使程序停止的错误属于上方的消息。标签：Programs、Stuck、Notifs。",
+ "<b>Stuck after (minutes without progress):</b><br>0: not on time. A level of a grind can take half an hour; each battle counts as progress.": "<b>多久视为卡住（没有进展的分钟数）：</b><br>0：不按时间判断。练级时提升一级可能需要半小时；每场对战都算作进展。",
+ "<b>Stuck after (times back to the save in 30 minutes):</b><br>0: not on these.": "<b>多少次视为卡住（30 分钟内返回存档的次数）：</b><br>0：不按次数判断。",
+ "Stuck: a run that seems stuck while it runs (no progress, or back to its save again and again), and when it moves again; and one part of a program that keeps failing, and when it works again. Programs gets these too.": "Stuck：运行中的程序似乎卡住时（没有进展，或反复返回存档），以及重新有进展时；还有程序的某个环节反复失败时，以及它恢复正常时。Programs 也会收到这些消息。"
+}

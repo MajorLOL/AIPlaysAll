@@ -1,0 +1,7 @@
+{
+ "The address of the package is not one of a release, so its signature cannot be checked. Nothing was installed.": "安装包的地址不是发布版本的地址，因此无法检查其签名。未安装任何内容。",
+ "This build is not signed (the release has no %1). This program installs only builds that are signed by AIPlaysAll's own release workflow, so nothing was installed. The page of the release has the build to download by hand.": "此版本未签名（发布内容中没有 %1）。本程序只安装由 AIPlaysAll 自己的发布工作流签名的版本，因此未安装任何内容。你可以在发布页面手动下载此版本。",
+ "The signature of the package could not be downloaded: %1": "无法下载安装包的签名：%1",
+ "The signature of the package cannot be read. It was deleted and nothing was installed.": "无法读取安装包的签名。安装包已删除，未安装任何内容。",
+ "The signature of the package is not right: it was not made by AIPlaysAll's own release workflow. It was deleted and nothing was installed.": "安装包的签名不正确：它不是由 AIPlaysAll 自己的发布工作流生成的。安装包已删除，未安装任何内容。"
+}
