@@ -35,7 +35,7 @@ shares no git history with Pokémon Automation.
 | `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the Python reference of the phone's HTTP protocol (picture, taps, display, sound), run by `--mobile-test`; the program's own agent is `AIPlaysAll_PhoneUsb.cpp`. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -105,6 +105,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   in `Mobile/tests/fixtures/` are frozen and `--mobile-test` holds `AIPlaysAll_PokemonGo*`
   to them. A change that is meant to change what the bot does changes the stories of that
   golden file by hand in the same PR, and says why.
+- **A screen of Pokémon GO changed:** often a repair in `Resources/recognition/pokemon-go.json`
+  is enough (raise its `number`); programs fetch it while they play, without a new build:
+  [docs/RECOGNITION.md](docs/RECOGNITION.md). Then fix the code too and set the repair's `until`.
 - **Interface:** a feature for a game goes on that game's own tile (a game without a tile
   gets one, like the Pokémon games), never under "Other games". Panels open in the main
   window, not in windows of their own. A double-click does exactly what the Start/Continue

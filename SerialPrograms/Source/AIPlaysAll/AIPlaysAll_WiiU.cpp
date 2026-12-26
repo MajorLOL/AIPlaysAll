@@ -651,6 +651,9 @@ public:
         use(frame);
         return true;
     }
+    virtual bool picture_is_new() const override{
+        return m_stale == 0;
+    }
     virtual std::string read_text(const ImageViewRGB32& picture) override{
         return OCR::ocr_read(m_language, picture, OCR::PageSegMode::AUTO);
     }
@@ -754,6 +757,9 @@ public:
     virtual std::string screen() override{
         return m_any.screen();
     }
+    virtual std::string tried() const override{
+        return m_any.tried();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (call.name != "touch"){
             return m_any.run(call);
@@ -778,6 +784,7 @@ public:
         int gy = 0;
         touch_point(x, y, m_options.picture_width, m_options.picture_height, gx, gy);
         m_console.touch(gx, gy, std::chrono::milliseconds(ms));
+        m_any.done(call);
         result.text = "Touched (" + std::to_string(x) + ", " + std::to_string(y) + ") for " + std::to_string(ms) +
             " ms. Look to see what it did.";
         return result;
@@ -1089,9 +1096,9 @@ public:
             "buttons pressed, buttons and sticks held, a button mashed, the touch screen touched. It sees the "
             "GamePad, not the TV: in a game that shows the game on the TV only, switch it to play on the GamePad "
             "where the game has that.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the GamePad\" once first."
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the GamePad\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("wiiu")), LockMode::LOCK_WHILE_RUNNING, 0

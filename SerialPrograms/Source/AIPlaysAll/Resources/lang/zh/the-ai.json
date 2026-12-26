@@ -63,7 +63,6 @@
  "Install the newest build. If it stays, run the self-test again and give the report to the AI Assistant.": "请安装最新版本。如果问题仍然存在，请再次运行自检，并把报告交给“AI 助手”。",
  "This is a fault of the build, not of your setup: give the report and the log to the AI Assistant.": "这是此版本的问题，不是你的设备的问题：请把报告和日志交给“AI 助手”。",
  "AI Assistant, Connect: paste the key again and press \"Test the key\".": "“AI 助手”的“连接 AI”页面：重新粘贴密钥，然后点击“测试密钥”。",
- "No API key is saved. Only the AI Assistant and AI Plays with a key of your own need one (AI Plays through Claude Code does not).": "没有已保存的 API 密钥。只有“AI 助手”和使用自己密钥的 AI Plays 才需要密钥（通过 Claude Code 使用 AI Plays 则不需要）。",
  "AI Assistant, Connect: the steps to get a key.": "“AI 助手”的“连接 AI”页面：有获取密钥的步骤。",
  "AI Assistant, Connect: check the key there, or make a new one in the Claude Console.": "“AI 助手”的“连接 AI”页面：在那里检查密钥，或在 Claude Console 中创建新密钥。",
  "Give the report and the log to the AI Assistant.": "请把报告和日志交给“AI 助手”。",

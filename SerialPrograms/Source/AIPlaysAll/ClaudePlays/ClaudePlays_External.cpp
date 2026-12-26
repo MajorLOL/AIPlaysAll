@@ -1,4 +1,4 @@
-/*  AIPlaysAll AI Plays: Claude Code plays
+/*  AIPlaysAll AI Plays: Another AI program plays
  *
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
@@ -23,21 +23,21 @@ namespace ClaudePlays{
 WhoPlays::WhoPlays()
     : PLAYER(
         "<b>Who plays:</b><br>\"The program's AI\": the AI of the panel \"AI Assistant\" plays; with your Claude API "
-        "key each request is billed to you. \"Another AI program\": you run "
-        "Claude Code yourself (on your Claude subscription, say), and it calls the game's tools through a "
+        "key each request is billed to you. \"Another AI program\": you run Claude Code, Codex or another AI "
+        "program yourself (on your own subscription, say), and it calls the game's tools through a "
         "server of this program on this computer. The program then needs no key and pays nothing, and the "
-        "goal is the one you give Claude Code, not the one below. The file AIPlaysAll-Mcp-Connect.txt in the "
+        "goal is the one you give that AI program, not the one below. The file AIPlaysAll-Mcp-Connect.txt in the "
         "settings folder says how to connect it, once.",
         {
             {Player::API,           "api",          "The program's AI"},
-            {Player::CLAUDE_CODE,   "claude-code",  "Another AI program (such as Claude Code)"},
+            {Player::CLAUDE_CODE,   "claude-code",  "Another AI program (such as Claude Code or Codex)"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         Player::API
     )
     , PORT(
         "<b>Port of the server (\"Another AI program\"):</b><br>The program listens on this computer only "
-        "(127.0.0.1). Keep it the same and Claude Code stays connected from one start to the next.",
+        "(127.0.0.1). Keep it the same and your AI program stays connected from one start to the next.",
         LockMode::LOCK_WHILE_RUNNING,
         28417, 1024, 65535
     )
@@ -93,7 +93,7 @@ Ending serve_claude_code(
         (idle_minutes > 0 ? ", until " + std::to_string(idle_minutes) + " minutes pass without a call" : std::string()) +
         ". " + (file.empty()
             ? "The file that says how to connect an AI program could not be written (" + file_error + ")."
-            : "How to connect an AI program such as Claude Code (once): see " + file + ". It holds the token, so it is not in this log."),
+            : "How to connect an AI program such as Claude Code or Codex (once): see " + file + ". It holds the token, so it is not in this log."),
         file.empty() ? COLOR_ORANGE : COLOR_BLUE
     );
     host.show("Waiting for the other AI program", COLOR_GREEN);

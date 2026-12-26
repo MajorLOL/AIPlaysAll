@@ -85,6 +85,7 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Streaming](docs/STREAMING.md) | Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
+| [Repairs for new screens](docs/RECOGNITION.md) | How a changed screen of Pokémon GO is repaired without a new build, and how to make such a repair |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |
 | [Roadmap](ROADMAP.md) and [changes](CHANGES.md) | What is planned, and everything that differs from Pokémon Automation |

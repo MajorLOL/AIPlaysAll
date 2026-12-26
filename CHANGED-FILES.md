@@ -374,6 +374,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h`
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
 - A `SerialPrograms/Source/AIPlaysAll/FIXES.md`
 - A `SerialPrograms/Source/AIPlaysAll/ISSUES.md`
@@ -942,14 +944,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `VideoSource_MgbaLink_Tests.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 
-## A tile for Pokémon XD and one for Pokémon Colosseum (26 December 2026)
+## Repairs for new screens of Pokémon GO without a new build (26 December 2026)
 
-- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`
-- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pokemon-xd-colosseum.json`
-- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`
-- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
-- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
-- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Recognition.cpp`, `AIPlaysAll_Recognition.h`, `AIPlaysAll_RecognitionFetch.cpp`, `AIPlaysAll_RecognitionFetch.h`, `AIPlaysAll_RecognitionTry.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp`, `AIPlaysAll_PokemonGoRepairs.h`, `AIPlaysAll_PokemonGoRepairsCheck.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/recognition/pokemon-go.json`, `Resources/lang/*/recognition-repairs.json`, `Mobile/tests/fixtures/recognition_cases.json`
+- A `.github/workflows/aiplaysall-recognition.yml`, `.github/scripts/check_recognition.py`, `.github/scripts/publish_recognition.sh`, `docs/RECOGNITION.md`
+- M `SerialPrograms/Source/CommonFramework/Main.cpp` (`--recognition-try`)
 
 ## A tile for Dragon Quest Monsters 4 (25 December 2026)
 
@@ -1091,6 +1092,27 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## A wireless board for the Switch 2 (26 December 2026)
+
+- A `.github/workflows/switch2-wireless.yml`
+- A `Switch2Wireless/README.md`
+- A `Switch2Wireless/CMakeLists.txt`
+- A `Switch2Wireless/get_espp.sh`
+- A `Switch2Wireless/partitions.csv`
+- A `Switch2Wireless/sdkconfig.defaults`
+- A `Switch2Wireless/main/BoardCore.h`
+- A `Switch2Wireless/main/CMakeLists.txt`
+- A `Switch2Wireless/main/main.cpp`
+- A `Switch2Wireless/bin/switch2-wireless-esp32s3.bin`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_BoardFirmware.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## One working memory for the AI models (23 December 2026)
 
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
@@ -1171,6 +1193,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`, `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/PokemonLZA_GameEntry.cpp`, `PokemonLZA_GameEntry.h`, `NonShinyHunting/PokemonLZA_StatsReset.cpp`, `Farming/PokemonLZA_DonutMaker.cpp`
+
+## A tile for Pokémon XD and one for Pokémon Colosseum (26 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonOrre.cpp`, `AIPlaysAll_PokemonOrre.h`, `AIPlaysAll_PokemonOrreScreen.cpp`, `AIPlaysAll_PokemonOrreScreen.h`, `AIPlaysAll_PokemonXdEevee.cpp`, `AIPlaysAll_PokemonXdEevee.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pokemon-xd-colosseum.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ConsoleGuide.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
 ## A Trainer ID that is not sure gives no SIDs (24 December 2026)
 
