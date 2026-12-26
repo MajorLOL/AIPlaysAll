@@ -322,10 +322,14 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         extend(out, sub);
         return true;
     }
-    if (const Json* u = step.get("short_story")){
-        //  Only with the option "Short story". The story after it is made as
-        //  if it was not there: it ends on the tile where it starts, and what
-        //  it picks up is still there for the walks that follow.
+    if (has(step, "short_story") || has(step, "earn_money")){
+        //  Only with the option "Short story", or with "Earn money for the
+        //  Elite Four" (in sets, each skipped on its own). The story after it is
+        //  made as if it was not there: it ends on the tile where it starts, and
+        //  what it picks up, and the trainers it beats, are still there for the
+        //  walks that follow.
+        const bool earning = has(step, "earn_money");
+        const Json& u = at(step, earning ? "earn_money" : "short_story");
         const Pos start = pos;
         const WorldState saved_state = state;
         const bool saved_surf = surfing;
@@ -337,14 +341,17 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         const bool saved_has_saved = has_saved_consumables;
         const auto saved_saved_items = saved_items;
         const int64_t saved_saved_repel = saved_repel;
-        Steps sub = run_all(run, at(*u, "steps"));
-        if (pos != start || surfing != saved_surf){
-            throw StoryError("short_story: the steps end at " + pos_repr(pos) + ", not " + pos_repr(start));
+        std::vector<Steps> sets;
+        for (const Json& steps : earning ? at(u, "sets").items() : std::vector<Json>{at(u, "steps")}){
+            sets.push_back(run_all(run, steps));
+            if (pos != start || surfing != saved_surf){
+                throw StoryError(label_or(step, "Steps of an option") + ": the steps end at " + pos_repr(pos) + ", not " + pos_repr(start));
+            }
         }
-        if (state.defeated != saved_state.defeated || state.items != saved_state.items
+        if ((!earning && state.defeated != saved_state.defeated) || state.items != saved_state.items
             || state.repel_left != saved_state.repel_left
         ){
-            throw StoryError("short_story: the steps change more than the bag (trainers, bought items, REPEL)");
+            throw StoryError(label_or(step, "Steps of an option") + ": the steps change more than the bag (trainers, bought items, REPEL)");
         }
         state = saved_state;
         maybe_came = saved_came;
@@ -356,8 +363,13 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         saved_items = saved_saved_items;
         saved_repel = saved_saved_repel;
         engine.invalidate();
-        out.push_back(obj({{"type", "SKIP_UNLESS_SHORT"}, {"label", label_or(step, "Short story?")}, {"p0", (int)sub.size()}}));
-        extend(out, sub);
+        for (const Steps& sub : sets){
+            out.push_back(obj({
+                {"type", earning ? "SKIP_UNLESS_EARN" : "SKIP_UNLESS_SHORT"},
+                {"label", label_or(step, earning ? "Earn money?" : "Short story?")}, {"p0", (int)sub.size()},
+            }));
+            extend(out, sub);
+        }
         return true;
     }
     if (const Json* u = step.get("unless_owned")){
@@ -838,10 +850,35 @@ bool Builder::run_step_pc(const Json& step, Steps& out){
             throw StoryError("rematch: the walk has " + std::to_string(walked) + " steps, the VS SEEKER needs 100: " + label);
         }
         pos = spot;
-        out.push_back(obj({
+        Json rematch = obj({
             {"type", "REMATCH"}, {"label", label}, {"p0", at(*r, "wins")}, {"p1", at(*r, "minutes")},
             {"p2", at(*r, "prize")}, {"legs_to_grass", int_list(leg_ids)}, {"at", pos_json(spot)},
-        }));
+        });
+        if (const Json* next = r->get("next")){
+            //  A second trainer, a few steps from the first one, faced the same
+            //  way: the same use of the VS SEEKER asks both. "next" is [map, x, y],
+            //  where the player stands for them.
+            const auto& nj = next->items();
+            const Point there(nj[0].as_string(), (int)nj[1].as_int(), (int)nj[2].as_int());
+            FaceMap nm{{there, spot.f}};
+            Steps over;
+            walk_to(Target({there}), label + "_Next", over, "STOP", NO_DIR, &nm);
+            const std::vector<int> over_ids = all_walks(over) ? walk_legs(over) : std::vector<int>();
+            Steps back;
+            walk_to(Target({here}), label + "_First", back, "STOP", NO_DIR, &fm);
+            const std::vector<int> back_ids = all_walks(back) ? walk_legs(back) : std::vector<int>();
+            if (over_ids.empty() || back_ids.empty()){
+                throw StoryError("rematch: the way to the second trainer must be plain walking: " + label);
+            }
+            pos = spot;
+            rematch["p3"] = at(*r, "next_prize");
+            rematch["legs_to_nurse"] = int_list(over_ids);
+            rematch["legs_back"] = int_list(back_ids);
+        }
+        if (truthy(*r, "earn")){
+            rematch["p4"] = 1;
+        }
+        out.push_back(rematch);
         return true;
     }
     return false;
@@ -1088,7 +1125,18 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
         for (const auto& kv : gf){
             goals.insert(kv.first);
         }
+        const bool stands_there = goals.count(pos.point()) != 0;
         walk_to(Target(goals), label_or(step, "To nurse"), out, "STOP", NO_DIR, nullptr, true);
+        if (stands_there && pos.f != UP){
+            //  In front of the nurse already, after a talk to someone next to
+            //  that tile (the VS SEEKER woman of Vermilion City): turn first.
+            //  The program holds the stick up and presses A at the same time,
+            //  and the game takes the A first: it goes to whoever is faced.
+            Leg leg = new_leg(label_or(step, "To nurse") + "_Face");
+            leg.face = UP;
+            leg.end = "INTERACT";
+            close_leg(leg, out);
+        }
         pos.f = UP;
         out.push_back(obj({{"type", "HEAL"}, {"label", "Heal at " + pc.name}, {"at", pos_json(pos)}}));
         return true;
@@ -1202,6 +1250,12 @@ bool Builder::run_step_misc(const Json& step, Steps& out){
         Json bought = obj({{"type", "BUY"}, {"label", label_or(step, "Buy")}, {"p0", at(*b, "index")}, {"p1", at(*b, "quantity")}});
         if (truthy(*b, "wins")){
             bought["p4"] = at(*b, "wins");
+        }
+        if (truthy(*b, "keep")){
+            if (truthy(*b, "kind") || at(*b, "keep").as_int() < 1000){
+                throw StoryError("buy: \"keep\" is 1000 or more, and not for the healing items (" + label_or(step, "Buy") + ")");
+            }
+            bought["p3"] = at(*b, "keep");
         }
         if (truthy(*b, "kind")){
             const std::string& kind = at(*b, "kind").as_string();
