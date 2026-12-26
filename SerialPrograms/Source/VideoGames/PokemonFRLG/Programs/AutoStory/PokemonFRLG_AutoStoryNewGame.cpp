@@ -98,6 +98,8 @@ bool key_on_page(char c, int page, KeyPosition& out){
 }
 
 
+}
+
 //  The load menu with a save: the CONTINUE window (main_menu.c, tiles
 //  (3, 1) to (27, 11)) white across, where without a save there is only
 //  the small NEW GAME window at the top.
@@ -123,6 +125,8 @@ bool load_menu_has_save(const ImageViewRGB32& screen){
     }
     return count >= 90;
 }
+
+namespace{
 
 
 bool has(const std::string& text, const char* words){

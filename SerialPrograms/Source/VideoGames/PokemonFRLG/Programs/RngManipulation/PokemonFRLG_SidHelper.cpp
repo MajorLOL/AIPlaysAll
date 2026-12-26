@@ -105,8 +105,6 @@ SidHelper::SidHelper()
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
-namespace{
-
 void set_sid_from_name_screen(
     SingleSwitchProgramEnvironment& env,
     ProControllerContext& context,
@@ -263,8 +261,8 @@ std::vector<std::pair<std::string, std::string>> get_sid_messages(
     SingleSwitchProgramEnvironment& env,
     ProControllerContext& context,
     uint16_t tid,
-    SimpleIntegerOption<uint32_t>& TARGET_ADVANCES,
-    SimpleIntegerOption<uint8_t>& NUM_CANDIDATES
+    uint32_t TARGET_ADVANCES,
+    uint8_t NUM_CANDIDATES
 ){
     std::vector<std::pair<std::string, std::string>> messages;
 
@@ -290,22 +288,9 @@ std::vector<std::pair<std::string, std::string>> get_sid_messages(
     return messages;
 }
 
-} // namespace
-
-void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
-    if (TARGET_ADVANCES % 2 == 0){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::NO_ERROR_REPORT, "SidHelper(): the Target Advances setting needs to be odd", env.console
-        ); 
-    }
-
-    home_black_border_check(env.console, context);
-
-    // SidHelper_Descriptor::Stats& stats = env.current_stats<SidHelper_Descriptor::Stats>();
-
+SidTiming sid_timing(Language language, uint32_t target_advances){
     uint64_t FINAL_TEXT_FRAMES;
-    Language lang = LANGUAGE;
-    switch (lang){
+    switch (language){
     case Language::English:
         FINAL_TEXT_FRAMES = 249;
         break;
@@ -330,21 +315,37 @@ void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     static const int64_t FIXED_ADVANCES_OFFSET = 7; // determined empirically. Probably not console/setup dependent
 
-    bool extra_press_at_end = (
-        LANGUAGE == Language::German ||
-        LANGUAGE == Language::Japanese ||
-        LANGUAGE == Language::Spanish ||
-        LANGUAGE == Language::French
+    SidTiming timing;
+    timing.extra_press_at_end = (
+        language == Language::German ||
+        language == Language::Japanese ||
+        language == Language::Spanish ||
+        language == Language::French
     );
+    timing.delay = uint64_t((target_advances - 2*FINAL_TEXT_FRAMES + FIXED_ADVANCES_OFFSET) * FRLG_FRAME_DURATION / 2); // advances pass 2 by 2
+    return timing;
+}
 
-    const uint64_t SID_DELAY = uint64_t((TARGET_ADVANCES - 2*FINAL_TEXT_FRAMES + FIXED_ADVANCES_OFFSET) * FRLG_FRAME_DURATION / 2); // advances pass 2 by 2
-    env.log("Delay: " + std::to_string(SID_DELAY) + "ms");
+void SidHelper::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    if (TARGET_ADVANCES % 2 == 0){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::NO_ERROR_REPORT, "SidHelper(): the Target Advances setting needs to be odd", env.console
+        ); 
+    }
+
+    home_black_border_check(env.console, context);
+
+    // SidHelper_Descriptor::Stats& stats = env.current_stats<SidHelper_Descriptor::Stats>();
+
+    Language lang = LANGUAGE;
+    const SidTiming timing = sid_timing(lang, TARGET_ADVANCES);
+    env.log("Delay: " + std::to_string(timing.delay) + "ms");
 
     // The results of an earlier run belong to another new game, with another Trainer ID: don't leave
     // them on the page if this run stops with an error.
     SIDS_DISPLAY.reset();
 
-    set_sid_from_name_screen(env, context, SID_DELAY, extra_press_at_end);
+    set_sid_from_name_screen(env, context, timing.delay, timing.extra_press_at_end);
     finish_intro_animations(env, context);
     navigate_to_trainer_card(env, context);
 

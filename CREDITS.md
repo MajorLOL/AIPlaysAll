@@ -64,13 +64,14 @@ AIPlaysAll looked things up here, or checks its answers against them:
 
 | **Source** | **What for** |
 | --- | --- |
-| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands |
+| [pret/pokefirered](https://github.com/pret/pokefirered) and [pret/pokeemerald](https://github.com/pret/pokeemerald) | How FireRed, LeafGreen and Emerald work, and their maps: the routes of the AutoStory are worked out from them, and how bright each tile is, to see where the player stands; how a new game makes its Trainer ID and Secret ID |
 | [azukiss](https://azukiss.hatenablog.com/entry/2024/05/15/205210) and a [5ch thread](https://fate.5ch.io/test/read.cgi/hunter/1658801244/) (both Japanese) | Which buttons to press, and how long to wait, for the Kelbi Horns of Monster Hunter XX and for melding talismans in Monster Hunter Rise (no code taken) |
 | [xhinzz/firered-ai-switch](https://github.com/xhinzz/firered-ai-switch) | The idea to find the player's place on the map from the picture (no code taken) |
 | [AutoController2](https://github.com/brianuuu/AutoController2) by brianuuuSonic | Mega Man Star Force: the button presses through the menus and in the battles, the times, and where on the screen the list of ciphers, the Custom Screen and the end of a battle are to be seen follow its command and frame capture files (GPL-3.0); the code of the programs here is new |
 | [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
+| dokudenpa, ["FRLG ID"](https://dokudenpa.hatenablog.jp/entry/FRLGID) and [scrapbox.io/dokudenpa](https://scrapbox.io/dokudenpa) | How the Trainer IDs of new games spread around the same timing on a Switch (measurements only; the tables and the tool were not used) |
 | [lin010151](https://github.com/lin010151/splatoon-raiders-farming-marco) and [WenznyYoung](https://github.com/WenznyYoung/Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only), both based on [Deathm0b](https://github.com/Deathm0b/splatoon-raiders-macro) | The ways through the dens of Splatoon Raiders and the gear for them, and what the screens of a round look like (no code or pictures taken) |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |

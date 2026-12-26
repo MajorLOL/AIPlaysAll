@@ -52,6 +52,9 @@ bool story_find_language(StoryRuntime& rt, const char* where);
 //  that found the language at no load menu.
 bool story_find_language_in_start_menu(StoryRuntime& rt);
 
+//  A picture of the load menu: whether it has the CONTINUE of a save.
+bool load_menu_has_save(const ImageViewRGB32& screen);
+
 
 }
 }
