@@ -47,7 +47,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 
 | What | Status and next step | Size |
 |---|---|---|
-| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue. | Medium |
+| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Splatoon Raiders (25 December 2026: Den farmer), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue, and for Splatoon Raiders a first round on a Switch 2, routes for more dens and emptying the Weapon Stash. | Medium |
 
 ### Streaming and watching
 

@@ -21,7 +21,13 @@ namespace PokemonAutomation{
 
 ProgramMissingResourceTracker::~ProgramMissingResourceTracker(){
     m_scope.remove_cancel_listener(*this);
-    for (const auto& resource : m_missing_resources){
+    //  AIPlaysAll: every resource, also one that is finished and so no longer
+    //  in "m_missing_resources". The thread that finished the last one wakes
+    //  the program (fulfill_promise()) from inside its callback, and the
+    //  program comes here at once. remove_listener() waits until that callback
+    //  is done. Without it the callback went on in an object that was gone:
+    //  abort() right after the download at the start of a program.
+    for (const auto& resource : m_all_resources){
         resource->remove_listener(*this);
     }
 }
@@ -38,6 +44,7 @@ void ProgramMissingResourceTracker::add_resource(const std::shared_ptr<ResourceD
     std::lock_guard<Mutex> lg(m_lock);
     
     try {
+        m_all_resources.emplace_back(resource);
         m_missing_resources.insert(resource);
         // throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "test."); 
         resource->add_listener(*this);

@@ -1,0 +1,17 @@
+{
+ "%1 (on the water)": "%1（水上）",
+ "%1, with a Lv. %2 lead": "%1，首发 Lv. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>开始之前：</b>将文字速度设为快（Fast），并打开游戏的声音（靠听声音识别异色）。在下方选择宝可梦和地点，并把一只状态良好、等级与所示相同的宝可梦放在队伍首位：除虫喷雾会挡住所有比它弱的野生宝可梦。让它携带烟雾球，这样面对剩下的强敌时始终能够逃跑。站在该地点的草丛中（洞窟里则任何位置都可以），面向左或右。<br><br>程序会原地转向。这不会消耗除虫喷雾或狩猎地带的步数，因此整次刷异色只需要一瓶除虫喷雾。也请在“按种类统计遭遇次数”中设置游戏语言：这样程序还能看出除虫喷雾是否有效。<br><br>实验性：尚未在 Switch 上试过。",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>首发宝可梦：</b><br>把特性为“发光”的宝可梦（例如海星星）放在首位，野生宝可梦的出现频率会变为两倍，即使它已陷入濒死也有效。如果它已濒死，除虫喷雾会以第二只宝可梦的等级为准。这在洞窟里最有帮助。",
+ "<b>Place:</b><br>The best one first.": "<b>地点：</b><br>最好的地点排在最前面。",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>要刷的宝可梦：</b><br>只列出使用除虫喷雾后更容易找到的宝可梦。",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>除虫喷雾：</b><br>任何一种除虫喷雾都可以。对于英语版或西班牙语版游戏，程序能自己在包包里找到它。",
+ "A shiny takes about %1 hours on average.": "平均大约需要 %1 小时才会出现一只异色。",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "每小时约 %1 只。不使用除虫喷雾时，最好的地点是 %2，每小时约 %3 只。",
+ "Also still here: %1.": "这里还会出现：%1。",
+ "Lead: Lv. %1.": "首发宝可梦：Lv. %1。",
+ "Lv. %1 to %2 is nearly as good.": "Lv. %1 至 %2 的效果几乎一样好。",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "使用除虫喷雾时，在这里遇到的宝可梦有 %1 是%2。不使用时为 %3。",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "根据游戏自身的数据表计算得出，每场对战按 17 秒计。尚未在主机上实测。",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "专门刷一种稀有的宝可梦：使用除虫喷雾并让首发宝可梦处于合适的等级，常见的宝可梦就不会出现。"
+}

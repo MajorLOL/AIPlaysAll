@@ -54,6 +54,7 @@
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
+#include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
 #include "AIPlaysAll/AIPlaysAll_StarForce.h"
 #include "AIPlaysAll/AIPlaysAll_AnimalCrossing.h"
@@ -1694,6 +1695,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x1f, 0x5f, 0xb8);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
+    case GameId::SPLATOON_RAIDERS:
+        return qRgb(0x0e, 0x7c, 0x72);
     case GameId::ZELDA_BOTW:
         return qRgb(0x2f, 0x6e, 0x8c);
     case GameId::MONSTER_HUNTER_RISE:
@@ -1801,6 +1804,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  Splatoon 3 has a program of its own: a picture drawn on a post.
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
+    }
+    //  Splatoon Raiders: the same den again and again.
+    if (m_game == GameId::SPLATOON_RAIDERS){
+        add_splatoon_raiders_programs(ret);
     }
     //  Inazuma Eleven: Victory Road: matches again and again in Commander
     //  Mode, the noodle shop and the training on the stairs.
