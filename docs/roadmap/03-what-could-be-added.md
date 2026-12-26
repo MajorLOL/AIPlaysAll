@@ -44,7 +44,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 
 | What | Status and next step | Size |
 |---|---|---|
-| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Inazuma Eleven: Victory Road (since 25 December 2026: Repeat matches, Ryry Noodles, Hecaton Stairway; only against the game itself), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue, the other bean trainings of Inazuma Eleven (they have to be read from the picture). | Medium |
+| **Games found elsewhere** (25 finds in "AIPlaysAll: controllers per console") | **Started, experimental, none tried on a console**: Splatoon 3 (Draw a post, Tableturf Battle), Animal Crossing: New Horizons (Wish on stars, Craft in bulk, and since 22 December 2026 the Island Finder), Zelda: Breath of the Wild (Snowball bowling), Dragon Quest Monsters 4 (25 December 2026: Reload Until Found, Monster Marathons, Auto-Battle Training), Pokémon Ultra Sun and Ultra Moon on the 3DS (soft-reset shiny hunt), Android games (AI Plays with touches), Gran Turismo 7 as a known game. Next: Tableturf special attacks, the ACNH catalogue. | Medium |
 
 ### Streaming and watching
 
@@ -56,6 +56,8 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | **A status page for the phone** | **Done** (issue #13): the agent serves it at `/` and `/status`. | - |
 
 For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
+
+Inazuma Eleven: Victory Road has, since 25 December 2026, a tile of its own on the Switch with three programs: *Repeat matches*, *Ryry Noodles* and *Hecaton Stairway* (experimental, not tried on a console; only for playing against the game itself). Next: the other bean trainings, which have to be read from the picture.
 
 Left out on purpose: automating online battles on the Switch, because that is unfair to the people on the other side. The one exception is the GO Battle League program of the phone (see [A phone as a console](03b-phone-as-console.md)).
 

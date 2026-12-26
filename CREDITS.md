@@ -42,6 +42,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [pvpoke/pvpoke](https://github.com/pvpoke/pvpoke), MIT, Copyright (c) 2019 pvpoke. In `Mobile/models/battle_data.json`, which the program carries. The license text: [Mobile/NOTICE.md](Mobile/NOTICE.md) (`PokemonGO-NOTICE.md`).
 
+- **IEVR Helper**: the order of the presses and the times of *Ryry Noodles* and *Hecaton Stairway* for Inazuma Eleven: Victory Road
+
+  From [veerack/ievr-automatch](https://github.com/veerack/ievr-automatch), MIT, Copyright (c) 2025 veerack (`ievr-automatch-MIT.txt`), its `base/ramen.py`, `base/beans/blue.py` and `base/settings.py`; written anew in C++ in `AIPlaysAll_InazumaEleven.*`. Its part for ranked matches online was left out.
+
 - **Vanilla**: the library that lets a Raspberry Pi be the GamePad of a Wii U
 
   From [vanilla-wiiu/vanilla](https://github.com/vanilla-wiiu/vanilla), GPL-2.0. Only the separate bridge in [WiiU/vanilla-bridge](WiiU/vanilla-bridge) uses it, which is GPL-2.0 for that reason; it is not part of the builds.
@@ -49,10 +53,6 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 - **island-finder**: how the Island Finder for Animal Crossing: New Horizons reads the maps and gets to them
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
-
-- **IEVR Helper**: the order of the presses and the times of *Ryry Noodles* and *Hecaton Stairway* for Inazuma Eleven: Victory Road
-
-  From [veerack/ievr-automatch](https://github.com/veerack/ievr-automatch), MIT, Copyright (c) 2025 veerack (`ievr-automatch-MIT.txt`), its `base/ramen.py`, `base/beans/blue.py` and `base/settings.py`; written anew in C++ in `AIPlaysAll_InazumaEleven.*`. Its part for ranked matches online was left out.
 
 ## Sources of facts about the games
 

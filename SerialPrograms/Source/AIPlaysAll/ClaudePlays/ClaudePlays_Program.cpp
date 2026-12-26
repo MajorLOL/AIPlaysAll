@@ -1649,6 +1649,8 @@ QRgb card_ground(GameId game){
         return qRgb(0x7a, 0x5c, 0x2e);
     case GameId::MARIO_KART_8_DELUXE:
         return qRgb(0xb3, 0x34, 0x2f);
+    case GameId::INAZUMA_ELEVEN_VICTORY_ROAD:
+        return qRgb(0x1f, 0x5f, 0xb8);
     case GameId::SPLATOON_3:
         return qRgb(0x9a, 0x2f, 0x8c);
     case GameId::ZELDA_BOTW:
@@ -1657,8 +1659,6 @@ QRgb card_ground(GameId game){
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
         return qRgb(0x6e, 0x74, 0x30);
-    case GameId::INAZUMA_ELEVEN_VICTORY_ROAD:
-        return qRgb(0x1f, 0x5f, 0xb8);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1749,6 +1749,11 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     if (m_game == GameId::SPLATOON_3){
         add_splatoon_programs(ret);
     }
+    //  Inazuma Eleven: Victory Road: matches again and again in Commander
+    //  Mode, the noodle shop and the training on the stairs.
+    if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
+        add_inazuma_eleven_programs(ret);
+    }
     //  Animal Crossing: New Horizons: wishing on stars and crafting in bulk.
     if (m_game == GameId::ANIMAL_CROSSING_NEW_HORIZONS){
         add_animal_crossing_programs(ret);
@@ -1761,11 +1766,6 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  right words, the Monster Marathons and training with Auto-Battle.
     if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
         add_dragon_quest_monsters_programs(ret);
-    }
-    //  Inazuma Eleven: Victory Road: matches again and again in Commander
-    //  Mode, the noodle shop and the training on the stairs.
-    if (m_game == GameId::INAZUMA_ELEVEN_VICTORY_ROAD){
-        add_inazuma_eleven_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){
