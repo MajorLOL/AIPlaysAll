@@ -25,6 +25,7 @@
 #include "Controllers/ControllerTypes.h"
 #include "Controllers/NullController.h"
 #include "Controllers/PABotBase2/PABotBase2_CommandQueueManager.h"
+#include "AIPlaysAll_AutoRestart.h"
 #include "AIPlaysAll_ButtonWatch.h"
 
 namespace PokemonAutomation{
@@ -33,6 +34,7 @@ namespace AIPlaysAll{
 
 using ButtonProgress = ControllerConnection::ButtonProgress;
 
+const char* const BOARD_LOST_TEXT = "does not answer this computer any more";
 const char* const NO_BUTTONS_TEXT = "does not take its buttons";
 
 static std::atomic<bool> NO_BUTTONS(false);
@@ -61,6 +63,14 @@ static std::string board_name(const ControllerSession& controller){
     return descriptor ? descriptor->display_name() : "";
 }
 
+//  Its port as the settings keep it, without the name that a person gave it.
+static std::string board_port(const ControllerSession& controller){
+    const std::shared_ptr<ControllerDescriptor> descriptor = controller.descriptor();
+    const JsonValue json = descriptor ? descriptor->to_json() : JsonValue();
+    const std::string* port = json.to_string();
+    return port != nullptr ? *port : "";
+}
+
 //  "The board (COM4) answers, but the console does not take its buttons"
 static std::string no_buttons(const std::string& board){
     return "The board" + (board.empty() ? "" : " (" + board + ")") +
@@ -79,6 +89,12 @@ std::string no_buttons_error(const std::string& board, bool wireless){
 static std::string seconds_text(WallDuration duration){
     return std::to_string(std::chrono::duration_cast<std::chrono::seconds>(duration).count()) + " seconds";
 }
+std::string board_lost_error(const std::string& board){
+    return "The board" + (board.empty() ? "" : " (" + board + ")") + " " + BOARD_LOST_TEXT + ".\n\n"
+        "Its USB cable to this computer came loose, or the board restarted (from too little power, or its reset "
+        "button). Check that cable: straight into the computer is better than into a hub. When the light Board "
+        "is green again, press Start.";
+}
 
 
 
@@ -89,6 +105,20 @@ ButtonWatchRules::ButtonWatchRules(const ButtonWatchTimes& times, bool wireless,
 {}
 
 ButtonWatchRules::Event ButtonWatchRules::poll(WallDuration step, const ButtonProgress& now){
+    //  Not more than a second: after the computer slept, the clock says that
+    //  the button is hours late.
+    step = std::min<WallDuration>(step, std::chrono::seconds(1));
+
+    if (now.silent){
+        m_silent += step;
+        if (m_stopped || m_silent < m_times.lost){
+            return Event::NONE;
+        }
+        m_stopped = true;
+        return Event::LOST;
+    }
+    m_silent = WallDuration::zero();
+
     //  A board that does not answer the computer says nothing of the console.
     if (!now.answers){
         return Event::NONE;
@@ -115,9 +145,7 @@ ButtonWatchRules::Event ButtonWatchRules::poll(WallDuration step, const ButtonPr
         m_over = false;
         m_waited = WallDuration::zero();
     }
-    //  (Not more than a second: after the computer slept, the clock says that
-    //  the button is hours late.)
-    m_waited += std::min<WallDuration>(step, std::chrono::seconds(1));
+    m_waited += step;
 
     if (!m_worked){
         if (m_stopped || m_waited < m_stop_after){
@@ -203,6 +231,10 @@ void ButtonWatch::say(const Board& board, ButtonWatchRules::Event what){
         m_scope.cancel(std::make_exception_ptr(UserSetupError(
             m_logger, no_buttons_error(board_name(*board.controller), board.wireless)
         )));
+        return;
+    case ButtonWatchRules::Event::LOST:
+        note_board_lost(board_port(*board.controller));
+        m_scope.cancel(std::make_exception_ptr(UserSetupError(m_logger, board_lost_error(board_name(*board.controller)))));
         return;
     case ButtonWatchRules::Event::LOG:
         m_logger.log(
@@ -401,6 +433,17 @@ public:
             check(until(rules, at(0, seconds(2), false), seconds(300), event) == seconds(300), "The board itself is silent.");
         }
         {
+            //  It confirms nothing any more either: its cable to the computer is out.
+            ButtonProgress lost = at(8, seconds(2), false);
+            lost.silent = true;
+            ButtonWatchRules rules(times, false, at(7, WallDuration::zero()));
+            check(until(rules, lost, seconds(11), event) == seconds(11) && event == Event::NONE, "The program stops at once.");
+            check(rules.poll(times.poll, at(8, WallDuration::zero())) == Event::NONE, "It was there all the time.");
+            check(until(rules, lost, seconds(300), event) == seconds(12) && event == Event::LOST && !rules.light(),
+                "The program does not stop without its board.");
+            check(until(rules, lost, seconds(300), event) == seconds(300), "It stops twice.");
+        }
+        {
             //  The board is connected again while the program runs: it counts from zero.
             ButtonWatchRules rules(times, false, at(7, WallDuration::zero()));
             check(until(rules, at(0, seconds(2)), seconds(60), event) == seconds(15) && event == Event::STOP, "A new connection counts as a button.");
@@ -409,11 +452,16 @@ public:
             //  The computer slept for 8 hours.
             ButtonWatchRules rules(times, false, at(0, WallDuration::zero()));
             check(rules.poll(std::chrono::hours(8), at(0, std::chrono::hours(8))) == Event::NONE && !rules.light(), "The computer slept.");
+            ButtonProgress lost = at(0, WallDuration::zero(), false);
+            lost.silent = true;
+            check(rules.poll(std::chrono::hours(8), lost) == Event::NONE, "The computer slept, and the board has to wake up too.");
         }
 
         check(no_buttons_error("COM4", false).find("The board (COM4) answers, but the console does not take its buttons.") == 0,
             "The first line of the error.");
         check(no_buttons_error("", true).find("The board answers, but") == 0, "The error without a name.");
+        check(board_lost_error("COM4").find("The board (COM4) does not answer this computer any more.\n") == 0,
+            "The first line of the error of a lost board.");
         if (!errors.empty()){
             return errors;
         }
@@ -425,16 +473,22 @@ public:
 //  A board that says what the test wants.
 class TestBoard final : public ControllerConnection{
 public:
-    TestBoard(std::shared_ptr<std::atomic<uint64_t>> finished, std::shared_ptr<std::atomic<bool>> listens)
+    TestBoard(
+        std::shared_ptr<std::atomic<uint64_t>> finished,
+        std::shared_ptr<std::atomic<bool>> listens,
+        std::shared_ptr<std::atomic<bool>> lost
+    )
         : m_finished(std::move(finished))
         , m_listens(std::move(listens))
+        , m_lost(std::move(lost))
     {
         m_current_controller.store(ControllerType::NintendoSwitch_WiredProController);
         declare_ready();
     }
     virtual ButtonProgress button_progress() const override{
         ButtonProgress ret;
-        ret.answers = true;
+        ret.silent = m_lost->load();
+        ret.answers = !ret.silent;
         ret.finished = m_finished->load();
         ret.overdue = m_listens->load() ? WallDuration::zero() : seconds(5);
         return ret;
@@ -442,6 +496,7 @@ public:
 private:
     const std::shared_ptr<std::atomic<uint64_t>> m_finished;
     const std::shared_ptr<std::atomic<bool>> m_listens;
+    const std::shared_ptr<std::atomic<bool>> m_lost;
 };
 class TestDescriptor final : public UiState<TestDescriptor, ControllerDescriptor>{
 public:
@@ -450,10 +505,10 @@ public:
     {}
     virtual bool operator==(const ControllerDescriptor& x) const override{ return this == &x; }
     virtual std::string display_name() const override{ return "COM4"; }
-    virtual JsonValue to_json() const override{ return JsonValue(); }
+    virtual JsonValue to_json() const override{ return JsonValue("COM4"); }
     virtual void load_json(const JsonValue&) override{}
     virtual std::unique_ptr<ControllerConnection> open_connection(Logger&) const override{
-        return std::make_unique<TestBoard>(finished, listens);
+        return std::make_unique<TestBoard>(finished, listens, lost);
     }
     virtual std::unique_ptr<AbstractController> make_controller(
         Logger& logger, ControllerConnection&, ControllerType
@@ -463,6 +518,7 @@ public:
 
     const std::shared_ptr<std::atomic<uint64_t>> finished = std::make_shared<std::atomic<uint64_t>>(3);
     const std::shared_ptr<std::atomic<bool>> listens = std::make_shared<std::atomic<bool>>(false);
+    const std::shared_ptr<std::atomic<bool>> lost = std::make_shared<std::atomic<bool>>(false);
 };
 
 class Test_ButtonWatch : public UnitTest{
@@ -477,6 +533,7 @@ public:
         times.stop_wired = milliseconds(300);
         times.log = milliseconds(300);
         times.message = milliseconds(400);
+        times.lost = milliseconds(300);
 
         std::atomic<int> messages(0);
         const auto send = [&](const std::string& message){
@@ -556,6 +613,36 @@ public:
             if (current_time() - start > seconds(5)){
                 return "The watch did not end with the program.";
             }
+        }
+        {
+            //  The board comes loose from the computer: the program stops, and
+            //  a program that may start again does so when COM4 is back.
+            allow_restart(true);
+            CancellableHolder<CancellableScope> program(scope);
+            ButtonWatch watch(logger, program, {&session}, send, times);
+            board->lost->store(true);
+            if (!wait_for([&]{ return program.cancelled(); })){
+                return "The program did not stop without its board.";
+            }
+            try{
+                program.throw_if_cancelled();
+                return "The program stopped without an error, without its board.";
+            }catch (UserSetupError& e){
+                if (e.message() != board_lost_error("COM4")){
+                    return "Another error without its board: " + e.message();
+                }
+            }
+        }
+        const RestartDecision next = note_program_end("Test", RunEnd::OTHER_ERROR);
+        cancel_restart();
+        if (!next.restart || next.board != "COM4"){
+            return "It does not start again when COM4 is back: " + next.why;
+        }
+        allow_restart(true);
+        const RestartDecision other = note_program_end("Test", RunEnd::OTHER_ERROR);
+        cancel_restart();
+        if (other.restart || !other.board.empty()){
+            return "The next error is taken for a lost board too.";
         }
         return true;
     }

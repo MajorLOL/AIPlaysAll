@@ -5896,6 +5896,8 @@ std::atomic<bool> g_window_on_screen{true};
 //  The test of the interface: the capture card that "is not connected"
 //  (LiveInput::missing_card()), as its made-up cards never come or go.
 QString g_test_missing_card;
+//  The board that "came loose" (ProgramsPage::board_away()).
+QString g_test_lost_board;
 //  And how far (ms) it is ahead of the clock, for a restart that waits.
 qint64 g_test_ahead_ms = 0;
 qint64 restart_clock(){
@@ -7149,6 +7151,17 @@ QString no_buttons_advice(const QString& error){
         : T("The console does not take the buttons of the board. Check that the console is on. Unplug the USB cable between the board and the console, wait 10 seconds, plug it in again and press Start. On a Switch, Pro Controller Wired Communication has to be on.");
 }
 
+//  What to do when the board does not answer this computer any more
+//  (AIPlaysAll_ButtonWatch.h); empty: "error" is another one. "by_itself": the
+//  program starts again without a press of Start.
+QString board_lost_advice(const QString& error, bool by_itself = false){
+    if (!error.contains(BOARD_LOST_TEXT)){
+        return QString();
+    }
+    const QString cable = T("The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.");
+    return by_itself ? cable : cable + " " + T("Press Start when the light Board is green again.");
+}
+
 //  A check that is done, one that is still waiting, or one that failed.
 enum class Light{
     OK,
@@ -8394,6 +8407,8 @@ private:
                 m_restart_at_msec = restart.at;
                 m_restart_program = m_run_program;
                 m_restart_why = QString::fromStdString(restart.why);
+                m_restart_board = QString::fromStdString(restart.board);
+                m_restart_board_away = !m_restart_board.isEmpty();  //  until look_at_board() sees it
             }else{
                 cancel_restart();
             }
@@ -8434,6 +8449,8 @@ private:
         m_restart_at_msec = 0;
         m_restart_program.clear();
         m_restart_why.clear();
+        m_restart_board.clear();
+        m_restart_board_away = false;
     }
     //  On each step while nothing runs: the time for the restart that waits.
     void step_auto_restart(Canvas& canvas){
@@ -8448,6 +8465,10 @@ private:
         const qint64 now = restart_clock();
         if (m_restart_on_card && m_input.card_missing()){
             m_restart_at_msec = now + CARD_BACK_WAIT_MS;
+            return;
+        }
+        if (m_restart_board_away){
+            m_restart_at_msec = std::max(m_restart_at_msec, now + BOARD_BACK_WAIT_MS);
             return;
         }
         if (now < m_restart_at_msec){
@@ -8477,7 +8498,8 @@ private:
         }
         restart_started();
         global_logger_tagged().log(
-            "Starting " + m_restart_program.toStdString() + " again by itself after the error (" + m_restart_why.toStdString() + ").",
+            "Starting " + m_restart_program.toStdString() + " again by itself after the error (" + m_restart_why.toStdString() + ")." +
+                (m_restart_board.isEmpty() ? "" : " The board (" + m_restart_board.toStdString() + ") is connected again."),
             COLOR_BLUE
         );
         //  The same as the button Start.
@@ -8730,6 +8752,18 @@ private:
             m_board_port = board_port_name(port.name);
             m_board_name = m_board_ok ? text : tr_ui("%1: in use in %2").arg(mine, holder);
         }
+        m_restart_board_away = !m_restart_board.isEmpty() && board_away(ports, m_restart_board);
+    }
+    //  "board" ("COM4") is not connected to this computer, or another
+    //  installation has it.
+    bool board_away(const std::vector<PortInfo>& ports, const QString& board) const{
+        if (m_canvas != nullptr && m_canvas->test_mode()){
+            return board == g_test_lost_board;
+        }
+        const bool connected = std::any_of(ports.begin(), ports.end(), [&](const PortInfo& port){
+            return board_port_name(port.name).compare(board, Qt::CaseInsensitive) == 0;
+        });
+        return !connected || !board_port_holder(board).isEmpty();
     }
 
     //  Whether the report folds two lines of the log (their digits made '#')
@@ -11184,6 +11218,10 @@ public:
         if (!no_buttons.isEmpty()){
             return no_buttons;
         }
+        const QString board_lost = board_lost_advice(error);
+        if (!board_lost.isEmpty()){
+            return board_lost;
+        }
         if (e.contains("home menu")){
             //  Of a game that also runs in an emulator: the card shows only the
             //  first two lines of the error, not what it says of that.
@@ -11240,9 +11278,9 @@ private:
         y += 42;
         const QFont error_font = ui_font(19, 500);
         //  (What to do is not cut off: it comes below, error_advice().)
-        const QString error = no_buttons_advice(m_error_card).isEmpty()
+        const QString error = no_buttons_advice(m_error_card).isEmpty() && board_lost_advice(m_error_card).isEmpty()
             ? QString(m_error_card).remove(error_advice(m_error_card)).trimmed()
-            : m_error_card.section('\n', 0, 0);
+            : m_error_card.simplified().section(". ", 0, 0);
         QStringList error_lines = wrap_text(error_font, error, w);
         if (error_lines.size() > 2){
             error_lines = error_lines.mid(0, 2);
@@ -11259,6 +11297,8 @@ private:
             const qint64 left = std::max<qint64>(0, (m_restart_at_msec - restart_clock() + 999) / 1000);
             const QString restart = m_restart_on_card && m_input.card_missing()
                 ? T("Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.").arg(m_input.missing_card())
+                : m_restart_board_away
+                ? T("Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.").arg(m_restart_board)
                 : m_resume_card || m_restart_on_card
                 ? T("Starts again by itself in %1 s, from the last save for a story program. Close this card to prevent it.").arg(left)
                 : T("Starts again by itself from the last save in %1 s. Close this card to prevent it.").arg(left);
@@ -11271,6 +11311,8 @@ private:
         const QString advice = m_resume_card
             ? T("\"Start again after a crash or a restart\" is on in the settings. Check that the console and the game are on before it starts.")
             : m_restart_on_card ? QString()     //  (What it waits for is said above.)
+            : m_restart_at_msec != 0 && !board_lost_advice(m_error_card).isEmpty()
+            ? board_lost_advice(m_error_card, true)
             : error_advice(m_error_card);
         for (const QString& line : wrap_text(text, advice, w)){
             if (y > card.bottom() - 90){
@@ -11371,6 +11413,11 @@ private:
     qint64 m_restart_at_msec = 0;
     QString m_restart_program;
     QString m_restart_why;
+    //  The board that it waits for ("COM4"): the restart comes this long after
+    //  it is back (it starts up, and the console has to see it). Empty: none.
+    static constexpr qint64 BOARD_BACK_WAIT_MS = 15000;
+    QString m_restart_board;
+    bool m_restart_board_away = false;
     //  The wait above is a start again after a crash or a restart of the
     //  computer (AIPlaysAll_Resume.h), not after an error.
     bool m_resume_card = false;
@@ -23438,6 +23485,65 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.click("errcard:close");
             window_screen.wait(0.3);
             g_test_ahead_ms = 0;
+        }
+        //  The same when the board came loose from the computer in a run.
+        {
+            const int started = record.started;
+            //  (On one line, as the main window gives it.)
+            const QString lost = QString::fromStdString(board_lost_error("COM4")).simplified();
+            const auto loses_its_board = [&]{
+                allow_restart(true);
+                note_board_lost("COM4");
+                g_test_lost_board = "COM4";
+                window_screen.wait(1.0);
+                window_screen.set_state(true, "Running Push Joy Sticks 0:01");
+                window_screen.wait(0.3);
+                (void)note_program_end("Push Joy Sticks", RunEnd::OTHER_ERROR);
+                window_screen.set_error(lost);
+                window_screen.set_state(false, "Ready");
+                window_screen.wait(0.6);
+                window_screen.set_error(QString());
+            };
+            window_screen.click("start");
+            loses_its_board();
+            save(window_screen, folder, "setup-64f-programs-waits-for-board");
+            g_test_ahead_ms += 60 * 60 * 1000;
+            window_screen.wait(0.6);
+            checker.check(record.started == started + 1 && window_screen.has_hit("errcard:close"), "without its board it waits, as long as it takes");
+            //  Back for eight seconds, and gone again.
+            g_test_lost_board.clear();
+            window_screen.wait(0.6);
+            g_test_ahead_ms += 8 * 1000;
+            window_screen.wait(0.6);
+            g_test_lost_board = "COM4";
+            window_screen.wait(0.6);
+            g_test_ahead_ms += 60 * 60 * 1000;
+            window_screen.wait(0.6);
+            checker.check(record.started == started + 1, "not when the board was back for a moment");
+            g_test_lost_board.clear();
+            window_screen.wait(0.6);
+            checker.check(record.started == started + 1, "not at once when the board is back");
+            save(window_screen, folder, "setup-64g-programs-board-is-back");
+            g_test_ahead_ms += 16 * 1000;
+            window_screen.wait(0.3);
+            checker.check(record.started == started + 2, "but fifteen seconds later it goes on from the last save");
+            //  Closed while it waits: not started, also when the board is back.
+            loses_its_board();
+            window_screen.click("errcard:close");
+            window_screen.wait(0.3);
+            g_test_lost_board.clear();
+            g_test_ahead_ms += 60 * 60 * 1000;
+            window_screen.wait(0.6);
+            checker.check(record.started == started + 2 && !window_screen.has_hit("errcard:close"), "not when the message was closed");
+            g_test_ahead_ms = 0;
+            const QString before = current_language_code();
+            preview_language("en");
+            checker.check(
+                ProgramsPage::error_advice(lost).startsWith("The USB cable between the board and this computer came loose") &&
+                    ProgramsPage::error_advice(lost).contains("Press Start") && !board_lost_advice(lost, true).contains("Press Start"),
+                "a lost board: the card says which cable, and to press Start when it does not start again by itself"
+            );
+            preview_language(before);
         }
 
         //  The settings opened just as a program that ran on the page stopped:

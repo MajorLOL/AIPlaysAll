@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll : la carte s'est débranchée de l'ordinateur pendant l'exécution, dans cette langue.",
+ "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "Redémarre tout seul depuis la dernière sauvegarde dès que la carte (%1) est de nouveau branchée à cet ordinateur. Fermez ce message pour l'empêcher.",
+ "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "Le câble USB entre la carte et cet ordinateur s'est débranché, ou la carte a redémarré. Vérifiez ce câble : directement dans l'ordinateur, c'est mieux que dans un hub.",
+ "Press Start when the light Board is green again.": "Appuyez sur Start quand le voyant Carte est de nouveau vert."
+}

@@ -109,6 +109,11 @@ public:
         return m_listeners.count_unique();
     }
 
+    //  Whether it confirms what is sent to it.
+    void set_confirms(bool confirms){
+        m_confirms.store(confirms);
+    }
+
     //  Something the board says by itself.
     void say(std::string messages){
         {
@@ -141,7 +146,7 @@ public:
         return true;
     }
     virtual bool wait_for_pending(WallDuration) override{
-        return true;
+        return m_confirms.load();
     }
 
 
@@ -213,6 +218,7 @@ private:
     std::string m_message_before_ready;
     std::deque<std::string> m_say;
     std::vector<uint8_t> m_sent;
+    std::atomic<bool> m_confirms{true};
     std::thread m_thread;
 };
 
@@ -385,6 +391,77 @@ public:
         }catch (OperationCancelledException&){}
         if (board.listeners() != 0){
             return "The device handle was never made, but the stream calls it.";
+        }
+        return true;
+    }
+};
+
+
+
+//  The cable of the board to the computer came out: it says nothing, and does
+//  not confirm what is sent to it.
+class Test_Connection_LostBoard : public UnitTest{
+public:
+    Test_Connection_LostBoard()
+        : UnitTest("PABotBase2: a board that is gone")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        {
+            FakeBoard board;
+            FakeConnection connection(logger, board, ControllerType::NintendoSwitch_WiredProController);
+            board.say(make_message(UNKNOWN_OPCODE));
+            if (!wait_until_true([&]{ return connection.button_progress().answers; })){
+                return "It does not answer.";
+            }
+            board.set_confirms(false);
+            if (connection.button_progress().silent){
+                return "Gone, while it said something just now.";
+            }
+            if (!wait_until_true([&]{ return connection.button_progress().silent; })){
+                return "It is not seen that it is gone.";
+            }
+            board.set_confirms(true);
+            const ControllerConnection::ButtonProgress quiet = connection.button_progress();
+            if (quiet.answers || quiet.silent){
+                return "A board that has nothing to say, but confirms what it gets, is there.";
+            }
+        }
+
+        //  A program that waits for room in the stream to that board is stopped.
+        struct DeadPort : public UnreliableStreamConnectionPushing{
+            virtual size_t unreliable_send(const void*, size_t bytes) noexcept override{
+                return bytes;
+            }
+        };
+        DeadPort port;
+        CancellableHolder<CancellableScope> parent(scope);
+        ReliableStreamConnection stream(
+            &parent, logger, false,
+            GlobalThreadPools::unlimited_realtime(), port
+        );
+        ReliableStreamConnectionPushing& sender = stream;
+        CancellableHolder<CancellableScope> program(scope);
+        std::atomic<bool> stopped{false};
+        std::thread buttons([&]{
+            try{
+                while (true){
+                    sender.reliable_send_all_or_nothing(&program, "button", 6);
+                }
+            }catch (...){}
+            stopped.store(true);
+        });
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const bool waits = !stopped.load();
+        program.cancel(nullptr);
+        const bool ends = wait_until_true([&]{ return stopped.load(); });
+        parent.cancel(nullptr);
+        buttons.join();
+        if (!waits){
+            return "The stream to a board that is gone takes everything.";
+        }
+        if (!ends){
+            return "Stop does not end a program that waits for room in the stream.";
         }
         return true;
     }
@@ -673,6 +750,7 @@ public:
 void add_tests_DeviceHandle(UnitTestDatabase& database){
     database.add<Test_DeviceHandle_Messages>();
     database.add<Test_DeviceHandle_Closing>();
+    database.add<Test_Connection_LostBoard>();
     database.add<Test_OemController_ErrorLine>();
     database.add<Test_OemController_Rumble>();
     database.add<Test_OfferedControllers>();

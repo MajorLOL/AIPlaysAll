@@ -21,7 +21,7 @@ After every autosave of the game the program sets the start checkpoint to it. To
 
 A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
 
-With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour.
+With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
 
 ## After Main Mission 3: Follow the Story
 

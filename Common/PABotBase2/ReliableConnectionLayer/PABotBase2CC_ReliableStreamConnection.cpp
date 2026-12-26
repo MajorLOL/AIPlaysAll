@@ -116,14 +116,16 @@ void ReliableStreamConnection::reliable_send_all_or_nothing(
         if (cancellable){
             cancellable->throw_if_cancelled();
         }
+        //  AIPlaysAll: waits at most 100 ms at a time. "cancellable" does not
+        //  wake it, and a board that is gone does not either: Stop hung here.
         if (m_reliable_sender.slots_used() >= m_max_unacked_packets){
-            m_cv.wait(lg);
+            m_cv.wait_for(lg, std::chrono::milliseconds(100));
             continue;
         }
         if (m_reliable_sender.send_stream_all_or_nothing(ptr, bytes)){
             return;
         }
-        m_cv.wait(lg);
+        m_cv.wait_for(lg, std::chrono::milliseconds(100));
     }
 }
 bool ReliableStreamConnection::reliable_send_all_or_nothing(

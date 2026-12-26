@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: la placa se soltó del ordenador durante la ejecución, en este idioma.",
+ "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "Vuelve a empezar solo desde la última partida guardada en cuanto la placa (%1) esté conectada de nuevo a este ordenador. Cierra este mensaje para evitarlo.",
+ "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "El cable USB entre la placa y este ordenador se soltó, o la placa se reinició. Comprueba ese cable: directamente en el ordenador es mejor que en un hub.",
+ "Press Start when the light Board is green again.": "Pulsa Start cuando la luz Placa vuelva a estar en verde."
+}

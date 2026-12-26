@@ -520,7 +520,8 @@ AutoStory::AutoStory()
         "went wrong (after its retries), the programs page presses Start again after a minute: the story goes on "
         "from the last save. At most 3 times an hour, and not again when a restart from a save stops again "
         "before it saves. Never after Stop, a setup error (board, capture card, the start) or \"Start a new "
-        "game\" before its first save. Close the error card to prevent it. For a stream or a night run.",
+        "game\" before its first save. When the board comes loose from this computer in the middle of a run, it "
+        "starts again once the board is back. Close the error card to prevent it. For a stream or a night run.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
