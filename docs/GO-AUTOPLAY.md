@@ -146,6 +146,7 @@ All options, as the program shows them, with their defaults:
 | "gifts: friend list not found" | Close what is in front of the map; the daily run tries again 10 minutes later. Send `g_gifts_not_found.png` if it keeps happening. |
 | "POKÉMON STORAGE FULL" | Transfer Pokémon. Catching goes on by itself when there is room. A Discord channel with the tag *Stuck* gets a message with a ping. |
 | "heat: ... pausing" | Take the phone out of its case or out of the sun. It goes on when it has cooled down. |
+| A new screen after an update of the game | Often a small repair is enough, and the program fetches those by itself while it plays: look for `recognition:` in the log ([Repairs](RECOGNITION.md)). |
 | The same screen keeps coming back | Close it by hand and send the picture of that step (see [the steps](GO-AUTOPLAY-STEPS.md)). |
 
 **Telling us.** Open a [bug report](https://github.com/MajorLOL/AIPlaysAll/issues/new/choose) with the end of the log and the pictures of the step where it went wrong. Look at the pictures first: they show your phone's screen (the names of friends and PokéStops near you).

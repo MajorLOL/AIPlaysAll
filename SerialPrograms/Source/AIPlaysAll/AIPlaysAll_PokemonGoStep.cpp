@@ -224,6 +224,18 @@ bool leave_stop(Host& host, Map::State& map, double seconds){
     return true;
 }
 
+//  The game says that the storage is full: catching pauses.
+void rest_for_storage(Host& host, Map::State& map){
+    //  (24 December 2026, 17:15 to 17:41: eight taps on one stop with Team GO Rocket, and it never opened)
+    if (host.setting("sight_filters", false) && leave_stop(host, map, ROCKET_COOLDOWN)){
+        host.log(QString("the storage is full, says the game at the PokéStop (%1, %2) - stop skipped for %3 min")
+            .arg(map.stop_tap->x).arg(map.stop_tap->y).arg((int)(ROCKET_COOLDOWN / 60)));
+    }
+    if (map.catching){
+        pause_catching(host, map);
+    }
+}
+
 }
 
 
@@ -364,6 +376,20 @@ double step(Host& host, Map::State& map, State& state){
             host.log(QString("that was next to the trainer - leaving Pokémon there alone for %1 min").arg((int)(NEAR_BLOCK / 60)));
         }
         host.save_picture("g_pokemon_na_tik.png", img);
+    }
+    //  A new screen of the game that a repair knows (AIPlaysAll_PokemonGoRepairs.h), before what this build makes of it.
+    if (host.repaired(img, name)){
+        //  (what such a screen means for the rest of the run stays the same, whoever closed it)
+        if (name == "rewardScreen" || name == "summaryScreen" || name == "onbekend"){
+            Catch::mark_caught(host, map);              //  (only after a throw)
+        }
+        if (is_menu_like(name) && storage_full(host, img)){
+            rest_for_storage(host, map);
+        }
+        last.kind.reset();
+        last.xy.reset();
+        last.alt.reset();
+        return 3;
     }
     //  With a full storage the game refuses the fight (24 taps on such a stop on 9 and 24 December 2026, no battle, and 12 times two and a half minutes
     //  of screens that are not known): the stop is spun, and the grunt is left.
@@ -529,14 +555,7 @@ double step(Host& host, Map::State& map, State& state){
     if (is_menu_like(name) && storage_full(host, img)){
         host.save_picture("g_opslag_vol.png", img);
         host.back();                                //  close the notification (never tap MANAGE POKÉMON)
-        //  (24 December 2026, 17:15 to 17:41: eight taps on one stop with Team GO Rocket, and it never opened)
-        if (host.setting("sight_filters", false) && leave_stop(host, map, ROCKET_COOLDOWN)){
-            host.log(QString("the storage is full, says the game at the PokéStop (%1, %2) - stop skipped for %3 min")
-                .arg(map.stop_tap->x).arg(map.stop_tap->y).arg((int)(ROCKET_COOLDOWN / 60)));
-        }
-        if (map.catching){
-            pause_catching(host, map);
-        }
+        rest_for_storage(host, map);
         return 3;
     }
     if (name == "menusScreen"){                     //  only click away "you are going too fast", otherwise go back

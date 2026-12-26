@@ -187,6 +187,7 @@ public:
     //  First the phone is woken up and its lock screen taken away: the start of a planned run, or of the next app, finds it asleep.
     void restart_game() override{ wake_for_start(); m_phone.restart_game(); }
     void wake_for_start();
+    bool repaired(const cv::Mat& img, const QString& screen) override{ return m_phone.repaired(img, screen); }
 
     //  ---- Start::Host
     void stop_game() override{ m_phone.stop_game(); }
@@ -467,6 +468,7 @@ private:
     int m_next_handle = 1;
     PhoneDetector m_detector;
     Brain::Eyes m_eyes;
+    std::optional<Brain::Thresholds> m_usual_th;        //  of the looks at the map without the repairs; empty: sight-thresholds.json says them
     std::unique_ptr<Sight::Diary> m_sight;              //  the sight diary (in the folder of the bot)
     Map::State m_map;
     Step::State m_step;

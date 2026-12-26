@@ -24,6 +24,7 @@
 #define PokemonAutomation_AIPlaysAll_PhoneRules_H
 
 #include <string>
+#include <vector>
 #include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 
@@ -54,6 +55,10 @@ struct PhoneRules{
 //  screen that reads "screen" (what the OCR read, any case). Empty: the touch
 //  may be made.
 std::string phone_rule_refusal(const std::string& button, const std::string& screen, const PhoneRules& rules);
+
+//  What a button may not say with these rules ("buy", "power up"): the words
+//  that phone_rule_refusal() looks for on it.
+std::vector<std::string> phone_rule_buttons(const PhoneRules& rules);
 
 //  The part of the screen read as "the button under the finger", as parts of
 //  the screen (0 to 1), for a touch at (fx, fy) (parts of the screen too).

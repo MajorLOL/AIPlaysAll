@@ -1741,6 +1741,11 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_MegaMan.h
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_MemoryWatch.h
+    Source/AIPlaysAll/AIPlaysAll_Recognition.cpp
+    Source/AIPlaysAll/AIPlaysAll_Recognition.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.cpp
+    Source/AIPlaysAll/AIPlaysAll_RecognitionFetch.h
+    Source/AIPlaysAll/AIPlaysAll_RecognitionTry.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.cpp
     Source/AIPlaysAll/AIPlaysAll_RemotePlay.h
     Source/AIPlaysAll/AIPlaysAll_RemotePlayAudio.cpp
@@ -1855,6 +1860,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuests.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoQuestsCheck.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairsCheck.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.cpp
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocket.h
     Source/AIPlaysAll/AIPlaysAll_PokemonGoRocketCheck.cpp

@@ -25,6 +25,7 @@
 #include "AIPlaysAll_PokemonGoCatch.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_PokemonGoRepairs.h"
 #include "AIPlaysAll_StuckWatch.h"
 #include "AIPlaysAll_TestLog.h"
 
@@ -669,7 +670,9 @@ cv::Mat AgentHost::screenshot(){
         }
     }
     m_size_changed = false;                             //  (after the new size is known: another thread may look at the live video)
-    return canvas_of(screen);
+    const cv::Mat canvas = canvas_of(screen);
+    keep_seen(canvas);
+    return canvas;
 }
 
 Stream* AgentHost::stream(){
@@ -828,7 +831,9 @@ std::optional<std::pair<cv::Mat, double>> AgentHost::live_picture(){
     if (!fits_screen(frame)){
         return std::nullopt;
     }
-    return std::make_pair(live_on_canvas(frame, m_width, m_height), when);
+    const cv::Mat canvas = live_on_canvas(frame, m_width, m_height);
+    keep_seen(canvas);
+    return std::make_pair(canvas, when);
 }
 
 std::vector<std::pair<double, cv::Mat>> AgentHost::live_frames(double seconds, double every){
@@ -866,17 +871,28 @@ std::unique_ptr<Tapper> AgentHost::make_tapper(Point fast, int ms){
 }
 
 bool AgentHost::on_map(const cv::Mat& canvas){
+    if (m_options.repairs){
+        Recognition::Look look(canvas, {});             //  (a repair of a screen goes by its colours alone)
+        if (const std::optional<QString> is = m_options.repairs->repairs().screen(look)){
+            return *is == "mapScreen";
+        }
+    }
     return map_visible(canvas);
 }
 
 Nav::Lines AgentHost::ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale){
     SpentClock clock(m_spent_text);
-    return m_reader.lines(img, y0, y1, scale);
+    Nav::Lines lines = m_reader.lines(img, y0, y1, scale);
+    if (m_options.repairs && m_as_it_says == 0){
+        (void)Repair::say(m_options.repairs->repairs(), lines, img.cols, img.rows);
+    }
+    return lines;
 }
 
 QString AgentHost::ocr_line(const cv::Mat& img, int lines){
     SpentClock clock(m_spent_text);
-    return m_reader.line(img, lines);
+    const QString line = m_reader.line(img, lines);
+    return m_options.repairs && m_as_it_says == 0 ? Repair::say(m_options.repairs->repairs(), line) : line;
 }
 
 QString AgentHost::tess_line(const cv::Mat& img, const QString& chars){
@@ -999,9 +1015,13 @@ double AgentHost::wall(){
 }
 
 void AgentHost::tap(int x, int y){
+    const std::optional<Point> at = repaired_place(x, y);
+    if (!at.has_value()){
+        return;
+    }
     SpentClock clock(m_spent_touch);
     touched();
-    m_fingers->tap(x, y, 120);
+    m_fingers->tap(at->x, at->y, 120);
 }
 
 void AgentHost::swipe(int x1, int y1, int x2, int y2, int ms){
@@ -1023,6 +1043,7 @@ void AgentHost::swipes(const std::vector<Stroke>& strokes){
 }
 
 void AgentHost::back(){
+    m_seen_old = true;
     QString error;
     if (!m_agent.key("BACK", &error)){
         throw std::runtime_error("BACK did not reach the phone: " + error.toStdString());
@@ -1069,18 +1090,33 @@ std::pair<QString, double> AgentHost::screen_class(const cv::Mat& img){
 }
 
 std::pair<QString, double> AgentHost::guess_screen(const cv::Mat& img){
-    SpentClock clock(m_spent_models);
-    std::lock_guard<std::mutex> lock(m_models_lock);
-    Models::Models* models = models_locked();
-    if (models == nullptr){
-        return {QString("onbekend"), 0.0};
+    std::pair<QString, double> said;
+    std::pair<QString, double> seen;
+    {
+        SpentClock clock(m_spent_models);
+        std::lock_guard<std::mutex> lock(m_models_lock);
+        Models::Models* models = models_locked();
+        if (models == nullptr){
+            return {QString("onbekend"), 0.0};
+        }
+        try{
+            const Models::ScreenGuess guess = models->screen(img);
+            said = {QString::fromStdString(guess.name), guess.score};
+            seen = Catch::believed(said, img);
+        }catch (const std::exception& e){
+            models_broke(e);
+            return {QString("onbekend"), 0.0};
+        }
     }
-    try{
-        const Models::ScreenGuess guess = models->screen(img);
-        return Catch::believed({QString::fromStdString(guess.name), guess.score}, img);
+    if (!m_options.repairs){
+        return seen;
+    }
+    try{                                                //  (what goes wrong here says nothing about the models)
+        Recognition::Look look = look_at(img);
+        return Repair::screen(m_options.repairs->repairs(), look, said);
     }catch (const std::exception& e){
-        models_broke(e);
-        return {QString("onbekend"), 0.0};
+        log(QString("recognition: the repairs could not be held to this screen (%1)").arg(QString::fromUtf8(e.what())));
+        return seen;
     }
 }
 
@@ -1203,6 +1239,102 @@ bool AgentHost::keep_stuck_picture(){
     return true;
 }
 
+
+//  ---- the repairs of new screens (AIPlaysAll_PokemonGoRepairs.h)
+
+namespace{
+Point on_canvas(const Recognition::Spot& at){
+    return Point{
+        std::clamp((int)std::lround(at.x * Loop::REF_W), 0, Loop::REF_W - 1),
+        std::clamp((int)std::lround(at.y * Loop::REF_H), 0, Loop::REF_H - 1),
+    };
+}
+}
+
+void AgentHost::keep_seen(const cv::Mat& canvas){
+    const bool keep = m_options.repairs && m_options.repairs->repairs().moves_any();
+    std::lock_guard<std::mutex> lock(m_seen_lock);
+    m_seen = keep ? canvas : cv::Mat();
+    m_seen_old = false;
+}
+
+//  The screen as it is now: some walks tap twice without a look in between.
+cv::Mat AgentHost::seen_now(){
+    if (!m_seen_old){
+        std::lock_guard<std::mutex> lock(m_seen_lock);
+        if (!m_seen.empty()){
+            return m_seen;
+        }
+    }
+    return screenshot();
+}
+
+Recognition::Look AgentHost::look_at(const cv::Mat& img){
+    //  (what the game says itself: the repairs of words are for the bot)
+    return Recognition::Look(img, [this, img]{
+        SpentClock clock(m_spent_text);
+        return Repair::read(img, Repair::Reading{
+            [this](const cv::Mat& page){ return m_reader.lines_or_throw(page, 0, std::nullopt, 0.6); },
+            [this](const cv::Mat& line){ return m_reader.line(line, 1); },
+        });
+    });
+}
+
+std::optional<Point> AgentHost::repaired_place(int x, int y){
+    const Point asked{x, y};
+    const Recognition::Spot spot{(double)x / Loop::REF_W, (double)y / Loop::REF_H};
+    if (!m_options.repairs || !m_options.repairs->repairs().moves(spot)){
+        return asked;
+    }
+    try{
+        Recognition::Look look = look_at(seen_now());
+        const std::optional<Recognition::Spot> to = m_options.repairs->repairs().place(look, spot);
+        if (!to.has_value()){
+            return std::nullopt;
+        }
+        return to->x == spot.x && to->y == spot.y ? asked : on_canvas(*to);
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        log(QString("recognition: the place of a tap could not be looked up (%1)").arg(QString::fromUtf8(e.what())));
+        return asked;
+    }
+}
+
+bool AgentHost::repaired(const cv::Mat& img, const QString& screen){
+    if (!m_options.repairs || img.empty()){
+        return false;
+    }
+    //  (the touches of a repair go where it says: not through the repairs of places)
+    class Touches : public Recognition::Hands{
+    public:
+        explicit Touches(AgentHost& host) : m_host(host){}
+        void repair_tap(const Recognition::Spot& at) override{
+            const Point to = on_canvas(at);
+            m_host.press(to.x, to.y, 120);
+        }
+        void repair_back() override{ m_host.back(); }
+        std::optional<Recognition::Spot> repair_button(const cv::Mat& picture, const QString& kind) override{
+            return Repair::find_button(picture, kind);
+        }
+    private:
+        AgentHost& m_host;
+    } touches(*this);
+    try{
+        Recognition::Look look = look_at(img);
+        return Repair::card(m_options.repairs->repairs(), look, screen, touches);
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        log(QString("recognition: the repairs could not be held to this screen (%1)").arg(QString::fromUtf8(e.what())));
+        return false;
+    }
+}
+
+Brain::Thresholds AgentHost::repaired_thresholds(const Brain::Thresholds& usual) const{
+    return m_options.repairs ? Repair::thresholds(m_options.repairs->repairs(), usual) : usual;
+}
+
 void AgentHost::restart_game(){
     //  The first start of an app (the start of the run, the daily run going to the next app) is planned, not a sign of being stuck: only a
     //  start again of the same app counts (build 174: the starts of both apps and one real one made a "stuck" test log).
@@ -1211,6 +1343,10 @@ void AgentHost::restart_game(){
         test_log_when_stuck();
         //  For the warning in Discord when a run keeps going back (AIPlaysAll_StuckWatch.h).
         note_run_recovery("Pokemon GO had to be started again");
+        //  Perhaps the game changed a screen, and there is a repair for it by now.
+        if (m_options.repairs){
+            m_options.repairs->keeper().ask_now();
+        }
     }
     m_started_package = m_options.package;
     m_game_up = false;                                  //  (stop_game() says so too; from here on until it is up another screen is no surprise)

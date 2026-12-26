@@ -1,0 +1,111 @@
+name: AIPlaysAll - Repairs for the screens of games
+
+# When a game changes a screen, a small file with the repair is enough: the
+# program fetches it by itself while it plays, without a new build
+# (docs/RECOGNITION.md). This workflow
+#
+# - checks the files in SerialPrograms/Source/AIPlaysAll/Resources/recognition
+#   on a pull request (.github/scripts/check_recognition.py), in seconds;
+# - puts them on the release "recognition-1" when they are merged, each under
+#   its number and signed like the updates of the program are
+#   (.github/scripts/publish_recognition.sh).
+#
+# The Windows, Linux and macOS builds do not run for a change in that folder
+# alone. The next build has the newest files in it.
+#
+# The release is not a build: its tag has no version number, so the program's
+# updater, the release notes and the beta workflow pass it by.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
+      #  (a key was made: the newest file gets its signature)
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h'
+      - '.github/scripts/check_recognition.py'
+      - '.github/scripts/publish_recognition.sh'
+      - '.github/workflows/aiplaysall-recognition.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PhoneRules.cpp'
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoRepairs.cpp'
+      - 'SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Recognition.cpp'
+      - 'Mobile/tests/fixtures/recognition_cases.json'
+      - '.github/scripts/check_recognition.py'
+      - '.github/scripts/publish_recognition.sh'
+      - '.github/workflows/aiplaysall-recognition.yml'
+  #  By hand: puts a signature next to a file that was published before there
+  #  was a key.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+          #  (a pull request: its merge commit and what it is merged into)
+          fetch-depth: 2
+
+      - name: The check itself
+        run: python3 .github/scripts/check_recognition.py --cases Mobile/tests/fixtures/recognition_cases.json
+
+      - name: The files of repairs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            bash .github/scripts/publish_recognition.sh names "$RUNNER_TEMP/names.txt"
+            python3 .github/scripts/check_recognition.py --since HEAD^1 --published "$RUNNER_TEMP/names.txt"
+          else
+            python3 .github/scripts/check_recognition.py
+          fi
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: What is new, with its signature
+        id: prepare
+        env:
+          AIPLAYSALL_SIGNING_KEY: ${{ secrets.AIPLAYSALL_SIGNING_KEY }}
+        run: bash .github/scripts/publish_recognition.sh prepare "$RUNNER_TEMP/repairs"
+
+      - name: Attest where the files come from
+        if: steps.prepare.outputs.new == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: '${{ runner.temp }}/repairs/*.json'
+
+      - name: Publish them
+        if: steps.prepare.outputs.new == 'true'
+        run: bash .github/scripts/publish_recognition.sh publish "$RUNNER_TEMP/repairs"

@@ -49,6 +49,8 @@ flowchart LR
 
 The program installs an update only when the package's signature is right (`AIPlaysAll_UpdateSignature.h`): the release workflows sign each package with an Ed25519 key (`.github/scripts/sign_update.sh`, `<package>.sig` on the release), and the program checks it with the public key in `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_UpdateKey.h`. The private key is the repository secret `AIPLAYSALL_SIGNING_KEY`; it is never in the repository, and only the jobs that publish read it.
 
+The repairs for the screens of a game that the program fetches between two builds ([RECOGNITION.md](RECOGNITION.md)) are signed and checked in the same way, with the same key.
+
 How it stands: no secret and no key in the header = nothing is signed and the program checks the SHA-256 only. Secret set, header still empty = the releases are signed, the program does not ask yet. Key in the header = the program installs only signed builds, and the workflows refuse to publish a build that is not signed with exactly that key.
 
 Making the key, once, by the owner of the repository (on your own computer, in Git Bash, which comes with Git for Windows; a folder outside the repository):
@@ -59,7 +61,7 @@ Making the key, once, by the owner of the repository (on your own computer, in G
 4. The public key (not secret): `openssl pkey -in aiplaysall-signing-key.pem -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n'`. The next build on main also writes it in the log of its step "Sign the zip".
 5. Once a build on main is signed (its release has `AIPlaysAll-Windows.zip.sig`), put the 64 digits in `AIPlaysAll_UpdateKey.h` (`#define AIPLAYSALL_UPDATE_PUBLIC_KEY "..."`) in a pull request. From that build on, the program asks for signatures. Builds before it keep updating on the SHA-256, and install that build as usual.
 
-A new key (lost or leaked): set the new secret and put its public key in the header in the same pull request. Builds with the old key in them cannot install a build signed with the new one: their users download that build once by hand from the release page. After that, updates work again.
+A new key (lost or leaked): set the new secret and put its public key in the header in the same pull request. Builds with the old key in them cannot install a build signed with the new one: their users download that build once by hand from the release page. After that, updates work again. The same goes for the repairs of the screens: publish them with a higher number after a change of the key.
 
 ## Translations
 
