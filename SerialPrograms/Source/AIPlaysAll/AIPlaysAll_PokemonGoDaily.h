@@ -81,6 +81,8 @@ class Host : public virtual Map::Host{
 public:
     //  One step of the bot (step()): the seconds to wait afterwards.  Throws std::runtime_error when the step fails.
     virtual double daily_step() = 0;
+    //  The clock of the time that is played: monotonic(), less the time that the bot waited for a person (only in this port).
+    virtual double play_clock(){ return monotonic(); }
 
     //  The file of the run (~/gamebot_daily.json): its content, nothing when there is none or it is no JSON.  And writing it.
     virtual std::optional<QJsonObject> read_daily() = 0;
