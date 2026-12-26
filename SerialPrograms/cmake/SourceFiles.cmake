@@ -2409,6 +2409,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_StartMenuDetector.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.h
     Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp
@@ -2548,6 +2550,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.cpp
+    Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp

@@ -12,7 +12,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `IconResource` | 3 | 6 | 0 |
 | `SerialPrograms (build files)` | 0 | 1 | 0 |
 | `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 45 | 2 |
+| `SerialPrograms/Source/CommonFramework` | 2 | 46 | 2 |
 | `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
 | `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
@@ -25,7 +25,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 | `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
 | `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
 | `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 97 | 27 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 105 | 27 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
@@ -192,6 +192,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/IO/AudioFileLoader.cpp`
+- M `SerialPrograms/Source/CommonFramework/Exceptions/ProgramFinishedException.h`
 - M `SerialPrograms/Source/CommonFramework/GlobalAutoPaths.cpp`
 - M `SerialPrograms/Source/CommonFramework/GlobalAutoPaths.h`
 - M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`
@@ -530,6 +531,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SaveCardReader.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryDetector.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryKindReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_SummaryMovesReader.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_TeachScreenReader.cpp`
@@ -615,6 +618,12 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder_Tests.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggSession.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EliteFourFarmer.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EvTrainer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_LevelTrainer.cpp`
