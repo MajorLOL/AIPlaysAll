@@ -8,5 +8,5 @@
   "<b>Rescue: cost at most (US dollars):</b><br>For each rescue, estimated from the public prices. A model on your own computer costs nothing.": "<b>Hilfe der KI: Kosten höchstens (US-Dollar):</b><br>Pro Hilfe, geschätzt nach den öffentlichen Preisen. Ein Modell auf deinem eigenen Computer kostet nichts.",
   "<b>Rescue: minutes at most:</b><br>For each rescue. A local model on a slow computer needs more.": "<b>Hilfe der KI: Minuten höchstens:</b><br>Pro Hilfe. Ein lokales Modell auf einem langsamen Computer braucht mehr.",
   "<b>Rescues in a run at most:</b>": "<b>Hilfe der KI: höchstens so oft pro Lauf:</b>",
-  "<b>Player Name:</b><br>For a new game. At most 12 letters without accents, digits and - / : ' , . ? !": "<b>Name des Spielers:</b><br>Für ein neues Spiel. Höchstens 12 Buchstaben ohne Akzente, Ziffern und - / : ' , . ? !"
+  "<b>Player Name:</b><br>For a new game. At most 12 letters (6 in Japanese and Chinese) without accents, digits and - / : ' , . ? !": "<b>Name des Spielers:</b><br>Für ein neues Spiel. Höchstens 12 Buchstaben (6 auf Japanisch und Chinesisch) ohne Akzente, Ziffern und - / : ' , . ? !"
 }

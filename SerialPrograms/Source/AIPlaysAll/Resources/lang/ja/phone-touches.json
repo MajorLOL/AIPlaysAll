@@ -2,9 +2,9 @@
  "the phone refuses touches from this computer": "スマホがこのPCからのタッチ操作を拒否しています",
  "Connected to %1 over USB, but it refuses touches from this computer.": "USBで%1に接続しましたが、このPCからのタッチ操作を拒否しています。",
  "On a Xiaomi, Redmi or POCO: turn on 'USB debugging (Security settings)' in the Developer options too.": "Xiaomi、Redmi、POCOの場合：開発者向けオプション（Developer options）で、「USBデバッグ（セキュリティ設定）」（USB debugging (Security settings)）もオンにしてください。",
- "On an OPPO, realme or OnePlus: turn off 'Permission monitoring' in the Developer options.": "OPPO、realme、OnePlusの場合：開発者向けオプション（Developer options）で、「権限の監視」（Permission monitoring）をオフにしてください。",
+ "On an OPPO, realme or OnePlus: turn on 'Disable permission monitoring' in the Developer options (on newer phones: 'Disable system optimization').": "OPPO、realme、OnePlusの場合：開発者向けオプション（Developer options）で、「Disable permission monitoring」（権限の監視を無効にする設定）をオンにしてください。新しい機種では「Disable system optimization」という名前です。",
  "Start the phone again, then press Test the connection again.": "スマホを再起動してから、もう一度「接続テスト」を押してください。",
  "Is USB debugging greyed out on a Samsung? First turn off Auto Blocker in Settings > Security and privacy.": "Samsungのスマホで、USBデバッグ（USB debugging）がグレー表示になっていますか？その場合は先に、設定（Settings）> セキュリティおよびプライバシー（Security and privacy）で、自動ブロッカー（Auto Blocker）をオフにしてください。",
  "The phone %1 is there, but it refuses touches from this computer.": "スマホ%1は見つかりましたが、このPCからのタッチ操作を拒否しています。",
- "In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or turn off 'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again.": "スマホの開発者向けオプション（Developer options）で、「USBデバッグ（セキュリティ設定）」（USB debugging (Security settings)）をオンにするか（Xiaomi、Redmi、POCO）、「権限の監視」（Permission monitoring）をオフにして（OPPO、realme、OnePlus）、スマホを再起動してください。"
+ "In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or 'Disable permission monitoring' (OPPO, realme, OnePlus; on newer phones 'Disable system optimization'), then start the phone again.": "スマホの開発者向けオプション（Developer options）で、「USBデバッグ（セキュリティ設定）」（USB debugging (Security settings)）（Xiaomi、Redmi、POCO）または「Disable permission monitoring」（OPPO、realme、OnePlus。新しい機種では「Disable system optimization」）をオンにして、スマホを再起動してください。"
 }

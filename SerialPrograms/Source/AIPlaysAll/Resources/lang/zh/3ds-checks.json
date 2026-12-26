@@ -1,0 +1,4 @@
+{
+ "<b>Test the buttons with HOME:</b><br>The program presses HOME, looks whether the picture changes, and presses HOME again to go back. Off: nothing is pressed, and the buttons are not tested.": "<b>用 HOME 测试按键：</b><br>程序会按下 HOME，查看画面是否变化，然后再次按下 HOME 返回。关闭：不会按下任何按键，也不会测试按键。",
+ "Not judged": "未判定"
+}

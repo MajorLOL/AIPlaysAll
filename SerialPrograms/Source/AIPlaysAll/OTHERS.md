@@ -54,7 +54,8 @@ A Qt program like this one, for an Arduino or Teensy on a serial converter; Wind
 | Camera Checker | The check of the TV size at a program's start, and the Input Timing Test (experimental, FRLG only) |
 | Command Recorder, Custom Command | Record Keyboard Controller, Turbo Macro |
 | Donut Maker, Respawn Reset (Legends: Z-A) | Pokémon Automation's Z-A programs |
-| Mega Man Star Force and Splatoon programs | Nothing |
+| Mega Man Star Force programs | *Cipher Mail*, *Command Cards* and *Battle Farm (SF3)* in the game's own tile (experimental, written anew) |
+| Splatoon Raiders program (Auto Temprah Den) | Nothing (*Draw a post* and *Tableturf Battle* are for Splatoon 3, another game) |
 
 What it does that is worth knowing:
 
@@ -84,6 +85,18 @@ Read for facts and ideas in December 2026; no code was taken. `SwitchWake/` is A
 | [switch2-wake-up](https://github.com/tv/switch2-wake-up) (no license, so facts only) | Wakes a Switch 2 with a Bluetooth board | Which bytes of the advertisement ask the console to wake | As above |
 | [switch2_controller_research](https://github.com/ndeadly/switch2_controller_research) (no license, so facts only) | Notes and recordings of real Switch 2 controllers | One byte is the whole difference between what a controller sends to find its console and what it sends to wake it; how long a real one sends | The board learns from any button, and sends for 2 seconds, three times |
 | [switch2-remote](https://github.com/seungwook0417/switch2-remote) (MIT) and [PicoSwitch2](https://github.com/notsosaelin/PicoSwitch2) (Apache 2.0) | Controllers for a Switch 2 that also wake it, both tried on a console by their makers | 1.2 to 2 seconds of sending wakes it; the real controller must not be connected at the same moment; the controller that plays usually connects within 10 seconds, and switch2-remote keeps trying for a minute | In [SwitchWake/README.md](../../../SwitchWake/README.md) |
+
+## Inazuma Eleven: Victory Road
+
+Read in December 2026. All three play the PC version; their parts for online matches were left out here.
+
+| Project | What it is | What it shows | Here |
+|---|---|---|---|
+| [IEVR Helper](https://github.com/veerack/ievr-automatch) (MIT, Python, discontinued) | Timed presses for the noodle shop and two bean trainings, and ranked matches | The order and the times of the noodle shop and of the Hecaton Stairway. Its Courtyard Track does not run the track but seems to leave it through the pause menu after seven seconds; the game may no longer give beans for that, so it is not here | *Ryry Noodles* and *Hecaton Stairway*, with the times as options |
+| [Arekushi's macro](https://github.com/Arekushi/inazuma-eleven-victory-road-macro) (no license, so facts only) | Matches again and again in Commander Mode | Since version 6.0.0 of the game (Rematch, and a half time that goes on by itself) it only waits for the highlighted button at the bottom right, looks every 3 seconds and presses A five times, a second apart. Before that it needed a picture for half time and another for the end | *Repeat matches*: the button by its colour and height, not by a picture, so that the language and the size do not matter |
+| [IEVR-Autofarmer](https://github.com/AGXene/IEVR-Autofamer) (GPL 2, so ideas only) | The same, from the menu of the match | Seeing the end of a match gives 11 to 20 matches an hour; a fixed time gave 8 | *See the end of a match* is on; the minutes are the way out when it does not work |
+
+On a Japanese question site (31 January 2026) a player reports that the trainings now ask whether to start, with No chosen. The answer goes by posts of players, not by the maker, and takes it for a measure against leaving a turbo controller to farm. The presses that start *Hecaton Stairway* come from a PC program that is older than that (November 2025), so the page lets the user pick between three orders, two of them with this question.
 
 ## Pokémon Automation's own FRLG fixes
 

@@ -1,10 +1,7 @@
 {
- "A local model answers (Settings, Where the AI runs).": "由本地模型回答（“设置”中的“AI 的运行位置”）。",
- "A local model answers: %1. It is chosen under \"Where the AI runs\".": "由本地模型回答：%1。可在“AI 的运行位置”下选择。",
  "Asking the local model... (a big model may take a minute)": "正在询问本地模型…（大型模型可能需要一分钟）",
  "Enter the address of the server and the name of the model first.": "请先输入服务器地址和模型名称。",
  "Fills in the usual address of that server on this computer.": "填入该服务器在此电脑上的常用地址。",
- "It works: everything of AIPlaysAll's AI goes to this model now.": "一切正常：AIPlaysAll 的所有 AI 请求现在都会发送到此模型。",
  "No answer from the local model's server at %1 (%2). Is the server running (Ollama, LM Studio, llama.cpp...) and is the address right?": "位于 %1 的本地模型服务器没有响应（%2）。服务器是否正在运行（Ollama、LM Studio、llama.cpp……）？地址是否正确？",
  "No key: most local servers need none.": "没有密钥：大多数本地服务器都不需要。",
  "Not everything works with this model: see above.": "此模型无法支持所有功能：请参阅上文。",
@@ -25,7 +22,6 @@
  "Tools: it answered without calling the tool it was asked to call. The chat and AI Plays work through tools: choose a model that supports them.": "工具：它直接作出了回答，没有调用要求它调用的工具。聊天和 AI Plays 通过工具工作：请选择支持工具的模型。",
  "Tools: no. %1": "工具：不支持。%1",
  "Tools: yes, it called the tool it was given.": "工具：支持，它调用了提供给它的工具。",
- "Where the AI runs": "AI 的运行位置",
  "Claude, through Anthropic's API (the default)": "Claude，通过 Anthropic 的 API（默认）",
  "A local model (Ollama, LM Studio, llama.cpp...)": "本地模型（Ollama、LM Studio、llama.cpp 等）",
  "The server has to speak the Messages API (at /v1/messages): Ollama 0.14 or later, LM Studio 0.4.1 or later, and llama.cpp's llama-server of December 2025 or later do. The model has to support tools (all of AIPlaysAll's AI works through them), and for AI Plays and \"look at the game\" it has to see pictures (a vision model, such as Qwen3-VL or Gemma 3). Give it a context of 32,768 tokens or more: the instructions of AI Plays alone are long.": "服务器必须支持 Messages API（路径为 /v1/messages）：Ollama 0.14 或更高版本、LM Studio 0.4.1 或更高版本，以及 2025 年 12 月或之后的 llama.cpp 的 llama-server 都支持。模型必须支持工具调用（AIPlaysAll 的所有 AI 功能都通过工具实现）；用于 AI Plays 和“看看游戏画面”时，模型还必须能看图片（视觉模型，例如 Qwen3-VL 或 Gemma 3）。请将上下文设为 32,768 个 token 或更多：仅 AI Plays 的指令就很长。",

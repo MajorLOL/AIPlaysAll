@@ -918,8 +918,8 @@ CheckResult check_phone(const CheckupInputs& inputs){
     if (!agent.keycode(0, &error) && phone_refuses_touches(error)){
         return result("phone", "Android phone", CheckState::FAILED,
             say("The phone %1 is there, but it refuses touches from this computer.", {phone}),
-            say("In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or turn off "
-                "'Permission monitoring' (OPPO, realme, OnePlus), then start the phone again.")
+            say("In the Developer options of the phone: turn on 'USB debugging (Security settings)' (Xiaomi, Redmi, POCO) or "
+                "'Disable permission monitoring' (OPPO, realme, OnePlus; on newer phones 'Disable system optimization'), then start the phone again.")
         );
     }
     return result("phone", "Android phone", CheckState::OK, say("Phone %1, on this computer's USB.", {phone}));

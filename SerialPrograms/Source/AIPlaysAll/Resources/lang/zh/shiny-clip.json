@@ -1,0 +1,4 @@
+{
+ "<b>History (seconds):</b><br>Keep this many seconds of video (without sound) for video capture and debugging purposes.<br><br><font color=\"orange\">Do not set this too large as it will consume a lot of memory and may exceed the attachment size limit for Discord notifications.</font>": "<b>历史记录（秒）：</b><br>保留最近这么多秒的视频（不含声音），用于截取视频和调试。<br><br><font color=\"orange\">请不要设得太大，否则会占用大量内存，并可能超出 Discord 通知的附件大小限制。</font>",
+ "<b>Video Frames per second:</b><br>Lower = choppier video, smaller file size.<br>Higher = smoother video, larger file size.<br>A program that saves a clip of a shiny keeps the last 12 seconds at 15 FPS or more while it runs.": "<b>视频每秒帧数：</b><br>越低 = 视频越卡顿，文件越小。<br>越高 = 视频越流畅，文件越大。<br>会保存异色视频片段的程序在运行期间，会以 15 FPS 或更高的帧率保留最近 12 秒的视频。"
+}
