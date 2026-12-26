@@ -25,6 +25,7 @@
 #include "Inference/Picnics/PokemonSV_SandwichIngredientDetector.h"
 #include "Inference/Picnics/PokemonSV_SandwichPlateDetector.h"
 #include "Inference/Overworld/PokemonSV_LetsGoKillDetector.h"
+#include "Inference/Overworld/PokemonSV_SynchroMachineDetector.h"
 #include "Inference/Picnics/PokemonSV_SandwichRecipeDetector.h"
 #include "Inference/Picnics/PokemonSV_SandwichHandDetector.h"
 #include "Inference/ItemPrinter/PokemonSV_ItemPrinterJobsDetector.h"
@@ -61,6 +62,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_ItemPrinterJobsDetector(database);
     add_tests_NormalBattleMenus(database);
     add_tests_LetsGoKillDetector(database);
+    add_tests_SynchroMachineDetector(database);
     add_tests_BBQ(database);
 }
 

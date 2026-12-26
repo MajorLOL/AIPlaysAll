@@ -1236,6 +1236,13 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/PanelLists.cpp` (two tiles)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Scarlet and Violet: Synchro Machine Farmer (26 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_SynchroMachineFarmer.cpp`, `PokemonSV_SynchroMachineFarmer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Overworld/PokemonSV_SynchroMachineDetector.cpp`, `PokemonSV_SynchroMachineDetector.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`, `PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/synchro-machine-farmer.json`; M `lang/de.json`, `es.json`, `fr.json` (the names of BP and the Terarium in the game)
+
 ## A Trainer ID that is not sure gives no SIDs (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`

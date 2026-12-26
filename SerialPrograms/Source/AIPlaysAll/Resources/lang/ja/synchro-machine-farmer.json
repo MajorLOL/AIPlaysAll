@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Synchro Machine Farmer（スカーレット・バイオレット）はシンクロマシンでBPや素材を集めます。",
+ "Farm BP or materials with the Synchro Machine of The Indigo Disk.": "「藍の円盤」のシンクロマシンで、BPまたは素材を集めます。",
+ "Stand right in front of Synclaire in the Central Plaza of the Terarium, facing her and not riding, and save the game. She has to have given you the Synchro Machine.<br>Put a small Pokémon that does not float first in your party, for example Foongus.": "テラリウムドームのセンタースクエアで、ライドポケモンから降りてシンクロミのすぐ前に立ち、シンクロミの方を向いて、ゲームをセーブしてください。シンクロマシンを受け取っている必要があります。<br>浮いていない小さなポケモン（タマゲタケなど）を手持ちの先頭にしてください。",
+ "Stand in the Terarium among the wild Pokémon whose materials you want, not riding, on flat ground without water nearby, and save the game. The deepest part of Chargestone Cavern works well.<br>Put a strong Pokémon that walks first in your party, for example Garchomp, and take medicine along for the healing.<br><b>Wild shiny Pokémon are knocked out too.</b>": "テラリウムドームで、素材が欲しい野生のポケモンが多い場所に、ライドポケモンから降りて立ってください。近くに水がない平らな場所を選び、ゲームをセーブしてください。電気石の岩窟の一番奥が向いています。<br>歩いて移動する強いポケモン（ガブリアスなど）を手持ちの先頭にし、回復用の薬を持っていってください。<br><b>野生の色違いのポケモンも倒してしまいます。</b>",
+ "<b>What to farm:</b>": "<b>集めるもの：</b>",
+ "<b>Time Limit (minutes):</b><br>Stop after this many minutes. 0 runs until you stop it.": "<b>制限時間（分）：</b><br>この時間が過ぎたら停止します。0にすると、停止するまで続けます。",
+ "<b>BP Limit:</b><br>Stop once this much BP was collected. 0 disables this option.": "<b>BPの上限：</b><br>この量のBPを集めたら停止します。0にするとこのオプションは無効になります。",
+ "<b>Synchronizations per Talk:</b><br>Talk to Synclaire after this many. She gives 10 to 50 BP after 10.": "<b>話しかけるまでのシンクロ回数：</b><br>この回数シンクロしたら、シンクロミに話しかけます。10回で10～50BPもらえます。",
+ "<b>Movement:</b><br>How your Pokémon walks around the place where you stand.": "<b>動き方：</b><br>立っている場所の周りでの、ポケモンの動き方です。",
+ "<b>Minutes per Synchronization:</b><br>Then your Pokémon comes back and starts again from where you stand.": "<b>1回のシンクロの時間（分）：</b><br>その後ポケモンは戻り、立っている場所からもう一度始めます。",
+ "<b>Save and reset the game every this many minutes:</b><br>Players report that the Synchro Machine stops working after some hours of this. 0 disables this option.<br>After an error the program saves and restarts the game too, whatever you set here.": "<b>セーブしてリセットする間隔（分）：</b><br>数時間続けるとシンクロマシンが動かなくなるという報告があります。0にするとこのオプションは無効になります。<br>エラーが起きたときは、この設定に関係なくセーブしてゲームを再起動します。"
+}
