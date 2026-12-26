@@ -192,7 +192,8 @@ Json fossil_choice(const Json& dome, const Json& helix, const Json& blocked, con
 //  Rare Candies in the bag, as many as the level needs. raise: the Pokemon
 //  the program took out of a box (RAISE: it chooses the level). x_level: the
 //  level with the option "X items instead of training" (0: the same).
-//  short_*: what the option "Short story" changes (SHORT_TRAINING).
+//  short_*: what the option "Short story" changes (SHORT_TRAINING). birds_*:
+//  what ZAPDOS and ARTICUNO in the team change (BIRDS_TRAINING).
 Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, int level, const std::string& label, const GrindOpt& o){
     Json g = obj({{"map", map_id}, {"tiles", tiles}, {"pc", pc}, {"level", level}, {"every", o.every}});
     if (o.x_level && o.x_level < level){
@@ -216,6 +217,15 @@ Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, 
     }
     if (o.short_no_candies){
         g["short_no_candies"] = true;
+    }
+    if (o.birds_skip){
+        g["birds_skip"] = true;
+    }
+    if (o.birds_skip_short){
+        g["birds_skip_short"] = true;
+    }
+    if (o.birds_level){
+        g["birds_level"] = o.birds_level;
     }
     return obj({{"grind", g}, {"label", label}});
 }
@@ -244,12 +254,18 @@ Json teach_tm(int party_slot, const std::string& move){
 //  (SKIP_UNLESS_SHORT). After the last save of a segment, ending with a save
 //  on the tile where they start: no other step gets another number, and a save
 //  from before goes on after them.
-Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label){
+//  birds: also with the option "Zapdos and Articuno before the Elite Four" (the
+//  moves of the lead: the team that is not trained for the League needs them).
+Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label, bool birds){
     Json variants = arr();
     for (const std::string& v : starters){
         variants.push_back(v);
     }
-    return only(variants, L(obj({{"short_story", obj({{"steps", steps + L(save())}})}, {"label", label}})));
+    Json u = obj({{"steps", steps + L(save())}});
+    if (birds){
+        u["birds"] = true;
+    }
+    return only(variants, L(obj({{"short_story", u}, {"label", label}})));
 }
 
 //  Steps that earn prize money ahead of time, only done with the option "Earn
@@ -262,6 +278,22 @@ Json earn_money(const std::vector<Json>& sets, const std::string& label){
         list.push_back(steps + L(save()));
     }
     return obj({{"earn_money", obj({{"sets", list}})}, {"label", label}});
+}
+
+//  Steps that catch one of the birds of chapter 11 before the Elite Four, only
+//  done with the option "Zapdos and Articuno before the Elite Four"
+//  (SKIP_UNLESS_BIRD), and not when it is caught already. They start and end
+//  on the same tile, after a save, and end with a save. Three parts: the balls
+//  (without the money for them the trip is left out), the trip, and what the
+//  bird learns after it (only when it is in the party slot it should be in).
+Json early_bird(const std::string& species, const std::string& label, const BirdOpt& o){
+    return obj({
+        {"early_bird", obj({
+            {"species", species}, {"shop", o.shop}, {"balls", o.balls}, {"trip", o.trip},
+            {"slot", o.slot}, {"after", o.after},
+        })},
+        {"label", label},
+    });
 }
 
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls){
@@ -657,6 +689,33 @@ void SHORT_TRAINING(const std::string& key, const std::string& starter, const st
     //  The lead: as always. The team: not at all.
     o.short_skip = !member.empty();
 }
+//  The option "Zapdos and Articuno before the Elite Four": what the birds
+//  change of the training for the League, once they are in the party. They come
+//  at level 50, for nothing but their catch (which chapter 11 makes anyway), and
+//  take the place of the team's 11 levels: some seven hours in Victory Road.
+//  The lead's level is the one of both stories. The League without a loss, of
+//  100 (team-sim --gauntlet --policy story, 20 FULL RESTOREs and 4 REVIVEs):
+//  - The whole story, the members left at 47: Charmander 74 96 (as it is now,
+//    with them at 58: 100), Squirtle 70 91 (89), with ZAPDOS alone, since its
+//    party has one place, and with SURF and WATER PULSE (story moves: 59);
+//    Bulbasaur 78 81 (at 70 with the members at 58: 83; at 74: 51), with
+//    EARTHQUAKE and SOLARBEAM besides RAZOR LEAF. Not with RETURN: SOLARBEAM, at
+//    level 65, would take RAZOR LEAF's place (17), and without it it is 77.
+//  - The short story: Charmander 74 100 (at 78 without birds: 86), Squirtle 70
+//    95 (67), Bulbasaur 78 93 with LAPRAS at 45, as Blaine left it (47).
+//  With 10 FULL RESTOREs it is 34, 74 and 50: the balls may not cost those.
+//  Not on a console.
+void BIRDS_TRAINING(const std::string& key, const std::string& starter, const std::string& member, GrindOpt& o){
+    if (key != "LEAGUE"){
+        return;
+    }
+    if (member.empty()){
+        o.birds_level = Three{78, 0, 74}.of(starter);       //  (0: as without them, 70)
+    }else{
+        o.birds_skip = true;
+        o.birds_skip_short = starter == "BULBASAUR";
+    }
+}
 }
 
 //  Species caught for sure by the program in the story: the starter's line,
@@ -703,12 +762,14 @@ Json grind_all(const std::string& key, const std::string& map_id, const Json& ti
             team_member(ml.first, v, slot, line);
             GrindOpt o{.every = every, .slot = slot, .line = line, .candies = candies};
             SHORT_TRAINING(key, v, ml.first, o);
+            BIRDS_TRAINING(key, v, ml.first, o);
             steps.push_back(only({v}, L(grind(map_id, tiles, pc, ml.second, label + "_" + title(ml.first), o))));
         }
     }
     for (const std::string& v : starters){
         GrindOpt o{.every = every, .candies = candies, .x_level = LEVELS_X(key, v)};
         SHORT_TRAINING(key, v, "", o);
+        BIRDS_TRAINING(key, v, "", o);
         steps.push_back(only({v}, L(grind(map_id, tiles, pc, LEVELS(key, v), label, o))));
     }
     return steps;

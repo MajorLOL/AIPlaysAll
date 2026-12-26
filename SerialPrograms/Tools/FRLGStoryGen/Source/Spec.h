@@ -116,12 +116,26 @@ struct GrindOpt{
     bool short_skip = false;
     int short_level = 0;
     bool short_no_candies = false;
+    //  With ZAPDOS and ARTICUNO in the team (the option that catches them before
+    //  the Elite Four): not at all in the whole story, or in the short story, or
+    //  to this level (the lead, in both; 0: the same).
+    bool birds_skip = false;
+    bool birds_skip_short = false;
+    int birds_level = 0;
 };
 Json grind(const std::string& map_id, const Json& tiles, const std::string& pc, int level, const std::string& label, const GrindOpt& o = {});
 Json teach(int hm_rank, int party_slot, const std::string& move, const std::string& label = "", int forget = -1);
 Json teach_tm(int party_slot, const std::string& move);
-Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label);
+Json short_story(const std::vector<std::string>& starters, const Json& steps, const std::string& label, bool birds = false);
 Json earn_money(const std::vector<Json>& sets, const std::string& label);
+struct BirdOpt{
+    Json shop;          //  the balls, from the start's tile and back to it
+    int balls = 0;      //  the trip only when so many were bought
+    Json trip;          //  to the bird, its catch, and back to the start's tile
+    int slot = 0;       //  "after" only when the bird is in this party slot
+    Json after;         //  menus only
+};
+Json early_bird(const std::string& species, const std::string& label, const BirdOpt& o);
 Json catch_(const std::string& map_id, const Json& tiles, const Json& species, const std::string& label, int balls = 5);
 Json probe(const std::string& map_id, const Json& hub, const Json& targets, const std::string& name, const std::string& label = "");
 Json elevator(
@@ -205,6 +219,8 @@ struct LegOpt{
 };
 Json legendary(const std::string& map_id, const Json& xy, const Json& flags, const std::string& label, const LegOpt& o = {});
 Json heal_after_legendary(const std::string& label);
+Json SEAFOAM_HOLES_TILES();
+Json seafoam_articuno();
 Json ferry(const std::string& harbor_map, int option, const std::string& dest_harbor, const std::string& label);
 Json CHAPTER13();
 Json CHAPTER14();

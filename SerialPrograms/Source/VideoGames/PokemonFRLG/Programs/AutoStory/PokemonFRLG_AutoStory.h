@@ -120,6 +120,7 @@ private:
     BooleanCheckBoxOption X_ITEMS;
     BooleanCheckBoxOption SHORT_STORY;
     BooleanCheckBoxOption EARN_MONEY;
+    BooleanCheckBoxOption EARLY_BIRDS;
     BooleanCheckBoxOption KEEP_SWEET_SCENT;
     BooleanCheckBoxOption RESET_AT_START;
     BooleanCheckBoxOption SAVE_AFTER_HEAL;

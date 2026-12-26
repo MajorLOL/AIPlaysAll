@@ -54,6 +54,76 @@ static Json route13_money(){
     }, "Earn money for the Elite Four?");
 }
 
+//  ZAPDOS and ARTICUNO before the Elite Four instead of after it (chapter 11),
+//  with the option of that name. Here, since Surf and Strength are known by now
+//  and Saffron City lies between the two. The way to them is chapter 11's, whose
+//  steps are then left out ("unless_owned").
+//  - GREAT BALLs: the Saffron Mart has no ULTRA BALLs, and for what they cost
+//    (half) they catch it about as often (1.2 against 1.6 to 2.1 in 100 a throw).
+//    Some 20 are thrown before the team is down; then the save in front of the
+//    bird, and the balls are back. 30 for Zapdos, 20 more for Articuno.
+//  - keep: what the money has to be at the Elite Four for its 20 FULL RESTOREs
+//    and 4 REVIVEs (66000), less what Blaine, Giovanni, the rival and the
+//    trainers of Victory Road still pay. Without the money for half of the
+//    balls the bird waits for chapter 11.
+//  - Charmander and Bulbasaur have two places in the party for them, Squirtle
+//    one: ARTICUNO would go to the PC.
+//  - Zapdos has no ELECTRIC attack at level 50. SHOCK WAVE (TM34, Lt. Surge) in
+//    place of THUNDER WAVE; Bulbasaur's went to JOLTEON: THUNDER (TM25), which
+//    lies in the Power Plant. (DETECT makes place for FLY later.)
+//  - Blastoise learns SURF and WATER PULSE as in the short story (chapter 6): the
+//    team stays at the level it has.
+static constexpr int EARLY_BIRDS_KEEP = 40000;
+static Json early_birds(){
+    const std::string mart = "MAP_SAFFRON_CITY_MART";
+    Json out = arr();
+    for (const std::string& v : STARTERS){
+        const bool bulbasaur = v == "BULBASAUR";
+        const bool squirtle = v == "SQUIRTLE";
+        const int slot = squirtle ? 6 : 5;
+        Json plant = arr();
+        if (bulbasaur){
+            plant += Json{
+                talk("MAP_POWER_PLANT", {.xy = {46, 37}, .mode = "talk", .label = "TM25Thunder"}),
+                setst({{"flags", {"FLAG_HIDE_POWER_PLANT_TM25"}}}),
+            };
+        }
+        Json learn = L(teach_tm(slot, bulbasaur ? "THUNDER|THUNDER WAVE|AGILITY" : "SHOCK WAVE|THUNDER WAVE|AGILITY"));
+        if (squirtle){
+            learn += L(teach(2, 1, "SURF"), teach_tm(1, "WATER PULSE|WATER GUN"));
+        }
+        out.push_back(only({v}, L(early_bird("zapdos", "Zapdos now?", {
+            .shop = buy(mart, {2, 3}, 0, 30, "BuyGreatBalls", {.keep = EARLY_BIRDS_KEEP})
+                + L(heal(PC("SAFFRON"), "BallsToSaffronPC")),
+            .balls = 15,
+            //  Saved right in front of it: a try costs the battle, not the walk.
+            .trip = L(heal(PC("ROUTE10"), "SaffronToRoute10PC")) + plant
+                + L(go("MAP_POWER_PLANT", {{5, 12}}, "ToZapdos"), save())
+                + legendary("MAP_POWER_PLANT", {5, 11}, {"FLAG_FOUGHT_ZAPDOS", "FLAG_HIDE_ZAPDOS"}, "Zapdos",
+                            {.weaken = true, .later = true})
+                //  (Left after many tries it still stands on the shortest way out.)
+                + L(go("MAP_POWER_PLANT", {{4, 12}}, "PastZapdos"),
+                    heal(PC("ROUTE10"), "PowerPlantToRoute10PC"), heal(PC("SAFFRON"), "Route10ToSaffronPC")),
+            .slot = slot,
+            .after = learn,
+        }))));
+        if (squirtle){
+            continue;
+        }
+        out.push_back(only({v}, L(early_bird("articuno", "Articuno now?", {
+            .shop = buy(mart, {2, 3}, 0, 20, "BuyMoreGreatBalls", {.keep = EARLY_BIRDS_KEEP})
+                + ropes(mart, 1)
+                + L(heal(PC("SAFFRON"), "MoreBallsToSaffronPC")),
+            .balls = 10,
+            .trip = L(heal(PC("FUCHSIA"), "SaffronToFuchsiaPC")) + seafoam_articuno()
+                + L(heal(PC("FUCHSIA"), "SeafoamToFuchsiaPC"), heal(PC("SAFFRON"), "FuchsiaToSaffronPC")),
+            .slot = 0,
+            .after = arr(),
+        }))));
+    }
+    return out;
+}
+
 Json CHAPTER6(){
     return {
         obj({
@@ -235,6 +305,13 @@ Json CHAPTER7(){
                 heal(PC("SAFFRON"), "SabrinaToSaffronPC"),
                 save(),
             }},
+        }),
+        obj({
+            {"id", "C7_06_EARLY_BIRDS"}, {"chapter", 7},
+            {"title", "Zapdos and Articuno before the Elite Four (with that option)"},
+            //  The holes of the Seafoam Islands, as in chapter 11.
+            {"state", obj({{"tiles", SEAFOAM_HOLES_TILES()}})},
+            {"steps", early_birds()},
         }),
     };
 }

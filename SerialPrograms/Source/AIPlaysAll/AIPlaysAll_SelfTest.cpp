@@ -102,6 +102,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Pokemon/Resources/Pokemon_PokemonSlugs.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBirds.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBoxes.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBump.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryCoins.h"
@@ -125,6 +126,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySmallRoom.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTextLines.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTimes.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "Assistant/Assistant_ChatGpt.h"
@@ -7238,6 +7240,14 @@ int check_short_story(Logger& logger){
         );
         venusaur.keep_return = false;
         check(forgets(grass, "SOLARBEAM", venusaur) == "RETURN", "without the option RETURN is a move as any other");
+        //  With "Zapdos and Articuno before the Elite Four" it has no RETURN, and
+        //  does not keep SWEET SCENT: RAZOR LEAF stays.
+        for (const char* fourth : {"SWEET SCENT", "SLEEP POWDER", "TACKLE", "VINE WHIP"}){
+            check(
+                forgets({"CUT", "RAZOR LEAF", "EARTHQUAKE", fourth}, "SOLARBEAM", venusaur) == fourth,
+                std::string("SOLARBEAM comes for ") + fourth
+            );
+        }
         StoryBattleSettings blastoise;
         blastoise.lead_type1 = AutoStoryDex::Type::WATER;
         blastoise.lead_type2 = AutoStoryDex::Type::WATER;
@@ -7262,6 +7272,329 @@ int check_short_story(Logger& logger){
 
     logger.log(
         "AutoStory test: the short story: " +
+        std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
+        wrong == 0 ? COLOR_BLUE : COLOR_RED
+    );
+    return wrong;
+}
+
+
+//  The FRLG AutoStory's option "Zapdos and Articuno before the Elite Four": the
+//  trips in the data of the three stories, chapter 11 without them, what the
+//  League's trainings ask for, and the team that fights there.
+int check_early_birds(Logger& logger){
+    using namespace NintendoSwitch;
+    using namespace NintendoSwitch::PokemonFRLG;
+    int checks = 0;
+    int wrong = 0;
+    auto check = [&](bool fine, const std::string& what){
+        checks++;
+        if (!fine){
+            wrong++;
+            logger.log("AutoStory early birds: " + what, COLOR_RED);
+        }
+    };
+
+    for (const StoryScript* script : {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER()
+    }){
+        const std::string starter =
+            script == &AutoStoryData::story_CHARMANDER() ? "CHARMANDER" :
+            script == &AutoStoryData::story_SQUIRTLE() ? "SQUIRTLE" : "BULBASAUR";
+        const StoryBirdPlaces places = story_bird_places(starter);
+        auto say = [&](const std::string& what){
+            return starter + ": " + what;
+        };
+        auto segment_at = [&](const std::string& id){
+            for (size_t s = 0; s < script->segment_count; s++){
+                if (id == script->segments[s].id){
+                    return s;
+                }
+            }
+            return script->segment_count;
+        };
+
+        std::string trips;
+        std::string learned;
+        std::string with_short;
+        std::string trainings;
+        for (size_t s = 0; s < script->segment_count; s++){
+            const StorySegment& segment = script->segments[s];
+            const std::string id = segment.id;
+            size_t block_until = 0;
+            for (size_t k = 0; k < segment.step_count; k++){
+                const StoryStep& step = script->step(segment, k);
+                if (step.type == StepType::GRIND){
+                    //  The same without the birds; with them only the League's.
+                    const StoryTraining plain = story_training(step, false, false);
+                    const StoryTraining whole = story_training(step, false, false, true);
+                    const StoryTraining less = story_training(step, true, false);
+                    const StoryTraining both = story_training(step, true, false, true);
+                    const bool changes =
+                        plain.skip != whole.skip || plain.level != whole.level ||
+                        less.skip != both.skip || less.level != both.level;
+                    check(!changes || story_birds_change(step), say(std::string("the party is looked at before ") + step.label));
+                    if (changes){
+                        trainings += std::string(step.label) + " " + (whole.skip ? "-" : std::to_string(whole.level)) + "/" +
+                            (both.skip ? "-" : std::to_string(both.level)) + ";";
+                        check(id == "C10_01_GRIND_LEAGUE", say("only the training for the League changes, not " + id));
+                    }else{
+                        check(!story_birds_change(step), say(std::string("the party is not looked at before ") + step.label));
+                    }
+                }
+                if (step.type == StepType::SKIP_UNLESS_SHORT && step.p1 == 1){
+                    with_short += id + ";";
+                }
+                if (step.type != StepType::SKIP_UNLESS_BIRD){
+                    continue;
+                }
+                check(id == STORY_BIRDS_SEGMENT, say("not in " + id));
+                const size_t last = k + (size_t)std::max(0, (int)step.p0);
+                if (last >= segment.step_count || last <= k){
+                    check(false, say("the steps end in the segment"));
+                    break;
+                }
+                if (step.p1 == 0){
+                    //  A trip: from the nurse of Saffron City back to her, and a
+                    //  save. The next one, or the segment's end, comes after it.
+                    check(k == block_until, say("nothing between the trips"));
+                    block_until = last + 1;
+                    trips += std::string(step.text) + ";";
+                    const StoryTile start = story_tile_before(*script, segment, k + 1);
+                    check(start.known && start.x == 7 && start.y == 4, say("a trip starts in front of the nurse"));
+                    check(script->step(segment, last).type == StepType::SAVE, say("a trip ends with a save"));
+                    size_t heal = last;
+                    int battles = 0;
+                    for (size_t j = k + 1; j < last; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        heal = inner.type == StepType::HEAL ? j : heal;
+                        if (inner.type == StepType::BATTLE && inner.p1 == 2){
+                            battles++;
+                            std::string name = inner.label;
+                            for (char& ch : name){
+                                ch = (char)std::tolower((unsigned char)ch);
+                            }
+                            check(name == step.text, say("its battle is the bird's"));
+                            check(story_early_bird(segment, inner.label) == name, say("the catch is remembered as an early one"));
+                            check((inner.p2 & 2) == 0, say("not with the MASTER BALL"));
+                            check(
+                                ((inner.p2 & 4) != 0) == (name == "zapdos"),
+                                say("only ZAPDOS can wait: the boulders in front of ARTICUNO are down for good")
+                            );
+                            bool saved = false;
+                            for (size_t b = j; b-- > k && j - b <= 3;){
+                                saved |= script->step(segment, b).type == StepType::SAVE;
+                            }
+                            check(saved, say("a save right in front of it"));
+                        }
+                    }
+                    check(battles == 1, say("one bird a trip"));
+                    const StoryTile end = heal < last ? story_tile_after(*script, segment, heal) : StoryTile();
+                    check(
+                        end.known && end.map == start.map && end.x == start.x && end.y == start.y,
+                        say("a trip ends where it starts")
+                    );
+                    //  Given up from a save on the way there: home from the same
+                    //  nurse, without its battle. Not from the save in front of
+                    //  it or behind it, nor from the start of a trip.
+                    std::set<size_t> homes;
+                    int nurses = 0;
+                    for (size_t from = k; from <= last; from++){
+                        const StoryBirdTrip trip = story_bird_trip(*script, segment, from);
+                        check(
+                            from == k ? trip.slug.empty() : trip.slug == step.text && trip.last == last,
+                            say("the trip step " + std::to_string(from + 1) + " is in")
+                        );
+                        if (trip.home == 0){
+                            continue;
+                        }
+                        nurses++;
+                        homes.insert(trip.home);
+                        //  (Where the walks to the two visits end: both steps come
+                        //  right behind a HEAL.)
+                        const StoryTile left_from = story_tile_after(*script, segment, from - 1);
+                        const StoryTile home_from = story_tile_after(*script, segment, trip.home - 1);
+                        check(
+                            trip.home > from && trip.home <= last && left_from.known && home_from.known &&
+                            left_from.map == home_from.map && left_from.x == home_from.x && left_from.y == home_from.y,
+                            say("the way home goes on from where step " + std::to_string(from + 1) + " starts")
+                        );
+                        for (size_t j = trip.home; j <= last; j++){
+                            const StoryStep& inner = script->step(segment, j);
+                            check(inner.type != StepType::BATTLE || inner.p1 != 2, say("no bird on the way home"));
+                        }
+                    }
+                    check(nurses == 2 && homes.size() == 2, say("home from the nurse of Saffron City and the one on the way"));
+                }else if (step.p1 == 1){
+                    //  The balls: what was bought before it; without them the
+                    //  whole trip is left out.
+                    check(last + 1 == block_until, say("without the balls: not one step of the trip"));
+                    int balls = -1;
+                    for (size_t j = 0; j < k; j++){
+                        const StoryStep& before = script->step(segment, j);
+                        if (before.type == StepType::BUY && std::string(before.label).find("Ball") != std::string::npos){
+                            balls = before.p1;
+                            check(before.p3 >= 40000, say("the League's money is kept"));
+                        }
+                    }
+                    check(balls >= step.p2 && step.p2 > 0, say("enough balls can be bought"));
+                    const StoryTile here = story_tile_before(*script, segment, k + 1);
+                    check(here.known && here.x == 7 && here.y == 4, say("the balls are bought before the walk"));
+                }else{
+                    check(step.p1 == 2 && last + 2 == block_until, say("what it learns, then the save"));
+                    check(
+                        step.p2 == (std::string(step.text) == "zapdos" ? places.zapdos : places.articuno) && step.p2 > 0,
+                        say("its party place")
+                    );
+                    for (size_t j = k + 1; j <= last; j++){
+                        const StoryStep& inner = script->step(segment, j);
+                        check(inner.type == StepType::TEACH_HM, say("nothing but moves"));
+                        learned += std::to_string(inner.p1) + " " + std::string(inner.text).substr(0, std::string(inner.text).find('|')) + ";";
+                    }
+                }
+            }
+        }
+        check(trips == (starter == "SQUIRTLE" ? "zapdos;" : "zapdos;articuno;"), say("the trips: " + trips));
+        check(
+            learned == (
+                starter == "CHARMANDER" ? "5 SHOCK WAVE;" :
+                starter == "SQUIRTLE" ? "6 SHOCK WAVE;1 SURF;1 WATER PULSE;" : "5 THUNDER;"
+            ),
+            say("the moves: " + learned)
+        );
+        check(
+            with_short == (starter == "BULBASAUR" ? "C9_02_GIOVANNI;" : ""),
+            say("of the short story's moves only EARTHQUAKE: " + with_short)
+        );
+        check(
+            trainings == (
+                starter == "CHARMANDER"
+                    ? "GrindVictoryRoad_Voltorb -/-;GrindVictoryRoad_Eevee -/-;GrindVictoryRoad_Lapras -/54;GrindVictoryRoad 74/74;" :
+                starter == "SQUIRTLE"
+                    ? "GrindVictoryRoad_Voltorb -/-;GrindVictoryRoad_Eevee -/-;GrindVictoryRoad_Lapras -/50;"
+                    : "GrindVictoryRoad_Voltorb -/-;GrindVictoryRoad_Eevee -/-;GrindVictoryRoad_Lapras -/-;GrindVictoryRoad 78/78;"
+            ),
+            say("the trainings for the League: " + trainings)
+        );
+
+        //  Chapter 11: right after a save, and to the segment's end.
+        for (const auto& [id, slug] : {
+            std::pair<std::string, std::string>("C11_02_ZAPDOS", "zapdos"),
+            std::pair<std::string, std::string>("C11_03_ARTICUNO", "articuno")
+        }){
+            const size_t s = segment_at(id);
+            int found = 0;
+            for (size_t k = 1; s < script->segment_count && k < script->segments[s].step_count; k++){
+                const StorySegment& segment = script->segments[s];
+                const StoryStep& step = script->step(segment, k);
+                if (step.type != StepType::SKIP_IF_OWNED){
+                    continue;
+                }
+                found++;
+                for (size_t j = k + 1; j < segment.step_count; j++){
+                    const StoryStep& inner = script->step(segment, j);
+                    check(
+                        inner.type != StepType::BATTLE || story_early_bird(segment, inner.label).empty(),
+                        say(id + ": a catch here is not an early one")
+                    );
+                }
+                check(
+                    slug == step.text && step.p1 == 1 && script->step(segment, k - 1).type == StepType::SAVE &&
+                    k + (size_t)step.p0 + 1 == segment.step_count,
+                    say(id + ": left out when the table has it")
+                );
+            }
+            check(found == 1, say(id + ": asked once"));
+        }
+
+        //  Which birds this game caught early is known from the program's own
+        //  last save only: a start chosen by hand can be of another playthrough.
+        {
+            const std::string birds = starter + " articuno,zapdos\n";
+            const std::string save = starter + " C8_01_POKEMON_MANSION 12 data\n";
+            auto from_files = [&](const std::string& b, const std::string& s, const std::string& id, size_t step){
+                return story_birds_in_files(b, s, starter, id, step).size();
+            };
+            check(from_files(birds, save, "C8_01_POKEMON_MANSION", 12) == 2, say("the birds of the last save"));
+            check(from_files(starter + " zapdos\n", save, "C8_01_POKEMON_MANSION", 12) == 1, say("only ZAPDOS"));
+            check(from_files(starter + " \n", save, "C8_01_POKEMON_MANSION", 12) == 0, say("none caught early"));
+            check(from_files(birds, save, "C8_01_POKEMON_MANSION", 1) == 0, say("a start chosen by hand: another step"));
+            check(from_files(birds, save, "C8_01_POKEMON_MANSION", 120) == 0, say("... one that begins the same"));
+            check(from_files(birds, starter + " C8_01_POKEMON_MANSION 120\n", "C8_01_POKEMON_MANSION", 12) == 0, say("... and the other way round"));
+            check(from_files(birds, save, "C11_02_ZAPDOS", 12) == 0, say("... another segment"));
+            check(from_files("OTHER zapdos\n", save, "C8_01_POKEMON_MANSION", 12) == 0, say("another starter's birds"));
+            check(from_files("", "", "C8_01_POKEMON_MANSION", 12) == 0, say("no files yet"));
+        }
+
+        //  What a start later in the story takes for caught: not the birds of
+        //  the option (they may have been left out), but chapter 11's.
+        auto known = [&](const std::string& id, const std::string& slug, const std::set<std::string>& left = {}){
+            return story_caught_before(*script, segment_at(id), 0, left, false).count(slug) != 0;
+        };
+        check(!known("C9_02_GIOVANNI", "zapdos") && !known("C9_02_GIOVANNI", "articuno"), say("a start in chapter 9 knows of no bird"));
+        check(known("C9_02_GIOVANNI", "voltorb"), say("but of VOLTORB"));
+        check(known("C11_03_ARTICUNO", "zapdos") && !known("C11_03_ARTICUNO", "articuno"), say("after ZAPDOS's segment"));
+        check(!known("C11_03_ARTICUNO", "zapdos", {"Zapdos"}), say("not one that was left for later"));
+
+        //  The places a shiny leaves free: until the segment is over.
+        const size_t birds = segment_at(STORY_BIRDS_SEGMENT);
+        check(birds + 1 < script->segment_count && birds > 0, say("the segment is there"));
+        if (birds + 1 < script->segment_count && birds > 0){
+            //  Without the option not one step of it is carried out: the save in
+            //  front of it is the next segment's too.
+            const StorySegment& segment = script->segments[birds];
+            size_t at = 0;
+            while (at < segment.step_count && story_only_looks(script->step(segment, at).type)){
+                at += 1 + (size_t)std::max(0, (int)script->step(segment, at).p0);
+            }
+            check(at == segment.step_count, say("without the option the whole segment is passed over"));
+            check(
+                script->step(script->segments[birds - 1], script->segments[birds - 1].step_count - 1).type == StepType::SAVE,
+                say("a save in front of the segment")
+            );
+            check(
+                story_birds_to_come(*script, script->segments[birds - 1]) && story_birds_to_come(*script, script->segments[birds]) &&
+                !story_birds_to_come(*script, script->segments[birds + 1]),
+                say("the birds are to come until their segment is over")
+            );
+        }
+
+        //  The team: the story's own has 4, 5 (ZAPDOS) or 6 (the Cut helper too).
+        const size_t own = starter == "CHARMANDER" ? 4 : starter == "BULBASAUR" ? 5 : 6;
+        std::vector<StoryTeamMember> team(own);
+        team[0].strength = 2;
+        if (own > 4){
+            team.back().line = {"zapdos"};
+            team.back().fights = false;
+        }
+        check(story_bird_places_to_keep(starter, (int)own) == (own == 4 ? 2 : own == 5 ? 1 : 0), say("the places kept free"));
+        const std::vector<StoryTeamMember> with = story_birds_team(team, starter);
+        check(with.size() == 6, say("six in the party"));
+        if (with.size() == 6){
+            const StoryTeamMember& zapdos = with[(size_t)places.zapdos - 1];
+            check(zapdos.line.count("zapdos") == 1 && zapdos.fights && zapdos.attacks.size() == 2, say("ZAPDOS fights"));
+            check((places.articuno == 6) == (with[5].line.count("articuno") == 1 && with[5].fights), say("ARTICUNO fights"));
+        }
+        check(with[0].strength == (own == 6 ? 2 : 3), say("what the lead counts for"));
+        check((with[0].attacks.size() == 3) == (starter == "BULBASAUR"), say("what Venusaur attacks with"));
+        team[0].strength = 5;
+        check(story_birds_team(team, starter)[0].strength == 5, say("never less than before"));
+        const std::vector<StoryTeamMember> riding = story_birds_team(team, starter, true);
+        check(
+            riding.size() == (starter == "SQUIRTLE" ? 6u : 5u) && riding.back().line.count("zapdos") == 1 &&
+            riding.back().fights == (starter != "SQUIRTLE"),
+            say("in a round for experience the sixth place is not a bird's")
+        );
+    }
+    check(story_birds_team({}, "CHARMANDER").empty(), "no team, no birds");
+    check(
+        story_early_bird_place("zapdos") != story_early_bird_place("articuno") &&
+        story_part_place(story_early_bird_place("zapdos")) == "Trip: Zapdos before the Elite Four",
+        "each trip fails for itself"
+    );
+
+    logger.log(
+        "AutoStory test: Zapdos and Articuno before the Elite Four: " +
         std::to_string(checks - wrong) + " of " + std::to_string(checks) + " checks passed.",
         wrong == 0 ? COLOR_BLUE : COLOR_RED
     );
@@ -11139,6 +11472,7 @@ int run_ui_screenshots(QApplication& application, MainWindow& window, const std:
         failed += check_place(logger);
         failed += check_short_story(logger);
         failed += check_prize_money(logger);
+        failed += check_early_birds(logger);
         failed += check_safari_table(logger);
         failed += check_next_steps(logger);
         failed += check_vitamins_and_coins(logger);

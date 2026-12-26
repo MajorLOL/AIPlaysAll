@@ -239,6 +239,7 @@ std::string lower(std::string s);
 namespace Team{
     constexpr int EVS = 60;
     constexpr int BADGES = 8;       //  the League
+    constexpr int LEGENDARY_BIRD_LEVEL = 50;    //  ZAPDOS and ARTICUNO, where they are caught
     std::pair<std::string, std::vector<std::string>> grow(
         const Data& data, std::string species, int start_level, int level,
         const std::vector<std::string>* start_moves = nullptr,

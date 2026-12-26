@@ -46,6 +46,7 @@
 #include "VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxCellReader.h"
 #include "VideoGames/PokemonFRLG/Inference/Box/PokemonFRLG_BoxSelectionModeDetector.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
+#include "PokemonFRLG_AutoStoryBirds.h"
 #include "PokemonFRLG_AutoStoryMemory.h"
 #include "PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AutoStoryBoxes.h"
@@ -1631,6 +1632,15 @@ bool story_daycare_out(StoryRuntime& rt, const std::string& label, const std::st
                 continue;
             }
             return skip("party slot " + std::to_string(k) + " is " + upper(slot[k]) + ", one of the team");
+        }
+        //  ZAPDOS, caught before the Elite Four (with that option): the League's
+        //  rounds for experience after this trip want it in its place, as one of
+        //  the team. (ARTICUNO's is the sixth: the rounds put another one there.)
+        if (rt.early_birds && room.fits && rt.dc_member_slot == 0 && slot[k] == "zapdos" &&
+            k == story_bird_places(rt.starter).zapdos
+        ){
+            rt.dc_member_slot = k;
+            rt.dc_member = slot[k];
         }
     }
     //  What the party's fifth and sixth place hold of the parents already

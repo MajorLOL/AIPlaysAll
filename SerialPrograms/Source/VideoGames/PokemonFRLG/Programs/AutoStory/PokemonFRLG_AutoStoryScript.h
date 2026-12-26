@@ -127,6 +127,10 @@ enum class StepType : uint8_t{
                         //  with the option "Short story" (story_training()): 0x200: not at
                         //  all, 0x400: without the Rare Candies, bits 24-30: the level (0:
                         //  the same),
+                        //  with ZAPDOS and ARTICUNO in the party (the option that catches
+                        //  them before the Elite Four): 0x800: not at all in the whole
+                        //  story, 0x1000: nor in the short one; the lead: p3 = its level (0:
+                        //  the same),
                         //  legs_a = to grass, legs_b = to nurse, legs_c = back to grass
                         //  (STORY_LEG_SURF in them: Surf from where the leg before ends);
                         //  a team member: p2 = its party slot, text = its evolution
@@ -313,12 +317,45 @@ enum class StepType : uint8_t{
                         //  next p0 steps (the X items bought at the Celadon Department Store)
     SKIP_UNLESS_SHORT,  //  unless the option "Short story" is on, skip the next p0 steps (a TM
                         //  for the lead, the MAX ELIXIR of Route 23). They stand after the last
-                        //  SAVE of a segment and end where they start: a save fits both ways
+                        //  SAVE of a segment and end where they start: a save fits both ways.
+                        //  p1 = 1: also with "Zapdos and Articuno before the Elite Four"
     SKIP_UNLESS_EARN,   //  unless the option "Earn money for the Elite Four" is on, skip the
                         //  next p0 steps (trainers battled again and again for prize money, back
                         //  to where they start, a SAVE). They count as a place: after two
                         //  failures in a row they are left out for the run
+    SKIP_UNLESS_BIRD,   //  the option "Zapdos and Articuno before the Elite Four"; text = the
+                        //  bird. Unless this holds, skip the next p0 steps: p1 = 0: the option
+                        //  is on and this game does not have the bird yet (ARTICUNO: and has
+                        //  ZAPDOS). The steps then end where they start, with a SAVE, and
+                        //  count as a place, as SKIP_UNLESS_EARN's. p1 = 1: p2 balls or more
+                        //  were bought by the BUY before it. p1 = 2: the bird is caught, and in
+                        //  party slot p2 (what it learns)
 };
+
+//  A step that only decides whether the next ones are left out: the game is as
+//  it was (a menu may have been looked at).
+inline bool story_only_looks(StepType type){
+    switch (type){
+    case StepType::SKIP_IF_FLY:
+    case StepType::SKIP_IF_DEX:
+    case StepType::SKIP_IF_COLLECTED:
+    case StepType::SKIP_UNLESS_LEFT:
+    case StepType::SKIP_IF_ITEM:
+    case StepType::SKIP_IF_OWNED:
+    case StepType::SKIP_IF_BOXES:
+    case StepType::SKIP_IF_NO_STONES:
+    case StepType::SKIP_IF_STONES_IN_BAG:
+    case StepType::SKIP_IF_NO_LEVELS:
+    case StepType::SKIP_UNLESS_FOSSIL:
+    case StepType::SKIP_UNLESS_X_ITEMS:
+    case StepType::SKIP_UNLESS_SHORT:
+    case StepType::SKIP_UNLESS_EARN:
+    case StepType::SKIP_UNLESS_BIRD:
+        return true;
+    default:
+        return false;
+    }
+}
 
 struct StoryStep{
     StepType type;

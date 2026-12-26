@@ -50,6 +50,7 @@
 #include "PokemonFRLG_AutoStoryFishing.h"
 #include "PokemonFRLG_AutoStoryShopping.h"
 #include "PokemonFRLG_AutoStoryShort.h"
+#include "PokemonFRLG_AutoStoryBirds.h"
 #include "PokemonFRLG_AutoStoryActions.h"
 
 namespace PokemonAutomation{
@@ -1051,8 +1052,9 @@ void story_teach_hm(
                 }
             }
         }
-    }else if (tm && contains(text, "already")){
-        //  "X already knows Y.": the TM stays in the case.
+    }else if (contains(text, "already")){
+        //  "X already knows Y.": the TM stays in the case (an HM: taught by the
+        //  steps of another option before).
         console.log("It knows " + move + " already.", COLOR_BLUE);
     }else{
         console.log("Unexpected answer while teaching " + move + ": " + text, COLOR_RED);
@@ -1076,6 +1078,10 @@ void story_buy(
     rt.memory.no_heal_items = false;
     rt.no_revives = false;
     rt.no_full_restores = false;
+    const bool balls = what.find("Ball") != std::string::npos;
+    if (balls){
+        rt.balls_bought = 0;
+    }
     int* have = kind == 1 ? &rt.bag_revives : kind == 2 ? &rt.bag_restores : nullptr;
     if (have != nullptr && up_to && quantity > 0){
         const std::string name = kind == 1 ? "REVIVE" : "FULL RESTORE or MAX POTION";
@@ -1199,6 +1205,9 @@ void story_buy(
             const std::optional<size_t> after = read_money();
             bought = after.has_value() ? mart_bought(*money, *after, price, count) : -1;
             rt.money_seen = bought >= 0 ? (long long)*after : (long long)*money - (long long)count * price;
+            if (balls){
+                rt.balls_bought = bought >= 0 ? bought : count;
+            }
             if (bought == count){
                 console.log(
                     "Bought " + std::to_string(bought) + " of " + what + ": the money went from " +
@@ -2979,6 +2988,12 @@ int read_training_level(StoryRuntime& rt){
     return level;
 }
 
+//  The birds are in the party, and the League was not lost too often with them:
+//  the trainings of the League go by them (story_training()).
+bool birds_count(const StoryRuntime& rt){
+    return rt.birds_ready && rt.birds_losses < STORY_BIRDS_LOSSES;
+}
+
 //  The training itself: the Pokemon in party slot 1 fights. "member": it
 //  is a team member put in front for this (see story_grind()).
 void grind_front(
@@ -2988,11 +3003,16 @@ void grind_front(
     ConsoleHandle& console = rt.console;
     //  "X items instead of training": the lower level of the step, the X
     //  items doing the rest in the big fights. "Short story": its level.
-    const StoryTraining training = story_training(step, rt.short_story, rt.x_items);
+    const bool birds = birds_count(rt);
+    const StoryTraining training = story_training(step, rt.short_story, rt.x_items, birds);
     if (training.level != step.p0){
+        const bool by_birds = birds && training.level != story_training(step, rt.short_story, rt.x_items).level;
         const bool by_x_items = training.level == story_training(step, false, true).level;
         console.log(
-            std::string(by_x_items ? "\"X items instead of training\"" : "\"Short story\"") + ": training to level " +
+            std::string(
+                by_birds ? "\"Zapdos and Articuno before the Elite Four\"" :
+                by_x_items ? "\"X items instead of training\"" : "\"Short story\""
+            ) + ": training to level " +
             std::to_string(training.level) + " instead of " + std::to_string(step.p0) + " (plus " +
             std::to_string(extra_levels) + " extra).",
             COLOR_BLUE
@@ -3202,10 +3222,12 @@ void story_grind(
     StoryRuntime& rt, const StoryScript& script, const StoryStep& step,
     int extra_levels
 ){
-    if (story_training(step, rt.short_story, rt.x_items).skip){
+    if (story_training(step, rt.short_story, rt.x_items, birds_count(rt)).skip){
+        const bool by_short = story_training(step, rt.short_story, rt.x_items).skip;
         rt.console.log(
-            std::string(step.label) + ": \"Short story\": " + step.text + " (party slot " + std::to_string(step.p2) +
-            ") is not trained.",
+            std::string(step.label) + ": " +
+            (by_short ? "\"Short story\"" : "\"Zapdos and Articuno before the Elite Four\"") + ": " + step.text +
+            " (party slot " + std::to_string(step.p2) + ") is not trained.",
             COLOR_BLUE
         );
         //  A save made in the middle of this training (the option was off

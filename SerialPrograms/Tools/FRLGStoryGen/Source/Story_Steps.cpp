@@ -322,14 +322,16 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         extend(out, sub);
         return true;
     }
-    if (has(step, "short_story") || has(step, "earn_money")){
+    if (has(step, "short_story") || has(step, "earn_money") || has(step, "early_bird")){
         //  Only with the option "Short story", or with "Earn money for the
-        //  Elite Four" (in sets, each skipped on its own). The story after it is
-        //  made as if it was not there: it ends on the tile where it starts, and
-        //  what it picks up, and the trainers it beats, are still there for the
-        //  walks that follow.
+        //  Elite Four" (in sets, each skipped on its own), or with "Zapdos and
+        //  Articuno before the Elite Four". The story after it is made as if it
+        //  was not there: it ends on the tile where it starts, and what it picks
+        //  up, and the trainers it beats, are still there for the walks that
+        //  follow.
         const bool earning = has(step, "earn_money");
-        const Json& u = at(step, earning ? "earn_money" : "short_story");
+        const bool bird = has(step, "early_bird");
+        const Json& u = at(step, earning ? "earn_money" : bird ? "early_bird" : "short_story");
         const Pos start = pos;
         const WorldState saved_state = state;
         const bool saved_surf = surfing;
@@ -341,14 +343,40 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         const bool saved_has_saved = has_saved_consumables;
         const auto saved_saved_items = saved_items;
         const int64_t saved_saved_repel = saved_repel;
+        const std::vector<Json> parts =
+            earning ? at(u, "sets").items() :
+            bird ? std::vector<Json>{at(u, "shop"), at(u, "trip"), at(u, "after")} :
+            std::vector<Json>{at(u, "steps")};
         std::vector<Steps> sets;
-        for (const Json& steps : earning ? at(u, "sets").items() : std::vector<Json>{at(u, "steps")}){
+        for (const Json& steps : parts){
             sets.push_back(run_all(run, steps));
             if (pos != start || surfing != saved_surf){
                 throw StoryError(label_or(step, "Steps of an option") + ": the steps end at " + pos_repr(pos) + ", not " + pos_repr(start));
             }
         }
-        if ((!earning && state.defeated != saved_state.defeated) || state.items != saved_state.items
+        if (bird){
+            //  Each part behind a check of its own: the option, the balls that
+            //  were bought, the bird in its party slot. Then the save.
+            Json saving = Json::array();
+            saving.push_back(obj({{"save", obj({{"dex", true}})}}));
+            const Steps save_steps = run_all(run, saving);
+            auto check = [&](const std::string& label, int mode, int64_t value, size_t skip){
+                return obj({
+                    {"type", "SKIP_UNLESS_BIRD"}, {"label", label}, {"p0", (int)skip}, {"p1", mode}, {"p2", value},
+                    {"text", at(u, "species")},
+                });
+            };
+            Steps all = sets[0];
+            all.push_back(check("Enough balls for it?", 1, int_or(u, "balls", 0), sets[1].size() + (sets[2].empty() ? 0 : 1 + sets[2].size()) + save_steps.size()));
+            extend(all, sets[1]);
+            if (!sets[2].empty()){
+                all.push_back(check("In its party slot?", 2, int_or(u, "slot", 0), sets[2].size()));
+                extend(all, sets[2]);
+            }
+            extend(all, save_steps);
+            sets.assign(1, all);
+        }
+        if ((!earning && !bird && state.defeated != saved_state.defeated) || state.items != saved_state.items
             || state.repel_left != saved_state.repel_left
         ){
             throw StoryError(label_or(step, "Steps of an option") + ": the steps change more than the bag (trainers, bought items, REPEL)");
@@ -364,10 +392,16 @@ bool Builder::run_step_blocks(const Json& step, Steps& out){
         saved_repel = saved_saved_repel;
         engine.invalidate();
         for (const Steps& sub : sets){
-            out.push_back(obj({
-                {"type", earning ? "SKIP_UNLESS_EARN" : "SKIP_UNLESS_SHORT"},
-                {"label", label_or(step, earning ? "Earn money?" : "Short story?")}, {"p0", (int)sub.size()},
-            }));
+            Json check = obj({
+                {"type", earning ? "SKIP_UNLESS_EARN" : bird ? "SKIP_UNLESS_BIRD" : "SKIP_UNLESS_SHORT"},
+                {"label", label_or(step, earning ? "Earn money?" : bird ? "Catch it now?" : "Short story?")}, {"p0", (int)sub.size()},
+            });
+            if (bird){
+                check["text"] = at(u, "species");
+            }else if (truthy(u, "birds")){
+                check["p1"] = 1;        //  Also with the birds before the League.
+            }
+            out.push_back(check);
             extend(out, sub);
         }
         return true;

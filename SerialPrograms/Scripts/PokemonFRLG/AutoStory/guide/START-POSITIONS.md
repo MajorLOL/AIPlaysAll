@@ -50,6 +50,7 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 - [C7_03_SILPH_GIOVANNI](#c7_03_silph_giovanni) — Silph Co.: rival on 7F, Lapras, Giovanni on 11F
 - [C7_04_HMS_AND_GRIND](#c7_04_hms_and_grind) — Teach Surf and Strength to Lapras, train for Sabrina
 - [C7_05_SABRINA](#c7_05_sabrina) — Defeat Sabrina (Marsh Badge)
+- [C7_06_EARLY_BIRDS](#c7_06_early_birds) — Zapdos and Articuno before the Elite Four (with that option)
 - [C8_01_TO_CINNABAR](#c8_01_to_cinnabar) — Via Pallet Town, surf Route 21 to Cinnabar Island
 - [C8_02_MANSION](#c8_02_mansion) — Pokemon Mansion: switches, the Secret Key
 - [C8_03_GRIND_BLAINE](#c8_03_grind_blaine) — Train in the Pokemon Mansion for Blaine (Charmander: Route 21)
@@ -784,6 +785,54 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ![C7_05_SABRINA step 15](images/SaffronCity_Gym_14_12_up.png)
 
+## C7_06_EARLY_BIRDS
+
+*Zapdos and Articuno before the Elite Four (with that option)*
+
+| Start at step | Place | Tile (x, y) | Facing | Why | Next step |
+|---|---|---|---|---|---|
+| **1** | Saffron City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | SKIP_UNLESS_BIRD: Zapdos now? |
+| **10** | Saffron City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_UNLESS_BIRD: Enough balls for it? |
+| **16** | Route 10 Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToZapdos |
+| **23** | Power Plant | (5, 12) | right | After a save | WALK: Zapdos |
+| **27** | Power Plant | (5, 12) | up | After a save | HEAL_ITEMS: Heal with items after Zapdos |
+| **34** | Route 10 Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: Route10ToSaffronPC_Out |
+| **39** | Saffron City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_UNLESS_BIRD: In its party slot? |
+| **42** | Saffron City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_UNLESS_BIRD: Articuno now? |
+| **53** | Saffron City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | SKIP_UNLESS_BIRD: Enough balls for it? |
+| **59** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: ToSeafoamB3F |
+| **96** | Seafoam Islands B4F | (9, 3) | left | After a save | WALK: Articuno |
+| **100** | Seafoam Islands B4F | (9, 3) | up | After a save | HEAL_ITEMS: Heal with items after Articuno |
+| **114** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: FuchsiaToSaffronPC_Out |
+
+**Step 1, 10, 39, 42, 53:** Saffron City Pokemon Center 1F (7, 4), facing up
+
+![C7_06_EARLY_BIRDS step 1, 10, 39, 42, 53](images/SaffronCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 16, 34:** Route 10 Pokemon Center 1F (7, 4), facing up
+
+![C7_06_EARLY_BIRDS step 16, 34](images/Route10_PokemonCenter_1F_7_4_up.png)
+
+**Step 23:** Power Plant (5, 12), facing right
+
+![C7_06_EARLY_BIRDS step 23](images/PowerPlant_5_12_right.png)
+
+**Step 27:** Power Plant (5, 12), facing up
+
+![C7_06_EARLY_BIRDS step 27](images/PowerPlant_5_12_up.png)
+
+**Step 59, 114:** Fuchsia City Pokemon Center 1F (7, 4), facing up
+
+![C7_06_EARLY_BIRDS step 59, 114](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
+
+**Step 96:** Seafoam Islands B4F (9, 3), facing left
+
+![C7_06_EARLY_BIRDS step 96](images/SeafoamIslands_B4F_9_3_left.png)
+
+**Step 100:** Seafoam Islands B4F (9, 3), facing up
+
+![C7_06_EARLY_BIRDS step 100](images/SeafoamIslands_B4F_9_3_up.png)
+
 ## C8_01_TO_CINNABAR
 
 *Via Pallet Town, surf Route 21 to Cinnabar Island*
@@ -1015,8 +1064,8 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 |---|---|---|---|---|---|
 | **1** | Saffron City Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: SaffronToFuchsiaPC_Out |
 | **6** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After healing (with "Save after healing" on) | WALK: BuyMaxRepels |
-| **21** | Route 10 Pokemon Center 1F | (7, 4) | up | After a save | WALK: Zapdos_ToRepel |
-| **32** | Power Plant | (5, 10) | down | After a save | HEAL_ITEMS: Heal with items after Zapdos |
+| **21** | Route 10 Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_OWNED: Zapdos in the table? |
+| **33** | Power Plant | (5, 10) | down | After a save | HEAL_ITEMS: Heal with items after Zapdos |
 
 **Step 1:** Saffron City Pokemon Center 1F (7, 4), facing up
 
@@ -1030,9 +1079,9 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ![C11_02_ZAPDOS step 21](images/Route10_PokemonCenter_1F_7_4_up.png)
 
-**Step 32:** Power Plant (5, 10), facing down
+**Step 33:** Power Plant (5, 10), facing down
 
-![C11_02_ZAPDOS step 32](images/PowerPlant_5_10_down.png)
+![C11_02_ZAPDOS step 33](images/PowerPlant_5_10_down.png)
 
 ## C11_03_ARTICUNO
 
@@ -1041,9 +1090,9 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 | Start at step | Place | Tile (x, y) | Facing | Why | Next step |
 |---|---|---|---|---|---|
 | **1** | Route 10 Pokemon Center 1F | (7, 4) | up | Start of the segment (the segment before saves here) | WALK: Route10ToFuchsiaPC_Out |
-| **7** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | WALK: ToSeafoamB3F_RepelEnds |
-| **47** | Seafoam Islands B4F | (9, 3) | left | After a save | WALK: Articuno |
-| **51** | Seafoam Islands B4F | (9, 3) | up | After a save | HEAL_ITEMS: Heal with items after Articuno |
+| **7** | Fuchsia City Pokemon Center 1F | (7, 4) | up | After a save | SKIP_IF_OWNED: Articuno in the table? |
+| **48** | Seafoam Islands B4F | (9, 3) | left | After a save | WALK: Articuno |
+| **52** | Seafoam Islands B4F | (9, 3) | up | After a save | HEAL_ITEMS: Heal with items after Articuno |
 
 **Step 1:** Route 10 Pokemon Center 1F (7, 4), facing up
 
@@ -1053,13 +1102,13 @@ Where the player must stand (and face) for every **Start at segment** and **Star
 
 ![C11_03_ARTICUNO step 7](images/FuchsiaCity_PokemonCenter_1F_7_4_up.png)
 
-**Step 47:** Seafoam Islands B4F (9, 3), facing left
+**Step 48:** Seafoam Islands B4F (9, 3), facing left
 
-![C11_03_ARTICUNO step 47](images/SeafoamIslands_B4F_9_3_left.png)
+![C11_03_ARTICUNO step 48](images/SeafoamIslands_B4F_9_3_left.png)
 
-**Step 51:** Seafoam Islands B4F (9, 3), facing up
+**Step 52:** Seafoam Islands B4F (9, 3), facing up
 
-![C11_03_ARTICUNO step 51](images/SeafoamIslands_B4F_9_3_up.png)
+![C11_03_ARTICUNO step 52](images/SeafoamIslands_B4F_9_3_up.png)
 
 ## C12_01_ONE_ISLAND
 
