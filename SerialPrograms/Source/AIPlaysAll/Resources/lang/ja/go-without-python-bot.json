@@ -1,0 +1,4 @@
+{
+ "Runs one part of the Pokémon GO bot on its own, from the screen the game is on: a look at what the bot sees (no taps), the live video, one GO Battle League battle or the fight that is going on, a Team GO Rocket battle, one throw, the bag, the GO Pass rewards, the Pokémon storage, gifts. AIPlaysAll itself runs it (experimental).": "Pokémon GOボットの1つの部分だけを、ゲームの今の画面から実行します：ボットに見えているものの確認（タップなし）、ライブ映像、GOバトルリーグのバトル1回または進行中のバトル、GOロケット団とのバトル、ボールを1回投げる、バッグ、GOパスの報酬、ポケモンボックス、ギフト。AIPlaysAll自身が実行します（実験的）。",
+ "Not in %1: %2. Without them AIPlaysAll cannot see the game of the phone.": "%1に次のものがありません：%2。これがないと、AIPlaysAllはスマホのゲームを認識できません。"
+}

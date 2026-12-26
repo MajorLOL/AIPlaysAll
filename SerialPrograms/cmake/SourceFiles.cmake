@@ -2465,6 +2465,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_PokemonSpriteReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SelectionArrowDetector.h
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinyColorReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_ShinySymbolDetector.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotMachineData.h
@@ -2472,6 +2474,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SlotReelReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_StatsReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_StatsReader.h
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.cpp
+    Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_SummaryNumberReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_TrainerIdReader.cpp
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_TrainerIdReader.h
     Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_TypeReader.cpp
@@ -2634,8 +2638,14 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RoamingLegendaryRng.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SeedsDatabase.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp

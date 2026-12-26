@@ -1,0 +1,6 @@
+{
+ "<b>Let the chat deviate (experimental):</b><br>While a program with an auto play runs (the AutoStory of FireRed and LeafGreen), the chat votes on detours. Off: the chat is not read.": "<b>允许聊天发起绕道（实验性）：</b><br>能自动游玩的程序（火红／叶绿的 AutoStory）运行时，聊天观众可以投票决定绕道。关闭时：不读取聊天。",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. OBS, the overlay and Start stream are in the panel OBS.": "与 Twitch 直播有关的一切都在这里：开启“允许聊天发起绕道”（“设置”标签页）后，能自动游玩的程序（火红／叶绿的 AutoStory）会在运行时读取聊天。OBS、叠加层和“开始直播”在 OBS 面板中。",
+ "Turn on \"Let the chat deviate\"": "开启“允许聊天发起绕道”",
+ "In the tab Settings: with <b>Let the chat deviate</b> on, the chat votes on detours while a program with an auto play runs (the AutoStory of FireRed and LeafGreen). The rest of the stream is set there too.": "在“设置”标签页中：开启<b>允许聊天发起绕道</b>后，能自动游玩的程序（火红／叶绿的 AutoStory）运行时，聊天观众可以投票决定绕道。直播的其他内容也在那里设置。"
+}

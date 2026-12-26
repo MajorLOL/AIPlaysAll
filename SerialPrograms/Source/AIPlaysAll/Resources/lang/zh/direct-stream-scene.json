@@ -1,0 +1,12 @@
+{
+ "<b>Start stream without OBS:</b><br>The button Start stream of the top bar sends the game to Twitch itself, with the overlay and the chat around it: no OBS. Its picture is made H.264 on the graphics chip (Intel QuickSync) when there is one.": "<b>开始直播，无需 OBS：</b><br>顶栏中的“开始直播”按钮会将游戏直接发送到 Twitch，并在周围显示叠加层和聊天：无需 OBS。如果有合适的显卡（Intel QuickSync），画面会由它编码为 H.264。",
+ "Automatic (capture card, else the phone)": "自动（优先使用采集卡，否则使用手机）",
+ "The capture card": "采集卡",
+ "The phone": "手机",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, as the page /overlay shows them in OBS, while a program reads the chat.": "<b>聊天互动的叠加层：</b><br>程序读取聊天时，在画面上显示投票、绕道及其计时器，与 /overlay 页面在 OBS 中显示的一样。",
+ "<b>Chat column:</b><br>The chat of the channel (tab Settings) as a column on the right, the game next to it. Read without an account; what a moderator deletes leaves the column too.": "<b>聊天栏：</b><br>将频道（“设置”标签页）的聊天显示为右侧的一栏，游戏位于其旁边。无需账号即可读取；管理员删除的内容也会从该栏中消失。",
+ "picture of the phone": "手机画面",
+ "no picture of the phone": "无手机画面",
+ "overlay": "叠加层",
+ "chat column": "聊天栏"
+}

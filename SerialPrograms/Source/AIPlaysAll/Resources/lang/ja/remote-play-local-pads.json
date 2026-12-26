@@ -1,0 +1,10 @@
+{
+ "Co-op": "Co-op",
+ "Co-op: players 2, 3 and 4": "Co-op：プレイヤー2・3・4",
+ "Played with:": "操作方法：",
+ "A friend over the internet (link and code)": "インターネット経由の友達（リンクとコード）",
+ "Gamepad on this computer: %1": "このPCのゲームパッド：%1",
+ "Gamepads of this computer are not in this build": "このビルドでは、このPCのゲームパッドを使えません",
+ "Gamepad connected: %1": "ゲームパッド接続済み：%1",
+ "Gamepad not connected: %1": "ゲームパッド未接続：%1"
+}

@@ -1,0 +1,19 @@
+{
+ "ESP32-S3 and a Brook Wingman XE or P5": "ESP32-S3とBrook Wingman XEまたはP5",
+ "Through a bought Brook Wingman XE or P5": "市販のBrook Wingman XEまたはP5経由",
+ "Not this tile: PS4 and PS5, direct, with a Brook Wingman XE or P5, is quicker, because no stream sits in between. The stream of Remote Play adds 50 to 100 ms or more.": "このタイルではありません。Brook Wingman XEまたはP5を使う「PS4とPS5（直接接続）」のほうが、間にストリームが入らないため高速です。Remote Playのストリームでは、50～100 ms以上の遅延が加わります。",
+ "This is the quickest way for a PS4 or PS5: wired all the way, through the Brook Wingman XE or P5, with the picture through the capture card.": "PS4やPS5では、これが最も高速な方法です。Brook Wingman XEまたはP5を通してすべて有線でつなぎ、映像はキャプチャーボードから取り込みます。",
+ "Wired, through a bought Brook Wingman XE or P5, straight into the console. Experimental. Seven steps.": "市販のBrook Wingman XEまたはP5を通して、有線でゲーム機に直接つなぎます。実験的な機能です。7つの手順で完了します。",
+ "Brook Wingman": "Brook Wingman",
+ "A PlayStation 4 or 5": "PlayStation 4または5本体",
+ "The ESP32-S3 plays a Switch pad into a bought Brook Wingman XE or P5, which plays a PlayStation controller and answers the console's check of a pad. No network and no stream: quicker than Remote Play.": "ESP32-S3はSwitch用コントローラーとして、市販のBrook Wingman XEまたはP5に入力を送ります。WingmanはPlayStation用コントローラーとして動作し、ゲーム機のコントローラー認証に応答します。ネットワークもストリームも使わないため、Remote Playより高速です。",
+ "A Brook Wingman XE (bought, about 40 dollars or euros; on a PS5 only PS4 games) or a Wingman P5 (about 70 to 80; PS5 games too, says Brook): it answers the console's check": "Brook Wingman XE（市販品、約40ドルまたは40ユーロ。PS5ではPS4ゲームのみ）またはWingman P5（約70～80ドルまたはユーロ。Brookによると、PS5ゲームにも対応）：ゲーム機のコントローラー認証に応答します",
+ "Update the Brook Wingman to its latest firmware with Brook's updater. A PlayStation 5 takes the Wingman XE in PS4 games only; the Wingman P5 plays PS5 games too, says Brook.": "Brookのアップデーターで、Brook Wingmanを最新のファームウェアにアップデートしてください。PlayStation 5でWingman XEを使えるのはPS4ゲームだけです。Brookによると、Wingman P5はPS5ゲームでも使えます。",
+ "The adapter has to be bought: these consoles check that a pad is licensed, and open firmware such as GP2040-CE can only pass that check on to a licensed device.": "アダプターは購入する必要があります。これらのゲーム機は、コントローラーがライセンス品かどうかを確認します。GP2040-CEのようなオープンなファームウェアにできるのは、その確認をライセンス品のデバイスに中継することだけです。",
+ "Being looked at: a Raspberry Pi Pico with the free firmware GP2040-CE and a licensed device for the check, instead of the Wingman. Probably not quicker: it takes as many USB steps.": "調査中：Wingmanの代わりに、無料のファームウェアGP2040-CEを入れたRaspberry Pi Picoと、認証用のライセンス品デバイスを使う方法。経由するUSBの段数は同じなので、おそらく速くはなりません。",
+ "PS4 and PS5: direct, through a Brook Wingman, is the quickest: wired, with an adapter to buy. The Wingman XE (about 40 dollars or euros) plays only PS4 games on a PS5; the Wingman P5 (about 70 to 80) plays PS5 games too, says Brook. Remote Play needs nothing to buy, but its stream makes it slow.": "PS4とPS5：Brook Wingmanを通した直接接続が最も高速です。有線で、アダプターの購入が必要です。Wingman XE（約40ドルまたは40ユーロ）は、PS5ではPS4ゲームでしか使えません。Brookによると、Wingman P5（約70～80）はPS5ゲームでも使えます。Remote Playでは何も購入する必要はありませんが、ストリームのために遅くなります。",
+ "A Brook Wingman XB 3 (bought; not the XB 2, which no longer works on these consoles, says Brook): it answers the console's check": "Brook Wingman XB 3（市販品。XB 2ではありません。Brookによると、XB 2はこれらのゲーム機ではもう動作しません）：ゲーム機のコントローラー認証に応答します",
+ "The ESP32-S3 into a Pico with OGX-Mini: the only way in the setup today, with two USB steps.": "ESP32-S3からOGX-Mini入りのPicoへ：現在セットアップにある唯一の方法で、USBを2段経由します。",
+ "The ESP32-S3 into a Pico with OGX-Mini-2026: the only way in the setup today, with two USB steps.": "ESP32-S3からOGX-Mini-2026入りのPicoへ：現在セットアップにある唯一の方法で、USBを2段経由します。",
+ "It works at first, then the console stops taking the pad (after about 8 minutes, or sooner): the console's check failed. Update the adapter, plug it in without a hub, then unplug it and plug it in again.": "最初は動作するのに、しばらくすると（約8分後、またはもっと早く）ゲーム機がコントローラーを受け付けなくなる：ゲーム機のコントローラー認証に失敗しています。アダプターをアップデートし、ハブを使わずに接続してから、一度抜いて接続し直してください。"
+}

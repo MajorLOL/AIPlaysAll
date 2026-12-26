@@ -1,0 +1,10 @@
+{
+ "%1, the capture card of this installation, is not connected. This is the picture of %2. Plug %1 in, and its picture comes back by itself. To use %2 from now on, click on its name below and pick it.": "此实例的采集卡 %1 未连接。这是 %2 的画面。插上 %1，它的画面就会自动恢复。如果要从现在起使用 %2，请点击下方的名称并选择它。",
+ "%1, the capture card of this installation, is not connected. Plug it into this computer.": "此实例的采集卡 %1 未连接。请将它插入此电脑。",
+ "%1, the capture card of this installation, is not connected. Plug it into this computer, or click on its name below and pick another one.": "此实例的采集卡 %1 未连接。请将它插入此电脑，或点击下方的名称并选择其他采集卡。",
+ "This can be another %1 than the one of this installation: that one is not connected, or it is in another USB port. Is this the right picture? Then click on the name below and pick it.": "这可能是另一张 %1，而不是此实例所用的那张：那张未连接，或插在了其他 USB 接口上。画面正确吗？如果正确，请点击下方的名称并选择它。",
+ "%1, the capture card of this installation, is not connected.": "此实例的采集卡 %1 未连接。",
+ "Plug it into this computer and press Start again. Is it plugged in, or do you want to use another one? Then click on the name of the card below the picture and pick it.": "请将它插入此电脑，然后再次点击“开始”。如果已经插上，或者想使用其他采集卡，请点击画面下方的采集卡名称并进行选择。",
+ "Starts again by itself as soon as %1, the capture card of this installation, is connected. Close this message to prevent it.": "此实例的采集卡 %1 一连接上，就会自动重新开始。如果不希望这样，请关闭此消息。",
+ "Plug it into this computer. To use another one, click on the name of the card under the picture, on the page with the programs, and pick it.": "请将它插入此电脑。要使用其他采集卡，请在程序页面上点击画面下方的采集卡名称并进行选择。"
+}

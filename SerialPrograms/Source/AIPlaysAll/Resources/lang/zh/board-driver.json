@@ -1,0 +1,7 @@
+{
+ "A board is plugged in, but Windows has no driver for it.": "已插入开发板，但 Windows 没有它的驱动程序。",
+ "Its USB chip is a %1. Install the %2 driver, then unplug the board and plug it in again.": "它的 USB 芯片是 %1。请安装 %2 驱动程序，然后拔下开发板并重新插入。",
+ "No COM port is seen: no board for a console is plugged in, its USB cable only charges, or its driver is missing.": "未检测到 COM 端口：没有插入用于主机的开发板、它的 USB 线只能充电，或者缺少驱动程序。",
+ "Still no COM port? Install the driver of its USB chip (CP210x or CH340): the setup has a button for each.": "仍然没有 COM 端口？请安装开发板 USB 芯片（CP210x 或 CH340）的驱动程序：设置向导中为每种芯片都提供了按钮。",
+ "CH343 driver": "CH343 驱动程序"
+}

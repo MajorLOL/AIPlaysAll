@@ -1,0 +1,21 @@
+{
+ "Runs": "运行记录",
+ "Runs: %1": "运行次数：%1",
+ "Badges: %1": "徽章：%1",
+ "Shinies: %1": "异色：%1",
+ "Errors: %1": "错误：%1",
+ "Today": "今天",
+ "All runs": "所有运行",
+ "Last 7 days": "最近 7 天",
+ "Clear the list": "清空列表",
+ "Done: %1": "已完成：%1",
+ "Stopped: %1": "已停止：%1",
+ "Remove all runs from the list? The programs' own counters stay.": "要从列表中移除所有运行记录吗？程序自身的计数器会保留。",
+ "Ended": "结束时间",
+ "Installation": "实例",
+ "Ran": "时长",
+ "Badges": "徽章",
+ "Shinies": "异色",
+ "Resets": "重置",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save. For a Text source in OBS (\"Read from file\"): %1": "所有实例中结束的每个程序都会记录在这里：运行了多久、如何结束、剧情程序获得的徽章、其计数器中的异色数量，以及回到存档的重置次数。在 OBS 的文本来源中勾选“从文件读取（Read from file）”时，可使用此文件：%1"
+}

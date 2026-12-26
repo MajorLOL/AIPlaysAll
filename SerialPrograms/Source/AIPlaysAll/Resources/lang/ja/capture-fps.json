@@ -1,0 +1,3 @@
+{
+ "<b>At most 60 fps from the capture card:</b><br>On unless you turn it off: no console sends more than 60 pictures a second. A card that gives more (an Elgato HD60 X gives 1080p at 120 fps) brings each picture in a little sooner, at most 8 ms, but the computer does twice the work. Untick this only on a fast computer with time to spare. It counts from the next start of the video.": "<b>キャプチャーボードの映像を最大60 fpsにする：</b><br>オフにしない限りオンです。1秒に60フレームより多く送るゲーム機はありません。それより多く出すキャプチャーボード（Elgato HD60 Xは1080pを120 fpsで出力）では、各フレームが少し早く（最大8 ms）届きますが、PCの処理は2倍になります。チェックを外すのは、性能に余裕のある速いPCだけにしてください。次に映像を開始したときから有効になります。"
+}
