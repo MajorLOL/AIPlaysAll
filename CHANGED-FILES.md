@@ -230,8 +230,11 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/DownloadThread.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.cpp`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ProgramMissingResourceTracker.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownload.h`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.cpp`
 - M `SerialPrograms/Source/CommonFramework/ResourceDownload/ResourceDownloadHelpers.h`
+- M `SerialPrograms/Source/CommonFramework/ResourceDownload/SettingsResourceDownloadRow.cpp`
 - M `SerialPrograms/Source/CommonFramework/StaticGlobals.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/FileDownloader.cpp`
 - M `SerialPrograms/Source/CommonFramework/Tools/GlobalThreadPools.cpp`
@@ -697,6 +700,10 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp`
@@ -947,6 +954,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_DragonQuestMonsters.cpp`, `AIPlaysAll_DragonQuestMonsters.h`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/dragon-quest-monsters.json`
 - M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ResetPictures.cpp`, `AIPlaysAll_ResetPictures.h`, `AIPlaysAll_Home.cpp`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
+- M `SerialPrograms/Source/PanelLists.cpp` (one tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## A tile for Splatoon Raiders (25 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SplatoonRaiders.cpp`, `AIPlaysAll_SplatoonRaiders.h`, `AIPlaysAll_SplatoonRaidersScreen.cpp`, `AIPlaysAll_SplatoonRaidersScreen.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/splatoon-raiders.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`, `AIPlaysAll_Macro.cpp`, `AIPlaysAll_Macro.h`
 - M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`
 - M `SerialPrograms/Source/PanelLists.cpp` (one tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`

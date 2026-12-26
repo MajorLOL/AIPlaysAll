@@ -1,0 +1,18 @@
+{
+ "@what": "AIPlaysAll: shinyjacht op een zeldzame soort met een Repel (FireRed en LeafGreen).",
+ "%1 (on the water)": "%1 (op het water)",
+ "%1, with a Lv. %2 lead": "%1, met een eerste Pokémon van Lv. %2",
+ "<b>Before you start:</b> text speed Fast and the game's sound on (a shiny is heard). Choose a Pokémon and a place below, and put a healthy Pokémon of the level it says first in the party: a Repel keeps every wild Pokémon away that is weaker. Give it a Smoke Ball, so that it can always run from the strong ones that are left. Stand at that place in the grass (or anywhere in a cave), facing left or right.<br><br>The program turns in place. That uses no steps of the Repel or of the Safari Zone, so one Repel is enough for the whole hunt. Set the game language under \"Encounters per Species\" too: then the program also sees whether the Repel works.<br><br>Experimental: not tried on a Switch yet.": "<b>Voor je begint:</b> tekstsnelheid Snel en het geluid van het spel aan (een shiny is te horen). Kies hieronder een Pokémon en een plek, en zet een gezonde Pokémon van het level dat daar staat vooraan in je team: een Repel houdt elke wilde Pokémon weg die zwakker is. Geef hem een Smoke Ball, zodat hij altijd kan vluchten van de sterke die overblijven. Ga op die plek in het gras staan (of ergens in een grot) en kijk naar links of rechts.<br><br>Het programma draait op de plek. Dat kost geen stappen van de Repel of van de Safari Zone, dus één Repel is genoeg voor de hele jacht. Stel ook de speltaal in onder \"Ontmoetingen per soort\": dan ziet het programma ook of de Repel werkt.<br><br>Experimenteel: nog niet op een Switch geprobeerd.",
+ "<b>Lead:</b><br>A Pokémon with the ability Illuminate (such as Staryu) at the first place makes wild Pokémon come twice as often, also when it has fainted. If it has, the Repel goes by the level of the second one. This helps most in caves.": "<b>Eerste Pokémon:</b><br>Een Pokémon met de ability Illuminate (zoals Staryu) op de eerste plaats laat wilde Pokémon twee keer zo vaak komen, ook als hij is flauwgevallen. In dat geval kijkt de Repel naar het level van de tweede. Dit helpt het meest in grotten.",
+ "<b>Place:</b><br>The best one first.": "<b>Plek:</b><br>De beste staat bovenaan.",
+ "<b>Pokémon to hunt:</b><br>Only the ones that a Repel helps to find.": "<b>Pokémon om op te jagen:</b><br>Alleen die waarbij een Repel helpt om ze te vinden.",
+ "<b>Repel:</b><br>Any Repel will do. The program can find it in the bag of an English or a Spanish game.": "<b>Repel:</b><br>Elke Repel is goed. Het programma kan hem vinden in de tas van een Engels of Spaans spel.",
+ "A shiny takes about %1 hours on average.": "Een shiny duurt gemiddeld ongeveer %1 uur.",
+ "About %1 an hour. Without a Repel, the best place is %2 with about %3 an hour.": "Ongeveer %1 per uur. Zonder Repel is %2 de beste plek, met ongeveer %3 per uur.",
+ "Also still here: %1.": "Ook nog hier: %1.",
+ "Lead: Lv. %1.": "Eerste Pokémon: Lv. %1.",
+ "Lv. %1 to %2 is nearly as good.": "Lv. %1 tot %2 is bijna net zo goed.",
+ "With the Repel, %1 of the Pokémon you meet here is %2. Without it, %3.": "Met de Repel is %1 van de Pokémon die je hier tegenkomt %2. Zonder is dat %3.",
+ "Worked out from the game's own tables, with 17 seconds for each battle. Not timed on a console yet.": "Berekend uit de tabellen van het spel zelf, met 17 seconden per gevecht. Nog niet op een console gemeten.",
+ "Hunt one rare species: with a Repel on and the right level in the lead, the common ones stay away.": "Jaag op één zeldzame soort: met een Repel aan en het juiste level vooraan blijven de gewone weg."
+}
