@@ -793,7 +793,7 @@ const Quickest QUICKEST[] = {
         "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
     {"switch2",
         "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller could be the quickest: a Switch 2 asks its own controller for its buttons every 4 ms by cable. AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller. Both are steadier than the wireless types; which reacts soonest was not measured yet.",
-        "New, being looked at: firmware of AIPlaysAll's own on the ESP32-S3 (espp), with the Switch 2 pad over Bluetooth LE."},
+        "New, not tried on a console yet: an ESP32-S3 as a wireless pad of the Switch 2 itself, with the program Wireless Switch 2 Board in the list Nintendo Switch. Whether that reacts as soon as the cable was not measured yet."},
     {"mobile",
         "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.",
         "New, being looked at: a gamepad over UHID, for games with buttons."},
