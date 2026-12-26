@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Nintendo 3DS, la prueba de los botones y la caza de shinies.",
+ "@quality": "machine translation",
+ "<b>Test the buttons with HOME:</b><br>The program presses HOME, looks whether the picture changes, and presses HOME again to go back. Off: nothing is pressed, and the buttons are not tested.": "<b>Probar los botones con HOME:</b><br>El programa pulsa HOME, mira si la imagen cambia y vuelve a pulsar HOME para regresar. Desactivado: no se pulsa nada y los botones no se prueban.",
+ "Not judged": "Sin evaluar"
+}
