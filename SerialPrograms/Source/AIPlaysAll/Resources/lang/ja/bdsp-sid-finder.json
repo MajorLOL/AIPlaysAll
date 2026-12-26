@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll: SID Finder（ブリリアントダイヤモンド・シャイニングパール）は、Intro Seed Finderのシードとゲーム内のID No.から、新しいゲームの裏IDを見つけます。",
+ "Find the Secret ID of a new game, from what Intro Seed Finder found and the ID No. in the game.": "Intro Seed Finderが見つけたシードとゲーム内のID No.から、新しく始めたゲームの裏ID（SID）を見つけます。",
+ "<b>How it works:</b><br>Only for a new game: the SID of a save that is past the intro can't be found.<br>1. Start a new game. While Munchlax is on screen in the intro, run Intro Seed Finder. Stay on that screen until it has finished, which takes about ten minutes.<br>2. Play on and choose your character and your name. Don't close the game before that.<br>3. Later, bring your ID No. on screen: open your Trainer Card, or the summary of a Pokémon that you got yourself, such as your starter. Then start this program. It only looks at the screen.<br>In these games the SID only matters for shinies from eggs: whether a wild Pokémon is shiny does not depend on it.<br>Not tested on a console yet.": "<b>使い方：</b><br>新しいゲーム専用です。オープニングを過ぎたセーブの裏ID（SID）は見つけられません。<br>1. 新しいゲームを始めます。オープニングでゴンベが画面に映っている間に、Intro Seed Finderを実行してください。終わるまで（約10分）、その画面のまま待ってください。<br>2. そのまま進めて、主人公の見た目と名前を決めます。それまではゲームを終了しないでください。<br>3. そのあとで、ID No.を画面に表示します。トレーナーカードか、最初のポケモンなど自分で手に入れたポケモンの「つよさをみる」を開いてから、このプログラムを開始してください。プログラムは画面を見るだけです。<br>これらのゲームで裏ID（SID）が関係するのは、タマゴから生まれる色違いだけです。野生のポケモンが色違いかどうかには関係しません。<br>ゲーム機ではまだテストしていません。",
+ "Your IDs": "自分のID",
+ "<b>ID No.:</b>": "<b>ID No.：</b>",
+ "<b>Certainty:</b>": "<b>確かさ：</b>",
+ "<b>ID No.:</b><br>0 = read it from the screen. If that fails, type the six digits here.": "<b>ID No.：</b><br>0 = 画面から読み取ります。うまくいかない場合は、6桁の数字をここに入力してください。",
+ "<b>PokeFinder Seeds:</b><br>Leave this empty to use the last ones that Intro Seed Finder found. For older ones, paste them from the log.": "<b>PokeFinderのシード：</b><br>空欄にすると、Intro Seed Finderが最後に見つけたシードを使います。それより古いものは、ログから貼り付けてください。"
+}

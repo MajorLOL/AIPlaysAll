@@ -54,6 +54,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [loopwic/island-finder](https://github.com/loopwic/island-finder), MIT, Copyright (c) 2026 Island Finder contributors (`island-finder-MIT.txt`). Rewritten in C++ from its `vision_service/analyzer.py`, `screen_classifier.py`, `input_planner.py` and parts of `backend.py` and `candidate_ocr.py`, in `AIPlaysAll_IslandFinder*`. Its pictures are not under that license and are not here.
 
+- **Pokecon-BDSPRNG**: how Brilliant Diamond and Shining Pearl make the ID of the player, for the SID Finder of those games
+
+  From [niart120/Pokecon-BDSPRNG](https://github.com/niart120/Pokecon-BDSPRNG), MIT, Copyright (c) 2023 niart120 (`Pokecon-BDSPRNG-MIT.txt`), its `bdsprnglib/starterrng/idgeneratorext.py` and `bdsprnglib/rng/xorshift.py`; written anew in C++ in `PokemonBDSP_SidSearch.*`.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:

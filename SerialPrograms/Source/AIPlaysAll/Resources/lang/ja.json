@@ -1015,7 +1015,7 @@
  "Trigger Method": "遭遇方法",
  "<b>Sweet Scent Pokemon Location:</b><br>Which Pokemon in the party knows Sweet Scent.": "<b>「あまいかおり」を使うポケモンの位置：</b><br>手持ちの何番目のポケモンが「あまいかおり」を覚えているかを指定します。",
  "Recover the RNG seed by watching the player character's blinks in their bedroom.": "自分の部屋にいる主人公のまばたきを観察して、乱数のシードを特定します。",
- "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. This program does not find the secret ID: work that out with such a tool, from the seed and the ID on your trainer card.": "オープニングのムービーでゴンベのまばたきを観察して、乱数のシードを特定します。シードは画面に表示され、PokeFinderなどのツールで使う形式でログにも書き込まれます。このプログラムは裏IDを求めません。裏IDは、シードとトレーナーカードのIDをもとに、そうしたツールで割り出してください。",
+ "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. SID Finder can then work out your Secret ID from it.": "オープニングのムービーでゴンベのまばたきを観察して、乱数のシードを特定します。シードは画面に表示され、PokeFinderなどのツールで使う形式でログにも書き込まれます。そのあと、SID Finderがそのシードから裏ID（SID）を割り出せます。",
  "RNG State": "乱数の状態",
  "Blink Collection": "まばたきの記録",
  "Target": "ターゲット",

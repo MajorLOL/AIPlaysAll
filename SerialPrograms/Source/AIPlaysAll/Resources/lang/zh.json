@@ -1015,7 +1015,7 @@
  "Trigger Method": "触发方式",
  "<b>Sweet Scent Pokemon Location:</b><br>Which Pokemon in the party knows Sweet Scent.": "<b>会甜甜香气的宝可梦的位置：</b><br>队伍中哪只宝可梦会使用甜甜香气。",
  "Recover the RNG seed by watching the player character's blinks in their bedroom.": "观察主角在自己房间中的眨眼，还原乱数种子。",
- "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. This program does not find the secret ID: work that out with such a tool, from the seed and the ID on your trainer card.": "观察开场动画中小卡比兽的眨眼，还原乱数种子。种子会显示出来，并以 PokeFinder 等工具使用的格式写入日志。此程序不会找出里 ID（SID）：请用这类工具，根据种子和训练家卡片上的 ID 推算。",
+ "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown and written to the log in the form that tools such as PokeFinder use. SID Finder can then work out your Secret ID from it.": "观察开场动画中小卡比兽的眨眼，还原乱数种子。种子会显示出来，并以 PokeFinder 等工具使用的格式写入日志。之后，SID Finder 可以据此推算出你的里 ID（SID）。",
  "RNG State": "乱数状态",
  "Blink Collection": "眨眼记录",
  "Target": "目标",
