@@ -1,0 +1,13 @@
+{
+ "<b>Mystery box:</b><br>Detours of your own, separated by semicolons. A moderator types <b>!mystery</b> and one of them is played at once, without a vote. Empty: the box of FireRed and LeafGreen, with detours for each part of the story. An idea that starts with a chapter of the AutoStory (<b>C2:</b> catch a Zubat) is only drawn in that chapter.": "<b>神秘箱：</b><br>你自己的绕道，用半角分号（;）分隔。管理员输入 <b>!mystery</b> 后，会立即执行其中一个，无需投票。留空：使用火红／叶绿的神秘箱，其中包含适合剧情各个部分的绕道。以 AutoStory 章节开头的想法（<b>C2:</b> 捕捉一只超音蝠）只会在该章节中被抽到。",
+ "C1: catch a Caterpie in Viridian Forest; talk to everyone in town; use only the first move": "C1: 在常青森林捕捉一只绿毛虫;和镇上的每个人说话;只使用第一个招式",
+ "<b>Most all detours of a run may cost together (US dollars):</b><br>Estimated, as above. Once it is spent, the chat is told and the program plays its own path without detours until it is started again. 0: no limit.": "<b>一次运行中所有绕道的总费用上限（美元）：</b><br>与上面一样是估算值。用完后会在聊天中告知，程序将沿自己的路线继续，不再绕道，直到重新启动。0：无上限。",
+ "<b>No releasing Pokémon</b> (and no PC boxes)": "<b>禁止放生宝可梦</b>（也禁止使用电脑盒子）",
+ "<b>No buying or selling</b>": "<b>禁止购买或出售</b>",
+ "<b>No trades or link play</b>": "<b>禁止交换或联机游玩</b>",
+ "<b>No throwing items away, no Master Ball</b>": "<b>禁止丢弃道具，禁止使用大师球</b>",
+ "<b>No changes to the game's options</b>": "<b>禁止更改游戏的选项</b>",
+ "<b>No nicknames</b>": "<b>禁止取昵称</b>",
+ "<b>No changes to the order of the party</b>": "<b>禁止更改队伍的顺序</b>",
+ "<b>No new game, no clearing the save</b>": "<b>禁止开始新游戏，禁止清除存档</b>"
+}

@@ -1,0 +1,21 @@
+{
+ "Plug the phone into this computer": "スマホをこのPCに接続",
+ "Looking for the phone. The first time AIPlaysAll downloads adb and scrcpy's server: this can take a minute.": "スマホを探しています。初回は、AIPlaysAllがadbとscrcpyのサーバーをダウンロードするため、1分ほどかかることがあります。",
+ "On the phone": "スマホでの操作",
+ "Turn on the Developer options: in Settings > About phone > Software information, tap Build number seven times.": "「設定 > 端末情報 > ソフトウェア情報」で「ビルド番号」を7回タップし、開発者向けオプションを有効にします。",
+ "In Settings > Developer options, turn on USB debugging.": "「設定 > 開発者向けオプション」で「USBデバッグ」をオンにします。",
+ "Plug the phone into this computer with a USB cable that carries data. Does the phone ask what the USB connection is for? Pick 'Transferring files'.": "データ通信対応のUSBケーブルでこのPCに接続します。USB接続の用途を聞かれたら、「ファイル転送」を選びます。",
+ "Unlock the phone: it asks 'Allow USB debugging?'. Tick 'Always allow from this computer' and tap Allow.": "ロックを解除し、「USBデバッグを許可しますか？」の画面で「このパソコンからのUSBデバッグを常に許可する」にチェックを入れて「許可」をタップします。",
+ "Press Test the connection. Not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver).": "「接続テスト」を押します。Windowsで見つからない場合は、スマホのメーカーのUSBドライバーをインストールしてください（Samsung：Samsung Android USB Driver）。",
+ "the phone has not allowed this computer yet": "このPCはまだスマホで許可されていません",
+ "more than one phone is plugged into this computer": "このPCに複数のスマホが接続されています",
+ "no phone is found on the USB of this computer": "このPCのUSBにスマホが見つかりません",
+ "the phone does not answer": "スマホが応答しません",
+ "Unplug the other phones and tablets, and close Android emulators.": "ほかのスマホやタブレットを取り外し、Androidエミュレーターを閉じてください。",
+ "Plug the phone into this computer with a USB cable that carries data (not a charging-only cable).": "データ通信に対応したUSBケーブル（充電専用ケーブルは不可）で、スマホをこのPCに接続してください。",
+ "Does the phone ask what the USB connection is for? Pick 'Transferring files'.": "スマホにUSB接続の用途を選ぶ画面が出たら、「ファイル転送（Transferring files）」を選んでください。",
+ "Still not found on Windows? Install the USB driver of the phone's maker (for a Samsung: the Samsung Android USB Driver), then plug the phone in again.": "Windowsでまだ見つからない場合は、スマホのメーカーのUSBドライバーをインストールし（Samsungの場合：Samsung Android USB Driver）、スマホを接続し直してください。",
+ "AIPlaysAll could not start its connection to the phone: %1.": "AIPlaysAllはスマホとの接続を開始できませんでした：%1。",
+ "No phone: %1.": "スマホなし：%1。",
+ "Connected to %1 over USB.": "%1にUSBで接続しました。"
+}

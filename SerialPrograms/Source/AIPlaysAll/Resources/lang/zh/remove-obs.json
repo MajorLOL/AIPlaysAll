@@ -1,0 +1,12 @@
+{
+ "Stream (experimental)": "直播（实验性）",
+ "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the chat as a column next to it. No other program is needed. The game is the capture card, or the phone. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. The button Start stream of the top bar starts and stops it.": "AIPlaysAll 会自己把游戏画面和声音发送到 Twitch，并附上聊天互动的叠加层，旁边还有一列聊天内容。无需其他程序。游戏画面来自采集卡或手机。串流密钥在 Twitch 上：Creator Dashboard > Settings > Stream > Primary Stream key。顶栏中的“开始直播”按钮用于开始和停止直播。",
+ "Start the stream": "开始直播",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. The stream itself is at the bottom: AIPlaysAll streams to Twitch without OBS.": "与 Twitch 直播有关的一切都在这里：开启“允许聊天发起绕道”（“设置”标签页）后，能自动游玩的程序（火红／叶绿的 AutoStory）会在运行时读取聊天。直播本身的设置在最下方：AIPlaysAll 无需 OBS 即可直播到 Twitch。",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, while a program reads the chat.": "<b>聊天互动的叠加层：</b><br>程序读取聊天时，在画面上显示投票、绕道及其计时器。",
+ "Save the stream key": "保存串流密钥",
+ "AIPlaysAll sends the picture to Twitch itself. The stream key is on Twitch: Creator Dashboard &gt; Settings &gt; Stream &gt; <b>Primary Stream key</b>. Save it in the tab Settings, under Stream.": "AIPlaysAll 会自己把画面发送到 Twitch。串流密钥在 Twitch 上：Creator Dashboard &gt; Settings &gt; Stream &gt; <b>Primary Stream key</b>。请将它保存在“设置”标签页的“直播”下。",
+ "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "Twitch 和 Discord。点击图标可将其开启或关闭，右键点击可打开其面板。点击“开始直播”即可开播。",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save.": "所有实例中结束的每个程序都会记录在这里：运行了多久、如何结束、剧情程序获得的徽章、其计数器中的异色数量，以及回到存档的重置次数。",
+ "card picture shared": "采集卡画面共享"
+}

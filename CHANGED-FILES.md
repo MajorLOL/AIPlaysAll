@@ -464,7 +464,9 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/de.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/es.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/fr.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/ja.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/nl.json`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/zh.json`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/aiplaysall.qrc`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Bold.ttf`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-Medium.ttf`

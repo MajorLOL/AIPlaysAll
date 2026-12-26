@@ -1,0 +1,8 @@
+{
+ "CPU %1": "CPU %1",
+ "RAM %1": "RAM %1",
+ "RAM %1 of %2": "RAM %1 / %2",
+ "The installation that runs uses": "运行中的实例占用",
+ "The %1 installations that run use": "%1 个运行中的实例占用",
+ "The whole PC: %1": "整台电脑：%1"
+}

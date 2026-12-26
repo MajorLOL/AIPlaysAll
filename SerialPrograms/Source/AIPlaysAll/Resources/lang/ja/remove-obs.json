@@ -1,0 +1,12 @@
+{
+ "Stream (experimental)": "配信（実験的）",
+ "AIPlaysAll sends the game and its sound to Twitch itself, with the overlay of the chat's game and the chat as a column next to it. No other program is needed. The game is the capture card, or the phone. The stream key is on Twitch: Creator Dashboard > Settings > Stream > Primary Stream key. The button Start stream of the top bar starts and stops it.": "AIPlaysAllが、ゲームの映像と音声を自分でTwitchに送信します。チャットのゲームのオーバーレイと、横に並ぶチャット欄も付きます。ほかのプログラムは必要ありません。映すゲームは、キャプチャーボードまたはスマホの映像です。ストリームキーはTwitchにあります：クリエイターダッシュボード（Creator Dashboard） > 設定（Settings） > 配信（Stream） > プライマリストリームキー（Primary Stream key）。上部バーの「配信を開始」ボタンで、配信を開始・停止できます。",
+ "Start the stream": "配信を開始",
+ "Everything of the Twitch stream is here: with \"Let the chat deviate\" on (tab Settings), a program with an auto play (the AutoStory of FireRed and LeafGreen) reads the chat while it runs. The stream itself is at the bottom: AIPlaysAll streams to Twitch without OBS.": "Twitch配信に関するものはすべてここにあります。「チャットからの寄り道を許可する」（「設定」タブ）をオンにすると、自動プレイを行うプログラム（ファイアレッド・リーフグリーンのAutoStory）が、実行中にチャットを読み取ります。配信自体の設定は一番下にあります。AIPlaysAllはOBSなしでTwitchに配信します。",
+ "<b>Overlay of the chat's game:</b><br>The vote, the detour and its timer on the picture, while a program reads the chat.": "<b>チャットのゲームのオーバーレイ：</b><br>プログラムがチャットを読み取っている間、投票、寄り道、そのタイマーを映像に重ねて表示します。",
+ "Save the stream key": "ストリームキーを保存",
+ "AIPlaysAll sends the picture to Twitch itself. The stream key is on Twitch: Creator Dashboard &gt; Settings &gt; Stream &gt; <b>Primary Stream key</b>. Save it in the tab Settings, under Stream.": "AIPlaysAllが自分で映像をTwitchに送信します。ストリームキーはTwitchにあります：クリエイターダッシュボード（Creator Dashboard） &gt; 設定（Settings） &gt; 配信（Stream） &gt; <b>プライマリストリームキー（Primary Stream key）</b>。「設定」タブの「配信」に保存してください。",
+ "Twitch and Discord. A click on a logo switches it on or off, a right click opens its panel. Start stream goes live.": "TwitchとDiscordです。ロゴをクリックするとオン/オフが切り替わり、右クリックするとそのパネルが開きます。「配信を開始」で配信が始まります。",
+ "Every program that ends is kept here, from all installations: how long it ran, how it ended, the badges a story program won, the shinies of its counters and the resets back to the save.": "終了したプログラムは、すべてのインスタンスの分がここに記録されます：実行時間、終わり方、ストーリーを進めるプログラムが獲得したジムバッジ、カウンターに記録された色違いの数、セーブまで戻ったリセットの回数。",
+ "card picture shared": "キャプチャー映像の共有"
+}

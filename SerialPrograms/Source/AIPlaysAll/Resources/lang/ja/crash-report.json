@@ -1,0 +1,6 @@
+{
+ "The last run crashed": "前回の実行でクラッシュしました",
+ "AIPlaysAll closed unexpectedly the last time (%1). What went wrong is saved in the folder Debug/%2.": "前回、AIPlaysAllが予期せず終了しました（%1）。何が起きたかの記録は、Debug/%2フォルダーに保存されています。",
+ "Open the folder": "フォルダーを開く",
+ "Not now": "今はしない"
+}

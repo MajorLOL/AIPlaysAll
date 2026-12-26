@@ -1,0 +1,10 @@
+{
+ "No board (USB on the computer)": "无开发板（电脑的 USB）",
+ "The phone sends its screen over USB": "手机通过 USB 传送屏幕画面",
+ "The phone is plugged straight into the computer over USB. AIPlaysAll sees its screen and taps it itself, with adb and scrcpy's server. There is no board, no capture card and no Raspberry Pi.": "手机通过 USB 直接连接到电脑。AIPlaysAll 借助 adb 和 scrcpy 的服务端，自己查看手机屏幕并进行点按。不需要开发板、采集卡或 Raspberry Pi。",
+ "An Android phone with USB debugging turned on, and a USB cable that carries data.": "一部已开启 USB 调试（USB debugging）的 Android 手机，以及一根能传输数据的 USB 线。",
+ "In the setup, pick Android phone and press Test the connection: the screen of the phone should appear.": "在设置向导中选择“Android 手机”，然后点击“测试连接”：应该会出现手机的屏幕画面。",
+ "Slower than a board: every tap goes through the phone's own input, and the picture comes as video over USB. Fine for Pokemon GO, not for games where a fraction of a second counts.": "比开发板慢：每次点按都要经过手机自身的输入，画面则以视频形式通过 USB 传来。用于 Pokémon GO 没有问题，但不适合零点几秒就能决定胜负的游戏。",
+ "The phone straight on the computer's USB: the picture as video from scrcpy's server and the taps through its control, with no network in between.": "手机直接连接电脑的 USB：画面是 scrcpy 服务端传来的视频，点按通过 scrcpy 的控制通道发送，中间不经过网络。",
+ "New, being looked at: a gamepad over UHID, for games with buttons.": "新功能，正在研究中：通过 UHID 模拟手柄，用于需要按键的游戏。"
+}

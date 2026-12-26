@@ -1,0 +1,5 @@
+{
+ "GO Battle League: fight the battles first, in every Pokémon GO app (each account its own battles). Against real trainers: the likeliest to be reported and banned, and never on a stream": "GOバトルリーグ：最初に、すべてのPokémon GOアプリでバトルをする（アカウントごとに別々のバトル）。実際のトレーナーが相手なので、通報されてBAN（アカウント停止）される可能性が最も高く、配信では絶対に使わないこと",
+ "<b>Battles:</b><br>How many battles in one run, for each Pokémon GO app that fights.": "<b>バトル：</b><br>バトルをするPokémon GOアプリごとの、1回の実行でのバトル数です。",
+ "<b>Pokémon GO app:</b><br>In Auto play every Pokémon GO app fights (each one is another account): this is the one that goes first. In the other programs it is the app that is played. Empty: the first app (com.nianticlabs.pokemongo). Otherwise the name of the app, like com.nianticlabs.pokemongo.ares.": "<b>Pokémon GOアプリ：</b><br>Auto playでは、すべてのPokémon GOアプリがバトルをします（それぞれ別のアカウントです）。ここで指定したアプリが最初になります。ほかのプログラムでは、プレイするアプリの指定になります。空欄：1つ目のアプリ（com.nianticlabs.pokemongo）。それ以外は、アプリの名前を入力してください（例：com.nianticlabs.pokemongo.ares）。"
+}

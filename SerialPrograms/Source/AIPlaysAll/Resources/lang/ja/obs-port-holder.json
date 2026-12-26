@@ -1,0 +1,7 @@
+{
+ "Port %1 is held by a program that does not answer, most likely an old AIPlaysAll that hangs. Close it: open Task Manager (Ctrl+Shift+Esc) and end the AIPlaysAll that says \"Not responding\" or has no window; or type \"netstat -ano | findstr :%1\" in a command prompt: the last number is the process id (the PID column of Task Manager). Then try again.": "ポート%1は、応答しないプログラムに使われています。おそらく、固まったまま残っている古いAIPlaysAllです。終了させるには、タスクマネージャー（Ctrl+Shift+Esc）を開き、「応答なし」と表示されているAIPlaysAll、またはウィンドウのないAIPlaysAllを終了してください。または、コマンドプロンプトに「netstat -ano | findstr :%1」と入力してください。最後の数字がプロセスID（タスクマネージャーのPID列）です。そのあと、もう一度試してください。",
+ "Port %1 is held by another program, not by AIPlaysAll. Close that program: \"netstat -ano | findstr :%1\" in a command prompt shows its process id (the last number, the PID column of Task Manager). Then try again.": "ポート%1は、AIPlaysAllではない別のプログラムに使われています。そのプログラムを閉じてください。コマンドプロンプトで「netstat -ano | findstr :%1」を実行すると、プロセスID（最後の数字、タスクマネージャーのPID列）がわかります。そのあと、もう一度試してください。",
+ "Port %1 is in use; AIPlaysAll is still asking who holds it. Try again in a moment.": "ポート%1は使用中です。どのプログラムが使っているかをAIPlaysAllが確認しています。少し待ってから、もう一度試してください。",
+ "Or choose another port for the phone in the settings of OBS.": "または、OBSの設定でスマホ用に別のポートを選んでください。",
+ "Served by another AIPlaysAll window, on the same port: OBS gets the phone from there.": "同じポートを使う別のAIPlaysAllウィンドウが提供しています。OBSはそこからスマホの映像を受け取ります。"
+}

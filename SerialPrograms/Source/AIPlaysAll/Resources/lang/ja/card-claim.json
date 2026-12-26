@@ -1,0 +1,9 @@
+{
+ "another AIPlaysAll window": "別のAIPlaysAllウィンドウ",
+ "installation %1": "インスタンス%1",
+ "installation %1 (%2)": "インスタンス%1（%2）",
+ "The capture card is in use by a program in %1. Windows gives a capture card to one program at a time: stop the program there, or choose another capture card for this installation.": "キャプチャーボードは%1のプログラムが使用中です。Windowsでは、キャプチャーボードを使えるプログラムは一度に1つだけです。そちらのプログラムを停止するか、このインスタンスで別のキャプチャーボードを選んでください。",
+ "The capture card is in use in %1, which did not let go of it. Close that installation, or choose another capture card for this installation.": "キャプチャーボードは%1で使用中で、解放されませんでした。そのインスタンスを閉じるか、このインスタンスで別のキャプチャーボードを選んでください。",
+ "The capture card is in use by a program in %1: its picture is shown here from there. A program here needs the card itself: stop the program there first.": "キャプチャーボードは%1のプログラムが使用中です。映像はそこから受け取ってここに表示しています。ここでプログラムを実行するには、キャプチャーボードそのものが必要なので、先にそちらのプログラムを停止してください。",
+ "The capture card is in use in %1: its picture is shown here from there. Start a program here and the card comes here.": "キャプチャーボードは%1で使用中です。映像はそこから受け取ってここに表示しています。ここでプログラムを開始すると、キャプチャーボードはこちらに移ります。"
+}
