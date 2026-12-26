@@ -40,7 +40,7 @@ flowchart LR
 
 - **Reading the screen** is Pokémon Automation's: inference classes per game (`VideoGames/<game>/Inference`), Tesseract/PaddleOCR and the YOLO models. AIPlaysAll adds its own readers next to them (`AIPlaysAll_PokemonGo*`, `ClaudePlays_Sees`), and on mGBA the game's memory (`AIPlaysAll_FrlgMemory`).
 - **Waiting** goes through `wait_until` with a timeout multiplied by the factor of `AIPlaysAll_WaitTimes` (1 to 3, from the computer, the card and the game).
-- **AI Plays** (`ClaudePlays/`) is a program like the others: the AI chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Another AI program*, the user's own AI program (Claude Code, say) drives it over MCP on 127.0.0.1:28417.
+- **AI Plays** (`ClaudePlays/`) is a program like the others: the AI chooses the actions, the program carries them out with the console's timing (`ClaudePlays_Consoles`, measured by `ClaudePlays_Calibrate`), and FireRed/LeafGreen hand it whole routines (battles, walks, saving). With *Who plays: Another AI program*, the user's own AI program (Claude Code or Codex, say) drives it over MCP on 127.0.0.1:28417.
 
 **The phone** has no capture card or board. The agent of `Mobile/agent` (in AIPlaysAll itself with the phone on USB, `AIPlaysAll_PhoneUsb`) gives the picture (H.264 or JPEG) and takes the touches; the Pokémon GO loop in C++ (`AIPlaysAll_PokemonGoLoop`, `AIPlaysAll_PokemonGoPhone`) plays. The golden files in `Mobile/tests/fixtures` are the reference it is held to.
 

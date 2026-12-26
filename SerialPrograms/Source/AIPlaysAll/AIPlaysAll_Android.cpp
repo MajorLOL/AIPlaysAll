@@ -592,9 +592,9 @@ public:
             "pictures of the phone's screen and the text the program reads from it, and touches and swipes the "
             "screen, or presses BACK. Each step waits for the AI to think, so this is for games that wait (puzzles, "
             "cards, menus, turn by turn), not for quick action.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the phone\" once first, and open the "
             "game on the phone yourself."
         )
         , WHO()

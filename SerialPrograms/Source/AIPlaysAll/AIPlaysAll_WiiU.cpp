@@ -1089,9 +1089,9 @@ public:
             "buttons pressed, buttons and sticks held, a button mashed, the touch screen touched. It sees the "
             "GamePad, not the TV: in a game that shows the game on the TV only, switch it to play on the GamePad "
             "where the game has that.<br>"
-            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": with your Claude API key each "
-            "request is billed to you by Anthropic, and the pictures go to Anthropic. Without a key: let another AI program play, such as Claude "
-            "Code (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the GamePad\" once first."
+            "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+            "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the GamePad\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("wiiu")), LockMode::LOCK_WHILE_RUNNING, 0
