@@ -14,6 +14,7 @@
 #include "Pokemon/Options/Pokemon_StatsHuntFilter.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_BallSelectOption.h"
 #include "VideoGames/PokemonSV/Options/PokemonSV_BattleMoveTable.h"
+#include "PokemonSV_StrengthSap.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -48,6 +49,7 @@ private:
     BooleanCheckBoxOption QUICKBALL;
     BattleMoveTable BATTLE_MOVES;
     Pokemon::StatsHuntIvJudgeFilterTable FILTERS;
+    StrengthSapOption STRENGTH_SAP;
 
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
@@ -55,7 +57,11 @@ private:
 
     bool enter_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     void open_ball_menu(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-    bool run_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    bool run_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t& failed_attack_checks);
+    bool attack_is_wrong(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+        size_t& failed_attack_checks, bool& turn_used
+    );
     bool check_stats(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 };
 

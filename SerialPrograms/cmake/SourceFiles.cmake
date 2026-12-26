@@ -3358,6 +3358,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_EncounterWatcher.h
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.cpp
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_NormalBattleMenus.h
+    Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_OwnHpReader.cpp
+    Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_OwnHpReader.h
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_PostCatchDetector.cpp
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_PostCatchDetector.h
     Source/VideoGames/PokemonSV/Inference/Battles/PokemonSV_ShinySoundDetector.cpp
@@ -3687,6 +3689,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/FastCodeEntry/PokemonSV_VideoFastCodeEntry.h
     Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.cpp
     Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_ThreeSegmentDudunsparceFinder.h
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.cpp
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AutonomousBallThrower.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AutonomousBallThrower.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_ClothingBuyer.cpp
@@ -3699,6 +3703,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsReset.h
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetEventBattle.cpp
     Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsResetEventBattle.h
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StrengthSap.cpp
+    Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StrengthSap.h
     Source/VideoGames/PokemonSV/Programs/Glitches/PokemonSV_CloneItems-1.0.1.cpp
     Source/VideoGames/PokemonSV/Programs/Glitches/PokemonSV_CloneItems-1.0.1.h
     Source/VideoGames/PokemonSV/Programs/Glitches/PokemonSV_RideCloner-1.0.1.cpp
