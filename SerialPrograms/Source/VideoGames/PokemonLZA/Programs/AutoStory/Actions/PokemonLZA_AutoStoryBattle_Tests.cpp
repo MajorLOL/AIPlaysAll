@@ -10,8 +10,8 @@
 #include <string_view>
 #include <vector>
 #include "Common/Cpp/TestRunners/UnitTest.h"
-#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonLZA/Inference/Battles/PokemonLZA_BattleHudDetectors.h"
 #include "VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStory_Tests.h"
 #include "PokemonLZA_AutoStoryBattle.h"
@@ -107,15 +107,19 @@ const LeadHpCase LEAD_HP_CASES[] = {
     {.name = "no panel in the lobby", .file = "de_0205_lobby_start_party1.png"},
 };
 
-class Test_LeadHp : public UnitTest{
+class Test_LeadHp : public ImageUnitTest{
 public:
     explicit Test_LeadHp(const LeadHpCase& test)
-        : UnitTest(std::format("PokemonLZA::AutoStory - the lead's HP bar: {}", test.name))
+        : ImageUnitTest(
+            std::format("PokemonLZA::AutoStory - the lead's HP bar: {}", test.name),
+            {std::format("PokemonLZA/AutoStoryScreenEvents/{}", test.file)}
+        )
         , m_test(test)
     {}
-    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
-        const ImageRGB32 screen(std::format("{}PokemonLZA/AutoStoryScreenEvents/{}", UNIT_TEST_RESOURCE_PATH(), m_test.file));
-        const std::optional<double> hp = read_lead_hp(screen);
+    virtual UnitTestResult run_on_images(
+        Logger&, CancellableScope&, const std::vector<ImageRGB32>& images
+    ) const override{
+        const std::optional<double> hp = read_lead_hp(images[0]);
         if (m_test.at_most == 0){
             return hp ? UnitTestResult(UnitTestResult::FAILED, std::format("Expected no bar, got {:.2f}.", *hp)) : UnitTestResult(true);
         }
