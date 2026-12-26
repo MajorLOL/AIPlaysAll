@@ -233,8 +233,8 @@ back. The options change the plan, the lead being the first of `--team`:
 |---|---|
 | `--moves A,B,C,D` | The lead's moves (`FLAMETHROWER` or `MOVE_FLAMETHROWER`), instead of the ones it learns by itself. Not checked: whether it can learn them. |
 | `--evs N` | Effort values of each stat of the whole team (60 without it). With six numbers, `HP,ATTACK,DEFENSE,SP.ATK,SP.DEF,SPEED`, only the lead's. |
-| `--full-restores N` | The bag's FULL RESTOREs. In battle: below a third of its HP, a turn each. With `--gauntlet` also between the rooms, for who is below 60%, the lead first. 15 with `--gauntlet` (what the story buys), otherwise 0. |
-| `--revives N` | With `--gauntlet`: for who is down after a room. 8 (what the story buys). |
+| `--full-restores N` | The bag's FULL RESTOREs. In battle: below a third of its HP, a turn each. With `--gauntlet` also between the rooms, for who is below 60%, the lead first. 20 with `--gauntlet` (what the story buys), otherwise 0. |
+| `--revives N` | With `--gauntlet`: for who is down after a room. 4 (what the story buys). |
 | `--elixirs N`, `--max-elixirs N` | With `--gauntlet`: used on the lead between the rooms, when less than half of the PP of its attacks is left (a PP counts for the damage of its move), and before the Champion when any is missing. An ELIXIR gives each of its four moves 10 PP, a MAX ELIXIR all of them. 0: the program does not use them, and no shop sells them (they lie on the ground: an ELIXIR on Pokemon Tower 4F and in the Power Plant, and hidden ones, such as the MAX ELIXIRs of Route 17 and Route 23). ETHERs, for one move, are not simulated. |
 | `--retry-room` | With `--gauntlet`: a lost room is played again from the save in front of it (the HP, PP, status and bag of then), 10 tries at most. The program itself starts the League over. |
 

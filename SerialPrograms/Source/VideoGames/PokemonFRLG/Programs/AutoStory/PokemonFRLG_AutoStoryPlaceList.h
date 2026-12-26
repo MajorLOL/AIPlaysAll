@@ -168,6 +168,11 @@ inline std::string story_boxes_place(){
     return "the PC's boxes";
 }
 
+//  The prize money for the Elite Four, earned on Route 13 (chapter 6).
+inline std::string story_prize_money_place(){
+    return "the prize money on Route 13";
+}
+
 //  And the segment of the evolution stones.
 inline std::string story_stones_place(){
     return "the evolution stones";
