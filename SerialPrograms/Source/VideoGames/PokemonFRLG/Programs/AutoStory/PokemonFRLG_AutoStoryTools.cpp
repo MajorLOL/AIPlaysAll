@@ -4048,18 +4048,37 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon){
     story_back_to_overworld(rt, "after saving");
 }
 
-void story_save_and_note(StoryRuntime& rt, size_t resume_at, bool has_pokedex, bool has_pokemon){
-    try{
-        story_save(rt, has_pokedex, has_pokemon);
-    }catch (OperationCancelledException&){
-        if (rt.save_unnoted){
-            rt.console.log("Stopped right after the game saved: the save is noted all the same.", COLOR_BLUE);
+void story_save_or_note_at_stop(const bool& saved, const std::function<void()>& save, const std::function<void()>& note){
+    const auto stopped = [&]{
+        if (saved){
             try{
-                story_saved(rt, resume_at);
+                note();
             }catch (...){}
         }
+    };
+    try{
+        save();
+    }catch (ProgramCancelledException&){        //  The Stop button.
+        stopped();
+        throw;
+    }catch (OperationCancelledException&){      //  A scope around it that ended.
+        stopped();
         throw;
     }
+}
+
+void story_save_and_note(StoryRuntime& rt, size_t resume_at, bool has_pokedex, bool has_pokemon){
+    //  (Not one from before: a save in the bedroom, or one whose texts did not
+    //  close.)
+    rt.save_unnoted = false;
+    story_save_or_note_at_stop(
+        rt.save_unnoted,
+        [&]{ story_save(rt, has_pokedex, has_pokemon); },
+        [&]{
+            rt.console.log("Stopped right after the game saved: the save is noted all the same.", COLOR_BLUE);
+            story_saved(rt, resume_at);
+        }
+    );
     story_saved(rt, resume_at);
 }
 

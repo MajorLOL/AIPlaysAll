@@ -845,6 +845,9 @@ void story_save(StoryRuntime& rt, bool has_pokedex, bool has_pokemon = true);
 //  right after a save at a Pokemon Center left the start at the save
 //  before, so the next run started in the wrong place).
 void story_save_and_note(StoryRuntime& rt, size_t resume_at, bool has_pokedex, bool has_pokemon = true);
+//  The part of it that needs no game (for its test): "save", and "note" if the
+//  program is stopped in it while "saved" is true. The stop itself goes on.
+void story_save_or_note_at_stop(const bool& saved, const std::function<void()>& save, const std::function<void()>& note);
 
 //  Soft reset to the last save. On the load menu, the number of species
 //  caught ("POKeDEX") is read into rt.dex_count_at_load.
