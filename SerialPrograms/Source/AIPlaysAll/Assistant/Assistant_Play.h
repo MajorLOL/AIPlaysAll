@@ -161,12 +161,15 @@ public:
         std::vector<PlayTool> tools;
         //  The most one answer may be, in tokens.
         int max_tokens = 4000;
+        //  What viewers of the stream started (AiUse::VIEWERS).
+        bool viewers = false;
     };
 
     //  Why Claude cannot play right now (no key yet), for the user. Empty
     //  if it can. Throws as "scope" does once the program is stopped.
-    //  "pictures": it is going to get pictures of the game.
-    static std::string why_unavailable(CancellableScope& scope, bool pictures = true);
+    //  "pictures": it is going to get pictures of the game. "viewers": as in
+    //  the Setup.
+    static std::string why_unavailable(CancellableScope& scope, bool pictures = true, bool viewers = false);
 
     //  Who answers when that model of Claude is asked for: that model, or the
     //  other AI that the user chose. For the log. Throws like the one above.

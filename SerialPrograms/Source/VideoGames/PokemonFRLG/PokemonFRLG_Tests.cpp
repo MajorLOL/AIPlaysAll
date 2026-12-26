@@ -54,8 +54,11 @@
 #include "Inference/Menus/PokemonFRLG_SaveCardReader.h"
 #include "Inference/Menus/PokemonFRLG_SummaryMovesReader.h"
 #include "Inference/Menus/PokemonFRLG_TeachScreenReader.h"
+#include "Inference/Menus/PokemonFRLG_TradeScreenReader.h"
 #include "Inference/PokemonFRLG_BattleTextBoxDetector.h"
 #include "Overworld/PokemonFRLG_PokemonCenterFloorReader.h"
+#include "Programs/Trading/PokemonFRLG_DirectCornerReader.h"
+#include "Programs/Trading/PokemonFRLG_TradePlan.h"
 #include "Tests/TestUtils.h"
 
 #include "PokemonFRLG_Tests.h"
@@ -118,6 +121,10 @@ void add_tests(UnitTestDatabase& database){
     add_tests_SaveCardReader(database);
     add_tests_SummaryMovesReader(database);
     add_tests_TeachScreenReader(database);
+    //  AIPlaysAll: the trade between two Switches.
+    add_tests_TradeScreenReader(database);
+    add_tests_DirectCornerReader(database);
+    TradePlan::add_tests(database);
 }
 
 

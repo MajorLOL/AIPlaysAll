@@ -512,7 +512,8 @@ std::unique_ptr<QDialog> make_update_dialog(
 
                 if (!in_place){
                     QString why;
-                    if (!install_side_by_side(package, beside_folder, target.data, why, target.program)){
+                    bool sign_in_again = false;
+                    if (!install_side_by_side(package, beside_folder, target.data, why, target.program, &sign_in_again)){
                         log_line("installing next to this copy failed: " + why.toStdString(), COLOR_RED);
                         status->setText(tr_ui("Not installed: %1").arg(why).toHtmlEscaped());
                         dialog_pointer->setProperty(BUSY_PROPERTY, false);
@@ -526,8 +527,12 @@ std::unique_ptr<QDialog> make_update_dialog(
                     later->setEnabled(true);
                     QDir(folder).removeRecursively();
                     log_line("build " + latest.toStdString() + " is installed in " + beside_folder.toStdString());
-                    status->setText(tr_ui("Build %1 is installed in %2. This copy stays as it is.")
-                        .arg(latest, QDir::toNativeSeparators(QDir::cleanPath(beside_folder))).toHtmlEscaped());
+                    QString installed = tr_ui("Build %1 is installed in %2. This copy stays as it is.")
+                        .arg(latest, QDir::toNativeSeparators(QDir::cleanPath(beside_folder)));
+                    if (sign_in_again){
+                        installed += " " + tr_ui("In the new one, sign in with ChatGPT again: a sign-in works in one copy.");
+                    }
+                    status->setText(installed.toHtmlEscaped());
                     later->setText(tr_ui("Close"));
                     start_new->show();
                     QObject::connect(start_new, &QPushButton::clicked, dialog_pointer, [=]{

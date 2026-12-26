@@ -21,6 +21,7 @@ namespace Assistant{
 enum class AiService{
     CLAUDE,         //  Claude, at Anthropic's own API (the default).
     OPENAI,         //  GPT, at OpenAI's own API (Assistant_OpenAi.h).
+    CHATGPT,        //  The same, on the user's ChatGPT plan (Assistant_ChatGpt.h).
     OPENROUTER,     //  Nearly every AI, at https://openrouter.ai (Assistant_OpenRouter.h).
     LOCAL,          //  A model of the user's own, or one at an address they entered.
     NOT_KNOWN,      //  One that a later version of the program can ask, and this one cannot.
@@ -30,8 +31,18 @@ enum class AiService{
 enum class AiUse{
     CHAT,           //  The chat of the panel.
     PLAY,           //  All that plays or watches a game: AI Plays, the rescue, the
-                    //  detours of the chat, the commentary, the look at a running program.
+                    //  commentary, the look at a running program.
+    VIEWERS,        //  What the viewers of the stream start: the detours of the chat,
+                    //  and an answer to one of them. The one that plays does it, as
+                    //  long as its service allows that (see serves()).
 };
+
+
+//  Whether a service may be asked for that: a ChatGPT plan is for its user alone
+//  (OpenAI's terms), not for what somebody else starts.
+inline bool serves(AiService service, AiUse use){
+    return service != AiService::CHATGPT || use != AiUse::VIEWERS;
+}
 
 
 //  What a model costs and what it can do, as far as it is known.
@@ -51,6 +62,8 @@ struct ModelFacts{
     int long_tokens = 0;
     double long_input = 1;
     double long_output = 1;
+    //  It costs a part of what the user's plan allows, not money by the token.
+    bool on_plan = false;
     //  Not empty: the price is not known, and this is that of the model with this
     //  name.
     QString counted_like;
