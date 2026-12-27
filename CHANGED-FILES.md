@@ -1460,6 +1460,21 @@ AIPlaysAll's own:
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
 
+## AI Plays: Game Boy games, challenge rules, reading aloud, Suika Game, Balatro and Nintendo DS (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_Balatro.cpp`, `ClaudePlays_BalatroCards.cpp`, `ClaudePlays_BalatroScore.*`, `ClaudePlays_BattleBrain.*`, `ClaudePlays_BattleBrainData.cpp`, `ClaudePlays_Challenge.*`, `ClaudePlays_DualScreen.*`, `ClaudePlays_DualScreenButtons.cpp`, `ClaudePlays_EasyStart.*`, `ClaudePlays_EasyStartWidget.*`, `ClaudePlays_Emulator.*`, `ClaudePlays_Expert.*`, `ClaudePlays_Orders.*`, `ClaudePlays_OrdersWidget.*`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Suika.*`, `ClaudePlays_SuikaSees.cpp`, `ClaudePlays_TilePath.*`, and the tests `ClaudePlays_*_Tests.cpp` of these and of the Engine
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/GameBoy/`: `ClaudePlays_ExactPad.*`, `ClaudePlays_GoldSilverCrystal*`, `ClaudePlays_LinksAwakening*`, `ClaudePlays_MarioLand*`, `ClaudePlays_Metroid2*`, `ClaudePlays_RedBlueYellow*`, `ClaudePlays_TradingCardGame*`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Speaker.*`, `AIPlaysAll_WindowTouch.*`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeBattle.*`, `PokemonFRLG_ClaudeChallenge.*`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `ai-plays-aloud.json`, `ai-plays-emulator.json`, `challenge-rules.json`, `game-boy-start.json`, `nintendo-ds.json`, `suika-balatro.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_AnyGame.*`, `ClaudePlays_Consoles.cpp`, `ClaudePlays_Engine.*`, `ClaudePlays_GameCard.*`, `ClaudePlays_Games.*`, `ClaudePlays_KnownGames.cpp`, `ClaudePlays_Program.*`
+- M `SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_3DS.*`, `AIPlaysAll_Android.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaCore.*`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.*`, `AIPlaysAll_Vita.cpp`, `AIPlaysAll_WiiU.cpp`, `AIPlaysAll_WindowVideo.*`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.*`, `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/MgbaLink/`: `MgbaLink_Connection.*`, `MgbaLink_KeySender.*`, `MgbaLink_KeySender_Tests.cpp`, `MgbaLink_Pacer.*`, `MgbaLink_Protocol.*`, `MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.*`, `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/StaticRegistrationQt.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `mGBA/bridge.lua` (bridge-0.4), `mGBA/bridge_test.lua`, `mGBA/PROTOCOL.md`, `mGBA/README.md`
+
 ## AI Comparison: which AI plays best (26 December 2026)
 
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp`, `ClaudePlays_Trials.h`, `ClaudePlays_TrialsTable.cpp`, `ClaudePlays_TrialsTable.h`

@@ -36,6 +36,7 @@
 
 #include <stdint.h>
 #include <chrono>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <string>
@@ -51,6 +52,9 @@ class ImageViewRGB32;
 
 namespace AIPlaysAll{
 namespace ClaudePlays{
+
+class GameBus;
+class GameExpert;
 
 
 //  The controller of a session, as Claude knows it.
@@ -115,6 +119,11 @@ const PadLayout& psclassic_controller_layout();
 //  The Game Boy that the built-in mGBA plays: A, B, START, SELECT and the
 //  d-pad. No console and no capture card, no sticks and no HOME.
 const PadLayout& game_boy_layout();
+//  The same for a Game Boy Advance: with L and R.
+const PadLayout& game_boy_advance_layout();
+//  A Nintendo DS in an emulator: with X and Y too. The touch screen is no part of
+//  it (ClaudePlays_DualScreen.h).
+const PadLayout& nintendo_ds_layout();
 //  The layout of a kind of pad.
 const PadLayout& pad_layout(PadKind pad);
 
@@ -191,6 +200,29 @@ public:
         action();
         return true;
     }
+
+    //  Until everything held and pressed so far has been done on the console.
+    virtual void settle(){
+        screen([](const ImageViewRGB32&){});
+    }
+
+    //  An emulator that follows this program. The game's memory
+    //  (ClaudePlays_Expert.h). Null: a console, which gives none.
+    virtual GameBus* bus(){ return nullptr; }
+    //  The game stands still from now on, until the next hold(), mash() or
+    //  wait(): the AI thinks as long as it likes, and the enemies wait. False:
+    //  this console cannot (a real one).
+    virtual bool stand_still(){ return false; }
+    //  It goes on by itself again (at the end of a session).
+    virtual void run_on(){}
+    //  Whether keep_place() and go_back() work here (a built-in emulator).
+    virtual bool can_go_back() const{ return false; }
+    //  Keeps the game as it is now in place number "slot" (0 to
+    //  PLACES - 1), or puts the game back to what was kept there. False: that
+    //  did not work.
+    static constexpr size_t PLACES = 8;
+    virtual bool keep_place(size_t slot){ (void)slot; return false; }
+    virtual bool go_back(size_t slot){ (void)slot; return false; }
 };
 
 
@@ -211,6 +243,10 @@ struct GameFacts{
     //  usually has (PadLayout::yes_no): a Japanese PlayStation game
     //  (japanese_yes_no()). Empty: the controller's.
     std::string yes_no;
+    //  What the expert of the game says (GameExpert::instructions(), filled in
+    //  by AnyGame), and whether it reads the game's memory.
+    std::string expert_notes;
+    bool expert_reads_memory = false;
 };
 
 struct AnyGameOptions{
@@ -229,6 +265,12 @@ struct AnyGameOptions{
     //  The console's readers say what they recognize on the screen
     //  (PlayConsole::sees()): Claude is told how much that is worth.
     bool readers = false;
+    //  The game stands still while the AI thinks, and goes on for as long as an
+    //  action lasts (PlayConsole::stand_still(): only an emulator can).
+    bool stand_still = false;
+    //  The AI may take its last actions back: before each of them the program
+    //  keeps the place (PlayConsole::can_go_back()).
+    bool go_back = false;
     //  How presses are played on the console, and how late its picture
     //  comes (ClaudePlays_Consoles.h).
     InputTiming timing;
@@ -259,14 +301,21 @@ class Rounds;
 
 class AnyGame : public Game{
 public:
-    AnyGame(PlayConsole& console, GameFacts facts, AnyGameOptions options);
+    //  "expert": what the program knows of this very game (ClaudePlays_Expert.h).
+    //  Null: nothing.
+    AnyGame(
+        PlayConsole& console, GameFacts facts, AnyGameOptions options,
+        std::shared_ptr<GameExpert> expert = nullptr
+    );
 
     virtual std::vector<PlayTool> tools() const override;
     virtual std::string instructions() const override;
     virtual std::string screen() override;
+    virtual void ai_thinks() override;
     virtual PlayResult run(const PlayCall& call) override;
     virtual void player_played() override;
     virtual std::string tried() const override;
+    virtual std::string advice() const override;
     //  An action that is not one of these tools was done on the console (a
     //  touch): whether it changed anything shows in the next picture.
     void done(const PlayCall& call);
@@ -281,12 +330,39 @@ private:
     std::shared_ptr<Rounds> m_rounds;
     //  Where the game is in the capture (content_box()).
     PictureBox m_box;
+    std::shared_ptr<GameExpert> m_expert;
+    //  The AI was told that the memory cannot be read.
+    bool m_told_no_memory = false;
+
+    //  A place that was kept before an action of the AI's (its words).
+    struct Place{
+        size_t slot;
+        std::string action;
+    };
+    //  The oldest first.
+    std::deque<Place> m_places;
+    size_t m_next_place = 0;
 
     //  The small picture of the screen, of the game's part of it; and with
     //  it the box looked for again.
     ScreenThumb look_at_screen();
     //  run(), inside PlayConsole::interruptible().
     PlayResult run_on_console(const PlayCall& call);
+
+    //  What the expert says of the game as it is now, as the end of a result.
+    //  Empty: nothing.
+    std::string knows();
+    //  Runs one of the expert's tools.
+    PlayResult ask_expert(const PlayCall& call);
+    //  The game stands still from here on, if it can and the user wants it to.
+    bool stand_still();
+    //  The place in front of an action is kept, or not after all: nothing was
+    //  done.
+    void keep_place(const std::string& action);
+    void drop_place();
+    //  Puts the game back to before the last "actions" actions, and says what
+    //  came of it. False: that did not work.
+    bool go_back(size_t actions, std::string& text);
 };
 
 
@@ -340,9 +416,11 @@ bool is_recent(WallClock taken);
 //  menu that moved, a number), not left out: the AI goes by this line to tell
 //  whether a press did anything. "before": before the action. "after" and
 //  "later": two pictures after it, a moment apart. "acted": something was
-//  pressed.
+//  pressed. "stopped": the game stands still since "later" ("after" can be
+//  without a picture then: nobody knows whether anything moved).
 std::string screen_line(
-    const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted
+    const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted,
+    bool stopped = false
 );
 
 

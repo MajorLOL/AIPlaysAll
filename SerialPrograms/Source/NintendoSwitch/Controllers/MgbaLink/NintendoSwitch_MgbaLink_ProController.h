@@ -55,6 +55,31 @@ public:
     std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const{
         return m_sender.read_memory(address, bytes);
     }
+    //  AIPlaysAll: whether "address" can be one of a bank of a Game Boy game
+    //  (MgbaLink::banked_address()).
+    bool reads_banks() const{
+        return m_sender.reads_banks();
+    }
+
+    //  AIPlaysAll: the game stands still from now on, until the next command
+    //  of this controller, however long that takes (KeySender::stand_still()).
+    //  Wait for all commands first. False: there is no emulator.
+    bool stand_still(){
+        return m_sender.stand_still();
+    }
+    //  AIPlaysAll: it goes on by itself.
+    void run_on(){
+        m_sender.run_on();
+    }
+    bool is_standing_still() const{
+        return m_sender.is_standing_still();
+    }
+
+    //  AIPlaysAll: writes a save state for load_state(). The game goes on (or
+    //  stands) as it was.
+    void save_state(std::string_view file) const{
+        m_sender.save_state(file);
+    }
 
 
     //  The ProController interface. Callers reach it through ProController

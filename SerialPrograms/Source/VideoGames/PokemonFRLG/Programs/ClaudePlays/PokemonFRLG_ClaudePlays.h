@@ -28,6 +28,8 @@
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_External.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Orders.h"
+#include "PokemonFRLG_ClaudeChallenge.h"
 #include "PokemonFRLG_ClaudeRules.h"
 
 namespace PokemonAutomation{
@@ -225,7 +227,11 @@ private:
     EnumDropdownOption<Picture> PICTURE;
     BooleanCheckBoxOption ALLOW_SAVE;
     ClaudeRulesOption RULES;
+    //  A Nuzlocke, a solo run: what the player's challenge forbids.
+    ClaudeChallengeOption CHALLENGE;
     BooleanCheckBoxOption OVERLAY_NOTES;
+    //  The player tells the AI something, a voice reads it out, viewers vote.
+    AIPlaysAll::ClaudePlays::PlayerOptions TELL;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
     //  The user takes over with the keyboard.
     AIPlaysAll::ClaudePlays::TakeoverOptions TAKEOVER;

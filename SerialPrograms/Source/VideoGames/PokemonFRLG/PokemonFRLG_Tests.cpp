@@ -40,6 +40,8 @@
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
 #include "Programs/ClaudePlays/PokemonFRLG_AiTrials.h"
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h"
+#include "Programs/ClaudePlays/PokemonFRLG_ClaudeBattle.h"
+#include "Programs/ClaudePlays/PokemonFRLG_ClaudeChallenge.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
@@ -94,6 +96,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxSelectionModeDetector(database);
     add_tests_BoxSorter(database);
     add_tests_ClaudeAdvice(database);
+    add_tests_ClaudeBattle(database);
+    add_tests_ClaudeChallenge(database);
     add_tests_EggBreeder(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);

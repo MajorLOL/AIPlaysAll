@@ -166,6 +166,18 @@ std::unique_ptr<VideoSource> VideoSourceDescriptor_Window::make_VideoSource(
 
 
 
+namespace{
+std::atomic<int> whole_windows{0};
+}
+WholeWindow::WholeWindow(){
+    whole_windows++;
+}
+WholeWindow::~WholeWindow(){
+    whole_windows--;
+}
+
+
+
 //  Takes the pictures of the window. It lives in a thread of its own with an
 //  event loop (GlobalThreadPools::qt_event_threadpool()), where Qt hands them
 //  over and where they are worked on: the program's window does not wait.
@@ -348,7 +360,9 @@ private:
                 window = inside;
             }
         }
-        part = m_source.m_black_bars ? m_bars.look(raw, window, now) : window;
+        part = m_source.m_black_bars && whole_windows.load(std::memory_order_relaxed) == 0
+            ? m_bars.look(raw, window, now)
+            : window;
         return put_on_canvas(raw, part, m_source.m_resolution.width, m_source.m_resolution.height);
     }
 

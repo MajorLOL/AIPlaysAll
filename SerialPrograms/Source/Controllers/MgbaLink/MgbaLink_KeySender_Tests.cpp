@@ -378,7 +378,42 @@ private:
 };
 
 
+//  A pacer that holds the emulator still says so again and again, and grants
+//  nothing.
+class Test_PacerHolds : public UnitTest{
+public:
+    Test_PacerHolds()
+        : UnitTest("Controllers::MgbaLink - pacer - it keeps an emulator standing still")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::optional<std::vector<std::string>> commands = with_fake_link(
+            logger,
+            [&](ThreadPool& thread_pool, LinkRegistry&, const std::string&, std::shared_ptr<Connection> connection){
+                Pacer pacer(logger, thread_pool, connection, Pacer::HoldStill(), milliseconds(20));
+                std::this_thread::sleep_for(milliseconds(400));
+            }
+        );
+        if (!commands){
+            return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
+        }
+        size_t holds = 0;
+        for (const std::string& line : *commands){
+            if (line == "GRANT 0"){
+                holds++;
+            }else if (line.starts_with("GRANT ")){
+                return "it granted frames: " + join_lines(*commands);
+            }
+        }
+        //  (20 of them on a computer that has nothing else to do.)
+        return holds >= 2 && holds <= 20
+            ? UnitTestResult(true)
+            : UnitTestResult(std::format("it said so {} times", holds));
+    }
+};
+
+
 void add_pacer_tests(UnitTestDatabase& database){
+    database.add<Test_PacerHolds>();
     const PacerCase PACER_CASES[] = {
         {
             //  About 18 frames in 300 ms, one GRANT per new frame. The pacer
@@ -833,6 +868,211 @@ private:
 };
 
 
+//  AIPlaysAll: the emulator stands still while somebody thinks, and goes on
+//  with the next keys.
+enum class StandStep{
+    PUSH,
+    WAIT_FOR_ALL,
+    STAND_STILL,
+    THINK,
+    CANCEL,
+    LOAD,
+    RUN_ON,
+};
+struct StandAction{
+    StandStep step = StandStep::PUSH;
+    uint16_t mask = 0;
+    milliseconds duration{};
+    std::string file = {};
+};
+struct StandCase{
+    std::string name;
+    std::vector<StandAction> actions;
+    //  "KEYS <mask>", "hold" (one GRANT 0 or more in a row), "[" and "]" around
+    //  the time that somebody thinks, and the rest as it is sent. The grants of
+    //  the pacer only where none may be: "run" in that time, or after it and
+    //  before the first keys.
+    std::vector<std::string> commands;
+    //  What is_standing_still() says at the end.
+    bool stands_at_end = false;
+};
+
+StandAction stand_push(uint16_t mask, int ms){
+    return StandAction{.step = StandStep::PUSH, .mask = mask, .duration = milliseconds(ms)};
+}
+StandAction stand_step(StandStep step){
+    return StandAction{.step = step, .duration = milliseconds(100)};
+}
+
+class Test_StandStill : public UnitTest{
+public:
+    Test_StandStill(StandCase test_case)
+        : UnitTest(std::format("Controllers::MgbaLink - key sender stands still - {}", test_case.name))
+        , m_case(std::move(test_case))
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string wrong;
+        std::optional<std::vector<std::string>> commands = with_fake_link(
+            logger,
+            [&](ThreadPool& thread_pool, LinkRegistry& registry, const std::string& address, std::shared_ptr<Connection> connection){
+                //  Between the commands of the sender. (The bridge does not know it.)
+                auto note = [&](const std::string& word){
+                    try{
+                        connection->command("NOTE " + word);
+                    }catch (ConnectionException&){}
+                };
+                LinkRegistry nowhere;
+                KeySender lost(logger, thread_pool, nowhere, address);
+                if (lost.stand_still() || lost.is_standing_still()){
+                    wrong += "it stands still without a connection; ";
+                }
+                lost.run_on();
+                KeySender sender(logger, thread_pool, registry, address);
+                for (const StandAction& action : m_case.actions){
+                    switch (action.step){
+                    case StandStep::PUSH:
+                        sender.push(nullptr, action.mask, action.duration);
+                        break;
+                    case StandStep::WAIT_FOR_ALL:
+                        sender.wait_for_all(nullptr);
+                        break;
+                    case StandStep::STAND_STILL:
+                        if (!sender.stand_still() || !sender.is_standing_still()){
+                            wrong += "it does not stand still; ";
+                        }
+                        break;
+                    case StandStep::THINK:
+                        note("[");
+                        std::this_thread::sleep_for(action.duration);
+                        note("]");
+                        break;
+                    case StandStep::CANCEL:
+                        sender.cancel();
+                        break;
+                    case StandStep::LOAD:
+                        try{
+                            sender.jump(JumpCommand::load_state(action.file));
+                        }catch (ConnectionException&){}
+                        break;
+                    case StandStep::RUN_ON:
+                        sender.run_on();
+                        break;
+                    }
+                }
+                if (sender.is_standing_still() != m_case.stands_at_end){
+                    wrong += m_case.stands_at_end ? "it no longer stands still; " : "it still stands still; ";
+                }
+            }
+        );
+        if (!commands){
+            return UnitTestResult(UnitTestResult::SKIPPED, "No free port for the fake bridge.");
+        }
+        std::vector<std::string> kept;
+        bool no_grants = false;
+        for (const std::string& line : *commands){
+            if (line == "GRANT 0"){
+                if (kept.empty() || kept.back() != "hold"){
+                    kept.emplace_back("hold");
+                }
+            }else if (line == std::format("GRANT {}", KeySender::RUN_ON_GRANT)){
+                kept.emplace_back("run-on");
+            }else if (line.starts_with("GRANT ")){
+                if (no_grants && kept.back() != "run"){
+                    kept.emplace_back("run");
+                }
+            }else if (line.starts_with("KEYS ")){
+                kept.emplace_back("KEYS " + line.substr(line.rfind(' ') + 1));
+                no_grants = false;
+            }else if (line.starts_with("LOAD ")){
+                kept.emplace_back(line);
+            }else if (line.starts_with("NOTE ")){
+                kept.emplace_back(line.substr(5));
+                no_grants = true;
+            }
+        }
+        if (!wrong.empty()){
+            return UnitTestResult(wrong + join_lines(*commands));
+        }
+        if (kept != m_case.commands){
+            return std::format("the bridge saw {}, expected {}", join_lines(kept), join_lines(m_case.commands));
+        }
+        return true;
+    }
+
+private:
+    StandCase m_case;
+};
+
+void add_stand_still_tests(UnitTestDatabase& database){
+    const StandCase CASES[] = {
+        {
+            //  Nothing is granted meanwhile, and the next keys are there before
+            //  the first grant.
+            .name = "the next keys end it",
+            .actions = {
+                stand_push(GBA_KEY_A, 80), stand_step(StandStep::WAIT_FOR_ALL),
+                stand_step(StandStep::STAND_STILL), stand_step(StandStep::THINK), stand_step(StandStep::STAND_STILL),
+                stand_push(GBA_KEY_B, 80), stand_step(StandStep::WAIT_FOR_ALL),
+            },
+            .commands = {"hold", "KEYS 1", "KEYS 0", "hold", "[", "]", "hold", "KEYS 2", "KEYS 0", "run-on"},
+        },
+        {
+            .name = "a cancel ends it",
+            .actions = {
+                stand_push(GBA_KEY_A, 80), stand_step(StandStep::WAIT_FOR_ALL),
+                stand_step(StandStep::STAND_STILL), stand_step(StandStep::THINK),
+                stand_step(StandStep::CANCEL),
+            },
+            .commands = {"hold", "KEYS 1", "KEYS 0", "hold", "[", "]", "hold", "KEYS 0", "run-on"},
+        },
+        {
+            .name = "a load leaves it standing, on the new frame",
+            .actions = {
+                stand_push(GBA_KEY_A, 80), stand_step(StandStep::WAIT_FOR_ALL),
+                stand_step(StandStep::STAND_STILL),
+                StandAction{.step = StandStep::LOAD, .file = "9000"},
+                stand_step(StandStep::THINK),
+            },
+            .commands = {"hold", "KEYS 1", "KEYS 0", "hold", "LOAD 9000", "hold", "KEYS 0", "[", "]", "hold", "run-on"},
+            .stands_at_end = true,
+        },
+        {
+            .name = "a load that fails leaves it standing",
+            .actions = {
+                stand_step(StandStep::STAND_STILL),
+                StandAction{.step = StandStep::LOAD, .file = "missing"},
+                stand_step(StandStep::THINK),
+            },
+            .commands = {"hold", "LOAD missing", "[", "]", "hold", "run-on"},
+            .stands_at_end = true,
+        },
+        {
+            .name = "running on by itself",
+            .actions = {
+                stand_push(GBA_KEY_A, 80), stand_step(StandStep::WAIT_FOR_ALL),
+                stand_step(StandStep::STAND_STILL), stand_step(StandStep::THINK),
+                stand_step(StandStep::RUN_ON), stand_push(GBA_KEY_NONE, 100), stand_step(StandStep::WAIT_FOR_ALL),
+            },
+            .commands = {"hold", "KEYS 1", "KEYS 0", "hold", "[", "]", "hold", "run", "KEYS 0", "run-on"},
+        },
+        {
+            //  A key that was held when it began: released, on a frame that
+            //  comes soon (not where the clock of before would be by now).
+            .name = "the end of the program while it stands still with a key held",
+            .actions = {
+                stand_push(GBA_KEY_A, 80),
+                stand_step(StandStep::STAND_STILL), stand_step(StandStep::THINK),
+            },
+            .commands = {"hold", "KEYS 1", "hold", "[", "]", "hold", "KEYS 0", "run-on"},
+            .stands_at_end = true,
+        },
+    };
+    for (const StandCase& test_case : CASES){
+        database.add<Test_StandStill>(test_case);
+    }
+}
+
+
 void add_load_tests(UnitTestDatabase& database){
     const ReanchorCase LOAD_CASES[] = {
         {
@@ -912,6 +1152,7 @@ void add_key_sender_tests(UnitTestDatabase& database){
     add_pacer_tests(database);
     add_sender_tests(database);
     add_sender_cancel_tests(database);
+    add_stand_still_tests(database);
     add_load_tests(database);
     add_reset_and_drop_tests(database);
 }

@@ -1562,6 +1562,12 @@ public:
         }else if (m_console_again){
             m_console_again = false;
             go_games(m_games_back);
+        }else if (m_result.console_chosen && m_result.console_code == "mgba"){
+            //  The built-in emulator: nothing to connect, the games come next.
+            if (m_request.ask_board){
+                m_result.board_done = true;
+            }
+            end_installation();
         }else if (m_result.console_chosen && is_net_console(m_result.console_code)){
             //  A Wii U has no board either (a Raspberry Pi is its GamePad), nor
             //  a Vita or a 3DS (vita-agent-bridge, or Luma3DS and NTR-HR, take
@@ -5962,10 +5968,13 @@ public:
     //  opened from the settings) let go of their card as long as it is there,
     //  and take the one that was chosen afterwards. Without a choice yet it
     //  starts on a card that no other installation has open.
-    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false)
+    //  "no_card": a console that needs none (the Game Boy, in the built-in
+    //  emulator): no card is looked for, and no webcam is opened instead.
+    explicit LiveInput(bool synthetic, const PhoneSource& phone = PhoneSource(), bool choosing = false, bool no_card = false)
         : m_synthetic(synthetic)
         , m_phone_mode(phone.active)
         , m_choosing(choosing)
+        , m_no_card(no_card)
     {
         m_clock.start();
         if (m_choosing){
@@ -5990,6 +5999,9 @@ public:
             return;
         }
         refresh_devices();
+        if (m_no_card){
+            return;
+        }
         if (m_synthetic){
             m_video_names = QStringList{"USB3 Video", "HD60 X"};
             m_device_ids.clear();
@@ -6131,6 +6143,10 @@ public:
     bool phone() const{
         return m_phone_mode;
     }
+    //  The console needs no capture card.
+    bool no_card() const{
+        return m_no_card;
+    }
     void select_video(int index, bool remember = true){
         if (m_phone_mode){
             return;
@@ -6205,7 +6221,13 @@ public:
     //  warning for as long as the program ran (build 145). The phone's picture
     //  comes from its agent to both: it is kept.
     void borrow(std::function<QImage(double& fps, int width, QSize& full)> source){
-        if (m_phone_mode || m_synthetic || !source || m_borrowed){
+        if (m_phone_mode || m_synthetic || !source){
+            return;
+        }
+        if (m_borrowed){
+            //  The card is let go of already: the game of the emulator, that
+            //  the page showed, is now the program's.
+            m_borrowed = std::move(source);
             return;
         }
         stop_video();
@@ -6221,6 +6243,12 @@ public:
             return;
         }
         m_borrowed = nullptr;
+        if (m_no_card){
+            m_picture = QImage();
+            m_has_picture = false;
+            m_fps = 0;
+            return;
+        }
         select_video(m_video_index, false);
     }
     bool borrowed() const{
@@ -6640,7 +6668,7 @@ private:
     }
 
     void refresh_devices(){
-        if (m_synthetic){
+        if (m_synthetic || m_no_card){
             return;
         }
         const QList<QByteArray> before = m_device_ids;
@@ -6753,7 +6781,7 @@ private:
     //  picture (card_notice()), and once in the log. Not of a card that is
     //  picked on the page of the setup that asks for it.
     void look_for_missing_card(){
-        if (m_synthetic){
+        if (m_synthetic || m_no_card){
             return;
         }
         const QString name = setup_card_name();
@@ -6992,6 +7020,8 @@ private:
     bool m_phone_mode = false;
     //  The page that asks for the card, and a page that waits for it.
     bool m_choosing = false;
+    //  The console needs no card (see the constructor).
+    bool m_no_card = false;
     bool m_suspended = false;
     std::unique_ptr<MobileVideo> m_phone_video;
     std::shared_ptr<MobileAudio> m_phone_audio;
@@ -7230,7 +7260,7 @@ public:
         , m_game_info(&canvas.request().games[(size_t)game])
         , m_game_name(canvas.request().games[(size_t)game].name)
         , m_build(canvas.request().build)
-        , m_input(canvas.test_mode(), phone_source(canvas))
+        , m_input(canvas.test_mode(), phone_source(canvas), false, canvas.console_code() == "mgba")
         , m_probe(canvas.app_folder(), canvas.scan_override())
         , m_test_probe(canvas.test_mode())
     {
@@ -8408,6 +8438,7 @@ private:
             m_run_spans.back().second = m_clock;
         }
         m_input.give_back();
+        m_shows_game = false;
         //  Started again by itself after a minute (AIPlaysAll_AutoRestart.h)?
         //  Only the program that ran here, still the one picked.
         cancel_auto_restart();
@@ -9299,6 +9330,30 @@ private:
                 m_wide.target = count_controls(widget) >= MANY_OPTIONS ? 1.0 : 0.0;
             }
         }
+        show_game();
+    }
+    //  A game that the options have a button for (a Game Boy's, in the emulator
+    //  that is built into the program): its picture is shown, not the capture
+    //  card's, as soon as its file is chosen.
+    void show_game(){
+        if (m_run != RunState::NONE){
+            return;
+        }
+        std::function<QImage(double& fps, int width, QSize& full)> picture;
+        if (m_options != nullptr){
+            picture = m_options->game_picture();
+        }
+        if (picture){
+            m_input.borrow(std::move(picture));
+            if (!m_shows_game && m_input.borrowed() && !m_wide_user){
+                //  Wide options lie over the picture: the game is seen at once.
+                m_wide.target = 0.0;
+            }
+            m_shows_game = m_input.borrowed();
+        }else if (m_shows_game){
+            m_shows_game = false;
+            m_input.give_back();
+        }
     }
     //  How many things there are to set in the options.
     static int count_controls(QWidget* widget){
@@ -9343,6 +9398,7 @@ private:
             m_options_target = wanted;
             m_select_rest = 0;
             release_options();
+            show_game();
         }
         if (!m_options_target.isEmpty() && m_options_for.isEmpty()){
             m_select_rest += dt;
@@ -9355,6 +9411,7 @@ private:
             m_dirty_for += dt;
             if (m_dirty_for >= 1.0){
                 flush_options();
+                show_game();
             }
         }
         place_options();
@@ -10069,6 +10126,7 @@ private:
             QString sub = m_input.phone()
                 ? (m_input.error().isEmpty() ? T("Waiting for the phone.") : m_input.error())
                 : m_input.card_missing() ? m_input.card_notice()
+                : m_input.no_card() ? T("Choose your game file with the button in the options of AI Plays.")
                 : m_input.video_names().isEmpty() ? T("Connect a capture card.") : (m_input.error().isEmpty() ? T("Waiting for the card.") : m_input.error());
             draw_text_cy(painter, title, box.center().x(), box.center().y() - 18, ui_font(34, 600), white(0.75 * a), Qt::AlignHCenter);
             int line = 0;
@@ -10088,7 +10146,7 @@ private:
         panel(painter, box, 24, QColor(), white(0.26 * a), 1.6);
 
         //  "Live", and the size of the picture.
-        if (m_input.video_index() >= 0){
+        if (m_input.video_index() >= 0 || m_shows_game){
             const bool live = m_input.live() && !m_input.bars();
             const QString text = live ? T("Live") : T("No signal");
             const QFont font = ui_font(21, 600);
@@ -10145,7 +10203,8 @@ private:
         }
 
         //  The name of the card (a list when there are more), and the sound.
-        const QString source = m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()]
+        const QString source = m_shows_game || m_input.no_card() ? T("Built-in emulator")
+            : m_input.video_index() >= 0 ? m_input.video_names()[m_input.video_index()]
             : m_input.card_missing() ? m_input.missing_card() : T("No capture card");
         const QFont font = ui_font(25, 600);
         //  The button "i" after the name: what AIPlaysAll knows of the card,
@@ -10185,7 +10244,7 @@ private:
     //  check reads it from this picture. Only for the Switch 1 and 2: the
     //  picker is theirs.
     bool colors_offered() const{
-        if (m_canvas == nullptr || m_input.phone()){
+        if (m_canvas == nullptr || m_input.phone() || m_shows_game){
             return false;
         }
         const QString console = m_canvas->console_code();
@@ -10467,8 +10526,8 @@ private:
             }
         }
         //  The card, at the bottom.
-        if (m_input.video_index() >= 0){
-            const QString source = m_input.video_names()[m_input.video_index()];
+        if (m_input.video_index() >= 0 || m_shows_game){
+            const QString source = m_shows_game ? T("Built-in emulator") : m_input.video_names()[m_input.video_index()];
             const double w = std::min(text_width(font, source) + 60, screen.width() - 48);
             const QRectF name(screen.left() + 24, screen.bottom() - 24 - 42, w, 42);
             panel(painter, name, 21, ground);
@@ -10481,7 +10540,7 @@ private:
     //  The advice of the card that is shown (AIPlaysAll_CaptureCards.h), and
     //  with no card at all the cards that need their maker's driver.
     bool has_card_advice() const{
-        if (m_input.phone()){
+        if (m_input.phone() || m_input.no_card() || m_shows_game){
             return false;
         }
         return m_input.advice() != nullptr || m_input.video_names().isEmpty();
@@ -10607,7 +10666,7 @@ private:
             row_rect.setWidth(std::max(200.0, m_checks_rect.width() - reserved * m_toggles));
         }
         const Light video = m_input.card_missing() ? Light::BAD
-            : m_input.live() ? Light::OK : (m_input.video_names().isEmpty() ? Light::BAD : Light::WAIT);
+            : m_input.live() ? Light::OK : (m_input.video_names().isEmpty() && !m_input.no_card() ? Light::BAD : Light::WAIT);
         //  A phone without sound (Android 10 or older, or not yet) is no
         //  fault, so no warning.
         const Light audio = m_input.audio_ok() ? Light::OK
@@ -11029,6 +11088,9 @@ private:
         case Lane::BOARD:
             if (m_input.phone()){
                 return T("a phone needs no board");
+            }
+            if (m_shows_game || m_input.no_card()){
+                return T("the emulator needs no board");
             }
             return m_board_ok || !m_board_name.isEmpty() ? m_board_name : T("not found");
         case Lane::LOG:{
@@ -11553,7 +11615,9 @@ private:
     //  The options of the selected program, next to the list.
     QPointer<QScrollArea> m_host;           //  over the picture; a child of the canvas
     std::unique_ptr<SetupProgramOptions> m_options;
+    bool m_shows_game = false;              //  the picture is the built-in emulator's (show_game())
     bool m_options_wanted = false;          //  a program was picked: the panel is open
+
     QString m_options_target;               //  the program whose options are shown
     QString m_options_for;                  //  the one that they were made for
     double m_select_rest = 0;               //  how long the selection has been still
@@ -12357,6 +12421,55 @@ QPixmap phone_picture(){
     return cache;
 }
 
+//  A small handheld console, a made-up one with a made-up game on it: the
+//  picture of the console "mgba", the emulator that is built into the program.
+QPixmap handheld_picture(){
+    static QPixmap cache;
+    if (!cache.isNull()){
+        return cache;
+    }
+    constexpr int W = 270;
+    constexpr int H = 430;
+    QImage image(W, H, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+
+    QPainterPath body;
+    body.addRoundedRect(QRectF(8, 8, 254, 414), 32, 32);
+    pad_body(p, body, QColor(240, 236, 226), QColor(196, 190, 176), QColor(255, 253, 246));
+    //  The screen, with a sun, a hill and somebody who walks.
+    const QRectF screen(60, 52, 150, 135);
+    pad_screen(p, QRectF(34, 32, 202, 176), screen, QColor(202, 219, 130), QColor(176, 200, 108), 10);
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(122, 154, 74));
+    for (int step = 0; step < 6; step++){
+        p.drawRect(QRectF(60 + 12 * step, 150 - 9 * step, 150 - 24 * step, 9));
+    }
+    p.setBrush(QColor(75, 110, 63));
+    p.drawRect(QRectF(60, 159, 150, 28));
+    p.drawRect(QRectF(172, 66, 22, 22));
+    p.setBrush(QColor(42, 66, 48));
+    p.drawRect(QRectF(82, 123, 18, 14));
+    p.drawRect(QRectF(78, 137, 26, 12));
+    p.drawRect(QRectF(82, 149, 7, 10));
+    p.drawRect(QRectF(93, 149, 7, 10));
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    pad_cross(p, QPointF(76, 284), 38, 24, QColor(58, 63, 77));
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(208, 90, 60));
+    p.drawEllipse(QPointF(168, 302), 20, 20);
+    p.drawEllipse(QPointF(214, 274), 20, 20);
+    pad_pill(p, QRectF(84, 364, 40, 14), QColor(150, 146, 138));
+    pad_pill(p, QRectF(140, 364, 40, 14), QColor(150, 146, 138));
+    p.end();
+    cache = QPixmap::fromImage(image);
+    return cache;
+}
+
 //  An open 3DS: a wide top screen over a smaller lower one; the circle pad
 //  above the d-pad, A, B, X and Y with their letters, SELECT, HOME and
 //  START under the lower screen, the camera and the slider of the 3D; with
@@ -12970,6 +13083,11 @@ constexpr ConsoleInfo CONSOLES[] = {
     //  NTR-HR (GPL-2.0, a separate project, for the picture): no board and no
     //  capture card. Experimental: not tried on a 3DS yet.
     {"3ds",         "Nintendo 3DS",         "Over Wi-Fi, with Luma3DS and NTR-HR",  true},
+    //  The games of a Game Boy, a Game Boy Color and a Game Boy Advance in the
+    //  emulator that is built into the program (AIPlaysAll_MgbaBuiltIn.h): no
+    //  console, no board and no capture card, only the user's own game file
+    //  (ClaudePlays_EasyStart.h). The games come right after it. Experimental.
+    {"mgba",        "Game Boy",             "On this computer, with your own game file", true},
 };
 constexpr int CONSOLE_COUNT = (int)(sizeof(CONSOLES) / sizeof(CONSOLES[0]));
 
@@ -13261,6 +13379,7 @@ private:
             : code == "wiiu" ? wiiu_picture()
             : code == "vita" ? vita_picture()
             : code == "3ds" ? n3ds_picture()
+            : code == "mgba" ? handheld_picture()
             : console_is_other(code) ? console_picture(code)
             : phone_picture();
         const QRectF room(
@@ -13569,7 +13688,7 @@ private:
 //  A console whose picture comes from a capture card: not the phone, not those
 //  over the network, and not Remote Play (a window on this computer).
 bool console_has_card(const QString& code){
-    return code != "mobile" && code != "psremote" && code != "xboxremote" && !is_net_console(code);
+    return code != "mobile" && code != "psremote" && code != "xboxremote" && code != "mgba" && !is_net_console(code);
 }
 
 //  After the board: the capture cards that the computer sees, with the live
@@ -19716,17 +19835,17 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(has_content(canvas.picture()), "the console screen has something on it");
     {
         bool all = true;
-        for (int c = 0; c < 17; c++){
+        for (int c = 0; c < 18; c++){
             const QString tile = "console:" + QString::number(c);
             all = all && canvas.has_hit(tile) && canvas.hit_enabled(tile);
         }
         checker.check(all,
             "the supported consoles (the two Switches, the phone on USB, the PlayStation 3, the original Xbox, the retro "
             "consoles, the Xbox 360, the two of Remote Play, the iPhone, the PlayStation Classic, the Wii U, the two direct ways "
-            "through an adapter, the Steam Deck and PC, the Vita and the 3DS) are tiles that can be picked"
+            "through an adapter, the Steam Deck and PC, the Vita, the 3DS and the Game Boy of the emulator) are tiles that can be picked"
         );
     }
-    checker.check(!canvas.has_hit("console:17"), "and no console is left that cannot be picked");
+    checker.check(!canvas.has_hit("console:18"), "and no console is left that cannot be picked");
     checker.check(canvas.has_hit("skip") && canvas.has_hit("continue"), "the console screen has Skip setup and Continue");
     //  "Compare the consoles": the Consoles guide over the page, on the overview
     //  while nothing is picked; Esc puts it away.
@@ -19759,12 +19878,12 @@ int run_setup_test(QApplication& application, const QString& folder){
     checker.check(canvas.focus_id() == "console:4", "to the original Xbox");
     canvas.press_key(Qt::Key_Right);
     checker.check(canvas.focus_id() == "console:5", "to the retro consoles");
-    for (int c = 6; c < 17; c++){
+    for (int c = 6; c < 18; c++){
         canvas.press_key(Qt::Key_Right);
     }
-    checker.check(canvas.focus_id() == "console:16", "to the Nintendo 3DS, over the rows");
+    checker.check(canvas.focus_id() == "console:17", "to the Game Boy, over the rows");
     canvas.press_key(Qt::Key_Right);
-    checker.check(canvas.focus_id() == "console:16", "and no further than the last");
+    checker.check(canvas.focus_id() == "console:17", "and no further than the last");
     canvas.press_key(Qt::Key_Tab);
     canvas.press_key(Qt::Key_Tab);
     checker.check(!canvas.focus_id().startsWith("console:") || canvas.focus_id() == "console:0" || canvas.focus_id() == "console:1" ||
@@ -21901,9 +22020,58 @@ int run_setup_test(QApplication& application, const QString& folder){
         }
     }
 
+    //  ---- the Game Boy: the emulator is in the program, so there is no board
+    //  to choose and no capture card
+    {
+        SetupRequest gb_request;
+        gb_request.ask_console = true;
+        gb_request.ask_board = true;
+        gb_request.games = test_games_with_consoles();
+        const int gb_game = (int)gb_request.games.size();
+        HomeGame game_boy;
+        game_boy.name = "Game Boy";
+        game_boy.programs = 2;
+        game_boy.consoles = QStringList{"switch", "switch2", "mgba"};
+        gb_request.games.push_back(game_boy);
+        HomeProgram plays;
+        plays.game = gb_game;
+        plays.name = "AI Plays";
+        plays.description = "An AI plays the game.";
+        gb_request.programs.push_back(plays);
+        Canvas gb(gb_request, true);
+        gb.resize(1280, 720);
+        gb.set_scan([]{
+            return HardwareState();
+        });
+        QEventLoop gb_loop;
+        gb.start(&gb_loop);
+        gb.show();
+        gb.wait(2.5);
+        checker.check(gb.click("console:17") && gb.page_state() == "selected=mgba", "the Game Boy can be picked");
+        save(gb, folder, "setup-62-console-mgba");
+        gb.click("continue");
+        gb.wait(2.8);
+        checker.check(gb.result().console_chosen && gb.result().console_code == "mgba", "the Game Boy is the answer");
+        checker.check(gb.result().board_done && gb.result().board.isEmpty(), "there is no board: the setup counts as done");
+        checker.check(gb.page_name() == "games", "the games follow at once (" + gb.page_name() + ")");
+        checker.check(
+            gb.has_hit("game:" + QString::number(gb_game)) && !gb.has_hit("game:0") && !gb.has_hit("game:" + QString::number(gb_game - 1)),
+            "its own games are shown, and no others"
+        );
+        save(gb, folder, "setup-67-games-mgba");
+        gb.click("game:" + QString::number(gb_game));
+        gb.wait(0.2);
+        gb.click("start");
+        gb.wait(3.0);
+        checker.check(gb.page_name() == "programs", "and then its programs");
+        save(gb, folder, "setup-68-programs-mgba");
+        save_preview(gb, folder, "preview-programs-mgba");
+    }
+
     //  ---- the phone, picked again from the games
     {
         SetupRequest again_request;
+
         again_request.ask_console = true;
         again_request.ask_board = true;
         again_request.games = test_games();

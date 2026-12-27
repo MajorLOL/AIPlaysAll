@@ -82,6 +82,7 @@ enum class SetupConsole{
     STEAM,      //  A Steam Deck or a PC with Steam: the wired board as its USB gamepad.
     VITA,       //  A PlayStation Vita with vita-agent-bridge, over the network (no board).
     N3DS,       //  A Nintendo 3DS with Luma3DS and NTR-HR, over the network (no board).
+    MGBA,       //  The Game Boy, in the emulator that is built into the program (no board, no console).
 };
 
 

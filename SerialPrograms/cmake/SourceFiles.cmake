@@ -1630,14 +1630,39 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/Assistant/Assistant_Workspace.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_AnyGame.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_AnyGame.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Balatro.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BalatroCards.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BalatroScore.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BalatroScore.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrainData.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_DualScreenButtons.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_EasyStart.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_EasyStart.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_EasyStartWidget.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_EasyStartWidget.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_EasyStart_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Emulator.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Emulator.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Emulator_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Expert.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Expert.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_External.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_External.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.cpp
@@ -1650,22 +1675,61 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_OrdersWidget.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_OrdersWidget.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Orders_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Suika.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Suika.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_SuikaSees.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Takeover.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_TrialsTable.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_TrialsTable.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_ExactPad.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_ExactPad.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystal.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystal.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystalData.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystalData.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystalRoutines.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystal_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening_Data.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_MarioLand.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_MarioLand.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_MarioLand_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_Metroid2.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_Metroid2.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_Metroid2_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellowData.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellowData.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellowRoutines.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow_Tests.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_TradingCardGame.cpp
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_TradingCardGame.h
+    Source/AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_TradingCardGame_Tests.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.cpp
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder.h
     Source/AIPlaysAll/FateGrandOrder/FateGrandOrder_Bot.cpp
@@ -1831,6 +1895,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.h
     Source/AIPlaysAll/AIPlaysAll_StoryRun.cpp
     Source/AIPlaysAll/AIPlaysAll_StoryRun.h
+    Source/AIPlaysAll/AIPlaysAll_Speaker.cpp
+    Source/AIPlaysAll/AIPlaysAll_Speaker.h
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_StuckWatch.h
     Source/AIPlaysAll/AIPlaysAll_TwitchStream.cpp
@@ -2108,6 +2174,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_WindowPicture.h
     Source/AIPlaysAll/AIPlaysAll_WindowPlace.cpp
     Source/AIPlaysAll/AIPlaysAll_WindowPlace.h
+    Source/AIPlaysAll/AIPlaysAll_WindowTouch.cpp
+    Source/AIPlaysAll/AIPlaysAll_WindowTouch.h
     Source/AIPlaysAll/AIPlaysAll_WindowVideo.cpp
     Source/AIPlaysAll/AIPlaysAll_WindowVideo.h
     Source/AIPlaysAll/AIPlaysAll_WindowVideo_Test.cpp
@@ -2820,6 +2888,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_AiTrials.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeBattle.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeBattle.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeChallenge.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeChallenge.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeElevator.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h

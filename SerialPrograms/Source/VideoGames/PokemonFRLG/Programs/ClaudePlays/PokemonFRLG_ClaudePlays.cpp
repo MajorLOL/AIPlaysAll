@@ -37,6 +37,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@
 #include "Common/Cpp/Json/JsonArray.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
@@ -77,6 +79,8 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
 #include "PokemonFRLG_AiTrials.h"
 #include "PokemonFRLG_ClaudeAdvice.h"
+#include "PokemonFRLG_ClaudeBattle.h"
+#include "PokemonFRLG_ClaudeChallenge.h"
 #include "PokemonFRLG_ClaudeRoutines.h"
 #include "PokemonFRLG_ClaudeRules.h"
 #include "PokemonFRLG_ClaudePlays.h"
@@ -265,9 +269,55 @@ std::optional<AIPlaysAll::FrlgMemory::Snapshot> memory_snapshot(StoryRuntime& rt
         return std::nullopt;
     }
 }
-std::string game_memory(StoryRuntime& rt, bool in_battle){
+//  How it stands, for the challenge rules (PokemonFRLG_ClaudeChallenge.h).
+//  Nothing on a Switch.
+ChallengeSight challenge_sight(StoryRuntime& rt){
+    ProController_MgbaLink* const mgba = mgba_of(rt);
+    if (mgba == nullptr){
+        return ChallengeSight();
+    }
+    rt.context.wait_for_all_requests();
+    //  (Twice: a rule does not hang on one answer that was lost.)
+    for (int attempt = 0; attempt < 2; attempt++){
+        try{
+            if (const std::optional<AIPlaysAll::FrlgMemory::Snapshot> snapshot = memory_snapshot(rt)){
+                return read_challenge(
+                    [mgba](uint32_t address, size_t bytes){
+                        return mgba->read_memory(address, bytes);
+                    },
+                    *snapshot
+                );
+            }
+        }catch (ConnectionException&){
+            //  Again.
+        }
+    }
+    return ChallengeSight();
+}
+
+//  "choosing": the menu of a battle is open; then the best moves of this turn
+//  follow (PokemonFRLG_ClaudeBattle.h), without what the challenge forbids.
+std::string game_memory(StoryRuntime& rt, bool in_battle, bool choosing, const ClaudeChallenge* challenge){
     const std::optional<AIPlaysAll::FrlgMemory::Snapshot> snapshot = memory_snapshot(rt);
-    return snapshot ? AIPlaysAll::FrlgMemory::describe(*snapshot, in_battle) : std::string();
+    if (!snapshot){
+        return std::string();
+    }
+    std::string text = AIPlaysAll::FrlgMemory::describe(*snapshot, in_battle);
+    if (choosing){
+        try{
+            const std::string advice = battle_advice(
+                [mgba = mgba_of(rt)](uint32_t address, size_t bytes){
+                    return mgba->read_memory(address, bytes);
+                },
+                *snapshot,
+                challenge != nullptr ? challenge->battle_limits(challenge_sight(rt)) : BattleLimits()
+            );
+            text += (text.empty() || advice.empty() ? "" : "\n") + advice;
+        }catch (ConnectionException&){
+            //  Then without it.
+        }
+    }
+    return text;
 }
 
 //  How the party is, for the advice to heal (PokemonFRLG_ClaudeAdvice.h).
@@ -287,8 +337,10 @@ PartyHealth party_health(StoryRuntime& rt){
 }
 
 //  What a result says about the screen, with the game's memory on mGBA.
-std::string screen_words(StoryRuntime& rt, const ScreenRead& screen){
-    const std::string memory = game_memory(rt, screen.text.rfind("A battle", 0) == 0);
+std::string screen_words(StoryRuntime& rt, const ScreenRead& screen, const ClaudeChallenge* challenge){
+    const std::string memory = game_memory(
+        rt, screen.text.rfind("A battle", 0) == 0, screen.text.rfind("A battle: its menu", 0) == 0, challenge
+    );
     return memory.empty() ? screen.text : screen.text + " " + memory;
 }
 
@@ -696,6 +748,8 @@ struct Session{
     bool allow_save = false;
     //  What Claude may not do, checked on the screen before a press.
     ClaudeRules rules;
+    //  The rules of the player's challenge, or null: none.
+    ClaudeChallenge* challenge = nullptr;
     //  The game's language: the screen is read in it for the rules.
     Language language = Language::English;
     bool overlay = true;
@@ -724,6 +778,9 @@ struct Session{
     //  Of a scene whose routine gave up: what was said until then.
     std::string heard_so_far;
     SessionRecord record;
+    //  The whole party fainted in the action that runs (for the challenge on a
+    //  Switch, where only the picture tells).
+    bool lost = false;
     //  For the routines with HM moves (PokemonFRLG_ClaudeRoutines.h).
     ClaudeFieldState field;
 
@@ -762,6 +819,23 @@ struct Outcome{
         return outcome;
     }
 };
+
+//  A press on this screen that the rules above allow: why the player's challenge
+//  does not, or nothing.
+std::string challenge_refusal(Session& session, const std::string& screen, ClaudeChallenge::Press press){
+    return session.challenge == nullptr
+        ? std::string()
+        : session.challenge->refusal(screen, press, challenge_sight(session.rt));
+}
+//  "What the AI may not do" on this screen. The PC's menu with STORE has RELEASE as
+//  well: a challenge can need it.
+ClaudeRules rules_here(const Session& session, const std::string& screen){
+    ClaudeRules rules = session.rules;
+    if (session.challenge != nullptr && session.challenge->may_store(screen)){
+        rules.no_release = false;
+    }
+    return rules;
+}
 
 int64_t integer_between(const JsonObject& input, const char* name, int64_t fallback, int64_t low, int64_t high){
     return std::clamp(input.get_integer_default(name, fallback), low, high);
@@ -837,6 +911,9 @@ Outcome press_buttons(Session& session, const JsonObject& input){
     //  press of A or START (or LEFT or RIGHT, for the options), and again
     //  after a button that can change the screen.
     const bool guarded = !session.allow_save || session.rules.any();
+    //  A challenge: before each A, and before each button where a Pokemon has to get
+    //  a nickname (B and the cursor say no).
+    const bool nicknames = session.challenge != nullptr && session.challenge->nicknames();
     std::string screen;
     bool screen_read = false;
     std::string pressed;
@@ -849,19 +926,30 @@ Outcome press_buttons(Session& session, const JsonObject& input){
         const RulePress kind = press.dpad
             ? (press.direction == DPAD_LEFT || press.direction == DPAD_RIGHT ? RulePress::SIDEWAYS : RulePress::OTHER)
             : (press.button == BUTTON_A || press.button == BUTTON_PLUS ? RulePress::CONFIRM : RulePress::OTHER);
-        if (guarded && kind != RulePress::OTHER){
+        const bool is_a = !press.dpad && press.button == BUTTON_A;
+        const bool by_rules = guarded && kind != RulePress::OTHER;
+        const bool by_challenge = session.challenge != nullptr && (is_a || nicknames);
+        if (by_rules || by_challenge){
             if (!screen_read){
                 screen = read_for_rules(session.rt, session.language);
                 screen_read = true;
             }
-            const std::string why = rule_refusal(screen, kind, session.allow_save, session.rules, session.language);
+            std::string why = by_rules
+                ? rule_refusal(screen, kind, session.allow_save, rules_here(session, screen), session.language)
+                : std::string();
+            //  To a nickname the answer is A, not B.
+            bool say_yes = false;
+            if (why.empty() && by_challenge){
+                why = challenge_refusal(session, screen, is_a ? ClaudeChallenge::Press::A : ClaudeChallenge::Press::OTHER);
+                say_yes = !why.empty() && !is_a;
+            }
             if (!why.empty()){
                 session.env.log("AI Plays: a press refused: " + why + ". The screen: " + one_line(screen, 200), COLOR_ORANGE);
                 session.show("Not allowed: " + why, COLOR_ORANGE);
                 Outcome refused = Outcome::error(
                     "Not pressed: " + press.name + ", because " + why + ". " +
                     (pressed.empty() ? std::string("Nothing was pressed.") : "Pressed before it: " + pressed + ".") +
-                    " Press B to back out of this screen."
+                    (say_yes ? " Press A, and write a name." : " Press B to back out of this screen.")
                 );
                 refused.pressed = pressed;
                 return refused;
@@ -929,6 +1017,7 @@ std::string after_battle(Session& session, StoryBattleResult result){
     case StoryBattleResult::CAUGHT:         session.record.caught++; break;
     case StoryBattleResult::RAN:            session.record.ran++; break;
     case StoryBattleResult::LOST:
+        session.lost |= session.challenge != nullptr;
         session.record.lost++;
         session.field.new_map();
         //  The party was healed on the way.
@@ -972,6 +1061,83 @@ DpadPosition direction_named(const std::string& name){
         name == "right" ? DPAD_RIGHT : DPAD_NONE;
 }
 
+//  A challenge whose next wild battle is one for the AI (the area's first Pokemon,
+//  or somebody in the party may not fight): the program's own routine would fight
+//  it to its end. Steps that stop when a battle begins, checked in the game's
+//  memory (mGBA only).
+Outcome walk_and_stop(Session& session, DpadPosition direction, const std::string& name, int steps, ChallengeSight sight){
+    StoryRuntime& rt = session.rt;
+    ProControllerContext& context = session.context;
+    const bool first_one = session.challenge->run().area_is_free(sight.area);
+    int made = 0;
+    int stood_still = 0;
+    const auto stopped = [&](const std::string& why){
+        Outcome outcome;
+        outcome.text = "Walked " + std::to_string(made) + " of " + std::to_string(steps) + " steps " + name + why;
+        outcome.steps = made;
+        return outcome;
+    };
+    while (made < steps){
+        //  A press that is too short for a second step (8 frames turn the player,
+        //  16 are a step).
+        const Milliseconds held = rt.facing == direction ? 170ms : 235ms;
+        pbf_press_dpad(context, direction, held, 560ms - held);
+        rt.facing = direction;
+        const ChallengeSight now = challenge_sight(rt);
+        if (!now.memory){
+            return stopped(", then the game's memory could not be read. Look before you walk on.");
+        }
+        const bool moved = now.map != sight.map || now.x != sight.x || now.y != sight.y;
+        if (now.map == sight.map){
+            made += std::abs(now.x - sight.x) + std::abs(now.y - sight.y);
+        }else{
+            made++;
+        }
+        if (!now.battle.empty() && now.battle != sight.battle){
+            //  To its menu: B only moves the texts on.
+            BattleMenuWatcher menu(COLOR_RED);
+            const int seen = run_until<ProControllerContext>(
+                session.env.console, context,
+                [](ProControllerContext& scope){
+                    pbf_wait(scope, 1500ms);
+                    for (int press = 0; press < 40; press++){
+                        pbf_press_button(scope, BUTTON_B, 160ms, 440ms);
+                    }
+                },
+                {menu}
+            );
+            context.wait_for_all_requests();
+            session.news = true;
+            Outcome outcome = stopped(
+                std::string(", then a battle came. The program leaves it to you, because of the challenge: ") +
+                (now.wild && first_one ? "the area's first Pokemon can be caught" : "not everybody in the party may fight") +
+                (seen < 0 ? ". Its menu did not open yet: look." : ". Its menu is open.")
+            );
+            outcome.worked = true;
+            return outcome;
+        }
+        if (now.map != sight.map){
+            rt.facing = DPAD_NONE;
+            session.field.new_map();
+            return stopped(", then another map came. The other steps were not taken. Look before you walk on.");
+        }
+        if (moved){
+            stood_still = 0;
+            sight = now;
+            continue;
+        }
+        if (read_screen(rt).busy){
+            rt.facing = DPAD_NONE;
+            return stopped(", then a text came up: a scene, or someone who talks. The other steps were not taken.");
+        }
+        if (++stood_still >= 3){
+            return stopped(": the next step did not happen. Something is in the way.");
+        }
+        pbf_wait(context, 500ms);
+    }
+    return stopped(".");
+}
+
 Outcome walk(Session& session, const JsonObject& input){
     const std::string name = input.get_string_default("direction");
     const DpadPosition direction = direction_named(name);
@@ -985,6 +1151,29 @@ Outcome walk(Session& session, const JsonObject& input){
         return Outcome::error("The player cannot walk now. Deal with what is on the screen first.");
     }
     session.field.surfing = input.get_boolean_default("surfing", session.field.surfing);
+    //  A challenge: who is at the level limit runs from wild battles, on this walk.
+    struct RunFromWild{
+        StoryRuntime& rt;
+        const bool runs;
+        RunFromWild(StoryRuntime& p_rt, bool p_runs)
+            : rt(p_rt)
+            , runs(p_runs && !p_rt.battle.wild_run)
+        {
+            rt.battle.wild_run |= runs;
+        }
+        ~RunFromWild(){
+            if (runs && !rt.flee_until_heal){
+                rt.battle.wild_run = false;
+            }
+        }
+    };
+    const ChallengeSight sight = session.challenge != nullptr ? challenge_sight(session.rt) : ChallengeSight();
+    if (session.challenge != nullptr && session.challenge->stops_for_wild(sight)){
+        return walk_and_stop(session, direction, name, steps, sight);
+    }
+    const RunFromWild run_from_wild(
+        session.rt, session.challenge != nullptr && session.challenge->runs_from_wild(sight)
+    );
     Outcome outcome;
     int made = 0;
     for (; made < steps; made++){
@@ -1036,6 +1225,14 @@ Outcome battle(Session& session, const JsonObject& input){
     if (run && kind_name == "trainer"){
         return Outcome::error("There is no running from a trainer battle. Nothing was done.");
     }
+    if (session.challenge != nullptr){
+        const std::string why = session.challenge->battle_refusal(challenge_sight(session.rt), run);
+        if (!why.empty()){
+            session.env.log("AI Plays: a battle refused: " + why, COLOR_ORANGE);
+            session.show("Not allowed: " + why, COLOR_ORANGE);
+            return Outcome::error("Not fought, because " + why + ". Nothing was pressed.");
+        }
+    }
     const StoryBattleKind kind =
         kind_name == "trainer" ? StoryBattleKind::TRAINER :
         run ? StoryBattleKind::WILD_RUN : StoryBattleKind::WILD_FIGHT;
@@ -1061,7 +1258,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
     }
     //  With rules, a YES goes only to a question that is on the screen now
     //  and that the rules allow: a later one is not seen before it is said.
-    if (answer == "yes" && session.rules.any()){
+    if (answer == "yes" && (session.rules.any() || session.challenge != nullptr)){
         if (!before.question){
             return Outcome::error(
                 "In this session \"yes\" only goes to a YES/NO question that is on the screen now. Move the "
@@ -1075,9 +1272,61 @@ Outcome advance_text(Session& session, const JsonObject& input){
             return Outcome::error("Not answered YES, because " + why + ". Answer \"no\". Nothing was pressed.");
         }
     }
+    if (session.challenge != nullptr && before.question){
+        const std::string screen = read_for_rules(session.rt, session.language);
+        const std::string why = challenge_refusal(
+            session, screen, answer == "yes" ? ClaudeChallenge::Press::A : ClaudeChallenge::Press::OTHER
+        );
+        if (!why.empty() || (answer == "yes" && session.challenge->nicknames() && asks_for_nickname(screen, session.language))){
+            //  (The routine below says no to every nickname.)
+            session.env.log("AI Plays: an answer refused: " + (why.empty() ? std::string("a nickname") : why), COLOR_ORANGE);
+            return Outcome::error(
+                answer == "yes" && !why.empty()
+                    ? "Not answered YES, because " + why + ". Answer \"no\". Nothing was pressed."
+                    : "Not answered: every Pokemon gets a nickname (challenge rule). Press A yourself, and write a name. "
+                      "Nothing was pressed."
+            );
+        }
+    }
     //  Every page of it, from the one on the screen.
     StorySceneText scene;
     (void)scene.page(before.said);
+    bool say_yes = answer == "yes";
+    if (session.challenge != nullptr && session.challenge->nicknames()){
+        //  Page by page as long as a text box is there: the routine below would say no
+        //  to the question for a nickname, too.
+        const WallClock deadline = current_time() + limit;
+        ScreenRead page = before;
+        int nothing = 0;
+        while (current_time() < deadline && nothing < 2){
+            const bool nickname = asks_for_nickname(page.said, session.language);
+            if (nickname || (page.question && answer == "yes" && !say_yes)){
+                session.news = true;
+                Outcome outcome;
+                outcome.worked = true;
+                outcome.text = "The text: \"" + scene.text() + "\" " + (nickname
+                    ? std::string("It asks for a nickname now, and every Pokemon gets one (challenge rule): press A for YES") +
+                      (page.question ? "" : " once YES and NO are there") + ", and write a name."
+                    : std::string("Your YES was given. This is another question: answer it.")
+                );
+                return outcome;
+            }
+            if (page.said.empty()){
+                //  Between two boxes of a scene, or the end of it.
+                if (page.busy){
+                    break;
+                }
+                nothing++;
+                pbf_wait(session.context, 1000ms);
+            }else{
+                nothing = 0;
+                pbf_press_button(session.context, page.question && say_yes ? BUTTON_A : BUTTON_B, 160ms, 640ms);
+                say_yes &= !page.question;
+            }
+            page = read_screen(session.rt);
+            (void)scene.page(page.said);
+        }
+    }
     bool battle_started = false;
     {
         struct WriteDown{
@@ -1092,7 +1341,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
             }
         } write_down(session.rt, scene);
         try{
-            battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "AI Plays");
+            battle_started = story_cutscene(session.rt, 0ms, limit, say_yes, "AI Plays");
         }catch (OperationFailedException&){
             session.heard_so_far = scene.text();
             throw;
@@ -1183,10 +1432,13 @@ bool field_routine(Session& session, const PlayCall& call, const JsonObject& inp
     }
     //  A YES is held against the rules, as with press and advance_text.
     session.field.refusal = [&]{
-        const std::string why = rule_refusal(
-            read_for_rules(session.rt, session.language), RulePress::CONFIRM,
-            session.allow_save, session.rules, session.language
+        const std::string screen = read_for_rules(session.rt, session.language);
+        std::string why = rule_refusal(
+            screen, RulePress::CONFIRM, session.allow_save, session.rules, session.language
         );
+        if (why.empty()){
+            why = challenge_refusal(session, screen, ClaudeChallenge::Press::A);
+        }
         if (!why.empty()){
             session.env.log("AI Plays: a YES refused: " + why, COLOR_ORANGE);
             session.show("Not allowed: " + why, COLOR_ORANGE);
@@ -1239,6 +1491,14 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
         return outcome;
     }
     if (call.name == "heal_at_nurse"){
+        if (session.challenge != nullptr){
+            const std::string why = session.challenge->heal_refusal(challenge_sight(session.rt));
+            if (!why.empty()){
+                session.env.log("AI Plays: the nurse refused: " + why, COLOR_ORANGE);
+                session.show("Not allowed: " + why, COLOR_ORANGE);
+                return Outcome::error("Not healed: " + why + ". Nothing was pressed.");
+            }
+        }
         //  The routine walks up to the counter, and ends in front of it.
         story_heal(session.rt, "AI Plays", true);
         party_was_healed(session);
@@ -1282,7 +1542,15 @@ PlayResult run_call(Session& session, const PlayCall& call){
     const JsonObject no_input;
     const JsonObject& input = json.to_object() != nullptr ? *json.to_object() : no_input;
 
+    if (session.challenge != nullptr && session.challenge->over() && call.name != "look"){
+        PlayResult ended;
+        ended.is_error = true;
+        ended.text = "The challenge is over: " + session.challenge->why_over() + " Nothing was done. Call done.";
+        return ended;
+    }
+
     Outcome outcome;
+    session.lost = false;
     //  The way back needs what happened, not what was asked: a walk that a
     //  wall stopped is as long as it came, and a call that was refused is not
     //  on it. "broken_off": how far it came is not known.
@@ -1351,7 +1619,25 @@ PlayResult run_call(Session& session, const PlayCall& call){
     result.text = outcome.text;
     const Plays::ScreenSight after = see_screen(session.rt);
     const ScreenRead screen = read_screen(session.rt);
-    result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") + screen_words(session.rt, screen);
+    std::string challenge_state;
+    if (session.challenge != nullptr){
+        const ChallengeSight sight = challenge_sight(session.rt);
+        std::string challenge_news = session.challenge->update(sight);
+        if (call.name == "look"){
+            challenge_state = session.challenge->state_words(sight);
+        }
+        if (challenge_news.empty() && (session.lost || screen.said.find("whited out") != std::string::npos)){
+            challenge_news = session.challenge->whited_out();
+        }
+        if (!challenge_news.empty()){
+            session.env.log("AI Plays: the challenge: " + challenge_news, COLOR_BLUE);
+            session.show("Challenge: " + challenge_news, COLOR_YELLOW);
+            session.news = true;
+            result.text += (result.text.empty() ? "" : " ") + std::string("The challenge: ") + challenge_news;
+        }
+    }
+    result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") +
+        screen_words(session.rt, screen, session.challenge) + (challenge_state.empty() ? "" : "\n") + challenge_state;
     session.news |= !screen.said.empty() && session.heard.page(screen.said);
     if (says_healed(screen.said)){
         party_was_healed(session);
@@ -1415,13 +1701,18 @@ public:
         return game_tools(m_session.allow_save);
     }
     virtual std::string instructions() const override{
-        return claude_plays_instructions(
+        const std::string text = claude_plays_instructions(
             m_session.allow_save, m_session.external, m_session.rules, m_session.language,
             mgba_of(m_session.rt) != nullptr
         );
+        return m_session.challenge == nullptr ? text : text + "\n" + m_session.challenge->instructions();
     }
     virtual std::string screen() override{
-        return screen_words(m_session.rt, read_screen(m_session.rt));
+        const std::string words = screen_words(m_session.rt, read_screen(m_session.rt), m_session.challenge);
+        const std::string state = m_session.challenge == nullptr
+            ? std::string()
+            : m_session.challenge->state_words(challenge_sight(m_session.rt));
+        return state.empty() ? words : words + "\n" + state;
     }
     virtual std::string tried() const override{
         return m_session.tries.empty() ? std::string() : m_session.tries.here(see_screen(m_session.rt));
@@ -1550,6 +1841,14 @@ public:
     }
     virtual bool asks_to_check() const override{
         return m_session.users_goal;
+    }
+    //  A challenge that ends when everybody has fainted.
+    virtual std::string after_action(uint64_t, bool& reached) override{
+        if (m_session.challenge == nullptr || !m_session.challenge->over()){
+            return std::string();
+        }
+        reached = false;
+        return "The challenge is over: " + m_session.challenge->why_over();
     }
 
 private:
@@ -1706,6 +2005,7 @@ ClaudePlays::ClaudePlays()
         false
     )
     , RULES()
+    , CHALLENGE()
     , OVERLAY_NOTES(
         "<b>Show what the AI does on the video:</b><br>What the AI says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
@@ -1718,6 +2018,7 @@ ClaudePlays::ClaudePlays()
         &NOTIFICATION_ERROR_FATAL,
     })
 {
+    add_option(TELL.ORDERS, "ORDERS");
     PA_ADD_STATIC(SETUP_TEXT);
     add_option(WHO.PLAYER, "PLAYER");
     add_option(WHO.PORT, "MCP_PORT");
@@ -1730,7 +2031,10 @@ ClaudePlays::ClaudePlays()
     PA_ADD_OPTION(PICTURE);
     PA_ADD_OPTION(ALLOW_SAVE);
     PA_ADD_OPTION(RULES);
+    PA_ADD_OPTION(CHALLENGE);
     PA_ADD_OPTION(OVERLAY_NOTES);
+    add_option(TELL.ALOUD, "ALOUD");
+    add_option(TELL.VIEWERS, "VIEWERS");
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
     add_option(TAKEOVER.GIVE_BACK, "GIVE_BACK");
@@ -1823,13 +2127,48 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     //  English words, as before).
     story_set_language(session.language);
 
+    //  The player's challenge: a Nuzlocke, a solo run.
+    std::optional<ClaudeChallenge> challenge;
+    if (CHALLENGE.rules().any()){
+        challenge.emplace(
+            CHALLENGE.rules(), session.language, SETTINGS_PATH() + "ClaudePlays-Challenge-FRLG.json"
+        );
+        for (const std::string& line : challenge->begin(challenge_sight(rt), CHALLENGE.START_OVER)){
+            env.log("AI Plays: " + line, COLOR_BLUE);
+        }
+        if (challenge->over()){
+            throw UserSetupError(
+                env.console,
+                "This challenge is over: " + challenge->why_over() + " Start a new game, turn on \"Start the challenge "
+                "over\", or turn off \"End the run when all have fainted\"."
+            );
+        }
+        challenge->give_way(session.rules);
+        session.challenge = &*challenge;
+        if (CHALLENGE.NO_BATTLE_ITEMS){
+            rt.battle.heal_in_battle = false;
+        }
+    }
+    const auto challenge_ended = [&]{
+        if (challenge){
+            env.log("AI Plays: " + challenge->report(), challenge->over() ? COLOR_ORANGE : COLOR_BLUE);
+        }
+    };
+
     FrlgGame game(session, &layer, &keyboard.takeover());
     FrlgHost host(session, &stats, &keyboard.takeover());
+    //  What the player and the viewers say goes to the AI, what the AI says goes
+    //  to the player.
+    Plays::PlayerSession player(
+        env.console, context, host, game, TELL, "Pokemon FireRed and LeafGreen: AI Plays", external
+    );
 
     if (external){
         Plays::Limits external_limits;
         external_limits.max_actions = max_actions;
-        const Plays::Ending ending = Plays::serve_claude_code(env.console, host, game, WHO, external_limits);
+        const Plays::Ending ending = Plays::serve_claude_code(env.console, player.host(), player.game(), WHO, external_limits);
+        player.ended(context, ending);
+        challenge_ended();
         story_log_memory(rt, true);
         env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         session.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
@@ -1838,7 +2177,9 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         return;
     }
 
-    PlaySession claude(Plays::make_setup(game, model));
+    PlaySession::Setup setup = Plays::make_setup(player.game(), model);
+    setup.viewers = player.viewers();
+    PlaySession claude(std::move(setup));
 
     env.log(
         "AI Plays: " + PlaySession::who_answers(context, Plays::model_id(model)) + ", at most " + std::to_string(max_actions) +
@@ -1851,7 +2192,9 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     Plays::Limits limits;
     limits.max_actions = max_actions;
     limits.max_cost = max_cost;
-    const Plays::Ending ending = Plays::play(host, game, claude, goal, limits);
+    const Plays::Ending ending = Plays::play(player.host(), player.game(), claude, goal, limits);
+    player.ended(context, ending);
+    challenge_ended();
     story_log_memory(rt, true);
     if (ending.failed){
         throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);

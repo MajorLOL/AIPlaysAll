@@ -20,6 +20,12 @@
  *  the new frame with "GRANT 0", anchors a new clock and input log there,
  *  releases the keys on that frame, and grants again.
  *
+ *  AIPlaysAll: the emulator can stand still for as long as somebody thinks
+ *  (stand_still()): it is held on the frame it is on, and goes on from there,
+ *  with a clock that begins then, as soon as a state is pushed. Those keys are
+ *  sent before the emulator may run its first frame: they land where they were
+ *  meant to, however busy the computer is.
+ *
  *  Qt-free. Thread-safe: push() and wait_for_all() come from the issuing
  *  thread; cancel(), replace_on_next() and jump() from any thread.
  *
@@ -123,11 +129,31 @@ public:
     //  old clock running.
     uint64_t jump(const JumpCommand& command);
 
+    //  AIPlaysAll: holds mGBA on the frame it is on until the next push(),
+    //  cancel() or run_on(), however long that takes. (Call it once
+    //  wait_for_all() is through: a state that still lasts is cut short.) A
+    //  jump() leaves it held, on its new frame. False: there is no connection,
+    //  so nothing stands still.
+    bool stand_still();
+    //  AIPlaysAll: lets a game that stands still go on by itself, with no key
+    //  held.
+    void run_on();
+    //  AIPlaysAll: it is held by stand_still().
+    bool is_standing_still() const;
+
     //  AIPlaysAll: reads GBA memory on the published connection (between
     //  frames; the keys and the clock are left as they are). Throws
     //  ConnectionException if no connection is published or the bridge
     //  cannot read (older than bridge-0.2).
     std::vector<uint8_t> read_memory(uint32_t address, size_t bytes) const;
+    //  AIPlaysAll: whether read_memory() takes a banked_address() there. (False
+    //  without a connection.)
+    bool reads_banks() const;
+
+    //  AIPlaysAll: writes a save state of the game to "file" (a path on the
+    //  computer that runs mGBA), for JumpCommand::load_state(). Throws
+    //  ConnectionException if that is refused or there is no connection.
+    void save_state(std::string_view file) const;
 
     //  "<frame> <mask>" per change since the clock was anchored (at connect,
     //  or at the last LOAD or RESET).
@@ -145,7 +171,15 @@ private:
         std::optional<uint64_t> last_sent_frame = std::nullopt;
     };
 
-    Attachment& attach();
+    //  With "grant" false the pacer may be missing afterwards (the game stood
+    //  still): the caller starts it with start_granting().
+    Attachment& attach(bool grant = true);
+    void start_granting(Attachment& attachment);
+    //  Holds mGBA on the frame it is on.
+    void hold(Attachment& attachment);
+    //  Ends stand_still(): a clock that begins now, on the frame that mGBA is
+    //  held on. No pacer yet.
+    void anchor_where_it_stands(Attachment& attachment);
     std::shared_ptr<Connection> connection(const Attachment& attachment);
     void restart_schedule(Attachment& attachment);
     void push_now(Attachment& attachment, uint16_t mask, WallDuration duration);
@@ -166,6 +200,8 @@ private:
     //  Bumped by cancel() and replace_on_next(): a waiting push() drops its state.
     uint64_t m_epoch = 0;
     bool m_replace_pending = false;
+    //  stand_still(): m_pacer holds instead of granting.
+    bool m_standing_still = false;
     std::optional<Attachment> m_attachment;
     InputLog m_input_log;
     //  Declared after the attachment: destroyed first, so it stops granting

@@ -134,6 +134,14 @@ public:
     //  Keeps the options (and only them: not the console that the page of the
     //  program also keeps).
     virtual void save() = 0;
+
+    //  The picture of the game that these options have a button for (a Game
+    //  Boy's, in the built-in emulator: ClaudePlays_EasyStart.h), to show in
+    //  place of the capture card's: the newest one, null when there is no new
+    //  one, as AppActions::program_picture. Empty: no such game is chosen.
+    virtual std::function<QImage(double& fps, int width, QSize& full)> game_picture(){
+        return nullptr;
+    }
 };
 
 

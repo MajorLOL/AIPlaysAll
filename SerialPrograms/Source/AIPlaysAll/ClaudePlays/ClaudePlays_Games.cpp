@@ -153,6 +153,7 @@ std::map<GameId, GameProfile> make_profiles(){
             "overworld is a grid of tiles, and the player cannot run. The game saves from its menu.",
             PadKind::GAME_BOY, false,
         };
+        profile.console = "mgba";
         profile.built_in_mgba = true;
         add(std::move(profile));
     };
@@ -170,6 +171,26 @@ std::map<GameId, GameProfile> make_profiles(){
         "A Game Boy Color game with a clock: day and night differ. START opens the menu, SELECT uses the item "
         "that is registered to it."
     );
+    {
+        //  Any other game in it. Which one is not known here (a well-known one
+        //  can be picked, ClaudePlays_KnownGames.h), so it has no name for the
+        //  AI, as the lists of the other consoles.
+        GameProfile game_boy_games{
+            GameId::GAME_BOY,
+            "GameBoy:ClaudePlays",
+            "Game Boy",
+            "",
+            "Game Boy games",
+            "The console is a Game Boy, a Game Boy Color or a Game Boy Advance. In most games A confirms or jumps "
+            "and B goes back or runs, START opens the game's menu or pauses, SELECT does little. Many games save "
+            "only at certain places or from their menu, and some not at all.",
+            PadKind::GAME_BOY_ADVANCE,
+            false,
+        };
+        game_boy_games.console = "mgba";
+        game_boy_games.built_in_mgba = true;
+        add(std::move(game_boy_games));
+    }
     add(GameProfile{
         GameId::ZELDA_TOTK,
         "ZeldaTotK:ClaudePlays",
@@ -367,6 +388,36 @@ std::map<GameId, GameProfile> make_profiles(){
         "the game's own Commander Mode and takes it back (it is there against an opponent that was beaten "
         "before). A match goes on while you think: with Commander Mode on, only watch it and go through "
         "the screens after it.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    //  (Suika Game and Balatro: the controls are those of the manuals and of
+    //  players, December 2026. What else the AI is told comes from their
+    //  experts, ClaudePlays_ScreenExperts.h.)
+    add(GameProfile{
+        GameId::SUIKA_GAME,
+        "SuikaGame:ClaudePlays",
+        "Suika Game",
+        "Suika Game (the watermelon game)",
+        "Suika Game",
+        "A puzzle game without hurry: a cloud above a box drops one fruit at a time, and two of the same kind that "
+        "touch become one of the next kind. LEFT and RIGHT on the d-pad or the left stick move the cloud, A lets the "
+        "fruit go. It is over when the fruits pile up over the line at the top of the box. The screen shows the "
+        "points at the left, and the next fruit and the order of the kinds at the right.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::BALATRO,
+        "Balatro:ClaudePlays",
+        "Balatro",
+        "Balatro",
+        "Balatro",
+        "A card game without hurry: poker hands score chips times mult, and jokers change how. LEFT and RIGHT on the "
+        "d-pad move the cursor along the cards, UP and DOWN go between the hand, the buttons and the jokers. With the "
+        "cursor on a card, A picks it (up to five) or puts it back. The screen shows at its lower edge or on its "
+        "buttons which button plays the picked cards, throws them away, sorts the hand and shows the deck: go by "
+        "that. The game saves by itself.",
         PadKind::PRO_CONTROLLER,
         false,
     });
@@ -579,6 +630,15 @@ std::map<GameId, GameProfile> make_profiles(){
         forza.console = "steam";
         add(std::move(forza));
     }
+    //  Which game it is, is not known here (a well-known one can be picked,
+    //  ClaudePlays_KnownGames.h).
+    other(
+        GameId::NINTENDO_DS, "NintendoDS:ClaudePlays", "Nintendo DS", "Nintendo DS games",
+        "The console is a Nintendo DS with two screens, the lower one a touch screen. In most games A confirms or "
+        "talks and B goes back, X or START opens the menu, and the d-pad moves. There are no sticks. Many games save "
+        "only from their menu. Closing the console, the microphone and tilting are not possible here.",
+        PadKind::NINTENDO_DS, "steam"
+    );
     return profiles;
 }
 
@@ -603,6 +663,10 @@ bool has_only_claude_plays(GameId id){
     //  and Pokemon Colosseum with Colosseum Rounds.)
     case GameId::RED_BLUE_YELLOW:
     case GameId::GOLD_SILVER_CRYSTAL:
+    case GameId::GAME_BOY:
+    //  (What these two have besides is a tool of the AI's.)
+    case GameId::SUIKA_GAME:
+    case GameId::BALATRO:
     case GameId::PLAYSTATION_3:
     case GameId::ORIGINAL_XBOX:
     case GameId::PLAYSTATION_1:
@@ -626,6 +690,10 @@ bool has_only_claude_plays(GameId id){
 }
 
 bool is_other_games_choice(GameId id){
+    //  They have a tile of their own, for the tool that the AI has there.
+    if (id == GameId::SUIKA_GAME || id == GameId::BALATRO){
+        return false;
+    }
     const GameProfile& profile = game_profile(id);
     return has_only_claude_plays(id) && profile.console == "switch" && !profile.built_in_mgba;
 }
@@ -640,11 +708,21 @@ std::vector<std::string> consoles_of_list(const std::string& list_name){
     if (list_name == game_profile(GameId::RUBY_SAPPHIRE_EMERALD).title){
         return {"switch", "switch2", "retro"};
     }
+    //  A DS or 3DS with the boards built in, and an emulator on this computer (a
+    //  virtual controller plays that, as for a game of the PC).
+    if (list_name == game_profile(GameId::NINTENDO_DS).title){
+        return {"3ds", "steam"};
+    }
     for (GameId id : all_games()){
         const GameProfile& profile = game_profile(id);
         //  (A game of another console with programs of its own, Forza Horizon,
         //  has a list of its name too.)
         if (profile.console != "switch" && id != GameId::OTHER_GAMES && profile.title == list_name){
+            //  (No console is needed for them: whoever has a Switch finds them
+            //  as well.)
+            if (profile.built_in_mgba){
+                return {"switch", "switch2", profile.console};
+            }
             return {profile.console};
         }
     }
@@ -664,6 +742,7 @@ const std::vector<GameId>& all_games(){
         GameId::RUBY_SAPPHIRE_EMERALD,
         GameId::RED_BLUE_YELLOW,
         GameId::GOLD_SILVER_CRYSTAL,
+        GameId::GAME_BOY,
         GameId::ZELDA_TOTK,
         GameId::ZELDA_BOTW,
         GameId::MONSTER_HUNTER_RISE,
@@ -678,6 +757,8 @@ const std::vector<GameId>& all_games(){
         GameId::ANIMAL_CROSSING_NEW_HORIZONS,
         GameId::POKEMON_XD,
         GameId::DRAGON_QUEST_MONSTERS_4,
+        GameId::SUIKA_GAME,
+        GameId::BALATRO,
         GameId::OTHER_GAMES,
         GameId::PLAYSTATION_3,
         GameId::ORIGINAL_XBOX,
@@ -697,6 +778,7 @@ const std::vector<GameId>& all_games(){
         GameId::STEAM,
         GameId::GRAN_TURISMO_7,
         GameId::FORZA_HORIZON,
+        GameId::NINTENDO_DS,
     };
     return games;
 }

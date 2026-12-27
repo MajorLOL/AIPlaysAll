@@ -463,6 +463,9 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
             m_reset_clock = true;
         }else{
             m_grant = *f;
+            //  Somebody is there: the limit on a stall counts from here. (A
+            //  program that thinks says "GRANT 0" every few seconds.)
+            m_stalled = false;
         }
         m_cv.notify_all();
         return std::format("OK {}", cur);
@@ -521,6 +524,7 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
         return "OK";
     }
     if (cmd == "READ"){
+        //  (Of a bank of a Game Boy game: MgbaLink::banked_address().)
         std::optional<uint64_t> address = words.size() >= 3 ? to_number(words[1]) : std::nullopt;
         std::optional<uint64_t> length = words.size() >= 3 ? to_int(words[2]) : std::nullopt;
         if (!address || !length || *length < 1 || *length > READ_MAX || *address + *length > 0x100000000ull){
@@ -1160,6 +1164,132 @@ public:
     }
 };
 
+//  The controller's side holds the game while somebody thinks: past the limit on
+//  a stall nothing runs, the next keys last as many frames as they always do,
+//  and a save state brings the game back to where it was.
+class Test_MgbaBuiltIn_StandsStill : public UnitTest{
+public:
+    Test_MgbaBuiltIn_StandsStill()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - the game stands still while somebody thinks, and goes on with the next keys")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        ThreadPool& thread_pool = GlobalThreadPools::unlimited_normal();
+        std::mt19937 rng{std::random_device{}()};
+        MgbaBuiltIn::Options options;
+        options.rom_bytes = make_test_rom_gb(true, true);
+        options.listen = false;
+        //  (Shorter than the time between two "GRANT 0" would let go of it: here
+        //  only a client that says nothing at all is let go of.)
+        options.stall_limit = std::chrono::seconds(1);
+        MgbaBuiltIn emulator(logger, thread_pool, std::move(options));
+        if (!emulator.ok() || !emulator.attach_local_client()){
+            return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
+        }
+        const std::filesystem::path state = std::filesystem::temp_directory_path() / std::format("aiplaysall-mgba-still-{}.ss0", rng());
+        try{
+            const std::string address = "the built-in mGBA";
+            LinkRegistry registry;
+            auto connection = std::make_shared<Connection>(
+                logger, thread_pool, address,
+                [&](std::string_view line){ return emulator.command(line); }
+            );
+            connection->open();
+            check(connection->reads_banks(), "it reads banks");
+            LinkRegistry::Publication publication = registry.publish(address, connection);
+            KeySender sender(logger, thread_pool, registry, address);
+            auto frame_now = [&]{
+                return parse_ok_frame_reply(connection->command("SAVE " + path_utf8(state))).value_or(0);
+            };
+            //  The frames that a press of A lasts, by the emulator's own word.
+            auto press = [&](std::chrono::milliseconds duration){
+                const uint64_t start = frame_now();
+                sender.push(nullptr, 1, duration);
+                sender.push(nullptr, 0, std::chrono::milliseconds(100));
+                sender.wait_for_all(nullptr);
+                const std::string log = sender.input_log_text();
+                //  "<frame> 1\n<frame> 0\n": the last two lines.
+                std::vector<uint64_t> frames;
+                for (std::string_view rest = log; !rest.empty();){
+                    const size_t end = rest.find('\n');
+                    frames.emplace_back(to_int(rest.substr(0, rest.find(' '))).value_or(0));
+                    rest.remove_prefix(end == std::string_view::npos ? rest.size() : end + 1);
+                }
+                const size_t count = frames.size();
+                return count < 2
+                    ? std::pair<uint64_t, uint64_t>(0, 0)
+                    : std::pair<uint64_t, uint64_t>(frames[count - 2] - start, frames[count - 1] - frames[count - 2]);
+            };
+
+            check(!sender.is_standing_still(), "it runs at first");
+            check(sender.stand_still() && sender.is_standing_still(), "it stands still");
+            const uint64_t held = frame_now();
+            const std::vector<uint8_t> counter = connection->read_memory(0xC008, 2);
+            //  Somebody thinks. (Nothing else is said to the emulator meanwhile
+            //  than what the sender says by itself.)
+            std::this_thread::sleep_for(std::chrono::milliseconds(700));
+            check(frame_now() == held, std::format("no frame ran: {}, now {}", held, frame_now()));
+            check(connection->read_memory(0xC008, 2) == counter, "the game's counter stands still");
+
+            //  5 frames and a bit: exactly 5, and they begin two frames on (a
+            //  computer that is very busy may be later, never earlier).
+            const auto [begins, lasts] = press(std::chrono::milliseconds(90));
+            check(begins >= 2 && begins <= 8, std::format("the press begins {} frames on", begins));
+            check(lasts >= 5 && lasts <= 6, std::format("the press lasts {} frames", lasts));
+            check(!sender.is_standing_still(), "it goes on with the keys");
+
+            //  Again, from the same place: a save state.
+            sender.stand_still();
+            sender.save_state(path_utf8(state));
+            const std::vector<uint8_t> saved = connection->read_memory(0xC008, 2);
+            press(std::chrono::milliseconds(90));
+            sender.stand_still();
+            check(connection->read_memory(0xC008, 2) != saved, "the game went on");
+            sender.jump(JumpCommand::load_state(path_utf8(state)));
+            check(sender.is_standing_still(), "it stands still after going back");
+            check(connection->read_memory(0xC008, 2) == saved, "it is back where it was");
+
+            //  A bank of the ROM by its number: the second half of this game of
+            //  32 kB, and what is not there.
+            check(connection->read_memory(banked_address(0, 0x4134), 4) == std::vector<uint8_t>{'A', 'I', 'P', 'L'}, "bank 0 of the ROM");
+            check(connection->read_memory(banked_address(1, 0x4134), 4) == std::vector<uint8_t>(4, 0), "bank 1 of the ROM");
+            check(connection->read_memory(banked_address(99, 0x4000), 2) == std::vector<uint8_t>(2, 0xff), "no such bank");
+
+            sender.run_on();
+            check(!sender.is_standing_still(), "it runs on");
+            const uint64_t from = emulator.frames_run();
+            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            while (emulator.frames_run() < from + 5 && current_time() < deadline){
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            check(emulator.frames_run() >= from + 5, "frames run again");
+        }catch (Exception& e){
+            check(false, e.message());
+        }
+        std::error_code ec;
+        std::filesystem::remove(state, ec);
+
+        //  A client that says nothing any more does not hold the game for ever.
+        if (emulator.attach_local_client()){
+            emulator.command("GRANT 0");
+            const uint64_t from = emulator.frames_run();
+            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            while (emulator.frames_run() < from + 5 && current_time() < deadline){
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            check(emulator.frames_run() >= from + 5, "the limit on a stall lets it go");
+        }else{
+            check(false, "the connection was closed");
+        }
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+};
+
 //  A file that is no game: an error that says so, and nothing runs.
 class Test_MgbaBuiltIn_NoGame : public UnitTest{
 public:
@@ -1199,6 +1329,7 @@ void add_tests_MgbaBuiltIn(UnitTestDatabase& database){
     });
     database.add<Test_MgbaBuiltIn_File>();
     database.add<Test_MgbaBuiltIn_Aside>();
+    database.add<Test_MgbaBuiltIn_StandsStill>();
     database.add<Test_MgbaBuiltIn_NoGame>();
 }
 
