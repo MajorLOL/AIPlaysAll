@@ -3898,6 +3898,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_BeamSetter.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
@@ -4083,6 +4085,7 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Stats.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.h
+    Source/VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Settings.cpp
