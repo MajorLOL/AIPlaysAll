@@ -20,6 +20,7 @@
 #include <QStringList>
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "ClaudePlays_Rounds.h"
 #include "ClaudePlays_Tries.h"
 #include "ClaudePlays_AnyGame.h"
 
@@ -1446,11 +1447,35 @@ std::string any_game_instructions(
 
 
 
+namespace{
+//  The buttons of the controller, for what was not done yet.
+std::vector<Rounds::Option> button_options(const PadLayout& layout){
+    std::vector<Rounds::Option> options;
+    for (const std::string& button : layout.buttons){
+        options.push_back(Rounds::Option{button, {button}});
+        if (is_direction(button) && layout.directions_are_stick){
+            options.back().in_words.push_back("stick " + lower(button));
+        }
+    }
+    return options;
+}
+//  What was done, as the program says it ("Pressed A, B."): the AI can write the
+//  same press in many ways.
+std::string done_words(const std::string& text){
+    std::string words = text.substr(0, text.find_last_not_of('.') + 1);
+    if (!words.empty()){
+        words[0] = (char)std::tolower((unsigned char)words[0]);
+    }
+    return words;
+}
+}
+
 AnyGame::AnyGame(PlayConsole& console, GameFacts facts, AnyGameOptions options)
     : m_console(console)
     , m_facts(std::move(facts))
     , m_options(options)
     , m_tries(std::make_shared<Tries>())
+    , m_rounds(std::make_shared<Rounds>(button_options(console.layout())))
 {}
 
 std::string AnyGame::tried() const{
@@ -1465,6 +1490,8 @@ void AnyGame::done(const PlayCall& call){
         action_words(call),
         std::chrono::steady_clock::now() + milliseconds(m_options.timing.video_delay_ms)
     );
+    //  Nobody looked at the screen after it.
+    m_rounds->forget();
 }
 
 std::vector<PlayTool> AnyGame::tools() const{
@@ -1472,6 +1499,10 @@ std::vector<PlayTool> AnyGame::tools() const{
 }
 std::string AnyGame::instructions() const{
     return any_game_instructions(m_console.layout(), m_options, m_facts, m_console.can_save());
+}
+
+void AnyGame::player_played(){
+    m_rounds->forget();
 }
 
 ScreenThumb AnyGame::look_at_screen(){
@@ -1503,6 +1534,7 @@ PlayResult AnyGame::run(const PlayCall& call){
         result = run_on_console(call);
     });
     if (!whole){
+        m_rounds->forget();
         result = PlayResult();
         result.is_error = true;
         result.text =
@@ -1581,6 +1613,7 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
         const PlayResult saved = m_console.save_game();
         outcome.text = saved.text;
         outcome.is_error = saved.is_error;
+        m_rounds->news();
     }else{
         outcome = Outcome::error("There is no tool \"" + one_line(call.name, 40) + "\" in this session.");
     }
@@ -1619,6 +1652,7 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     sees_well = sees_well && m_console.picture_is_new();
     if (!sees_well){
         m_tries->not_seen();
+        m_rounds->forget();
         told.clear();
     }else{
         told += m_tries->seen(later, later_at);
@@ -1633,6 +1667,9 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
         if (counts && outcome.acted && !(thumb_is_black(before.thumb) && thumb_is_black(later.thumb))){
             const std::string more = m_tries->after(action_words(call), stayed, later_at);
             told = more.empty() ? told : more;
+            //  It works every time, and is the same again and again.
+            const std::string round = m_rounds->acted(done_words(outcome.text), false, before, later);
+            told = told.empty() ? round : told;
         }
     }
     if (!video){

@@ -399,6 +399,9 @@ void ProgramSession::run_program(){
         AIPlaysAll::PartCounts::run_started(m_descriptor.category() + ": " + m_descriptor.display_name());
         AIPlaysAll::Discord::ProgramEnd program_end = AIPlaysAll::Discord::ProgramEnd::FAILED;
         std::string program_end_reason;
+        //  AIPlaysAll: a program that ends by itself can say that it did not
+        //  reach its goal (AIPlaysAll_RunStats.h).
+        (void)AIPlaysAll::RunStats::take_goal_missed();
         //  AIPlaysAll: a failure in the game (not the setup, the connection
         //  or the program), which a restart from the last save may get past
         //  (AIPlaysAll_AutoRestart.h).
@@ -503,6 +506,11 @@ void ProgramSession::run_program(){
         if (program_end == AIPlaysAll::Discord::ProgramEnd::FAILED){
             program_end_reason = last_error();
         }
+        const std::string goal_missed = AIPlaysAll::RunStats::take_goal_missed();
+        const bool missed = program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED && !goal_missed.empty();
+        if (missed){
+            program_end_reason = goal_missed;
+        }
         //  The program's own message about it went out during this run.
         const bool own_message = program_end == AIPlaysAll::Discord::ProgramEnd::FAILED
             ? m_instance->NOTIFICATION_ERROR_FATAL.last_sent() >= run_started
@@ -540,7 +548,8 @@ void ProgramSession::run_program(){
         //  AIPlaysAll: and in the list of the runs (AIPlaysAll_RunStats.h).
         AIPlaysAll::RunStats::record_program_end(
             m_descriptor.category() + ": " + m_descriptor.display_name(),
-            program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::RunStats::End::FINISHED
+            missed ? AIPlaysAll::RunStats::End::MISSED
+                : program_end == AIPlaysAll::Discord::ProgramEnd::FINISHED ? AIPlaysAll::RunStats::End::FINISHED
                 : program_end == AIPlaysAll::Discord::ProgramEnd::STOPPED ? AIPlaysAll::RunStats::End::STOPPED
                 : AIPlaysAll::RunStats::End::FAILED,
             program_end_reason, stats,

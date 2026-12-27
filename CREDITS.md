@@ -62,6 +62,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [pace-menggoyang/sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), MIT, Copyright (c) 2026 pace-menggoyang (`sunbreak-augment-automation-MIT.txt`), made for the game on a PC. Written anew in C++ from its `state_machine.py`, `ocr.py`, `decision.py`, `configs/regions.yaml` and the names in `data/skills.json`, in `AIPlaysAll_Qurious*`. Its pictures are not here.
 
+- **Fate/Grand Automata (FGA)**: how the programs for Fate/Grand Order find their way through the game, and the small pictures of its buttons
+
+  From [Fate-Grand-Automata/FGA](https://github.com/Fate-Grand-Automata/FGA), commit `dab8df3b`, MIT, Copyright (c) 2017 Jerry Ho 何建霖 (`FGA-MIT.txt`). Written anew in C++ from its Kotlin (the module `scripts`: the places on the screen, the order of the steps, the skill command and the card priority) in `AIPlaysAll/FateGrandOrder`. The pictures of the buttons and of the supports are not here: a program downloads them from that commit the first time, each with a check that it is the right file. They show parts of the game and belong to its owners; FGA's license is for FGA's own work. The list of their names and SHA-256, which also gives the names of the Servants and Craft Essences to choose from, is in `FateGrandOrder_PictureList.cpp`.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:

@@ -16,6 +16,8 @@
 #include "Common/Cpp/Strings/Unicode.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Language.h"
+#include "CommonFramework/Notifications/ProgramInfo.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
@@ -137,6 +139,10 @@ std::optional<std::string> name_typing_problem(const NewGameChoices& choices){
 
 using FrameCheck = MoveOnlyFunction<bool(const ImageViewRGB32& frame)>;
 
+//  From a game, a menu or a dimmed HOME to HOME.
+constexpr size_t HOME_PRESSES = 3;
+constexpr Milliseconds HOME_LIMIT = 5000ms;
+
 //  The logos before the language list take about 15 s, with no press needed.
 constexpr Milliseconds LAUNCH_LIMIT = 60s;
 
@@ -219,7 +225,11 @@ void wait_for_language_list(ConsoleHandle& console, ProControllerContext& contex
         return read_language_list_cursor(frame).has_value();
     };
     if (!wait_for_frame(console, context, shows, LAUNCH_LIMIT)){
-        fail(console, std::format("the language list did not show within {} s of the launch.", LAUNCH_LIMIT.count() / 1000));
+        fail(console, std::format(
+            "the language list did not show within {} s of the launch. A user that has a save of this game does not get it: "
+            "start with a user without one, or at the checkpoint where the save is. Nothing was pressed in the game.",
+            LAUNCH_LIMIT.count() / 1000
+        ));
     }
     console.log("AutoStory intro: the language list shows.");
 }
@@ -425,7 +435,7 @@ void play_intro_steps(ConsoleHandle& console, ProControllerContext& context, con
     if (const std::optional<std::string> problem = name_typing_problem(choices)){
         throw UserSetupError(console, *problem);
     }
-    require_new_game_home(console, context);
+    go_to_new_game_home(console, context);
     launch_plza_from_home(console, context);
     wait_for_language_list(console, context);
     pick_language(console, context, choices.language);
@@ -436,25 +446,28 @@ void play_intro_steps(ConsoleHandle& console, ProControllerContext& context, con
 } // namespace
 
 
-void require_new_game_home(ConsoleHandle& console, ProControllerContext& context){
+void go_to_new_game_home(ConsoleHandle& console, ProControllerContext& context){
     HomeMenuDetector home(console, COLOR_RED);
     FrameCheck on_home = [&home](const ImageViewRGB32& frame){
         return home.detect_only(frame);
     };
-    if (!wait_for_frame(console, context, on_home, 2000ms)){
-        //  HomeMenuDetector misses a dimmed (idle) HOME; B wakes it and does nothing else there.
-        console.log("AutoStory intro: HOME not detected; pressing B once to wake a dimmed screen.");
-        pbf_press_button(context, BUTTON_B, /*hold=*/80ms, /*release=*/1000ms);
-        if (!wait_for_frame(console, context, on_home, 2000ms)){
-            throw UserSetupError(
-                console,
-                std::format(
-                    "AutoStory: 01.00a starts a new game (no save) from the Switch HOME (PLZA's tile among the first {}). "
-                    "It is not on screen; pressed B once to wake the screen, nothing else was pressed. {}",
-                    HOME_TILES_SEARCHED, NEW_GAME_BY_HAND_HINT
-                )
-            );
+    bool found = wait_for_frame(console, context, on_home, 2000ms);
+    const VideoSnapshot before = snapshot(console, context);
+    for (size_t pressed = 1; !found && pressed <= HOME_PRESSES; pressed++){
+        console.log(std::format("AutoStory intro: HOME not detected; pressing HOME ({} of at most {}).", pressed, HOME_PRESSES));
+        pbf_press_button(context, BUTTON_HOME, /*hold=*/160ms, /*release=*/160ms);
+        found = wait_for_frame(console, context, on_home, HOME_LIMIT);
+    }
+    if (!found){
+        //  On HOME, the button goes back to a game that runs, so HOME can be
+        //  on either picture: keep both.
+        if (before){
+            dump_image(console.logger(), ProgramInfo("AutoStory"), "AutoStoryHomeNotFound", before);
         }
+        fail(console, std::format(
+            "01.00a did not find the Home menu of the Switch, also not after the HOME button. {}",
+            NEW_GAME_BY_HAND_HINT
+        ));
     }
     console.log("AutoStory intro: starting on the Switch HOME.");
 }
@@ -595,6 +608,7 @@ void launch_plza_from_home(ConsoleHandle& console, ProControllerContext& context
 
     pbf_press_button(context, BUTTON_HOME, /*hold=*/160ms, ConsoleSettings::instance().SETTINGS_TO_HOME_DELAY0);
     std::optional<size_t> tile;
+    const VideoSnapshot first_tile = snapshot(console, context);
     for (size_t index = 0; index < HOME_TILES_SEARCHED; index++){
         if (index > 0){
             pbf_press_dpad(context, DPAD_RIGHT, /*hold=*/80ms, HOME_TILE_RELEASE);
@@ -605,6 +619,10 @@ void launch_plza_from_home(ConsoleHandle& console, ProControllerContext& context
         }
     }
     if (!tile){
+        //  Whether the tile is not there or its title does not read shows on the picture.
+        if (first_tile){
+            dump_image(console.logger(), ProgramInfo("AutoStory"), "AutoStoryTileNotFound", first_tile);
+        }
         throw UserSetupError(
             console,
             std::format(

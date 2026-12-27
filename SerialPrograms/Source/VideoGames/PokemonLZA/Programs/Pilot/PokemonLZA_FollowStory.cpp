@@ -125,25 +125,39 @@ const std::string NO_MISSION_LEFT =
     "Follow the Story: the mission list has no main mission left to guide to. "
     "Either the story is done, or it waits for something else, such as side missions.";
 
+PilotProgress done_since(const PilotProgress& before, const PilotProgress& now){
+    return {
+        .missions = now.missions - before.missions,
+        .goals = now.goals - before.goals,
+        .talks = now.talks - before.talks,
+        .menus = now.menus - before.menus,
+        .battles = now.battles - before.battles,
+        .losses = now.losses - before.losses,
+        .heals = now.heals - before.heals,
+        .recoveries = now.recoveries - before.recoveries,
+        .royale_battles = now.royale_battles - before.royale_battles,
+    };
+}
+
 //  What the player can do about it.
 std::string advice(const StoryFailure& failure){
     const std::string_view code = failure.code;
     if (code == "nothing_at_mission" || code == "no_way_to_mission" || code == "walk_too_long"){
-        return "Go to the mission yourself, which may be up on a roof or down some stairs, and start the program again after it.";
+        return "Go to the mission yourself, which may be up on a roof or down some stairs, and start Follow the Story after it.";
     }
     if (code == "lost_inside"){
-        return "Do this part inside the building yourself and start the program again.";
+        return "Do this part inside the building yourself and start Follow the Story after it.";
     }
     if (code == "no_mission_marker"){
-        return "Look in the mission list what the story waits for, do that and start the program again.";
+        return "Look in the mission list what the story waits for, do that and start Follow the Story after it.";
     }
     if (code == GAME_NOT_RUNNING){
-        return "Go back into the game and start the program again.";
+        return "Go back into the game and start Follow the Story.";
     }
     if (code == "battle_too_long" || code == "battle_lost"){
-        return "Win this battle yourself and start the program again.";
+        return "Win this battle yourself and start Follow the Story after it.";
     }
-    return "Do this part yourself and start the program again.";
+    return "Do this part yourself and start Follow the Story after it.";
 }
 
 //  From the HOME menu into the game, as the last run left it.
@@ -197,6 +211,61 @@ void enter_game_from_home(SingleSwitchProgramEnvironment& env, ProControllerCont
 } // namespace
 
 
+std::string follow_story(SingleSwitchProgramEnvironment& env, StoryEnv& story, PlzaBackend& backend, const FollowStoryRun& run){
+    size_t reloads_in_vain = 0;
+    while (true){
+        PilotConsole console(story, backend, PilotConsoleOptions{.royale = run.royale});
+        StoryPilot pilot(console.hooks());
+        PilotProgress told;
+        pilot.on_progress([&](const PilotProgress& now){
+            //  Goals, talks and battles come again after a load.
+            if (now.missions != told.missions){
+                reloads_in_vain = 0;
+            }
+            run.on_progress(done_since(told, now));
+            told = now;
+        });
+
+        const StoryFailure failure = pilot.play(backend);
+        if (failure.code == "no_mission_left"){
+            env.console.log(NO_MISSION_LEFT, COLOR_BLUE);
+            return NO_MISSION_LEFT;
+        }
+        env.console.log(std::format("Follow the Story: {}", failure), COLOR_RED);
+
+        if (!failure.repeats && reloads_in_vain < run.reloads){
+            reloads_in_vain++;
+            run.on_reload();
+            AIPlaysAll::run_resets_count();
+            const VideoSnapshot frame = env.console.video().snapshot();
+            send_program_recoverable_error_notification(
+                env, run.recoverable,
+                std::format("{}. Loading the latest save.", failure),
+                frame ? ImageViewRGB32(frame) : ImageViewRGB32()
+            );
+            go_home(env.console, story.context);
+            const std::optional<StoryFailure> not_loaded = reload_latest_save(story);
+            if (!not_loaded){
+                continue;
+            }
+            env.console.log(std::format("Follow the Story: {}", *not_loaded), COLOR_RED);
+        }
+
+        run.on_stop();
+        //  The game waits behind the HOME menu: nothing can attack meanwhile.
+        const VideoSnapshot frame = env.console.video().snapshot();
+        if (failure.code != GAME_NOT_RUNNING){
+            go_home(env.console, story.context);
+        }
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            std::format("Follow the Story stopped: {}. {}", failure, advice(failure)),
+            env.console, frame.frame
+        );
+    }
+}
+
+
 void FollowStory::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     FollowStory_Descriptor::Stats& stats = env.current_stats<FollowStory_Descriptor::Stats>();
     assert_16_9_720p_min(env.logger(), env.console);
@@ -213,74 +282,37 @@ void FollowStory::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         enter_game_from_home(env, context, story, backend);
     }
 
-    size_t reloads_in_vain = 0;
-    while (true){
-        PilotConsole console(story, backend, PilotConsoleOptions{.royale = ROYALE});
-        StoryPilot pilot(console.hooks());
-        PilotProgress told;
-        pilot.on_progress([&](const PilotProgress& now){
-            stats.missions += now.missions - told.missions;
-            stats.talks += now.talks - told.talks;
-            stats.battles += now.battles - told.battles;
-            stats.royale += now.royale_battles - told.royale_battles;
-            stats.losses += now.losses - told.losses;
-            stats.heals += now.heals - told.heals;
-            //  Goals, talks and battles come again after a load.
-            if (now.missions != told.missions){
-                reloads_in_vain = 0;
-            }
-            if (now.missions != told.missions || now.battles != told.battles || now.talks != told.talks){
+    const std::string done = follow_story(env, story, backend, FollowStoryRun{
+        .royale = ROYALE,
+        .reloads = RELOADS,
+        .recoverable = NOTIFICATION_ERROR_RECOVERABLE,
+        .on_progress = [&](const PilotProgress& more){
+            stats.missions += more.missions;
+            stats.talks += more.talks;
+            stats.battles += more.battles;
+            stats.royale += more.royale_battles;
+            stats.losses += more.losses;
+            stats.heals += more.heals;
+            if (more.missions != 0 || more.battles != 0 || more.talks != 0){
                 AIPlaysAll::story_progress_note(std::format(
                     "{} missions, {} talks and {} battles in this run",
                     stats.missions.load(), stats.talks.load(), stats.battles.load()
                 ));
             }
-            told = now;
             env.update_stats();
-        });
-
-        const StoryFailure failure = pilot.play(backend);
-        if (failure.code == "no_mission_left"){
-            env.console.log(NO_MISSION_LEFT, COLOR_BLUE);
-            break;
-        }
-        env.console.log(std::format("Follow the Story: {}", failure), COLOR_RED);
-
-        if (!failure.repeats && reloads_in_vain < RELOADS){
-            reloads_in_vain++;
+        },
+        .on_reload = [&]{
             stats.reloads++;
             env.update_stats();
-            AIPlaysAll::run_resets_count();
-            const VideoSnapshot frame = env.console.video().snapshot();
-            send_program_recoverable_error_notification(
-                env, NOTIFICATION_ERROR_RECOVERABLE,
-                std::format("{}. Loading the latest save.", failure),
-                frame ? ImageViewRGB32(frame) : ImageViewRGB32()
-            );
-            go_home(env.console, context);
-            const std::optional<StoryFailure> not_loaded = reload_latest_save(story);
-            if (!not_loaded){
-                continue;
-            }
-            env.console.log(std::format("Follow the Story: {}", *not_loaded), COLOR_RED);
-        }
-
-        stats.errors++;
-        env.update_stats();
-        //  The game waits behind the HOME menu: nothing can attack meanwhile.
-        const VideoSnapshot frame = env.console.video().snapshot();
-        if (failure.code != GAME_NOT_RUNNING){
-            go_home(env.console, context);
-        }
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            std::format("Follow the Story stopped: {}. {}", failure, advice(failure)),
-            env.console, frame.frame
-        );
-    }
+        },
+        .on_stop = [&]{
+            stats.errors++;
+            env.update_stats();
+        },
+    });
 
     env.update_stats();
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, NO_MISSION_LEFT);
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, done);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
 

@@ -1,0 +1,2029 @@
+/*  AIPlaysAll Fate/Grand Order: the tests
+ *
+ *  Part of AIPlaysAll, which is based on Pokemon Automation
+ *  (https://github.com/PokemonAutomation/).
+ *
+ *  The bots play a game that is only made up: a phone whose screens have the
+ *  marks where the game has them, drawn with pictures that are made up as well
+ *  (a pattern of its own for each name). No picture of the game is needed.
+ *
+ */
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <deque>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+#include <QCryptographicHash>
+#include <QFile>
+#include <QDir>
+#include <QTemporaryDir>
+#include <QTransform>
+#include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
+#include "FateGrandOrder_Bot.h"
+#include "FateGrandOrder_Tests.h"
+
+namespace PokemonAutomation{
+namespace AIPlaysAll{
+namespace FateGrandOrder{
+
+namespace{
+
+
+//  ---- Pictures that are made up
+
+//  A pattern that belongs to a name: 14 x 12, in blocks of 2 x 2.
+cv::Mat made_up(const std::string& name, int columns = 7, int rows = 6){
+    uint32_t state = 2166136261u;
+    for (char c : name){
+        state = (state ^ (unsigned char)c) * 16777619u;
+    }
+    cv::Mat ret(rows * 2, columns * 2, CV_8UC1);
+    for (int y = 0; y < rows; y++){
+        for (int x = 0; x < columns; x++){
+            state = state * 1664525u + 1013904223u;
+            const uchar value = (uchar)(40 + (state >> 24) * 3 / 4);
+            ret(cv::Rect(x * 2, y * 2, 2, 2)).setTo(cv::Scalar(value));
+        }
+    }
+    return ret;
+}
+std::vector<cv::Mat> made_up_source(const std::string& path){
+    const bool support = path.find("Support/") == 0;
+    return {support ? made_up(path, 16, 6) : made_up(path)};
+}
+
+const Pictures& english_pictures(){
+    static const Pictures pictures(Server::EN, made_up_source);
+    return pictures;
+}
+
+//  A phone with nothing on it but the ground.
+QImage empty_screen(const Layout& layout, int width, int height, int ground = 110){
+    QImage picture(width, height, QImage::Format_RGB32);
+    picture.fill(qRgb(0, 0, 0));
+    const QRect game = layout.game();
+    for (int y = game.top(); y <= game.bottom(); y++){
+        QRgb* line = (QRgb*)picture.scanLine(y);
+        for (int x = game.left(); x <= game.right(); x++){
+            //  Not one color: a plain picture is like nothing at all.
+            const int value = ground + ((x / 7 + y / 5) % 5);
+            line[x] = qRgb(value, value, value);
+        }
+    }
+    return picture;
+}
+
+//  What a picture of the phone is drawn with, in FGA's units.
+class Drawing{
+public:
+    Drawing(const Layout& layout, QImage ground)
+        : m_layout(layout)
+        , m_picture(std::move(ground))
+    {}
+    void mark(const cv::Mat& mark, const Area& area){
+        //  In the middle, on a whole pixel of the picture that is searched.
+        at(mark, Place{(area.x + (area.width - mark.cols * 2) / 2) / 2 * 2, (area.y + (area.height - mark.rows * 2) / 2) / 2 * 2});
+    }
+    void at(const cv::Mat& mark, Place place){
+        const QPoint from = m_layout.pixel(place);
+        const QPoint to = m_layout.pixel(Place{place.x + mark.cols * 2, place.y + mark.rows * 2});
+        for (int y = from.y(); y < to.y(); y++){
+            QRgb* line = (QRgb*)m_picture.scanLine(y);
+            for (int x = from.x(); x < to.x(); x++){
+                const int column = (x - from.x()) * mark.cols / (to.x() - from.x());
+                const int row = (y - from.y()) * mark.rows / (to.y() - from.y());
+                const uchar value = mark.at<uchar>(row, column);
+                line[x] = qRgb(value, value, value);
+            }
+        }
+    }
+    void fill(const Area& area, int value){
+        const QPoint from = m_layout.pixel(Place{area.x, area.y});
+        const QPoint to = m_layout.pixel(Place{area.x + area.width, area.y + area.height});
+        for (int y = from.y(); y < to.y(); y++){
+            QRgb* line = (QRgb*)m_picture.scanLine(y);
+            std::fill(line + from.x(), line + to.x(), qRgb(value, value, value));
+        }
+    }
+    //  Everything that was drawn until now is behind a window.
+    void dim(){
+        for (int y = 0; y < m_picture.height(); y++){
+            QRgb* line = (QRgb*)m_picture.scanLine(y);
+            for (int x = 0; x < m_picture.width(); x++){
+                const int value = qRed(line[x]) * 2 / 5;
+                line[x] = qRgb(value, value, value);
+            }
+        }
+    }
+    const QImage& picture() const{ return m_picture; }
+    QImage black_edge(int columns) const{
+        QImage ret = m_picture;
+        for (int y = 0; y < ret.height(); y++){
+            QRgb* line = (QRgb*)ret.scanLine(y);
+            std::fill(line, line + columns, qRgb(0, 0, 0));
+        }
+        return ret;
+    }
+
+private:
+    const Layout& m_layout;
+    QImage m_picture;
+};
+
+
+//  ---- The game that is made up
+
+struct GameSetup{
+    int width = 1280;
+    int height = 720;
+    int strip = 0;                      //  black at the left
+    int ap_battles = 1;                 //  how many battles the AP are enough for at first
+    std::map<Fruit, int> fruits;        //  how many there are
+    std::vector<int> turns{1, 1, 1};    //  for each wave
+    std::vector<std::string> supports{"Merlin", "Waver", "Mash"};       //  one page of three after the other
+    int servants = 3;
+    std::set<int> asks_target;          //  skills that open the window
+    int danger = -1;
+    bool repeat = true;
+    bool lose = false;
+    int ignored_cards = 0;              //  so many taps on cards do not come through
+    double long_move = 0;               //  so many seconds pass after the first cards
+    int used = -1;                      //  a skill (0 to 8) that cannot be used at the start
+    double slow_fruit = 0;              //  until the window with the AP goes away
+    double slow_ap = 0;                 //  and until it comes
+    double slow_withdraw = 0;           //  until the game answers that the battle was given up
+    int lost_withdraws = 0;             //  so many taps on Withdraw do not come through
+    int lost_starts = 0;                //  and on Start Quest
+    bool dark = false;                  //  a dark field, with something bright where the cross of a window is
+    bool dark_moves = false;            //  moves that are black at the sides now and then
+    bool asks_before = false;           //  the question before each skill
+    bool dead = false;                  //  the button Attack does nothing
+    int edge = 0;                       //  black at the left for as long as the first turn takes, but a part of the game
+    std::set<size_t> friends;           //  supports with the mark of a friend
+    int room = 1000;                    //  so many battles until the inventory is full
+    int entries = 1000;                 //  and until the entries of today are used up
+    bool entries_after = false;         //  which the game says after the battle, and not after the tap on the quest
+    int lost_quests = 0;                //  so many taps on the quest do not come through
+    bool lost_connection = false;       //  once, before the supports
+    bool reward = false;                //  the quest is cleared for the first time
+    bool essence = false;               //  a Craft Essence for the bond
+    int spells = 0;                     //  Command Spells
+    double slow_support = 0;            //  so long the list stays after a tap on a support
+    double lost_support = 0;            //  and so many seconds after that tap the connection is lost, once for each battle
+    double slow_party = 0;              //  until the party is there
+    double loading = 4;                 //  and until the battle is there
+    int lost_parties = 0;               //  so many taps on a party do not come through
+    double outage = 0;                  //  the quest does not start for so long, with a lost connection every 40 seconds
+    double lost_fruit = 0;              //  so many seconds after OK the connection is lost
+    double story = 0;                   //  a story that is over by itself
+    bool order_change = false;          //  the third skill of the Master
+};
+
+class MadeUpGame : public PhoneGame::Host{
+public:
+    enum class Screen{ QUESTS, AP, AP_ASKED, SUPPORTS, REFRESHED, PARTY, STORY, BATTLE, WINDOW, QUESTION, MASTER, ORDER, SPELLS, SPELL, MOVES,
+        CARDS, LOST, GIVE_UP, GIVEN_UP, CLOSED, RESULT, EXP, DROPS, REWARD, ESSENCE, FRIEND, AGAIN, FULL, NO_ENTRIES, RETRY, CHOSEN, CHOSEN_RETRY, NOTHING };
+
+    explicit MadeUpGame(GameSetup setup, Screen start = Screen::QUESTS)
+        : m_setup(std::move(setup))
+        , m_layout(m_setup.width, m_setup.height, m_setup.strip, 0)
+        , m_places(m_layout, Server::EN)
+        , m_pictures(english_pictures())
+        , m_ground(empty_screen(m_layout, m_setup.width, m_setup.height, m_setup.dark ? 20 : 110))
+        , m_dark(empty_screen(m_layout, m_setup.width, m_setup.height, 20))
+        , m_black(empty_screen(Layout(m_setup.width, m_setup.height, m_setup.strip + 60, 40), m_setup.width, m_setup.height))
+        , m_screen(start)
+        , m_ap(m_setup.ap_battles)
+    {
+        if (m_setup.used >= 0){
+            m_used.insert(m_setup.used);
+        }
+    }
+
+    const Pictures& pictures() const{ return m_pictures; }
+
+    double clock = 0;
+    std::vector<std::string> done;      //  what happened in the game
+    std::vector<std::string> kept;
+    std::string logged;
+
+    bool did(const std::string& what) const{ return std::find(done.begin(), done.end(), what) != done.end(); }
+    std::string all() const{
+        std::string ret;
+        for (const std::string& what : done){
+            ret += (ret.empty() ? "" : " ") + what;
+        }
+        return ret;
+    }
+
+    virtual double now() override{ return clock; }
+    virtual void wait(int msec) override{
+        clock += msec / 1000.;
+        if (clock > 20000){
+            throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The bot goes on forever: " + all());
+        }
+    }
+    virtual void log(const QString& text, Color) override{ logged += text.toStdString() + "\n"; }
+    virtual std::vector<PhoneGame::TextLine> read(const QImage&) override{ return {}; }
+    virtual void swipe(int x1, int y1, int x2, int y2, int msec) override{
+        clock += msec / 1000.;
+        if (m_screen == Screen::SUPPORTS && y1 > y2 && x1 == std::clamp(x1, x2 - 100, x2 + 100)){
+            done.push_back("scroll");
+            m_page = std::min(m_page + 1, pages() - 1);
+        }
+    }
+    virtual void back() override{}
+    virtual void start_app(const QString&) override{}
+    virtual void stop_app(const QString&) override{}
+    virtual void keep_picture(const QImage&, const QString& what) override{ kept.push_back(what.toStdString()); }
+
+    virtual QImage picture() override{
+        clock += 0.3;
+        animate();
+        Drawing drawing(m_layout, m_screen == Screen::WINDOW ? m_dark : m_ground);
+        const auto mark = [&](Pic pic, const Area& area){ drawing.mark(m_pictures.get(pic), area); };
+        switch (m_screen){
+        case Screen::QUESTS:
+            mark(Pic::MENU, m_places.menu());
+            break;
+        case Screen::AP:
+        case Screen::AP_ASKED:
+            mark(Pic::STAMINA, m_places.ap_mark());
+            drawing.mark(made_up("Restore AP", 100, 20), m_places.ap_title());
+            drawing.fill(m_places.ap_close_look(), m_screen == Screen::AP ? 195 : 90);
+            break;
+        case Screen::FULL:
+            mark(Pic::INVENTORY_FULL, m_places.inventory_full());
+            break;
+        case Screen::NO_ENTRIES:
+            mark(Pic::CLOSE, m_places.pods_gone());
+            break;
+        case Screen::RETRY:
+            mark(Pic::RETRY, m_places.retry());
+            break;
+        case Screen::NOTHING:
+            break;
+        case Screen::SUPPORTS:
+        case Screen::CHOSEN:
+        case Screen::CHOSEN_RETRY:
+            mark(Pic::SUPPORT_SCREEN, m_places.support_mark());
+            mark(Pic::SUPPORT_EXTRA, m_places.support_extra());
+            mark(m_page == 0 ? Pic::SUPPORT_BAR_TOP : Pic::SUPPORT_BAR_MOVED, m_places.support_bar_top());
+            if (m_page > 0 && m_page + 1 == pages()){
+                mark(Pic::SUPPORT_BAR_BOTTOM, m_places.support_bar_bottom());
+            }
+            if (clock - m_list_at >= 10){
+                mark(Pic::SUPPORT_REFRESH, m_places.support_refresh_mark());
+            }
+            for (int row = 0; row < 3 && (size_t)(m_page * 3 + row) < m_setup.supports.size(); row++){
+                const Area one = support(row);
+                if (m_setup.friends.count((size_t)(m_page * 3 + row))){
+                    mark(Pic::FRIEND, one.within(m_places.support_friend()));
+                }
+                drawing.at(m_pictures.get(Pic::SUPPORT_SETUP), Place{m_places.support_setup().x + 40, one.y + 70});
+                //  "Merlin/Kaleidoscope*": who, with which Craft Essence, at its highest limit break. "Merlin/": without
+                //  one. "Merlin//Black Grail": a Grand Servant, whose Craft Essences are beside the picture.
+                std::string name = m_setup.supports[(size_t)(m_page * 3 + row)];
+                const bool broken = name.back() == '*';
+                name = broken ? name.substr(0, name.size() - 1) : name;
+                const size_t slash = name.find('/');
+                const Area list = m_places.support_pictures();
+                drawing.at(m_pictures.servant(name.substr(0, slash))[0], Place{list.x + 40, one.y + 100});
+                if (slash != std::string::npos && name.size() > slash + 1 && name[slash + 1] == '/'){
+                    const int setup = one.y + 70;
+                    drawing.mark(m_pictures.get(Pic::GRAND_CE), m_places.support_grand_mark(setup));
+                    const Area second = m_places.support_grand_essence(setup, 1);
+                    drawing.mark(m_pictures.essence(name.substr(slash + 2))[0], second);
+                    if (broken){
+                        drawing.mark(m_pictures.get(Pic::LIMIT_BROKEN), m_places.support_grand_limit_break(second.y + 36));
+                    }
+                }else if (slash + 1 == name.size()){
+                    drawing.at(m_pictures.get(Pic::SUPPORT_NO_CE), Place{list.x + 40, one.y + 260});
+                }else if (slash != std::string::npos){
+                    const int y = one.y + 260;
+                    drawing.at(m_pictures.essence(name.substr(slash + 1))[0], Place{list.x + 40, y});
+                    if (broken){
+                        drawing.mark(m_pictures.get(Pic::LIMIT_BROKEN), m_places.support_limit_break(y));
+                    }
+                }
+            }
+            if (m_screen == Screen::CHOSEN_RETRY){
+                drawing.dim();
+                mark(Pic::RETRY, m_places.retry());
+            }
+            break;
+        case Screen::PARTY:
+            drawing.mark(m_pictures.get(Pic::SELECTED_PARTY), Area{m_places.party(m_party).x - 20, 80, 40, 40});
+            break;
+        case Screen::STORY:
+            mark(Pic::STORY_SKIP, m_places.skip_mark());
+            break;
+        case Screen::BATTLE:
+        case Screen::MASTER:
+        case Screen::WINDOW:
+        case Screen::QUESTION:
+            mark(Pic::BATTLE, m_places.battle_mark());
+            mark(Pic::BATTLE_MENU, m_places.battle_menu());
+            drawing.mark(made_up("wave " + std::to_string(m_wave), 8, 13), m_places.wave(master()));
+            if (m_setup.danger >= 0){
+                mark(Pic::TARGET_DANGER, m_places.target_mark(m_setup.danger));
+            }
+            for (int slot = 0; slot < 3; slot++){
+                if (slot < m_setup.servants){
+                    mark(Pic::SERVANT, m_places.servant_mark(slot));
+                    const int who = m_who[(size_t)slot];
+                    drawing.mark(made_up("servant " + std::to_string(who), 10, 20), m_places.servant_look(slot));
+                    for (int skill = slot * 3; skill < slot * 3 + 3 && m_screen != Screen::WINDOW; skill++){
+                        drawing.mark(made_up((m_used.count(skill) ? "used " : "ready ") + std::to_string(who * 3 + skill % 3), 7, 7), m_places.skill_icon(skill));
+                    }
+                }
+            }
+            if (m_setup.spells > 0){
+                mark(Pic::COMMAND_SPELL, m_places.command_spell());
+            }
+            if (m_screen == Screen::WINDOW || m_setup.dark){
+                drawing.fill(m_places.target_window_cross(), 220);
+            }
+            if (m_screen == Screen::QUESTION){
+                drawing.dim();
+                mark(Pic::SKILL_USE, m_places.skill_question());
+            }
+            if (m_wave == 0 && m_turn == 0 && m_setup.edge > 0){
+                return drawing.black_edge(m_setup.edge);
+            }
+            break;
+        case Screen::ORDER:
+        case Screen::SPELLS:
+            break;
+        case Screen::SPELL:
+            mark(Pic::CANCEL, m_places.command_spell_cancel());
+            break;
+        case Screen::MOVES:
+            if (m_setup.dark_moves && ((int)clock / 5) % 2 == 0){
+                return m_black;         //  the moves are dark now and then
+            }
+            for (int slot = 0; slot < m_setup.servants; slot++){
+                mark(Pic::SERVANT, m_places.servant_mark(slot));
+            }
+            break;
+        case Screen::CARDS:
+            for (int slot = 0; slot < m_setup.servants; slot++){
+                mark(Pic::SERVANT, m_places.servant_mark(slot));
+            }
+            for (int card = 0; card < 5; card++){
+                static const Pic TYPES[5] = {Pic::ARTS, Pic::QUICK, Pic::BUSTER, Pic::ARTS, Pic::BUSTER};
+                mark(TYPES[card], m_places.card_type(card));
+            }
+            mark(Pic::RESIST, m_places.card_affinity(2));
+            mark(Pic::WEAK, m_places.card_affinity(3));
+            break;
+        case Screen::LOST:
+        case Screen::GIVE_UP:
+        case Screen::GIVEN_UP:
+        case Screen::CLOSED:
+            mark(Pic::WITHDRAW, m_places.withdraw());
+            if (m_screen != Screen::LOST){
+                drawing.dim();
+            }
+            if (m_screen == Screen::CLOSED){
+                mark(Pic::CLOSE, m_places.pods_gone());
+            }
+            break;
+        case Screen::RESULT:    mark(Pic::RESULT, m_places.result()); break;
+        case Screen::EXP:       mark(Pic::MASTER_EXP, m_places.master_exp()); break;
+        case Screen::DROPS:     mark(Pic::DROPS, m_places.drops()); break;
+        case Screen::REWARD:    mark(Pic::QUEST_REWARD, m_places.quest_reward()); break;
+        case Screen::ESSENCE:   mark(Pic::CE_DETAILS, m_places.essence_details()); break;
+        case Screen::FRIEND:    mark(Pic::SUPPORT_EXTRA, m_places.friend_request()); break;
+        case Screen::AGAIN:     mark(Pic::REPEAT, m_places.repeat()); break;
+        case Screen::REFRESHED:
+            mark(Pic::SUPPORT_SCREEN, m_places.support_mark());
+            break;
+        }
+        return drawing.picture();
+    }
+
+    using Host::tap;
+    virtual void tap(int x, int y, int msec) override{
+        clock += msec / 1000.;
+        animate();
+        const auto on = [&](const Place& place, int reach = 70){
+            const QPoint at = m_layout.pixel(place);
+            const double unit = m_layout.game().height() / (double)m_layout.height();
+            return std::abs(x - at.x()) <= reach * unit && std::abs(y - at.y()) <= reach * unit;
+        };
+        const auto row = [&](int row_y, int reach = 130){
+            const QPoint from = m_layout.pixel(m_layout.middle(Place{-680, row_y - reach}));
+            const QPoint to = m_layout.pixel(m_layout.middle(Place{680, row_y + reach}));
+            return x >= from.x() && x <= to.x() && y >= from.y() && y <= to.y();
+        };
+        switch (m_screen){
+        case Screen::QUESTS:
+            if (m_lost_at > 0){
+                return;             //  it waits for the server
+            }
+            if (on(m_places.first_quest())){
+                if (m_setup.outage > 0){
+                    m_outage_until = clock + m_setup.outage;
+                    m_lost_at = clock + 40;
+                    m_setup.outage = 0;
+                    return;
+                }
+                done.push_back("quest");
+                if (--m_setup.lost_quests < 0){
+                    done.pop_back();
+                    begin(false);
+                }
+            }
+            return;
+        case Screen::AP:
+            //  Where the rows are is written here as it is in the game, and not as the bot has it: a row is as wide as the
+            //  list. Saint Quartz is the first one.
+            if (row(345)){
+                done.push_back("QUARTZ");
+            }else if (on(m_places.ap_scroll(Fruit::BRONZE))){
+                m_down = true;
+            }else if (on(m_places.ap_scroll(Fruit::GOLDEN))){
+                m_down = false;
+            }else if (m_down && row(980)){
+                ask_fruit(Fruit::BRONZE);
+            }else if (!m_down && row(634)){
+                ask_fruit(Fruit::GOLDEN);
+            }else if (!m_down && row(922)){
+                ask_fruit(Fruit::SILVER);
+            }else if (!m_down && row(1140, 60)){
+                ask_fruit(Fruit::COBALT);
+            }else if (on(m_places.ap_close())){
+                done.push_back("wait");
+                m_ap++;             //  by the time that it looks again
+                m_screen = m_again ? Screen::AGAIN : Screen::QUESTS;
+            }
+            return;
+        case Screen::AP_ASKED:
+            if (on(m_places.ap_ok())){
+                static const std::map<Fruit, std::string> NAMES{
+                    {Fruit::BRONZE, "bronze"}, {Fruit::COBALT, "cobalt"}, {Fruit::SILVER, "silver"}, {Fruit::GOLDEN, "golden"},
+                };
+                done.push_back(NAMES.at(m_fruit));
+                m_setup.fruits[m_fruit]--;
+                m_ap++;
+                if (m_setup.lost_fruit > 0){
+                    m_lost_at = clock + m_setup.lost_fruit;
+                }else if (m_setup.slow_fruit > 0){
+                    m_fruit_at = clock + m_setup.slow_fruit;
+                }else{
+                    begin(m_again);
+                }
+            }
+            return;
+        case Screen::SUPPORTS:
+            if (on(m_places.support_top())){
+                m_page = 0;
+            }else if (on(m_places.support_refresh())){
+                done.push_back(clock - m_list_at >= 10 ? "refresh" : "TOO-SOON");
+                m_screen = Screen::REFRESHED;
+            }else if (on(m_places.support_class(SupportClass::CASTER), 40)){
+                done.push_back("casters");
+            }else{
+                for (int place = 0; place < 3; place++){
+                    const Area one = support(place);
+                    const size_t who = (size_t)(m_page * 3 + place);
+                    if (on(one.middle(), 160) && who < m_setup.supports.size()){
+                        done.push_back("support:" + m_setup.supports[who]);
+                        m_chosen_at = clock;
+                        m_screen = Screen::CHOSEN;
+                        animate();
+                        return;
+                    }
+                }
+            }
+            return;
+        case Screen::REFRESHED:
+            if (on(m_places.support_refresh_yes())){
+                supports();
+            }
+            return;
+        case Screen::CHOSEN_RETRY:
+            if (on(m_places.retry().middle(), 180)){
+                done.push_back("retry");
+                m_lost_support = true;
+                m_chosen_at = clock;
+                m_screen = Screen::CHOSEN;
+            }
+            return;
+        case Screen::PARTY:
+            for (int party = 0; party < 15; party++){
+                if (on(m_places.party(party), 20) && --m_setup.lost_parties < 0){
+                    m_party = party;
+                }
+            }
+            if (on(m_places.start_quest()) && --m_setup.lost_starts < 0){
+                done.push_back("party" + std::to_string(m_party + 1));
+                m_screen = Screen::STORY;
+                m_story_at = clock;
+            }
+            return;
+        case Screen::STORY:
+            if (on(m_places.skip())){
+                m_skip = true;
+            }else if (m_skip && on(m_places.skip_yes())){
+                done.push_back("skip");
+                battle();
+            }
+            return;
+        case Screen::BATTLE:
+            if (m_setup.dark && on(m_places.target_window_cross().middle())){
+                done.push_back("COMMAND-SPELL");
+            }
+            if (m_setup.dead){
+                return;
+            }
+            if (on(m_places.attack(), 100)){
+                m_chosen.clear();
+                then(Screen::CARDS, 1);
+            }else if (on(m_places.master_skills(master()))){
+                m_screen = Screen::MASTER;
+            }else if (m_setup.spells > 0 && on(Place{m_places.command_spell().middle().x, 150}, 80)){
+                m_screen = Screen::SPELLS;
+            }else{
+                for (int enemy = 0; enemy < 3; enemy++){
+                    if (on(m_places.enemy(enemy))){
+                        done.push_back("aim" + std::to_string(enemy + 1));
+                    }
+                }
+                for (int skill = 0; skill < m_setup.servants * 3; skill++){
+                    if (on(m_places.skill(skill))){
+                        if (m_used.count(skill)){
+                            done.push_back("not-ready");
+                        }else{
+                            ask(std::string(1, (char)('a' + skill)), skill);
+                        }
+                    }
+                }
+            }
+            return;
+        case Screen::MASTER:
+            for (int skill = 0; skill < 3; skill++){
+                if (on(m_places.master_skill(skill, master()))){
+                    if (skill == 2 && m_setup.servants == 3 && m_setup.order_change){
+                        m_from = m_to = -1;
+                        m_screen = Screen::ORDER;
+                        return;
+                    }
+                    ask(std::string(1, (char)('j' + skill)), 100 + skill);
+                    return;
+                }
+            }
+            return;
+        case Screen::ORDER:
+            for (int which = 0; which < 3; which++){
+                m_from = on(m_places.order_change_field(which)) ? which : m_from;
+                m_to = on(m_places.order_change_bench(which)) ? which : m_to;
+            }
+            if (on(m_places.order_change_ok()) && m_from >= 0 && m_to >= 0){
+                done.push_back("x" + std::to_string(m_from + 1) + std::to_string(m_to + 1));
+                m_who[(size_t)m_from] = 3 + m_to;
+                for (int skill = 0; skill < 3; skill++){
+                    m_used.erase(m_from * 3 + skill);
+                }
+                then(Screen::BATTLE, 5);
+            }
+            return;
+        case Screen::SPELLS:
+            if (on(m_places.command_spell_np())){
+                m_screen = Screen::SPELL;
+            }
+            return;
+        case Screen::SPELL:
+            if (on(m_places.skill_ok())){
+                m_setup.spells--;
+                m_skill = "o";
+                m_screen = Screen::WINDOW;
+            }
+            return;
+        case Screen::QUESTION:
+            if (on(m_places.skill_ok())){
+                use(m_skill, m_asked, m_setup.asks_target.count(m_asked) != 0);
+            }else if (on(m_places.beside())){
+                m_screen = Screen::BATTLE;
+            }
+            return;
+        case Screen::WINDOW:
+            for (const auto& [target, name] : {std::pair{Target::FIRST, "1"}, {Target::SECOND, "2"}, {Target::THIRD, "3"}, {Target::LEFT, "7"}, {Target::RIGHT, "8"}}){
+                if (on(m_places.target(target), 40)){
+                    done.push_back(m_skill + name);
+                    then(Screen::BATTLE, 2);
+                    return;
+                }
+            }
+            if (on(m_places.target_window_cross().middle())){
+                done.push_back("closed");
+                m_screen = Screen::BATTLE;
+            }
+            return;
+        case Screen::CARDS:
+            if (on(m_places.cards_back())){
+                done.push_back("back");
+                m_screen = Screen::BATTLE;
+                return;
+            }
+            if (on(m_places.battle_ground())){
+                done.push_back("NP-BY-ACCIDENT");
+            }
+            for (int card = 0; card < 5; card++){
+                if (on(m_places.card(card))){
+                    if (m_setup.ignored_cards > 0){
+                        m_setup.ignored_cards--;
+                        return;
+                    }
+                    choose(std::to_string(card + 1));
+                    return;
+                }
+            }
+            for (int phantasm = 0; phantasm < m_setup.servants; phantasm++){
+                if (on(m_places.phantasm(phantasm))){
+                    choose("NP" + std::to_string(phantasm + 1));
+                    return;
+                }
+            }
+            return;
+        case Screen::LOST:
+            if (on(m_places.withdraw_yes())){
+                done.push_back("REVIVED");
+            }else if (on(m_places.withdraw().middle()) && --m_setup.lost_withdraws < 0){
+                m_screen = Screen::GIVE_UP;
+            }
+            return;
+        case Screen::GIVE_UP:
+            if (on(m_places.withdraw_yes())){
+                then(Screen::CLOSED, m_setup.slow_withdraw);
+                m_screen = Screen::GIVEN_UP;
+            }
+            return;
+        case Screen::CLOSED:
+            if (on(m_places.withdraw_close())){
+                done.push_back("withdrawn");
+                m_screen = Screen::QUESTS;
+            }
+            return;
+        case Screen::RESULT:
+        case Screen::EXP:
+            if (on(m_places.result_next())){
+                then(m_screen == Screen::RESULT ? Screen::EXP : Screen::DROPS, 1);
+            }
+            return;
+        case Screen::DROPS:
+            if (on(m_places.drops().middle())){
+                m_screen = m_setup.reward ? Screen::REWARD : m_setup.essence ? Screen::ESSENCE : Screen::FRIEND;
+            }
+            return;
+        case Screen::REWARD:
+            if (on(m_places.result_next())){
+                done.push_back("reward");
+                m_screen = Screen::FRIEND;
+            }
+            return;
+        case Screen::ESSENCE:
+            if (on(m_places.essence_details_close())){
+                done.push_back("essence");
+                m_screen = Screen::FRIEND;
+            }
+            return;
+        case Screen::FRIEND:
+            if (on(m_places.friend_request_no())){
+                m_screen = m_setup.entries_after && m_setup.entries <= 0 ? Screen::NO_ENTRIES : m_setup.repeat ? Screen::AGAIN : Screen::QUESTS;
+            }
+            return;
+        case Screen::NO_ENTRIES:
+            if (on(m_places.pods_gone_close())){
+                m_screen = Screen::QUESTS;
+            }
+            return;
+        case Screen::RETRY:
+            if (on(m_places.retry().middle())){
+                done.push_back("retry");
+                if (m_fruit_lost){
+                    m_fruit_lost = false;
+                    m_screen = Screen::AP_ASKED;
+                    m_fruit_at = clock + m_setup.slow_fruit;
+                }else if (clock < m_outage_until){
+                    m_screen = Screen::QUESTS;
+                    m_lost_at = clock + 40;
+                }else{
+                    supports();
+                }
+            }
+            return;
+        case Screen::AGAIN:
+            if (on(m_places.repeat().middle(), 100)){
+                begin(true);
+            }
+            return;
+        case Screen::GIVEN_UP:
+        case Screen::MOVES:
+        case Screen::FULL:
+        case Screen::CHOSEN:
+        case Screen::NOTHING:
+            return;
+        }
+    }
+
+private:
+    Area support(int row) const{ return m_places.support(400 + 330 * row); }
+    int pages() const{ return ((int)m_setup.supports.size() + 2) / 3; }
+    int master() const{ return m_places.battle_menu().middle().x; }
+
+    //  Something moves, and then comes a screen.
+    void then(Screen screen, double seconds){
+        m_screen = Screen::MOVES;
+        m_next = screen;
+        m_next_at = clock + seconds;
+    }
+    void animate(){
+        if ((m_screen == Screen::MOVES || m_screen == Screen::GIVEN_UP) && clock >= m_next_at){
+            m_screen = m_next;
+        }
+        if (m_fruit_at > 0 && clock >= m_fruit_at){
+            m_fruit_at = 0;
+            begin(m_again);
+        }
+        if (m_lost_at > 0 && clock >= m_lost_at){
+            m_lost_at = 0;
+            m_fruit_lost = m_screen == Screen::AP_ASKED;
+            m_screen = Screen::RETRY;
+        }
+        if (m_screen == Screen::STORY && m_setup.story > 0 && clock >= m_story_at + m_setup.story){
+            battle();
+        }
+        if (m_screen == Screen::CHOSEN){
+            if (m_setup.lost_support > 0 && !m_lost_support){
+                if (clock >= m_chosen_at + m_setup.lost_support){
+                    m_screen = Screen::CHOSEN_RETRY;
+                }
+            }else if (clock >= m_chosen_at + m_setup.slow_support){
+                m_lost_support = false;
+                if (m_again){
+                    battle();
+                }else if (m_setup.slow_party > 0){
+                    then(Screen::PARTY, m_setup.slow_party);
+                }else{
+                    m_screen = Screen::PARTY;
+                }
+            }
+        }
+    }
+    void begin(bool again){
+        m_again = again;
+        if (m_ap <= 0){
+            m_down = false;
+            then(Screen::AP, m_setup.slow_ap);
+        }else if (m_setup.room <= 0){
+            m_screen = Screen::FULL;
+        }else if (m_setup.entries <= 0){
+            m_screen = Screen::NO_ENTRIES;
+        }else if (m_setup.lost_connection){
+            m_setup.lost_connection = false;
+            m_screen = Screen::RETRY;
+        }else{
+            supports();
+        }
+    }
+    void supports(){
+        m_page = 0;
+        m_list_at = clock;
+        m_screen = Screen::SUPPORTS;
+    }
+    void ask_fruit(Fruit fruit){
+        if (m_setup.fruits[fruit] > 0){
+            m_fruit = fruit;
+            m_screen = Screen::AP_ASKED;
+        }
+    }
+    void battle(){
+        m_ap--;
+        m_setup.room--;
+        m_setup.entries--;
+        m_wave = 0;
+        m_turn = 0;
+        m_who = {0, 1, 2};
+        m_used.clear();
+        then(Screen::BATTLE, m_setup.loading);
+        done.push_back("battle");
+    }
+    void ask(const std::string& name, int skill){
+        if (m_setup.asks_before){
+            m_skill = name;
+            m_asked = skill;
+            m_screen = Screen::QUESTION;
+        }else{
+            use(name, skill, m_setup.asks_target.count(skill) != 0);
+        }
+    }
+    void use(const std::string& name, int skill, bool asks){
+        m_used.insert(skill);
+        if (asks){
+            m_skill = name;
+            m_screen = Screen::WINDOW;
+        }else{
+            done.push_back(name);
+            then(Screen::BATTLE, 2);
+        }
+    }
+    void choose(const std::string& card){
+        if (std::find(m_chosen.begin(), m_chosen.end(), card) != m_chosen.end()){
+            return;
+        }
+        m_chosen.push_back(card);
+        if (m_chosen.size() < 3){
+            return;
+        }
+        done.push_back(m_chosen[0] + "+" + m_chosen[1] + "+" + m_chosen[2]);
+        if (m_setup.lose){
+            then(Screen::LOST, 5);
+            return;
+        }
+        if (++m_turn >= m_setup.turns[(size_t)m_wave]){
+            m_turn = 0;
+            m_wave++;
+        }
+        then((size_t)m_wave >= m_setup.turns.size() ? Screen::RESULT : Screen::BATTLE, 6 + m_setup.long_move);
+        m_setup.long_move = 0;
+    }
+
+    GameSetup m_setup;
+    const Layout m_layout;
+    const Places m_places;
+    const Pictures& m_pictures;
+    const QImage m_ground;
+    const QImage m_dark;
+    const QImage m_black;       //  with more black at its sides than the phone has
+
+    Screen m_screen;
+    Screen m_next = Screen::QUESTS;
+    double m_next_at = 0;
+    double m_fruit_at = 0;
+    double m_lost_at = 0;
+    bool m_fruit_lost = false;
+    double m_outage_until = 0;
+    double m_story_at = 0;
+    double m_chosen_at = 0;
+    bool m_lost_support = false;
+    int m_ap;
+    bool m_again = false;
+    bool m_down = false;
+    Fruit m_fruit = Fruit::BRONZE;
+    int m_page = 0;
+    double m_list_at = 0;
+    int m_party = 2;
+    bool m_skip = false;
+    int m_asked = 0;
+    int m_wave = 0;
+    int m_turn = 0;
+    std::array<int, 3> m_who{0, 1, 2};      //  the Servants on the field; from 3 on they come from the bench
+    int m_from = -1;
+    int m_to = -1;
+    std::set<int> m_used;
+    std::string m_skill;
+    std::vector<std::string> m_chosen;
+};
+
+
+class Checks{
+public:
+    void operator()(bool ok, const std::string& what){
+        if (!ok){
+            m_failures += what + "\n";
+        }
+    }
+    UnitTestResult result() const{
+        return m_failures.empty() ? UnitTestResult(true) : UnitTestResult(m_failures);
+    }
+
+private:
+    std::string m_failures;
+};
+
+SkillCommand command_of(const std::string& text){
+    SkillCommand ret;
+    std::string error;
+    if (!SkillCommand::parse(text, ret, error)){
+        throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, error);
+    }
+    return ret;
+}
+
+
+//  ---- The tests
+
+class Test_Command : public UnitTest{
+public:
+    Test_Command()
+        : UnitTest("AIPlaysAll::FateGrandOrder - the skill command and the card priority")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const SkillCommand command = command_of("ab2j[Ch2A]4n1,0,#,t2x13e(12)56,\n #,g[Ch3C]hMo1");
+        check(command.waves() == 3 && !command.empty(), "three waves, with a space and a new line in the text");
+        const std::vector<Action>& first = command.at(0, 0);
+        check(first.size() == 4, "4 and n1 are one attack");
+        if (first.size() == 4){
+            check(first[0].kind == Action::Kind::SKILL && first[0].which == 0 && first[0].targets.empty(), "a");
+            check(first[1].which == 1 && first[1].targets == std::vector<Target>{Target::SECOND}, "b2");
+            check(first[2].kind == Action::Kind::MASTER_SKILL && first[2].targets == std::vector<Target>{Target::TWO_A}, "j[Ch2A]");
+            check(first[3].kind == Action::Kind::ATTACK && first[3].phantasms == std::vector<int>{0} && first[3].cards_first == 1, "4n1");
+        }
+        check(command.at(0, 1).size() == 1 && command.at(0, 2).empty() && command.at(9, 9).empty(), "0, and nothing beyond the text");
+        const std::vector<Action>& second = command.at(1, 0);
+        check(
+            second.size() == 4 && second[0].kind == Action::Kind::ENEMY && second[0].which == 1 &&
+            second[1].kind == Action::Kind::ORDER_CHANGE && second[1].which == 0 && second[1].other == 2 &&
+            second[2].targets == std::vector<Target>{Target::FIRST, Target::SECOND} &&
+            second[3].phantasms == std::vector<int>{1, 2},
+            "an enemy, an Order Change, two targets and two Noble Phantasms"
+        );
+        const std::vector<Action>& third = command.at(2, 0);
+        check(
+            third.size() == 3 && third[0].targets == std::vector<Target>{Target::THREE_C} &&
+            third[1].targets == std::vector<Target>{Target::TRANSFORM} && third[2].kind == Action::Kind::COMMAND_SPELL,
+            "a choice of three, a transformation and a Command Spell"
+        );
+        check(command_of("").empty() && command_of(",#,").empty(), "nothing to do");
+        for (const char* wrong : {"z", "a[Ch2A", "a[Ch9]", "b(12", "b(9)", "x1", "x14", "t", "t4", "n3", "n1n2", "a,#,A"}){
+            SkillCommand unused;
+            std::string error;
+            check(!SkillCommand::parse(wrong, unused, error) && !error.empty(), std::string("this is no command: ") + wrong);
+        }
+
+        const std::array<Card, 5> hand{
+            Card{CardType::QUICK, Affinity::RESIST, false}, Card{CardType::ARTS, Affinity::NORMAL, false},
+            Card{CardType::UNKNOWN, Affinity::NORMAL, true}, Card{CardType::BUSTER, Affinity::WEAK, false},
+            Card{CardType::UNKNOWN, Affinity::NORMAL, false},
+        };
+        check(CardPriority().order(hand, 0) == std::vector<int>{3, 1, 0, 4, 2}, "effective first, a stunned card last");
+        CardPriority priority;
+        std::string error;
+        check(CardPriority::parse("RQ, wa, wb, wq, a, b, q, rb, ra\n\nWB,WA,WQ,A,B,Q,RA,RB,RQ", priority, error), "two waves: " + error);
+        check(
+            priority.order(hand, 0)[0] == 0 && priority.order(hand, 1)[0] == 3 && priority.order(hand, 7) == priority.order(hand, 1),
+            "each wave has its own order, and the last one goes on"
+        );
+        check(CardPriority::parse(" \n", priority, error) && priority.order(hand, 0)[0] == 3, "no text is the usual order");
+        for (const char* wrong : {"WB", "WB, WA, WQ, B, A, Q, RB, RA, XQ", "WB, WA, WQ, B, A, Q, RB, RA, B", "WB, WA, WQ, B, A, Q, RB, RA, R"}){
+            check(!CardPriority::parse(wrong, priority, error) && !error.empty(), std::string("this is no card priority: ") + wrong);
+        }
+        return check.result();
+    }
+};
+
+
+class Test_Vision : public UnitTest{
+public:
+    Test_Vision()
+        : UnitTest("AIPlaysAll::FateGrandOrder - where the game is, and the search for its marks")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        Checks check;
+        struct Phone{
+            int width;
+            int height;
+            QRect game;
+            int units;
+            bool wide;
+        };
+        for (const Phone& phone : {
+            Phone{2560, 1440, QRect(0, 0, 2560, 1440), 2560, false},
+            Phone{1920, 1200, QRect(0, 60, 1920, 1080), 2560, false},       //  a tablet: borders above and below
+            Phone{2208, 1768, QRect(0, 263, 2208, 1242), 2560, false},      //  a phone that is folded open
+            Phone{2160, 1080, QRect(120, 0, 1920, 1080), 2560, false},      //  18:9 is still 16:9 with borders
+            Phone{2400, 1080, QRect(0, 0, 2400, 1080), 3200, true},
+            Phone{2520, 1080, QRect(0, 0, 2520, 1080), 3360, true},
+            Phone{2640, 1080, QRect(60, 0, 2520, 1080), 3360, true},        //  wider than 21:9
+        }){
+            const Layout layout(phone.width, phone.height);
+            check(
+                layout.game() == phone.game && layout.width() == phone.units && layout.wide() == phone.wide,
+                "the game on a phone of " + std::to_string(phone.width) + " x " + std::to_string(phone.height)
+            );
+        }
+        const Layout strip(2400, 1080, 100, 0);
+        check(strip.game() == QRect(100, 0, 2300, 1080) && strip.pixel(Place{0, 0}) == QPoint(100, 0), "beside a black strip");
+
+        //  Every mark that is looked for is a file of FGA's list, in English at least.
+        std::set<std::string> asked;
+        for (Server server : {Server::EN, Server::JP, Server::CN, Server::TW, Server::KR}){
+            const Pictures pictures(server, [&](const std::string& path){
+                asked.insert(path);
+                return made_up_source(path);
+            });
+            check(!pictures.get(Pic::REPEAT).empty(), "the picture of a version");
+        }
+        check(asked.count("En/repeat.png") && asked.count("Jp/repeat.png") && !Pictures(Server::JP, made_up_source).translated(Pic::REPEAT).empty() && asked.count("Kr/repeat.png"), "each version has its own words");
+        for (const std::string& path : asked){
+            check(is_picture_file(path), "not in the list: " + path);
+        }
+        check(support_servants().size() >= 20 && support_essences().size() >= 20, "supports to choose from");
+        const Pictures& english = english_pictures();
+        for (int width : {1280, 1584}){
+            const Places places(Layout(width, 720), Server::EN);
+            for (Fruit fruit : {Fruit::BRONZE, Fruit::COBALT, Fruit::SILVER, Fruit::GOLDEN}){
+                check(std::abs(places.ap_fruit(fruit).y - 345) > 200, "a fruit is not where Saint Quartz is");
+            }
+        }
+        check(!english.servant("Merlin").empty() && english.servant("Nobody").empty(), "the pictures of a support by name");
+
+        //  Each mark is seen in its own place on a small and on a large phone, and nowhere else.
+        for (const QSize& size : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080), QSize(2208, 1768)}){
+            const Layout layout(size.width(), size.height());
+            const Places places(layout, Server::EN);
+            const std::string phone = " (" + std::to_string(size.width()) + " x " + std::to_string(size.height()) + ")";
+            Drawing drawing(layout, empty_screen(layout, size.width(), size.height()));
+            drawing.mark(english.get(Pic::BATTLE), places.battle_mark());
+            drawing.mark(english.get(Pic::BUSTER), places.card_type(3));
+            const Sight sight(drawing.picture(), layout);
+            const std::optional<Seen> battle = sight.find(english.get(Pic::BATTLE), places.battle_mark());
+            check(battle.has_value(), "the button Attack" + phone);
+            if (battle){
+                const Place middle = places.battle_mark().middle();
+                check(std::abs(battle->area.middle().x - middle.x) <= 4 && std::abs(battle->area.middle().y - middle.y) <= 4, "and its place" + phone);
+            }
+            check(!sight.has(english.get(Pic::BATTLE), places.menu().moved(-900, 0)) && !sight.has(english.get(Pic::MENU), places.menu()), "not elsewhere" + phone);
+            for (int card = 0; card < 5; card++){
+                check(sight.has(english.get(Pic::BUSTER), places.card_type(card)) == (card == 3), "a card" + phone);
+            }
+            check(!sight.has(cv::Mat(), places.menu()) && !sight.has(english.get(Pic::MENU), Area{-500, -500, 20, 20}), "nothing in nothing" + phone);
+        }
+        const Layout layout(1280, 720);
+        Drawing list(layout, empty_screen(layout, 1280, 720));
+        for (int y : {200, 530, 860}){
+            list.at(english.get(Pic::SUPPORT_SETUP), Place{2150, y});
+        }
+        const std::vector<Seen> rows = Sight(list.picture(), layout).find_all(english.get(Pic::SUPPORT_SETUP), Places(layout, Server::EN).support_setup());
+        check(rows.size() == 3 && rows[0].area.y == 200 && rows[1].area.y == 530 && rows[2].area.y == 860, "all rows of a list, from top to bottom");
+
+        QImage dark(1000, 500, QImage::Format_RGB32);
+        dark.fill(qRgb(0, 0, 0));
+        check(!black_strips(dark), "a black picture says nothing about strips");
+        for (int y = 0; y < 500; y++){
+            for (int x = 40; x < 990; x++){
+                dark.setPixel(x, y, qRgb(90, 90, 90));
+            }
+        }
+        check(black_strips(dark) == std::make_pair(40, 10), "the strips at the sides");
+
+        //  The folder: a file that is not the right one is never used, and the user's own comes first.
+        QTemporaryDir folder;
+        int downloads = 0;
+        PictureFolder files(logger, scope, folder.path(), [&](const std::string&){
+            downloads++;
+            return std::string("something else");
+        });
+        bool refused = false;
+        try{
+            files("En/battle.png");
+        }catch (const Exception&){
+            refused = true;
+        }
+        check(refused && downloads == 1 && !QFile::exists(folder.path() + "/pictures/En/battle.png"), "a wrong download is not used and not kept");
+        //  The right one is downloaded once.
+        const QString kept = folder.path() + "/one.png";
+        QImage one_picture(12, 8, QImage::Format_RGB32);
+        one_picture.fill(qRgb(200, 100, 50));
+        check(one_picture.save(kept), "a picture to download");
+        QFile kept_file(kept);
+        const QByteArray content = kept_file.open(QIODevice::ReadOnly) ? kept_file.readAll() : QByteArray();
+        const std::string sha256 = QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex().toStdString();
+        const std::vector<PictureFile> one_file{PictureFile{"En/one.png", sha256.c_str()}};
+        for (int c = 0; c < 2; c++){
+            PictureFolder once(logger, scope, folder.path(), [&](const std::string&){
+                downloads++;
+                return content.toStdString();
+            }, one_file);
+            check(once("En/one.png").size() == 1 && once("En/one.png")[0].cols == 12 && downloads == 2, "a picture that is there is not downloaded again");
+        }
+        downloads = 1;
+        QDir().mkpath(files.own_folder() + "/servant/Somebody");
+        QImage own(20, 10, QImage::Format_RGB32);
+        own.fill(qRgb(10, 200, 30));
+        check(own.save(files.own_folder() + "/repeat.png") && own.save(files.own_folder() + "/servant/Somebody/1.png"), "a picture is saved");
+        check(own.save(files.own_folder() + "/servant/Somebody.png"), "another one is saved");
+        const std::vector<cv::Mat> repeat = files("Jp/repeat.png");
+        check(repeat.size() == 1 && repeat[0].cols == 20 && repeat[0].rows == 10 && downloads == 1, "the user's own picture, for each version");
+        check(files("servant/Somebody").size() == 2 && files("servant/Nobody").empty(), "the user's own supports");
+        return check.result();
+    }
+};
+
+
+class Test_Quest : public UnitTest{
+public:
+    Test_Quest()
+        : UnitTest("AIPlaysAll::FateGrandOrder - a quest is played on a phone that is made up")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const auto play = [&](MadeUpGame& game, const QuestSettings& settings) -> Ending{
+            return QuestBot(game, game.pictures(), settings, nullptr).run();
+        };
+        const auto same = [&](const std::string& what, const std::string& is, const std::string& should){
+            check(is == should, what + "\n    is:     " + is + "\n    should: " + should);
+        };
+
+        //  Two runs with a command: the support further down the list, the party, the story, a fruit in between.
+        for (const QSize& size : {QSize(1280, 720), QSize(1584, 720), QSize(2400, 1080)}){
+            GameSetup setup;
+            setup.width = size.width();
+            setup.height = size.height();
+            setup.fruits = {{Fruit::BRONZE, 1}, {Fruit::GOLDEN, 1}};
+            setup.turns = {1, 2};
+            setup.supports = {"Waver", "Mash", "Skadi", "Merlin/Black Grail", "Merlin/Kaleidoscope", "Merlin/Kaleidoscope*"};
+            setup.asks_target = {1, 101};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.command = command_of("ab2,#,k34,d6n1");
+            settings.party = 7;
+            settings.runs = 2;
+            settings.fruits = {Fruit::BRONZE, Fruit::GOLDEN};
+            settings.most_fruits = 5;
+            settings.support.servants = game.pictures().servant("Merlin");
+            settings.support.essences = game.pictures().essence("Kaleidoscope");
+            settings.support.limit_broken = true;
+            const Ending ending = play(game, settings);
+            const std::string phone = " (" + std::to_string(size.width()) + " x " + std::to_string(size.height()) + ")";
+            //  The cards are A, Q, B that is resisted, A that is effective and B: 4, 5, 1, 2, 3.
+            const std::string battle = "battle a b2 4+5+1 k3 NP1+4+5 d 4+NP3+5";
+            same(
+                "two runs" + phone, game.all(),
+                "scroll support:Merlin/Kaleidoscope* party7 skip " + battle + " bronze scroll support:Merlin/Kaleidoscope* " + battle
+            );
+            check(ending.good && ending.why == "All runs are done. (2 runs, 1 fruit)", "the end" + phone + ": " + ending.why);
+        }
+
+        //  The fruits that may be used, until there are none left. Never Saint Quartz.
+        {
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::BRONZE, 0}, {Fruit::COBALT, 1}, {Fruit::SILVER, 1}, {Fruit::GOLDEN, 2}};
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.fruits = {Fruit::BRONZE, Fruit::COBALT, Fruit::SILVER, Fruit::GOLDEN};
+            settings.most_fruits = 9;
+            const Ending ending = play(game, settings);
+            same(
+                "the fruits", game.all(),
+                "cobalt support:Merlin party3 skip battle 4+5+1 silver support:Merlin battle 4+5+1 "
+                "golden support:Merlin battle 4+5+1 golden support:Merlin battle 4+5+1"
+            );
+            check(ending.good && ending.why.find("used up") != std::string::npos, "the end without AP: " + ending.why);
+        }
+        {
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::GOLDEN, 9}};
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.fruits = {Fruit::GOLDEN};
+            settings.most_fruits = 1;
+            settings.wait_for_ap = true;
+            settings.runs = 3;
+            const Ending ending = play(game, settings);
+            same(
+                "one fruit, and then the time", game.all(),
+                "golden support:Merlin party3 skip battle 4+5+1 wait support:Merlin battle 4+5+1 wait support:Merlin battle 4+5+1"
+            );
+            check(ending.good && game.clock > 120, "the end after waiting for AP: " + ending.why);
+        }
+        {
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::GOLDEN, 9}};
+            MadeUpGame game(setup);
+            const Ending ending = play(game, QuestSettings());
+            check(game.done.empty() && ending.good, "no fruit is taken that was not asked for: " + game.all());
+        }
+
+        //  Fruits that are used up while others are left, and a game that takes its time.
+        {
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::GOLDEN, 1}, {Fruit::COBALT, 5}};
+            setup.slow_fruit = 40;
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.fruits = {Fruit::GOLDEN, Fruit::SILVER};
+            settings.most_fruits = 9;
+            const Ending ending = play(game, settings);
+            same("a fruit that is used up", game.all(), "golden support:Merlin party3 skip battle 4+5+1");
+            check(ending.good && ending.why == "The AP are used up, and the fruits that may be used as well. (1 run, 1 fruit)", "one fruit: " + ending.why);
+        }
+
+        //  A dangerous enemy: it is aimed at, and the Noble Phantasms are used. The skills when they are ready.
+        {
+            GameSetup setup;
+            setup.width = 1584;
+            setup.turns = {2};
+            setup.danger = 1;
+            setup.servants = 2;
+            setup.asks_target = {2, 3};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.skills = Use::ALWAYS;
+            settings.skill_target = Target::THIRD;
+            settings.runs = 1;
+            const Ending ending = play(game, settings);
+            same(
+                "ready skills", game.all(),
+                "support:Merlin party3 skip battle aim2 a b c8 d8 e f NP1+NP2+4 NP1+NP2+4"
+            );
+            check(ending.good, "the end: " + ending.why);
+        }
+        //  A skill asks for a target that the command does not give: its window is closed.
+        {
+            GameSetup setup;
+            setup.turns = {1};
+            setup.asks_target = {0};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.command = command_of("ab");
+            settings.runs = 1;
+            play(game, settings);
+            same("a target that is missing", game.all(), "support:Merlin party3 skip battle closed b 4+5+1");
+        }
+        //  Taps on the cards that are lost: back, and the same turn again without its skills.
+        {
+            GameSetup setup;
+            setup.turns = {1, 1};
+            setup.ignored_cards = 2;
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.command = command_of("a,#,b");
+            settings.runs = 1;
+            const Ending ending = play(game, settings);
+            same("lost taps", game.all(), "support:Merlin party3 skip battle a back 4+5+1 b 4+5+1");
+            check(ending.good, "the end after lost taps: " + ending.why);
+        }
+
+        //  The support: not there, and then the first one or the end.
+        for (bool first : {true, false}){
+            GameSetup setup;
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.support.servants = game.pictures().servant("Oberon");
+            settings.support.refreshes = 1;
+            settings.support.first_after_all = first;
+            settings.runs = 1;
+            const Ending ending = play(game, settings);
+            check(ending.good == first, "a support that is not in the list: " + ending.why);
+            std::string scrolls;
+            for (int c = 0; c < 10; c++){
+                scrolls += "scroll ";
+            }
+            same(
+                "the support", game.all(),
+                scrolls + "refresh " + scrolls.substr(0, scrolls.size() - 1) + (first ? " support:Merlin party3 skip battle 4+5+1" : "")
+            );
+        }
+
+        //  A Servant without a Craft Essence is not what is meant, and a Grand Servant has them somewhere else.
+        for (const char* essence : {"", "Black Grail", "Kaleidoscope"}){
+            GameSetup setup;
+            setup.width = 1584;
+            setup.turns = {1};
+            setup.supports = {"Merlin/", "Waver//Black Grail*", "Merlin//Black Grail", "Merlin//Black Grail*", "Merlin/Kaleidoscope*"};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.support.servants = game.pictures().servant("Merlin");
+            if (*essence){
+                settings.support.essences = game.pictures().essence(essence);
+                settings.support.limit_broken = true;
+            }
+            settings.runs = 1;
+            play(game, settings);
+            const std::string wanted = !*essence ? "support:Merlin//Black Grail" : "scroll support:Merlin/" + std::string(*essence == 'B' ? "/" : "") + essence + "*";
+            same("a Grand Servant", game.all(), wanted + " party3 skip battle 4+5+1");
+        }
+
+        //  A lost battle. The window with the question comes late or not at once, and so does the end.
+        for (bool withdraw : {false, true}){
+            for (double slow : {0., 1.5, 7.}){
+                GameSetup setup;
+                setup.ap_battles = 9;
+                setup.lose = true;
+                setup.repeat = false;
+                setup.slow_withdraw = slow;
+                setup.lost_withdraws = slow > 0 ? 2 : 0;
+                MadeUpGame game(setup);
+                QuestSettings settings;
+                settings.withdraw = withdraw;
+                int lost = 0;
+                const Ending ending = QuestBot(game, game.pictures(), settings, [&](Event event){ lost += event == Event::WITHDRAWAL ? 1 : 0; }).run();
+                const std::string battle = "support:Merlin party3 skip battle 4+5+1";
+                same("a lost battle", game.all(), withdraw ? battle + " withdrawn " + battle + " withdrawn " + battle : battle);
+                check(!ending.good && ending.why.find(withdraw ? "The battle was lost three times" : "The battle was lost.") == 0, "a lost battle is no good end: " + ending.why);
+                check(lost == (withdraw ? 3 : 1), "lost battles: " + std::to_string(lost));
+            }
+        }
+
+        //  Windows that come late, and a start on another screen than the quests.
+        using Start = MadeUpGame::Screen;
+        struct Beginning{
+            const char* what;
+            Start screen;
+            const char* should;
+        };
+        for (const Beginning& one : {
+            Beginning{"the party", Start::PARTY, "party3 skip battle 4+5+1"},
+            Beginning{"the story", Start::STORY, "skip battle 4+5+1"},
+            Beginning{"the AP", Start::AP, "golden support:Merlin party3 skip battle 4+5+1"},
+            Beginning{"the cards", Start::CARDS, "back 4+5+1"},
+        }){
+            GameSetup setup;
+            setup.fruits = {{Fruit::GOLDEN, 1}};
+            setup.turns = {1};
+            setup.lost_starts = 1;
+            MadeUpGame game(setup, one.screen);
+            QuestSettings settings;
+            settings.fruits = {Fruit::GOLDEN};
+            settings.most_fruits = 1;
+            settings.runs = 1;
+            const Ending ending = play(game, settings);
+            same(std::string("started on ") + one.what, game.all(), one.should);
+            check(ending.good, std::string("the end after a start on ") + one.what + ": " + ending.why);
+        }
+        {
+            GameSetup setup;
+            setup.ap_battles = 0;
+            setup.fruits = {{Fruit::GOLDEN, 1}};
+            setup.slow_ap = 6;
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.fruits = {Fruit::GOLDEN};
+            settings.most_fruits = 1;
+            const Ending ending = play(game, settings);
+            same("a late window with the AP", game.all(), "golden support:Merlin party3 skip battle 4+5+1");
+            check(ending.good, "the end after a late window: " + ending.why);
+        }
+
+        //  The question before each skill, when the first one of the command cannot be used.
+        {
+            GameSetup setup;
+            setup.turns = {1};
+            setup.asks_before = true;
+            setup.asks_target = {1};
+            setup.used = 0;
+            MadeUpGame game(setup, Start::BATTLE);
+            QuestSettings settings;
+            settings.command = command_of("ab3j");
+            settings.runs = 1;
+            play(game, settings);
+            same("the question before a skill", game.all(), "not-ready b3 j 4+5+1");
+        }
+
+        //  Battles that do not get further: a dark field is no window, and a phone that does not do what it is told ends the run.
+        {
+            GameSetup setup;
+            setup.dark = true;
+            setup.turns = {1};
+            MadeUpGame game(setup);
+            QuestSettings settings;
+            settings.command = command_of("ab");
+            settings.runs = 1;
+            const Ending ending = play(game, settings);
+            same("a dark field", game.all(), "support:Merlin party3 skip battle a b 4+5+1");
+            check(ending.good, "the end on a dark field: " + ending.why);
+        }
+        for (bool dead : {true, false}){
+            GameSetup setup;
+            setup.servants = 2;
+            setup.dead = dead;
+            setup.ignored_cards = 1000;
+            MadeUpGame game(setup, Start::BATTLE);
+            const Ending ending = play(game, QuestSettings());
+            check(!ending.good && !game.kept.empty() && game.clock < 700, "a phone that does nothing: " + ending.why);
+            check(!game.did("NP-BY-ACCIDENT"), "nothing is touched beside the cards: " + game.all());
+        }
+
+        //  The settings and the stops of the page, each once.
+        struct Option{
+            const char* what;
+            GameSetup setup;
+            std::function<void(QuestSettings&)> settings;
+            std::string should;
+            bool good;
+            const char* why;
+        };
+        const auto with = [](const auto& change){
+            GameSetup ret;
+            ret.ap_battles = 9;
+            ret.turns = {1};
+            change(ret);
+            return ret;
+        };
+        std::string ten_scrolls;
+        for (int c = 0; c < 10; c++){
+            ten_scrolls += "scroll ";
+        }
+        using G = GameSetup;
+        using Q = QuestSettings;
+        for (const Option& one : {
+            Option{
+                "only friends", with([](G& g){ g.supports = {"Merlin", "Waver", "Merlin"}; g.friends = {1, 2}; }),
+                [&](Q& q){ q.support.friends_only = true; q.support.servants = english_pictures().servant("Merlin"); q.runs = 1; },
+                "support:Merlin party3 skip battle 4+5+1", true, "All runs are done. (1 run, 0 fruits)"
+            },
+            Option{
+                "no friend who fits", with([](G& g){ g.friends = {1}; }),
+                [&](Q& q){ q.support.friends_only = true; q.support.servants = english_pictures().servant("Merlin"); q.support.first_after_all = false; q.support.refreshes = 1; },
+                ten_scrolls + "refresh " + ten_scrolls.substr(0, ten_scrolls.size() - 1), false, "The support that was wished for is not in the list."
+            },
+            Option{
+                "the filter", with([](G&){}), [](Q& q){ q.support.filter = SupportClass::CASTER; q.runs = 1; },
+                "casters support:Merlin party3 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "an Order Change", with([](G& g){ g.order_change = true; }),
+                [](Q& q){ q.command = command_of("abcx13"); q.skills = Use::ALWAYS; q.runs = 1; },
+                "support:Merlin party3 skip battle a b c x13 a b c d e f g h i 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a Command Spell", with([](G& g){ g.spells = 3; }), [](Q& q){ q.command = command_of("o25"); q.runs = 1; },
+                "support:Merlin party3 skip battle o2 NP2+4+5", true, "All runs are done."
+            },
+            Option{
+                "no Command Spell", with([](G&){}), [](Q& q){ q.command = command_of("o25"); },
+                "support:Merlin party3 skip battle", false, "The command asks for a Command Spell, and there is none."
+            },
+            Option{
+                "a Craft Essence", with([](G& g){ g.essence = true; }), [](Q& q){ q.stop_at_essence = true; },
+                "support:Merlin party3 skip battle 4+5+1", true, "A Craft Essence was the reward. (1 run"
+            },
+            Option{
+                "a reward", with([](G& g){ g.reward = true; }), [](Q& q){ q.stop_at_reward = true; },
+                "support:Merlin party3 skip battle 4+5+1", true, "The quest gave the reward of its first clear. (1 run"
+            },
+            Option{
+                "past a reward", with([](G& g){ g.reward = true; }), [](Q& q){ q.runs = 1; },
+                "support:Merlin party3 skip battle 4+5+1 reward", true, "All runs are done."
+            },
+            Option{
+                "past a Craft Essence", with([](G& g){ g.essence = true; }), [](Q& q){ q.runs = 1; },
+                "support:Merlin party3 skip battle 4+5+1 essence", true, "All runs are done."
+            },
+            Option{
+                "a full inventory", with([](G& g){ g.room = 1; }), [](Q&){},
+                "support:Merlin party3 skip battle 4+5+1", true, "The inventory is full: sell or use something first. (1 run"
+            },
+            Option{
+                "entries that are used up", with([](G& g){ g.entries = 1; }), [](Q&){},
+                "support:Merlin party3 skip battle 4+5+1", true, "The entries of today are used up. (1 run"
+            },
+            Option{
+                "entries that are used up after the battle", with([](G& g){ g.entries = 1; g.entries_after = true; }), [](Q&){},
+                "support:Merlin party3 skip battle 4+5+1", true, "The entries of today are used up. (1 run"
+            },
+            Option{
+                "a lost connection", with([](G& g){ g.lost_connection = true; }), [](Q& q){ q.runs = 1; },
+                "retry support:Merlin party3 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a quest that starts late", with([](G& g){ g.lost_quests = 3; }), [](Q& q){ q.runs = 1; },
+                "quest quest quest support:Merlin party3 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a server that is away", with([](G& g){ g.outage = 150; }), [](Q& q){ q.runs = 1; },
+                "retry retry retry retry support:Merlin party3 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a connection that is lost after a fruit",
+                with([](G& g){ g.ap_battles = 0; g.fruits = {{Fruit::GOLDEN, 1}}; g.lost_fruit = 30; g.slow_fruit = 45; }),
+                [](Q& q){ q.fruits = {Fruit::GOLDEN}; q.most_fruits = 5; q.runs = 1; },
+                "golden retry support:Merlin party3 skip battle 4+5+1", true, "All runs are done. (1 run, 1 fruit)"
+            },
+            Option{
+                "a tap on the party that is lost", with([](G& g){ g.lost_parties = 1; }), [](Q& q){ q.party = 7; q.runs = 1; },
+                "support:Merlin party7 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a party that comes late", with([](G& g){ g.slow_party = 14; }), [](Q& q){ q.party = 7; q.runs = 1; },
+                "support:Merlin party7 skip battle 4+5+1", true, "All runs are done."
+            },
+            Option{
+                "a story that somebody reads", with([](G& g){ g.story = 400; }), [](Q& q){ q.skip_story = false; q.runs = 1; },
+                "support:Merlin party3 battle 4+5+1", true, "All runs are done."
+            },
+        }){
+            MadeUpGame game(one.setup);
+            QuestSettings settings;
+            one.settings(settings);
+            const Ending ending = play(game, settings);
+            same(one.what, game.all(), one.should);
+            check(ending.good == one.good && ending.why.find(one.why) == 0, std::string(one.what) + ", the end: " + ending.why);
+        }
+        {
+            GameSetup setup;
+            setup.lost_quests = 1000;
+            MadeUpGame game(setup);
+            const Ending ending = play(game, QuestSettings());
+            check(
+                !ending.good && ending.why.find("The game does not get further than the quests.") == 0 && game.clock < 330 &&
+                std::all_of(game.done.begin(), game.done.end(), [](const std::string& what){ return what == "quest"; }),
+                "a quest that does not start: " + ending.why
+            );
+        }
+
+        //  With "Repeat" the battle begins right after the support. The list is still there while the game asks the server,
+        //  also behind the window of a lost connection, and nothing of the battle is touched because of that.
+        for (const auto& [width, wished] : {std::pair{1280, true}, {1560, true}, {1280, false}}){
+            for (const std::pair<double, double>& late : {std::pair{5., 1.}, {0., 10.8}, {0., 32.}}){
+                GameSetup setup;
+                setup.width = width;
+                setup.ap_battles = 9;
+                setup.turns = {1};
+                setup.lost_support = late.first;
+                setup.slow_support = late.second;
+                setup.loading = 0.5;
+                MadeUpGame game(setup);
+                QuestSettings settings;
+                if (wished){
+                    settings.support.servants = game.pictures().servant("Merlin");
+                    settings.support.first_after_all = false;
+                }
+                settings.runs = 2;
+                const Ending ending = play(game, settings);
+                const std::string support = late.first > 0 ? "support:Merlin retry " : "support:Merlin ";
+                const std::string what = "a slow answer after the support (" + std::to_string(width) + ", " + std::to_string(late.second) + ")";
+                same(what, game.all(), support + "party3 skip battle 4+5+1 " + support + "battle 4+5+1");
+                check(ending.good && game.clock < 110 + 2 * (late.first + late.second), what + ": " + ending.why + " after " + std::to_string(game.clock) + " seconds");
+            }
+        }
+        {
+            MadeUpGame game(GameSetup(), Start::NOTHING);
+            const Ending ending = play(game, QuestSettings());
+            check(!ending.good && game.done.empty() && game.kept.size() == 2 && game.clock < 330, "a screen that is not known: " + ending.why);
+        }
+
+        //  An edge of the first turn that is only dark is taken for a strip of the phone. It is seen that it is none, and
+        //  the skills that were used are still known as such.
+        {
+            GameSetup setup;
+            setup.width = 1584;
+            setup.edge = 4;
+            setup.turns = {2};
+            MadeUpGame game(setup, Start::BATTLE);
+            QuestSettings settings;
+            settings.skills = Use::ALWAYS;
+            settings.runs = 1;
+            play(game, settings);
+            same("a dark edge", game.all(), "a b c d e f g h i 4+5+1 4+5+1");
+        }
+
+        //  A phone that keeps a black strip beside its camera: the game is found, also when it starts in a battle, and
+        //  it stays where it is when the moves are dark or take long.
+        for (int strip : {0, 70}){
+            for (int used : {-1, 1}){
+                GameSetup setup;
+                setup.width = 1584;
+                setup.strip = strip;
+                setup.turns = {1, 2};
+                setup.long_move = 45;
+                setup.used = used;
+                setup.dark_moves = true;
+                MadeUpGame game(setup, used < 0 ? MadeUpGame::Screen::QUESTS : MadeUpGame::Screen::BATTLE);
+                QuestSettings settings;
+                settings.command = command_of("a,#,e,h");
+                settings.runs = 1;
+                const Ending ending = play(game, settings);
+                same(
+                    "beside a black strip of " + std::to_string(strip), game.all(),
+                    std::string(used < 0 ? "support:Merlin party3 skip battle " : "") + "a 4+5+1 e 4+5+1 h 4+5+1"
+                );
+                check(ending.good, "the end beside a black strip: " + ending.why);
+            }
+        }
+        return check.result();
+    }
+};
+
+
+//  Where the game shows what was summoned.
+Area summon_result(const Layout& layout){
+    return layout.middle(Area{-1100, 300, 2200, 800});
+}
+
+//  A phone with a few screens after each other, for the summons and the lottery.
+class Slides : public PhoneGame::Host{
+public:
+    struct Slide{
+        std::vector<std::pair<Pic, Area>> marks;
+        Place button;                   //  a tap here goes on to the next one
+        int taps = 1;
+    };
+    //  pace: how many seconds a picture of the phone takes.
+    explicit Slides(std::vector<Slide> slides, bool changes = true, bool upright = false, double pace = 0.3)
+        : pictures(english_pictures())
+        , m_ground(empty_screen(layout(), 1280, 720))
+        , m_changes(changes)
+        , m_upright(upright)
+        , m_pace(pace)
+        , m_slides(slides.begin(), slides.end())
+    {}
+    static Layout layout(){ return Layout(1280, 720); }
+    static Places places(){ return Places(layout(), Server::EN); }
+
+    const Pictures& pictures;
+    double clock = 0;
+    int taps = 0;
+
+    virtual double now() override{ return clock; }
+    virtual void wait(int msec) override{
+        clock += msec / 1000.;
+        if (clock > 5000){
+            throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The bot goes on forever.");
+        }
+    }
+    virtual void log(const QString&, Color) override{}
+    virtual QImage picture() override{
+        clock += m_pace;
+        const Layout phone = layout();
+        Drawing drawing(phone, m_ground);
+        //  What was won: something else each time, or always the same.
+        drawing.mark(made_up("won " + std::to_string(m_changes ? taps : 0), 100, 60), summon_result(phone));
+        if (!m_slides.empty()){
+            for (const auto& [pic, area] : m_slides.front().marks){
+                drawing.mark(pictures.get(pic), area);
+            }
+        }
+        return m_upright ? drawing.picture().transformed(QTransform().rotate(90)) : drawing.picture();
+    }
+    virtual std::vector<PhoneGame::TextLine> read(const QImage&) override{ return {}; }
+    using Host::tap;
+    virtual void tap(int x, int y, int) override{
+        taps++;
+        if (m_slides.size() > 1){
+            const QPoint at = layout().pixel(m_slides.front().button);
+            if (std::abs(x - at.x()) <= 30 && std::abs(y - at.y()) <= 30 && --m_slides.front().taps <= 0){
+                m_slides.pop_front();
+            }
+        }
+    }
+    virtual void swipe(int, int, int, int, int) override{}
+    virtual void back() override{}
+    virtual void start_app(const QString&) override{}
+    virtual void stop_app(const QString&) override{}
+    virtual void keep_picture(const QImage&, const QString&) override{}
+
+private:
+    const QImage m_ground;
+    const bool m_changes;
+    const bool m_upright;
+    const double m_pace;
+    std::deque<Slide> m_slides;
+};
+
+
+struct SummonSetup{
+    int points = 1000;                  //  how many summons they are enough for
+    int room = 1000;                    //  how many fit
+    bool free_one = false;              //  the first page has the free summon of the day
+    int strip = 0;
+    double window = 0.5;                //  seconds until the window with OK is there
+    double answer = 1;                  //  and until the summon begins after it
+    int lost_taps = 0;                  //  the first ones do not come through
+    int retry_after = -1;               //  after so many summons the connection is lost
+    int quartz_after = -1;              //  after so many, somebody opens the result of another summon
+    bool same = false;                  //  each result looks the same
+    bool moves = false;                 //  and what is behind it is never still
+};
+
+//  The page of the Friend Point summon.
+class MadeUpSummons : public PhoneGame::Host{
+public:
+    enum class Screen{ FIRST, WINDOW, MOVES, RESULT, FULL, RETRY };
+
+    explicit MadeUpSummons(SummonSetup setup)
+        : pictures(english_pictures())
+        , m_setup(setup)
+        , m_layout(1584, 720, setup.strip, 0)
+        , m_places(m_layout, Server::EN)
+        , m_ground(empty_screen(m_layout, 1584, 720))
+        , m_dark(empty_screen(m_layout, 1584, 720, 30))
+    {}
+
+    const Pictures& pictures;
+    double clock = 0;
+    int summons = 0;
+    int quartz = 0;
+    int menu = 0;
+    int retries = 0;
+
+    virtual double now() override{ return clock; }
+    virtual void wait(int msec) override{
+        clock += msec / 1000.;
+        if (clock > 5000){
+            throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "The bot goes on forever.");
+        }
+    }
+    virtual void log(const QString&, Color) override{}
+    virtual std::vector<PhoneGame::TextLine> read(const QImage&) override{ return {}; }
+    virtual void swipe(int, int, int, int, int) override{}
+    virtual void back() override{}
+    virtual void start_app(const QString&) override{}
+    virtual void stop_app(const QString&) override{}
+    virtual void keep_picture(const QImage&, const QString&) override{}
+
+    virtual QImage picture() override{
+        clock += 0.3;
+        animate();
+        const bool over = m_screen == Screen::WINDOW || m_screen == Screen::FULL || m_screen == Screen::RETRY;
+        Drawing drawing(m_layout, over ? m_dark : m_ground);
+        const auto mark = [&](Pic pic, const Area& area){ drawing.mark(pictures.get(pic), area); };
+        if (m_screen == Screen::MOVES){
+            return drawing.picture();
+        }
+        drawing.fill(m_places.summon_points(), over ? (m_other ? 28 : 52) : (m_other ? 60 : 156));
+        drawing.fill(m_places.summon_quartz(), over ? (m_other ? 52 : 28) : (m_other ? 156 : 60));
+        if (m_page == Screen::RESULT){
+            if (m_setup.moves){
+                drawing.mark(made_up("behind it " + std::to_string((int)clock), 550, 200), summon_result(m_layout));
+            }
+            drawing.mark(made_up("won " + std::to_string(m_setup.same ? 0 : summons), 400, 160), summon_result(m_layout));
+            mark(Pic::SUMMON_AGAIN, m_places.summon_again());
+        }else{
+            mark(Pic::MENU, m_places.menu());
+            if (!over){
+                mark(Pic::FRIEND_SUMMON, m_setup.free_one ? m_places.summon_free() : m_places.summon_ten());
+            }
+        }
+        if (m_screen == Screen::FULL){
+            mark(Pic::INVENTORY_FULL, m_places.inventory_full());
+        }else if (m_screen == Screen::RETRY){
+            mark(Pic::RETRY, m_places.retry());
+        }
+        return drawing.picture();
+    }
+
+    using Host::tap;
+    virtual void tap(int x, int y, int) override{
+        clock += 0.1;
+        animate();
+        const auto on = [&](const Place& place){
+            const QPoint at = m_layout.pixel(place);
+            return std::abs(x - at.x()) <= 25 && std::abs(y - at.y()) <= 25;
+        };
+        if (m_next != m_screen){
+            return;             //  something moves
+        }
+        switch (m_screen){
+        case Screen::FIRST:
+        case Screen::RESULT:
+            if (on(m_places.summon_skip()) && m_screen == Screen::FIRST){
+                menu++;
+            }else if (on(m_page == Screen::RESULT ? m_places.summon_again_button() : m_setup.free_one ? m_places.summon_free_button() : m_places.summon_ten_button())){
+                if (m_setup.lost_taps > 0){
+                    m_setup.lost_taps--;
+                }else if (m_other){
+                    quartz++;
+                }else if (summons >= m_setup.room){
+                    then(Screen::FULL, m_setup.window);
+                }else if (summons < m_setup.points){
+                    then(Screen::WINDOW, m_setup.window);
+                }
+            }
+            return;
+        case Screen::WINDOW:
+            if (on(m_page == Screen::FIRST && m_setup.free_one ? m_places.summon_free_ok() : m_places.summon_ok())){
+                if (summons == m_setup.retry_after){
+                    m_setup.retry_after = -1;
+                    then(Screen::RETRY, 2);
+                }else{
+                    m_screen = m_page;          //  the window closes, and then it takes a while
+                    then(Screen::MOVES, m_setup.answer);
+                }
+            }
+            return;
+        case Screen::RETRY:
+            if (on(m_places.retry().middle())){
+                retries++;
+                m_screen = m_page;
+                then(Screen::MOVES, m_setup.answer);
+            }
+            return;
+        case Screen::MOVES:
+        case Screen::FULL:
+            return;
+        }
+    }
+
+private:
+    void then(Screen screen, double seconds){
+        m_next = screen;
+        m_next_at = clock + seconds;
+    }
+    void animate(){
+        if (m_next == m_screen || clock < m_next_at){
+            return;
+        }
+        m_screen = m_next;
+        if (m_screen == Screen::MOVES){
+            then(Screen::RESULT, 4);
+        }else if (m_screen == Screen::RESULT){
+            m_page = Screen::RESULT;
+            summons++;
+            m_other = m_setup.quartz_after == summons;
+        }
+    }
+
+    SummonSetup m_setup;
+    const Layout m_layout;
+    const Places m_places;
+    const QImage m_ground;
+    const QImage m_dark;
+    Screen m_screen = Screen::FIRST;
+    Screen m_next = Screen::FIRST;
+    Screen m_page = Screen::FIRST;
+    double m_next_at = 0;
+    bool m_other = false;
+};
+
+class Test_Summons : public UnitTest{
+public:
+    Test_Summons()
+        : UnitTest("AIPlaysAll::FateGrandOrder - Friend Point summons and the lottery of an event")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const Places places = Slides::places();
+        const auto summon = [&](auto& phone, int most, int& count){
+            return SummonBot(phone, phone.pictures, most, [&](Event event){ count += event == Event::SUMMON ? 1 : 0; }).run();
+        };
+        struct Case{
+            const char* what;
+            int most;
+            SummonSetup setup;
+            int summons;
+            bool good;
+            const char* why;
+        };
+        const auto with = [](const auto& change){
+            SummonSetup ret;
+            change(ret);
+            return ret;
+        };
+        using S = SummonSetup;
+        for (const Case& one : {
+            Case{"four summons", 4, S(), 4, true, "All summons are done. (4 summons)"},
+            Case{"the free one", 1, with([](S& s){ s.free_one = true; }), 1, true, "All summons are done. (1 summon)"},
+            Case{"beside a black strip", 3, with([](S& s){ s.strip = 70; }), 3, true, "All summons are done. (3 summons)"},
+            Case{"until it is full", 0, with([](S& s){ s.room = 3; }), 3, true, "The inventory is full: sell, burn or use something first. (3 summons)"},
+            Case{"until the points are used up", 0, with([](S& s){ s.points = 3; }), 3, true, "The game does not summon any more: the Friend Points are probably used up. (3 summons)"},
+            Case{"no points at all", 0, with([](S& s){ s.points = 0; }), 0, false, "The summon does not begin. Are there Friend Points left? Look at the phone. (0 summons)"},
+            Case{"lost taps", 3, with([](S& s){ s.lost_taps = 2; }), 3, true, "All summons are done. (3 summons)"},
+            Case{"a slow phone", 4, with([](S& s){ s.window = 2.5; s.answer = 20; }), 4, true, "All summons are done. (4 summons)"},
+            Case{"the same result each time", 4, with([](S& s){ s.same = true; }), 4, true, "All summons are done. (4 summons)"},
+            Case{"a page that is never still", 6, with([](S& s){ s.moves = true; s.answer = 3; }), 6, true, "All summons are done. (6 summons)"},
+            Case{"a page that is never still, without points", 0, with([](S& s){ s.moves = true; s.points = 3; }), 3, true, "The game does not summon any more: the Friend Points are probably used up. (3 summons)"},
+            Case{"a lost connection at the start", 3, with([](S& s){ s.retry_after = 0; }), 3, true, "All summons are done. (3 summons)"},
+            Case{"a lost connection", 3, with([](S& s){ s.retry_after = 2; }), 3, true, "All summons are done. (3 summons)"},
+            Case{"another summon on the screen", 0, with([](S& s){ s.quartz_after = 3; }), 3, false, "This page is not lit as the one of the Friend Points"},
+        }){
+            MadeUpSummons phone(one.setup);
+            int count = 0;
+            const Ending ending = summon(phone, one.most, count);
+            const std::string what = std::string(one.what) + ": ";
+            check(ending.good == one.good && ending.why.find(one.why) == 0, what + ending.why);
+            check(phone.summons == one.summons, what + std::to_string(phone.summons) + " in the game");
+            check(count == one.summons - (one.setup.quartz_after > 0 ? 1 : 0), what + std::to_string(count) + " counted");
+            check(phone.quartz == 0 && phone.menu == 0, what + "Saint Quartz or MENU was touched");
+            check((phone.retries > 0) == (one.setup.retry_after >= 0), what + "Retry");
+        }
+        {
+            //  "Summon again" without the page of the Friend Points before it: it could cost Saint Quartz.
+            Slides phone({{{{Pic::SUMMON_AGAIN, places.summon_again()}}, places.summon_ok(), 1000}});
+            int count = 0;
+            const Ending ending = summon(phone, 0, count);
+            check(!ending.good && count == 0 && phone.taps == 0, "nothing is touched on another page: " + ending.why);
+        }
+
+        const Slides::Slide spin{{}, places.lottery_spin(), 25};
+        const Slides::Slide change{{{Pic::LOTTERY_CHANGE, places.lottery_change()}}, places.lottery_change().middle()};
+        const Slides::Slide done{{{Pic::LOTTERY_DONE, places.lottery_done()}}, places.lottery_spin(), 5};
+        const Slides::Slide out{{{Pic::LOTTERY_DONE, places.lottery_done()}}, places.lottery_spin(), 1000};
+        const Slides::Slide presents{{{Pic::PRESENTS_FULL, places.presents_full()}}, places.lottery_spin(), 1000};
+        {
+            Slides phone({spin, change, spin, done, spin, out});
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(ending.good && ending.why.find("used up") != std::string::npos && phone.taps >= 80, "two boxes, until the items are gone: " + ending.why);
+        }
+        {
+            Slides phone({spin, presents});
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(ending.good && ending.why.find("Present Box") != std::string::npos, "until the Present Box is full: " + ending.why);
+        }
+        {
+            Slides phone({{{}, Place{0, 0}}}, false);
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(!ending.good && phone.taps <= 250, "not forever on a screen where nothing moves: " + ending.why);
+        }
+        {
+            Slides phone({{{}, Place{0, 0}}}, true, false, 10);
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(!ending.good && phone.clock < 1830, "not forever on another screen that moves: " + ending.why);
+        }
+        {
+            //  Nothing to know the lottery by for 10 minutes at first, and for more than 30 minutes later on.
+            const auto boxes = [&](int taps){ return Slides::Slide{{}, places.lottery_spin(), taps}; };
+            Slides phone({boxes(500), done, boxes(1700), out}, true, false, 10);
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(ending.good && ending.why.find("used up") != std::string::npos && phone.clock > 2400, "boxes that take long: " + ending.why);
+        }
+        {
+            Slides phone({{{}, Place{0, 0}}}, true, true);
+            const Ending ending = LotteryBot(phone, phone.pictures).run();
+            check(!ending.good && phone.taps == 0 && phone.clock < 40, "nothing is touched on a phone that is upright: " + ending.why);
+        }
+        return check.result();
+    }
+};
+
+
+class Test_Describe : public UnitTest{
+public:
+    Test_Describe()
+        : UnitTest("AIPlaysAll::FateGrandOrder - what the program sees, and pictures of supports")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        Checks check;
+        const auto has = [](const std::vector<std::string>& lines, const std::string& words){
+            return std::any_of(lines.begin(), lines.end(), [&](const std::string& line){ return line.find(words) != std::string::npos; });
+        };
+        MadeUpGame game(GameSetup{});
+        const std::vector<std::string> quests = describe(game.picture(), game.pictures());
+        check(has(quests, "Seen: the quests") && !has(quests, "No screen"), "the quests");
+        const Layout layout(1280, 720);
+        check(has(describe(empty_screen(layout, 1280, 720), game.pictures()), "No screen"), "an empty screen");
+
+        //  The pictures of a support are found again on the screen that they were cut from.
+        const Places places(layout, Server::EN);
+        Drawing drawing(layout, empty_screen(layout, 1280, 720));
+        drawing.mark(game.pictures().get(Pic::SUPPORT_SCREEN), places.support_mark());
+        for (int row = 0; row < 3; row++){
+            const int y = 400 + 420 * row;
+            const std::string name = std::to_string(row);
+            drawing.at(game.pictures().get(Pic::SUPPORT_SETUP), Place{places.support_setup().x + 60, y});
+            drawing.at(made_up("servant " + name, 60, 20), Place{places.support_setup().x + 60 - 2070, y + 70});
+            drawing.at(made_up("essence " + name, 60, 10), Place{places.support_setup().x + 60 - 2070, y + 230});
+        }
+        const std::vector<SupportPictures> supports = support_pictures(drawing.picture(), game.pictures());
+        check(supports.size() == 2, "two supports are wholly on the screen, not " + std::to_string(supports.size()));
+        const Sight sight(drawing.picture(), layout);
+        for (size_t c = 0; c < supports.size(); c++){
+            const std::optional<Seen> servant = sight.find(gray_of(supports[c].servant), places.support_pictures(), 0.95);
+            check(supports[c].essences.size() == 1, "one Craft Essence of support " + std::to_string(c + 1));
+            const std::optional<Seen> essence = sight.find(gray_of(supports[c].essences.at(0)), places.support_pictures(), 0.95);
+            check(servant && std::abs(servant->area.y - (466 + 420 * (int)c)) <= 4, "the Servant of support " + std::to_string(c + 1));
+            check(essence && std::abs(essence->area.y - (626 + 420 * (int)c)) <= 4, "the Craft Essence of support " + std::to_string(c + 1));
+        }
+
+        //  Beside a black strip, with a Grand Servant.
+        const Layout strip(1584, 720, 70, 0);
+        const Places beside(strip, Server::EN);
+        Drawing grand(strip, empty_screen(strip, 1584, 720));
+        grand.mark(game.pictures().get(Pic::SUPPORT_SCREEN), beside.support_mark());
+        grand.at(game.pictures().get(Pic::SUPPORT_SETUP), Place{beside.support_setup().x + 60, 500});
+        grand.mark(game.pictures().get(Pic::GRAND_CE), beside.support_grand_mark(500));
+        const std::vector<SupportPictures> one = support_pictures(grand.picture(), game.pictures());
+        check(one.size() == 1 && one[0].essences.size() == 2, "the two Craft Essences of a Grand Servant");
+        const std::vector<std::string> lines = describe(grand.picture(), game.pictures());
+        check(has(lines, "Seen: the list of supports") && has(lines, "70 pixels at the left and 0 at the right, and the game is in between"), "what is seen beside a strip");
+        return check.result();
+    }
+};
+
+
+}
+
+
+void add_tests_FateGrandOrder(UnitTestDatabase& database){
+    database.add<Test_Command>();
+    database.add<Test_Vision>();
+    database.add<Test_Quest>();
+    database.add<Test_Summons>();
+    database.add<Test_Describe>();
+}
+
+
+}
+}
+}
