@@ -1320,6 +1320,9 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## FRLG Egg RNG checks its target first (27 December 2026)
 
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan.cpp`, `PokemonFRLG_ShinyEggPlan.h`, `PokemonFRLG_ShinyEggPlan_Tests.cpp`, `PokemonFRLG_ShinyEggPlan_Tests.h` (which pickup makes the egg that waits shiny)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRng.h`, `PokemonFRLG_RngTargetSearch.cpp`, `PokemonFRLG_RngTargetSearch.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-egg.json`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRngChecks.cpp`, `PokemonFRLG_EggRngChecks.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRng.cpp`, `PokemonFRLG_RngLoopRoutines.cpp`, `PokemonFRLG_RngLoopRoutines.h`, `PokemonFRLG_RngLoop_Tests.cpp`
 - M `SerialPrograms/Source/Pokemon/Pokemon_AdvRng.h`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
