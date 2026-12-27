@@ -1588,6 +1588,9 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.h
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.h
     Source/PanelLists.cpp
@@ -2084,6 +2087,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
@@ -2092,6 +2098,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp
@@ -3047,6 +3055,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReportFiles.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.h
     Source/VideoGames/PokemonHome/Programs/TestPrograms/PokemonHome_ReadSummaryScreen.cpp
