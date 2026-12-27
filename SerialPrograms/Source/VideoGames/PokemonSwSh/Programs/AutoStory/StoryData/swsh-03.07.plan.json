@@ -1,0 +1,49 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.07",
+    "title": "Walk west along the stadium's tier into the Budew Drop Inn",
+    "metadata": {
+      "notes": "Starts outside Motostoke Stadium's door, evening, where 03.06 saves after the League staff member points at the Budew Drop Inn. The inn is at the west end of the stadium's tier (the lift down is not the way). A step south off the door's carpet, west along the street to the inn's front, where the staff member says they have arrived; then in through the inn's door. Ends in the inn's lobby.",
+      "source": "GamePilot 03.07-walk-to-inn"
+    },
+    "events": [
+      {
+        "id": "walk_to_inn_front",
+        "action": "walk",
+        "why": "South off the stadium's carpet (a planter blocks west on it), then west along the street toward the inn at its end, until the staff member's \"We have arrived at the Budew Drop Inn.\" (a leg north there runs into the inn's planter first).",
+        "args": {
+          "legs": [[180, 900], [270, 9000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "staff_at_inn",
+        "action": "mash_until_overworld",
+        "why": "A through the staff member's goodbye, which leaves the player facing the inn's door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "enter_inn",
+        "action": "walk",
+        "why": "North through the inn's door, to its black fade.",
+        "args": {
+          "legs": [[0, 3000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_lobby",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the lobby.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

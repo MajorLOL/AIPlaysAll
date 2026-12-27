@@ -22,7 +22,8 @@ namespace PokemonSwSh{
 
 class SwShConsoleBackend : public SwShStoryBackend{
 public:
-    SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context);
+    //  "english": the game's own language.
+    SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, bool english = true);
 
     virtual void press(Button button, Milliseconds hold, Milliseconds release) override;
     virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) override;
@@ -30,6 +31,7 @@ public:
     virtual void wait(Milliseconds duration) override;
     virtual ScreenObservation observe() override;
 
+    virtual VideoSnapshot read_frame() override;
     //  Throws OperationFailedException when the HOME menu shows: every button
     //  would go to the console then.
     virtual StoryScreen read_screen() override;
@@ -38,6 +40,12 @@ public:
         double degrees, Milliseconds duration,
         const std::function<bool(const StoryWalkFrame& frame)>& stop
     ) override;
+    virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) override;
+
+    virtual std::optional<size_t> read_move_slot() override;
+    virtual bool knows_area_names() const override{
+        return m_english;
+    }
 
     virtual WallClock now() override;
     virtual Milliseconds fitted_timeout(Milliseconds timeout) override;
@@ -47,11 +55,9 @@ public:
     virtual CancellableScope& scope() override;
 
 private:
-    //  A frame from after all inputs so far.
-    VideoSnapshot fresh_frame();
-
     ConsoleHandle& m_console;
     ProControllerContext& m_context;
+    const bool m_english;
     HomeMenuDetector m_home;
 };
 

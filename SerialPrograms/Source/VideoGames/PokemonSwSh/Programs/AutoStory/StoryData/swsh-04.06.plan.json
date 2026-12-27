@@ -1,0 +1,38 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.06",
+    "title": "Register for Turffield's Gym mission and enter its field",
+    "metadata": {
+      "notes": "Starts in Turffield Stadium's lobby where 04.05 saves. North along the green carpet to the receptionist at the gym's doors, who registers the player for the Gym mission (\"Let's do it!\" is the first choice) and changes them into the gym uniform; north through the doors into the mission's field, where a gym trainer explains the Wooloo herding. Ends in the first pen with the flock ahead, before any herding.",
+      "source": "GamePilot 04.06-turffield-gym-entry"
+    },
+    "events": [
+      {
+        "id": "to_receptionist",
+        "action": "walk",
+        "why": "North along the lobby's green carpet to the receptionist standing at the gym's doors.",
+        "args": {
+          "legs": [[0, 3500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "talk_receptionist",
+        "action": "talk",
+        "why": "A on the receptionist to start the registration."
+      },
+      {
+        "id": "register",
+        "action": "mash_until_overworld",
+        "why": "A through the registration (\"Let's do it!\" is the first choice), the change into the gym uniform, the tunnel shot and the gym trainer's intro to the mission, until control returns at the entrance of the first Wooloo pen.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

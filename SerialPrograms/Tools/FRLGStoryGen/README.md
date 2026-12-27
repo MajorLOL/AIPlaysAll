@@ -20,7 +20,8 @@ removed.
 | `PokemonFRLG_AutoStoryDex.h` | `gen-dex` | Moves, species and the type chart, for the battle logic |
 | `PokemonFRLG_AutoStoryDexCollection.h` | `gen-collection` | Every species one save can register per game and starter (no trading), how many to catch, where and how: the program's Pokedex collection table |
 | `PokemonFRLG_AutoStoryMapsData.h` | `gen-maps` | How bright each quarter of each tile of the maps is (no graphics): with it the program sees on which tile the player stands (`PokemonFRLG_AutoStoryPlace.h`) |
-| `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (part 1: the truck to Roxanne) |
+| `PokemonRSE_AutoStoryData.h` | `generate --game emerald` | The Emerald story (so far: the truck to Norman, the fifth badge) |
+| `PokemonRSE_AutoStoryMapsData.h` | `gen-maps --game emerald` | The same brightness table for the maps of the Emerald story |
 | `docs/FRLG-AUTOSTORY.md` | `chapter-guide` | The guide for users: every segment as the option "Start at segment" names it, where it starts and what it does |
 | `Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md` and its pictures | `start-positions` | Where to stand (and face) for every place the program can start from |
 
@@ -134,8 +135,9 @@ types of `PokemonFRLG_AutoStoryScript.h`), `story.json` and `STORY.md`. It is
 the same engine and builder with what Emerald changes: 16-bit metatile
 attributes, the behaviors as an enum, wild encounters from the tile flags,
 no map previews, trainers of a double battle that do not see a player with
-one Pokemon. The story is `Source/Spec_Emerald.cpp`. What Emerald adds to
-the FRLG steps:
+one Pokemon. The story is `Source/Spec_Emerald.cpp` (to Roxanne) and
+`Source/Spec_EmeraldChapter2.cpp` to `Source/Spec_EmeraldChapter5.cpp`. What
+Emerald adds to the FRLG steps:
 
 - A `PRESS` step with text `STARTER` (`starter_pick`: PROF. BIRCH's bag; the
   program moves the cursor to its starter and answers YES).
@@ -144,8 +146,32 @@ the FRLG steps:
 - `SAVE` steps carry `p1 = 1` once the party has a Pokemon
   (`FLAG_SYS_POKEMON_GET`), so the program knows the rows of the start menu.
 
+```
+build-storygen/frlg_storygen gen-maps --game emerald --decomp /path/to/pokeemerald \
+    --story out-rse/story.json --out out-rse/PokemonRSE_AutoStoryMapsData.h
+```
+
+writes how bright the tiles of the maps in that story are, so after a change to
+the story it comes second.
+
+```
+build-storygen/frlg_storygen replay --game emerald --decomp /path/to/pokeemerald \
+    --story out-rse/story.json [--variants TREECKO] [--from C2_01] [--trace]
+```
+
+plays that `story.json` from the new game on in a model of the overworld
+(`Source/EmeraldWorld.h`: maps, people, trainers' eyes, flags and variables, the
+event scripts, warps), step by step as the program does, and lists where the
+game would do something else than the story thinks: a blocked tile, a trainer or
+a scene the story does not have, a question without an answer, a battle that
+does not come, another place after a step. Its rules come from the C code of the
+decompilation and it shares nothing with the story engine. Exit code 1 when it
+found an error. `--trace` prints every step and the flags, variables and items
+each segment changed.
+
 Experimental: the Emerald story is checked by the generator (every walk has
-a route), not on a console.
+a route), by `replay` and by playing it with the program itself against a
+made-up Emerald (not in the repository), not on a console.
 
 ## The battle simulations and other tools
 
@@ -155,6 +181,7 @@ build-storygen/frlg_storygen team-sim --decomp pokefirered [--team NAME:LEVEL,..
 build-storygen/frlg_storygen sim-check --decomp pokefirered
 build-storygen/frlg_storygen x-items-sim --decomp pokefirered [--runs 300] [--want 0.7] [--below 12]
 build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] [--lead 78] [--level 62] [--money 15000]
+build-storygen/frlg_storygen rse-sim --decomp pokeemerald --story story.json [--runs 200] [--variants MUDKIP] [--levels]
 build-storygen/frlg_storygen move-audit --decomp pokefirered
 build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
 build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
@@ -175,6 +202,8 @@ build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 
   played the way the program plays it: what its healing items cost and
   bring, and whether a lost room is better played again from its save or
   left as a whiteout.
+- `rse-sim`: every battle of the Emerald story with the starter alone, in
+  order; see "The Emerald simulation" below.
 - `move-audit`: for every training spot, the wild Pokemon there, the move
   the program picks against each, and the one that does the most damage.
 - `nugget-bridge-walk`: not for the AutoStory: the Nugget Bridge Farmer's
@@ -221,6 +250,55 @@ Not in them: held items (the last Pokemon of each Elite Four member and of
 the Champion holds a SITRUS BERRY), the weather, the other abilities (such as
 PRESSURE and CHLOROPHYLL), natures of the trainers' Pokemon, and the
 experience of the battles themselves.
+
+### The Emerald simulation
+
+`rse-sim` plays the battles of a generated Emerald story in order, with the
+starter alone: trainers, scenes, training, heals, TMs and saves are the steps of
+`story.json`, the trainers and moves those of pokeemerald. The starter picks its
+moves and learns them with the program's own functions
+(`PokemonRSE_AutoStoryFight.h`), the trainers with the scripts of the game's AI
+(`battle_ai_scripts.s`). After a lost battle the story goes on from its last
+save, with the HP and PP of that save.
+
+```
+build-storygen/frlg_storygen rse-sim --decomp pokeemerald --story out-rse/story.json --runs 1000 --all --show-moves
+```
+
+prints each battle with the level, the chance to win it, the HP left, the tries
+from save to save and the minutes. The levels in `Spec_EmeraldHelpers.cpp`
+(`LEVEL`) are the ones with the least time in total, with some more where it
+costs a few minutes and a starter with unlucky IVs would else stay in front of a
+battle for all 20 tries of a save. To try something else
+without a new story: `--set-level C2_05=21` (the training in that segment),
+`--extra NANCY+SHANE+HEAL+SAVE@C4_02` (more trainers there), `--teach`,
+`--x-items`, `--potions`, `--save-before`; `--levels` prints the level each big
+battle needs, `--training MAP_ROUTE114@33-38` what a ground gives, `--log NORMAN`
+one battle move by move. `--extra-levels 5` is the program's option "Extra
+levels": the lead must find room for ROCK SMASH and SURF at every level.
+
+The story as it is (level / chance to win a try with IVs of 15, 1000 runs / with
+random IVs and natures, 2000 runs of `--any-starter`):
+
+| | TREECKO | TORCHIC | MUDKIP |
+|---|---|---|---|
+| MAY, Route 103 | 5 / 84% / 63% | 8 / 100% / 99% | 7 / 98% / 95% |
+| Petalburg Woods | 9 / 97% / 97% | 9 / 100% / 98% | 9 / 97% / 97% |
+| ROXANNE | 13 / 95% / 60% | 16 / 100% / 100% | 16 / 100% / 100% |
+| BRAWLY | 23 / 52% / 55% | 20 / 65% / 64% | 20 / 54% / 45% |
+| MAY, Route 110 | 29 / 98% / 99% | 28 / 100% / 97% | 28 / 84% / 84% |
+| WATTSON | 32 / 59% / 50% | 30 / 44% / 41% | 30 / 100% / 99% |
+| MAXIE | 39 / 98% / 98% | 35 / 57% / 59% | 37 / 100% / 100% |
+| FLANNERY | 39 / 27% / 24% | 36 / 64% / 67% | 37 / 96% / 96% |
+| NORMAN | 41 / 99% / 91% | 37 / 100% / 99% | 39 / 98% / 94% |
+| Training | 189 min | 121 min | 154 min |
+| Battles and resets | 62 / 68 min | 54 / 54 min | 49 / 51 min |
+| Walking, nurses, saves | 52 min | 51 min | 51 min |
+
+What it assumes, and did not measure: no items in battle, no HP lost to wild Pokemon
+on the way (the program runs from them), and all times (`SECONDS_*` in
+`Sim_Rse.cpp`: a wild battle 35 seconds and 9 a turn, a reset a minute). Nothing
+of it was compared with a run on a console yet.
 
 ### A plan for the League
 

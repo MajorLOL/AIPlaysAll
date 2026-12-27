@@ -1,0 +1,93 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.13",
+    "title": "Stow-on-Side Gym mission: the first teacup course and its trainer",
+    "metadata": {
+      "notes": "Starts at the Gym mission's start in Stow-on-Side Stadium, in the uniform, where 07.12 saves. Into the first teacup, steered down its slope by spinning the stick clockwise (rightwards) off the L-shaped block and again at the foot of the left stairs, out at the exit gate, then down the platform to the first gym trainer and their battle.",
+      "source": "GamePilot 07.13-stow-on-side-gym-cup-1"
+    },
+    "events": [
+      {
+        "id": "into_cup",
+        "action": "walk",
+        "why": "North into the teacup, which takes the player and counts down from three.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "countdown",
+        "action": "spin_cup",
+        "why": "One round that the countdown ignores, then a wait while the cup slides onto the L-shaped block and comes to rest there.",
+        "args": {
+          "direction": "anticlockwise",
+          "rounds": 1,
+          "settle_ms": 5000
+        }
+      },
+      {
+        "id": "off_the_l",
+        "action": "spin_cup",
+        "why": "Clockwise off the L-shaped block's end; the cup falls down the funnel and can roll on onto the right-hand stairs.",
+        "args": {
+          "direction": "clockwise",
+          "rounds": 10,
+          "settle_ms": 3000
+        }
+      },
+      {
+        "id": "to_left_stairs",
+        "action": "spin_cup",
+        "why": "Anticlockwise, leftwards, so the cup rolls off the right-hand stairs where the last spin can leave it and slides down to the foot of the left stairs, where it also comes to rest when it falls straight.",
+        "args": {
+          "direction": "anticlockwise",
+          "rounds": 4,
+          "settle_ms": 3000
+        }
+      },
+      {
+        "id": "to_exit",
+        "action": "spin_cup",
+        "why": "Clockwise again from the foot of the left stairs, where the cup comes to rest, right to the exit gate.",
+        "args": {
+          "direction": "clockwise",
+          "rounds": 6,
+          "settle_ms": 2500
+        }
+      },
+      {
+        "id": "off_cup",
+        "action": "mash_until_overworld",
+        "why": "Until control returns on the platform past the exit gate. B after each A closes the main menu if an A lands in it, before a further A opens the Town Map.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 60000
+        }
+      },
+      {
+        "id": "to_trainer",
+        "action": "walk",
+        "why": "South down the platform until the gym trainer stops the player.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "trainer_battle",
+        "action": "mash_until_overworld",
+        "why": "A through the trainer's battle until control returns on the platform.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

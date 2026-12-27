@@ -1,0 +1,166 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.05",
+    "title": "Turffield's geoglyph, Sonia and Hop, into the stadium",
+    "metadata": {
+      "notes": "Starts at Turffield's entrance after Hop's greeting, where 04.04 saves. West along the road to the sign at the geoglyph's turning and on to the foot of its path, where Sonia's Yamper barks; up the path and back down to the fenced corner below the lookout; north into the lookout, where Sonia's scene plays. Then out between its stones, down the hiker's path to the town sign, east along the road and north past the stadium's sign to Hop at the doors, and into the stadium.",
+      "source": "GamePilot 04.05-turffield-geoglyph"
+    },
+    "events": [
+      {
+        "id": "west_to_geoglyph_sign",
+        "action": "walk_clearing_battles",
+        "why": "West from Turffield's entrance along the road to the sign at the geoglyph's turning, where a couple stands. Sonia's Yamper may bark on the way; it is cleared like a battle.",
+        "args": {
+          "legs": [[270, 5000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_geoglyph_path",
+        "action": "walk_clearing_battles",
+        "why": "West from the sign to the foot of the geoglyph's path, where Sonia's Yamper barks; its scene is cleared like a battle. Dialog ends are not used here: a wild battle's text in the grass would end the walk early. It ends on time.",
+        "args": {
+          "legs": [[270, 6000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "up_to_lookout",
+        "action": "walk_clearing_battles",
+        "why": "North up the path to the geoglyph's lookout. Sonia's scene stops the player on the way and is cleared like a battle; the walk ends at the lookout's fence.",
+        "args": {
+          "legs": [[0, 10000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "down_from_lookout",
+        "action": "walk_clearing_battles",
+        "why": "South from the stones to the fenced corner below the lookout, a fixed point: the lookout is a clearing at Turffield's west end (Bulbapedia's guidebook map), and the path below it forks around a fence.",
+        "args": {
+          "legs": [[180, 10000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "into_lookout",
+        "action": "walk_clearing_battles",
+        "why": "North up the middle path into the lookout clearing, where Sonia's scene starts as the player enters; it is cleared like a battle, and the walk ends at the clearing's north fence.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "out_of_clearing",
+        "action": "walk_clearing_battles",
+        "why": "South across the clearing to its southern edge; the camera turns round as the player leaves Sonia.",
+        "args": {
+          "legs": [[180, 3000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "through_gap",
+        "action": "walk_clearing_battles",
+        "why": "South-south-east between the stones out of the clearing.",
+        "args": {
+          "legs": [[156, 3000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_hiker_branch",
+        "action": "walk_clearing_battles",
+        "why": "South-east onto the path where the hiker stands, the one that leads back to the road.",
+        "args": {
+          "legs": [[127, 2500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "down_to_sign",
+        "action": "walk_clearing_battles",
+        "why": "South down the hiker's path to the fence below the town sign at the geoglyph's turning, a fixed point.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "east_on_road",
+        "action": "walk_clearing_battles",
+        "why": "East along the road toward the stadium.",
+        "args": {
+          "legs": [[90, 4000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_stadium_sign_fence",
+        "action": "walk_clearing_battles",
+        "why": "North to the fence below the stadium's sign, a fixed point.",
+        "args": {
+          "legs": [[0, 7000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "past_stadium_sign",
+        "action": "walk_clearing_battles",
+        "why": "East past the sign's right post, to the opening of the path up to the doors.",
+        "args": {
+          "legs": [[90, 1000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_stadium_path",
+        "action": "walk_clearing_battles",
+        "why": "North past the sign onto the path below the stadium; the walk stalls there as the camera settles, short of the doors.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "up_to_hop",
+        "action": "walk",
+        "why": "North up the path to the stadium doors, where Hop's scene takes over: the camera pans to him for several seconds before his \"Take a look at this\", so the leg is long enough to cover the pan. No grass here, so the walk ends on his dialog.",
+        "args": {
+          "legs": [[0, 9000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "hop",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's scene at the doors.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "into_stadium",
+        "action": "walk",
+        "why": "North through the stadium's doors to the fade.",
+        "args": {
+          "legs": [[0, 5000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_lobby",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the stadium's lobby.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

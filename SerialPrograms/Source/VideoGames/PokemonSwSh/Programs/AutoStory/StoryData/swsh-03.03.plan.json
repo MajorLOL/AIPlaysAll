@@ -1,0 +1,62 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.03",
+    "title": "Lose to the Onix, take the escort and climb into Motostoke",
+    "metadata": {
+      "notes": "Starts where 03.02 saves, just past the Meetup Spot's fence where the note lay, with Slowpoke alone in the party and the Onix up and to the right, about 45° from the camera. Turns the camera that way, finds the Onix on screen and walks at it. Pressing A loses (the Onix is far above Slowpoke's level), wakes at the Meetup Spot, and accepts the healer's escort to Motostoke, which ends at the foot of Motostoke's stairs facing south; climbing them into the city is the end check.",
+      "source": "GamePilot 03.03-lose-to-onix"
+    },
+    "events": [
+      {
+        "id": "face_onix",
+        "action": "turn_camera",
+        "why": "Turn the camera right, toward the patch where the Onix stands.",
+        "args": {
+          "degrees": 56
+        }
+      },
+      {
+        "id": "walk_at_onix",
+        "action": "walk_at_onix",
+        "why": "Find the Onix on screen, turn the camera to it and walk at it until its battle's white fade."
+      },
+      {
+        "id": "choose_growl",
+        "action": "choose_move",
+        "why": "Fight with Growl, the first of Slowpoke's moves: with it, it loses soonest.",
+        "args": {
+          "move": 1
+        }
+      },
+      {
+        "id": "lose_and_take_escort",
+        "action": "mash_until_overworld",
+        "why": "A on Growl until Slowpoke faints, then A through the blackout and the healer's offer accepts her escort to the foot of Motostoke's stairs.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "climb_motostoke_stairs",
+        "action": "walk",
+        "why": "Up Motostoke's stairs from where the escort leaves the player, to the white fade into the city. A battle that Slowpoke won leaves the player in the Wild Area, where there is no fade.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_white",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "settle_motostoke",
+        "action": "mash_until_overworld",
+        "why": "Close the Town Map's card that entering Motostoke shows.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

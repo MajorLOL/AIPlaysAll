@@ -56,6 +56,7 @@ public:
     void abilities();
     void stages();
     void foes_ability_found_out();
+    void charging_move();
     void between_the_rooms();
 
     const Data& data;
@@ -274,6 +275,16 @@ void Check::foes_ability_found_out(){
     equal("a trainer's SURF on WATER ABSORB", surfs, 0);
 }
 
+//  A move that charges first only where it is clearly the strongest, as the
+//  program does.
+void Check::charging_move(){
+    Mon venusaur = mon("SPECIES_VENUSAUR", 70, {"MOVE_SOLAR_BEAM", "MOVE_RAZOR_LEAF", "MOVE_CUT"});
+    Mon slowbro = mon("SPECIES_SLOWBRO", 52, {"MOVE_SURF"});
+    equal("RAZOR LEAF before SOLARBEAM", lead_choice(data, venusaur, slowbro), "MOVE_RAZOR_LEAF");
+    venusaur.pp = {{"MOVE_SOLAR_BEAM", 10}, {"MOVE_RAZOR_LEAF", 0}, {"MOVE_CUT", 30}};
+    equal("SOLARBEAM before CUT", lead_choice(data, venusaur, slowbro), "MOVE_SOLAR_BEAM");
+}
+
 void Check::between_the_rooms(){
     std::vector<Mon> team = {
         mon("SPECIES_CHARIZARD", 74, {"MOVE_FLAMETHROWER", "MOVE_WING_ATTACK"}),
@@ -322,6 +333,7 @@ int sim_check_main(const std::vector<std::string>& argv){
     check.abilities();
     check.stages();
     check.foes_ability_found_out();
+    check.charging_move();
     check.between_the_rooms();
     std::printf("%d of %d checks of the battle rules passed\n", check.checks - check.failed, check.checks);
     return check.failed ? 1 : 0;

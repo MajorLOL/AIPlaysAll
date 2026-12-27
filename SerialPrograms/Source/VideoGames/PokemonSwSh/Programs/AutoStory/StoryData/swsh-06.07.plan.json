@@ -1,0 +1,99 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.07",
+    "title": "Motostoke Outskirts: Flying Taxi to Motostoke, a heal, up the lift",
+    "metadata": {
+      "notes": "Starts on the Motostoke Outskirts outside the Galar Mine No. 2 exit, where 06.06 saves. The Flying Taxi to Motostoke lands at the main road's Pokémon Center, where the nurse heals the party (Galar Mine No. 2 spent the lead's Psycho Cut); east onto the main road, north up it into the lift's rail, the lift's ride up to the stadium's tier, and a step north off it. Ends on the street in front of the stadium.",
+      "source": "GamePilot 06.07-motostoke-lift"
+    },
+    "events": [
+      {
+        "id": "taxi",
+        "action": "fly_taxi",
+        "why": "The Flying Taxi from the Town Map to Motostoke, which lands at the door of the main road's Pokémon Center.",
+        "args": {
+          "from": "motostoke_outskirts",
+          "to": "motostoke"
+        }
+      },
+      {
+        "id": "enter_center",
+        "action": "walk",
+        "why": "North from the taxi's landing through the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[0, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_center",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_nurse",
+        "action": "walk",
+        "why": "North along the carpet until the counter stops the player, facing the nurse.",
+        "args": {
+          "legs": [[0, 3000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "heal",
+        "action": "talk",
+        "why": "A on the nurse, whose first A is yes to resting the party, through the heal."
+      },
+      {
+        "id": "leave_center",
+        "action": "walk",
+        "why": "South along the carpet and out of the door, to its black fade.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the door, where the taxi landed.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_lift",
+        "action": "walk",
+        "why": "East from the Pokémon Center's door onto the main road, then north up it, under the bridge, into the lift's rail, which starts the lift. Hold on until the ride ends: released before it, the lift stays at the bottom.",
+        "args": {
+          "legs": [[90, 2500], [0, 16000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "ride_lift",
+        "action": "mash_until_overworld",
+        "why": "Wait out the lift's ride up to the stadium's tier (the X menu that checks control will not open until it stops).",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "step_off_lift",
+        "action": "walk",
+        "why": "North off the lift onto the street.",
+        "args": {
+          "legs": [[0, 900]],
+          "end": "done"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

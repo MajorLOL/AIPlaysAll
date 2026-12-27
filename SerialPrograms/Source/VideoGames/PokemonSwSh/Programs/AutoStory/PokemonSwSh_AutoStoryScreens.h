@@ -49,9 +49,20 @@ constexpr size_t BATTLE_SLOT_FIGHT = 0;
 constexpr size_t BATTLE_SLOT_RUN = 3;
 
 
+//  Where the X menu has its tiles, from left to right and from top to bottom,
+//  once the Pokedex and the League Card are in it.
+constexpr size_t X_MENU_COLUMNS = 5;
+constexpr size_t X_MENU_TILES = 10;
+constexpr size_t X_MENU_POKEDEX = 0;
+constexpr size_t X_MENU_POKEMON = 1;
+constexpr size_t X_MENU_BAG = 2;
+constexpr size_t X_MENU_TOWN_MAP = 5;
+
+
 struct StoryScreen{
-    //  The X menu.
+    //  The X menu, and the tile that its cursor is on.
     bool main_menu = false;
+    std::optional<size_t> menu_tile = std::nullopt;
     //  The highlighted row of the battle menu, when it shows.
     std::optional<size_t> battle_slot = std::nullopt;
     StoryDialog dialog = StoryDialog::NONE;

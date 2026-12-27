@@ -1,0 +1,27 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.03",
+    "title": "Wild Area: Bridge Field from the giant tree up to the plateau's brick walls",
+    "metadata": {
+      "notes": "Starts in Bridge Field at the foot of the giant tree, where 07.02 saves, the camera looking north at the trunk. South off the trunk, round the channel's south end and across the low ground past the den, then up the left edge of the tall-grass slope onto the plateau, to its brick walls by a dark recess. The plateau's den lies a few steps before the walls and stops the walk as well when a wild battle's camera reset bends the last leg right onto it, so 07.04 starts from either.",
+      "source": "GamePilot 07.03-bridge-field-to-plateau-wall"
+    },
+    "events": [
+      {
+        "id": "to_plateau_wall",
+        "action": "walk_clearing_battles",
+        "why": "South off the trunk, left round the channel's south end, forward over the den, then along the left edge of the tall-grass slope (short left turns between straight legs, so a wild battle's camera reset keeps the heading) up onto the plateau until its brick walls by a dark recess stop the walk. The banner names Bridge Field on the low ground.",
+        "args": {
+          "legs": [[180, 1500], [270, 3000], [0, 4000], [330, 2500], [0, 3000], [345, 3000], [350, 3000], [0, 15000]],
+          "end": "wall",
+          "free_camera": true,
+          "earliest_end_ms": 1500,
+          "area": "Bridge Field"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

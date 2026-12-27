@@ -62,6 +62,11 @@ std::string story_fold(const std::string& text);
 bool story_says(const std::string& text, const char* english);
 bool story_says(const std::string& text, const std::string& english);
 
+//  Whether "text" is the last line of a won trainer battle: "MAJOR got $480 for
+//  winning!". Spanish has the same word for the experience of each Pokemon that
+//  faints ("IVYSAUR gano 54 puntos de EXP.!"): that is not it.
+bool story_says_prize(const std::string& text);
+
 //  Whether "text" says that a battle was lost: "MAJOR is out of usable
 //  POKeMON!", "Player lost against ELITE FOUR AGATHA!", "MAJOR paid $9900 as
 //  the prize money...", "MAJOR panicked and lost $500...", "MAJOR whited

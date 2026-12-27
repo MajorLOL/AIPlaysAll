@@ -1,0 +1,92 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "02.01",
+    "title": "Walk from the Max Lair to Crown Tundra Station",
+    "metadata": {
+      "notes": "Starts on Slippery Slope just outside the Max Lair, with free control, facing away from the cave and the camera behind (saved there after walking out). Walks to Crown Tundra Station along the player's hand-played route: three straight legs between camera turns, then straight at the door, which lines up over the left end of the fence opening.",
+      "source": "GamePilot 02.01-max-lair-to-crown-tundra-station"
+    },
+    "events": [
+      {
+        "id": "leave_lair_mouth",
+        "action": "walk_clearing_battles",
+        "why": "Straight out of the Max Lair mouth, past the grass patch on the right.",
+        "args": {
+          "legs": [[10, 6900]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_station",
+        "action": "turn_camera",
+        "why": "Turn the camera right so the station is far off in the middle.",
+        "args": {
+          "degrees": 34
+        }
+      },
+      {
+        "id": "toward_station",
+        "action": "walk_clearing_battles",
+        "why": "Straight toward the station, the big grass patch passing on the right.",
+        "args": {
+          "legs": [[0, 13750]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_berry_tree",
+        "action": "turn_camera",
+        "why": "Turn the camera left, toward the berry tree.",
+        "args": {
+          "degrees": -23
+        }
+      },
+      {
+        "id": "past_tree",
+        "action": "walk_clearing_battles",
+        "why": "A short leg past the tree.",
+        "args": {
+          "legs": [[0, 2000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_door",
+        "action": "turn_camera",
+        "why": "Turn the camera right, roughly toward the door.",
+        "args": {
+          "degrees": 42
+        }
+      },
+      {
+        "id": "aim_at_door",
+        "action": "aim_camera_at_station",
+        "why": "Tap the camera until the station's lit clock, above the door, sits where the door lines up over the left end of the fence opening: the open-loop turns land one of two ways, too far apart for this leg. Runs aimed 844-882 went in at the door, 943 hit the fence."
+      },
+      {
+        "id": "into_station",
+        "action": "walk_clearing_battles",
+        "why": "Straight through the left side of the fence opening and in at the door. The leg is a ceiling: the door's fade ends it.",
+        "args": {
+          "legs": [[358, 20000]],
+          "end": "fade_black",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "clear_station_entry",
+        "action": "mash_until_overworld",
+        "why": "Clear the door transition until free control inside the station.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

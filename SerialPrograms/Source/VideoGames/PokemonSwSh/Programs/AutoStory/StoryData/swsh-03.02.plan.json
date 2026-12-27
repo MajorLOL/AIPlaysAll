@@ -1,0 +1,95 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.02",
+    "title": "Box Sobble and walk to the note by the Meetup Spot fence",
+    "metadata": {
+      "notes": "Starts inside the Wild Area Station where 03.01 saves, at the train's arrival spot by the ticket gates, with Slowpoke and Sobble in the party and the level 65 team in Box 1's first three columns. Boxes Sobble too, so that in 03.03 Slowpoke loses alone with no switch screen. Leaves the station, walks north past Sonia to the fence and picks up the note there (\"You found a note!\"). Saves there, with the Onix that 03.03 runs into straight ahead.",
+      "source": "GamePilot 03.02-pick-up-fence-note"
+    },
+    "events": [
+      {
+        "id": "deposit_sobble",
+        "action": "deposit_party",
+        "why": "Put Sobble, the second of the party, into Box 1 too, in its fourth column beside the strong team. Slowpoke stays alone.",
+        "args": {
+          "party_rows": [1],
+          "first_column": 3
+        }
+      },
+      {
+        "id": "exit_wild_area_station",
+        "action": "walk",
+        "why": "Down off the ticket gates' line, right past the end of the benches, then down out of the station doors.",
+        "args": {
+          "legs": [[180, 450], [90, 1650], [180, 1500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_meetup_spot",
+        "action": "mash_until_overworld",
+        "why": "Close the Town Map's objective card that leaving the station shows.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "step_off_door",
+        "action": "walk",
+        "why": "Left off the station door.",
+        "args": {
+          "legs": [[270, 600]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "camera_right",
+        "action": "turn_camera",
+        "why": "Turn the camera right, so north along the Meetup Spot is straight ahead.",
+        "args": {
+          "degrees": 14
+        }
+      },
+      {
+        "id": "walk_past_sonia",
+        "action": "walk_clearing_battles",
+        "why": "Straight north past Sonia at the Meetup Spot's mouth. Wild battles on the way are fled.",
+        "args": {
+          "legs": [[0, 6900]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "camera_left",
+        "action": "turn_camera",
+        "why": "Turn the camera left.",
+        "args": {
+          "degrees": -111
+        }
+      },
+      {
+        "id": "walk_to_fence_note",
+        "action": "walk_clearing_battles",
+        "why": "North to the fence, where a \"You found a note!\" prompt stops the walk and marks it. Wild battles on the way are fled.",
+        "args": {
+          "legs": [[0, 3500]],
+          "end": "dialog",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "clear_fence_note",
+        "action": "mash_until_overworld",
+        "why": "Close the note prompt.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

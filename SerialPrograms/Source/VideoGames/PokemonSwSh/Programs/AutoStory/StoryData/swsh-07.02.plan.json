@@ -1,0 +1,27 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.02",
+    "title": "Wild Area: north up Motostoke Riverbank under the road into Bridge Field",
+    "metadata": {
+      "notes": "Starts on Motostoke Riverbank's grass just past the canal bridge, where 07.01 saves, the camera looking north with a sleeping Snorlax to the left. North through the tall grass and under the pillars of the road east of Motostoke into Bridge Field, toward the giant tree there, a pond on its left. The walk fails if the banner of another area is the last one that shows. It ends at the first wall after 15 s (the tree's trunk in every run) and fails when its 30 s leg runs out.",
+      "source": "GamePilot 07.02-riverbank-to-bridge-field"
+    },
+    "events": [
+      {
+        "id": "north_to_giant_tree",
+        "action": "walk_clearing_battles",
+        "why": "North through the grass, fleeing its wild battles, under the road's pillars into Bridge Field until the giant tree's trunk stops the walk. Stalls in the first half of the leg, when a wild battle's flash stops the player, are not taken for the trunk. The walk fails if the banner of another area is the last one that shows; Bridge Field's shows as the player nears the trunk.",
+        "args": {
+          "legs": [[0, 30000]],
+          "end": "wall",
+          "free_camera": true,
+          "earliest_end_ms": 15000,
+          "area": "Bridge Field"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

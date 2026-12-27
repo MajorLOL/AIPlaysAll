@@ -1,0 +1,28 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.07",
+    "title": "Herd the first pen's Wooloo onto the mat",
+    "metadata": {
+      "notes": "Starts at the entrance of the first Wooloo pen of Turffield's Gym mission, where 04.06 saves. Herds all 20 Wooloo onto the blue mat at the pen's north end; the last one knocks down the hay bales.",
+      "source": "GamePilot 04.07-turffield-pen-1"
+    },
+    "events": [
+      {
+        "id": "herd_pen_1",
+        "action": "herd_wooloo",
+        "why": "Herd the Wooloo north onto the mat, sweeping the pen's lanes for any out of view, until the last one lands and the bales fall."
+      },
+      {
+        "id": "bales_fall",
+        "action": "mash_until_overworld",
+        "why": "A through the bales' fall, until control returns in the first pen.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

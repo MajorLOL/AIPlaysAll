@@ -1,0 +1,33 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.06",
+    "title": "Galar Mine No. 2: Kabu, out to the Motostoke Outskirts",
+    "metadata": {
+      "notes": "Starts beside Rail Staff Vincent in Galar Mine No. 2, where 06.05 saves. South to the rails, then west along the tunnel into Kabu's scene with the Team Yell grunts, which ends with the player and Hop out on the Motostoke Outskirts. Ends in control there.",
+      "source": "GamePilot 06.06-galar-mine-2-kabu"
+    },
+    "events": [
+      {
+        "id": "to_kabu",
+        "action": "walk_clearing_battles",
+        "why": "South to the rails and west along the tunnel into Kabu's scene, until its first line opens. A wild battle on the way is fled.",
+        "args": {
+          "legs": [[171, 3000], [253, 3000], [259, 6000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "kabu_scene",
+        "action": "mash_until_overworld",
+        "why": "A through Kabu's scene and the walk out to the Motostoke Outskirts, until control returns there.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

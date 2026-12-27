@@ -424,7 +424,8 @@ AutoStory::AutoStory()
     )
     , WILD_BATTLES(
         "<b>Wild battles on the way:</b><br>What to do when a wild Pokemon appears while walking "
-        "(training spots always fight).",
+        "(training spots always fight). With \"Fight\" the program still runs where the team needs its HP: "
+        "when it is worn out, in Mt. Moon with Bulbasaur or Squirtle, and on the way to a battle it lost before.",
         {
             {WildBattles::FIGHT, "fight", "Fight (gains experience)"},
             {WildBattles::FLEE,  "flee",  "Run away"},
@@ -865,6 +866,30 @@ void check_short_team(SingleSwitchProgramEnvironment& env, StoryRuntime& rt){
     );
 }
 
+//  At the start of a step: on the way to a battle that needs the lead's HP,
+//  the wild battles are run from, up to the next Pokemon Center
+//  (PokemonFRLG_AutoStorySpareHp.h).
+void spare_hp_on_way(
+    SingleSwitchProgramEnvironment& env, StoryRuntime& rt,
+    const StoryScript& script, const StorySegment& segment, size_t step
+){
+    const bool lost_ahead = rt.lost_battle.ahead((size_t)(&segment - script.segments), step);
+    const bool hard_way = story_hard_way(script, segment, step, rt.starter);
+    if ((!lost_ahead && !hard_way) || rt.battle.wild_run){
+        return;
+    }
+    rt.battle.wild_run = true;
+    rt.sparing_hp = true;
+    env.log(
+        lost_ahead
+            ? "A battle was lost from this save. Up to that battle, or the next Pokemon Center: running from "
+              "wild battles, to get there with more HP."
+            : "The trainers on this way need all the HP there is, and there is no Pokemon Center in between. "
+              "Up to the next one: running from wild battles.",
+        COLOR_ORANGE
+    );
+}
+
 //  The species the next catch step of the segment (from step "from" on)
 //  wants, if not caught yet: met on the way, they are caught right there.
 //  Only the next one, so the team joins in the planned order (party slots).
@@ -1284,6 +1309,23 @@ bool load_raise_file(SingleSwitchProgramEnvironment& env, StoryRuntime& rt, cons
     return true;
 }
 
+//  The species that this step trains in front of the party, with the starter in
+//  the step's party slot (p2) meanwhile: a team member, or the Pokemon of the
+//  boxes whose training is under way. None: the starter is in front.
+std::set<std::string> trained_in_front(const StoryStep& step){
+    if (step.type == StepType::GRIND && step.p2 > 1){
+        return story_species_list(step.text);
+    }
+    std::string text;
+    AutoStoryBoxes::RaiseFile file;
+    if (step.type == StepType::RAISE && read_text_file(SETTINGS_PATH() + RAISE_FILE, text) &&
+        AutoStoryBoxes::raise_from_text(text, file) && file.out
+    ){
+        return AutoStoryBoxes::training_line(file.from, file.becomes);
+    }
+    return {};
+}
+
 const char* const FRIEND_FILE = "PokemonFRLG-AutoStory-Friendship.txt";
 
 //  What was walked with the species of the boxes for their friendship
@@ -1601,6 +1643,7 @@ void AutoStory::run_segment(
         set_wanted(rt, script, segment, i);
         rt.has_dex = segment.has_dex;
         rt.step_index = i;
+        spare_hp_on_way(env, rt, script, segment, i);
         rt.steps_since_save += story_only_looks(step.type) ? 0 : 1;
         rt.next_is_save = next != nullptr && next->type == StepType::SAVE;
         story_log_memory(rt);
@@ -1939,10 +1982,11 @@ void AutoStory::run_segment(
                 AIPlaysAll::Twitch::channel_highlight(
                     AIPlaysAll::shiny_species_text(rt.battle.legendary_species) + " caught!", 45
                 );
-                if (!rt.battle.wild_run){
+                if (!rt.battle.wild_run || rt.sparing_hp){
                     //  The team is worn out from it (some fainted): no
                     //  fights on the way back.
                     rt.flee_until_heal = true;
+                    rt.sparing_hp = false;
                     rt.battle.wild_run = true;
                     env.log("Until the next Pokemon Center: running from wild battles.");
                 }
@@ -4272,10 +4316,12 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         );
     }
     {
-        //  Once there is a starter, it must lead.
+        //  Once there is a starter, it must lead. (Not in the middle of the
+        //  training of another one, when the start is that training.)
         const std::string id = script.segments[first].id;
         if (id.rfind("C0_01", 0) != 0 && id.rfind("C0_02", 0) != 0){
-            story_check_lead(rt);
+            const StoryStep& start = script.step(script.segments[first], first_step);
+            story_check_lead(rt, trained_in_front(start), start.p2);
         }
         //  The game options of a save made elsewhere (by hand, or by
         //  another program): a slow text held up the first save (a report
@@ -4361,11 +4407,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.party_extras = rt.party_extras_at_save;
         rt.party_order_final = rt.party_order_final_at_save;
         //  A team member may have been training in front.
-        rt.battle.lead_type1 = rt.lead_type1;
-        rt.battle.lead_type2 = rt.lead_type2;
-        rt.battle.share_position = 0;
-        rt.battle.never_learn = false;
-        rt.memory.member_moves_known = false;
+        story_training_over(rt);
         rt.memory.no_heal_items = false;
         //  The team and the bag as the save has them.
         rt.memory.team_down = rt.team_down_at_save;
@@ -5386,10 +5428,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 rt.arrived_by_warp = false;
                 rt.lead_fainted = false;
                 rt.battle.team.clear();
-                rt.battle.lead_type1 = rt.lead_type1;
-                rt.battle.lead_type2 = rt.lead_type2;
-                rt.battle.share_position = 0;
-                rt.memory.member_moves_known = false;
+                story_training_over(rt);
                 rt.memory.pp_restored();
                 rt.memory.no_heal_items = false;
                 for (double& hp : rt.memory.team_hp){
@@ -5416,6 +5455,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             const bool whited_out = rt.whited_out;
             rt.whited_out = false;
             if (whited_out){
+                //  The next tries do not go the same way: no wild battles
+                //  before this one.
+                rt.lost_battle.lost(current_segment, rt.step_index);
                 AIPlaysAll::Commentary::comment_on(
                     AIPlaysAll::Commentary::Event::BATTLE_LOST, AIPlaysAll::Twitch::place_for_viewers(segment.title)
                 );
@@ -5587,10 +5629,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         rt.arrived_by_warp = false;
                         rt.lead_fainted = false;
                         rt.battle.team.clear();
-                        rt.battle.lead_type1 = rt.lead_type1;
-                        rt.battle.lead_type2 = rt.lead_type2;
-                        rt.battle.share_position = 0;
-                        rt.memory.member_moves_known = false;
+                        story_training_over(rt);
                         rt.memory.pp_restored();
                         rt.memory.no_heal_items = false;
                         for (double& hp : rt.memory.team_hp){
@@ -5636,10 +5675,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     rt.arrived_by_warp = false;
                     rt.lead_fainted = false;
                     rt.battle.team.clear();
-                    rt.battle.lead_type1 = rt.lead_type1;
-                    rt.battle.lead_type2 = rt.lead_type2;
-                    rt.battle.share_position = 0;
-                    rt.memory.member_moves_known = false;
+                    story_training_over(rt);
                     rt.memory.pp_restored();
                     rt.memory.no_heal_items = false;
                     rt.segment_id = rooms.id;

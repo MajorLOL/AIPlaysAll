@@ -1,0 +1,65 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.14",
+    "title": "Stow-on-Side Gym mission: the second teacup course and its trainer",
+    "metadata": {
+      "notes": "Starts on the platform after the first teacup course's trainer, where 07.13 saves. Into the second teacup, spun rightwards until the hands' throws bring it into the right lane by the arena's outer wall, then leftwards without a break down that lane and through the channel to the exit gate; then south into the view of the second gym trainer and through their battle. Ends on the platform past the second course's exit gate.",
+      "source": "GamePilot 07.14-stow-on-side-gym-cup-2"
+    },
+    "events": [
+      {
+        "id": "into_cup",
+        "action": "walk",
+        "why": "South into the second teacup; its countdown ends the walk.",
+        "args": {
+          "legs": [[180, 3500]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "countdown",
+        "action": "spin_cup",
+        "why": "One round that the countdown ignores, then a wait while the cup slides down onto the first stairs.",
+        "args": {
+          "direction": "anticlockwise",
+          "rounds": 1,
+          "settle_ms": 4000
+        }
+      },
+      {
+        "id": "ride_to_exit",
+        "action": "ride_cup",
+        "why": "Right in short spins, so the hands' throws carry the cup along the top and round the top-right bend into the right lane by the arena's outer wall; there, one long unbroken leftward spin takes it down the lane and into the channel to the exit gate. A pause in the spin lets the cup fall back to the lane's last hand. The ride checks for control after each spin.",
+        "args": {
+          "pattern": [["clockwise", 4]],
+          "right_lane": ["anticlockwise", 20],
+          "settle_ms": 300,
+          "timeout_ms": 240000
+        }
+      },
+      {
+        "id": "to_trainer",
+        "action": "walk",
+        "why": "South from the exit gate, where the cup lets the player off, into the view of the gym trainer on the platform's left side.",
+        "args": {
+          "legs": [[180, 1000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "trainer_battle",
+        "action": "mash_until_overworld",
+        "why": "A through the trainer's intro, which dims the screen and shows no line for a while, and their battle, until control returns on the platform.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

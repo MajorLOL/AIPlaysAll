@@ -64,11 +64,16 @@ struct Move{
     int chance = 0;
     int priority = 0;
     bool contact = false;               //  FLAG_MAKES_CONTACT
+    bool protect = false;               //  FLAG_PROTECT_AFFECTED
 };
 struct Species{
     std::array<int, 6> base{};
     std::pair<std::string, std::string> types;
     std::pair<std::string, std::string> abilities;  //  without "ABILITY_", "" = none
+    //  What it leaves when it is beaten, and .genderRatio as written.
+    int exp_yield = 0;
+    std::array<int, 6> ev_yield{};
+    std::string gender;
 };
 struct PartyMon{
     int iv = 0;
@@ -76,11 +81,17 @@ struct PartyMon{
     std::string species;
     bool has_moves = false;
     std::vector<std::string> moves;
+    std::string item;                   //  .heldItem, "" = None
 };
 struct Trainer{
     bool smart = false;
     std::string party;                  //  "" = None
     std::vector<std::string> items;
+    std::string name;                   //  as the game shows it
+    std::string trainer_class;          //  "TRAINER_CLASS_LEADER"
+    bool female = false;
+    bool double_battle = false;
+    std::vector<std::string> ai;        //  "AI_SCRIPT_CHECK_BAD_MOVE", ...
 };
 
 class Data{
@@ -95,6 +106,10 @@ public:
     const std::pair<int, std::string>* evolution(const std::string& species) const;
     const std::vector<PartyMon>& party(const std::string& id) const;
     const Trainer& trainer(const std::string& id) const;
+    bool has_trainer(const std::string& id) const{ return m_trainers.count(id) != 0; }
+    const std::map<std::string, Trainer>& trainers() const{ return m_trainers; }
+    const std::map<std::string, Move>& moves() const{ return m_moves; }
+    const std::map<std::string, Species>& all_species() const{ return m_species; }
 
     double effectiveness(const std::string& move_type, const std::pair<std::string, std::string>& types) const;
     //  The type chart's entries for one attacking type, in the chart's order.
@@ -266,6 +281,7 @@ int move_audit_main(const std::vector<std::string>& args);
 int nugget_bridge_walk_main(const std::vector<std::string>& args);
 int log_video_check_main(const std::vector<std::string>& args);
 int log_time_main(const std::vector<std::string>& args);
+int rse_sim_main(const std::vector<std::string>& args);
 
 //  --name value / --flag from args; false (and a message) on an unknown one.
 class Args{

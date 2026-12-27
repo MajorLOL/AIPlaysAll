@@ -21,6 +21,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   pull_request:
@@ -32,6 +34,8 @@ on:
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryDexCollection.h'
       - 'SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMapsData.h'
       - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryFight.h'
+      - 'SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h'
       - 'docs/FRLG-AUTOSTORY.md'
       - '.github/workflows/frlg-storygen.yml'
   workflow_dispatch:
@@ -134,6 +138,15 @@ jobs:
           if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
           "$exe" generate --game emerald --decomp pokeemerald --out out-rse
           cmp out-rse/PokemonRSE_AutoStoryData.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryData.h
+          "$exe" gen-maps --game emerald --decomp pokeemerald --story out-rse/story.json --out maps-rse.h
+          cmp maps-rse.h SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h
+
+      - name: The Emerald story, played in a model of the game
+        shell: bash
+        run: |
+          exe=build/frlg_storygen
+          if [ -f build/Release/frlg_storygen.exe ]; then exe=build/Release/frlg_storygen.exe; fi
+          "$exe" replay --game emerald --decomp pokeemerald --story out-rse/story.json
 
       - name: The battle simulations and tools, once each
         shell: bash
@@ -152,3 +165,7 @@ jobs:
           "$exe" league-again-sim --decomp "$d" --runs 10 | tail -5
           "$exe" move-audit --decomp "$d" | tail -5
           "$exe" nugget-bridge-walk "$d" --laps 100 | tail -5
+          "$exe" rse-sim --decomp pokeemerald --story out-rse/story.json --runs 5 | tail -5
+          for n in 3 6 10; do
+            "$exe" rse-sim --decomp pokeemerald --story out-rse/story.json --runs 5 --extra-levels $n | tail -1
+          done

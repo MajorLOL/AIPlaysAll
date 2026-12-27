@@ -1,0 +1,34 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.02",
+    "title": "Galar Mine No. 2: Bede's battle",
+    "metadata": {
+      "notes": "Starts just inside Galar Mine No. 2's mouth from Hulbury, where 06.01 saves. South-east down into the cave, clear of the wild Pokémon wandering by the carts to the north, then east along the pool's south shore until Bede spots the player and starts his scene and battle. Ends in control by the pool after Bede leaves.",
+      "source": "GamePilot 06.02-galar-mine-2-bede"
+    },
+    "events": [
+      {
+        "id": "to_bede",
+        "action": "walk",
+        "why": "South-east down from the mouth, then east along the pool's south shore into Bede's sight, which starts his scene. His \"!\" shows with no text box until A.",
+        "args": {
+          "legs": [[135, 3000], [90, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "beat_bede",
+        "action": "mash_until_overworld",
+        "why": "A through Bede's scene, his battle against Solosis, Gothita, Hatenna and Galarian Ponyta, and his League Card, until control returns by the pool.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,53 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "08.03",
+    "title": "Opal's auditions",
+    "metadata": {
+      "notes": "Starts backstage at the start of Ballonlea's gym mission, where 08.02 saves. East onto the stage, where the first audition starts; the auditions' battles and Opal's questions (A takes the first answer; a wrong one only lowers a stat) run until control returns in the second backstage room. East and north into the corridor marked for the exit, where the mission ends, and through the scene to the tunnel before Opal's pitch.",
+      "source": "GamePilot 08.03-ballonlea-gym-mission"
+    },
+    "events": [
+      {
+        "id": "to_stage",
+        "action": "walk",
+        "why": "East out of the backstage room and across the stage to its middle, where the first audition's lines start.",
+        "args": {
+          "legs": [[90, 5000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "auditions",
+        "action": "mash_until_overworld",
+        "why": "Through every audition's battle and question until control returns backstage.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      },
+      {
+        "id": "to_exit",
+        "action": "walk",
+        "why": "East along the backstage room and north into the exit corridor, where the mission's end is announced.",
+        "args": {
+          "legs": [[90, 3500], [0, 3000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "mission_cleared",
+        "action": "mash_until_overworld",
+        "why": "Through the mission's end to the tunnel before Opal's pitch.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 120000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,13 +1,14 @@
 name: AIPlaysAll - Linux and macOS build
 
 # Builds AIPlaysAll for Linux (x86-64, an AppImage in a folder with the
-# resources) and for macOS (Apple Silicon, the .app in a folder with the
-# resources, as a .dmg); on a push to main and by hand also for Linux on ARM
-# (aarch64). There is no Intel Mac build: Homebrew no longer has ready-made
-# packages for Intel macOS, and building OpenCV, Tesseract and their ~90
-# dependencies from source took over 3 hours (14 December 2026). Experimental: built and checked with the program's own
-# tests without a screen here, not tried on a real Linux PC or Mac with a
-# board and a capture card yet.
+# resources), on a push to main and by hand also for Linux on ARM (aarch64),
+# and for macOS (Apple Silicon, the .app in a folder with the resources, as a
+# .dmg) only for a beta or a stable build: see "macOS" below. There is no
+# Intel Mac build: Homebrew no longer has ready-made packages for Intel
+# macOS, and building OpenCV, Tesseract and their ~90 dependencies from source
+# took over 3 hours (14 December 2026). Experimental: built and checked with
+# the program's own tests without a screen here, not tried on a real Linux PC
+# or Mac with a board and a capture card yet.
 #
 # The macOS build is NOT signed by Apple (no Apple Developer account; MajorLOL
 # chose so on 5 December 2026). macOS then says it cannot check the program:
@@ -15,9 +16,17 @@ name: AIPlaysAll - Linux and macOS build
 # Security > Open Anyway). docs/LINUX-MAC.md says how.
 #
 # It runs for every pull request into main and every push to main (the
-# builds are the artifacts "AIPlaysAll-Linux", "AIPlaysAll-macOS",
-# and "AIPlaysAll-Linux-ARM" of the run), and by hand. It publishes nothing: the Windows workflow makes the
+# builds are the artifacts "AIPlaysAll-Linux" and "AIPlaysAll-Linux-ARM" of
+# the run), and by hand. It publishes nothing: the Windows workflow makes the
 # releases.
+#
+# macOS (MajorLOL, 27 December 2026: only for a beta or a stable build): the
+# workflow "AIPlaysAll - Beta" calls this one with the release it has just
+# marked ("mac_release"). Then only the macOS build is made, from the commit
+# of that release and with its number. So a fault that only a Mac has shows
+# there first. To look earlier, run this workflow by hand (Actions, "Run
+# workflow", any branch): that makes the Linux builds and the macOS one
+# ("AIPlaysAll-macOS").
 #
 # Like the Windows build it follows upstream's workflow
 # (cpp-ci-serial-programs-base.yml): Ninja and ccache. What comes from
@@ -36,19 +45,25 @@ on:
     paths-ignore:
       - 'SerialPrograms/Source/AIPlaysAll/Resources/recognition/**'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      mac_release:
+        description: 'The release (v0.3.8.4) to build the macOS version of, and nothing else'
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 #  A pull request: one run per branch, a new push cancels the old one. A push
 #  to main: one run per commit, so that a merge right after another still
-#  gets its Linux and macOS build on its release (with one group per branch,
+#  gets its Linux build on its release (with one group per branch,
 #  GitHub dropped the waiting run when a third push came: v0.3.9.3 and
 #  v0.3.9.4 got none). The job "version" keeps that cheap: a commit whose
-#  Windows build was cancelled has no release, and its Linux and macOS
-#  builds are skipped.
+#  Windows build was cancelled has no release, and its Linux builds are
+#  skipped. A beta: one run per release.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  group: ${{ github.workflow }}-${{ inputs.mac_release || (github.event_name == 'push' && github.sha) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -57,7 +72,7 @@ jobs:
   #  first minute), so that the Linux build knows its version and can update
   #  itself to a later one. The workflow "AIPlaysAll - Linux build to the
   #  release" puts the builds on that release once the Windows build has
-  #  published it. It waits here for that tag, and not on the macOS runner,
+  #  published it. It waits here for that tag, on a small runner,
   #  as long as the Windows build of this commit is queued: that one starts
   #  when the build of the push before it is done, which takes up to an hour
   #  and a half. A build without a version is not added to the release: with
@@ -66,12 +81,15 @@ jobs:
   #  Windows build of this commit ended without a tag (cancelled because a
   #  newer push came, or failed: it gives its tag back), there is no release
   #  to build for, and the builds are skipped.
+  #  For the macOS build of a beta the release is there already: its number,
+  #  and "commit", the commit it was made from (empty for every other build).
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 250
     outputs:
       number: ${{ steps.number.outputs.number }}
       build: ${{ steps.number.outputs.build }}
+      commit: ${{ steps.number.outputs.commit }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - name: Build number
@@ -84,16 +102,25 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           RUN_NUMBER: ${{ github.run_number }}
+          MAC_RELEASE: ${{ inputs.mac_release }}
         run: |
           NUMBER=""
           BUILD=yes
+          COMMIT=""
           #  (the grep: when GitHub answers with an error, gh prints that error)
           tag_of() {
             gh api "repos/$REPO/git/matching-refs/tags/v" \
               --jq "[.[] | select(.object.sha == \"$SHA\") | .ref | ltrimstr(\"refs/tags/v\")] | .[]" |
               grep -E -m 1 '^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$' || true
           }
-          if [ "$EVENT" = "pull_request" ]; then
+          if [ -n "$MAC_RELEASE" ]; then
+            NUMBER="${MAC_RELEASE#v}"
+            COMMIT=$(gh api "repos/$REPO/git/ref/tags/$MAC_RELEASE" --jq .object.sha || true)
+            if ! [[ "$NUMBER" =~ ^[0-9]+([.][0-9]+){3}$ && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::'$MAC_RELEASE' is not a release with a commit: no macOS build for it."
+              exit 1
+            fi
+          elif [ "$EVENT" = "pull_request" ]; then
             NUMBER="pr$PR"
           elif [ "$EVENT" = "push" ]; then
             WAITED=0
@@ -107,7 +134,7 @@ jobs:
                 sleep 20
                 NUMBER=$(tag_of)
                 if [ -z "$NUMBER" ]; then
-                  echo "The Windows build of $SHA ended (${WINDOWS#* }) without a release: no Linux or macOS build for it."
+                  echo "The Windows build of $SHA ended (${WINDOWS#* }) without a release: no Linux build for it."
                   BUILD=no
                 fi
                 break
@@ -128,43 +155,45 @@ jobs:
           if [ -z "$NUMBER" ]; then
             NUMBER="$RUN_NUMBER"
           fi
-          echo "This build: $NUMBER"
+          echo "This build: $NUMBER${COMMIT:+ ($COMMIT)}"
           echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
 
-      #  Which builds. Every run: Linux on x86-64 and macOS on Apple Silicon.
-      #  A push to main and a run by hand also: Linux on ARM (a Raspberry Pi
-      #  5, an ARM laptop). It is experimental (built and tested here only)
-      #  and not needed to merge: a pull request does not wait for it, and
-      #  its failure does not stop the other builds.
+      #  Which builds. A pull request: Linux on x86-64. A push to main and a
+      #  run by hand also: Linux on ARM (a Raspberry Pi 5, an ARM laptop). It
+      #  is experimental (built and tested here only), and its failure does
+      #  not stop the other builds.
       #
-      #  On a pull request the macOS build is optional too ("optional" in its
-      #  name): GitHub often has no Apple Silicon runner free ("The job was
-      #  not acquired by Runner of type hosted even after multiple attempts",
-      #  PRs #568, #570, #571 and #572 on 14 December 2026), and a pull
-      #  request should not wait for one. When it does run and fails on the
-      #  code, fix it before merging all the same. On a push to main and by
-      #  hand it stays required: that build is the .dmg on the release.
+      #  macOS on Apple Silicon: alone for a beta or a stable build, and in a
+      #  run by hand. GitHub often has no runner free for it ("The job was
+      #  not acquired by Runner of type hosted even after multiple attempts"):
+      #  "Re-run failed jobs" on the run tries it again.
       - name: Which builds
         id: matrix
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          MAC_RELEASE: ${{ inputs.mac_release }}
         run: |
           LINUX='{"os":"ubuntu-24.04","name":"Linux","arch":"x86_64","experimental":false}'
           MAC='{"os":"macos-15","name":"macOS","arch":"arm64","experimental":false}'
-          MAC_PR='{"os":"macos-15","name":"macOS","arch":"arm64","experimental":true}'
           MORE='{"os":"ubuntu-24.04-arm","name":"Linux-ARM","arch":"aarch64","experimental":true}'
-          if [ "$EVENT" = "pull_request" ]; then
-            echo "matrix={\"include\":[$LINUX,$MAC_PR]}" >> "$GITHUB_OUTPUT"
+          if [ -n "$MAC_RELEASE" ]; then
+            BUILDS="$MAC"
+          elif [ "$EVENT" = "pull_request" ]; then
+            BUILDS="$LINUX"
+          elif [ "$EVENT" = "push" ]; then
+            BUILDS="$LINUX,$MORE"
           else
-            echo "matrix={\"include\":[$LINUX,$MAC,$MORE]}" >> "$GITHUB_OUTPUT"
+            BUILDS="$LINUX,$MAC,$MORE"
           fi
+          echo "matrix={\"include\":[$BUILDS]}" >> "$GITHUB_OUTPUT"
 
-  #  ", optional" only on a pull request: the workflow "AIPlaysAll - Linux
-  #  build to the release" finds a push's builds by the end of the job name.
+  #  The workflow "AIPlaysAll - Linux build to the release" finds the builds
+  #  by the end of the job name.
   build:
-    name: build (${{ matrix.os }}, ${{ matrix.name }}${{ (github.event_name == 'pull_request' && matrix.experimental) && ', optional' || '' }})
+    name: build (${{ matrix.os }}, ${{ matrix.name }})
     needs: version
     if: needs.version.outputs.build == 'yes'
     strategy:
@@ -180,12 +209,40 @@ jobs:
         with:
           path: 'Arduino-Source'
           submodules: 'recursive'
+          ref: ${{ needs.version.outputs.commit }}  # empty: the commit of the run
+
+      #  The macOS build of a beta is made days after its commit, and by this
+      #  file as it is on main by then. What the build and its tests take from
+      #  other repositories has to be what the Windows and Linux builds of
+      #  that commit took: the pins in this file as it was at that commit.
+      #  Every other build has the pins below. (Pictures that came later are
+      #  not there at those commits: the steps "Add ..." below then go on, for
+      #  that build has no test for them.)
+      - name: What this commit was built with
+        id: pins
+        if: needs.version.outputs.commit != ''
+        shell: bash
+        run: |
+          #  A checkout below: its "ref" (the commit between quotes), then its "path".
+          pin() {
+            awk -F "'" -v path="$1" '
+              /^ *- name:/ { ref = "" }
+              /^ *ref:/ { for (i = 1; i <= NF; i++) if (length($i) == 40 && $i !~ /[^0-9a-f]/) ref = $i }
+              /^ *path:/ && $2 == path { print ref; exit }
+            ' Arduino-Source/.github/workflows/aiplaysall-linux-mac.yml
+          }
+          for PIN in "packages Arduino-Source/Packages" "tests CommandLineTests" \
+                     "frlg dayfine-CommandLineTests" "lza dayfine-CommandLineTests-LZA" "swsh dayfine-GamePilot"; do
+            COMMIT=$(pin "${PIN#* }")
+            echo "${PIN#* }: ${COMMIT:-not in the build of then, as below}"
+            echo "${PIN%% *}=$COMMIT" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Checkout Packages
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/Packages'
-          ref: '7dd48b6700f14372c14cfc6b47b306b15b56c833'  # the same as the Windows build; move them together
+          ref: ${{ steps.pins.outputs.packages || '7dd48b6700f14372c14cfc6b47b306b15b56c833' }}  # the same as the Windows build; move them together
           path: 'Arduino-Source/Packages'
 
       - name: Install Qt
@@ -267,7 +324,8 @@ jobs:
           save: ${{ github.event_name != 'pull_request' }}
 
       #  The version from the job "version": v0.3.<day>.N of the release on a
-      #  push to main, "pr123" for a pull request, else the run's number.
+      #  push to main and for a beta, "pr123" for a pull request, else the
+      #  run's number.
       - name: Build number
         shell: bash
         env:
@@ -279,7 +337,7 @@ jobs:
           echo "This build: $NUMBER"
           echo "BUILD_NUMBER=$NUMBER" >> $GITHUB_ENV
           echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
-          echo "#define AIPLAYSALL_COMMIT \"${{ github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+          echo "#define AIPLAYSALL_COMMIT \"${{ needs.version.outputs.commit || github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
 
       - name: Build
         env:
@@ -413,7 +471,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: 'a1f612ff365de45547f84841ad3b52994f10e66b'  # the same as the Windows build
+          ref: ${{ steps.pins.outputs.tests || 'a1f612ff365de45547f84841ad3b52994f10e66b' }}  # the same as the Windows build
           path: 'CommandLineTests'
 
       #  The FRLG readers taken from dayfine's fork have their pictures in
@@ -423,7 +481,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'dayfine/CommandLineTests'
-          ref: 'd69428e7be8ad01475367f6495a9117c4b0a4e57'  # the same as the Windows build
+          ref: ${{ steps.pins.outputs.frlg || 'd69428e7be8ad01475367f6495a9117c4b0a4e57' }}  # the same as the Windows build
           path: 'dayfine-CommandLineTests'
           sparse-checkout: |
             PokemonFRLG/BattleTextBoxDetector
@@ -439,6 +497,7 @@ jobs:
 
       - name: Add dayfine's FRLG test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           for dir in dayfine-CommandLineTests/PokemonFRLG/*/; do
@@ -453,7 +512,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'dayfine/CommandLineTests'
-          ref: 'ee10083592f059cd9660af58da9b1ab65a624679'  # the same as the Windows build
+          ref: ${{ steps.pins.outputs.lza || 'ee10083592f059cd9660af58da9b1ab65a624679' }}  # the same as the Windows build
           path: 'dayfine-CommandLineTests-LZA'
           sparse-checkout: |
             NintendoSwitch/SystemKeyboardDetector
@@ -468,6 +527,7 @@ jobs:
 
       - name: Add dayfine's Legends Z-A test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           for game in NintendoSwitch PokemonLZA; do
@@ -485,16 +545,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'dayfine/GamePilot'
-          ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # the same as the Windows build
+          ref: ${{ steps.pins.outputs.swsh || '6ce8851cf4c96e8e42a79bb2501589a3afc71541' }}  # the same as the Windows build
           path: 'dayfine-GamePilot'
           sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/images/board
+            src/games/pokemon/swsh/readers/test/scenes/area_banner
+            src/games/pokemon/swsh/readers/test/scenes/cup_lane
             src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/pens
+            src/games/pokemon/swsh/readers/test/scenes/wooloo
             src/games/pokemon/swsh/readers/test/scenes/y_comm
             src/games/pokemon/plza/readers/test/images/mystery-gift
           sparse-checkout-cone-mode: true
 
       - name: Add GamePilot's test pictures
         if: always() && steps.own_tests.outcome != 'skipped'
+        continue-on-error: ${{ needs.version.outputs.commit != '' }}
         shell: bash
         run: |
           screens="CommandLineTests/PokemonSwSh/AutoStoryScreens"
@@ -503,7 +569,7 @@ jobs:
             if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
             mkdir -p "$to"
           done
-          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$screens/"
+          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/{images/board,scenes/{area_banner,cup_lane,menus,pens,wooloo,y_comm}} "$screens/"
           mv dayfine-GamePilot/src/games/pokemon/plza/readers/test/images/mystery-gift/* "$gifts/"
 
       - name: Pokemon Automation's tests

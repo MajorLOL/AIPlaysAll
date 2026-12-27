@@ -1,0 +1,58 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.10",
+    "title": "The Flying Taxi to Motostoke's west Pokémon Center, then Hop's battle",
+    "metadata": {
+      "notes": "Starts in Motostoke Stadium's lobby after the opening ceremony, where 03.09 saves. Out through the stadium's door, where a League staff member gives the player the Flying Taxi; the taxi to Motostoke's west Pokémon Center; west until Hop stops the player, and his battle, which the lead is expected to sweep with its first move. Ends on the street west of that Pokémon Center.",
+      "source": "GamePilot 03.10-hop-at-route-3"
+    },
+    "events": [
+      {
+        "id": "out_of_stadium",
+        "action": "walk",
+        "why": "West past the front desk's end (the lobby's sofas block the way south from the ceremony's end), then south through the stadium's door to its black fade.",
+        "args": {
+          "legs": [[270, 1500], [180, 6000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "taxi_gift",
+        "action": "mash_until_overworld",
+        "why": "B closes the Town Map that shows the new objective, then A through the staff member's gift of the Flying Taxi.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "fly_to_west_center",
+        "action": "fly_taxi",
+        "why": "The Flying Taxi from the Town Map to Motostoke's west Pokémon Center.",
+        "args": {
+          "from": "motostoke",
+          "to": "motostoke_west_pokemon_center"
+        }
+      },
+      {
+        "id": "walk_to_hop",
+        "action": "walk",
+        "why": "West from the Pokémon Center's door until Hop's \"There you are! I've been waiting!\".",
+        "args": {
+          "legs": [[270, 8000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "hop_battle",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's talk and battle and his goodbye, which leave the player on the street.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

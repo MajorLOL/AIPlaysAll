@@ -803,11 +803,13 @@ std::vector<MapObject> state_objects(const WorldState& st, const MapData& m){
         const Json* tt = o.get("trainer_type");
         std::string ttype = tt == nullptr ? "TRAINER_TYPE_NONE" : tt->is_null() ? "" : json_str(o, "trainer_type", "");
         mo.trainer = !(ttype == "TRAINER_TYPE_NONE" || ttype.empty());
+        mo.buried = ttype == "TRAINER_TYPE_BURIED";
         mo.script = json_str(o, "script", "");
         mo.raw = &o;
         //  Emerald (rse_engine.py): with one Pokemon in the party a trainer
         //  of a double battle does not see the player.
-        if (mo.trainer && g_double_scripts != nullptr && g_double_scripts->count(mo.script)){
+        //  With two or more ("two_pokemon") it does.
+        if (mo.trainer && g_double_scripts != nullptr && g_double_scripts->count(mo.script) && !st.ability("two_pokemon")){
             mo.trainer = false;
             mo.sight = 0;
         }
@@ -984,13 +986,13 @@ MapView::MapView(const Engine& engine, const MapData& map)
     for (const MapObject& o : objs){
         const std::string& g = o.graphics;
         XY xy(o.x, o.y);
-        if (ends_with(g, "CUT_TREE")){
+        if (ends_with(g, "CUT_TREE") || ends_with(g, "CUTTABLE_TREE")){
             if (set_of(st.cut_done).count(xy) == 0){
                 set(m_cut_trees, o.x, o.y);
             }
             continue;
         }
-        if (ends_with(g, "ROCK_SMASH_ROCK")){
+        if (ends_with(g, "ROCK_SMASH_ROCK") || ends_with(g, "BREAKABLE_ROCK")){
             if (set_of(st.smash_done).count(xy) == 0){
                 set(m_smash_rocks, o.x, o.y);
             }
@@ -1088,8 +1090,8 @@ MapView::MapView(const Engine& engine, const MapData& map)
                 }
             }
         }else if (o.trainer && o.sight > 0 && !st.is_defeated(m, o.key)){
-            int fixed = fixed_facing(mv);
-            for (int d : trainer_directions(mv)){
+            const bool sure = o.buried || fixed_facing(mv) != NO_DIR;
+            for (int d : o.buried ? std::vector<int>{UP, DOWN, LEFT, RIGHT} : trainer_directions(mv)){
                 for (int k = 1; k <= o.sight; k++){
                     int tx = o.x + DX[d] * k;
                     int ty = o.y + DY[d] * k;
@@ -1099,7 +1101,7 @@ MapView::MapView(const Engine& engine, const MapData& map)
                     if (m.tile(tx, ty).collision && state_tiles.count(XY(tx, ty)) == 0){
                         break;
                     }
-                    m_sight[XY(tx, ty)].push_back(SightEntry{o.key, fixed != NO_DIR, d, k});
+                    m_sight[XY(tx, ty)].push_back(SightEntry{o.key, sure, d, k});
                 }
             }
         }
@@ -1294,6 +1296,38 @@ Engine::Engine(const Decomp& decomp, const GameData& gamedata, const WorldState&
     blocked_dirs[UP] = {B("MB_IMPASSABLE_NORTH"), B("MB_IMPASSABLE_NORTHEAST"), B("MB_IMPASSABLE_NORTHWEST")};
     blocked_dirs[LEFT] = {B("MB_IMPASSABLE_WEST"), B("MB_IMPASSABLE_NORTHWEST"), B("MB_IMPASSABLE_SOUTHWEST")};
     blocked_dirs[RIGHT] = {B("MB_IMPASSABLE_EAST"), B("MB_IMPASSABLE_NORTHEAST"), B("MB_IMPASSABLE_SOUTHEAST")};
+    if (d.emerald()){
+        //  Emerald's own (src/metatile_behavior.c, src/field_control_avatar.c).
+        for (const char* name : {
+            "MB_INTERIOR_DEEP_WATER", "MB_SOOTOPOLIS_DEEP_WATER", "MB_NO_SURFACING", "MB_SEAWEED",
+            "MB_SEAWEED_NO_SURFACING", "MB_WATER_DOOR", "MB_WATER_SOUTH_ARROW_WARP",
+        }){
+            water_behaviors.push_back(B(name));
+        }
+        for (const char* name : {
+            "MB_WATER_DOOR", "MB_DEEP_SOUTH_WARP", "MB_LAVARIDGE_GYM_B1F_WARP", "MB_LAVARIDGE_GYM_1F_WARP",
+            "MB_AQUA_HIDEOUT_WARP", "MB_MT_PYRE_HOLE", "MB_MOSSDEEP_GYM_WARP",
+        }){
+            step_on_warps.push_back(B(name));
+        }
+        arrow_warps[B("MB_STAIRS_OUTSIDE_ABANDONED_SHIP")] = UP;
+        arrow_warps[B("MB_SHOAL_CAVE_ENTRANCE")] = DOWN;
+        arrow_warps[B("MB_WATER_SOUTH_ARROW_WARP")] = DOWN;
+        blocked_dirs[DOWN].push_back(B("MB_IMPASSABLE_SOUTH_AND_NORTH"));
+        blocked_dirs[UP].push_back(B("MB_IMPASSABLE_SOUTH_AND_NORTH"));
+        blocked_dirs[LEFT].push_back(B("MB_IMPASSABLE_WEST_AND_EAST"));
+        blocked_dirs[RIGHT].push_back(B("MB_IMPASSABLE_WEST_AND_EAST"));
+        //  Not to be walked on without a bike (CheckAcroBikeCollision(); the
+        //  mud slides the player back down, the cracked floor breaks), and
+        //  the currents, which carry the player off.
+        for (const char* name : {
+            "MB_BUMPY_SLOPE", "MB_ISOLATED_VERTICAL_RAIL", "MB_ISOLATED_HORIZONTAL_RAIL", "MB_VERTICAL_RAIL",
+            "MB_HORIZONTAL_RAIL", "MB_MUDDY_SLOPE", "MB_CRACKED_FLOOR", "MB_CRACKED_FLOOR_HOLE",
+            "MB_EASTWARD_CURRENT", "MB_WESTWARD_CURRENT", "MB_NORTHWARD_CURRENT", "MB_SOUTHWARD_CURRENT",
+        }){
+            no_walking.push_back(B(name));
+        }
+    }
     m_views.resize(d.maps().size());
 }
 
@@ -1416,6 +1450,26 @@ bool Engine::warp_arrival(const MapData& m, int wx, int wy, int moving_dir, int&
     if (beh == MB_WARP_DOOR || beh == MB_CAVE_DOOR){
         ay = dy + 1;
         af = DOWN;
+        return true;
+    }
+    if (d.emerald()){
+        //  A geyser of the Lavaridge Gym throws the player up through the
+        //  hole above it, and one tile to the right (src/field_effect.c,
+        //  LavaridgeGymB1FWarpExitEffect_PopOut()). The fall the other way
+        //  ends on the hole's own tile, facing down.
+        if (view(m).tile(wx, wy).behavior == B("MB_LAVARIDGE_GYM_B1F_WARP")){
+            ax = dx + 1;
+            af = RIGHT;
+            return true;
+        }
+        //  src/overworld.c, GetAdjustedInitialDirection(); after a cave's or
+        //  an underwater door the player takes one step
+        //  (src/field_screen_effect.c, Task_ExitNonAnimDoor()).
+        if (beh == B("MB_DEEP_SOUTH_WARP")){ ay = dy - 1; af = UP; return true; }
+        if (beh == B("MB_WATER_DOOR") || beh == B("MB_PETALBURG_GYM_DOOR")){ ay = dy + 1; af = DOWN; return true; }
+        auto arrow = arrow_warps.find(beh);
+        if (arrow != arrow_warps.end()){ af = opposite(arrow->second); return true; }
+        af = beh == B("MB_LADDER") ? moving_dir : DOWN;
         return true;
     }
     if (beh == B("MB_SOUTH_ARROW_WARP")){ af = UP; return true; }
@@ -1614,7 +1668,7 @@ void Engine::edges(const Node& node, const Goals& goals, std::vector<std::pair<N
             continue;
         }
 
-        if (is_blocked_dir(tbeh, opposite(dir))){
+        if (is_blocked_dir(tbeh, opposite(dir)) || in_vec(no_walking, tbeh)){
             continue;
         }
         if (tv.blocked(nx, ny) || tv.boulder(nx, ny)){

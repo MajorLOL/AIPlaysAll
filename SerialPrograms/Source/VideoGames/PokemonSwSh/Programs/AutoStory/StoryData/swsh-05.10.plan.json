@@ -1,0 +1,115 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.10",
+    "title": "Press the Hulbury Gym mission's second switches",
+    "metadata": {
+      "notes": "Starts beside Heather on the Hulbury Gym mission's second platform after her battle, where 05.09 saves. Presses the yellow switch behind her, then the red switch at the east end of the trench south of it, approached from the platform's east edge. The red press drops a waterfall on the grates east of the stairs up to the next walkway, so the player goes back round the trench's west end and climbs the stairs from the west. Ends at the top of those stairs, on the walkway north of the red grate.",
+      "source": "GamePilot 05.10-hulbury-gym-second-switches"
+    },
+    "events": [
+      {
+        "id": "to_west_edge",
+        "action": "walk",
+        "why": "South past Heather and west until the platform's west edge stops the player, just south-west of the yellow switch.",
+        "args": {
+          "legs": [[180, 400], [270, 2000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_yellow_switch",
+        "action": "walk",
+        "why": "East under the yellow switch; press_switch walks the last step north onto its plate.",
+        "args": {
+          "legs": [[90, 150]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_yellow",
+        "action": "press_switch",
+        "why": "The yellow switch moves the waterfall off the yellow grate on the walkway above.",
+        "args": {
+          "heading": 90,
+          "step_ms": 60,
+          "tries": 5
+        }
+      },
+      {
+        "id": "to_lower_east_edge",
+        "action": "walk",
+        "why": "South off the trench's row onto the strip south of it, then east until the platform's east edge stops the player, past the red switch at the trench's east end.",
+        "args": {
+          "legs": [[180, 2000], [90, 3000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "below_red_switch",
+        "action": "walk",
+        "why": "South off the edge's corner, west past the red switch, north into the trench's rail and east along it until the switch stops the player. Then a step south and a short step east under it: the switch's round base slides a player who is off it back to its west side, or past it to the east.",
+        "args": {
+          "legs": [[180, 300], [270, 1500], [0, 1000], [90, 1500], [180, 300], [90, 275]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "press_red",
+        "action": "press_switch",
+        "why": "The red switch drops a waterfall on the grates east of the stairs up to the next walkway. A miss slides the player back against the switch's west side.",
+        "args": {
+          "heading": 90,
+          "step_ms": 275,
+          "tries": 2
+        }
+      },
+      {
+        "id": "to_lower_west_edge",
+        "action": "walk",
+        "why": "South off the red switch and west along the strip south of the trench until the platform's west edge stops the player; the waterfalls now block the way west north of the trench.",
+        "args": {
+          "legs": [[180, 300], [270, 3500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_yellow_switch_row",
+        "action": "walk",
+        "why": "North round the trench's west end until the yellow switch stops the player, south of it.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_stairs_foot",
+        "action": "walk",
+        "why": "East past Heather, then a step south and east again until the west side of the stairs' foot stops the player, and north against the platform's north edge there.",
+        "args": {
+          "legs": [[90, 1000], [180, 400], [90, 400], [0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "up_the_stairs",
+        "action": "walk",
+        "why": "A step south off the stairs' side, east onto their foot and north up them to the walkway above.",
+        "args": {
+          "legs": [[180, 400], [90, 500], [0, 2000]],
+          "end": "done",
+          "stall_check": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

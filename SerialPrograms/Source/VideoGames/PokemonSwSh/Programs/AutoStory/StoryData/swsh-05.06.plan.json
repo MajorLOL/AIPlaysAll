@@ -1,0 +1,105 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.06",
+    "title": "Register for Hulbury's Gym mission and enter it",
+    "metadata": {
+      "notes": "Starts at the end of Hulbury's harbour pier by the lighthouse after Nessa's greeting, where 05.05 saves. The Flying Taxi to Hulbury lands at the Pokémon Center; north up the street and over the bridge to the stadium's west railing as in 05.05, east along the forecourt to the lamp posts on the plaza's east side, and from there north through the stadium's doors, now open, into the lobby. North along the carpet to the gym's doors, where A starts the registration for the Gym mission and the change into the gym uniform. Ends on the mission's first platform, before any switch.",
+      "source": "GamePilot 05.06-hulbury-gym-entry"
+    },
+    "events": [
+      {
+        "id": "fly_to_pokemon_center",
+        "action": "fly_taxi",
+        "why": "The Flying Taxi from the Town Map to Hulbury itself, which lands at the Pokémon Center's door: the way back along the pier is crowded with a jogger, benches and lamp posts.",
+        "args": {
+          "from": "hulbury",
+          "to": "hulbury"
+        }
+      },
+      {
+        "id": "to_bend",
+        "action": "walk",
+        "why": "East from the Pokémon Center's door to the street up to the stadium, then north up it to its bend past the fisherman at the railing.",
+        "args": {
+          "legs": [[90, 2000], [0, 3000], [27, 3000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_stadium_railing",
+        "action": "walk",
+        "why": "A step west into the middle of the road, clear of the fisherman by the bridge's east railing, then north over the bridge until the railing on the stadium's west side stops the player. A jogger runs to and fro on the bridge and may stop the player short.",
+        "args": {
+          "legs": [[270, 400], [0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_stadium_railing_again",
+        "action": "walk",
+        "why": "North again, so a walk the jogger stopped short reaches the railing; one that already did stops at once.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_forecourt",
+        "action": "walk",
+        "why": "East-south-east onto the forecourt's road below the stadium's blue plaza, then north up the plaza until the stadium's glass front, or the sign at the plaza's west corner, stops the player.",
+        "args": {
+          "legs": [[107, 2500], [0, 3000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_plaza_lamps",
+        "action": "walk",
+        "why": "East along the glass front past the doors, which open only to a player walking straight at them, until the row of lamp posts on the plaza's east side stops the player.",
+        "args": {
+          "legs": [[90, 5000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "into_stadium",
+        "action": "walk",
+        "why": "West along the lamp posts' row to the line of the doors, then north through them until the screen fades into the lobby. The doors open only to a player walking straight at them, so the step west is timed from the lamp posts.",
+        "args": {
+          "legs": [[270, 750], [0, 3000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_gym_doors",
+        "action": "walk",
+        "why": "North along the lobby's blue carpet to the closed doors at its end, after the lobby has loaded behind the doors' wipe.",
+        "args": {
+          "legs": [[0, 5000]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 3000
+        }
+      },
+      {
+        "id": "talk_receptionist",
+        "action": "talk",
+        "why": "A at the doors, where the receptionist offers to start the registration."
+      },
+      {
+        "id": "register",
+        "action": "mash_until_overworld",
+        "why": "A through the registration (\"Let's do it!\" is the first choice), the change into the gym uniform, the shot of the mission's pipes and falls and the intro, until control returns on the mission's first platform beside a gym trainer.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

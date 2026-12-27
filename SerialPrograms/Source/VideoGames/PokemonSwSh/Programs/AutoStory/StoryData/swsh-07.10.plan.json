@@ -1,0 +1,33 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.10",
+    "title": "Stow-on-Side: out of the Pokémon Center onto the street",
+    "metadata": {
+      "notes": "Starts at the counter of Stow-on-Side's Pokémon Center, healed. South down the carpet and out of the door, until control returns on the street.",
+      "source": "GamePilot 07.10-stow-on-side-center-out"
+    },
+    "events": [
+      {
+        "id": "out_of_center",
+        "action": "walk",
+        "why": "South along the carpet and out of the door for 4 s; the walk ends against the town wall outside.",
+        "args": {
+          "legs": [[180, 4000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "on_street",
+        "action": "mash_until_overworld",
+        "why": "Until control returns on the street.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -350,6 +350,42 @@ int read_move_name(Logger& logger, const ImageViewRGB32& image, const std::vecto
     return best;
 }
 
+//  A slot of the FIGHT menu without a move: the game draws a "-" there, 5 by 1
+//  of its pixels in a box of 61 by 11. (A letter is 5 or more high.) The text
+//  reading makes nothing of it, and wrote "no matches" in red at every turn of
+//  a Pokemon with fewer than four moves: a tester took it for the reason of the
+//  lost battles, and it stood in the report as the first error of the run
+//  (26 December 2026).
+bool move_slot_empty(const ImageViewRGB32& box){
+    const size_t width = box.width(), height = box.height();
+    auto brightness = [&](size_t x, size_t y) -> uint32_t{
+        const uint32_t p = box.pixel(x, y);
+        return ((p >> 16) & 0xff) + ((p >> 8) & 0xff) + (p & 0xff);
+    };
+    uint32_t brightest = 0;
+    for (size_t y = 0; y < height; y++){
+        for (size_t x = 0; x < width; x++){
+            brightest = std::max(brightest, brightness(x, y));
+        }
+    }
+    size_t left = width, right = 0, top = height, bottom = 0;
+    for (size_t y = 0; y < height; y++){
+        for (size_t x = 0; x < width; x++){
+            if (brightness(x, y) * 10 >= brightest * 6){
+                continue;
+            }
+            left = std::min(left, x);
+            right = std::max(right, x);
+            top = std::min(top, y);
+            bottom = std::max(bottom, y);
+        }
+    }
+    if (left > right || top > bottom){
+        return false;       //  Nothing drawn (yet).
+    }
+    return (right - left + 1) * 100 <= width * 15 && (bottom - top + 1) * 100 <= height * 30;
+}
+
 //  Whether at least one move name of the FIGHT menu can be read: the move
 //  list is really open. (Its arrow detector also fires on some overworld
 //  scenes, Route 9: the D-pad presses that pick a move would walk then.)
@@ -357,7 +393,7 @@ bool move_names_readable(ConsoleHandle& console){
     VideoSnapshot screen = console.video().snapshot();
     for (int i = 0; i < 4; i++){
         ImageViewRGB32 box = game_box(screen, MOVE_NAME_BOXES[i]);
-        if (read_move_name(console.logger(), box, DARK_TEXT_FILTERS()) >= 0){
+        if (!move_slot_empty(box) && read_move_name(console.logger(), box, DARK_TEXT_FILTERS()) >= 0){
             return true;
         }
     }
@@ -425,7 +461,7 @@ void read_fight_menu(ConsoleHandle& console, StoryBattleMemory& memory){
             move = memory.move_name_read[i];
             reused++;
         }else{
-            move = read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
+            move = move_slot_empty(box) ? -1 : read_move_name(console.logger(), box, DARK_TEXT_FILTERS());
             memory.move_name_look[i] = std::move(look);
             memory.move_name_read[i] = move;
         }
@@ -873,11 +909,11 @@ bool physical_type(Type t){
 
 //  Damage of a move by the Gen 3 formula (without the random factor and
 //  crits), times its accuracy: the attacker's species and level from
-//  "settings", against a foe of the same level with the given base
-//  defenses and type multiplier. Fixed-damage moves do what they do.
+//  "settings", against a foe with the given level, base defenses and type
+//  multiplier. Fixed-damage moves do what they do.
 double damage_estimate(
     int move, const StoryBattleSettings& settings,
-    int foe_defense, int foe_sp_defense, double effect
+    int foe_level, int foe_defense, int foe_sp_defense, double effect
 ){
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     const SpeciesInfo& me = *settings.lead_species;
@@ -899,7 +935,7 @@ double damage_estimate(
     default:{
         const bool physical = physical_type(info.type);
         const double attack = stat_at(physical ? me.attack : me.sp_attack, level);
-        const double defense = stat_at(physical ? foe_defense : foe_sp_defense, level);
+        const double defense = stat_at(physical ? foe_defense : foe_sp_defense, foe_level);
         damage = ((2.0 * level / 5 + 2) * base_damage(info) * attack / defense) / 50 + 2;
         if (info.type == settings.lead_type1 || info.type == settings.lead_type2){
             damage *= 1.5;
@@ -915,28 +951,56 @@ double damage_estimate(
 bool can_estimate(const StoryBattleSettings& settings){
     return settings.lead_species != nullptr && settings.lead_species->attack > 0 && settings.lead_level > 0;
 }
+int estimated_foe_level(const StoryBattleSettings& settings){
+    return settings.foe_level > 0 ? settings.foe_level : settings.lead_level;
+}
+
+//  A move that charges for a turn, in which the foe hits, and hits in the next
+//  one. (Not FLY and DIG, out of reach in that turn, nor HYPER BEAM, which
+//  hits first and rests after it.)
+bool charges_first(int move){
+    static const std::set<std::string> MOVES{"RAZOR WIND", "SKY ATTACK", "SKULL BASH", "SOLARBEAM"};
+    return move >= 0 && MOVES.count(AutoStoryDex::moves()[(size_t)move].name) != 0;
+}
+
+//  Turns this move takes to bring the foe down, as estimated, its misses
+//  included. "least": by the least a hit does, 85 percent of what the formula
+//  gives (fixed damage excepted). 99: it does nothing to it. -1: not known.
+double move_turns(int move, const StoryBattleSettings& settings, const SpeciesInfo* foe, bool least){
+    if (move < 0 || !can_estimate(settings) || foe == nullptr || foe->hp == 0){
+        return -1;
+    }
+    const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+    const int foe_level = estimated_foe_level(settings);
+    const double damage = damage_estimate(
+        move, settings, foe_level, foe->defense, foe->sp_defense, effectiveness(info.type, foe)
+    );
+    if (damage <= 0){
+        return 99;
+    }
+    const double accuracy = info.accuracy > 0 ? info.accuracy / 100.0 : 1;
+    //  (HALF: two turns for one hit, and the damage is that of a turn.)
+    const int turns_a_hit = info.move_class == MoveClass::HALF ? 2 : 1;
+    double hit = damage / accuracy * turns_a_hit;
+    if (least && !type_ignores_matchups(info.move_class)){
+        hit *= 0.85;
+    }
+    const double turns = std::ceil(hp_at(foe->hp, foe_level) / hit) * turns_a_hit;
+    //  (One miss in twenty is no reason to take a weaker move.)
+    return std::min(accuracy < 0.95 ? turns / accuracy : turns, 99.0);
+}
 
 //  Turns the best of "moves" takes to bring the foe down, as estimated.
 //  -1: not known.
 int turns_to_win(const int moves[4], const StoryBattleSettings& settings, const SpeciesInfo* foe){
-    if (!can_estimate(settings) || foe == nullptr || foe->hp == 0){
-        return -1;
-    }
-    double best = 0;
-    bool known = false;
+    double best = -1;
     for (int i = 0; i < 4; i++){
-        if (moves[i] < 0){
-            continue;
+        const double turns = move_turns(moves[i], settings, foe, false);
+        if (turns >= 0 && (best < 0 || turns < best)){
+            best = turns;
         }
-        known = true;
-        const MoveInfo& info = AutoStoryDex::moves()[(size_t)moves[i]];
-        best = std::max(best, damage_estimate(moves[i], settings, foe->defense, foe->sp_defense, effectiveness(info.type, foe)));
     }
-    if (!known){
-        return -1;
-    }
-    const int hp = hp_at(foe->hp, settings.lead_level);
-    return best <= 0 ? 99 : (int)std::ceil(hp / best);
+    return (int)std::lround(best);
 }
 
 double move_score(int move, const StoryBattleSettings& settings, const SpeciesInfo* opponent){
@@ -945,7 +1009,10 @@ double move_score(int move, const StoryBattleSettings& settings, const SpeciesIn
     }
     if (opponent != nullptr && opponent->defense > 0 && can_estimate(settings)){
         const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
-        return damage_estimate(move, settings, opponent->defense, opponent->sp_defense, effectiveness(info.type, opponent));
+        return damage_estimate(
+            move, settings, estimated_foe_level(settings),
+            opponent->defense, opponent->sp_defense, effectiveness(info.type, opponent)
+        );
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     double score = base_damage(info);
@@ -966,21 +1033,36 @@ double move_score(int move, const StoryBattleSettings& settings, const SpeciesIn
     return score;
 }
 
-//  Best slot in the FIGHT menu, skipping "excluded" (bit mask).
-int best_move_slot(const StoryBattleMemory& memory, const StoryBattleSettings& settings,
+//  Best slot in the FIGHT menu, skipping "excluded" (bit mask): the move that
+//  wins in the fewest turns, where that can be estimated, and of those that
+//  take as many the strongest.
+int best_move_slot(const int moves[4], const StoryBattleSettings& settings,
                    const SpeciesInfo* opponent, uint8_t excluded){
     int best = -1;
     double best_score = -1;
+    double best_turns = -1;
     for (int i = 0; i < 4; i++){
         if (excluded & (1 << i)){
             continue;
         }
-        double score = move_score(memory.moves[i], settings, opponent);
-        if (memory.moves[i] < 0 && i == 0){
+        double score = move_score(moves[i], settings, opponent);
+        double turns = move_turns(moves[i], settings, opponent, true);
+        if (moves[i] < 0 && i == 0){
             score = 0.1;    //  Not read: the first move is better than nothing.
         }
-        if (score > best_score){
+        if (charges_first(moves[i])){
+            //  Only where it saves a turn: the foe hits while it charges, and
+            //  a foe with little HP is down sooner by a weaker move. (VENUSAUR
+            //  of level 100 used SOLARBEAM on wild Pokemon of level 48 that
+            //  one RAZOR LEAF brings down: 27 December 2026, 7 seconds and
+            //  twice the HP in each battle.)
+            score *= 0.8;
+            turns += turns >= 0 ? 0.5 : 0;
+        }
+        const bool by_turns = turns >= 0 && best_turns >= 0 && std::abs(turns - best_turns) > 0.01;
+        if (by_turns ? turns < best_turns : score > best_score){
             best_score = score;
+            best_turns = turns;
             best = i;
         }
     }
@@ -1153,7 +1235,7 @@ void use_best_move(
             slot = weakest_move_slot(memory, settings, opponent, excluded);
         }
         if (slot < 0){
-            slot = best_move_slot(memory, settings, opponent, excluded);
+            slot = best_move_slot(memory.moves, settings, opponent, excluded);
         }
         cursor_slot = slot;
         if (memory.moves[slot] >= 0){
@@ -1928,6 +2010,9 @@ std::string read_fight_menu_move(Logger& logger, const ImageViewRGB32& frame, si
     const int move = read_move_name(logger, game_box(frame, MOVE_NAME_BOXES[slot]), DARK_TEXT_FILTERS());
     return move < 0 ? std::string() : std::string(AutoStoryDex::moves()[(size_t)move].name);
 }
+bool fight_menu_slot_empty(const ImageViewRGB32& frame, size_t slot){
+    return slot < 4 && move_slot_empty(game_box(frame, MOVE_NAME_BOXES[slot]));
+}
 
 
 
@@ -2046,7 +2131,7 @@ double move_value(int move, const StoryBattleSettings& settings){
     }
     if (can_estimate(settings)){
         //  Against a middling foe (base defenses 70, no type matchup).
-        return damage_estimate(move, settings, 70, 70, 1.0);
+        return damage_estimate(move, settings, settings.lead_level, 70, 70, 1.0);
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     double score = base_damage(info);
@@ -2059,6 +2144,13 @@ double move_value(int move, const StoryBattleSettings& settings){
         score *= info.accuracy / 100.0;
     }
     return score;
+}
+
+int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
+    return best_move_slot(moves, settings, find_species(foe), 0);
+}
+int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
+    return turns_to_win(moves, settings, find_species(foe));
 }
 
 bool story_keeps_move(int move, const StoryBattleSettings& settings){
@@ -2326,7 +2418,7 @@ StoryBattleResult run_story_battle(
     //  there, and every reset to it failed the walk out of the gym.)
     bool foe_beaten = false;
     auto note_win = [&](const std::string& text){
-        if (story_says(text, "defeated") || story_says(text, "for winning")){
+        if (story_says(text, "defeated") || story_says_prize(text)){
             if (!foe_beaten){
                 console.log("The trainer is beaten: " + text);
             }
@@ -2445,6 +2537,14 @@ StoryBattleResult run_story_battle(
     double balls_from_hp = -1;      //  its HP when the balls began
     int balls_thrown = 0;
     int throw_failures = 0;
+    //  "X was transferred to BILL's PC." (the party is full). Right after the
+    //  nickname question it can still look like a question. (27 December 2026:
+    //  a shiny MAROWAK in box 5 was counted as one of the party.)
+    auto note_pc = [&](const std::string& text){
+        if (balls_thrown > 0 && (story_says(text, "transferred") || story_says(text, "pc was full"))){
+            memory.shiny_to_pc = true;
+        }
+    };
     //  A shiny is never attacked by choice. No (more) balls for it: the
     //  battle stops there (settings.shiny_stop), or it is run from. Attacked
     //  only when it does not let the player go.
@@ -3391,8 +3491,8 @@ StoryBattleResult run_story_battle(
                             memory.player_hp = -1;  //  That was the member's.
                             settings.lead_type1 = settings.share_type1;
                             settings.lead_type2 = settings.share_type2;
-                            settings.lead_species = nullptr;    //  Not known: valued by power and type.
-                            settings.lead_level = 0;
+                            settings.lead_species = settings.share_species;
+                            settings.lead_level = settings.share_level;
                             memory.reset_active();
                         }else{
                             console.log("The party menu did not open.", COLOR_ORANGE);
@@ -3512,6 +3612,7 @@ StoryBattleResult run_story_battle(
             std::string text;
             Question q = read_question(console, text);
             note_win(text);
+            note_pc(text);
             switch (q){
             case Question::DELETE_MOVE:{
                 bool member_learns = false;
@@ -3707,14 +3808,14 @@ StoryBattleResult run_story_battle(
                 keep_text(text);
                 note_win(text);
                 note_loss(text);
+                note_pc(text);
                 if (story_says(text, "grew to")){
                     memory.level_up_seen = true;
                     memory.level_ups++;
                     memory.member_moves_known = false;
                 }
-                //  "X gained 123 EXP. Points!" ("experiencia", "experience"
-                //  in Spanish and French): the foe fainted; in a wild battle
-                //  the end is near.
+                //  "X gained 123 EXP. Points!" ("puntos de EXP." in Spanish):
+                //  the foe fainted; in a wild battle the end is near.
                 //  (Not EXPLOSION: the foe's move, and the battle goes on.)
                 if (wild && battle_confirmed && story_says(text, "exp") && !story_says(text, "explosion")){
                     exp_read = true;
@@ -3724,7 +3825,7 @@ StoryBattleResult run_story_battle(
                 //  battle. (Not where a scene follows: the Champion. A gym
                 //  leader's words after the battle cost the two presses of +
                 //  for nothing, 3 seconds, then the loop goes on as before.)
-                if (!wild && battle_confirmed && !settings.scene_after && story_says(text, "for winning")){
+                if (!wild && battle_confirmed && !settings.scene_after && story_says_prize(text)){
                     exp_read = true;
                 }
                 if (story_says(text, "trying to learn")){
@@ -3752,10 +3853,6 @@ StoryBattleResult run_story_battle(
                         }
                         shiny_caught = true;
                         shiny_catching = false;
-                    }
-                    //  "X was transferred to BILL's PC." (the party is full)
-                    if (story_says(text, "transferred") || story_says(text, "pc was full")){
-                        memory.shiny_to_pc = true;
                     }
                     //  The ghost: "It dodged the thrown BALL! This POKeMON can't be caught!"
                     if (story_says(text, "dodged")){
@@ -3974,6 +4071,7 @@ StoryBattleResult run_story_battle(
                     keep_text(text);
                     note_win(text);
                     note_loss(text);
+                    note_pc(text);
                 }
                 //  Only a text box: before the battle is certain, maybe no
                 //  battle at all (a white area at the bottom of the
