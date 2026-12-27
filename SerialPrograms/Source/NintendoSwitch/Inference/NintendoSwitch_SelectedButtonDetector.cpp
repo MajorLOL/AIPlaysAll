@@ -31,18 +31,33 @@ struct Tint{
     }
 };
 
+enum class FrameLine{
+    NONE,
+    PART,       //  A piece of it. The rest is where the card shows only white.
+    CLEAR,
+};
+
+//  Some capture cards turn everything that is nearly white into white. The
+//  frame goes through all colors, so its palest piece is then gone.
+bool is_burnt_out(uint32_t rgb){
+    const Color pixel(rgb);
+    const int brightest = std::max({(int)pixel.red(), (int)pixel.green(), (int)pixel.blue()});
+    const int darkest = std::min({(int)pixel.red(), (int)pixel.green(), (int)pixel.blue()});
+    return brightest >= 253 && darkest >= 225;
+}
+
 //  Goes up or down from the words, in columns over their width, and finds the
-//  first line that has another tint than the button and is thick enough. True
+//  first line that has another tint than the button and is thick enough. CLEAR
 //  if most columns have it at about the same height: a frame is straight,
 //  letters are not.
-bool has_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, bool up){
+FrameLine find_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, bool up){
     const size_t text_height = text.height();
     const size_t thickness = std::max<size_t>(3, text_height * 14 / 100);
     const size_t start = std::max<size_t>(1, text_height * 15 / 100);
     const size_t range = text_height * 22 / 10;
 
     if (up ? text.min_y < range : text.max_y + range >= screen.height()){
-        return false;
+        return FrameLine::NONE;
     }
 
     const size_t COLUMNS = 40;
@@ -50,11 +65,14 @@ bool has_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, boo
     //  The tint of the button itself. Some capture cards don't show white as white.
     std::vector<int> red;
     std::vector<int> blue;
+    size_t white_button = 0;
     for (size_t c = 0; c < COLUMNS; c++){
         const size_t x = text.min_x + (text.width() - 1) * c / (COLUMNS - 1);
-        const Tint tint(screen.pixel(x, up ? text.min_y - start : text.max_y + start));
+        const uint32_t pixel = screen.pixel(x, up ? text.min_y - start : text.max_y + start);
+        const Tint tint(pixel);
         red.emplace_back(tint.red);
         blue.emplace_back(tint.blue);
+        white_button += is_burnt_out(pixel) ? 1 : 0;
     }
     std::sort(red.begin(), red.end());
     std::sort(blue.begin(), blue.end());
@@ -62,9 +80,11 @@ bool has_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, boo
     const int button_blue = blue[COLUMNS / 2];
 
     std::vector<size_t> found;
+    std::vector<size_t> without;        //  The columns (x) without a line.
     for (size_t c = 0; c < COLUMNS; c++){
         const size_t x = text.min_x + (text.width() - 1) * c / (COLUMNS - 1);
         size_t run = 0;
+        bool line_found = false;
         for (size_t distance = start; distance <= range; distance++){
             const Tint tint(screen.pixel(x, up ? text.min_y - distance : text.max_y + distance));
             if (std::abs(tint.red - button_red) + std::abs(tint.blue - button_blue) < 26){
@@ -74,12 +94,16 @@ bool has_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, boo
             run++;
             if (run >= thickness){
                 found.emplace_back(distance);
+                line_found = true;
                 break;
             }
         }
+        if (!line_found){
+            without.emplace_back(x);
+        }
     }
-    if (2 * found.size() <= COLUMNS){
-        return false;
+    if (found.empty()){
+        return FrameLine::NONE;
     }
 
     std::sort(found.begin(), found.end());
@@ -91,7 +115,21 @@ bool has_frame_line(const ImageViewRGB32& screen, const ImagePixelBox& text, boo
             straight++;
         }
     }
-    return 2 * straight > COLUMNS;
+    if (2 * straight > COLUMNS){
+        return FrameLine::CLEAR;
+    }
+
+    //  Too few columns. That is still a piece of the frame if it is straight,
+    //  and the card shows only white where the rest of it should be.
+    if (8 * straight < COLUMNS || straight != found.size() || 10 * white_button < 9 * COLUMNS){
+        return FrameLine::NONE;
+    }
+    const size_t line = middle - thickness / 2;
+    size_t white = 0;
+    for (size_t x : without){
+        white += is_burnt_out(screen.pixel(x, up ? text.min_y - line : text.max_y + line)) ? 1 : 0;
+    }
+    return 10 * white >= 9 * without.size() ? FrameLine::PART : FrameLine::NONE;
 }
 
 }
@@ -104,7 +142,16 @@ bool is_selected_button(const ImageViewRGB32& screen, const ImagePixelBox& text)
     if (text.min_x >= text.max_x || text.min_y >= text.max_y || text.width() < 10 || text.height() < 6){
         return false;
     }
-    return has_frame_line(screen, text, true) && has_frame_line(screen, text, false);
+    const FrameLine above = find_frame_line(screen, text, true);
+    if (above == FrameLine::NONE){
+        return false;
+    }
+    const FrameLine below = find_frame_line(screen, text, false);
+    if (below == FrameLine::NONE){
+        return false;
+    }
+    //  One of the two has to be clear.
+    return above == FrameLine::CLEAR || below == FrameLine::CLEAR;
 }
 
 
