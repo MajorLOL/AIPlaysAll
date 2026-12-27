@@ -122,6 +122,10 @@ public:
 //  a screenshot or a reading that fails is told and tried again.
 void restart_game(Host& host);
 
+//  A new picture is about to take the place of `name` in this folder: the old one gets the time of its making in its name, and only the newest `most`
+//  of those stay.  (g_start_unknown.png: the card that held up the start of 26 December 2026, 00:06 was overwritten before anybody saw it.)
+void keep_older(const QString& folder, const QString& name, int most);
+
 
 //  ---- the battles of a run
 
