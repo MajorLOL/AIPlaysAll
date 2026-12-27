@@ -85,8 +85,12 @@ std::optional<PixelBytes> pixel_bytes(QVideoFrameFormat::PixelFormat format){
     }
 }
 
+}
+
+
+
 //  The titles to choose from: windows of other programs, each title once.
-QStringList titles_to_choose(){
+QStringList titles_of_other_windows(){
     QStringList titles;
 #ifdef _WIN32
     for (const std::wstring& title : other_window_titles()){
@@ -107,9 +111,6 @@ QStringList titles_to_choose(){
     titles.removeDuplicates();
     return titles;
 }
-
-}
-
 
 
 std::shared_ptr<const VideoSourceDescriptor_Window> VideoSourceDescriptor_Window::from_json(const JsonValue& json){
@@ -132,7 +133,7 @@ std::string VideoSourceDescriptor_Window::display_name() const{
     return tr_ui("Window: %1").arg(QString::fromStdString(m_title)).toStdString();
 }
 std::shared_ptr<const VideoSourceDescriptor> VideoSourceDescriptor_Window::run_post_select() const{
-    const QStringList titles = titles_to_choose();
+    const QStringList titles = titles_of_other_windows();
     QMenu menu;
     if (titles.isEmpty()){
         menu.addAction(tr_ui("No window of another program is open"))->setEnabled(false);
@@ -347,7 +348,7 @@ private:
                 window = inside;
             }
         }
-        part = m_bars.look(raw, window, now);
+        part = m_source.m_black_bars ? m_bars.look(raw, window, now) : window;
         return put_on_canvas(raw, part, m_source.m_resolution.width, m_source.m_resolution.height);
     }
 
@@ -571,11 +572,12 @@ private:
 
 
 
-VideoSource_Window::VideoSource_Window(Logger& logger, std::string title, Resolution resolution)
+VideoSource_Window::VideoSource_Window(Logger& logger, std::string title, Resolution resolution, bool black_bars)
     : VideoSource(logger, false)
     , m_logger(logger)
     , m_title(std::move(title))
     , m_resolution(resolution == Resolution(1280, 720) ? resolution : Resolution(1920, 1080))
+    , m_black_bars(black_bars)
     , m_state(m_title.empty() ? State::NOT_CHOSEN : State::WAITING)
 {
     m_formats[{1920, 1080}][VideoFormat::OTHER] = {60};

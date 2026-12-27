@@ -69,6 +69,8 @@ Monster Hunter Rise and Monster Hunter XX / GU have a tile of their own since 25
 
 Pokémon XD and Pokémon Colosseum each have a tile of their own since 26 December 2026: *Colosseum Rounds* for both, and *Shiny Eevee* for XD in the GameCube app of the Switch 2 (experimental, not tried on a console). Next: Mt. Battle, and the shadow Pokémon of XD with the right IVs.
 
+Four things were asked for that need equipment hardly anyone has. They were built on 27 December 2026, **experimental**: the calculations are tested, nothing was tried on a console. *Shiny Jirachi* and *Jirachi Calculator* (Ruby and Sapphire, with the American bonus disc of Pokémon Colosseum), *Refuse Celebi* and *Celebi Calculator* (the Japanese bonus disc), a 3DS or DS with a control board and a capture board built in, and the tile *Pokémon DS games* with *Seed Finder*, *Timed Start* and *Which Seed Was It* (that one works on every DS). Each program says at the top what exactly it needs. Next: a tester with one of them; wild and legendary Pokémon in the *Seed Finder*, and the seeds of Black and White.
+
 For Pokémon Champions there is, since 22 December 2026, a program that only reads: *Opponent Team Reader* names the opponent's six Pokémon on the team preview screen and opens a damage calculator for them. It presses no button (experimental, read from Pokémon Automation's nine test pictures, not tried on a console).
 
 Inazuma Eleven: Victory Road has, since 25 December 2026, a tile of its own on the Switch with three programs: *Repeat matches*, *Ryry Noodles* and *Hecaton Stairway* (experimental, not tried on a console; only for playing against the game itself). Next: the other bean trainings, which have to be read from the picture.

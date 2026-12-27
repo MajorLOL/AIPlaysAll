@@ -23,6 +23,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll_DragonQuestMonsters.h"
+#include "AIPlaysAll_PokemonAgetoCelebi.h"
 #include "AIPlaysAll_PokemonXdEevee.h"
 #include "AIPlaysAll_PokemonOrre.h"
 
@@ -197,6 +198,7 @@ void add_pokemon_xd_programs(std::vector<PanelEntry>& list){
 void add_pokemon_colosseum_programs(std::vector<PanelEntry>& list){
     list.emplace_back("---- " + STRING_POKEMON + " Colosseum ----");
     list.emplace_back(std::make_unique<OrreColosseumRounds_Descriptor>(OrreGame::COLOSSEUM));
+    add_ageto_celebi_programs(list);
 }
 
 

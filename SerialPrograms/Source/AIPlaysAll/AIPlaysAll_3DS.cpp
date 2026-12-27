@@ -9,23 +9,18 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 #include <QByteArray>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QHostAddress>
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPainter>
 #include <QString>
-#include <QTcpSocket>
 #include <QTransform>
-#include <QUdpSocket>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
@@ -39,7 +34,6 @@
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/GlobalAutoPaths.h"
-#include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageRGB32_Qt.h"
@@ -58,6 +52,7 @@
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
 #include "AIPlaysAll_Commentary.h"
+#include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DS.h"
 
 namespace PokemonAutomation{
@@ -241,273 +236,7 @@ bool touch_point(int x, int y, int width, int height, int& screen_x, int& screen
 namespace{
 
 
-QString console_host(){
-    return QString::fromStdString(std::string(GlobalSettings::instance().N3DS_HOST)).trimmed();
-}
-
-void check_host(Logger& logger, const QString& host){
-    if (host.isEmpty()){
-        throw UserSetupError(
-            logger,
-            "The address of the 3DS is not set. Open the setup (Settings, \"Open the setup\") and pick the 3DS: it "
-            "asks for the address (the Rosalina menu of Luma3DS shows it under Misc. settings, InputRedirection)."
-        );
-    }
-}
-
-
-//  The buttons, over UDP to InputRedirection.
-class Pad{
-public:
-    explicit Pad(const QString& host)
-        : m_host(QHostAddress(host))
-    {}
-
-    bool valid() const{
-        return !m_host.isNull();
-    }
-    void send(const PadState& state){
-        const QByteArray data = input_packet(state);
-        (void)m_socket.writeDatagram(data, m_host, (quint16)INPUT_PORT);
-    }
-    //  Holds "state" for "duration", sent again every 50 ms (UDP can lose a
-    //  packet), then lets go.
-    void hold(CancellableScope& scope, const PadState& state, std::chrono::milliseconds duration){
-        const auto end = std::chrono::steady_clock::now() + duration;
-        try{
-            for (;;){
-                send(state);
-                const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(end - std::chrono::steady_clock::now());
-                if (left.count() <= 0){
-                    break;
-                }
-                scope.wait_for(std::min(left, std::chrono::milliseconds(50)));
-            }
-        }catch (...){
-            release();
-            throw;
-        }
-        release();
-    }
-    void release(){
-        const PadState none;
-        for (int c = 0; c < 3; c++){
-            send(none);
-        }
-    }
-
-private:
-    QHostAddress m_host;
-    QUdpSocket m_socket;
-};
-
-
-//  A clock for the age of the pictures.
-int64_t clock_ms(){
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()
-    ).count();
-}
-//  How long ago, -1 for never.
-int64_t age_of(int64_t when_ms){
-    return when_ms < 0 ? -1 : clock_ms() - when_ms;
-}
-
-//  The latest pictures (upright), when each of them came (clock_ms(), -1 for
-//  none yet), and how many have come.
-struct Pictures{
-    QImage top;
-    QImage bottom;
-    int64_t top_ms = -1;
-    int64_t bottom_ms = -1;
-    uint64_t count = 0;
-
-    QImage both() const{
-        return both_screens(top, bottom);
-    }
-};
-
-
-//  NTR's stream: the command that starts it, and the pictures of both
-//  screens as they come, on a thread of its own.
-class Stream{
-public:
-    Stream(QString host, int quality, bool top_first)
-        : m_host(std::move(host))
-        , m_quality(quality)
-        , m_top_first(top_first)
-    {}
-    ~Stream(){
-        stop();
-    }
-
-    void start(){
-        m_stop = false;
-        m_started_ms = clock_ms();
-        m_thread = std::thread([this]{ run(); });
-    }
-    void stop(){
-        m_stop = true;
-        if (m_thread.joinable()){
-            m_thread.join();
-        }
-    }
-
-    Pictures latest() const{
-        std::lock_guard<std::mutex> lg(m_lock);
-        return m_pictures;
-    }
-    //  How long no new picture came: of either screen, and of the lower one.
-    int64_t without_ms() const{
-        const Pictures now = latest();
-        return clock_ms() - std::max({m_started_ms, now.top_ms, now.bottom_ms});
-    }
-    int64_t without_bottom_ms() const{
-        return clock_ms() - std::max(m_started_ms, latest().bottom_ms);
-    }
-    //  Waits up to "msec" for a picture after "count".
-    bool wait_newer(uint64_t count, int msec) const{
-        QElapsedTimer timer;
-        timer.start();
-        while (timer.elapsed() < msec){
-            {
-                std::lock_guard<std::mutex> lg(m_lock);
-                if (m_pictures.count > count){
-                    return true;
-                }
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        return false;
-    }
-    QString error() const{
-        std::lock_guard<std::mutex> lg(m_lock);
-        return m_error;
-    }
-
-private:
-    void set_error(const QString& error){
-        std::lock_guard<std::mutex> lg(m_lock);
-        m_error = error;
-    }
-    //  Sends the command that starts the stream. The TCP connection stays
-    //  open, for the heartbeat.
-    bool open_control(QTcpSocket& control, int msec){
-        control.abort();
-        control.connectToHost(m_host, (quint16)NTR_PORT);
-        if (!control.waitForConnected(msec)){
-            set_error("NTR does not answer at " + m_host + ":" + QString::number(NTR_PORT) + " (" + control.errorString() + ")");
-            return false;
-        }
-        const QByteArray start = ntr_start_packet(m_top_first, 5, m_quality, 105);
-        (void)control.write(start);
-        (void)control.waitForBytesWritten(2000);
-        return true;
-    }
-
-    void run(){
-        QUdpSocket video;
-        if (!video.bind(QHostAddress::AnyIPv4, (quint16)STREAM_PORT)){
-            set_error("UDP port " + QString::number(STREAM_PORT) + " of this computer is taken (" + video.errorString() + "): close other 3DS viewers");
-            return;
-        }
-        //  (No answer: asked again below, as when the pictures stop.)
-        QTcpSocket control;
-        (void)open_control(control, 5000);
-        FrameAssembler assembler;
-        QElapsedTimer since_picture;
-        since_picture.start();
-        QElapsedTimer since_heartbeat;
-        since_heartbeat.start();
-        QElapsedTimer since_try;
-        since_try.start();
-        int tries = 0;
-        uint32_t sequence = 1;
-        std::vector<char> buffer(2048);
-        while (!m_stop){
-            if (video.hasPendingDatagrams() || video.waitForReadyRead(100)){
-                while (video.hasPendingDatagrams()){
-                    const qint64 size = video.readDatagram(buffer.data(), (qint64)buffer.size());
-                    bool top = false;
-                    QByteArray jpeg;
-                    if (size > 0 && assembler.add(buffer.data(), (size_t)size, top, jpeg)){
-                        const QImage raw = QImage::fromData(jpeg, "JPEG");
-                        if (!raw.isNull()){
-                            const QImage picture = upright(raw);
-                            std::lock_guard<std::mutex> lg(m_lock);
-                            (top ? m_pictures.top : m_pictures.bottom) = picture;
-                            (top ? m_pictures.top_ms : m_pictures.bottom_ms) = clock_ms();
-                            m_pictures.count++;
-                            m_error.clear();
-                            (void)since_picture.restart();
-                            tries = 0;
-                        }
-                    }
-                }
-            }
-            //  When nothing comes, connect again (some versions of NTR start
-            //  only then, and one that was started again has to be asked).
-            if (ask_stream_again(since_picture.elapsed(), since_try.elapsed(), tries)){
-                tries++;
-                (void)open_control(control, 2000);
-                (void)since_try.restart();
-            }
-            //  The heartbeat, every two seconds; its answer is NTR's log.
-            if (since_heartbeat.elapsed() > 2000 && control.state() == QAbstractSocket::ConnectedState){
-                (void)since_heartbeat.restart();
-                (void)control.write(ntr_heartbeat_packet(sequence++));
-                (void)control.waitForBytesWritten(500);
-                (void)control.readAll();
-            }
-        }
-        control.abort();
-    }
-
-    const QString m_host;
-    const int m_quality;
-    const bool m_top_first;
-    std::atomic<bool> m_stop{false};
-    std::thread m_thread;
-    int64_t m_started_ms = 0;
-    mutable std::mutex m_lock;
-    Pictures m_pictures;
-    QString m_error;
-};
-
-
-//  What is said when the pictures stopped coming.
-std::string no_picture_text(const Stream& stream, const char* what){
-    const QString error = stream.error();
-    return "No new picture of " + std::string(what) + " came from the 3DS for " + std::to_string(NO_PICTURE_MS / 1000) + " seconds" +
-        (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") +
-        ". Is NTR-HR still running on the 3DS, and is the 3DS awake and on the Wi-Fi? (A 3DS freezes when its Wi-Fi "
-        "drops while InputRedirection is on: hold POWER to turn it off.)";
-}
-
-
-//  Waits for the first pictures of both screens, or throws.
-void wait_for_pictures(CancellableScope& scope, const Stream& stream, int msec){
-    QElapsedTimer timer;
-    timer.start();
-    while (timer.elapsed() < msec){
-        const Pictures now = stream.latest();
-        if (!now.top.isNull() && !now.bottom.isNull()){
-            return;
-        }
-        scope.wait_for(std::chrono::milliseconds(50));
-    }
-    const QString error = stream.error();
-    throw OperationFailedException(
-        ErrorReportMode::NO_ERROR_REPORT,
-        "No picture of both screens came from NTR-HR in " + std::to_string(msec / 1000) + " seconds" +
-        (error.isEmpty() ? std::string() : " (" + error.toStdString() + ")") +
-        ". Is NTR-HR started on the 3DS (BootNTR Selector), is the address right, and does the firewall of this "
-        "computer let UDP port 8001 in?"
-    );
-}
-
-
-//  The 3DS, worked through InputRedirection, and both its screens.
+//  The console, by one of the routes of AIPlaysAll_3DSLink.h, and both its screens.
 class ThreeDSConsole : public PlayConsole{
 public:
     ThreeDSConsole(CancellableScope& scope, Pad& pad, Stream& stream, Language language)
@@ -519,8 +248,9 @@ public:
 
     static const PadLayout& pad_layout(){
         static const PadLayout layout{
-            "a Nintendo 3DS (the program works it over the network through Luma3DS; its lower screen is a "
-            "touch screen too, see the tool \"touch\"; ZL, ZR and the C-stick are on a New 3DS only)",
+            "a Nintendo 3DS (the program works it over the network through Luma3DS, or through a control board on its "
+            "buttons; its lower screen is a touch screen too, see the tool \"touch\"; ZL, ZR and the C-stick are on a "
+            "New 3DS only)",
             {
                 "A", "B", "X", "Y", "L", "R", "ZL", "ZR", "START", "SELECT",
                 "UP", "DOWN", "LEFT", "RIGHT",
@@ -716,14 +446,16 @@ private:
 const std::string EXPERIMENTAL =
     "<b>Experimental:</b> new, and not tried on a 3DS yet: tell us how it goes. ";
 
-const std::string NEEDS =
-    "<b>What it needs:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
+//  On its own in the options, like BOARD_NEEDS: that way it can be translated.
+const char* const WIFI_NEEDS =
+    "<b>What it needs, over Wi-Fi:</b> a 3DS with Luma3DS (a New 3DS or New 2DS is best: on the older ones the picture comes "
     "at a few frames a second). For the buttons, turn on InputRedirection in the Rosalina menu (L, DOWN and "
     "SELECT, then Misc. settings). For the picture, <a href=\"https://github.com/xzn/ntr-hr\">NTR-HR</a> "
     "(GPL-2.0, a separate project), started with BootNTR Selector. Then the 3DS's address in the setup (Settings, "
     "\"Open the setup\"). The 3DS and the computer on the same home network, and the firewall of this "
     "computer letting UDP port 8001 in (Windows asks the first time). Close other 3DS viewers: only one program "
-    "can take the stream.";
+    "can take the stream. Games of the DS and the GBA cannot be played this way: Luma3DS and NTR-HR do not run next to "
+    "them.";
 
 //  A screen as a small picture, to compare it with another.
 ScreenThumb thumb_of(const QImage& picture){
@@ -750,7 +482,7 @@ public:
             "AIPlaysAll:3DSConnect",
             LIST_NAME, "Connect the 3DS",
             "",
-            "Starts the picture of NTR-HR, saves a picture of both screens, and presses HOME to test the buttons.",
+            "Starts the picture, saves a picture of both screens, and presses HOME to test the buttons.",
             PanelQualityStanding::EXPERIMENTAL
         )
     {}
@@ -761,10 +493,11 @@ class ConnectProgram : public ComputerProgramInstance{
 public:
     ConnectProgram()
         : SETUP_TEXT(
-            EXPERIMENTAL + NEEDS + "<br>"
-            "<b>What it does:</b> starts the stream of NTR-HR, waits for a picture of both screens and saves it. "
-            "Then it presses HOME through InputRedirection, looks whether another screen opens, and presses HOME "
-            "again to go back. Have a game open for that: on the HOME menu without one, HOME shows nothing."
+            EXPERIMENTAL + "<br>"
+            "<b>What it does:</b> waits for a picture of both screens and saves it. "
+            "Then it presses HOME, looks whether another screen opens, and presses HOME "
+            "again to go back. Have a game open for that: on the HOME menu without one, HOME shows nothing. In a game of the DS "
+            "it presses nothing: there HOME asks to close the game, and a DS has no HOME."
         )
         , QUALITY(
             "<b>Picture quality (10 to 100):</b><br>Of the JPEG pictures of NTR-HR. Lower is quicker over Wi-Fi.",
@@ -784,6 +517,9 @@ public:
         )
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
+        PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(QUALITY);
         PA_ADD_OPTION(TEST_BUTTONS);
         PA_ADD_OPTION(SAVE_PICTURE);
@@ -791,14 +527,10 @@ public:
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
         env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Nintendo 3DS: Connect the 3DS, experimental)", COLOR_BLUE);
-        const QString host = console_host();
-        check_host(env.logger(), host);
-        Pad pad(host);
-        if (!pad.valid()){
-            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
-        }
-
-        Stream stream(host, (int)(uint32_t)QUALITY, true);
+        const std::unique_ptr<Pad> link_pad = LINK.open_pad(env.logger(), scope);
+        const std::unique_ptr<Stream> link_stream = LINK.make_stream(env.logger(), (int)(uint32_t)QUALITY, true);
+        Pad& pad = *link_pad;
+        Stream& stream = *link_stream;
         stream.start();
         QElapsedTimer timer;
         timer.start();
@@ -821,10 +553,13 @@ public:
         env.log("About " + std::to_string((before.count - first.count) / 2) + " pictures a second came.", COLOR_BLUE);
         save(env, before, "");
 
-        if (!TEST_BUTTONS){
+        if (!TEST_BUTTONS || LINK.ds_game()){
             stream.stop();
             env.log(
-                "The picture works. The buttons were not tested: \"Test the buttons with HOME\" is off.",
+                LINK.ds_game()
+                    ? "The picture works. The buttons were not tested: a game of the DS has no HOME for it. Look at the saved picture: both "
+                      "screens must be whole, and nothing else may be on it."
+                    : "The picture works. The buttons were not tested: \"Test the buttons with HOME\" is off.",
                 COLOR_ORANGE
             );
             return;
@@ -852,9 +587,10 @@ public:
         const std::string changed =
             "after HOME " + percent_text(top_changed) + " of the top screen and " + percent_text(bottom_changed) +
             " of the lower screen were different";
-        const std::string redirection =
-            "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and it can be "
-            "off again after a restart of the 3DS";
+        const std::string redirection = LINK.route() == LinkOption::Route::BOARD
+            ? "The port and the kind of control board in the options have to be those of the board in the 3DS"
+            : "InputRedirection is turned on in the Rosalina menu (L, DOWN and SELECT, then Misc. settings), and it can be "
+              "off again after a restart of the 3DS";
         switch (test){
         case ButtonTest::WORKS:
             env.log(
@@ -907,6 +643,9 @@ private:
     }
 
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
+    LinkOption LINK;
     SimpleIntegerOption<uint32_t> QUALITY;
     BooleanCheckBoxOption TEST_BUTTONS;
     BooleanCheckBoxOption SAVE_PICTURE;
@@ -927,7 +666,7 @@ public:
             LIST_NAME, "AI Plays",
             "",
             "An AI plays the game on the 3DS toward a goal you give it: it looks at both screens and works the "
-            "buttons, the circle pad and the touch screen, over the network.",
+            "buttons, the circle pad and the touch screen.",
             PanelQualityStanding::EXPERIMENTAL
         )
     {}
@@ -945,7 +684,7 @@ public:
             "pressed, buttons and sticks held, a button mashed, the lower screen touched.<br>"
             "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
             "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
-            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>" + NEEDS + " Run \"Connect the 3DS\" once first."
+            "your own play, such as Claude Code or Codex (see \"Who plays\").<br>Run \"Connect the 3DS\" once first."
         )
         , KNOWN_GAME(
             KNOWN_GAME_LABEL, known_games_database(known_games_on("3ds")), LockMode::LOCK_WHILE_RUNNING, 0
@@ -1016,6 +755,9 @@ public:
         , VIDEO_DELAY_MS(VIDEO_DELAY_MS_LABEL, LockMode::LOCK_WHILE_RUNNING, 0, 0, 1000)
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
+        PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(KNOWN_GAME);
         add_option(WHO.PLAYER, "PLAYER");
         add_option(WHO.PORT, "MCP_PORT");
@@ -1071,6 +813,11 @@ public:
             "The console is a Nintendo 3DS. 3DS games use A, B, X, Y, L, R, START (often the pause menu), SELECT, "
             "the circle pad, the d-pad and the lower screen as a touch screen; a New 3DS has ZL, ZR and a C-stick "
             "too (the right stick here).";
+        if (LINK.ds_game()){
+            facts.notes =
+                "The console plays a game of the Nintendo DS. DS games use A, B, X, Y, L, R, START, SELECT, the d-pad and the "
+                "lower screen as a touch screen. There are no sticks, no ZL and no ZR: leave those alone.";
+        }
         facts.user_notes = trimmed(ABOUT);
         //  A well-known game that the user picked: its controls.
         if (const KnownGame* known = chosen_known_game(known_games_on("3ds"), KNOWN_GAME.current_value())){
@@ -1091,13 +838,10 @@ public:
         limits.max_cost = MAX_COST;
         const Model model = MODEL;
 
-        const QString host = console_host();
-        check_host(env.logger(), host);
-        Pad pad(host);
-        if (!pad.valid()){
-            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
-        }
-        Stream stream(host, (int)(uint32_t)QUALITY, true);
+        const std::unique_ptr<Pad> link_pad = LINK.open_pad(env.logger(), scope);
+        const std::unique_ptr<Stream> link_stream = LINK.make_stream(env.logger(), (int)(uint32_t)QUALITY, true);
+        Pad& pad = *link_pad;
+        Stream& stream = *link_stream;
         stream.start();
         try{
             wait_for_pictures(scope, stream, 20000);
@@ -1148,6 +892,9 @@ public:
 
 private:
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
+    LinkOption LINK;
     IntegerEnumDropdownOption KNOWN_GAME;
     WhoPlays WHO;
     TextEditOption GOAL;
@@ -1214,7 +961,7 @@ class UsumShinyReset : public ComputerProgramInstance{
 public:
     UsumShinyReset()
         : SETUP_TEXT(
-            EXPERIMENTAL + NEEDS + " Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
+            EXPERIMENTAL + "Run \"Connect the 3DS\" (in the list Nintendo 3DS) once first.<br>"
             "<b>Before you start:</b> save in front of the Pokémon, so that pressing A a few times starts its "
             "battle. The program resets the game (L + R + START + SELECT), presses A through the title and to "
             "the Pokémon, and times how long the battle takes until its menu shows on the lower screen. A shiny "
@@ -1227,7 +974,7 @@ public:
             "<b>Look at the first pictures it saves</b> (the log says where): the lower screen must show the menu of "
             "the battle. When a battle cannot be judged the log says why; after 3 in a row the program learns the "
             "menu again, and after 6 it stops. Without a new picture from the 3DS it does not reset, but waits.<br>"
-            "The idea of ShinyHunterUSUM (no code of it). The 3DS gives no sound over the network, so the time "
+            "The idea of ShinyHunterUSUM (no code of it). The program gets no sound from the 3DS, so the time "
             "is the sign."
         )
         , TITLE_MS(
@@ -1279,6 +1026,9 @@ public:
         })
     {
         PA_ADD_OPTION(SETUP_TEXT);
+        PA_ADD_STATIC(OVER_WIFI);
+        PA_ADD_STATIC(OVER_BOARD);
+        PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(TITLE_MS);
         PA_ADD_OPTION(CONTINUE_PRESSES);
         PA_ADD_OPTION(CONTINUE_MS);
@@ -1292,13 +1042,10 @@ public:
 
     virtual void program(ProgramEnvironment& env, CancellableScope& scope) override{
         env.log(PROGRAM_NAME + " build " + PROGRAM_BUILD + " (Ultra Sun and Ultra Moon: Shiny Hunt - Soft Reset, experimental)", COLOR_BLUE);
-        const QString host = console_host();
-        check_host(env.logger(), host);
-        Pad pad(host);
-        if (!pad.valid()){
-            throw UserSetupError(env.logger(), "\"Nintendo 3DS, address\" must be an address like 192.168.1.70, not a name.");
-        }
-        Stream stream(host, 60, false);
+        const std::unique_ptr<Pad> link_pad = LINK.open_pad(env.logger(), scope);
+        const std::unique_ptr<Stream> link_stream = LINK.make_stream(env.logger(), 60, false);
+        Pad& pad = *link_pad;
+        Stream& stream = *link_stream;
         stream.start();
         wait_for_pictures(scope, stream, 20000);
 
@@ -1332,8 +1079,8 @@ public:
                 throw OperationFailedExceptionWithScreenshot(
                     ErrorReportMode::NO_ERROR_REPORT,
                     std::to_string(misses) + " battles in a row could not be judged, so the hunt stopped. The last one: " + why +
-                    " Do the waits and the presses of A fit your 3DS, does the save stand in front of the Pokémon, and is "
-                    "InputRedirection on?",
+                    " Do the waits and the presses of A fit your 3DS, does the save stand in front of the Pokémon, and do "
+                    "the buttons arrive (InputRedirection on, or the right port of the control board)?",
                     nullptr, QImage_to_ImageRGB32(both)
                 );
             }
@@ -1517,8 +1264,9 @@ private:
                 throw OperationFailedExceptionWithScreenshot(
                     ErrorReportMode::NO_ERROR_REPORT,
                     "The battle's menu is still on the lower screen after two resets (L + R + START + SELECT): the buttons do not "
-                    "arrive at the 3DS. Turn InputRedirection off and on again in the Rosalina menu (L, DOWN and SELECT, "
-                    "then Misc. settings), and start the hunt again.",
+                    "arrive at the 3DS. Over Wi-Fi: turn InputRedirection off and on again in the Rosalina menu (L, DOWN and "
+                    "SELECT, then Misc. settings), and start the hunt again. With a control board: look at its port and its "
+                    "kind in the options.",
                     nullptr, QImage_to_ImageRGB32(now.both())
                 );
             }
@@ -1554,6 +1302,9 @@ private:
     }
 
     StaticTextOption SETUP_TEXT;
+    StaticTextOption OVER_WIFI{WIFI_NEEDS};
+    StaticTextOption OVER_BOARD{BOARD_NEEDS};
+    LinkOption LINK;
     SimpleIntegerOption<uint32_t> TITLE_MS;
     SimpleIntegerOption<uint32_t> CONTINUE_PRESSES;
     SimpleIntegerOption<uint32_t> CONTINUE_MS;

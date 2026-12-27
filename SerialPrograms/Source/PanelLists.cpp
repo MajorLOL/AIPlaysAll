@@ -45,6 +45,7 @@
 #include "AIPlaysAll/AIPlaysAll_WiiU.h"
 #include "AIPlaysAll/AIPlaysAll_Vita.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
+#include "AIPlaysAll/AIPlaysAll_PokemonDS.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_Arknights.h"
 #include "AIPlaysAll/AIPlaysAll_AzurLane.h"
@@ -182,6 +183,8 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  InputRedirection and NTR-HR's picture. Shown for that console only.
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::ThreeDSList>());
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::UsumList>());
+    //  And the Pokemon games of the DS, which the player can play themselves.
+    lists.emplace_back(std::make_unique<AIPlaysAll::PokemonDS::PokemonDSList>());
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         lists.emplace_back(std::make_unique<ML::PanelListFactory>());
