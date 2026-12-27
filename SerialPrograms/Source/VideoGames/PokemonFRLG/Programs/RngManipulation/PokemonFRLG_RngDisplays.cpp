@@ -4,7 +4,9 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 #include <iostream>
 #include <sstream>
@@ -174,11 +176,13 @@ RngCalibrationDisplay::RngCalibrationDisplay(std::string label)
     PA_ADD_STATIC(hits);
 }
 
-std::string no_matches_message(int64_t seed_calibration_ms){
+std::string no_matches_message(int64_t seed_calibration_ms, uint16_t seed_radius){
+    //  The search goes this far by itself. A calibration within that is not what is wrong.
+    const int64_t searched = (int64_t)(seed_radius * WIDER_SEED_SEARCH * FRLG_FRAME_DURATION);
     std::string message =
         "Failed to find any matches 5 times in a row. Check your seed and advances settings, "
         "and in the game's options Button Mode \"Help\" and the Sound chosen here.";
-    if (seed_calibration_ms <= -100 || seed_calibration_ms >= 100){
+    if (std::abs(seed_calibration_ms) > std::max<int64_t>(searched, 100)){
         message +=
             " The Seed Calibration is " + std::to_string(seed_calibration_ms) + " ms: this far from 0 is a "
             "common cause. Set it back to 0 and start again.";

@@ -360,7 +360,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto use_seed = [&](){
         //  A target that was found is reached the way find_target() found it.
         const SeedMatch seed_match = seeds_db.find_seed(
-            TARGET_SEED, SOUND, SEED_RADIUS,
+            TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH,
             !FIND_TARGET || LANGUAGE != Language::Japanese
         );
         if (!seed_match.found){
@@ -541,7 +541,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                no_matches_message(RNG_CALIBRATION.seed_calibration),
+                no_matches_message(RNG_CALIBRATION.seed_calibration, SEED_RADIUS),
                 env.console
             ); 
             break;
@@ -639,7 +639,7 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Method1, false,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                return get_search_results(env.console, searcher, f, SEED_VALUES, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
+                return get_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, TARGET_ADVANCES, advances_radius, GENDER_THRESHOLD);
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [&](const AdvRngFilters& f){ RNG_FILTERS.set(f); },

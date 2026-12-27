@@ -484,7 +484,7 @@ bool EggRng::reset_and_check_seed(
         MAX_HISTORY_LENGTH, candies_left, AdvRngMethod::Any, false,
         stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
         [&](AdvRngFilters& f){
-            return get_wild_search_results(env.console, wild_searcher, f, SEED_VALUES, wild_advances_estimate, WILD_ADVANCES_RADIUS, species_stats->gender_threshold);
+            return get_wild_search_results(env.console, wild_searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, wild_advances_estimate, WILD_ADVANCES_RADIUS, species_stats->gender_threshold);
         },
         [&](const std::vector<AdvRngState>& h){
             if (pickup_frame){ PICKUP_CALIBRATION.set_hits(h); }else{ HELD_CALIBRATION.set_hits(h); }
@@ -796,7 +796,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
     // held timings
     const uint16_t TARGET_HELD_SEED = parse_seed(env.console, HELD_SEED);
-    const SeedMatch held_match = seeds_db.find_seed(TARGET_HELD_SEED, SOUND, SEED_RADIUS);
+    const SeedMatch held_match = seeds_db.find_seed(TARGET_HELD_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!held_match.found){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
@@ -809,7 +809,7 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
 
     // pickup timings
     const uint16_t TARGET_PICKUP_SEED = parse_seed(env.console, PICKUP_SEED);
-    const SeedMatch pickup_match = seeds_db.find_seed(TARGET_PICKUP_SEED, SOUND, SEED_RADIUS);
+    const SeedMatch pickup_match = seeds_db.find_seed(TARGET_PICKUP_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!pickup_match.found){
         OperationFailedExceptionWithScreenshot::fire(
             ErrorReportMode::SEND_ERROR_REPORT,
@@ -963,7 +963,8 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 no_matches_message(
                     std::abs((int64_t)HELD_CALIBRATION.seed_calibration) >= std::abs((int64_t)PICKUP_CALIBRATION.seed_calibration)
                         ? (int64_t)HELD_CALIBRATION.seed_calibration
-                        : (int64_t)PICKUP_CALIBRATION.seed_calibration
+                        : (int64_t)PICKUP_CALIBRATION.seed_calibration,
+                    SEED_RADIUS
                 ),
                 env.console
             ); 
@@ -1042,6 +1043,8 @@ void EggRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext& 
                 balls_left = temp_balls_left;
                 candies_left = temp_candies_left;
                 hist.clear_uncertain();
+                //  These wild Pokemon were caught on the Held Seed: they say nothing about the Pickup Seed.
+                hist.wild = {};
                 failed_egg_searches = 0;
                 program_state = EggProgramState::pickup_calibration;
                 STARTING_POINT.set(EggProgramState::pickup_calibration);
