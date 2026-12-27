@@ -85,6 +85,11 @@ bool WildHunt::pass_by(){
     return true;
 }
 
+void WildHunt::passed(){
+    m_pace.looked(false);
+    m_env.update_stats();
+}
+
 bool WildHunt::met(bool shiny, const std::function<void()>& before_clip){
     if (!shiny){
         m_seen = m_tally.count(m_env.console, m_context.controller(), false);

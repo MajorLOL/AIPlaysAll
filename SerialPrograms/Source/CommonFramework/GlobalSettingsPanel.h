@@ -34,6 +34,9 @@ class KeyboardLayoutOption;
 class StreamHistoryOption;
 class SleepSuppressOptions;
 class DeviceAliasOptions;
+namespace AIPlaysAll{
+    class SaveBackupOption;
+}
 namespace Integration{
     class DiscordSettingsOption;
 }
@@ -177,6 +180,8 @@ public:
 
     ButtonOption OPEN_BASE_FOLDER_BUTTON;
     StringOption STATS_FILE;
+    //  AIPlaysAll: copies of the save of the built-in mGBA (AIPlaysAll/AIPlaysAll_SaveBackup.h).
+    Pimpl<AIPlaysAll::SaveBackupOption> SAVE_BACKUPS;
     FolderInputOption TEMP_FOLDER;
 
     Pimpl<ThemeSelectorOption> THEME;

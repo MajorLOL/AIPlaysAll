@@ -1137,7 +1137,11 @@ public:
             StoryFight::lead_species_name(starter, 5), StoryFight::lead_species_name(starter, 16),
             StoryFight::lead_species_name(starter, 36)
         }
-    {}
+    {
+        if (starter.empty()){
+            m_own.clear();
+        }
+    }
 
 protected:
     ~StoryTextPlayer() = default;
@@ -1566,11 +1570,20 @@ public:
         , m_level_changed(level_changed)
         , m_flee(settings.run_from_wild)
         , m_watch(settings.watch)
-    {}
+    {
+        if (any_lead()){
+            m_report.lead = settings.lead;
+            if (!settings.lead.empty()){
+                m_own.emplace_back(settings.lead);
+            }
+        }
+    }
 
     StoryBattleReport run(){
+        const std::string lead = lead_name();
         log(
-            "Battle: " + m_settings.label + " (" + lead_name() + ", level " + std::to_string(m_level) +
+            "Battle: " + m_settings.label + " (" + (lead.empty() ? std::string("the lead") : lead) +
+            ", level " + std::to_string(m_level) +
             (m_watch ? ", only watched)" : m_settings.run_from_wild ? ")" : ", wild Pokemon are fought)")
         );
         const WallClock start = current_time();
@@ -1662,6 +1675,8 @@ public:
         }
         m_report.hp_left = std::max(0., m_own_hp);
         m_report.low_pp = low_on_damage_pp(m_memory);
+        m_report.levels_gained = m_levels_gained;
+        m_report.level_read = m_level_checked && m_memory.doubtful_level == 0;
         log(
             std::string("Battle over: ") +
             (m_report.end == StoryBattleEnd::WON ? "won" : m_report.end == StoryBattleEnd::RAN ? "ran away" : "lost") +
@@ -1674,7 +1689,14 @@ public:
 
 
 private:
+    //  Not the starter of the story: any Pokemon.
+    bool any_lead() const{
+        return m_starter.empty();
+    }
     std::string lead_name() const{
+        if (any_lead()){
+            return m_name_read.empty() ? m_settings.lead : m_name_read;
+        }
         //  The starter evolves after the battle in which it got to 16 or 36.
         return m_name_read.empty() ? StoryFight::lead_species_name(m_starter, m_level_at_start) : m_name_read;
     }
@@ -1798,7 +1820,8 @@ private:
             m_report.end = StoryBattleEnd::RAN;
             break;
         case Kind::FAINTED:
-            if (m_message.who == Who::OWN){
+            //  A nickname that was not read well: its bar is empty.
+            if (m_message.who == Who::OWN || (any_lead() && m_message.who == Who::UNKNOWN && m_own_hp == 0)){
                 //  The only one of the party.
                 lost();
             }else if (m_message.who == Who::FOE){
@@ -1820,6 +1843,9 @@ private:
             break;
         case Kind::EVOLVED:
             log("Evolved into " + (m_message.name.empty() ? std::string("the next form") : m_message.name) + ".", COLOR_BLUE);
+            if (any_lead()){
+                m_report.lead = m_message.name;
+            }
             break;
         case Kind::TRAINER_BEATEN:
             m_trainer = true;
@@ -1831,7 +1857,7 @@ private:
         }
     }
     void lost(){
-        log("The lead fainted, and there is no other Pokemon.", COLOR_RED);
+        log(any_lead() ? "The lead fainted." : "The lead fainted, and there is no other Pokemon.", COLOR_RED);
         m_own_hp = 0;
         m_report.end = StoryBattleEnd::LOST;
         m_over = true;
@@ -1879,7 +1905,11 @@ private:
     }
     //  Lower ones too: the program can go on from a save with a wrong level.
     void correct_level(int level){
-        log("The lead is at level " + std::to_string(level) + ", not " + std::to_string(m_level) + ".", COLOR_ORANGE);
+        if (any_lead()){
+            log("The lead is at level " + std::to_string(level) + ".", COLOR_BLUE);
+        }else{
+            log("The lead is at level " + std::to_string(level) + ", not " + std::to_string(m_level) + ".", COLOR_ORANGE);
+        }
         m_level_at_start = std::max(1, level - m_levels_gained);
         set_level(level);
     }
@@ -2132,6 +2162,10 @@ private:
             return;
         }
         m_name_looks++;
+        if (any_lead()){
+            read_any_name(frame);
+            return;
+        }
         const std::string name = StoryBattleText::sure_starter(StoryBattleScreen::read_letters(frame, Letters::OWN_NAME));
         if (name.empty()){
             return;
@@ -2147,6 +2181,31 @@ private:
             m_own.emplace_back(name);
         }
         m_name_read = name;
+    }
+
+    //  The name of any Pokemon: its species, or a nickname, which is still the
+    //  name that the texts have.
+    void read_any_name(const ImageViewRGB32& frame){
+        const std::string read = StoryBattleScreen::read_letters(frame, Letters::OWN_NAME);
+        const std::string name = StoryBattleText::closest_species(read);
+        m_own.clear();
+        for (const std::string& own : {name, read}){
+            if (!own.empty()){
+                m_own.emplace_back(own);
+            }
+        }
+        if (name.empty()){
+            if (m_name_looks == 3){
+                log(
+                    "The lead's name is no species that is known: \"" + read +
+                    "\". Its moves are chosen by their power.", COLOR_ORANGE
+                );
+                m_report.lead.clear();
+            }
+            return;
+        }
+        m_name_read = name;
+        m_report.lead = name;
     }
 
     //  The four names, when they are not known or look different.

@@ -22,6 +22,7 @@
 #include "Controllers/MgbaLink/MgbaLink_KeySender.h"
 #include "Controllers/MgbaLink/MgbaLink_Protocol.h"
 #include "AIPlaysAll_MgbaCore.h"
+#include "AIPlaysAll_SaveBackup.h"
 #include "AIPlaysAll_MgbaBuiltIn.h"
 
 namespace PokemonAutomation{
@@ -578,6 +579,10 @@ std::vector<uint8_t> MgbaBuiltIn::save_data() const{
     std::lock_guard<Mutex> lg(m_lock);
     return m_core->save_data();
 }
+std::vector<uint8_t> MgbaBuiltIn::players_save_data() const{
+    std::lock_guard<Mutex> lg(m_lock);
+    return (m_aside ? m_aside : m_core)->save_data();
+}
 std::vector<uint8_t> MgbaBuiltIn::read_memory(uint32_t address, size_t bytes) const{
     std::lock_guard<Mutex> lg(m_lock);
     return m_core->read(address, bytes);
@@ -664,6 +669,7 @@ namespace{
 struct BuiltInHolder{
     Mutex lock;
     std::shared_ptr<MgbaBuiltIn> running;
+    std::unique_ptr<SaveBackupWatch> backups;
 };
 BuiltInHolder& holder(){
     static BuiltInHolder instance;
@@ -679,6 +685,7 @@ std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path, const std
         return h.running;
     }
     //  One game at a time: stop the one that runs (its save is written).
+    h.backups.reset();
     h.running.reset();
     MgbaBuiltIn::Options options;
     options.rom_path = rom_path;
@@ -691,6 +698,10 @@ std::shared_ptr<MgbaBuiltIn> builtin_mgba(const std::string& rom_path, const std
     auto emulator = std::make_shared<MgbaBuiltIn>(global_logger_tagged(), GlobalThreadPools::unlimited_normal(), std::move(options));
     if (emulator->ok()){
         h.running = emulator;
+        //  (Not in a run with the virtual clock, which is no game of the player.)
+        if (virtual_clock() == nullptr){
+            h.backups = std::make_unique<SaveBackupWatch>(emulator);
+        }
     }
     return emulator;
 }
@@ -701,11 +712,14 @@ std::shared_ptr<MgbaBuiltIn> running_builtin_mgba(){
 }
 void stop_builtin_mgba(){
     std::shared_ptr<MgbaBuiltIn> running;
+    std::unique_ptr<SaveBackupWatch> backups;
     {
         BuiltInHolder& h = holder();
         std::lock_guard<Mutex> lg(h.lock);
+        backups = std::move(h.backups);
         running = std::move(h.running);
     }
+    backups.reset();
     running.reset();
 }
 

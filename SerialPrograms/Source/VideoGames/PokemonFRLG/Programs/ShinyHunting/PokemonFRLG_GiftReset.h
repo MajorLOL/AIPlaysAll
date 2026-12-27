@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
+#include "PokemonFRLG_SummaryReport.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -55,6 +56,7 @@ private:
     StaticTextOption PARTY_SETUP;
 
     BooleanCheckBoxOption TAKE_VIDEO;
+    SummaryReportOption SUMMARY;
 
     AIPlaysAll::ResetPicturesOption RESET_PICTURES;
     AIPlaysAll::HuntPaceOption PACE;
