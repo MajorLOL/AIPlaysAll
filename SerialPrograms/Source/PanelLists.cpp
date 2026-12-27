@@ -46,6 +46,7 @@
 #include "AIPlaysAll/AIPlaysAll_Vita.h"
 #include "AIPlaysAll/AIPlaysAll_3DS.h"
 #include "AIPlaysAll/AIPlaysAll_PokemonDS.h"
+#include "AIPlaysAll/AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll/AIPlaysAll_Android.h"
 #include "AIPlaysAll/AIPlaysAll_Arknights.h"
 #include "AIPlaysAll/AIPlaysAll_AzurLane.h"
@@ -121,6 +122,14 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  Japan), the same (AIPlaysAll_MonsterHunter.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_RISE));
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_XX));
+    //  AIPlaysAll: Monster Hunter Stories 2, a tile next to these two, with AI
+    //  Plays and Macro (no program of its own yet).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::MONSTER_HUNTER_STORIES_2));
+    //  AIPlaysAll: New Pokemon Snap (Photo rounds, AIPlaysAll_PokemonSnap.h) and
+    //  Paper Mario: The Thousand-Year Door (Level Trainer,
+    //  AIPlaysAll_PaperMario.h), the same.
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::NEW_POKEMON_SNAP));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::PAPER_MARIO_TTYD));
     //  AIPlaysAll: Dragon Quest Monsters 4, the same (Reload Until Found, Monster
     //  Marathons and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::DRAGON_QUEST_MONSTERS_4));
@@ -130,9 +139,9 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::BALATRO));
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
-    //  no program of its own yet has no tile of its own: it is a choice of the
-    //  option "Game" of this list's AI Plays (a GameId and its profile, see
-    //  AIPlaysAll/ClaudePlays/ClaudePlays_Games.h) until it has programs.
+    //  no program of its own yet and no tile above is a choice of the option
+    //  "Game" of this list's AI Plays (a GameId and its profile, see
+    //  is_other_games_choice() in AIPlaysAll/ClaudePlays/ClaudePlays_Games.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::OtherGamesList>());
 
     //  AIPlaysAll: the PlayStation 3 (a wired board it takes as a USB gamepad):
@@ -193,6 +202,7 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::UsumList>());
     //  And the Pokemon games of the DS, which the player can play themselves.
     lists.emplace_back(std::make_unique<AIPlaysAll::PokemonDS::PokemonDSList>());
+    lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::XyList>());
     //  AIPlaysAll: every game of a Nintendo DS, played by an AI: in the user's own
     //  emulator, or on a real DS or 3DS (ClaudePlays_DualScreen.h). Shown for the
     //  3DS and for "Steam Deck and PC".

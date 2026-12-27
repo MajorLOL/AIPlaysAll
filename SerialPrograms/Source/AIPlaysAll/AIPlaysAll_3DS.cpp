@@ -55,6 +55,7 @@
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DS.h"
+#include "AIPlaysAll_3DSPokemon.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -1015,7 +1016,7 @@ public:
             "takes longer: it sparkles first. The first battle gives the picture of the menu, the second one checks "
             "it, and the next few give the normal time. When a battle takes the margin longer, the program "
             "stops there, saves a picture and sends it (Discord): see for yourself, and catch it.<br>"
-            "<b>Not for a gift</b> (there is no battle to time), <b>and not for a Pokémon that is never shiny in "
+            "<b>Not for a gift</b> (there is no battle to time: use \"Shiny Hunt - Gift Reset\"), <b>and not for a Pokémon that is never shiny in "
             "these games:</b> Tapu Koko, Tapu Lele, Tapu Bulu, Tapu Fini, Zygarde, Cosmog, Solgaleo, Lunala and "
             "Necrozma. The legendaries of the Ultra Wormholes and the Ultra Beasts can be.<br>"
             "<b>Look at the first pictures it saves</b> (the log says where): the lower screen must show the menu of "
@@ -1486,11 +1487,12 @@ std::vector<PanelEntry> UsumList::make_panels() const{
     std::vector<PanelEntry> ret;
     ret.emplace_back("---- Ultra Sun and Ultra Moon on the 3DS (experimental) ----");
     ret.emplace_back(std::make_unique<UsumShinyReset_Descriptor>());
+    add_usum_gift_programs(ret);
     return ret;
 }
 
 size_t usum_program_count(){
-    return 1;
+    return 1 + usum_gift_program_count();
 }
 
 

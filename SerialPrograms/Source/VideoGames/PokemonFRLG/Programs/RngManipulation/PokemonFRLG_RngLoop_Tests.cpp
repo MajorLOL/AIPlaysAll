@@ -5,8 +5,9 @@
  *  What the RNG programs decide before and between two resets: the seed delay after a longer launch delay,
  *  whether a target can be reached at all, which method made an egg, whether a target gives an egg at all, when an
  *  egg is worth saving for a shiny one and what the eggs that hatch from it tell, how far a search looks, what to say
- *  of a wild Pokemon that the game takes long to find or of a roaming one that is not the target, whether the Pokemon
- *  that was caught is the target, the scenes of the legendary Pokemon, and the games without a seed list of their own.
+ *  of a wild Pokemon that the game takes long to find or of a roaming one that is not the target, whether a wild Pokemon
+ *  holds an item, whether the Pokemon that was caught is the target, the scenes of the legendary Pokemon, and the games
+ *  without a seed list of their own.
  *
  */
 
@@ -24,6 +25,7 @@
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_SeedsDatabase.h"
+#include "PokemonFRLG_WildItem.h"
 #include "PokemonFRLG_WildPid.h"
 #include "PokemonFRLG_RngLoop_Tests.h"
 
@@ -1124,6 +1126,123 @@ public:
 };
 
 
+//  AIPlaysAll: the item that a wild Pokemon holds.
+class Test_RngWildItem : public UnitTest{
+public:
+    Test_RngWildItem()
+        : UnitTest("PokemonFRLG::RngLoop - Wild Item")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::vector<AdvEncounterSlot> slots(12, AdvEncounterSlot{"clefairy", 8, 12});
+
+        //  Five Clefairy that a player caught at Mt. Moon in mGBA, from seed 16E9: the call that gave the low half
+        //  of the PID, the PID, the method, and whether it held its Moon Stone (the rare item).
+        struct Known{
+            uint32_t call;
+            uint32_t pid;
+            AdvRngMethod method;
+            bool held;
+        };
+        const Known CAUGHT[] = {
+            {1425,  0x1DE88305, AdvRngMethod::Method1, true},
+            {8182,  0x638A38BE, AdvRngMethod::Method1, true},
+            {12699, 0xC7EC99C8, AdvRngMethod::Method1, true},
+            {24151, 0x93C40F4E, AdvRngMethod::Method1, true},
+            {20426, 0x05B362AE, AdvRngMethod::Method4, false},
+        };
+        const WildItems items = wild_items("clefairy");
+        if (items.rare != "Moon Stone" || !items.common.empty()){
+            return "The items of Clefairy are wrong";
+        }
+        WildItemDistance learned(150);
+        for (const Known& known : CAUGHT){
+            uint32_t state = 0x16E9;
+            for (uint32_t c = 0; c < known.call; c++){
+                state = lcrng_next(state);
+            }
+            //  As the searcher has it, for a PID that was not thrown away: the nature comes before it.
+            AdvRngState hit{};
+            hit.method = known.method;
+            hit.s2 = (known.pid % 25) << 16;
+            hit.s3 = state;
+            if (((lcrng_next(state) & 0xFFFF0000) | (state >> 16)) != known.pid){
+                return "Not the PID of call " + std::to_string(known.call);
+            }
+            if ((wild_item_roll(wild_item_start(hit), 92) == WildItemRoll::RARE) != known.held){
+                return "Wrong item for call " + std::to_string(known.call);
+            }
+            learned.add({hit}, items, known.held);
+        }
+        if (learned.distance() != 92 || learned.certainty() < 0.9){
+            return "Learned " + std::to_string(learned.distance()) + " from the five that were caught";
+        }
+
+        //  Hunts for that item, on a console where the distance is another one than the page says.
+        WildItemWish wish;
+        wish.species = "clefairy";
+        wish.item = WildItemRoll::RARE;
+        size_t hits = 0;
+        size_t hunts = 0;
+        for (uint32_t distance : {92u, 90u, 97u, 181u, 187u, 240u}){
+            WildItemDistance guess(92);
+            std::set<uint64_t> tried;
+            hunts++;
+            for (size_t c = 1; ; c++){
+                WildItemTarget target;
+                if (!find_wild_item_target(
+                    target, 0x16E9, 5000, 25000, AdvRngMethod::Method1, slots, false, wish, guess, tried
+                )){
+                    return "No target left for distance " + std::to_string(distance);
+                }
+                const AdvRngWildSearcher searcher(0x16E9, target.advances, slots, AdvRngMethod::Method1);
+                const bool held = wild_item_roll(wild_item_start(searcher.state), distance) == WildItemRoll::RARE;
+                hits++;
+                if (held){
+                    break;
+                }
+                if (c >= 60){
+                    return "60 targets without the item for distance " + std::to_string(distance);
+                }
+                guess.add({searcher.state}, items, held);
+                tried.insert(target.advances);
+            }
+        }
+        if (hits > 15 * hunts){
+            return std::to_string(hits) + " targets for " + std::to_string(hunts) + " items";
+        }
+
+        //  Shiny too, for these IDs.
+        wish.shiny = true;
+        wish.tid_xor_sid = 12345 ^ 54321;
+        WildItemTarget target;
+        if (!find_wild_item_target(
+            target, 0x16E9, 5000, 1000000, AdvRngMethod::Method1, slots, false, wish, WildItemDistance(92), {}
+        )){
+            return "No shiny with an item";
+        }
+        const uint32_t pid = AdvRngWildSearcher(0x16E9, target.advances, slots, AdvRngMethod::Method1).generate_pokemon().pid;
+        if (((pid >> 16) ^ (pid & 0xFFFF) ^ 12345 ^ 54321) >= 8){
+            return "Not a shiny at advance " + std::to_string(target.advances);
+        }
+
+        uint16_t tid = 0;
+        uint16_t sid = 0;
+        if (!parse_tid_and_sid("12345/54321", tid, sid) || tid != 12345 || sid != 54321 ||
+            !parse_tid_and_sid(" 00007 / 65535 ", tid, sid) || tid != 7 || sid != 65535
+        ){
+            return "The IDs were not read";
+        }
+        for (const char* wrong : {"", "12345", "12345/", "/12345", "12345/65536", "1/2/3", "12345-54321"}){
+            if (parse_tid_and_sid(wrong, tid, sid)){
+                return std::string("Taken for two IDs: \"") + wrong + "\"";
+            }
+        }
+        return true;
+    }
+};
+
+
 //  Several advances of one seed give the very same wild Pokemon.
 class Test_RngSamePokemon : public UnitTest{
 public:
@@ -1375,6 +1494,7 @@ void add_tests_RngLoop(UnitTestDatabase& database){
     database.add<Test_RngWiderSearch>();
     database.add<Test_RngShinyEggSeeds>();
     database.add<Test_RngWildPid>();
+    database.add<Test_RngWildItem>();
     database.add<Test_RngSamePokemon>();
     database.add<Test_RngLegendaryScenes>();
     database.add<Test_RngSeedListLanguage>();

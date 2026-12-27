@@ -14,6 +14,16 @@
 #include "PokemonRSE_Settings.h"
 
 #include "Programs/AutoStory/PokemonRSE_AutoStory.h"
+#include "Programs/Farming/PokemonRSE_BerryBlender.h"
+#include "Programs/RngManipulation/PokemonRSE_CatchRng.h"
+#include "Programs/RngManipulation/PokemonRSE_EggPlanner.h"
+#include "Programs/RngManipulation/PokemonRSE_EggRng.h"
+#include "Programs/RngManipulation/PokemonRSE_SidFinder.h"
+#include "Programs/RngManipulation/PokemonRSE_Lottery.h"
+#include "Programs/RngManipulation/PokemonRSE_StarterRng.h"
+#include "Programs/RngManipulation/PokemonRSE_StaticRng.h"
+#include "Programs/RngManipulation/PokemonRSE_TrainerIdFinder.h"
+#include "Programs/RngManipulation/PokemonRSE_WildRng.h"
 #include "Programs/Farming/PokemonRSE_LevelTrainer.h"
 #include "Programs/Farming/PokemonRSE_LightBallFarmer.h"
 #include "Programs/ShinyHunting/PokemonRSE_AudioStarterReset.h"
@@ -49,8 +59,6 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Settings ----");
     ret.emplace_back(make_OptionsPanel<GameSettingsPanel>());
 
-    //ret.emplace_back("---- General ----");
-
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::RUBY_SAPPHIRE_EMERALD));
@@ -77,13 +85,29 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: wild Pokémon where the player stands (turning in place or fishing).
     ret.emplace_back("---- Shiny Hunting (wild) ----");
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntWild>());
+
     //  AIPlaysAll: the Latios or Latias that roams after the Hall of Fame.
     ret.emplace_back(make_SingleSwitchProgram<RoamerReset>());
+
+    //  AIPlaysAll: the random numbers of the game (experimental).
+    ret.emplace_back("---- RNG Manipulation ----");
+    ret.emplace_back(make_SingleSwitchProgram<TrainerIdFinder>());
+    ret.emplace_back(make_SingleSwitchProgram<SidFinder>());
+    ret.emplace_back(make_ComputerProgram<SidList>());
+    ret.emplace_back(make_SingleSwitchProgram<StarterRng>());
+    ret.emplace_back(make_SingleSwitchProgram<StaticRng>());
+    ret.emplace_back(make_SingleSwitchProgram<WildRng>());
+    ret.emplace_back(make_SingleSwitchProgram<CatchRng>());
+    ret.emplace_back(make_SingleSwitchProgram<EggRng>());
+    ret.emplace_back(make_ComputerProgram<EggPlanner>());
+    ret.emplace_back(make_ComputerProgram<Lottery>());
 
     //  AIPlaysAll: training in the grass, and a Light Ball from the Pikachu of the Safari Zone.
     ret.emplace_back("---- Farming ----");
     ret.emplace_back(make_SingleSwitchProgram<LevelTrainer>());
     ret.emplace_back(make_SingleSwitchProgram<LightBallFarmer>());
+    //  AIPlaysAll: berries in the BERRY BLENDER (experimental).
+    ret.emplace_back(make_SingleSwitchProgram<BerryBlender>());
     
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){

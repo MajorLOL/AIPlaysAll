@@ -12,8 +12,10 @@
  *  a profile here, and either a list of its own in VideoGames/ (like
  *  ZeldaTotK) or, while it has no programs, an entry in
  *  has_only_claude_plays(): it has no tile on the page with the games then,
- *  and is a choice of the option "Game" of AI Plays in Other Games. The
- *  notes of a profile say only what is certain.
+ *  and is a choice of the option "Game" of AI Plays in Other Games. (Or it
+ *  gets a GameOnlyList in PanelLists.cpp and a line in
+ *  is_other_games_choice(), like Monster Hunter Stories 2: a tile with AI
+ *  Plays and Macro.) The notes of a profile say only what is certain.
  *
  *  No Qt in this header.
  *
@@ -120,6 +122,15 @@ enum class GameId{
     //  their own (AIPlaysAll_MonsterHunter.h).
     MONSTER_HUNTER_RISE,
     MONSTER_HUNTER_XX,
+    //  Monster Hunter Stories 2: a role-playing game with turns, so the AI has
+    //  the time to think. A tile of its own on the Switch, next to the other
+    //  two, with AI Plays and Macro only.
+    MONSTER_HUNTER_STORIES_2,
+    //  New Pokemon Snap (Photo rounds, AIPlaysAll_PokemonSnap.h) and Paper
+    //  Mario: The Thousand-Year Door (Level Trainer, AIPlaysAll_PaperMario.h),
+    //  a tile each on the Switch.
+    NEW_POKEMON_SNAP,
+    PAPER_MARIO_TTYD,
     //  Whatever other game of a Game Boy, a Game Boy Color or a Game Boy
     //  Advance, in the emulator of Red/Blue/Yellow and Gold/Silver/Crystal.
     GAME_BOY,
@@ -214,7 +225,7 @@ bool has_only_claude_plays(GameId id);
 
 //  The games of the Switch among those: the choices of the option "Game" of
 //  Other Games. (The list of another console is a tile of its own, and so are
-//  the Pokemon games that the built-in mGBA plays.)
+//  the Pokemon games that the built-in mGBA plays and Monster Hunter Stories 2.)
 bool is_other_games_choice(GameId id);
 
 //  The consoles of a list of games by its name, when the list is one of a
