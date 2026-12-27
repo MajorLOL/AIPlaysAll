@@ -2276,6 +2276,12 @@ static int check_unknown(QStringList& report){
         f.set_buttons("ICE", "BEAM");
         check(f.labels_ok && f.me_mon().charged[0].id == "ICE_BEAM" && !f.own_learned && f.own_moves.empty(), "Ice Beam is kept as the attack of a Raichu");
     }
+    {                                               //  the screen does not say which form it is: a Galarian Stunfisk is "Stunfisk", and keeps its own attack
+        Fight f(*Battle::team_from_party({{"Stunfisk", 1471}, {"Raichu", 1484}, {"Lapras", 1489}}, {}));
+        f.one = true;
+        f.set_buttons("ROCK", "SLIDE");
+        check(f.labels_ok && f.own_learned && f.own_moves[0] == QStringList{"ROCK_SLIDE"}, "Rock Slide is not kept as the attack of a (Galarian) Stunfisk");
+    }
     {                                               //  the button says WEATHER BALL: that of the species, not the one of ice
         Fight f(*Battle::team_from_party({{"Pelipper", 1490}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {}));
         f.one = true;

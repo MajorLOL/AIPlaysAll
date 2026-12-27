@@ -105,8 +105,8 @@ bool make_mon(const MonSpec& spec, Mon& out);
 bool move_by_id(const QString& id, Move& out);
 QStringList species_fast(const QString& species);
 QStringList species_charged(const QString& species);
-//  Can this species have this charged attack?  True for a species that the data does not know, and for Return and Frustration (the purified and the
-//  shadow ones have those, the data leaves them out).
+//  Can this species, or another form of it (the screens show one name for them all), have this charged attack?  True for a species that the data does not
+//  know, and for Return and Frustration (the purified and the shadow ones have those, the data leaves them out).
 bool can_have(const QString& species, const QString& move);
 
 
@@ -171,8 +171,9 @@ struct PartyTile{
 //  The team that really fights, a Pokémon for every tile, whatever could not be read (27 December 2026).  The button USE THIS PARTY lies over the lower
 //  part of the names: 'TASEDEMARIT' for Togedemaru, and until then one such name made the bot fight four battles with the attacks of a Raichu, a
 //  Stunfisk and a Lapras in mind while three others stood there; a tile that was not read at all moved the others up.  A name that is not known is:
-//  that of the party of `before` with the same three CPs, or else the name that looks most like it with the lower part gone, of a species that can
-//  have this CP.  Else it is a stand_in() and only that tile is not known.  What was not read plainly is not `sure`; `notes`: one line for each of those.
+//  that of the party of `before` with the same three CPs, or else the name that looks most like it with the lower part gone, or with a letter wrong,
+//  of a species that can have this CP.  Else it is a stand_in() and only that tile is not known.  What was not read plainly is not `sure`; `notes`: one
+//  line for each of those.
 std::vector<Mon> party_on_screen(
     const std::vector<PartyTile>& tiles, const std::vector<Mon>& team, const std::vector<std::vector<Mon>>& before, QStringList& notes
 );

@@ -744,6 +744,10 @@ int check_party_names(QStringList& report){
         {"two with the same CP, and only the name of the second one is read", {{"1497 1497 1498", "- ORICORIO TOXTRICITY"}},
             {"? 1497/oricorio_baile/toxtricity"}, {"nyy"}, "its name was not read, CP 1497) is not known"},
         {"one word of a name of two", {{"1498 1495 1497", "TOXTRICITY TAPU ORICORIO"}}, {"toxtricity/tapu_koko/oricorio_baile"}, {"yny"}, "is taken for Tapu"},
+        {"a whole name, and only another form of it can have this CP", {{"1498 4100 1497", "TOXTRICITY GIRATINA ORICORIO"}},
+            {"toxtricity/giratina_altered/oricorio_baile"}, {"yyy"}, ""},
+        {"one letter wrong, and with the lower part gone it is as much like another name", {{"1498 1208 1497", "TOXTRICITY NIDARINA ORICORIO"}},
+            {"toxtricity/nidorina/oricorio_baile"}, {"yny"}, "is taken for Nidorina"},
         {"a party that is the team in mind, with a name that is cut off", {{"1484 1471 1489", "RAICHU STLINFICK LAPRAS"}}, {"raichu/stunfisk/lapras"}, {"yyy"},
             "is Stunfisk, as in the last party"},
     };

@@ -616,9 +616,19 @@ QStringList species_charged(const QString& species){
     return row == nullptr ? QStringList() : row->charged;
 }
 
+//  The name on the screens of the game, which do not say which form it is: 'Stunfisk' for the Galarian one too.
+static QString shown_name(const MonRow& mon){
+    return mon.name.section(" (", 0, 0);
+}
+
 bool can_have(const QString& species, const QString& move){
-    const QStringList all = species_charged(species);
-    return all.isEmpty() || all.contains(move) || move == "RETURN" || move == "FRUSTRATION";
+    const MonRow* row = mon_row(species);
+    if (row == nullptr || row->charged.isEmpty() || move == "RETURN" || move == "FRUSTRATION"){
+        return true;
+    }
+    return std::any_of(g_data.mons.begin(), g_data.mons.end(), [&](const MonRow& mon){
+        return mon.charged.contains(move) && shown_name(mon) == shown_name(*row);
+    });
 }
 
 static bool make_move(const QString& id, Move& out){
@@ -1018,7 +1028,7 @@ QString near_species(const QString& text, int cp){
     double first = 0;
     double second = 0;
     for (const MonRow& mon : g_data.mons){
-        const QString name = mon.name.section(" (", 0, 0);              //  (the screen does not say which form it is)
+        const QString name = shown_name(mon);
         const double score = Nav::similarity(upper_part(name), want);
         if (name == best_name || score <= second || (cp > 0 && !cp_fits(mon.id, cp))){
             continue;
@@ -1039,11 +1049,12 @@ QString near_species(const QString& text, int cp){
     return !usual.isEmpty() && (cp == 0 || cp_fits(usual, cp)) ? usual : best;
 }
 
-//  Is this the whole name of the species, and not one word of it?  (Of a name of two words the party screen gives one: find_species() takes 'TAPU' for
-//  the first Tapu of the data.)
-bool whole_name(const QString& species, const QString& text){
+//  Is the whole name of the species read, and not one word of it (of a name of two words the party screen gives one: find_species() takes 'TAPU' for the
+//  first Tapu of the data), with a CP that one of its forms can have (a Giratina of CP 4100 is the Origin one)?
+bool read_plainly(const QString& species, const PartyTile& tile){
     const MonRow* row = mon_row(species);
-    return row != nullptr && norm(row->name.section(" (", 0, 0)) == norm(text);
+    return row != nullptr && norm(shown_name(*row)) == norm(tile.name)
+        && std::any_of(g_data.mons.begin(), g_data.mons.end(), [&](const MonRow& mon){ return shown_name(mon) == shown_name(*row) && cp_fits(mon.id, tile.cp); });
 }
 
 }   //  namespace
@@ -1099,10 +1110,16 @@ std::vector<Mon> party_on_screen(
             .arg(tile.name.isEmpty() ? QString("its name was not read") : "read as '" + tile.name + "'",
                  tile.cp > 0 ? QString("CP %1").arg(tile.cp) : QString("its CP was not read"));
         QString species = find_species(tile.name, 1.0);
-        const bool plain = whole_name(species, tile.name) && cp_fits(species, tile.cp);
+        const bool plain = read_plainly(species, tile);
         const Mon* kept = last != nullptr && !(*last)[i].species.isEmpty() ? &(*last)[i] : nullptr;
         if (species.isEmpty() && tile.cp > 0 && !(kept != nullptr && kept->sure)){
             species = near_species(tile.name, tile.cp);
+            if (species.isEmpty()){                                     //  (a letter or so is wrong: 'NIDARINA' is as much like Nidorino then)
+                species = find_species(tile.name);
+                if (!cp_fits(species, tile.cp)){
+                    species.clear();
+                }
+            }
         }
         Mon mon;
         if (!plain && kept != nullptr && (kept->sure || species.isEmpty())){
