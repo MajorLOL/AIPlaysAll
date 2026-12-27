@@ -2537,6 +2537,14 @@ StoryBattleResult run_story_battle(
     double balls_from_hp = -1;      //  its HP when the balls began
     int balls_thrown = 0;
     int throw_failures = 0;
+    //  "X was transferred to BILL's PC." (the party is full). Right after the
+    //  nickname question it can still look like a question. (27 December 2026:
+    //  a shiny MAROWAK in box 5 was counted as one of the party.)
+    auto note_pc = [&](const std::string& text){
+        if (balls_thrown > 0 && (story_says(text, "transferred") || story_says(text, "pc was full"))){
+            memory.shiny_to_pc = true;
+        }
+    };
     //  A shiny is never attacked by choice. No (more) balls for it: the
     //  battle stops there (settings.shiny_stop), or it is run from. Attacked
     //  only when it does not let the player go.
@@ -3604,6 +3612,7 @@ StoryBattleResult run_story_battle(
             std::string text;
             Question q = read_question(console, text);
             note_win(text);
+            note_pc(text);
             switch (q){
             case Question::DELETE_MOVE:{
                 bool member_learns = false;
@@ -3799,6 +3808,7 @@ StoryBattleResult run_story_battle(
                 keep_text(text);
                 note_win(text);
                 note_loss(text);
+                note_pc(text);
                 if (story_says(text, "grew to")){
                     memory.level_up_seen = true;
                     memory.level_ups++;
@@ -3843,10 +3853,6 @@ StoryBattleResult run_story_battle(
                         }
                         shiny_caught = true;
                         shiny_catching = false;
-                    }
-                    //  "X was transferred to BILL's PC." (the party is full)
-                    if (story_says(text, "transferred") || story_says(text, "pc was full")){
-                        memory.shiny_to_pc = true;
                     }
                     //  The ghost: "It dodged the thrown BALL! This POKeMON can't be caught!"
                     if (story_says(text, "dodged")){
@@ -4065,6 +4071,7 @@ StoryBattleResult run_story_battle(
                     keep_text(text);
                     note_win(text);
                     note_loss(text);
+                    note_pc(text);
                 }
                 //  Only a text box: before the battle is certain, maybe no
                 //  battle at all (a white area at the bottom of the
