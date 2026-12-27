@@ -8,7 +8,14 @@
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_StartMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h"
+#include "VideoGames/PokemonRSE/Inference/PokemonRSE_EggSummaryReader.h"
 #include "VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle_Tests.h"
+#include "VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LevelTrainer.h"
+#include "VideoGames/PokemonRSE/Programs/Farming/PokemonRSE_LightBallLogic.h"
+#include "VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHuntRoute.h"
+#include "VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_EggHunt_Tests.h"
+#include "VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RoamerLogic.h"
+#include "VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_RockSmashRoute.h"
 #include "PokemonRSE_Tests.h"
 
 namespace PokemonAutomation{
@@ -25,6 +32,14 @@ void add_tests(UnitTestDatabase& database){
     add_tests_drawn_screens(database);
     //  AIPlaysAll: the battles of the Emerald story.
     add_tests_auto_story_battle(database);
+    //  AIPlaysAll: the shiny hunts with eggs, with Rock Smash and for the roaming Latios or Latias, and the Light Ball farmer.
+    add_tests_EggSummaryReader(database);
+    add_tests_EggHuntRoute(database);
+    add_tests_EggHunt(database);
+    add_tests_RockSmashRoute(database);
+    add_tests_RoamerReset(database);
+    add_tests_LevelTrainer(database);
+    add_tests_LightBallFarmer(database);
 }
 
 

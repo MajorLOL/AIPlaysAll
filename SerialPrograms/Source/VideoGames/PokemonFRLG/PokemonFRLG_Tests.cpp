@@ -41,7 +41,9 @@
 #include "Programs/ClaudePlays/PokemonFRLG_AiTrials.h"
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
+#include "Programs/Farming/PokemonFRLG_LevelTrainer_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
+#include "Programs/Farming/PokemonFRLG_VsSeekerTrainer_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngFishing_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngLoop_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
@@ -51,7 +53,12 @@
 #include "Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h"
 #include "Programs/ShinyHunting/PokemonFRLG_RepelSpots.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h"
+#include "Programs/ShinyHunting/PokemonFRLG_RockSmashSpots.h"
+#include "Programs/ShinyHunting/PokemonFRLG_SafariSpots.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.h"
+#include "Programs/ShinyHunting/PokemonFRLG_SummaryReport.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
 #include "Inference/Box/PokemonFRLG_PcScreenReader.h"
@@ -95,6 +102,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_BoxSorter(database);
     add_tests_ClaudeAdvice(database);
     add_tests_EggBreeder(database);
+    add_tests_LevelTrainer(database);
+    add_tests_VsSeekerTrainer(database);
     add_tests_EliteFourRoomDetector(database);
     add_tests_HallOfFameSavingDetector(database);
     add_tests_NamingScreenText(database);
@@ -105,7 +114,12 @@ void add_tests(UnitTestDatabase& database){
     add_tests_PrizeSelectDetector(database);
     add_tests_RepelSpots(database);
     add_tests_ShinyHuntRepel(database);
+    add_tests_RockSmashSpots(database);
+    add_tests_ShinyHuntRockSmash(database);
+    add_tests_SafariSpots(database);
+    add_tests_ShinyHuntSafariZone(database);
     add_tests_GoalsAndCatches(database);
+    add_tests_SummaryReport(database);
     AIPlaysAll::add_tests_TurnInPlace(database);
     add_tests_RngPlanTracker(database);
     add_tests_RngFishing(database);
