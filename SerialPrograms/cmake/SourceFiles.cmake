@@ -3390,6 +3390,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Panels.h
+    Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.cpp
+    Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Settings.cpp
     Source/VideoGames/PokemonRSE/PokemonRSE_Settings.h
     Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp

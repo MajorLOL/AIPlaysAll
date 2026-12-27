@@ -11,6 +11,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -45,6 +46,7 @@ private:
 //    MillisecondsOption STARTER_WAIT0;
 
     AIPlaysAll::ResetPicturesOption RESET_PICTURES;
+    ResetWaitOption RESET_WAIT{false};
 
     EventNotificationOption NOTIFICATION_SHINY_STARTER;
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

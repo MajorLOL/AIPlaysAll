@@ -83,6 +83,7 @@ StarterReset::StarterReset()
 {
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -104,7 +105,7 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
     * Soft reset programs are only for Ruby/Sapphire, as Emerald has the 0 seed issue.
     * 
     * A dry battery is bad for this: soft_reset() closes its message, but Ruby and Sapphire then
-    * have the same starting seed after every reset too.
+    * have the same starting seed after every reset too. RESET_WAIT makes the best of it.
     * 
     * WARNING: Timings in Emerald for the battle menu are slightly different. This won't work with Emerald at all.
     */
@@ -204,7 +205,7 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
                 env, NOTIFICATION_STATUS_UPDATE,
                 "Soft resetting."
             );
-            stats.errors += soft_reset(env.console, context);
+            stats.errors += soft_reset(env.console, context, &RESET_WAIT);
             stats.resets++;
             env.update_stats();
             context.wait_for_all_requests();

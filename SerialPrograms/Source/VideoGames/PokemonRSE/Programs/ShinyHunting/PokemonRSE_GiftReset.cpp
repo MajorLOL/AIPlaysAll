@@ -89,6 +89,7 @@ GiftReset::GiftReset()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -326,7 +327,7 @@ void GiftReset::check_free_slot(SingleSwitchProgramEnvironment& env, ProControll
     }
 
     //  The cursor of the start menu back to the top.
-    stats.errors += soft_reset(env.console, context);
+    stats.errors += soft_reset(env.console, context, &RESET_WAIT);
     env.update_stats();
 }
 
@@ -502,7 +503,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env, NOTIFICATION_STATUS_UPDATE,
                 "Soft resetting."
             );
-            stats.errors += soft_reset(env.console, context);
+            stats.errors += soft_reset(env.console, context, &RESET_WAIT);
             stats.resets++;
             env.update_stats();
             context.wait_for_all_requests();

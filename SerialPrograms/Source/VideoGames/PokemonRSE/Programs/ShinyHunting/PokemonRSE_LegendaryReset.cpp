@@ -78,6 +78,7 @@ LegendaryReset::LegendaryReset()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -129,7 +130,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
             stats.errors++;
             env.update_stats();
             env.log_warning("Failed to enter battle.");
-            stats.errors += soft_reset(env.console, context);
+            stats.errors += soft_reset(env.console, context, &RESET_WAIT);
             continue;
         }else{
             env.log_info("Battle started.");
@@ -163,7 +164,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
             "Soft resetting."
         );
 
-        stats.errors += soft_reset(env.console, context);
+        stats.errors += soft_reset(env.console, context, &RESET_WAIT);
         stats.resets++;
         env.update_stats();
         context.wait_for_all_requests();
