@@ -32,13 +32,22 @@ void auto_heal_from_menu_or_overworld(
 
 
 
+//  AIPlaysAll: Your Pokemon fainted in a battle against a wild Pokemon. Send out
+//  the next one of the party that can still fight.
+void send_out_next_pokemon(VideoStream& stream, ProControllerContext& context);
+
+
 //  Returns the # of attempts it took to run.
+//  AIPlaysAll: If "own_fainted" is given, your Pokemon may faint on the way. Then
+//  "own_fainted" is set to true, and the next one is sent out to run away.
+//  Without it, that is an error.
 int run_from_battle(
     VideoStream& stream, ProControllerContext& context
 );
 int run_from_battle(
     VideoStream& stream, ProControllerContext& context,
-    OverworldBattleTracker& tracker
+    OverworldBattleTracker& tracker,
+    bool* own_fainted = nullptr
 );
 
 
@@ -51,7 +60,8 @@ void process_battle(
     OverworldBattleTracker& tracker,
     EncounterFrequencies& encounter_frequencies,
     std::atomic<uint64_t>& shiny_counter,
-    Language language
+    Language language,
+    bool* own_fainted = nullptr     //  AIPlaysAll: See run_from_battle().
 );
 
 

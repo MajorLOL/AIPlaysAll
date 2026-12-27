@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll：Tera Multi-Farmer（朱／紫）可以让开团的主机寻找新的团体战。",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>每次寻找新的团体战（实验性）：</b><br>开团的主机不会为了重打同一场团体战而重置游戏。它会把日期一天一天往后调，直到出现符合筛选条件的团体战，然后在它前面存档并开团。这台主机会保留自己的奖励。只有它的时钟会被更改。它的时间不能与互联网同步。"
+}

@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Exceptions/ProgramFinishedException.h"
@@ -11,6 +12,7 @@
 #include "CommonFramework/Exceptions/FatalProgramException.h"
 #include "CommonFramework/ErrorReports/ErrorReports.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonTools/Async/InferenceRoutines.h"
@@ -27,6 +29,7 @@
 #include "VideoGames/PokemonSV/Inference/Tera/PokemonSV_TeraCardDetector.h"
 #include "VideoGames/PokemonSV/Inference/Tera/PokemonSV_TeraRaidSearchDetector.h"
 #include "VideoGames/PokemonSV/Inference/Tera/PokemonSV_TeraRewardsReader.h"
+#include "VideoGames/PokemonSV/Options/PokemonSV_TeraRewardTable.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_ConnectToInternet.h"
 #include "VideoGames/PokemonSV/Programs/FastCodeEntry/PokemonSV_CodeEntry.h"
 #include "VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.h"
@@ -427,11 +430,84 @@ void stop_if_enough_rare_items(
     }
 }
 
+//  AIPlaysAll: read the names of the rewards, and stop if the user is looking for them.
+void stop_if_wanted_rewards(
+    VideoStream& stream, ProControllerContext& context,
+    TeraRewardTracker* rewards
+){
+    if (rewards == nullptr || !rewards->active()){
+        return;
+    }
+
+    TeraRewardNameReader reader(rewards->language());
+    VideoOverlaySet overlays(stream.overlay());
+    reader.make_overlays(overlays);
+
+    auto read = [&]{
+        std::vector<TeraReward> rows = reader.read(stream.logger(), stream.video().snapshot());
+        for (const TeraReward& row : rows){
+            if (!row.slug.empty()){
+                return rows;
+            }
+        }
+        return std::vector<TeraReward>();
+    };
+
+    //  Other screens have the same button. So look twice, and if there is still
+    //  nothing to read, this isn't the list of rewards.
+    context.wait_for_all_requests();
+    std::vector<TeraReward> rows = read();
+    if (rows.empty()){
+        context.wait_for(std::chrono::milliseconds(1000));
+        rows = read();
+    }
+    if (rows.empty()){
+        stream.log("No rewards found on this screen.", COLOR_ORANGE);
+        return;
+    }
+
+    auto is_same = [](const std::vector<TeraReward>& a, const std::vector<TeraReward>& b){
+        return std::equal(
+            a.begin(), a.end(), b.begin(), b.end(),
+            [](const TeraReward& x, const TeraReward& y){ return x.slug == y.slug; }
+        );
+    };
+
+    std::string reason = rewards->add_rows(rows);
+    for (size_t page = 0; page < 2 && reason.empty() && rows.size() == TeraRewardNameReader::ROWS; page++){
+        //  All the rows are in use, so there can be more below them. The list starts
+        //  at the top and only moves when a button is pressed. How far it moves for
+        //  one press was not checked with a real game: once for every row is enough
+        //  if that is one row. Rows that are read again are not counted twice.
+        stream.log("There may be more rewards. Moving down...");
+        for (size_t c = 0; c < TeraRewardNameReader::ROWS; c++){
+            pbf_press_dpad(context, DPAD_DOWN, 120ms, 120ms);
+        }
+        pbf_wait(context, 400ms);
+        context.wait_for_all_requests();
+        std::vector<TeraReward> next = read();
+        if (next.empty() || is_same(next, rows)){
+            break;
+        }
+        rows = std::move(next);
+        reason = rewards->add_rows(rows);
+    }
+
+    if (!reason.empty()){
+        throw_and_log<ProgramFinishedException>(
+            stream.logger(),
+            "Found the rewards that you are looking for: " + reason,
+            stream
+        );
+    }
+}
+
 
 void exit_tera_win_without_catching(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
-    size_t stop_on_sparkly_items
+    size_t stop_on_sparkly_items,
+    TeraRewardTracker* rewards
 ){
     stream.log("Exiting raid without catching...");
 
@@ -472,6 +548,7 @@ void exit_tera_win_without_catching(
         case 1:
             stream.log("Detected possible (A) Next button.");
             stop_if_enough_rare_items(stream, context, stop_on_sparkly_items);
+            stop_if_wanted_rewards(stream, context, rewards);
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             continue;
         case 2:
@@ -607,10 +684,12 @@ TeraResult exit_tera_win_by_catching(
     EventNotificationOption& notification_nonshiny,
     EventNotificationOption& notification_shiny,
     bool stop_on_shiny, size_t stop_on_sparkly_items,
-    std::atomic<uint64_t>* stat_shinies
+    std::atomic<uint64_t>* stat_shinies,
+    TeraRewardTracker* rewards
 ){
     stream.log("Exiting raid with catching...");
 
+    bool seen_catch_prompt = false;     //  Or a prompt that comes after a catch.
     TeraResult result = TeraResult::NO_DETECTION;
     VideoSnapshot screenshot;
     WallClock start = current_time();
@@ -658,6 +737,7 @@ TeraResult exit_tera_win_by_catching(
         switch (ret){
         case 0:{
             stream.log("Detected catch prompt.");
+            seen_catch_prompt = true;
             screenshot = stream.video().snapshot();
 
             catch_menu.move_to_slot(stream, context, 0);
@@ -686,6 +766,7 @@ TeraResult exit_tera_win_by_catching(
             continue;
         case 3:
             stream.log("Detected add-to-party prompt.");
+            seen_catch_prompt = true;
             if (result == TeraResult::NO_DETECTION){
                 pbf_press_dpad(context, DPAD_DOWN, 160ms, 480ms);
 //                pbf_press_button(context, BUTTON_A, 160ms, 840ms);
@@ -695,10 +776,12 @@ TeraResult exit_tera_win_by_catching(
             continue;
         case 4:
             stream.log("Detected cursor over view summary.");
+            seen_catch_prompt = true;
             pbf_press_button(context, BUTTON_A, 160ms, 840ms);
             continue;
         case 5:
             stream.log("Detected nickname prompt.");
+            seen_catch_prompt = true;
             pbf_press_button(context, BUTTON_B, 160ms, 840ms);
             continue;
         case 1:
@@ -707,6 +790,7 @@ TeraResult exit_tera_win_by_catching(
             if (!summary.detect(stream.video().snapshot())){
                 stream.log("Detected possible (A) Next button.");
                 stop_if_enough_rare_items(stream, context, stop_on_sparkly_items);
+                stop_if_wanted_rewards(stream, context, rewards);
                 pbf_press_button(context, BUTTON_A, 160ms, 840ms);
                 pbf_press_button(context, BUTTON_B, 160ms, 840ms);
                 break;
@@ -732,6 +816,15 @@ TeraResult exit_tera_win_by_catching(
             continue;
         case 8:
             stream.log("Detected overworld.");
+            if (!seen_catch_prompt && result == TeraResult::NO_DETECTION){
+                //  AIPlaysAll: some event raids can be caught only once. After that,
+                //  the game goes to the rewards without asking to catch it.
+                stream.log(
+                    "The game didn't ask to catch this " + STRING_POKEMON + ". It was probably caught before. Going on...",
+                    COLOR_ORANGE
+                );
+                return TeraResult::NOT_CATCHABLE;
+            }
             if (stop_on_shiny && result == TeraResult::NO_DETECTION){
                 throw UserSetupError(
                     stream.logger(),

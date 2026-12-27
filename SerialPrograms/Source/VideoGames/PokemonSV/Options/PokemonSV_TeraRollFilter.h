@@ -13,6 +13,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "CommonFramework/Tools/VideoStream.h"
+#include "CommonTools/Options/StringSelectTableOption.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 
 namespace PokemonAutomation{
@@ -67,7 +68,7 @@ private:
         const ProgramInfo& info, VideoStream& stream, const ImageViewRGB32& screen,
         TeraCardReader& reader, TeraRaidData& data
     ) const;
-    bool check_herba(const TeraRaidData& data) const;
+    bool check_herba(uint8_t stars, const std::set<std::string>& species) const;
 
 public:
     enum class EventCheckMode{
@@ -81,6 +82,10 @@ public:
     SimpleIntegerOption<uint8_t> MAX_STARS;
 
     BooleanCheckBoxOption SKIP_NON_HERBA;
+
+    //  AIPlaysAll: an empty table is every species or every type.
+    StringSelectTableOption SPECIES;
+    StringSelectTableOption TERA_TYPES;
 };
 
 
@@ -88,6 +93,26 @@ public:
 //  Mystica. "pokemon_slugs" are the species that the raid's silhouette fits.
 //  False if the species was not read.
 bool raid_can_have_all_herbas(uint8_t stars, const std::set<std::string>& pokemon_slugs);
+
+//  AIPlaysAll: the species that has this form. "basculegion-male" -> "basculegion".
+//  Returns the slug itself if there is no such species.
+std::string species_of_silhouette(const std::string& slug);
+
+//  AIPlaysAll: the slugs of the silhouette that the user is looking for. A species
+//  in "wanted" stands for all of its forms, a form only for itself and for a
+//  silhouette that doesn't tell the form. If "wanted" is empty, it's all of them.
+std::set<std::string> wanted_silhouettes(
+    const std::set<std::string>& pokemon_slugs,
+    const std::set<std::string>& wanted
+);
+
+//  AIPlaysAll: false if there are types in "wanted" and this isn't one of them.
+//  "tera_type" is empty if it was not read.
+bool is_wanted_tera_type(const std::string& tera_type, const std::set<std::string>& wanted);
+
+//  AIPlaysAll: false if "Skip Non-Herba Raids" would skip every raid of the
+//  wanted species.
+bool can_find_wanted_herba_raid(uint8_t min_stars, uint8_t max_stars, const std::set<std::string>& wanted);
 
 void add_tests_TeraRollFilter(UnitTestDatabase& database);
 

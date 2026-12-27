@@ -59,9 +59,7 @@ private:
 };
 
 
-bool reset_game_to_gamemenu(ConsoleHandle& console, ProControllerContext& context){
-    from_home_close_and_reopen_game(console, context, true);
-
+static bool wait_for_gamemenu(ConsoleHandle& console, ProControllerContext& context){
     Milliseconds timeout = GameSettings::instance().START_GAME_WAIT0;
 
     {
@@ -93,6 +91,25 @@ bool reset_game_to_gamemenu(ConsoleHandle& console, ProControllerContext& contex
 
 //    // Now the game has opened:
 //    return openedgame_to_gamemenu(console, context, GameSettings::instance().START_GAME_WAIT);
+    return true;
+}
+bool reset_game_to_gamemenu(ConsoleHandle& console, ProControllerContext& context){
+    from_home_close_and_reopen_game(console, context, true);
+    return wait_for_gamemenu(console, context);
+}
+bool enter_started_game(
+    const ProgramInfo& info,
+    ConsoleHandle& console, ProControllerContext& context,
+    Milliseconds post_wait_time
+){
+    bool ok = wait_for_gamemenu(console, context) && gamemenu_to_ingame(console, context);
+    if (!ok){
+        dump_image(console.logger(), info, console.video(), "StartGame");
+        return false;
+    }
+    console.log("Entered game! Waiting out grace period.");
+    pbf_wait(context, post_wait_time);
+    context.wait_for_all_requests();
     return true;
 }
 

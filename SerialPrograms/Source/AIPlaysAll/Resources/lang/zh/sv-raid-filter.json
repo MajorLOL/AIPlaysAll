@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll：按宝可梦和太晶属性选择团体战，并在获得指定奖励时停止（朱／紫）。",
+ "<b>Wanted Pokémon:</b><br>Only take raids of these Pokémon. Leave the table empty to take all of them. All forms of a Pokémon count. The program compares the silhouette. If it doesn't recognize it, it skips the raid.<br>IVs are not visible before the catch, and resetting the game gives the same raid again. The program \"Box Sorter\" can sort what you caught by the number of \"Best\" IVs.": "<b>想要的宝可梦：</b><br>只参加这些宝可梦的团体战。表格留空则全部参加。同一宝可梦的所有形态都算。程序会比较剪影。如果无法识别，就会跳过该团体战。<br>捕捉之前看不到个体值，重置游戏后出现的还是同一场团体战。程序“Box Sorter”可以按“最棒”个体值的数量整理你捕捉到的宝可梦。",
+ "<b>Wanted Tera Types:</b><br>Only take raids of these Tera Types. Leave the table empty to take all of them.": "<b>想要的太晶属性：</b><br>只参加这些太晶属性的团体战。表格留空则全部参加。",
+ "<b>Stop at Rewards:</b> (experimental)<br>Stop the program if the rewards contain this many of one of these items. Leave the table empty to turn this off.<br>The program stops while the rewards are on the screen. That is before the next save, so resetting the game then brings you back to the front of this raid.<br>This needs the game language. It was not tested with a real game yet. The program stops with an error if it cannot read any reward in 3 raids in a row.": "<b>获得指定奖励时停止：</b>（实验性）<br>如果奖励中有这么多个表格里的某种道具，则停止程序。表格留空则关闭此功能。<br>程序会在奖励还显示在画面上时停止。这时还没有进行下一次存档，所以此时重置游戏会回到这场团体战之前。<br>需要设置游戏语言。尚未在真实的游戏中测试。如果连续 3 场团体战都读不到任何奖励，程序会报错并停止。",
+ "Tera Type": "太晶属性",
+ "Item": "道具",
+ "Amount": "数量",
+ "Counted": "计数方式"
+}

@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : le Tera Multi-Farmer (Écarlate et Violet) peut faire chercher un nouveau raid à l'hôte.",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>Chercher un nouveau raid à chaque fois (expérimental) :</b><br>L'hôte ne réinitialise pas le jeu pour refaire le même raid. Il avance sa date d'un jour jusqu'à trouver un raid qui passe le filtre, sauvegarde devant et l'héberge. L'hôte garde ses récompenses. Seule l'horloge de l'hôte est changée. Son heure ne doit pas être synchronisée."
+}

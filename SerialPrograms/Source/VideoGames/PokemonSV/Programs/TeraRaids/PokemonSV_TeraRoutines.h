@@ -25,7 +25,7 @@ namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonSV{
 
-
+class TeraRewardTracker;
 
 
 
@@ -121,10 +121,12 @@ void join_raid(
 //  Exit a Tera raid after winning without catching.
 //  The entry point is with the catch/no-catch option up.
 //  Upon returning, you will be in the overworld.
+//  AIPlaysAll: "rewards" stops the program at chosen rewards. nullptr if there are none.
 void exit_tera_win_without_catching(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
-    size_t stop_on_sparkly_items
+    size_t stop_on_sparkly_items,
+    TeraRewardTracker* rewards = nullptr
 );
 
 
@@ -145,6 +147,7 @@ enum class TeraResult{
     NO_DETECTION,
     NOT_SHINY,
     SHINY,
+    NOT_CATCHABLE,  //  AIPlaysAll: The game didn't ask to catch it.
 };
 
 //  Exit a Tera raid after winning by catching.
@@ -152,6 +155,8 @@ enum class TeraResult{
 //  Returns the result of the caught Pokemon.
 //  Upon returning, you will be in the overworld except if it is shiny and
 //  "stop_on_shiny == true', then you will be in the summary of the shiny.
+//  AIPlaysAll: some event raids can be caught only once. After that, the game goes
+//  to the rewards without asking to catch it. This then exits without catching.
 TeraResult exit_tera_win_by_catching(
     ProgramEnvironment& env,
     VideoStream& stream, ProControllerContext& context,
@@ -160,7 +165,8 @@ TeraResult exit_tera_win_by_catching(
     EventNotificationOption& notification_nonshiny,
     EventNotificationOption& notification_shiny,
     bool stop_on_shiny, size_t stop_on_sparkly_items,
-    std::atomic<uint64_t>* stat_shinies
+    std::atomic<uint64_t>* stat_shinies,
+    TeraRewardTracker* rewards = nullptr
 );
 
 

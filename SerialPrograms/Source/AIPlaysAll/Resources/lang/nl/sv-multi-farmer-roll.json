@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: de Tera Multi-Farmer (Scarlet en Violet) kan de host een nieuwe raid laten zoeken.",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>Elke keer een nieuwe raid zoeken (experimenteel):</b><br>De host reset het spel niet om dezelfde raid nog eens te spelen. Hij zet zijn datum steeds een dag verder tot er een raid is die door het filter komt, slaat ervoor op en host hem. De host houdt zijn beloningen. Alleen de klok van de host verandert. Zijn tijd mag niet gesynchroniseerd zijn."
+}

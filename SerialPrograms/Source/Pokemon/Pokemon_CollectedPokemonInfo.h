@@ -45,6 +45,8 @@ struct CollectedPokemonInfo{
     OriginMark origin_mark = OriginMark::NONE;
     std::string language_of_origin = "";
     uint8_t level = 0; // 0 when not read by the program.
+    //  AIPlaysAll: how many of the six IVs the judge calls "Best". Empty when not read by the program.
+    std::optional<uint8_t> best_ivs = std::nullopt;
 };
 
 bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs);
@@ -62,6 +64,7 @@ bool operator==(const CollectedPokemonInfo& lhs, const CollectedPokemonInfo& rhs
 // - Alpha: Alpha pokemon should be at front.
 // - Ball slug: pokemon with a ball slug that's smaller in the alphabetical order should be at front.
 // - Gender: Male should be at front, then comes female, and genderless is last
+// - Best IVs: pokemon with more IVs that the judge calls "Best" should be at front.
 // Each rule type also has a "reverse" which if true, reverses above ordering for that rule type.
 // If user does not give a preference ruleset, sort by dex number.
 bool operator<(const std::optional<CollectedPokemonInfo>& lhs, const std::optional<CollectedPokemonInfo>& rhs);

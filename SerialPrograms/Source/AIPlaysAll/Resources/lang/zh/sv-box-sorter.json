@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll：Box Sorter（朱／紫）整理盒子里的宝可梦。",
+ "Sort the Pokémon in your boxes by Tera type, nature, species and more.": "按太晶属性、性格、种类等整理盒子里的宝可梦。",
+ "Open your boxes in the game, on the first tab (\"Party and Boxes\"), at the first box to sort. Boxes next to each other need short and different names.<br>To sort by nature or IVs you need the judge function of the boxes.<br>What the program cannot read stays where it is. If you stop the program while it holds a Pokémon, press B in the game to put it back.": "在游戏中打开盒子，停在第一个标签页（“Party and Boxes”），并切换到要整理的第一个盒子。相邻的盒子需要使用简短且不同的名称。<br>要按性格或个体值整理，需要盒子的评价功能。<br>程序无法读取的内容会留在原处。如果在程序拿着宝可梦时停止程序，请在游戏中按 B 把它放回去。",
+ "<b>Only Read:</b><br>Do not move anything. The output files show what is in the boxes and how it would be sorted.": "<b>仅读取：</b><br>不移动任何东西。输出文件会显示盒子里有什么，以及会如何整理。",
+ "<b>Output File:</b><br>What is in the boxes goes to &lt;output_file&gt;.json before anything moves, and how it will be sorted to &lt;output_file&gt;-sorted.json.": "<b>输出文件：</b><br>在移动任何东西之前，盒子里的内容会保存到 &lt;output_file&gt;.json，整理后的顺序会保存到 &lt;output_file&gt;-sorted.json。"
+}

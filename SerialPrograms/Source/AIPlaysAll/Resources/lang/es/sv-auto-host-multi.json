@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll: Auto-Host Multi-Game (Escarlata y Púrpura) organiza por turnos incursiones de varios juegos y usuarios.",
+ "Auto-host the Tera raids of several games and users in turn. (experimental)<br>Every save must stand in front of its den, saved there, with autosave off. Every user needs their own Nintendo Switch Online membership to host online.": "Organiza automáticamente, por turnos, las teraincursiones de varios juegos y usuarios. (experimental)<br>Cada partida debe estar guardada delante de su incursión, con Autosave desactivado. Para organizarlas en línea, cada usuario necesita su propia suscripción a Nintendo Switch Online.",
+ "<b>Games:</b><br>The program plays this list from top to bottom, again and again.<br>Game 1 is the first game on the HOME screen when the program starts, Game 2 the second. User 1 is the first user on the \"Select a user\" screen.": "<b>Juegos:</b><br>El programa recorre esta lista de arriba abajo, una y otra vez.<br>Game 1 es el primer juego de la pantalla HOME al empezar el programa, Game 2 el segundo. User 1 es el primer usuario de la pantalla para elegir usuario.",
+ "Raids": "Incursiones",
+ "Description": "Descripción",
+ "<b>Failures before the Next Game:</b><br>Go on with the next line of the list if a raid fails this many times in a row.": "<b>Fallos antes del siguiente juego:</b><br>Pasa a la siguiente línea de la lista si una incursión falla este número de veces seguidas."
+}

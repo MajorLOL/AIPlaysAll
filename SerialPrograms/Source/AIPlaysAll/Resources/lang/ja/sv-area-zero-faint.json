@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: エリアゼロの色違い探し（スカーレット・バイオレット）は、ポケモンがひんしになっても続けられます。",
+ "<b>Go On if Your Pokémon Faints (experimental):</b><br>If it faints while running away from a battle, run away with the next Pokémon of your party and heal at the station before going on. Take at least 2 Pokémon that can fight. If this is off, the program stops.": "<b>ポケモンがひんしになっても続ける（実験的）：</b><br>バトルから逃げる途中でひんしになったら、手持ちの次のポケモンで逃げ、観測ユニットで回復してから続けます。戦えるポケモンを2匹以上連れて行ってください。オフのときは、プログラムが停止します。",
+ "Fainted": "ひんし"
+}

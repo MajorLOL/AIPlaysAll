@@ -67,6 +67,14 @@ std::vector<BBQuests> process_quest_list(
     uint8_t& eggs_hatched
 );
 
+//  AIPlaysAll: open the quest panel and replace the quest at this position (0 is the top).
+//  This costs BP: check first if there is enough.
+void reroll_quest(
+    const ProgramInfo& info,
+    VideoStream& stream, ProControllerContext& context,
+    size_t position
+);
+
 //Take the current quest and calls the function to do it, then checks the quest was successful. Returns true if so.
 bool process_and_do_quest(
     ProgramEnvironment& env,

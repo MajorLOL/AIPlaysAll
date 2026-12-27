@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll: Box Sorter（スカーレット・バイオレット）はボックスのポケモンを整理します。",
+ "Sort the Pokémon in your boxes by Tera type, nature, species and more.": "ボックスのポケモンを、テラスタイプ、せいかく、種類などで並べ替えます。",
+ "Open your boxes in the game, on the first tab (\"Party and Boxes\"), at the first box to sort. Boxes next to each other need short and different names.<br>To sort by nature or IVs you need the judge function of the boxes.<br>What the program cannot read stays where it is. If you stop the program while it holds a Pokémon, press B in the game to put it back.": "ゲームでボックスを開き、最初のタブ（「Party and Boxes」にあたるタブ）で、整理する最初のボックスを表示してください。隣り合うボックスには、短くて異なる名前が必要です。<br>せいかくや個体値で並べ替えるには、ボックスのジャッジ機能が必要です。<br>プログラムが読み取れなかったものは、元の場所に残ります。ポケモンをつかんでいる間にプログラムを停止した場合は、ゲームでBを押して元に戻してください。",
+ "<b>Only Read:</b><br>Do not move anything. The output files show what is in the boxes and how it would be sorted.": "<b>読み取りのみ：</b><br>何も動かしません。出力ファイルで、ボックスの中身と、どのように並べ替えられるかを確認できます。",
+ "<b>Output File:</b><br>What is in the boxes goes to &lt;output_file&gt;.json before anything moves, and how it will be sorted to &lt;output_file&gt;-sorted.json.": "<b>出力ファイル：</b><br>ボックスの中身は、何かを動かす前に&lt;output_file&gt;.jsonに保存され、並べ替え後の順番は&lt;output_file&gt;-sorted.jsonに保存されます。"
+}
