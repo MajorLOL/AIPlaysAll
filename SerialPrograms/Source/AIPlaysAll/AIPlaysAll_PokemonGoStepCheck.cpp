@@ -679,8 +679,57 @@ private:
     bool m_menu;
 };
 
+//  25 December 2026, 22:46: the quests were due on the first look at the map after a catch, and one of them gave a Pokémon (START ENCOUNTER).
+class QuestReward : public CaughtOne{
+public:
+    //  The Pokémon before it was caught, or it fled after its two balls.
+    explicit QuestReward(bool caught_before) : CaughtOne(true, false){
+        map = true;
+        m_map.enc.throws = 2;
+        m_map.enc.caught = caught_before;
+        m_map.enc.t_result = caught_before ? t - 1 : 0;
+    }
+
+    int balls_before = -1;                          //  the balls that were counted when its catch screen opened
+
+    //  The menu with the quests, the catch, and the first look at the map after it.
+    void reward(){
+        State state;
+        const double end = t + 200;
+        do{
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }while (t < end && !(map && balls_before >= 0));
+        Map::reset_encounter(*this, m_map);
+    }
+
+    bool quests_due(const cv::Mat&) override{ return balls_before < 0; }
+    QString claim_quests() override{
+        t += 55;
+        show("encounterScreen");
+        return "catch";
+    }
+    double do_encounter(const cv::Mat&) override{   //  (one ball, and the "TOTAL XP" screen comes)
+        balls_before = m_map.enc.throws;
+        m_map.enc.start = m_map.enc.start == 0 ? t : m_map.enc.start;
+        m_map.enc.throws++;
+        m_map.enc.t_throw = t;
+        show("menusScreen");
+        return 6;
+    }
+};
+
 int check_caught(QStringList& report){
     int failed = 0;
+    for (const bool before : {true, false}){
+        QuestReward game(before);
+        game.reward();
+        const int timelines = (int)game.told.filter("catch timeline: ").size();
+        if (game.balls_before != 0 || game.caught != 1 || game.fled != (before ? 0 : 1) || timelines != (before ? 2 : 1)){
+            report << QString("FAILED: the Pokémon of a quest is counted on in the %1 one before it: %2 balls, %3 caught, %4 fled (%5)")
+                .arg(before ? "caught" : "fled").arg(game.balls_before).arg(game.caught).arg(game.fled).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
     auto check = [&](CaughtOne& game, int caught, double most, const char* what){
         const double took = game.leave();
         if (game.caught != caught || game.others != 0 || took > most || game.told.contains("RESTARTED")){
