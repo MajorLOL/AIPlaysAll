@@ -963,6 +963,10 @@ bool charges_first(int move){
     return move >= 0 && MOVES.count(AutoStoryDex::moves()[(size_t)move].name) != 0;
 }
 
+bool is_leech_seed(int move){
+    return move >= 0 && AutoStoryDex::moves()[(size_t)move].name == std::string("LEECH SEED");
+}
+
 //  Turns this move takes to bring the foe down, as estimated, its misses
 //  included. "least": by the least a hit does, 85 percent of what the formula
 //  gives (fixed damage excepted). 99: it does nothing to it. -1: not known.
@@ -1088,6 +1092,35 @@ int weakest_move_slot(const StoryBattleMemory& memory, const StoryBattleSettings
     return best;
 }
 
+//  The slot of LEECH SEED where it is worth its turn against this foe, with
+//  "foe_hp" (0 to 1) left; -1 otherwise. (It misses a GRASS Pokemon, and hurts
+//  the player's own where LIQUID OOZE is the foe's ability.)
+int leech_seed_slot(const StoryBattleMemory& memory, const StoryBattleSettings& settings,
+                    const SpeciesInfo* foe, double foe_hp, uint8_t excluded){
+    if (!settings.trainer_battle || memory.foe_seeded || memory.seed_picks >= 2 ||
+        foe == nullptr || foe->hp == 0 || foe->defense == 0 || foe_hp <= 0 || !can_estimate(settings) ||
+        foe->type1 == Type::GRASS || foe->type2 == Type::GRASS
+    ){
+        return -1;
+    }
+    const std::string name = foe->slug;
+    if (name == "tentacool" || name == "tentacruel"){
+        return -1;
+    }
+    int slot = -1;
+    double hit = 0;
+    for (int i = 0; i < 4; i++){
+        if ((excluded & (1 << i)) || memory.moves[i] < 0){
+            continue;
+        }
+        if (is_leech_seed(memory.moves[i])){
+            slot = i;
+        }
+        hit = std::max(hit, move_score(memory.moves[i], settings, foe));
+    }
+    return slot >= 0 && leech_seed_saves_a_turn(foe_hp, hit / hp_at(foe->hp, estimated_foe_level(settings))) ? slot : -1;
+}
+
 BattleMoveOption slot_option(int slot){
     switch (slot){
     case 0: return BattleMoveOption::MOVE_1;
@@ -1097,6 +1130,57 @@ BattleMoveOption slot_option(int slot){
     }
 }
 
+
+//  The slots to leave out of the next pick (bit mask), by what the battle
+//  showed so far.
+uint8_t moves_left_out(
+    Logger& logger, StoryBattleMemory& memory,
+    const StoryBattleSettings& settings, const SpeciesInfo* opponent
+){
+    if (((memory.no_pp | memory.refused.refused_now()) & 0x0f) == 0x0f){
+        memory.no_pp = 0;   //  Then something was wrong. Try them all again.
+    }
+
+    //  The ones that cannot be used now. The ones refused a turn ago (the
+    //  foe's DISABLE) are left out a while longer, as long as another one does
+    //  damage.
+    const uint8_t unusable = (uint8_t)(memory.no_pp | memory.refused.refused_now());
+    const uint8_t skipped = (uint8_t)(memory.no_pp | memory.refused.left_out());
+    uint8_t excluded = (uint8_t)(skipped | memory.useless | memory.probe);
+    if ((excluded & 0x0f) == 0x0f){
+        excluded = (uint8_t)(skipped | memory.useless);
+    }
+    if ((excluded & 0x0f) == 0x0f){
+        excluded = unusable;
+    }
+    //  Nothing left that does damage once the "useless" moves are left
+    //  out, but one of them does damage and has PP: its "took none" was a
+    //  turn without moving (paralyzed, asleep, confused) or a miss, not a
+    //  move that does nothing to the foe. Mt. Moon, 5 December 2026: TACKLE
+    //  "took none" of a PARAS (STUN SPORE) twice and was left out, VINE WHIP
+    //  ran out of PP, and GROWL was used 16 turns in a row until the party
+    //  fainted.
+    {
+        auto does_damage = [&](uint8_t left_out){
+            for (int i = 0; i < 4; i++){
+                if ((left_out & (1 << i)) == 0 && move_score(memory.moves[i], settings, opponent) > 0){
+                    return true;
+                }
+            }
+            return false;
+        };
+        if (!does_damage(excluded) && does_damage(unusable)){
+            logger.log(
+                "Only moves without damage are left: trying the moves that \"took none\" or were refused again.",
+                COLOR_ORANGE
+            );
+            memory.useless = 0;
+            excluded = unusable;
+        }
+    }
+    memory.probe = 0;
+    return excluded;
+}
 
 //  The move list is open: pick the best move and use it. "weakest": the
 //  weakest move that does damage instead (to weaken a Pokemon to catch).
@@ -1114,6 +1198,9 @@ void use_best_move(
             foe_hp = read_foe_hp(screen);
         }
     }
+    if (memory.last_slot >= 0 && memory.list_back == 0){
+        memory.refused.turn(memory.last_slot);
+    }
     if (opponent != nullptr && opponent != memory.foe_for_hp){
         //  Another foe: start over.
         memory.reset_foe();
@@ -1129,6 +1216,13 @@ void use_best_move(
     }else if (memory.last_slot >= 0 && memory.last_slot < 4 && memory.foe_hp >= 0 && foe_hp >= 0){
         const int slot = memory.last_slot;
         const int move = memory.moves[slot];
+        if (is_leech_seed(move) && !memory.foe_seeded){
+            //  An eighth of its HP at the end of the turn.
+            memory.foe_seeded = foe_hp < memory.foe_hp - 0.05;
+            if (!memory.foe_seeded){
+                console.log("LEECH SEED took none of the foe's HP (a miss, or a turn without moving).", COLOR_ORANGE);
+            }
+        }
         if (move >= 0 && base_damage(AutoStoryDex::moves()[(size_t)move]) > 0){
             const std::string name = AutoStoryDex::moves()[(size_t)move].name;
             if (foe_hp < memory.foe_hp - 0.01){
@@ -1192,45 +1286,14 @@ void use_best_move(
             //  A new move in this slot: its PP is full.
             memory.no_pp &= (uint8_t)~(1 << i);
             memory.pp_used[i] = 0;
+            memory.refused.new_move(i);
         }
     }
-    if ((memory.no_pp & 0x0f) == 0x0f){
-        memory.no_pp = 0;   //  Then something was wrong. Try them all again.
-    }
-
-    uint8_t excluded = (uint8_t)(memory.no_pp | memory.useless | memory.probe);
-    if ((excluded & 0x0f) == 0x0f){
-        excluded = (uint8_t)(memory.no_pp | memory.useless);
-    }
-    if ((excluded & 0x0f) == 0x0f){
-        excluded = memory.no_pp;
-    }
-    //  Nothing left that does damage once the "useless" moves are left
-    //  out, but one of them does damage and has PP: its "took none" was a
-    //  turn without moving (paralyzed, asleep, confused) or a miss, not a
-    //  move that does nothing to the foe. Mt. Moon, 5 December 2026: TACKLE
-    //  "took none" of a PARAS (STUN SPORE) twice and was left out, VINE WHIP
-    //  ran out of PP, and GROWL was used 16 turns in a row until the party
-    //  fainted.
-    {
-        auto does_damage = [&](uint8_t left_out){
-            for (int i = 0; i < 4; i++){
-                if ((left_out & (1 << i)) == 0 && move_score(memory.moves[i], settings, opponent) > 0){
-                    return true;
-                }
-            }
-            return false;
-        };
-        if (!does_damage(excluded) && does_damage(memory.no_pp)){
-            console.log("Only moves without damage are left: trying the moves that \"took none\" again.", COLOR_ORANGE);
-            memory.useless = 0;
-            excluded = memory.no_pp;
-        }
-    }
-    memory.probe = 0;
+    uint8_t excluded = moves_left_out(console, memory, settings, opponent);
+    const int seed_slot = weakest ? -1 : leech_seed_slot(memory, settings, opponent, foe_hp, excluded);
     int cursor_slot = 0;
     for (int attempt = 0; attempt < 4; attempt++){
-        int slot = -1;
+        int slot = attempt == 0 ? seed_slot : -1;
         if (weakest){
             slot = weakest_move_slot(memory, settings, opponent, excluded);
         }
@@ -1292,6 +1355,7 @@ void use_best_move(
     if (cursor_slot >= 0 && cursor_slot < 4 && memory.pp_used[cursor_slot] < 255){
         memory.pp_used[cursor_slot]++;
     }
+    memory.seed_picks += is_leech_seed(memory.moves[cursor_slot]) ? 1 : 0;
     pbf_press_button(context, BUTTON_A, 160ms, 840ms);
     context.wait_for_all_requests();
 }
@@ -2149,6 +2213,15 @@ double move_value(int move, const StoryBattleSettings& settings){
 int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
     return best_move_slot(moves, settings, find_species(foe), 0);
 }
+int story_pick_move(
+    Logger& logger, StoryBattleMemory& memory, const StoryBattleSettings& settings,
+    const std::string& foe, double foe_hp
+){
+    const SpeciesInfo* opponent = find_species(foe);
+    const uint8_t excluded = moves_left_out(logger, memory, settings, opponent);
+    const int seed_slot = leech_seed_slot(memory, settings, opponent, foe_hp, excluded);
+    return seed_slot >= 0 ? seed_slot : best_move_slot(memory.moves, settings, opponent, excluded);
+}
 int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
     return turns_to_win(moves, settings, find_species(foe));
 }
@@ -2214,6 +2287,7 @@ StoryBattleResult run_story_battle(
     memory.battles++;
     memory.last_slot = -1;
     memory.list_back = 0;
+    memory.refused.battle_over();
     memory.caught.clear();
     memory.shiny = false;
     memory.shiny_species.clear();
@@ -2234,6 +2308,7 @@ StoryBattleResult run_story_battle(
 
     //  The active Pokemon's types count for the moves (same-type bonus).
     StoryBattleSettings settings = base_settings;
+    settings.trainer_battle = kind == StoryBattleKind::TRAINER;
 
     //  Team play (trainer battles): the battle order of the team (team
     //  indexes, the active first; the in-battle party menu shows this
@@ -2492,6 +2567,9 @@ StoryBattleResult run_story_battle(
     //  caught or run from. The first one wanted fainted.)
     int early_text_waits = 0;
     int early_list_backs = 0;
+    //  "IVYSAUR's TACKLE is disabled!" since the last battle menu: the move
+    //  list comes back by itself, and the same move is refused again.
+    bool disabled_read = false;
     //  Turns with only a white text box seen, one after the other.
     int white_in_row = 0;
     bool white_last = false;
@@ -2863,6 +2941,7 @@ StoryBattleResult run_story_battle(
             memory.menu_seen = true;
             last_activity = current_time();
             memory.list_back = 0;   //  The last pick went through.
+            disabled_read = false;
             if (wild && !mark_checked){
                 //  The game's own word on the species: the ball mark of the
                 //  foe's box (at the first menu: a status would clear it).
@@ -3809,6 +3888,7 @@ StoryBattleResult run_story_battle(
                 note_win(text);
                 note_loss(text);
                 note_pc(text);
+                disabled_read |= story_says_disabled(text);
                 if (story_says(text, "grew to")){
                     memory.level_up_seen = true;
                     memory.level_ups++;
@@ -4042,16 +4122,40 @@ StoryBattleResult run_story_battle(
                         break;
                     }
                     console.log("The move list is open. Picking a move.", COLOR_ORANGE);
-                    if (pressed_blind){
+                    if (pressed_blind && !disabled_read){
                         memory.list_back = 0;
-                    }else if (memory.last_slot >= 0 && ++memory.list_back >= 2){
-                        //  The move picked last did not happen, twice: no PP
-                        //  left. (Once is also a press the game missed.)
-                        console.log("Move " + std::to_string(memory.last_slot + 1) + " seems to be out of PP.", COLOR_ORANGE);
-                        memory.no_pp |= (uint8_t)(1 << memory.last_slot);
+                    }else if (memory.last_slot >= 0 && (++memory.list_back >= 2 || disabled_read)){
+                        //  The move picked last did not happen, twice (once is
+                        //  also a press the game missed), or the game said
+                        //  why: the foe's DISABLE, or no PP left.
+                        const int slot = memory.last_slot;
+                        const int move = memory.moves[slot];
+                        const std::string name = move >= 0
+                            ? std::string(AutoStoryDex::moves()[(size_t)move].name)
+                            : "Move " + std::to_string(slot + 1);
+                        //  (Those picks took no PP.)
+                        memory.pp_used[slot] = (uint8_t)std::max(0, (int)memory.pp_used[slot] - memory.list_back);
+                        if (is_leech_seed(move)){
+                            memory.seed_picks = std::max(0, memory.seed_picks - memory.list_back);
+                        }
+                        if (memory.refused.refuse(
+                            slot, disabled_read, memory.pp_used[slot],
+                            move >= 0 ? (int)AutoStoryDex::moves()[(size_t)move].pp : 0
+                        )){
+                            console.log(name + " seems to be out of PP.", COLOR_ORANGE);
+                            memory.no_pp |= (uint8_t)(1 << slot);
+                        }else{
+                            console.log(
+                                name + (disabled_read ? " is disabled" : " was refused (disabled, maybe)") +
+                                ": another move for " + std::to_string(StoryRefusedMoves::TURNS) + " turns, then it again." +
+                                (memory.last_texts.empty() ? std::string() : " The last text: \"" + memory.last_texts.back() + "\""),
+                                COLOR_ORANGE
+                            );
+                        }
                         memory.last_slot = -1;
                         memory.list_back = 0;
                     }
+                    disabled_read = false;
                     std::string slug;
                     const SpeciesInfo* opponent = read_opponent(console, slug, settings.legendary_species);
                     use_best_move(console, context, settings, memory, opponent);
@@ -4072,6 +4176,7 @@ StoryBattleResult run_story_battle(
                     note_win(text);
                     note_loss(text);
                     note_pc(text);
+                    disabled_read |= story_says_disabled(text);
                 }
                 //  Only a text box: before the battle is certain, maybe no
                 //  battle at all (a white area at the bottom of the

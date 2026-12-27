@@ -75,6 +75,11 @@ bool story_says_prize(const std::string& text);
 //  wrong, as far as no other text of the game comes near.
 bool story_says_lost(const std::string& text);
 
+//  Whether "text" says that the move just picked cannot be used now: "IVYSAUR's
+//  TACKLE is disabled!" (the foe's DISABLE). Not the text of DISABLE itself
+//  ("was disabled!"), nor its end ("IVYSAUR is disabled no more!").
+bool story_says_disabled(const std::string& text);
+
 //  Whether "text", of the party menu in a battle, says that the Pokemon that
 //  is out cannot leave: "X can't be switched out!" (a move such as MEAN LOOK,
 //  FIRE SPIN or WRAP, or its own INGRAIN) or "X's SHADOW TAG prevents

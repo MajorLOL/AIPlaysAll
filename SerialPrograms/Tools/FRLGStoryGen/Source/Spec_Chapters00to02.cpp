@@ -187,7 +187,11 @@ Json CHAPTER2(){
         obj({
             {"id", "C2_01_RUNNING_SHOES_ROUTE3"}, {"chapter", 2},
             {"title", "Running Shoes, Route 3 to the Pokemon Center at Mt. Moon"},
-            {"steps", {
+            //  Three POTIONs for the trainers in Mt. Moon (900 of the prize money
+            //  so far): the program uses them there in battle, below a third of
+            //  the lead's HP. WARTORTLE, trained for BROCK to level 12 only, gets
+            //  past Super Nerd Miguel in 96 of 100 tries with them, in 68 without.
+            {"steps", buy("MAP_PEWTER_CITY_MART", {2, 3}, 1, 3, "BuyPotions") + Json{
                 //  PewterCity_EventScript_RunningShoesAideTriggerTop (VAR_MAP_SCENE_PEWTER_CITY == 1).
                 go("MAP_PEWTER_CITY", {{46, 21}}, "ToRunningShoesAide", {.trigger = true}),
                 cutscene(8000, 90000, "Running Shoes"),
