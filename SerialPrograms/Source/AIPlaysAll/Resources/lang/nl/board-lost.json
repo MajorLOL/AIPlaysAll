@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: het board raakte tijdens een run los van de computer, in deze taal.",
+ "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "Start vanzelf opnieuw vanaf de laatste save zodra het board (%1) weer met deze computer is verbonden. Sluit deze melding om dat te voorkomen.",
+ "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "De USB-kabel tussen het board en deze computer raakte los, of het board startte opnieuw op. Controleer die kabel: rechtstreeks in de computer is beter dan in een hub.",
+ "Press Start when the light Board is green again.": "Druk op Start als het lampje Board weer groen is."
+}

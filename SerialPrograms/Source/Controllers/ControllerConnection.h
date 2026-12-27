@@ -63,6 +63,9 @@ public:
     struct ButtonProgress{
         //  The board said something in the last seconds (it is asked every second).
         bool answers = false;
+        //  It did not, and it did not even confirm what was sent to it: its
+        //  cable to the computer is out, or it restarted.
+        bool silent = false;
         //  How many commands it has carried out since it was connected.
         uint64_t finished = 0;
         //  How long the command it should be busy with is past its time.

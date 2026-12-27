@@ -1708,6 +1708,10 @@ std::string story_last_save_text(const StoryProgress& story, int64_t stopped){
 }
 
 std::string story_next_text(const RestartDecision& decision){
+    if (decision.restart && !decision.board.empty()){
+        return "Starts again by itself from the last save when the board (" + decision.board + ") is connected to the computer again (" +
+            decision.why + "). To prevent that, close the error card on the programs page.";
+    }
     if (decision.restart){
         return "Starts again by itself from the last save in " + std::to_string(RESTART_WAIT_MS / 1000) + " seconds (" + decision.why +
             "). To prevent that, close the error card on the programs page.";
@@ -3076,6 +3080,47 @@ int run_discord_self_check(QString& log){
         in.now += 5 * MIN;
         in.saved_at = "C11_03 step 4";
         check(same.decide(in).restart, "a run that saved further: again");
+
+        //  The board came loose from the computer: again when it is back, and it
+        //  is no failure from that save.
+        RestartRules loose;
+        in.now = 2500 * MIN;
+        in.saved_at = "C11_02 step 95";
+        in.end = RunEnd::BOARD_LOST;
+        in.board = "COM4";
+        d = loose.decide(in);
+        check(d.restart && d.board == "COM4" && d.at == in.now + RESTART_WAIT_MS && d.why == "restart 1 of 3 in an hour",
+            "a lost board: started again when that board is back");
+        const std::string back = story_next_text(d);
+        check(back.find("when the board (COM4) is connected") != std::string::npos && back.find("60 seconds") == std::string::npos,
+            "the message says that it waits for the board");
+        in.now += 5 * MIN;
+        in.saved_at.clear();
+        in.end = RunEnd::GAME_FAILURE;
+        d = loose.decide(in);
+        check(d.restart && d.board.empty(), "the first failure in the game from that save after it: again, without waiting for a board");
+        in.now += 5 * MIN;
+        in.end = RunEnd::BOARD_LOST;
+        check(loose.decide(in).restart, "the board again, before a save: again");
+        in.now += 5 * MIN;
+        in.end = RunEnd::GAME_FAILURE;
+        d = loose.decide(in);
+        check(!d.restart && d.why.find("does not get past") != std::string::npos,
+            "then the second failure in the game from the same save: not again");
+        in.now += 120 * MIN;
+        in.end = RunEnd::BOARD_LOST;
+        in.allowed = false;
+        in.not_allowed.clear();
+        check(!loose.decide(in).restart, "a lost board with the option off: not started again");
+        in.allowed = true;
+        for (int c = 0; c < 3; c++){
+            in.now += 1 * MIN;
+            check(loose.decide(in).restart, "a lost board, 1 to 3 in an hour: again");
+        }
+        in.now += 1 * MIN;
+        check(!loose.decide(in).restart, "a cable that keeps coming loose: not a fourth time in the hour");
+        in.end = RunEnd::GAME_FAILURE;
+        in.board.clear();
 
         //  At most 3 in an hour; an hour later again.
         RestartRules hour;

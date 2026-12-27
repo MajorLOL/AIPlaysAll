@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Das Board hat sich während eines Laufs vom Computer gelöst, in dieser Sprache.",
+ "Starts again by itself from the last save when the board (%1) is connected to this computer again. Close this message to prevent it.": "Startet von selbst neu ab dem letzten Speicherstand, sobald das Board (%1) wieder mit diesem Computer verbunden ist. Schließe diese Meldung, um das zu verhindern.",
+ "The USB cable between the board and this computer came loose, or the board restarted. Check that cable: straight into the computer is better than into a hub.": "Das USB-Kabel zwischen dem Board und diesem Computer hat sich gelöst, oder das Board hat neu gestartet. Prüfe dieses Kabel: direkt am Computer ist besser als an einem Hub.",
+ "Press Start when the light Board is green again.": "Drücke Start, wenn das Lämpchen Board wieder grün ist."
+}
