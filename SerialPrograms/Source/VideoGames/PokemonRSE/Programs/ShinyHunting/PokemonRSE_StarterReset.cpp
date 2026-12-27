@@ -82,6 +82,7 @@ StarterReset::StarterReset()
     })
 {
     PA_ADD_OPTION(TARGET);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -112,6 +113,8 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "RSE-StarterReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     bool shiny_starter = false;
     while (!shiny_starter){
@@ -192,12 +195,14 @@ void StarterReset::program(SingleSwitchProgramEnvironment& env, ProControllerCon
         pictures.add(screen);
         ShinyNumberDetector shiny_checker(COLOR_YELLOW);
         shiny_starter = shiny_checker.read(env.console.logger(), screen);
+        pace.looked(shiny_starter, TARGET.database().find(TARGET.current_value())->slug);
 
         if (shiny_starter){
             env.log_info("Shiny starter detected!");
             stats.shinystarter++;
+            env.update_stats();
             //  AIPlaysAll: which starter it is.
-            send_program_status_notification(env, NOTIFICATION_SHINY_STARTER, "Shiny starter found: " + TARGET.database().find(TARGET.current_value())->display + "!", screen, true);
+            send_program_status_notification(env, NOTIFICATION_SHINY_STARTER, "Shiny starter found: " + TARGET.database().find(TARGET.current_value())->display + "! " + pace.result(), screen, true);
         }else{
             env.log_info("Starter is not shiny.");
             env.log_info("Soft resetting.");

@@ -80,6 +80,7 @@ LegendaryReset::LegendaryReset()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -101,6 +102,8 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "FRLG-LegendaryReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     while (true){
         switch (TARGET){
@@ -156,6 +159,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
         //handle_encounter will wait for "POKEMON appeared!"
         bool legendary_shiny = handle_encounter(env.console, context, false);
         pictures.add(env.console.video().snapshot());
+        pace.looked(legendary_shiny, TARGET == Target::walk_up ? "ho-oh" : TARGET == Target::snorlax ? "snorlax" : "");
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();
@@ -165,7 +169,7 @@ void LegendaryReset::program(SingleSwitchProgramEnvironment& env, ProControllerC
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon the program resets for.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );

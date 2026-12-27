@@ -102,6 +102,7 @@ PrizeCornerReset::PrizeCornerReset()
     PA_ADD_OPTION(WARNING);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -214,10 +215,16 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
     //  it would look at the same old Pokemon after every reset.
     require_party_size(env.console, context, 6 - NUM_REDEEM);
 
+    //  AIPlaysAll: the prizes that are the same in both games, for Goals and Catches.
+    const size_t slot = SLOT.current_value();
+    const std::string species = slot == 0 ? "abra" : slot == 1 ? "clefairy" : slot == 4 ? "porygon" : "";
+
     bool shiny_found = false;
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "FRLG-PrizeCornerReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     while (!shiny_found){
         for (uint16_t i = 0; i < NUM_REDEEM; i++){
@@ -234,6 +241,7 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
 
             ShinySymbolDetector shiny_checker(COLOR_YELLOW);
             bool check = shiny_checker.read(env.console.logger(), screen);
+            pace.looked(check, species);
 
             if (check){
                 env.log("Shiny found!");
@@ -245,7 +253,7 @@ void PrizeCornerReset::program(SingleSwitchProgramEnvironment& env, ProControlle
                     COLOR_YELLOW,
                     "Shiny found!",
                     //  AIPlaysAll: which Pokemon the program resets for.
-                    {{"Target:", SLOT.database().find(SLOT.current_value())->display}}, "",
+                    {{"Target:", SLOT.database().find(SLOT.current_value())->display}, {"Hunt:", pace.result()}}, "",
                     screen,
                     true
                 );

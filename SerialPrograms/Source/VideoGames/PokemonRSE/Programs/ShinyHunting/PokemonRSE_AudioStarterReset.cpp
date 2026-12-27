@@ -89,6 +89,7 @@ AudioStarterReset::AudioStarterReset()
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(RESET_PICTURES);
     PA_ADD_OPTION(RESET_WAIT);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -115,6 +116,8 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
     bool shiny_starter = false;
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "RSE-AudioStarterReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     while (!shiny_starter){
         float shiny_coefficient = 1.0;
@@ -303,6 +306,7 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
         starter_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
         context.wait_for_all_requests();
         pictures.add(env.console.video().snapshot());
+        pace.looked(res2 == 0, TARGET.database().find(TARGET.current_value())->slug);
         if (res2 == 0){
             env.log_info("Shiny starter detected!");
             stats.shinystarter++;
@@ -313,7 +317,7 @@ void AudioStarterReset::program(SingleSwitchProgramEnvironment& env, ProControll
                 COLOR_YELLOW,
                 "Shiny starter found!",
                 //  AIPlaysAll: which Pokemon it is.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );

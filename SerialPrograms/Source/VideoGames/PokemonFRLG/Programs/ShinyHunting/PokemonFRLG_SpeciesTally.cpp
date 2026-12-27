@@ -7,12 +7,16 @@
 
 #include <algorithm>
 #include <vector>
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/PrettyPrint.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "Pokemon/Resources/Pokemon_PokemonNames.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_WildEncounterReader.h"
+#include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
+#include "AIPlaysAll/AIPlaysAll_HuntLog.h"
 #include "PokemonFRLG_SpeciesTally.h"
 
 namespace PokemonAutomation{
@@ -46,28 +50,65 @@ SpeciesTallyOption::SpeciesTallyOption()
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , SPECIES("<b>Species:</b>", LockMode::LOCK_WHILE_RUNNING)
     , COUNTS(
         "<b>Seen this run:</b>",
         LockMode::READ_ONLY,
         "-", ""
     )
+    , DETAILS(
+        "<b>Nature, IVs and shiny value (only on mGBA):</b><br>A console does not show them in a wild battle.",
+        LockMode::READ_ONLY,
+        "-", ""
+    )
 {
     PA_ADD_OPTION(LANGUAGE);
+    PA_ADD_OPTION(STOP_FOR);
+    PA_ADD_OPTION(SPECIES);
     PA_ADD_STATIC(COUNTS);
+    PA_ADD_STATIC(DETAILS);
 }
 
 bool SpeciesTallyOption::enabled() const{
     return LANGUAGE != Language::None;
 }
 
-void SpeciesTallyOption::reset(){
+void SpeciesTallyOption::start(ConsoleHandle& console, ProController& controller){
     m_counts.clear();
     m_not_read = 0;
     m_total = 0;
+    m_lowest = 65536;
+    m_near = 0;
     COUNTS.set("-");
+    DETAILS.set("-");
+
+    m_list.clear();
+    if (!picks_species()){
+        return;
+    }
+    const bool wishes = STOP_FOR == AIPlaysAll::StopFor::WISHES;
+    m_list = wishes ? AIPlaysAll::HuntLog::instance().wishes("PokemonFRLG") : SPECIES.species();
+    if (!enabled() && !AIPlaysAll::can_read_gen3_memory(controller)){
+        throw UserSetupError(
+            console,
+            "Set the game language under \"Encounters per Species\": without it the program cannot see which shinies to pass by."
+        );
+    }
+    if (m_list.empty()){
+        throw UserSetupError(
+            console,
+            wishes
+                ? "The wish list is empty. Fill it in Goals and Catches, or set \"Stop for\" to \"Every shiny\"."
+                : "The list of species is empty. Add the species, or set \"Stop for\" to \"Every shiny\"."
+        );
+    }
 }
 
-std::string SpeciesTallyOption::count(ConsoleHandle& console, bool shiny){
+bool SpeciesTallyOption::wants(const std::string& species) const{
+    return AIPlaysAll::shiny_is_wanted(STOP_FOR, m_list, species);
+}
+
+std::string SpeciesTallyOption::read_again(ConsoleHandle& console) const{
     if (!enabled()){
         return std::string();
     }
@@ -75,13 +116,26 @@ std::string SpeciesTallyOption::count(ConsoleHandle& console, bool shiny){
     VideoOverlaySet overlays(console.overlay());
     reader.make_overlays(overlays);
     VideoSnapshot screen = console.video().snapshot();
-    PokemonFRLG_WildEncounter encounter = reader.read_encounter(console.logger(), LANGUAGE, screen, {});
+    return reader.read_encounter(console.logger(), LANGUAGE, screen, {}).name;
+}
 
-    std::string name;
-    if (!encounter.name.empty()){
-        const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(encounter.name);
-        name = names != nullptr ? names->display_name() : encounter.name;
-        m_counts[name]++;
+SpeciesSeen SpeciesTallyOption::count(ConsoleHandle& console, ProController& controller, bool shiny){
+    SpeciesSeen seen;
+    seen.memory = AIPlaysAll::read_gen3_opponent(console.logger(), controller);
+    if (seen.memory){
+        seen.slug = AIPlaysAll::FrlgMemory::species_slug(seen.memory->national);
+    }
+    if (seen.slug.empty()){
+        if (!enabled()){
+            return seen;
+        }
+        seen.slug = read_again(console);
+    }
+
+    if (!seen.slug.empty()){
+        const Pokemon::PokemonNames* names = Pokemon::get_pokemon_name_nothrow(seen.slug);
+        seen.name = names != nullptr ? names->display_name() : seen.slug;
+        m_counts[seen.name]++;
     }else{
         m_not_read++;
     }
@@ -91,12 +145,26 @@ std::string SpeciesTallyOption::count(ConsoleHandle& console, bool shiny){
     COUNTS.set(text);
     console.log(
         "Encounter " + std::to_string(m_total) + ": "
-        + (name.empty() ? std::string("species not read") : (shiny ? "shiny " : "") + name)
+        + (seen.name.empty() ? std::string("species not read") : (shiny ? "shiny " : "") + seen.name)
         + ". So far: " + text
     );
-    return name;
-}
 
+    if (seen.memory){
+        const uint32_t value = AIPlaysAll::gen3_shiny_value(*seen.memory);
+        if (value >= 8){
+            m_lowest = std::min(m_lowest, value);
+            m_near += value < 16 ? 1 : 0;
+        }
+        DETAILS.set(
+            seen.name + ": " + AIPlaysAll::gen3_details(*seen.memory) + ". " +
+            (m_lowest > 65535
+                ? std::string()
+                : "Closest to a shiny in this run: " + tostr_u_commas(m_lowest) + " (below 8 is one). Below 16: " +
+                  tostr_u_commas(m_near) + ".")
+        );
+    }
+    return seen;
+}
 
 
 }

@@ -103,6 +103,7 @@ LegendaryRunAway::LegendaryRunAway()
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
@@ -288,6 +289,8 @@ void LegendaryRunAway::program(SingleSwitchProgramEnvironment& env, ProControlle
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "FRLG-LegendaryRunAway", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     while (true){
         if (TARGET == Target::hooh){
@@ -304,6 +307,7 @@ void LegendaryRunAway::program(SingleSwitchProgramEnvironment& env, ProControlle
         
         bool legendary_shiny = handle_encounter(env.console, context, true);
         pictures.add(env.console.video().snapshot());
+        pace.looked(legendary_shiny, TARGET == Target::hooh ? "ho-oh" : "lugia");
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();
@@ -312,7 +316,7 @@ void LegendaryRunAway::program(SingleSwitchProgramEnvironment& env, ProControlle
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon the program resets for.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );

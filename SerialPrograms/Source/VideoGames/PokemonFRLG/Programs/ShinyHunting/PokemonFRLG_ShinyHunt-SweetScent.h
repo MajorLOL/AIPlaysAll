@@ -28,7 +28,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
-#include "PokemonFRLG_SpeciesTally.h"
+#include "PokemonFRLG_WildHunt.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -67,6 +67,7 @@ private:
     EnumDropdownOption<Method> METHOD;
     SimpleIntegerOption<uint8_t> FROM_LAST;
     SpeciesTallyOption SPECIES_TALLY;
+    AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

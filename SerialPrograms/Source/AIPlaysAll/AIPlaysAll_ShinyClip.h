@@ -34,6 +34,7 @@
 #define PokemonAutomation_AIPlaysAll_ShinyClip_H
 
 #include <stdint.h>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -111,13 +112,15 @@ std::string shiny_species_text(const std::string& species);
 //  then "fields" (where it was, what happens to it) and the counters of the
 //  program, as every notification has them. After it, the clip of the last
 //  seconds (send_shiny_clip()). Empty "species": the field is left out (a
-//  program that does not read it).
+//  program that does not read it). "before_clip": what the program does
+//  between the message and the clip, such as the console's own recording.
 void send_shiny_found(
     ProgramEnvironment& env, VideoStream& stream,
     EventNotificationOption& settings,
     const std::string& program,
     const std::string& species,
-    std::vector<std::pair<std::string, std::string>> fields = {}
+    std::vector<std::pair<std::string, std::string>> fields = {},
+    const std::function<void()>& before_clip = nullptr
 );
 
 //  The fields of that message (for the test).

@@ -12,6 +12,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 
 namespace PokemonAutomation{
@@ -56,6 +57,7 @@ private:
     BooleanCheckBoxOption TAKE_VIDEO;
 
     AIPlaysAll::ResetPicturesOption RESET_PICTURES;
+    AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_SHINY;
