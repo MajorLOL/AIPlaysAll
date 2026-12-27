@@ -1,0 +1,17 @@
+{
+ "<b>Do Not Offer Shinies:</b><br>The program knows them by the symbol that the box shows.": "<b>色違いは交換に出さない：</b><br>ボックスに表示されるマークで見分けます。",
+ "<b>First Box of the First Console:</b><br>The number in its name, such as Box 5. With 0 the trade begins in the box that opens.": "<b>1台目の最初のボックス：</b><br>Box 5のように、名前に付いている番号です。0の場合は、最初に開いたボックスから始めます。",
+ "<b>First Box of the Second Console:</b><br>The number in its name, such as Box 5. With 0 the trade begins in the box that opens.": "<b>2台目の最初のボックス：</b><br>Box 5のように、名前に付いている番号です。0の場合は、最初に開いたボックスから始めます。",
+ "<b>First Box:</b><br>The number in its name, such as Box 5. 0: not chosen yet. The program offers <b>every</b> Pokémon in the chosen boxes.": "<b>最初のボックス：</b><br>Box 5のように、名前に付いている番号です。0：まだ選んでいません。選んだボックスのポケモンは<b>すべて</b>交換に出します。",
+ "<b>Link Code:</b><br>The code you agreed on. Not one that others choose too, such as 1234 5678.": "<b>リンクコード：</b><br>相手と決めたコードです。1234 5678のように、ほかの人も選びそうなコードは避けてください。",
+ "<b>Maximum Number of Trades:</b><br>Stop after this many. 0: only at the end of the boxes.": "<b>交換の最大回数：</b><br>この回数で終わります。0：ボックスの最後まで続けます。",
+ "<b>Number of Boxes:</b>": "<b>ボックスの数：</b>",
+ "<b>Own Link Code:</b><br>Only without a random code. Not one that others choose too, such as 1234 5678.": "<b>自分で決めるリンクコード：</b><br>ランダムなコードを使わない場合だけです。1234 5678のように、ほかの人も選びそうなコードは避けてください。",
+ "<b>Partner:</b><br>Over the Internet, the game needs Nintendo Switch Online.": "<b>交換相手：</b><br>インターネットで交換するには、Nintendo Switch Onlineへの加入が必要です。",
+ "<b>Random Link Code:</b><br>The program makes a new code each time and types it on both consoles.": "<b>ランダムなリンクコード：</b><br>毎回新しいコードを作り、2台に入力します。",
+ "<b>Wait for the Connection (seconds):</b><br>How long the two consoles may look for each other.": "<b>接続を待つ時間（秒）：</b><br>2台のゲーム機がお互いを探せる時間。",
+ "<b>Wait for the Partner (seconds):</b><br>How long the partner may take to connect, and to answer each offer.": "<b>交換相手を待つ時間（秒）：</b><br>相手がつながるまでと、こちらが出すたびに相手が答えるまで、どれだけ待つかです。",
+ "Connect With a Link Code First (experimental)": "先にリンクコードで接続する（実験的）",
+ "Connect with a link code and trade the chosen boxes one by one, with one console. <b>Only with a partner you agreed this with:</b> your own second console, or a friend. What you trade away is gone. Start on the overworld. The game must be in English, and the boxes must have their own names (Box 1, Box 2...). <b>Experimental:</b> not tried in a real trade yet. Stay with it the first time, and begin with Pokémon that you can do without.": "リンクコードで接続し、選んだボックスのポケモンを、1台のゲーム機で1匹ずつ交換します。<b>先に話を決めておいた相手とだけ使ってください：</b>自分の2台目のゲーム機か、友だちです。交換に出したポケモンは戻ってきません。フィールドで始めてください。ゲームは英語にし、ボックスは元の名前（Box 1、Box 2...）のままにしてください。<b>実験的：</b>本物の交換ではまだ試していません。初回はそばで見守り、いなくなってもかまわないポケモンから始めてください。",
+ "Start with both consoles on the overworld, not in a trade. The program opens the Link Trade on both, types the same code and goes on once they are connected. Only between your own two consoles. Both games must be in English. Not tried on two consoles yet: stay with it the first time.": "2台ともフィールドにいて、交換中ではない状態で始めてください。プログラムは2台で通信交換（Link Trade）を開き、同じコードを入力し、つながったら先へ進みます。自分の2台のゲーム機の間でだけ使ってください。どちらのゲームも英語にしてください。2台のゲーム機ではまだ試していません。初回はそばで見守ってください。"
+}

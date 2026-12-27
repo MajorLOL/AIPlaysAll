@@ -170,6 +170,10 @@ struct SetupRequest{
     bool vita_token_kept = false;
     //  A Switch with custom firmware and sys-botbase ("sysbot", on the page of the boards): its "IP:port".
     QString sysbot_host;
+    //  A Raspberry Pi as the controller of a Switch ("switchpi", there too): its
+    //  address, and whether its token is kept.
+    QString switch_pi_host;
+    bool switch_pi_token_kept = false;
     //  "Test the connection": the console is asked whether it answers (one
     //  line, then what to try after a line break). On a thread of its own.
     //  Empty: the button is not offered.
@@ -337,8 +341,8 @@ struct SetupResult{
     //  The board question was answered or skipped.
     bool board_done = false;
     //  The board that was chosen: "pico", "pico2", "esp32", "esp32s3", or
-    //  "other"; what was picked instead of one: "sysbot" or "virtualpad"; empty
-    //  when skipped.
+    //  "other"; what was picked instead of one: "sysbot", "switchpi" or
+    //  "virtualpad"; empty when skipped.
     QString board;
     //  The board that was plugged in works already (SetupRequest::board_ready_check):
     //  its steps were left out. "board_port": where it is.

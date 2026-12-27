@@ -22,6 +22,7 @@
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Setup.h"
+#include "AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_WiiU.h"
@@ -236,6 +237,8 @@ void fill_net_consoles(SetupRequest& request){
     request.n3ds_host = QString::fromStdString(std::string(settings.N3DS_HOST)).trimmed();
     request.vita_token_kept = vita_token_there();
     request.sysbot_host = QString::fromStdString(std::string(settings.SYSBOT_HOST)).trimmed();
+    request.switch_pi_host = kept_switch_pi();
+    request.switch_pi_token_kept = switch_pi_token_kept(request.switch_pi_host);
     request.net_check = [](const QString& console, const QString& host, const QString& token, QString& message){
         return check_net_console(console, host, token, message);
     };
@@ -276,6 +279,9 @@ bool check_net_console(const QString& code, const QString& host_typed, const QSt
     if (code == "sysbot"){
         return check_sysbot(host, message);
     }
+    if (code == SWITCH_PI_CODE){
+        return check_switch_pi(host, token_typed, message);
+    }
     message = "Not a console over the network: " + code;
     return false;
 }
@@ -284,6 +290,13 @@ bool keep_net_console(const QString& code, const QString& host_typed, const QStr
     if (code == VIRTUAL_PAD_CODE){
         keep_virtual_pad(true);
         global_logger_tagged().log("Setup: this installation uses a virtual controller on this computer, and no board.");
+        return true;
+    }
+    if (code == SWITCH_PI_CODE){
+        if (!keep_switch_pi(host_typed, token_typed, error)){
+            return false;
+        }
+        global_logger_tagged().log("Setup: this installation uses the Raspberry Pi at " + host_typed.trimmed().toStdString() + " as the controller, and no board.");
         return true;
     }
     if (!is_net_console(code) && code != "sysbot"){
@@ -387,6 +400,9 @@ int net_consoles_self_test(QStringList& report){
     check(!check_made_up_sysbot("", address, message) && first_line() == tr_ui("%1 connects but gives no answer: another program is probably using sys-botbase.").arg(address) && message.count('\n') == 3, "one that is busy with another program is named so, with what to do (" + message + ")");
     QString error;
     check(!keep_net_console("switch", "1.2.3.4", "", error) && !error.isEmpty(), "only those three are kept");
+    check(!check_net_console(SWITCH_PI_CODE, "", "", message) && !message.isEmpty(), "a Raspberry Pi: no address, no test");
+    check(!check_net_console(SWITCH_PI_CODE, "raspberrypi", "", message) && message.count('\n') == 1, "and an address in numbers (" + message + ")");
+    check(!keep_net_console(SWITCH_PI_CODE, "raspberrypi", "", error) && !error.isEmpty(), "which is kept only then");
     check(takes_virtual_pad("psremote") && takes_virtual_pad("xboxremote") && takes_virtual_pad("steam"), "a virtual controller for what this computer plays");
     check(!takes_virtual_pad("switch") && !takes_virtual_pad("ps3") && !takes_virtual_pad("psdirect") && !takes_virtual_pad(""), "and for no console with a board of its own");
     return failures;
