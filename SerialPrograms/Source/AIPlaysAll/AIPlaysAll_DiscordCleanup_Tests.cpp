@@ -149,6 +149,9 @@ public:
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         const int64_t now = 1800000000000;
+        //  First: without a loop on this thread, Qt does not tell the server that
+        //  somebody asks.
+        QEventLoop loop;
         struct Case{
             const char* name;
             std::vector<int> statuses;
@@ -186,7 +189,6 @@ public:
                 },
                 [&](const std::string& text, bool){ said.push_back(text); }
             );
-            QEventLoop loop;
             QTimer poll;
             int polls = 0;
             QObject::connect(&poll, &QTimer::timeout, &loop, [&]{
