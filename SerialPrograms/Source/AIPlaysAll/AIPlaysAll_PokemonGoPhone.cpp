@@ -908,19 +908,24 @@ void AgentHost::save_seen(const Fight::Known& known){
     write_seen(m_options.folder + "/battle_seen.json", known);
 }
 
-//  battle_mine.json: {"species|cp": [move ids, left to right]} - the buttons of our Pokémon as earlier fights read them.
+//  battle_mine.json: {"species|cp": [move ids, left to right]} - the buttons of our Pokémon as earlier fights read them.  An entry with an attack that
+//  the species cannot have is that of another Pokémon and is left out (27 December 2026: a Raichu with Ice Beam, a Stunfisk with Power-Up Punch and a
+//  Lapras with Hurricane, from fights with three others): its buttons are read again.
 std::map<QString, QStringList> AgentHost::load_mine(){
     bool ok = false;
     const QJsonObject all = read_object(m_options.folder + "/battle_mine.json", ok);
     std::map<QString, QStringList> mine;
     for (auto it = all.begin(); it != all.end() && ok; ++it){
+        const QString species = it.key().section('|', 0, 0);
         QStringList ids;
+        bool possible = !species.isEmpty();
         for (const QJsonValue& v : it.value().toArray()){
             if (v.isString() && !v.toString().isEmpty()){
                 ids << v.toString();
+                possible = possible && Battle::can_have(species, v.toString());
             }
         }
-        if (!ids.isEmpty() && ids.size() <= 2){
+        if (possible && !ids.isEmpty() && ids.size() <= 2){
             mine[it.key()] = ids;
         }
     }
