@@ -40,7 +40,8 @@ Milliseconds gba_frames(uint32_t frames);
 class ResetWaitOption : public BatchOption{
 public:
     //  "emerald": the program is also for Emerald, so its option names that game.
-    explicit ResetWaitOption(bool emerald);
+    //  "ticked": as the program comes, it is ticked: one that starts with Emerald chosen.
+    explicit ResetWaitOption(bool emerald, bool ticked = false);
 
     //  The wait for the try that comes now, once per reset. "dry_battery": the
     //  game has just said that its battery is dry.

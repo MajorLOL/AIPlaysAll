@@ -150,6 +150,11 @@ public:
     double brightest(const Area& area) const;
     //  How bright a part is on average, and how much that differs from pixel to pixel.
     std::pair<double, double> brightness(const Area& area) const;
+    //  How much of a part has a color, 0 to 1. The search is in black and white: this is for what only its color tells.
+    double colored(const Area& area, const std::function<bool(int red, int green, int blue)>& color) const;
+    //  A part as it is in the picture of the phone, in color and full size, to read what is written there.
+    QImage picture_of(const Area& area) const{ return m_picture.copy(pixels(area)); }
+    QRect pixels(const Area& area) const;
 
 private:
     cv::Rect box(const Area& area) const;
@@ -158,6 +163,16 @@ private:
     QImage m_picture;
     cv::Mat m_gray;             //  the game only, 720 high (half of FGA's units)
 };
+
+
+//  The line with the Noble Phantasm of a support. Its text is white, and yellow when the Noble Phantasm is at level 5.
+//  At its end stands "Lv.3", with an arrow behind it when the Noble Phantasm was made stronger.
+struct PhantasmLine{
+    bool yellow = false;
+    QImage level;               //  only that end, and larger: what stands before it, in any language, confuses the text finder
+};
+constexpr int LEVEL_PIXELS = 3;     //  of that picture, for each of FGA's units
+PhantasmLine phantasm_line(const QImage& line);
 
 
 //  ---- The small pictures
@@ -170,7 +185,7 @@ enum class Pic{
     BUSTER, ARTS, QUICK, WEAK, RESIST, STUN, IMMOBILIZED, STUN_BUSTER, STUN_ARTS, STUN_QUICK,
     //  The list of supports
     SUPPORT_SCREEN, SUPPORT_EXTRA, SUPPORT_SETUP, SUPPORT_NOT_FOUND, SUPPORT_REFRESH,
-    SUPPORT_BAR_TOP, SUPPORT_BAR_MOVED, SUPPORT_BAR_BOTTOM, SUPPORT_NO_CE, GRAND_CE, FRIEND, GUEST, FOLLOW, LIMIT_BROKEN,
+    SUPPORT_BAR_TOP, SUPPORT_BAR_MOVED, SUPPORT_BAR_BOTTOM, SUPPORT_NO_CE, GRAND_CE, FRIEND, GUEST, FOLLOW, LIMIT_BROKEN, SKILL_TEN,
     //  Around a battle
     MENU, STAMINA, START_QUEST, SELECTED_PARTY, STORY_SKIP, RETRY, CLOSE, INVENTORY_FULL, WITHDRAW, REPEAT,
     RESULT, BOND, BOND_10, CE_DETAILS, MASTER_EXP, MASTER_LEVEL, DROPS, QUEST_REWARD, RANK_UP,

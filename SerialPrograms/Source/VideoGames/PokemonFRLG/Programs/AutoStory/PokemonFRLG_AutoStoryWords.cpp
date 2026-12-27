@@ -62,6 +62,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"transferred", "fue enviad|se envio"},
     {"pc was full", "estaba llena|estaba lleno"},
     {"dodged", "esquivo la"},
+    {"is disabled", "culpa de anul"},
     {"game over", "se acabo el tiempo"},
     {"out of", "no te quedan"},
     {"safari", "safari"},
@@ -584,6 +585,10 @@ bool story_says_lost(const std::string& text){
     return false;
 }
 
+bool story_says_disabled(const std::string& text){
+    return story_says(text, "is disabled") && text.find("no more") == std::string::npos;
+}
+
 bool story_says_cannot_leave(const std::string& text){
     if (story_says(text, "switched") || story_says(text, "switching") || story_says(text, "prevents")){
         return true;
@@ -793,6 +798,9 @@ std::string story_words_test_failures(){
         {"\xc2\xa1" "METAPOD es el POK\xc3\xa9MON enviado\npor CAZABICHOS JAIME!", {}, {"transferred"}},
         {"\xc2\xa1" "Esquiv\xc3\xb3 la BALL! \xc2\xa1" "No has podido\natrapar a este POK\xc3\xa9MON!", {"dodged"}, {"gotcha", "was caught"}},
         {"\xc2\xa1" "PIDGEY esquiv\xc3\xb3\nel ataque!", {}, {"dodged"}},
+        {"\xc2\xa1" "IVYSAUR no puede usar\nPLACAJE por culpa de ANULACI\xc3\x93N!", {"is disabled"}, {}},
+        {"\xc2\xa1" "PLACAJE de IVYSAUR\nfue desactivado con ANULACI\xc3\x93N!", {}, {"is disabled"}},
+        {"\xc2\xa1" "IVYSAUR se\nha liberado de ANULACI\xc3\x93N!", {}, {"is disabled"}},
         {"ENCARGADO: \xc2\xa1No te quedan m\xc3\xa1s\nSAFARI BALLS! \xc2\xa1Se acab\xc3\xb3 el tiempo!", {"game over", "out of", "safari"}, {}},
         {"\xc2\xa1" "Esto se acab\xc3\xb3!", {}, {"game over"}},
         //  The party menu.

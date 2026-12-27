@@ -49,6 +49,10 @@ public:
     //  "before_clip": what the program does between the message and the clip.
     bool met(bool shiny, const std::function<void()>& before_clip = nullptr);
 
+    //  A battle on the way that was run from before its name could be read (the
+    //  AutoStory's walks do that). It counts for the pace, not for a species.
+    void passed();
+
     //  The last one.
     const SpeciesSeen& seen() const{ return m_seen; }
 

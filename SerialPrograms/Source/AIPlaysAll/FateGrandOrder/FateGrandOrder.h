@@ -17,9 +17,11 @@
 #ifndef PokemonAutomation_AIPlaysAll_FateGrandOrder_H
 #define PokemonAutomation_AIPlaysAll_FateGrandOrder_H
 
+#include <memory>
 #include "CommonFramework/Panels/PanelList.h"
 
 namespace PokemonAutomation{
+    class ComputerProgramInstance;
 namespace AIPlaysAll{
 namespace FateGrandOrder{
 
@@ -34,8 +36,9 @@ protected:
     virtual std::vector<PanelEntry> make_panels() const override;
 };
 
-//  How many programs the list has (for the test).
+//  How many programs the list has, and the page of Farm a Quest (for the tests).
 size_t program_count();
+std::unique_ptr<ComputerProgramInstance> make_farm_quest();
 
 
 }
