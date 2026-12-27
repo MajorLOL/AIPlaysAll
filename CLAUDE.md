@@ -38,7 +38,7 @@ shares no git history with Pokémon Automation.
 | `mGBA/` | The separate mGBA's `bridge.lua`, and the guide to the built-in mGBA, `--play-story` and AI Comparison. |
 | `SerialPrograms/TesterPictures/`, `SerialPrograms/FrameReplay/` | Pictures and frames of testers' faults, kept as tests. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `aiplaysall-linux-release.yml` (puts the Linux, and a beta's macOS, files on the release), `aiplaysall-go-models.yml` (the Pokémon GO models on the release `go-models-1`), `frlg-storygen.yml` (the AutoStory headers and guides are what the generator writes), `switch-wake.yml` and `switch2-wireless.yml` (the two firmwares), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `aiplaysall-linux-release.yml` (puts the Linux, and a beta's macOS, files on the release), `aiplaysall-go-models.yml` (the Pokémon GO models on the release `go-models-1`), `frlg-storygen.yml` (the AutoStory headers and guides are what the generator writes), `switch-wake.yml` and `switch2-wireless.yml` (the two firmwares), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes), `codeql.yml` (code scanning, see below). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -72,6 +72,9 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   the agent, and `python3 -m unittest discover -s tests` for the Auto play guide. CI runs
   the agent's tests in the Windows and Linux builds, and the guide's in `mobile-python.yml`
   (Python 3.12 with pinned versions, only when `Mobile/**` or the GO programs change).
+- **Code scanning:** `codeql.yml` (CodeQL) scans Python and the workflows on a PR that
+  changes them, and C++ once a week. "configurations not found" on a PR is that weekly
+  scan, not a failure. Keep GitHub's "default setup" off: it switches this workflow off.
 
 ## Rules
 

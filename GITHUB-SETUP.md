@@ -38,7 +38,7 @@ Check `Globals.cpp` afterwards: `PROJECT_HOME_URL` ends in `/tree/main` and `PRO
 
 | Setting | Value | Why |
 |---|---|---|
-| Actions permissions | Allow all actions and reusable workflows, **or** "Allow owner, and select non-owner actions" with: `actions/*`, `jurplel/install-qt-action@*`, `hendrikmuhs/ccache-action@*` | The workflow uses these three owners' actions, each pinned by its commit. |
+| Actions permissions | Allow all actions and reusable workflows, **or** "Allow owner, and select non-owner actions" with: `actions/*`, `github/codeql-action@*`, `jurplel/install-qt-action@*`, `hendrikmuhs/ccache-action@*` | The workflows use these four owners' actions, each pinned by its commit. |
 | Workflow permissions | **Read repository contents and packages permissions** | The workflow asks for what it needs by itself: `build` reads; `number` (reserves the build number with a tag), `publish` and `unreserve` write (`contents: write`; `publish` also `actions: read`, and `id-token: write`, `attestations: write` and `artifact-metadata: write` for the attestation). The default stays read so that nothing else can write. |
 | Allow GitHub Actions to create and approve pull requests | Off | Nothing here needs it. |
 | Fork pull request workflows from outside collaborators | **Require approval for all outside collaborators** | A pull request's build runs the code of the pull request, on your runners and your minutes. |
@@ -67,6 +67,7 @@ Do not add a rule that stops the workflow from pushing tags: the job `number` ma
 
 - **Dependency graph**, **Dependabot alerts** and **Dependabot security updates**: on. [`.github/dependabot.yml`](.github/dependabot.yml) already asks for a monthly update of the actions in the workflows and the Python packages of the tests; because they are pinned by commit, a pull request of Dependabot changes the commit and the comment with the version, and the pull request is built as any other.
 - **Secret scanning** and **push protection**: on (free for a public repository). They stop a Claude key or a GitHub token that is pasted into a file from being pushed.
+- **Code scanning**: leave GitHub's own "Default setup" **off**. The workflow [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml) does it: Python and the workflows on the pull requests that change them, C++ once a week. The default setup would switch that workflow off and scan C++ as often as the rest. What it finds is under Security > Code scanning.
 - **Private vulnerability reporting**: on, and say so in [SECURITY.md](SECURITY.md) ("Reporting" says to open an issue; a security hole should not be reported in the open).
 
 ## 4. The token that the AI Assistant uses
