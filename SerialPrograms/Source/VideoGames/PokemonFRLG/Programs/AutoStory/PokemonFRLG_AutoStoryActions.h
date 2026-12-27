@@ -133,7 +133,12 @@ void story_fix_party_order(StoryRuntime& rt, bool force);
 //  The starter must lead (party slot 1). A run stopped while a team member
 //  trained in front, then started again at a later segment, leaves it out
 //  of order: find the starter and swap it back to slot 1.
-void story_check_lead(StoryRuntime& rt);
+//  "training": the step that comes next trains one of these species in front,
+//  with the starter in the party slot "starter_slot" meanwhile. A save made at
+//  the nurse in the middle of it has them so, and so they stay.
+void story_check_lead(
+    StoryRuntime& rt, const std::set<std::string>& training = {}, int starter_slot = 0
+);
 
 //  Use an item from the bag's ITEMS pocket (found by a word of its
 //  description) on a party slot (1-6): an evolution stone.

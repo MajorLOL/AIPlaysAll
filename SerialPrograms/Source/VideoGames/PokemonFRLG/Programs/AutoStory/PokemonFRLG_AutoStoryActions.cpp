@@ -638,7 +638,7 @@ bool story_read_stats(StoryRuntime& rt, int slot, StoryStats& out){
 }
 
 
-void story_check_lead(StoryRuntime& rt){
+void story_check_lead(StoryRuntime& rt, const std::set<std::string>& training, int starter_slot){
     if (rt.team.empty()){
         return;
     }
@@ -671,6 +671,21 @@ void story_check_lead(StoryRuntime& rt){
     }
     if (front.empty() || line.count(front) != 0){
         return;
+    }
+    if (training.count(front) != 0){
+        std::string species;
+        if (story_read_slot(rt, starter_slot, &species) >= 0 && line.count(species) != 0){
+            //  (Swapped back and to the front again by the step, it took three
+            //  minutes more, and the EXP. SHARE that it holds was looked for on
+            //  the starter and in the bag: 27 December 2026.)
+            console.log(
+                "Party slot 1 is " + front + ", in training. The starter is in party slot " +
+                std::to_string(starter_slot) + ": they stay there.",
+                COLOR_BLUE
+            );
+            lead_types(species);
+            return;
+        }
     }
     console.log("Party slot 1 is " + front + ", not the starter. Looking for the starter.", COLOR_ORANGE);
     //  A member trains in front by swapping places with slot 1: the starter
