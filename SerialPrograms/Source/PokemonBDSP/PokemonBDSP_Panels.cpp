@@ -41,6 +41,12 @@
 #include "Programs/RngManipulation/PokemonBDSP_StateRecovery.h"
 #include "Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.h"
 #include "Programs/RngManipulation/PokemonBDSP_SidFinder.h"
+#include "Programs/RngManipulation/PokemonBDSP_StarterRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_WildRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_EggRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_FossilRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_FishingRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_StaticRng.h"
 
 #include "Programs/TestPrograms/PokemonBDSP_ShinyEncounterTester.h"
 #include "Programs/TestPrograms/PokemonBDSP_SoundListener.h"
@@ -109,6 +115,12 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
         ret.emplace_back(make_SingleSwitchProgram<IntroSeedFinder>());
         ret.emplace_back(make_SingleSwitchProgram<SidFinder>());
         ret.emplace_back(make_SingleSwitchProgram<StateRecovery>());
+        ret.emplace_back(make_SingleSwitchProgram<StarterRng>());
+        ret.emplace_back(make_SingleSwitchProgram<WildRng>());
+        ret.emplace_back(make_SingleSwitchProgram<EggRng>());
+        ret.emplace_back(make_SingleSwitchProgram<FossilRng>());
+        ret.emplace_back(make_SingleSwitchProgram<FishingRng>());
+        ret.emplace_back(make_SingleSwitchProgram<StaticRng>());
     }
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         ret.emplace_back("---- Developer Tools ----");
