@@ -99,7 +99,9 @@ void checkpoint_01(
         context.wait_for_all_requests();
         // set settings
         enter_menu_from_overworld(env.program_info(), env.console, context, 0, MenuSide::RIGHT, false);
-        change_settings(env, context, language, attempt_number==0);
+        //  AIPlaysAll: without reading them only when that failed a few times: it counts
+        //  on settings that are as in a new game, and can't tell when they are not.
+        change_settings(env, context, language, attempt_number < 3);
         pbf_mash_button(context, BUTTON_B, 2000ms);
         context.wait_for_all_requests();
 

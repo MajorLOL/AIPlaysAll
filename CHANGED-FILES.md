@@ -1200,6 +1200,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::use_wired_controller_if_refused()`)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The board lets go of the console after Stop (27 December 2026)
+
+- M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp`, `MainWindow.h` (`let_go_of_consoles()`, when the panel of a stopped program is closed)
+- M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`, `ProgramSession.h` (`was_stopped()`)
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp`, `GlobalSettingsPanel.h` (`LET_GO_AFTER_STOP`)
+- M `SerialPrograms/Source/Controllers/ControllerConnection.h` (`let_go()`), `ControllerSession.cpp`, `ControllerSession.h` (`let_go_of_console()`)
+- M `SerialPrograms/Source/Controllers/PABotBase2/PABotBase2_Connection.cpp`, `PABotBase2_Connection.h` (`let_go()`, `take_back()`), `SerialPABotBase2_Connection.cpp` (`AIPlaysAll::take_back_console()`)
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::reach_console_again()`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)
@@ -1411,6 +1421,24 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_AttackCheck.cpp`, `PokemonSV_AttackCheck.h`, `PokemonSV_StrengthSap.cpp`, `PokemonSV_StrengthSap.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_StatsReset.cpp`, `PokemonSV_StatsReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The Auto Story of Scarlet and Violet begins at a new game (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp`, `PokemonSV_AutoStoryNewGame.h` (with their test)
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/PokemonSV_NewGameScreens.cpp`, `PokemonSV_NewGameScreens.h` (with their test)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/sv-new-game.json`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_AutoStory_Segment_00.cpp`, `PokemonSV_AutoStory_Segment_00.h`, `PokemonSV_AutoStory_Segment_01.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.cpp`, `PokemonLZA_AutoStoryNewGame.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## The Options of Scarlet/Violet before version 2.0.1, and dark scenes at the start of a program (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.cpp`, `PokemonSV_MenuOptionPath.h` (with their test)
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp`, `PokemonSV_MenuOption.h`, `PokemonSV_AutoStoryTools.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+- M `SerialPrograms/Source/CommonTools/VisualDetectors/BlackBorderDetector.cpp`, `BlackBorderDetector.h` (`is_screen_size_border()`, with its tests)
 
 ## Trading between two Switches in FireRed and LeafGreen (25 December 2026)
 

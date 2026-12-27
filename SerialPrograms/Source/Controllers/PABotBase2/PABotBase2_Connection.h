@@ -31,7 +31,15 @@ public:
 
     virtual ButtonProgress button_progress() const override;
 
+    //  AIPlaysAll: the board gets the type "None" (AIPlaysAll_LetGo.h).
+    virtual bool let_go() noexcept override;
+
     void auto_select_controller_from_boot();
+
+    //  AIPlaysAll: the board has the type "None" since let_go(), and gets the one
+    //  that it had. Before the connection is ready. False: it is something
+    //  already (it lost its power since), or it cannot be that.
+    bool take_back(ControllerType controller_type);
 
 
 private:

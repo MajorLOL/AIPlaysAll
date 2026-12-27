@@ -411,11 +411,7 @@ void submit_name(ConsoleHandle& console, ProControllerContext& context){
 
 void type_name(ConsoleHandle& console, ProControllerContext& context, const NewGameChoices& choices){
     wait_for_keyboard(console, context);
-    if (choices.language == NewGameLanguage::ChineseSimplified){
-        switch_to_letters(console, context);
-    }else if (choices.language == NewGameLanguage::Korean){
-        switch_korean_to_letters(console, context);
-    }
+    switch_name_keyboard_to_letters(console, context, new_game_ocr_language(choices.language));
     console.log(std::format("AutoStory intro: typing \"{}\".", choices.name));
     FastCodeEntry::type_on_system_keyboard(console, context, choices.name);
     submit_name(console, context);
@@ -474,6 +470,14 @@ void go_to_new_game_home(ConsoleHandle& console, ProControllerContext& context){
 
 Language new_game_ocr_language(NewGameLanguage language){
     return new_game_language_info(language).ocr_language;
+}
+
+void switch_name_keyboard_to_letters(ConsoleHandle& console, ProControllerContext& context, Language language){
+    if (language == Language::ChineseSimplified){
+        switch_to_letters(console, context);
+    }else if (language == Language::Korean){
+        switch_korean_to_letters(console, context);
+    }
 }
 
 std::optional<std::string> new_game_run_problem(std::span<const Pokemon::StoryCheckpoint> rows, const NewGameChoices& choices){

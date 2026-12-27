@@ -83,7 +83,7 @@ What the AI says with a call ("The door is locked, so I look for the key.") is i
 
 In **FireRed and LeafGreen** the tools are those of the AutoStory instead, and every result says what its detectors find on the screen: a text box and its text, a YES/NO question, a battle, the start menu.
 
-In **Pokémon Legends: Z-A** the program's own detectors for the screen also have a say: when they recognize the main menu, the white dialog box at the bottom, the transparent dialog box of a battle or the blue message box (an item received, or a notice), the result says so after the Screen line: "Screen: still now. The program sees: the main menu." The AI is told what that is worth. It is a hint beside the picture, not instead of it: a result without it does not say that nothing of the kind is on the screen, and a detector can be wrong. The other games are not covered yet: their detectors have too few stored pictures for anyone to know how far they can be trusted (see ROADMAP.md).
+In **Legends: Z-A, Sword and Shield, Brilliant Diamond and Shining Pearl, Legends: Arceus, and Scarlet and Violet** the program's own detectors for the screen also have a say: when they recognize a menu, a dialog box, a battle or another screen that they know, the result says so after the Screen line: "Screen: still now. The program sees: the main menu." The AI is told what that is worth. It is a hint beside the picture, not instead of it: a result without it does not say that nothing of the kind is on the screen, and a detector can be wrong. The other games are not covered yet. Which screens of each game: [the roadmap, section 8](../../../docs/roadmap/08-claude-in-the-program.md).
 
 | Tool | What the program does |
 |---|---|

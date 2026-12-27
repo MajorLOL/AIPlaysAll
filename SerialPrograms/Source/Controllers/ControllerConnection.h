@@ -73,6 +73,11 @@ public:
     };
     virtual ButtonProgress button_progress() const{ return ButtonProgress(); }
 
+    //  AIPlaysAll: the console is let go of: for the console the controller is
+    //  unplugged, while the connection to the computer stays. False: this
+    //  connection has nothing that can do that (or it is let go of already).
+    virtual bool let_go() noexcept{ return false; }
+
     ControllerType current_controller() const noexcept{
         return m_current_controller.load(std::memory_order_acquire);
     }

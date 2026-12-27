@@ -276,6 +276,7 @@ std::string ProgramSession::start_program(){
             std::lock_guard<Mutex> error_lock(m_last_error_lock);
             m_last_error.clear();
         }
+        m_was_stopped.store(false, std::memory_order_release);
         m_logger.log("Starting program...");
         m_last_state_change.store(current_time(), std::memory_order_relaxed);
         set_state(ProgramState::RUNNING);
@@ -327,6 +328,7 @@ std::string ProgramSession::stop_program(){
             return "Program is already stopped.";
         case ProgramState::RUNNING:
             m_logger.log("Stopping program...");
+            m_was_stopped.store(true, std::memory_order_release);
             set_state(ProgramState::STOPPING);
             break;
         case ProgramState::STOPPING:

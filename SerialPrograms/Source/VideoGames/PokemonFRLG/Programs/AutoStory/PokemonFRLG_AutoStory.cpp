@@ -595,13 +595,13 @@ AutoStory::AutoStory()
         true
     )
     , RUNNING(
-        "<b>Running (experimental):</b><br>Hold B while walking, twice as fast, once the Running Shoes are "
+        "<b>Running:</b><br>Hold B while walking, twice as fast, once the Running Shoes are "
         "in the bag (Pewter City). Only with \"Check walking on the video\" on, on maps that allow running "
         "and are not dark, and not on rock stairs. A battle on the way still stops the player on a whole "
         "tile; after it the program compares the screen with the one before the run to know where it is. "
-        "Not tested much yet: turn it off if the player gets lost on the way.",
+        "Turn it off if the player gets lost on the way.",
         LockMode::LOCK_WHILE_RUNNING,
-        false
+        true
     )
     , FAST_BATTLES(
         "<b>Faster battles (experimental):</b><br>Go by the screen instead of the clock. A battle ends right after its last text "

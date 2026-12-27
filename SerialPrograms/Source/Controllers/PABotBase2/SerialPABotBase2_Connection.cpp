@@ -9,6 +9,7 @@
 #include <QMessageBox>
 #include "Controllers/SerialPort/SerialPortPollerQt.h"
 #include "AIPlaysAll/AIPlaysAll_Firmware.h"
+#include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #endif
 #include "Common/Cpp/ScopeExit.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -349,6 +350,10 @@ bool SerialPABotBase2_Connection::open_device_connection(){
 
     m_controller_list = m_device->controller_list();
     auto_select_controller_from_boot();
+#ifdef QT_CORE_LIB
+    //  AIPlaysAll: a board that let go of the console at Stop is its controller again.
+    AIPlaysAll::take_back_console(m_logger, *this, m_device_name);
+#endif
     refresh_controller_type();
     return true;
 }

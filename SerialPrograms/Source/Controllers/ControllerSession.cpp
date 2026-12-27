@@ -504,6 +504,22 @@ bool ControllerSession::set_controller(ControllerType controller_type){
 void ControllerSession::set_controller_of_program(ControllerType controller_type){
     change_controller(controller_type, true);
 }
+//  AIPlaysAll: see the header.
+ControllerType ControllerSession::let_go_of_console(){
+    //  "m_reset_lock" keeps the connection alive. Not (m_state_lock): this waits
+    //  for the board.
+    std::lock_guard<Mutex> lg0(m_reset_lock);
+    ControllerConnection* connection;
+    {
+        ReadSpinLock lg1(m_state_lock);
+        connection = m_connection.get();
+    }
+    if (connection == nullptr || !connection->is_ready()){
+        return ControllerType::None;
+    }
+    const ControllerType type = connection->current_controller();
+    return connection->let_go() ? type : ControllerType::None;
+}
 bool ControllerSession::change_controller(ControllerType controller_type, bool even_if_locked){
 //    cout << "ControllerSession::set_controller()" << endl;
     std::shared_ptr<const ControllerDescriptor> device;
