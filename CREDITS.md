@@ -28,7 +28,8 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
   - The screen readers in `PokemonFRLG/Inference` and `Overworld` (branch `frlg/mail-glitch-activation`): PcScreenReader, ItemListReader, MoneyBoxReader, NamingScreenDetector, OptionMenuReader, PartyMemberMenuReader, SaveCardReader, SummaryMovesReader, TeachScreenReader, TeachTextReader, BattleFlashWatcher, BattleHpBarReader, BattleScreenDetector, BattleTextBoxDetector and PokemonCenterFloorReader. They are tested on pictures from [dayfine/CommandLineTests](https://github.com/dayfine/CommandLineTests).
   - RngTargetSearch, RngPlan and RngPlanTracker in `PokemonFRLG/Programs/RngManipulation`.
   - The AutoStory of Legends: Z-A ([pull request #644](https://github.com/dayfine/Arduino-Source/pull/644) of the fork, branch `plza/lean`, commit `f398f80c`): `PokemonLZA/Programs/AutoStory` with its 27 checkpoints, the readers it uses in `PokemonLZA/Inference`, `Pokemon/AutoStory` (the engine), `CommonTools/ScreenEvents`, `CommonTools/ScreenMachine` and the reader and typing of the Switch's keyboard (`NintendoSwitch_SystemKeyboard*`). Later fixes from [GamePilot](https://github.com/dayfine/GamePilot), where the same story is played on. Its frames are in dayfine's CommandLineTests too (branch `plza/autostory`).
-  - The AutoStory of Sword and Shield ([GamePilot](https://github.com/dayfine/GamePilot), commit `6ce8851c`, MIT): the checkpoints 00.00 through 01.16, and how it walks, reads the screens, gets through texts and battles and makes a new game, written anew in C++ from its OCaml in `PokemonSwSh/Programs/AutoStory`. Its frames are used by the tests, from GamePilot itself.
+  - The way to a Mystery Gift in Legends: Z-A ([GamePilot](https://github.com/dayfine/GamePilot), commit `6ce8851c`, MIT): which screens there are, where they show what, and in which order to press, written anew in C++ in `PokemonLZA/Programs/MysteryGift` and `PokemonLZA_MysteryGiftScreens`. The tests use GamePilot's frames of it.
+  - The AutoStory of Sword and Shield ([GamePilot](https://github.com/dayfine/GamePilot), commit `6ce8851c`, MIT): the checkpoints 00.00 through 08.04 (the fifth badge), and how it walks, reads the screens and the names of the areas, gets through texts, battles, trains, boxes and the Gym missions and makes a new game, written anew in C++ from its OCaml in `PokemonSwSh/Programs/AutoStory`. Its frames are used by the tests, from GamePilot itself.
 
 - **RidoKilos**: the Slot Machine Farmer for LeafGreen
 
@@ -83,13 +84,17 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [dism-exe/bn6f](https://github.com/dism-exe/bn6f) | How the traders and the battles of the Battle Network games answer to the buttons, looked up in the sixth game (no code taken) |
 | [The Rockman EXE Zone](https://www.therockmanexezone.com/) | The numbers for the Number Trader of Mega Man Battle Network 5 |
 | [ArknightsAssets/ArknightsGamedata](https://github.com/ArknightsAssets/ArknightsGamedata) | What the English version of Arknights writes on its screens, and which operators can come from a recruitment with which tags (no file taken) |
+| [PKHeX-Plugins](https://github.com/architdate/PKHeX-Plugins) (LiveHeX) by architdate, with the fork of pifopi, and [SysBot.NET](https://github.com/kwsch/SysBot.NET) by kwsch and contributors | Where a running Scarlet, Violet, Legends: Z-A, Sword or Shield keeps the boxes and the random numbers in the memory of a modded Switch (no code taken) |
 | [poke-corpus](https://github.com/abcboy101/poke-corpus) by abcboy101 | The games' own names and words in each language |
 | dokudenpa, ["FRLG ID"](https://dokudenpa.hatenablog.jp/entry/FRLGID) and [scrapbox.io/dokudenpa](https://scrapbox.io/dokudenpa) | How the Trainer IDs of new games spread around the same timing on a Switch (measurements only; the tables and the tool were not used) |
 | [lin010151](https://github.com/lin010151/splatoon-raiders-farming-marco) and [WenznyYoung](https://github.com/WenznyYoung/Splatoon-Raiders-Macro-Awlmun-Den-Crates-Only), both based on [Deathm0b](https://github.com/Deathm0b/splatoon-raiders-macro) | The ways through the dens of Splatoon Raiders and the gear for them, and what the screens of a round look like (no code or pictures taken) |
 | [Ten Lines](https://github.com/Lincoln-LM/ten-lines) by Lincoln-LM | How the RNG target search should answer; its code was not copied |
+| [switch-bcon](https://github.com/Moi-poke/Switch-bcon) by Moi-poke and [switch2-wake-up](https://github.com/tv/switch2-wake-up) by tv | That a second board can wake a sleeping Switch 2, and which message does it (no code taken) |
+| [InputRedirectionClient-Qt](https://github.com/TuxSH/InputRedirectionClient-Qt), Snickerstream and Chokistream | How a program on the computer talks to Luma3DS and NTR-HR on a Nintendo 3DS (no code taken) |
 | [Billo's guides](https://billo-guides.github.io/retail/swsh/overworld) | The steps of the overworld RNG of Sword and Shield on a Switch without changes |
 | [owoow](https://github.com/LegoFigure11/owoow) by LegoFigure11 and contributors (GPL-3.0) | In which order Sword and Shield draw their random numbers for a Pokémon in the overworld, and numbers to compare the calculation with; its code was not copied |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
+| Anubis: the [item printer seeds](https://gist.github.com/Lusamine/112d4230919fadd254f0e6dfca850471) (kept by Lusamine) and the [Daily Highlight findings](https://docs.google.com/spreadsheets/d/1pNYtCJKRh_efX9LvzjCiA-0n2lGSFnVmSWwmPzgSOMw) | Which seeds of the Item Printer give what, and the RNG of the Highlight Watt Trader of Sword and Shield (in Pokémon Automation's code) |
 | The tables of [yakkun.com](https://yakkun.com/sv/theory/n3337) and the guide of [mixer12](https://note.com/mixer12/n/n1d7d9c583bc9) (both Japanese) | Scarlet and Violet: how players read the Attack of a wild Pokémon from Strength Sap, and the Attack stats that the tests compare with |
 | [LeekDuck](https://leekduck.com/events), through [ScrapedDuck](https://github.com/bigfoott/ScrapedDuck) by bigfoott | The calendar of Pokémon GO events and the [line-ups of Team GO Rocket](https://leekduck.com/rocket-lineups), read while the program runs |
 | [Pokémon GO Hub](https://pokemongohub.net/post/guide/team-go-rocket-battle-guide), the [Pokémon GO Wiki](https://pokemongo.fandom.com/wiki/Team_GO_Rocket_Grunts) and [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Team_GO_Rocket) | What each Grunt of Team GO Rocket says, and how their battles work |
@@ -113,6 +118,7 @@ The name in the last column is the file with the full license text, in the folde
 | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (the OCR models, as Pokémon Automation converted them for ONNX Runtime; and in the program itself, unmodified, the model that finds the lines of text: PaddleOCR's own [PP-OCRv6 tiny detection](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx)) | Apache 2.0 | `PaddleOCR-Apache-2.0.txt` |
 | [SDL 3](https://github.com/libsdl-org/SDL) | zlib | `SDL3-zlib.txt` |
 | [miniz](https://github.com/richgel999/miniz) | MIT | `miniz-MIT.txt` |
+| [zlib](https://zlib.net/) 1.2.11 by Jean-loup Gailly and Mark Adler (`zlib1.dll`, as Pokémon Automation's repository has it) | zlib | `zlib.txt` |
 | [Monocypher](https://monocypher.org/) 4.0.2 (checks the signature of an update; unmodified, in `3rdParty/Monocypher-4.0.2`) | CC0 or BSD 2-Clause | `Monocypher-BSD-2-Clause-CC0.txt` |
 | [mGBA](https://mgba.io/) 0.10 by Jeffrey Pfau and contributors (libmgba, its cores for the Game Boy, Game Boy Color and Game Boy Advance, for the built-in mGBA) | MPL 2.0 | `mGBA-MPL-2.0.txt` |
 | blip_buf by Shay Green, inside mGBA | LGPL 2.1 or later | `mGBA-blip_buf-LGPL-2.1.txt` |
@@ -130,7 +136,7 @@ The name in the last column is the file with the full license text, in the folde
 | [D++](https://github.com/brainboxdotcc/DPP) (in the source; the Windows build leaves it out) | Apache 2.0 | |
 | [sdbus-c++](https://github.com/Kistler-Group/sdbus-cpp) (Linux) | LGPL 2.1 | |
 
-mGBA, libdatachannel and Mbed TLS are not kept in this repository: the build downloads the release tags named in [Mgba.cmake](SerialPrograms/cmake/Mgba.cmake) and [DataChannel.cmake](SerialPrograms/cmake/DataChannel.cmake) and links them, unmodified, into the program. Their source is there for whoever gets a build (MPL 2.0, section 3.2). AIPlaysAll's whole source is open, so it can be built again with a changed blip_buf. The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
+mGBA, libdatachannel and Mbed TLS are not kept in this repository: the build downloads the release tags named in [Mgba.cmake](SerialPrograms/cmake/Mgba.cmake) and [DataChannel.cmake](SerialPrograms/cmake/DataChannel.cmake) and links them, unmodified, into the program. Their source is there for whoever gets a build (MPL 2.0, section 3.2). The packages for Linux and macOS also hold the libraries that the ones above need there, unmodified, as Ubuntu and Homebrew build them, each under its own license. AIPlaysAll's whole source is open, so it can be built again with a changed blip_buf. The program loads only a game file you choose; no game, BIOS or picture of a game comes with it.
 
 ## Tools
 
@@ -140,9 +146,20 @@ Separate programs that AIPlaysAll starts:
 | --- | --- |
 | [esptool](https://github.com/espressif/esptool) by Espressif Systems: flashes the ESP32 boards. In the Windows builds, in `Tools/esptool`, with its license and where its source is in `Licenses` | GPL 2.0 or later |
 | [scrcpy](https://github.com/Genymobile/scrcpy) by Genymobile: the picture of an Android phone. Downloaded when you use a phone | Apache 2.0 |
+| [adb](https://developer.android.com/tools/adb) by Google, from the Android SDK Platform-Tools: the connection to an Android phone on USB. The one that is on the computer already or that comes with scrcpy; else downloaded from Google | Apache 2.0 |
 | [cloudflared](https://github.com/cloudflare/cloudflared) by Cloudflare: the link for co-op over the internet. Downloaded on the first invitation | Apache 2.0 |
 
-And one that you install yourself, if you want to play without a board: [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5), GPL 3.0, which makes a virtual controller. AIPlaysAll neither brings nor starts it. It talks to it over a socket on your own computer, with code of its own, written after VIIPER's documentation.
+And projects that you install yourself, each only for the console or the way of playing it belongs to. AIPlaysAll neither brings nor starts them; what it says to them is code of its own, written after their documentation. How each is used: [docs/CONSOLES.md](docs/CONSOLES.md).
+
+| **Project** | **What for** | **License** |
+| --- | --- | --- |
+| [VIIPER](https://github.com/Alia5/VIIPER) by Peter Repukat (Alia5) | A virtual controller on this computer, to play without a board | GPL 3.0 |
+| [OGX-Mini](https://github.com/wiredopposite/OGX-Mini) by wiredopposite and [OGX-Mini-2026](https://github.com/MegaCadeDev/OGX-Mini-2026) by MegaCadeDev | The original Xbox and the PlayStation Classic; the Xbox 360 | MIT for the wired builds |
+| [BlueRetro](https://github.com/darthcloud/BlueRetro) by darthcloud | PlayStation, PlayStation 2, GameCube, Nintendo 64 and Dreamcast | Apache 2.0 |
+| [chiaki-ng](https://github.com/streetpea/chiaki-ng) by streetpea | Remote Play of the PS4 and PS5 | AGPL 3.0 |
+| [vita-agent-bridge](https://github.com/hotdog-face/vita-agent-bridge) by Mitchell Vizensky | The PlayStation Vita | MIT |
+| [Luma3DS](https://github.com/LumaTeam/Luma3DS) and [NTR-HR](https://github.com/xzn/ntr-hr) by xzn | The Nintendo 3DS: the buttons and the picture | GPL 3.0; GPL 2.0 |
+| [sys-botbase 3](https://github.com/PokemonAutomation/sys-botbase-cpp) by Pokémon Automation, after [sys-botbase](https://github.com/olliz0r/sys-botbase) by olliz0r | A modded Nintendo Switch | GPL 3.0 |
 
 ## Typefaces
 
@@ -151,10 +168,11 @@ All under the SIL Open Font License 1.1:
 - Jersey 20 by Sarah Cadigan-Fried, Copyright 2023 The Soft Type Project Authors: the name and the headings ([license](SerialPrograms/Source/AIPlaysAll/Resources/Jersey20-OFL.txt)).
 - Newsreader, Copyright 2020 The Newsreader Project Authors: the headings of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Newsreader-OFL.txt)).
 - Fredoka, Copyright 2016 The Fredoka Project Authors: the other texts of the setup ([license](SerialPrograms/Source/AIPlaysAll/Resources/setup/Fredoka-OFL.txt)).
+- Lato by Łukasz Dziedzic, Copyright 2011-2015: the font itself does not come along; the shapes of its ten digits, by which the Pokémon GO bot reads the numbers of the bag, were made from it ([license](SerialPrograms/Source/AIPlaysAll/Licenses/Lato-OFL.txt)).
 
 ## Names and logos
 
-The logo and the intro are AIPlaysAll's own; they use no logo of Anthropic. "Claude" is the name of Anthropic's AI, which the program talks to. AIPlaysAll is not made or endorsed by Anthropic, Nintendo, Game Freak, Creatures, The Pokémon Company or Pokémon Automation (see the notice in the [README](README.md#at-your-own-risk)). The program AI Plays was called "Claude Plays" until December 2026; it was renamed so that it is not mistaken for Anthropic's own stream of Claude playing Pokémon. The names of the games belong to their owners and are used only to say which game a program is for.
+The logo and the intro are AIPlaysAll's own; they use no logo of Anthropic. "Claude" is the name of Anthropic's AI, which the program talks to. AIPlaysAll is not made or endorsed by Anthropic, OpenAI, Nintendo, Game Freak, Creatures, The Pokémon Company or Pokémon Automation (see the notice in the [README](README.md#at-your-own-risk)). The program AI Plays was called "Claude Plays" until December 2026; it was renamed so that it is not mistaken for Anthropic's own stream of Claude playing Pokémon. The names of the games belong to their owners and are used only to say which game a program is for.
 
 ## Use of the builds
 

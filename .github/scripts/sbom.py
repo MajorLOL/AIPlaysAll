@@ -12,7 +12,8 @@ repository keeps (3rdPartyBinaries/SHA256SUMS.txt). The workflow
 
 The versions are read from the files that pin them, so that they cannot drift
 from what is built: Qt from the workflow's default, mGBA from
-SerialPrograms/cmake/Mgba.cmake, esptool and Pokemon Automation's Packages
+SerialPrograms/cmake/Mgba.cmake, libdatachannel and Mbed TLS from
+SerialPrograms/cmake/DataChannel.cmake, esptool and Pokemon Automation's Packages
 from the workflow, SDL and nlohmann json from their headers, the rest from
 3rdPartyBinaries/SOURCES.md and the folder names. A version that cannot be
 found fails the script (exit 1), so that a moved file is noticed instead of
@@ -129,6 +130,10 @@ def components(commit):
         find(r"#define NLOHMANN_JSON_VERSION_%s\s+(\d+)" % part, json_header, "nlohmann json")
         for part in ("MAJOR", "MINOR", "PATCH")
     )
+    data_channel = read(commit, "SerialPrograms/cmake/DataChannel.cmake")
+    libdatachannel = find(r'set\(AIPLAYSALL_DATACHANNEL_TAG\s+"v([0-9.]+)"\)', data_channel, "libdatachannel")
+    mbedtls = find(r'set\(AIPLAYSALL_MBEDTLS_TAG\s+"v([0-9.]+)"\)', data_channel, "Mbed TLS")
+    monocypher = folder_version(commit, "3rdParty", "Monocypher-", "Monocypher")
     miniz = folder_version(commit, "3rdParty-Core", "miniz-", "miniz")
     opencv = folder_version(commit, "3rdParty", "opencv-", "OpenCV")
 
@@ -152,6 +157,15 @@ def components(commit):
         component("mGBA (libmgba, Game Boy and GBA cores)", mgba, "MPL-2.0", "pkg:github/mgba-emu/mgba@%s" % mgba,
                   description="Built from the release tag; inside it blip_buf (LGPL-2.1-or-later) and inih (BSD-3-Clause)",
                   url="https://mgba.io/"),
+        component("libdatachannel", libdatachannel, "MPL-2.0",
+                  "pkg:github/paullouisageneau/libdatachannel@v%s" % libdatachannel,
+                  description="Built from the release tag; with it libjuice (MPL-2.0), usrsctp (BSD-3-Clause) and plog (MIT)",
+                  url="https://libdatachannel.org/"),
+        component("Mbed TLS", mbedtls, "Apache-2.0 OR GPL-2.0-or-later", "pkg:github/Mbed-TLS/mbedtls@v%s" % mbedtls,
+                  description="Built from the release tag, for libdatachannel",
+                  url="https://github.com/Mbed-TLS/mbedtls"),
+        component("Monocypher", monocypher, "BSD-2-Clause OR CC0-1.0",
+                  "pkg:github/LoupVaillant/Monocypher@%s" % monocypher, url="https://monocypher.org/"),
         component("nlohmann json", nlohmann, "MIT", "pkg:github/nlohmann/json@v%s" % nlohmann,
                   url="https://github.com/nlohmann/json"),
         component("miniz", miniz, "MIT", "pkg:github/richgel999/miniz@%s" % miniz,

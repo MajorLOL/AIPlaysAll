@@ -1,0 +1,107 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.09",
+    "title": "Wild Area: by Rotom Bike from Dusty Bowl's den 2 to the grass short of Hammerlocke's gate",
+    "metadata": {
+      "notes": "Starts at the big rock in front of den 2, where 07.08 saves. Standing camera turns and straight rides only, since the camera follows the bike and only 0 deg legs ride straight. Ends on the grass about ten metres short of the gate's dragon stairs, with the League staff on the stair platform in view. The badge check after it is not automated: over 40 runs the stop near the gate spread too much (wild battles in the grass, rain) for a fixed turn or a template aim to reach the staff.",
+      "source": "GamePilot 07.09-hammerlocke-gate"
+    },
+    "events": [
+      {
+        "id": "to_den_2",
+        "action": "walk_clearing_battles",
+        "why": "Round the big rock on its left, then straight on beside den 2.",
+        "args": {
+          "legs": [[330, 1500], [0, 2500]],
+          "end": "wall",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_gate",
+        "action": "turn_camera",
+        "why": "One standing turn left toward the short grass in front of Hammerlocke's west wall.",
+        "args": {
+          "degrees": -120
+        }
+      },
+      {
+        "id": "to_tree",
+        "action": "walk_clearing_battles",
+        "why": "Straight on toward the lone tree before the wall, in short grass. A straight leg keeps its heading through any wild battle.",
+        "args": {
+          "legs": [[0, 2400]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "to_dirt",
+        "action": "walk_clearing_battles",
+        "why": "Straight on onto the dirt patch.",
+        "args": {
+          "legs": [[0, 2000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_gate_front",
+        "action": "turn_camera",
+        "why": "Standing turn left toward the gate's dragon stairs.",
+        "args": {
+          "degrees": -11
+        }
+      },
+      {
+        "id": "to_staff",
+        "action": "walk_clearing_battles",
+        "why": "Straight on toward the gate for 4 s, stopping short of where a wild Vileplume sits on the old straight line.",
+        "args": {
+          "legs": [[0, 4000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_left",
+        "action": "turn_camera",
+        "why": "Standing turn left, for a dogleg that keeps the route left of the Vileplume.",
+        "args": {
+          "degrees": -45
+        }
+      },
+      {
+        "id": "dogleg",
+        "action": "walk_clearing_battles",
+        "why": "Straight on left of the old line, past the Vileplume's spot.",
+        "args": {
+          "legs": [[0, 2000]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "face_entrance",
+        "action": "turn_camera",
+        "why": "Standing turn right, back toward the League staff on the dragon stairs.",
+        "args": {
+          "degrees": 48
+        }
+      },
+      {
+        "id": "to_near",
+        "action": "walk_clearing_battles",
+        "why": "Straight on toward the gate for 4 s, stopping in front of the dragon stairs, where the dragon's mouth and the arch under it fill the view.",
+        "args": {
+          "legs": [[0, 4000]],
+          "end": "done",
+          "free_camera": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

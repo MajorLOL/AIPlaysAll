@@ -1,0 +1,147 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.03",
+    "title": "Galar Mine to Bede",
+    "metadata": {
+      "notes": "Starts just inside the Galar Mine, where 04.02 saves. North to a mine cart, west past two workers who battle together, north up the rail tunnel past a third worker, east where the camera turns, to the bridge's worker, across the bridge, west to the last rail tunnel and up it to Bede. Bede talks first, then battles when the player walks up to him again. Ends just outside the mine on Route 4. Each leg is its own event: a wall end stops a walk at its first stall, so a leg that ends on a wall ends its walk.",
+      "source": "GamePilot 04.03-galar-mine-bede"
+    },
+    "events": [
+      {
+        "id": "north_to_cart",
+        "action": "walk_clearing_battles",
+        "why": "North down the entrance tunnel to the mine cart that blocks it.",
+        "args": {
+          "legs": [[0, 15000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "west_past_workers",
+        "action": "walk_clearing_battles",
+        "why": "West past the two workers, who battle together, to the rock beside them.",
+        "args": {
+          "legs": [[270, 8000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_tunnel_mouth",
+        "action": "walk_clearing_battles",
+        "why": "North-east round the workers' crates to the mouth of the rail tunnel, where the camera turns. It ends on time: the crates' corner stalls the step.",
+        "args": {
+          "legs": [[45, 2500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "up_rails",
+        "action": "walk_clearing_battles",
+        "why": "North up the rail tunnel to the cavern wall beyond it. The third worker may battle on the way.",
+        "args": {
+          "legs": [[15, 6000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "east_to_bridge_cavern",
+        "action": "walk_clearing_battles",
+        "why": "East from the wall to the end of the rails in the bridge's cavern. A longer walk runs on past the bridge to the cavern's east side.",
+        "args": {
+          "legs": [[90, 2500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_bridge_worker",
+        "action": "walk_clearing_battles",
+        "why": "North, a little east, to the bridge's worker, who battles, and on to the rope beside the bridge's foot. Due north from the end of the rails slides along the cavern's west side instead.",
+        "args": {
+          "legs": [[10, 8000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "onto_bridge",
+        "action": "walk_clearing_battles",
+        "why": "A step west from the rope onto the bridge's line. It ends on time.",
+        "args": {
+          "legs": [[270, 700]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "across_bridge",
+        "action": "walk_clearing_battles",
+        "why": "Along the bridge, which runs a little west of the screen's north, to the crates on the far side.",
+        "args": {
+          "legs": [[350, 9000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "west_to_last_tunnel",
+        "action": "walk_clearing_battles",
+        "why": "West to the foot of the last rail tunnel. It ends on time, short of the cavern's west wall.",
+        "args": {
+          "legs": [[270, 4000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "up_to_bede",
+        "action": "walk_clearing_battles",
+        "why": "North-north-east up the last tunnel toward the exit until Bede's \"You.\" stops the player. One leg, because a dialog end rejects a dialog that shows before the last leg, and where Bede steps in varies.",
+        "args": {
+          "legs": [[25, 12000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "bede_intro",
+        "action": "mash_until_overworld",
+        "why": "A through Bede's first words; he walks off toward the exit.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_up_to_bede",
+        "action": "walk_clearing_battles",
+        "why": "North after Bede until he speaks again.",
+        "args": {
+          "legs": [[0, 6000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "bede_battle",
+        "action": "mash_until_overworld",
+        "why": "A through Bede's battle and his parting words.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "out_of_mine",
+        "action": "walk",
+        "why": "North out of the mine to the fade onto Route 4.",
+        "args": {
+          "legs": [[0, 10000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_route_4",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade onto Route 4.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,49 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.03",
+    "title": "Battle Hop on Route 5's long bridge",
+    "metadata": {
+      "notes": "Starts at the long bridge's west end beside the Rotom Bike's owner, where 05.02 saves. East along the bridge until Hop calls out and runs ahead; on east along it until he stops the player again, both with the Grass Badge, for a battle. Ends in control on the bridge after Hop's battle.",
+      "source": "GamePilot 05.03-route-5-hop"
+    },
+    "events": [
+      {
+        "id": "to_hop",
+        "action": "walk",
+        "why": "East along the bridge until Hop calls out. The bridge has no grass, so the walk ends on his dialog.",
+        "args": {
+          "legs": [[90, 20000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "hop_greeting",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's greeting, until he runs on ahead and control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_hop_battle",
+        "action": "walk",
+        "why": "On east along the bridge until Hop stops the player again.",
+        "args": {
+          "legs": [[90, 15000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "hop_battle",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's challenge and battle.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

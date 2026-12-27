@@ -30,7 +30,8 @@
  *  diary of December 2026 showed: a box at the feet of the trainer or at the foot of a PokéStop (of any that a look saw, also one behind the
  *  trainer, since 24 December), the orange "R" of Team GO Rocket over a stop, and what stands too far away or too low on the screen are not
  *  tapped, a small "PokéStop out of reach" (a Porygon was seen as one) gets the thorough look, and the PokéStops are left alone for ten
- *  minutes when two in a row take no spin.
+ *  minutes when two in a row take no spin.  At the stop itself: a ring that turned purple for a part only is a stop that was spun, and a pink
+ *  message is only a full bag when the main menu says so too.
  *
  */
 
@@ -60,9 +61,10 @@ inline constexpr int BAG_FREE = 50;                 //  a clean-up goes on until
 
 //  ---- the readers of pixels (spin_stop.py and gamebot.py)
 
-//  The stop screen: is the ring around the photo purple (the stop was spun)?
+//  The stop screen: is the ring around the photo purple (the stop was spun)?  ring_share(): how much of it is.
+double ring_share(const cv::Mat& img);
 bool ring_spun(const cv::Mat& img);
-//  The stop screen: the pink message 'Your Item Bag is full.'?
+//  The stop screen: a pink message.  'Your Item Bag is full.', or 'Try again later' (do_pokestop() asks the main menu which of the two).
 bool bag_full(const cv::Mat& img);
 //  The map: has the Poké Ball button a gold middle (the Pokémon storage is full)?
 bool box_full_ball(const cv::Mat& img);
@@ -161,6 +163,7 @@ struct State{
     bool bag_is_full = false;           //  bag_state['full']
     std::optional<double> bag_cleaned;  //  bag_state['cleaned']
     std::optional<double> bag_start;    //  bag_state['start']: the bag was looked at at the start of the run (or of this app)
+    bool bag_gave = false;              //  the last clean-up threw something away (only in C++, see may_clean_bag())
     double menu_check_last = 0.0;
     double gift_last = 0.0;
     int gift_fails = 0;                 //  the rounds of the gifts in a row that did not come off, and when the last of them ended (only in
@@ -215,6 +218,12 @@ bool undo_rotation(Host& host, State& state, const std::optional<Fired>& fired);
 bool cooled(Host& host, State& state, int x, int y, bool weak = false);
 //  Forget the Pokémon that was being caught (and say it fled when no ball won it).
 void reset_encounter(Host& host, State& state);
+//  May a full bag be cleaned up now?  Once per BAG_CLEAN_EVERY.  With a full Pokémon storage also sooner, as long as the last clean-up still found
+//  something to throw away: a full bag ends the run of the app then.  (27 December 2026: the bag was cleaned at 11:20, only 8 items could go, two
+//  PokéStops filled it again, and at 11:34 the app was closed with 100 of its 120 minutes left.)
+bool may_clean_bag(Host& host, const State& state);
+//  Cleans it up and remembers that; how many items went (0: none, or it failed - then the bot is back on the map all the same).
+int clean_bag_now(Host& host, State& state);
 //  gamebot.bag_before_battles() (MajorLOL, 6 December): the bag is looked at, and cleaned up when it is full, before the battles, so their rewards fit.
 void bag_before_battles(Host& host, State& state);
 

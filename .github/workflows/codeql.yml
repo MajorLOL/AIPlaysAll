@@ -1,0 +1,136 @@
+name: CodeQL
+
+# GitHub's code scanning: CodeQL looks for security holes and for mistakes
+# that lead to them. What it finds is under Security > Code scanning.
+#
+# - Python and the workflows themselves (releases are built and signed there):
+#   about a minute each. On a pull request and a push to main that changes
+#   one of them, and with the weekly scan.
+# - C++: once a week and by hand, not on pull requests. It reads some 2,100
+#   source files, on a runner that the builds would otherwise wait for. It
+#   does not build the program (build-mode: none): Ubuntu's Qt and OpenCV
+#   headers are installed so that it can follow the code that uses them.
+#   Libraries of others (3rdParty*) are left out: those are updated, not
+#   repaired here.
+#
+# This file and GitHub's "default setup" exclude each other: with the default
+# setup switched on, GitHub disables this workflow and refuses its results.
+# The default setup cannot scan C++ less often than the rest, so leave it off.
+#
+# A pull request has no C++ scan to compare with the one of main, so GitHub
+# can say there "configuration not found". That is not a failure.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.py'
+      - '.github/workflows/**'
+  schedule:
+    #  Monday, 02:23 UTC.
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  light:
+    name: scan (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Start CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Scan
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+
+  cpp:
+    name: scan (${{ matrix.part }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          #  Without a build CodeQL reads every C++ file as C++17, and then it
+          #  loses its way at std::format, contains() and so on: half of the
+          #  files. Its own front end is told the version of
+          #  SerialPrograms/CMakeLists.txt here. That option breaks the few C
+          #  files, so those are a scan of their own.
+          - part: cpp
+            frontend: --c++23
+            config: |
+              paths-ignore:
+                - '3rdParty/**'
+                - '3rdParty-Core/**'
+                - '**/*.c'
+          - part: c
+            frontend: ''
+            config: |
+              paths:
+                - '**/*.c'
+                - '**/*.h'
+              paths-ignore:
+                - '3rdParty/**'
+                - '3rdParty-Core/**'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Headers of Qt and OpenCV
+        if: matrix.part == 'cpp'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-svg-dev \
+            libqt6serialport6-dev libopencv-dev libtesseract-dev
+
+      - name: The version of C++
+        if: matrix.frontend != ''
+        run: echo "CODEQL_EXTRACTOR_CPP_OPTION_FRONTEND_OPTIONS=${{ matrix.frontend }}" >> "$GITHUB_ENV"
+
+      - name: Start CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          languages: c-cpp
+          build-mode: none
+          config: ${{ matrix.config }}
+
+      - name: Scan
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
+        with:
+          category: /language:c-cpp/${{ matrix.part }}

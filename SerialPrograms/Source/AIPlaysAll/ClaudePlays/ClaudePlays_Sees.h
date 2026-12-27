@@ -14,10 +14,12 @@
  *  only what they recognize: a result without this part does not say that
  *  the screen shows nothing of the kind, and a reader can be wrong.
  *
- *  Games with readers so far: Pokemon Legends Z-A (the dialog boxes and the
- *  main menu, the readers with stored pictures in the test repository).
- *  The other games are not covered yet: their readers have too few stored
- *  pictures to know how far they can be trusted (see ROADMAP.md).
+ *  Games with readers so far: Sword and Shield, Brilliant Diamond and Shining
+ *  Pearl, Legends: Arceus, Scarlet and Violet, and Legends: Z-A. A reader is
+ *  used here only when it was held to stored pictures of its game: the ones it
+ *  has to recognize, and every other picture of that game in the test
+ *  repository, on which it has to stay silent (ClaudePlays_Sees_Tests.cpp).
+ *  The other games' readers have too few stored pictures for that.
  *
  */
 
@@ -25,6 +27,7 @@
 #define PokemonAutomation_AIPlaysAll_ClaudePlays_Sees_H
 
 #include <string>
+#include <vector>
 #include "ClaudePlays_Games.h"
 
 namespace PokemonAutomation{
@@ -42,6 +45,9 @@ bool game_has_readers(GameId game);
 //  that begins "The program sees": "the main menu", "a white dialog box and
 //  a blue message box". Empty: nothing they know, or the game has no readers.
 std::string game_sees(GameId game, const ImageViewRGB32& frame);
+
+//  {"the X menu", "a dialog box"} -> "the X menu and a dialog box".
+std::string seen_words(const std::vector<std::string>& found);
 
 
 //  Pokemon Legends Z-A: what its readers found in one picture.

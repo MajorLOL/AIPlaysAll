@@ -8,7 +8,8 @@
  *  The chat (Assistant_Claude), its default (Assistant_Settings), AI Plays
  *  (ClaudePlays_Engine) and the watch (Assistant_Watch) all take them from
  *  here. A new model: change this file, and the names in the option "Model"
- *  of the AI Plays programs and the Twitch commentary. (The tests in
+ *  of the AI Plays programs and the Twitch commentary. (The table of the AI
+ *  comparison, ClaudePlays_TrialsTable, takes the names of this file.) (The tests in
  *  Assistant_SelfTest.cpp name a few ids on purpose: they check the prices.)
  *
  */

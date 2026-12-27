@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: FireRedとLeafGreenのAutoStoryで走る（この言語の訳）。",
+ "<b>Running:</b><br>Hold B while walking, twice as fast, once the Running Shoes are in the bag (Pewter City). Only with \"Check walking on the video\" on, on maps that allow running and are not dark, and not on rock stairs. A battle on the way still stops the player on a whole tile; after it the program compares the screen with the one before the run to know where it is. Turn it off if the player gets lost on the way.": "<b>走る：</b><br>バッグにランニングシューズが入ったあと（ニビシティ）、Bを押しながら2倍の速さで移動します。「映像で歩きを確認する」がオンのときだけ、走ることができて暗くないマップでのみ使い、岩の階段では使いません。途中でバトルが起きても、主人公は必ずマスの中央で止まります。バトルのあと、プログラムは走る前の画面と見比べて、今いる場所を確かめます。途中で道に迷うようならオフにしてください。"
+}

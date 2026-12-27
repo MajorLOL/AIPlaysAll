@@ -16,6 +16,7 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
 #include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "PokemonSwSh_AutoStoryConsoleBackend.h"
 #include "PokemonSwSh_AutoStoryMenus.h"
@@ -51,6 +52,7 @@ public:
             .at_ms = at_ms,
             .motion = m_motion.read(frame, at_ms),
             .left_overworld = story_left_overworld(frame),
+            .area = read_story_area_banner(frame),
         });
     }
 
@@ -62,9 +64,10 @@ private:
 }   //  namespace
 
 
-SwShConsoleBackend::SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context)
+SwShConsoleBackend::SwShConsoleBackend(ConsoleHandle& console, ProControllerContext& context, bool english)
     : m_console(console)
     , m_context(context)
+    , m_english(english)
     , m_home(console, COLOR_RED)
 {}
 
@@ -83,7 +86,7 @@ void SwShConsoleBackend::wait(Milliseconds duration){
     m_context.wait_for(duration);
 }
 
-VideoSnapshot SwShConsoleBackend::fresh_frame(){
+VideoSnapshot SwShConsoleBackend::read_frame(){
     m_context.wait_for_all_requests();
     const WallClock asked = current_time();
     VideoSnapshot frame = m_console.video().snapshot();
@@ -96,29 +99,29 @@ VideoSnapshot SwShConsoleBackend::fresh_frame(){
 
 ScreenObservation SwShConsoleBackend::observe(){
     ScreenObservation ret;
-    ret.frame = fresh_frame();
+    ret.frame = read_frame();
     ret.when = current_time();
     return ret;
 }
 
 StoryScreen SwShConsoleBackend::read_screen(){
-    VideoSnapshot frame = fresh_frame();
+    VideoSnapshot frame = read_frame();
     //  One frame of the game can look like it.
     for (size_t c = 0; frame && m_home.detect(frame); c++){
         if (c >= 3){
             throw OperationFailedException(
                 ErrorReportMode::NO_ERROR_REPORT,
-                "AutoStory: the HOME menu of the console shows instead of the game."
+                "AutoStory: HOME of the console shows instead of the game."
             );
         }
         m_context.wait_for(250ms);
-        frame = fresh_frame();
+        frame = read_frame();
     }
     return frame ? read_story_screen(frame) : StoryScreen{};
 }
 
 StoryNewGameScreen SwShConsoleBackend::read_new_game_screen(){
-    const VideoSnapshot frame = fresh_frame();
+    const VideoSnapshot frame = read_frame();
     if (!frame){
         return StoryNewGameScreen{};
     }
@@ -142,6 +145,19 @@ bool SwShConsoleBackend::hold_stick(
     );
     m_context.wait_for_all_requests();
     return ret == 0;
+}
+
+void SwShConsoleBackend::turn_camera(double x, Milliseconds hold, Milliseconds release){
+    pbf_move_right_joystick(m_context, JoystickPosition{x, 0}, hold, release);
+}
+
+std::optional<size_t> SwShConsoleBackend::read_move_slot(){
+    const VideoSnapshot frame = read_frame();
+    if (!frame){
+        return std::nullopt;
+    }
+    const int8_t slot = BattleMoveArrowFinder(m_console.overlay()).detect(frame);
+    return slot >= 0 && slot < 4 ? std::optional<size_t>(slot) : std::nullopt;
 }
 
 WallClock SwShConsoleBackend::now(){

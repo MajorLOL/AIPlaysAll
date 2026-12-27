@@ -3,18 +3,22 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  game_sees() puts the answers of the readers into words, so these tests do
- *  not measure the readers again: they hold the words to the answers the
- *  readers' own tests (PokemonLZA_DialogDetector.cpp,
- *  PokemonLZA_MainMenuDetector.cpp) already pin on the same stored pictures:
+ *  game_sees() puts the answers of the readers into words. Of Legends: Z-A
+ *  these tests hold the words to the answers the readers' own tests
+ *  (PokemonLZA_DialogDetector.cpp, PokemonLZA_MainMenuDetector.cpp) already
+ *  pin on the same stored pictures:
  *    - a picture a reader recognizes has its phrase in the words,
  *    - a picture it does not recognize does not have it,
  *    - the words of the other readers are not asserted either way, as nothing
  *      measured says whether two readers may both answer on one picture,
- *    - the words themselves are tested for every mix of answers,
- *    - a game without readers says nothing, on any picture.
- *  Like the readers' tests, these run again on the pictures re-colored like
- *  other capture cards (ImageUnitTest).
+ *    - the words themselves are tested for every mix of answers.
+ *  Of the other games all readers together were measured on every stored
+ *  picture of the game, so there the tests ask for the exact words: of single
+ *  pictures, and of whole folders that show one kind of screen (nothing, where
+ *  no reader knows it).
+ *  A game without readers says nothing, on any picture.
+ *  Like the readers' tests, those of single pictures run again on the pictures
+ *  re-colored like other capture cards (ImageUnitTest).
  *
  */
 
@@ -22,10 +26,12 @@
 #include <cctype>
 #include <chrono>
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
 #include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
 #include "Tests/ImageUnitTest.h"
@@ -118,12 +124,12 @@ public:
             failures += "no answer: not empty. ";
         }
 
-        if (!game_has_readers(GameId::LEGENDS_ZA)){
-            failures += "Legends Z-A has readers, but game_has_readers() says no. ";
-        }
         for (GameId game : all_games()){
-            if (game != GameId::LEGENDS_ZA && game_has_readers(game)){
-                failures += "A game without measured readers claims to have them: " + game_profile(game).identifier + ". ";
+            const bool measured =
+                game == GameId::SWORD_SHIELD || game == GameId::BRILLIANT_DIAMOND_SHINING_PEARL ||
+                game == GameId::LEGENDS_ARCEUS || game == GameId::SCARLET_VIOLET || game == GameId::LEGENDS_ZA;
+            if (game_has_readers(game) != measured){
+                failures += "game_has_readers() is wrong about " + game_profile(game).identifier + ". ";
             }
         }
         if (failures.empty()){
@@ -660,6 +666,73 @@ private:
     bool m_expected;
 };
 
+//  A picture of another game: game_sees() says exactly this.
+class Test_SeesExactly : public ImageUnitTest{
+public:
+    Test_SeesExactly(GameId game, const std::string& image, const std::string& words)
+        : ImageUnitTest("ClaudePlays::SeesExactly - " + image, {image})
+        , m_game(game)
+        , m_words(words)
+    {}
+private:
+    UnitTestResult run_on_images(
+        Logger&, CancellableScope&,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const std::string seen = game_sees(m_game, images[0]);
+        if (seen == m_words){
+            return true;
+        }
+        return "Expected \"" + m_words + "\", received \"" + seen + "\".";
+    }
+    GameId m_game;
+    std::string m_words;
+};
+
+//  Every picture of a folder (and the folders in it) shows this, or nothing
+//  that a reader knows.
+class Test_SeesFolder : public UnitTest{
+public:
+    Test_SeesFolder(GameId game, const std::string& folder, const std::string& words)
+        : UnitTest("ClaudePlays::SeesFolder - " + folder)
+        , m_game(game)
+        , m_folder(folder)
+        , m_words(words)
+    {
+        m_memory = MAX_TEST_IMAGE_RGB32_BYTES;
+    }
+    virtual UnitTestResult run(Logger&, CancellableScope& scope) const override{
+        const std::filesystem::path folder = UNIT_TEST_RESOURCE_PATH() + m_folder;
+        std::string failures;
+        size_t pictures = 0;
+        if (std::filesystem::exists(folder)){
+            for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)){
+                const std::string type = entry.path().extension().string();
+                if (type != ".png" && type != ".jpg" && type != ".jpeg"){
+                    continue;
+                }
+                scope.throw_if_cancelled();
+                pictures++;
+                const std::string seen = game_sees(m_game, ImageRGB32(entry.path().string()));
+                if (seen != m_words){
+                    failures += entry.path().filename().string() + ": \"" + seen + "\". ";
+                }
+            }
+        }
+        if (pictures == 0){
+            return "There are no pictures in " + m_folder + ".";
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return "Expected \"" + m_words + "\". " + failures;
+    }
+private:
+    GameId m_game;
+    std::string m_folder;
+    std::string m_words;
+};
+
 //  A game without readers says nothing on a picture the readers of
 //  Legends Z-A recognize.
 class Test_SeesNothing : public ImageUnitTest{
@@ -684,6 +757,199 @@ private:
     }
     GameId m_game;
 };
+
+
+struct SeenPicture{
+    const char* image;
+    const char* words;
+};
+
+void add_sword_shield(UnitTestDatabase& database){
+    const SeenPicture PICTURES[] = {
+        {"PokemonSwSh/AutoStoryScreens/menus/battle-menu.jpg", "the battle menu"},
+        {"PokemonSwSh/AutoStoryScreens/menus/door-iris-wipe.jpg", ""},
+        {"PokemonSwSh/AutoStoryScreens/menus/living-room.jpg", ""},
+        {"PokemonSwSh/AutoStoryScreens/menus/main-menu.jpg", "the X menu"},
+        {"PokemonSwSh/AutoStoryScreens/menus/menu-on-options.jpg", "the X menu"},
+        {"PokemonSwSh/AutoStoryScreens/menus/motostoke-dome.jpg", ""},
+        {"PokemonSwSh/AutoStoryScreens/menus/motostoke-dome-above-200.jpg", ""},
+        {"PokemonSwSh/AutoStoryScreens/menus/new_game_confirm.jpg", "a question of a new game"},
+        {"PokemonSwSh/AutoStoryScreens/menus/new_game_language.jpg", "a question of a new game"},
+        {"PokemonSwSh/AutoStoryScreens/menus/new_game_look.jpg", "a question of a new game"},
+        {"PokemonSwSh/AutoStoryScreens/menus/options-mid.jpg", "the Options"},
+        {"PokemonSwSh/AutoStoryScreens/menus/options-top.jpg", "the Options"},
+        {"PokemonSwSh/AutoStoryScreens/menus/save-prompt.jpg", "the question whether to save"},
+        {"PokemonSwSh/AutoStoryScreens/menus/saved.jpg", "the save screen, saving or saved"},
+        {"PokemonSwSh/AutoStoryScreens/menus/saving.jpg", "the save screen, saving or saved"},
+        {"PokemonSwSh/AutoStoryScreens/menus/station-crown-tundra.jpg", "a white dialog box"},
+        {"PokemonSwSh/AutoStoryScreens/menus/station-crown-tundra-gate.jpg", "a dark dialog box"},
+        {"PokemonSwSh/AutoStoryScreens/menus/uniform-number-dialog.jpg", "a white dialog box"},
+        {"PokemonSwSh/AutoStoryScreens/menus/white-dialog.jpg", "a white dialog box"},
+        //  White ground at the bottom is not a dialog box.
+        {"PokemonSwSh/AutoStoryScreens/y_comm/free-white-glow.jpg", "the Y-Comm icon, so the player can walk"},
+        {"PokemonSwSh/AutoStoryScreens/y_comm/free-wild-area-grass.jpg", "the Y-Comm icon, so the player can walk"},
+        {"PokemonSwSh/AutoStoryScreens/y_comm/not-town-map.jpg", ""},
+        {"PokemonSwSh/AutoStoryScreens/y_comm/not-white-fade.jpg", ""},
+        {"PokemonSwSh/MaxLair_BattleMenuDetector/MyPin_Q6g_BattleMenuDA_True.jpg", ""},
+        {"PokemonSwSh/MaxLair_SummaryOpponentReader/English_Persian.jpg", ""},
+        {"PokemonSwSh/PartyMenuDetector/party-menu-1.png", "the party"},
+        {"PokemonSwSh/RetrieveEggArrowFinder/JPN_True.png", "a white dialog box"},
+        {"PokemonSwSh/RetrieveEggArrowFinder/macOS_bright/Take_Egg_True.png", "a white dialog box"},
+        {"PokemonSwSh/YCommIconDetector/Front_Door_True.png", "the Y-Comm icon, so the player can walk"},
+        {"PokemonSwSh/YCommIconDetector/macOS_bright/Nursery_False.png", "a white dialog box"},
+        {"PokemonSwSh/YCommIconDetector/macOS_bright/Nursery_True.png", "the Y-Comm icon, so the player can walk"},
+    };
+    for (const SeenPicture& picture : PICTURES){
+        database.add<Test_SeesExactly>(GameId::SWORD_SHIELD, picture.image, picture.words);
+    }
+    const SeenPicture FOLDERS[] = {
+        {"PokemonSwSh/AutoStoryScreens/board", ""},
+        {"PokemonSwSh/AutoStoryScreens/cup_lane", ""},
+        {"PokemonSwSh/AutoStoryScreens/pens", ""},
+        {"PokemonSwSh/AutoStoryScreens/wooloo", ""},
+        {"PokemonSwSh/BlackDialogBoxDetector2", "a dark dialog box"},
+        {"PokemonSwSh/BoxGenderDetector", "the boxes"},
+        {"PokemonSwSh/BoxShinySymbolDetector", "the boxes"},
+        {"PokemonSwSh/RotomPhoneMenuArrowFinder", "the X menu"},
+        {"PokemonSwSh/YCommMenuDetector", "the Y-Comm"},
+    };
+    for (const SeenPicture& folder : FOLDERS){
+        database.add<Test_SeesFolder>(GameId::SWORD_SHIELD, folder.image, folder.words);
+    }
+}
+
+void add_brilliant_diamond_shining_pearl(UnitTestDatabase& database){
+    const SeenPicture PICTURES[] = {
+        {"PokemonBDSP/DialogDetector/FloaromaCloudShadows_False.png", ""},
+        {"PokemonBDSP/DialogDetector/FloaromaOldManOneLine_True.png", "a dialog box"},
+        {"PokemonBDSP/DialogDetector/IntroRowanNameTab_True.png", "a dialog box"},
+        {"PokemonBDSP/DialogDetector/IntroRowanNoArrow_True.png", "a dialog box"},
+        {"PokemonBDSP/DialogDetector/IntroRowanShortLine_True.png", "a dialog box"},
+        {"PokemonBDSP/DialogDetector/JubilifeUnknownNameTab_True.png", "a dialog box"},
+        {"PokemonBDSP/DexListDetector/Middle_075.png", "the list of the Pokedex"},
+        {"PokemonBDSP/ItemWheelDetector/Route209OnBike_True.png", "the wheel of registered items"},
+        {"PokemonBDSP/MenuDetector/Bag_2.png", "the X menu"},
+        {"PokemonBDSP/MenuDetector/Bag_6_01.png", "the X menu"},
+        {"PokemonBDSP/MenuDetector/Capsules_8.png", "the X menu"},
+        {"PokemonBDSP/MenuDetector/FloaromaMenuThreeNew_True.png", "the X menu"},
+        {"PokemonBDSP/MenuDetector/Options_4.png", "the X menu"},
+        {"PokemonBDSP/MenuDetector/Home_False.png", ""},
+        {"PokemonBDSP/MenuDetector/IntroBarry_False.png", ""},
+        {"PokemonBDSP/MenuDetector/NotMenu_Bag.png", ""},
+        {"PokemonBDSP/MenuDetector/NotMenu_Battle.png", "the battle menu"},
+        {"PokemonBDSP/MenuDetector/OverworldOreburghMine_False.png", ""},
+        {"PokemonBDSP/MenuDetector/OverworldSandgemMart_False.png", ""},
+    };
+    for (const SeenPicture& picture : PICTURES){
+        database.add<Test_SeesExactly>(GameId::BRILLIANT_DIAMOND_SHINING_PEARL, picture.image, picture.words);
+    }
+    const SeenPicture FOLDERS[] = {
+        {"PokemonBDSP/DexListDetector", "the list of the Pokedex"},
+        {"PokemonBDSP/ItemWheelDetector", "the wheel of registered items"},
+        {"PokemonBDSP/SummaryReader", ""},
+    };
+    for (const SeenPicture& folder : FOLDERS){
+        database.add<Test_SeesFolder>(GameId::BRILLIANT_DIAMOND_SHINING_PEARL, folder.image, folder.words);
+    }
+}
+
+void add_legends_arceus(UnitTestDatabase& database){
+    const SeenPicture PICTURES[] = {
+        {"PokemonLA/BattleMenuDetector/CoastlandsMidday_True.png", "the battle menu"},
+        {"PokemonLA/BattleMenuDetector/CoastlandsSeaMidday_True.jpg", "the battle menu"},
+        {"PokemonLA/BattlePokemonSwitchDetector/IngoBattle_1_True.png", "the choice of a Pokemon in a battle"},
+        {"PokemonLA/BlackOutDetector/WinPowcxy/BlackOut_True.png", "the text after the player blacked out"},
+        {"PokemonLA/BlackOutDetector/macOS_bright/BlackOut1_True.png", "the text after the player blacked out"},
+        {"PokemonLA/BlackOutDetector/macOS_bright/BlackOut2_True.png", "the text after the player blacked out"},
+        {"PokemonLA/BlackOutDetector/macOS_bright/Coastlands_False.png", ""},
+        {"PokemonLA/BlackOutDetector/macOS_bright/Fieldlands_False.jpg", ""},
+        {"PokemonLA/BlackOutDetector/macOS_bright/Mirelands_False.png", ""},
+        {"PokemonLA/BlackOutDetector/macOS_bright/Village_False.png", ""},
+        {"PokemonLA/DialogueYellowArrowDetector/WinMyPin/ProfessorNight_True.png", "a light dialog box"},
+        {"PokemonLA/DialogueYellowArrowDetector/WinShadowCast/ProfessorNight_True.png", "a light dialog box"},
+        {"PokemonLA/DialogueYellowArrowDetector/macOS_bright/MirelandsMai_True.png", "a dark dialog box"},
+        {"PokemonLA/EventDialogDetector/French_Fieldlands_720P_True.jpeg", "a dark dialog box"},
+        {"PokemonLA/EventDialogDetector/WinShadowCast/Icelands_True.png", "a dark dialog box"},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/Avalugg_1_False.png", ""},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/Avalugg_2_False.png", ""},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/BrenDay_True.png", "a transparent dialog box"},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/BrenNight_True.png", "a transparent dialog box"},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/FieldlandsCoinDay_True.png", "a transparent dialog box"},
+        {"PokemonLA/TransparentDialogueDetector/macOS_bright/WendyNight_True.png", "a transparent dialog box"},
+    };
+    for (const SeenPicture& picture : PICTURES){
+        database.add<Test_SeesExactly>(GameId::LEGENDS_ARCEUS, picture.image, picture.words);
+    }
+    const SeenPicture FOLDERS[] = {
+        {"PokemonLA/BattlePokemonSwitchDetector", "the choice of a Pokemon in a battle"},
+        {"PokemonLA/DroppedItemsDetector", ""},
+        {"PokemonLA/EventDialogDetector", "a dark dialog box"},
+        {"PokemonLA/MMOQuestionMarkDetector", ""},
+        {"PokemonLA/MapZoomLevelReader", ""},
+        {"PokemonLA/StatusInfoScreenDetector", ""},
+    };
+    for (const SeenPicture& folder : FOLDERS){
+        database.add<Test_SeesFolder>(GameId::LEGENDS_ARCEUS, folder.image, folder.words);
+    }
+}
+
+void add_scarlet_violet(UnitTestDatabase& database){
+    const char* const MAP = "the map";
+    const char* const FLY = "the map, with the question whether to fly there";
+    const char* const DESTINATION = "the map, with the question whether to make this the destination";
+    const char* const WORLD = "the minimap, so the player is out in the world";
+    const char* const MOVES = "the moves of a battle";
+    const char* const TERA = "the moves of a battle, with the Tera Orb ready";
+    const SeenPicture PICTURES[] = {
+        {"PokemonSV/DialogBoxDetector/French_True.png", "a dialog box"},
+        {"PokemonSV/FastTravelDetector/fastTravel_blueberry2_True.png", WORLD},
+        {"PokemonSV/FastTravelDetector/fastTravel_map2_blueberry_True.png", MAP},
+        {"PokemonSV/MapDetector/PortoMarinada_True_False.png", MAP},
+        {"PokemonSV/MapDetector/ZeroGate_True_True.png", MAP},
+        {"PokemonSV/MapFlyMenuDetector/ABitOutsideSouthGate_True.png", FLY},
+        {"PokemonSV/MapFlyMenuDetector/AtSouthGate_True.png", FLY},
+        {"PokemonSV/MapFlyMenuDetector/FraKitakamiForest_False.png", DESTINATION},
+        {"PokemonSV/MapFlyMenuDetector/FraKitakamiTown_True.png", FLY},
+        {"PokemonSV/MapFlyMenuDetector/SouthGate_False.png", DESTINATION},
+        {"PokemonSV/MapFlyMenuDetector/SouthGate_True.png", FLY},
+        {"PokemonSV/MapFlyMenuDetector/WestOfSouthGate_False.png", DESTINATION},
+        {"PokemonSV/OverworldDetector/ZeroGateDay_True.png", WORLD},
+        {"PokemonSV/OverworldDetector/ZeroGateNight_True.png", WORLD},
+        {"PokemonSV/PicnicDetector/macOS/Picinic_1_True.png", "a picnic and a dialog box"},
+        {"PokemonSV/PicnicDetector/macOS/Picnic_0_True.png", "a picnic"},
+        {"PokemonSV/TerastallizingDetector/720p_tera_eleTerrainOverlap2_True.png", TERA},
+        {"PokemonSV/TerastallizingDetector/French_Already_Did_False.jpg", MOVES},
+        {"PokemonSV/TerastallizingDetector/French_Not_Ready_False.jpg", MOVES},
+        {"PokemonSV/TerastallizingDetector/French_True.jpg", TERA},
+        {"PokemonSV/TerastallizingDetector/tera_eleTerrainOverlap_Sandstorm_True.png", TERA},
+        {"PokemonSV/TerastallizingDetector/tera_eleTerrainOverlap1_False.png", MOVES},
+        {"PokemonSV/TerastallizingDetector/tera_eleTerrainOverlap2_False.png", MOVES},
+    };
+    for (const SeenPicture& picture : PICTURES){
+        database.add<Test_SeesExactly>(GameId::SCARLET_VIOLET, picture.image, picture.words);
+    }
+    const SeenPicture FOLDERS[] = {
+        {"PokemonSV/BlueberryPoints", ""},
+        {"PokemonSV/BoxBottomButtonDetector", ""},
+        {"PokemonSV/BoxPartyEggDetector", ""},
+        {"PokemonSV/BoxPokemonInfoDetector", ""},
+        {"PokemonSV/DestinationMarkerDetector", WORLD},
+        {"PokemonSV/ItemPrinterJobsDetector", ""},
+        {"PokemonSV/MapDetector", MAP},
+        {"PokemonSV/MapPokeCenterIconDetector", MAP},
+        {"PokemonSV/OverworldDetector", WORLD},
+        {"PokemonSV/RecentlyBattledDetector", ""},
+        {"PokemonSV/SandwichHandDetector", ""},
+        {"PokemonSV/SandwichIngredientReader", ""},
+        {"PokemonSV/SandwichIngredientsDetector", ""},
+        {"PokemonSV/SandwichRecipeDetector", ""},
+        {"PokemonSV/TeraSilhouetteReader", ""},
+        {"PokemonSV/TeraTypeReader", ""},
+    };
+    for (const SeenPicture& folder : FOLDERS){
+        database.add<Test_SeesFolder>(GameId::SCARLET_VIOLET, folder.image, folder.words);
+    }
+}
 
 
 }
@@ -724,9 +990,15 @@ void add_tests_Sees(UnitTestDatabase& database){
     database.add<Test_Sees>("PokemonLZA/BlueDialogDetector/mac_receive_tyrunt_True.png", BLUE, true);
     database.add<Test_Sees>("PokemonLZA/BlueDialogDetector/mac_canFastTravel_False.png", BLUE, false);
 
-    //  The other games have no readers here.
-    database.add<Test_SeesNothing>("PokemonLZA/MainMenuDetector/mac_main_menu_True.png", GameId::SCARLET_VIOLET);
+    //  A game without readers.
+    database.add<Test_SeesNothing>("PokemonLZA/MainMenuDetector/mac_main_menu_True.png", GameId::POKOPIA);
     database.add<Test_SeesNothing>("PokemonLZA/FlatWhiteDialogDetector/chao_fossil_True.png", GameId::OTHER_GAMES);
+
+    //  The other games with readers, in all their stored pictures.
+    add_sword_shield(database);
+    add_brilliant_diamond_shining_pearl(database);
+    add_legends_arceus(database);
+    add_scarlet_violet(database);
 }
 
 

@@ -12,12 +12,18 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "CommonFramework/Language.h"
 #include "Pokemon/Pokemon_AdvRng.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonFRLG{
 
+
+//  For a game in a language that has no seed list of its own, so that the English one is used (seeds_json_path()).
+//  Nobody measured whether such a game has the same seeds: Pokemon Automation's manual says that only the Japanese game has
+//  other ones, some players think otherwise. Empty for the languages that have a list.
+std::string english_seed_list_message(Language language);
 
 //  The target was hit and was not shiny. The programs do not know the TID and SID that the
 //  user searched the target with, so they cannot tell whether that was the plan.
@@ -34,6 +40,10 @@ std::string other_egg_method_message(Pokemon::AdvRngMethod wanted, const std::ve
 
 //  "Find the target myself" has ruled out every possible SID.
 std::string no_sid_left_message(uint16_t tid);
+
+//  Roaming Legendary RNG: the one that was caught is not the target, but another one that can roam.
+//  Takes the slugs, and gives an empty text for anything else (also when the name was not read).
+std::string other_roamer_message(const std::string& target, const std::string& caught);
 
 //  Egg RNG: every IV of both parents is still 31, what the table starts with.
 bool parent_ivs_not_set(const Pokemon::AdvIVs& parent_a, const Pokemon::AdvIVs& parent_b);

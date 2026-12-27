@@ -6,7 +6,7 @@
 
 **Who it is for:** Pokémon players who want hunts, eggs or a whole story played for them, people who want to automate another game or console, and testers who help find out what works on real hardware.
 
-Windows is the main platform; Linux (AppImage) and macOS (Apple Silicon, not signed by Apple) are experimental. It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms: on the Nintendo Switch it has all of Pokémon Automation's programs, plus a program that plays the story of Pokémon FireRed and LeafGreen.
+Windows is the main platform; Linux (AppImage) and macOS (Apple Silicon, not signed by Apple) are experimental. It is a personal fork of [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source)'s SerialPrograms: on the Nintendo Switch it has all of Pokémon Automation's programs, plus its own: programs that play the story of a Pokémon game (FireRed and LeafGreen came first), new hunts and tools, and games that Pokémon Automation has no programs for.
 
 > **At your own risk:** automation in an online game can get an account or a console banned, and the Pokémon GO bot is against Niantic's Terms of Service. Read [the full warning](#at-your-own-risk) before you start.
 
@@ -15,7 +15,7 @@ Windows is the main platform; Linux (AppImage) and macOS (Apple Silicon, not sig
 ## Start here
 
 1. **Download** `AIPlaysAll-Windows.zip` from [releases](https://github.com/MajorLOL/AIPlaysAll/releases), unzip it into a folder of its own and run `AIPlaysAll.exe` (Windows 10 version 1809 or newer, 64-bit). Take the [latest release](https://github.com/MajorLOL/AIPlaysAll/releases/latest): the stable build, or the newest beta while there is no stable build yet ([which build](#which-build-to-take)).
-2. **Follow the setup** at the first start: language, console, board, game.
+2. **Follow the setup** at the first start: language, console, board, capture card, game.
 3. **Read the [quick start for testers](docs/QUICKSTART.md)**: the setup, a first program and how to report a problem, on one page.
 
 The program updates itself and keeps your settings. Ask AIPlaysAll's Discord or issues for help, not the Pokémon Automation team.
@@ -30,15 +30,20 @@ GitHub Actions builds and tests every change: the interface, the setup, every la
 |---|---|
 | ✅ | Nintendo Switch and Switch 2 with all of Pokémon Automation's programs, on the same boards (Pico W, Pico 2 W, ESP32, ESP32-S3): these are Pokémon Automation's own, unchanged |
 | ✅ | The setup, the self-test, the updates, an Elgato HD60 X capture card, two installations at once |
-| 🔶 | FireRed / LeafGreen **AutoStory** on a Switch ([known limitations](#known-limitations)) |
+| 🔶 | FireRed / LeafGreen **AutoStory** on a Switch: from a new game to the Hall of Fame and on, toward a full Pokédex. It played the whole story once, in 57 hours over 34 runs, and still stops at some places ([known limitations](#known-limitations)) |
+| ⬜ | Pokémon Emerald **AutoStory**: from the moving truck to the fifth badge (Norman) |
 | ⬜ | Pokémon Legends: Z-A **AutoStory**: from a new game through Main Mission 3 (played by its author, [dayfine](https://github.com/dayfine/Arduino-Source), on a Switch; not with AIPlaysAll yet), and **Follow the Story** from there on: it follows the marker of the mission (never tried on a Switch) |
-| ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game to the Wild Area ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
+| ⬜ | Pokémon Sword and Shield **AutoStory**: from a new game through the fifth badge, with two parts to play yourself ([how](docs/SWSH-AUTOSTORY.md); played by its author, [dayfine](https://github.com/dayfine/GamePilot), on a Switch; not with AIPlaysAll yet) |
 | 🧪 | Android phone on this computer's USB: Pokémon GO **Auto play** (every GO app in turn, eggs, GO Battle League, the best teams), tried on a Galaxy Z Fold3 |
+| ⬜ | More for the Pokémon games: an egg breeder, a hunt with Repels, a trade between two Switches, and programs that find the Trainer ID or Secret ID (FireRed / LeafGreen); the Secret ID of a new game (Brilliant Diamond / Shining Pearl); a calculated shiny (Sword / Shield); BP and materials with the Synchro Machine (Scarlet / Violet); the opponent's team (Champions) |
+| ⬜ | Other Switch games with programs of their own: Splatoon 3 and Splatoon Raiders, Animal Crossing: New Horizons, Monster Hunter Rise and XX, Dragon Quest Monsters 4, Inazuma Eleven: Victory Road, Mega Man Battle Network 5 and Star Force, Zelda: Breath of the Wild, and Pokémon XD and Colosseum |
 | ⬜ | **Arknights** and **Azur Lane** on the same phone (English version): the daily round, and a stage again and again |
 | ⬜ | **Fate/Grand Order** on the same phone: a quest again and again, Friend Point summons and event lotteries |
 | 🧪 | **Discord**: the status under your name (tried with a real Discord), and messages to your own channels when a program ends, a badge is won, a shiny is found (with its picture), a run seems stuck, or a newer build is out |
-| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT with a key or on your ChatGPT plan, nearly every other AI through OpenRouter, or a model on your own computer) and **Macro**, on every console |
+| 🧪 | **AI Plays** (an AI plays toward a goal: Claude, GPT with a key or on your ChatGPT plan, nearly every other AI through OpenRouter, a model on your own computer, or an AI program you already use such as Claude Code or Codex) and **Macro**, on every console |
 | ⬜ | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS |
+| ⬜ | Playing **without a board or a capture card**: a virtual controller on this computer ([VIIPER](https://github.com/Alia5/VIIPER)) and a window as the picture, for Remote Play and games on the PC |
+| ⬜ | The **Switch 2 over Bluetooth**: an ESP32-S3 as a wireless Pro Controller 2, and waking the console with a second board |
 | ⬜ | FireRed / LeafGreen, Ruby / Sapphire / Emerald, and Game Boy and Game Boy Color games such as Pokémon Red and Gold, in the built-in mGBA emulator |
 | 🔶 | **Twitch** (in test, being debugged on live streams now): AIPlaysAll streams to Twitch itself (no OBS), with the chat voting on detours, the story and its badges on the picture, and the title, markers and clips set for you. Detours and chat commands still go wrong at times |
 | ⬜ | **Co-op** (not tried yet): players 2, 3 and 4 next to you on the Switch, each with a gamepad of this computer or from a browser anywhere with a link and a code (with the game's picture and sound), and viewers who take turns from the Twitch chat with `!join` |
@@ -48,10 +53,10 @@ Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to
 
 ## Known limitations
 
-- **AutoStory** has run on a real Switch as far as the Elite Four (part of it from the saves of earlier runs), but still stops at some places; the [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes.
+- **AutoStory** (FireRed / LeafGreen) has played the story to the Hall of Fame and far into the Pokédex collection on a real Switch, but over many runs with restarts in between: it still stops at some places. The [chapter guide](docs/FRLG-AUTOSTORY.md) shows where it goes. The other stories (Emerald, Sword / Shield, Legends: Z-A) have not run on a Switch with AIPlaysAll yet.
 - **Most consoles** above have never been tried with a real console: expect setup problems, and tell us what you find.
-- **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. **Co-op** and the stream's **commentary** have not been tried on a real stream yet.
-- **Pokémon GO Auto play** has only run on a few phones, and using it is against Niantic's Terms of Service.
+- **Twitch streaming** is being tested and debugged on live streams: detours, `!help` and the other chat commands still go wrong at times. The stream's **commentary** is in test too. **Co-op** has not been tried on a real Switch over the internet yet.
+- **Pokémon GO Auto play** has only run on a Galaxy Z Fold3 for long, and using it is against Niantic's Terms of Service.
 - **Linux and macOS** have not yet run with a board and a capture card on a real computer; the Mac app is not signed, so macOS warns about it.
 
 The up-to-date list, which every release repeats under "Known issues": [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md).
@@ -73,7 +78,8 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Quick start for testers](docs/QUICKSTART.md) | Install, set up, a first program, report a problem |
 | [What it does](docs/FEATURES.md) | Every feature, the languages, the phone, a Claude API key, and what differs from Pokémon Automation |
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
-| [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
+| The stories: [FireRed and LeafGreen](docs/FRLG-AUTOSTORY.md), [Sword and Shield](docs/SWSH-AUTOSTORY.md), [Legends: Z-A](docs/LZA-AUTOSTORY.md) | Where each AutoStory goes, chapter by chapter, and what you do yourself |
+| [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item; [what ran where](docs/HARDWARE-STATUS.md) |
 | [Co-op](docs/FEATURES.md#co-op-players-2-3-and-4) | Play together: friends over the internet, gamepads of this computer, viewers of the stream |
 | [Credits](CREDITS.md) | Whose work is in AIPlaysAll, with the licenses |
 | [Testers](docs/TESTERS.md) | Who tested it on real hardware, and how to join them |
@@ -87,6 +93,9 @@ In the program, **About** chooses which channel it follows: a new copy follows t
 | [Streaming](docs/STREAMING.md) | Twitch and Discord |
 | [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, opening the unsigned Mac app, the remote control in the browser |
 | [Every step of a GO run](docs/GO-AUTOPLAY-STEPS.md) | Auto play step by step |
+| [A calculated shiny](docs/SWSH-SHINY-RNG.md) | Sword and Shield: a shiny worked out instead of waited for, on a Switch without changes |
+| [The emulator](mGBA/README.md) | The built-in mGBA, mGBA on its own, and AI Comparison (which AI plays FireRed best) |
+| [A wireless Switch 2 board](Switch2Wireless/README.md) and [waking a Switch 2](SwitchWake/README.md) | The two small firmwares of AIPlaysAll's own |
 | [Repairs for new screens](docs/RECOGNITION.md) | How a changed screen of Pokémon GO is repaired without a new build, and how to make such a repair |
 | [The phone](Mobile) | The phone's agent (its HTTP is what AIPlaysAll speaks to the phone on USB) and the tests of the Pokémon GO bot |
 | [The AI in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The AI Assistant and AI Plays, and what the AI may and may not do |
@@ -104,7 +113,7 @@ Building, the tests, where the code is and the translations: [docs/DEVELOPING.md
 
 AIPlaysAll presses buttons for you, and a game or a console maker can see that as cheating. **Playing online with automation can get an account or a console banned.** Pokémon GO's bot is against Niantic's Terms of Service (see [Mobile/DISCLAIMER.md](Mobile/DISCLAIMER.md)); a Switch with custom firmware (sys-botbase) can be banned as soon as it goes online, so keep it offline. Do not stream automation of an online game: Twitch does not allow content that promotes cheating in online games. For the emulator (mGBA), use a copy of a game you own; this repository has no games or BIOS files. The software comes without any warranty, as the [MIT license](LICENSE) says. None of this is legal advice.
 
-AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve or Anthropic, nor by Twitch or Discord, nor by the Pokémon Automation project. Nintendo Switch, Pokémon, Pokémon GO, Claude, Twitch, Discord and the names of the consoles and games are trademarks of their owners, used here only to say what AIPlaysAll works with.
+AIPlaysAll is not made, endorsed or supported by Nintendo, Game Freak, Creatures or The Pokémon Company, nor by Niantic, Sony, Microsoft, Valve, Anthropic or OpenAI, nor by the makers of the other games it has programs for, nor by Twitch or Discord, nor by the Pokémon Automation project. Nintendo Switch, Pokémon, Pokémon GO, Claude, ChatGPT, Twitch, Discord and the names of the consoles and games are trademarks of their owners, used here only to say what AIPlaysAll works with.
 
 ## Credits
 
@@ -115,7 +124,10 @@ AIPlaysAll stands on the work of others. Thank you:
 | [Pokémon Automation](https://github.com/PokemonAutomation/Arduino-Source) | The project this is a fork of: the programs for the Switch games, the image reading and the firmware of the boards |
 | [dayfine](https://github.com/dayfine/Arduino-Source) | The bridge to the emulator mGBA, fifteen FireRed and LeafGreen screen readers, the RNG target search, and the AutoStories of Legends: Z-A and of Sword and Shield |
 | [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer) | The Slot Machine Farmer for LeafGreen |
+| [Fate/Grand Automata](https://github.com/Fate-Grand-Automata/FGA) | How the programs for Fate/Grand Order find their way through the game |
+| [island-finder](https://github.com/loopwic/island-finder), [sunbreak-augment-automation](https://github.com/pace-menggoyang/sunbreak-augment-automation), [IEVR Helper](https://github.com/veerack/ievr-automatch), [ArknightsAutoHelper](https://github.com/ninthDevilHAUNSTER/ArknightsAutoHelper), [arknights-macro](https://github.com/aynh/arknights-macro) and [Pokecon-BDSPRNG](https://github.com/niart120/Pokecon-BDSPRNG) | What the programs for Animal Crossing, Monster Hunter Rise, Inazuma Eleven, Arknights and Brilliant Diamond are based on |
 | [RegiBot](https://github.com/Juancavr6/RegiBot) and [PvPoke](https://github.com/pvpoke/pvpoke) | The screen models and the battle data for Pokémon GO |
+| [espp](https://github.com/esp-cpp/espp) | The wireless Pro Controller 2 in the firmware for the Switch 2 |
 | [mGBA](https://mgba.io/) and [Vanilla](https://github.com/vanilla-wiiu/vanilla) | The built-in Game Boy, Game Boy Color and Game Boy Advance emulator, and the link to the Wii U |
 | [The testers](docs/TESTERS.md) | They ran it on their own consoles and told us what went wrong |
 

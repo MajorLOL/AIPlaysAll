@@ -75,6 +75,86 @@ const std::vector<Rule>& rules(){
             "\\1<user>"
         });
         list.push_back({QRegularExpression("(/(?:Users|home)/)[^/\\s\"'<>|:*?]+"), "\\1<user>"});
+        //  The Trainer ID and the Secret ID of a save, as the programs write
+        //  them: those of FireRed and LeafGreen, SID Finder of Brilliant Diamond
+        //  and Shining Pearl, Shiny Value Finder of Sword and Shield, the shiny
+        //  Eevee of XD and the boxes of HOME. By the words around them: any other
+        //  number can have five digits too, and the count of SIDs and the
+        //  advances stay.
+        //  "TID: 12345", "Trainer ID 12345, 8 possible SIDs", "Trainer ID
+        //  12345: 678 away from 55555", "(in PKHeX: TID 123456, SID 1234)".
+        list.push_back({QRegularExpression("(\\b(?:TID\"?:?|Trainer ID) )\\d{1,6}\\b"), "\\1<trainer id>"});
+        list.push_back({QRegularExpression("(Trainer ID <trainer id>: \\d+ away from )\\d{1,5}\\b"), "\\1<trainer id>"});
+        //  What was read as a Trainer ID but cannot be one: mostly a part of it.
+        list.push_back({
+            QRegularExpression("(\\b(?:TrainerId|SummaryNumber)Reader: read \\\\?\")\\d+(\\\\?\", but (?:a Trainer ID|the highest Trainer ID) )"),
+            "\\1<trainer id>\\2"
+        });
+        //  Its digits, one a line. The lines of a stat or a level look the
+        //  same, but the whole number comes right after them: those stay.
+        list.push_back({
+            QRegularExpression(
+                "(DigitReader: blob at x=\\d+ -> digit )\\d"
+                "(?=[^\\n]*+\\n?+(?:[^\\n]*DigitReader: blob [^\\n]*+\\n){0,20}+(?![^\\n]*DigitReader: \"))"
+            ),
+            "\\1<hidden>"
+        });
+        //  "7337 Advances: 64694" and "7337 Advances (97%): 64694", a line of
+        //  its own. (Not "Target Advances: 7337".)
+        list.push_back({
+            QRegularExpression("((?:^|\\]: )\\d+ Advances(?: \\([^)\\n]*%\\))?: )\\d{1,5}(?=\\s*$)", QRegularExpression::MultilineOption),
+            "\\1<secret id>"
+        });
+        //  What was typed as a SID with something else around it, or with a digit
+        //  too many: "SID 123" is not a SID, 123456 is not a SID.
+        list.push_back({
+            QRegularExpression(
+                "(\\b(?:Possible SIDs|SIDs from an earlier shiny): (?:\\\\?\")?)"
+                "(?:(?!\\\\?\"? is not a SID\\b|\\b(?:Possible SIDs|SIDs from an earlier shiny): )[^\\r\\n])*+"
+                "((?:\\\\?\")? is not a SID\\b)"
+            ),
+            "\\1<secret id>\\2"
+        });
+        //  "shiny for SID 123, 456 (57% of the SIDs left)", "the target was
+        //  shiny for. SIDs left: 123, 456", "The SID is 123, or one of the",
+        //  "TID 12345, SID 123".
+        list.push_back({
+            QRegularExpression("(\\b(?:SID(?: is)?|shiny for\\. SIDs left:) )\\d{1,5}\\b(?:, \\d{1,5}\\b)*"),
+            "\\1<secret id>"
+        });
+        //  "ID No. 123456", also as it is read from a summary. The advances that
+        //  belong to it give it back, together with the seeds in the same log.
+        list.push_back({QRegularExpression("(\\bID ?N[o0]\\.? ?)\\d{1,6}\\b"), "\\1<trainer id>"});
+        list.push_back({
+            QRegularExpression("(\\bThis ID No\\. does not belong to these seeds: )\\d{6}\\b(?:, \\d{6}\\b)*"),
+            "\\1<trainer id>"
+        });
+        list.push_back({QRegularExpression("(<secret id>\\), )\\d+(?= advances (?:before|after) the seeds\\b)"), "\\1<hidden>"});
+        //  The shiny Eevee of XD: "ID 12345, Quiet, male, stats 31/18", "with ID
+        //  12345 (Quiet, male)" and "Quiet, male, ID 12345, IVs 31/18".
+        list.push_back({
+            QRegularExpression(
+                "(\\bID )\\d{1,5}(?=, IVs | \\([A-Za-z]+, (?:fe)?male\\)|, (?:nature \\?|[A-Za-z]+), (?:gender \\?|(?:fe)?male), stats )"
+            ),
+            "\\1<trainer id>"
+        });
+        //  A Pokemon in the lists of HOME. (0: not read.)
+        list.push_back({QRegularExpression("(\\b(?:ot_id\"?: ?|OT-ID=))[1-9]\\d{0,5}\\b"), "\\1<trainer id>"});
+        //  All that was read from the screen where one of the numbers is the ID:
+        //  no digit of it stays.
+        list.push_back({
+            QRegularExpression(
+                "(?:\\b(?:Numbers of six digits on the screen: \\d+\\. Text: |Original trainer ID: )|\\G(?!\\A))[^\\d\\r\\n]*\\K\\d"
+            ),
+            "#"
+        });
+        //  The options of those programs, in the debug report and as JSON (their
+        //  names in quotes: what the AI Assistant sees of the open program). A
+        //  quote in the text itself is \" there.
+        list.push_back({QRegularExpression("(\\b(?:EARLIER_)?SIDS\"?: ?\")(?:[^\"\\\\\\r\\n]|\\\\.)++"), "\\1<secret id>"});
+        list.push_back({QRegularExpression("(\\bTRAINER_IDS\"?: ?\")(?:[^\"\\\\\\r\\n]|\\\\.)++"), "\\1<trainer id>"});
+        list.push_back({QRegularExpression("(\\b(?:ID_NO|TRAINER_ID)\"?: ?)[1-9]\\d{0,5}\\b"), "\\1<trainer id>"});
+        list.push_back({QRegularExpression("(\\bSECRET_ID\"?: ?)[1-9]\\d{0,4}\\b"), "\\1<secret id>"});
         return list;
     }();
     return RULES;

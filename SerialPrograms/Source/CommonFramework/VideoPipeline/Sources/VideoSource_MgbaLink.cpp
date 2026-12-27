@@ -5,7 +5,9 @@
  */
 
 #include <string.h>
+#include <algorithm>
 #include <charconv>
+#include <deque>
 #include <format>
 #include <vector>
 #include <QFileDialog>
@@ -16,6 +18,7 @@
 #include <QWidget>
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Filesystem/FilePath.h"
 #include "Controllers/MgbaLink/MgbaLink_SharedLink.h"
 #include "AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
@@ -43,9 +46,10 @@ constexpr std::chrono::milliseconds RECONNECT_DELAY(2000);
 constexpr std::chrono::milliseconds POLL_PERIOD(16);
 
 
-//  Forwards to "logger" every line but a repeat of the last one forwarded:
-//  a bridge that stays away fails the same way on every retry.
-class RepeatSuppressingLogger : public Logger{
+//  Forwards to "logger" every line but the ones it forwarded shortly before:
+//  a bridge that stays away, or whose pictures cannot be read, goes through
+//  the same few lines on every retry.
+class RepeatSuppressingLogger final : public Logger{
 public:
     explicit RepeatSuppressingLogger(Logger& logger)
         : m_logger(logger)
@@ -55,22 +59,82 @@ public:
     virtual void log(const std::string& msg, Color color, LogLevel level) override{
         {
             std::lock_guard<Mutex> lg(m_lock);
-            if (msg == m_last){
+            if (std::find(m_said.begin(), m_said.end(), msg) != m_said.end()){
                 return;
             }
-            m_last = msg;
+            m_said.emplace_back(msg);
+            if (m_said.size() > MAX_SAID){
+                m_said.pop_front();
+            }
         }
         m_logger.log(msg, color, level);
     }
 
+    //  There were pictures since: the same lines are news again.
+    void forget(){
+        std::lock_guard<Mutex> lg(m_lock);
+        m_said.clear();
+    }
+
 private:
+    static constexpr size_t MAX_SAID = 10;
+
     Logger& m_logger;
     Mutex m_lock;
-    std::string m_last;
+    std::deque<std::string> m_said;
 };
 
 bool is_local_host(std::string_view host){
     return host == "127.0.0.1" || host == "localhost";
+}
+
+//  AIPlaysAll: the file for the bridge's pictures, in the temporary folder of
+//  this program: a script in mGBA on Windows cannot find that folder when the
+//  name of the user has an accent. Empty (the bridge picks a file by itself)
+//  when there is no such folder.
+std::string bridge_picture_path(const std::string& address){
+    std::optional<std::pair<std::string, uint16_t>> parsed = parse_mgba_address(address);
+    std::error_code ec;
+    const Filesystem::Path folder(std::filesystem::temp_directory_path(ec));
+    if (ec || !parsed){
+        return std::string();
+    }
+    return (folder / Filesystem::Path(std::format("mgba-bridge-{}.png", parsed->second))).string();
+}
+
+//  The picture the bridge wrote; "asked" is the file it was asked to write.
+//  Whatever is wrong with it goes to "logger", without the number of the frame,
+//  so that the same fault is the same line.
+ImageRGB32 read_bridge_picture(Logger& logger, const FrameReply& reply, const std::string& asked){
+    ImageRGB32 picture;
+    std::string error;
+    try{
+        picture = ImageRGB32(reply.path);
+    }catch (Exception& e){
+        error = e.message();
+    }catch (std::exception& e){
+        error = e.what();
+    }
+    if (!error.empty()){
+        //  Only the first line: the rest is the file again and a place in the code.
+        std::string message = std::format(
+            "MgbaLink: the picture that mGBA should have written cannot be read: {} ({})",
+            reply.path, error.substr(0, error.find('\n'))
+        );
+        if (reply.path != asked){
+            //  An older script, or one with a frame_path of its own.
+            message += " Load the bridge.lua of this version in mGBA, with frame_path = nil: "
+                "then the picture goes where this program can read it.";
+        }
+        throw ConnectionException(&logger, message);
+    }
+    if (picture.width() != reply.width || picture.height() != reply.height){
+        throw ConnectionException(&logger, std::format(
+            "MgbaLink: FRAME said {}x{}, but {} is {}x{}.",
+            reply.width, reply.height, reply.path, picture.width(), picture.height()
+        ));
+    }
+    return picture;
 }
 
 }  // namespace
@@ -312,14 +376,7 @@ void VideoSource_MgbaLink::poll_loop(){
             "Built-in mGBA: {} on {}, for the mGBA controller at {}.",
             m_builtin->game_code(), m_builtin->address(), m_address
         ));
-        RepeatSuppressingLogger logger(m_logger);
-        do{
-            try{
-                run_connection(logger, address->first, address->second);
-            }catch (Exception&){
-                //  Already logged (once) by the exception; retry.
-            }
-        }while (!wait_or_stop(RECONNECT_DELAY));
+        retry_connection(address->first, address->second);
         return;
     }
     address = parse_mgba_address(m_address);
@@ -334,29 +391,45 @@ void VideoSource_MgbaLink::poll_loop(){
         "MgbaLink: polling {}; retrying every {} s while it is away.",
         m_address, std::chrono::duration_cast<std::chrono::seconds>(RECONNECT_DELAY).count()
     ));
-    RepeatSuppressingLogger logger(m_logger);
+    retry_connection(address->first, address->second);
+}
+
+void VideoSource_MgbaLink::retry_connection(const std::string& host, uint16_t port){
+    const auto logger = std::make_shared<RepeatSuppressingLogger>(m_logger);
+    uint64_t pictures = m_pictures;
     do{
         try{
-            run_connection(logger, address->first, address->second);
+            run_connection(logger, host, port);
         }catch (Exception&){
             //  Already logged (once) by the exception; retry.
+        }
+        if (pictures != m_pictures){
+            pictures = m_pictures;
+            logger->forget();
         }
     }while (!wait_or_stop(RECONNECT_DELAY));
 }
 
-void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& host, uint16_t port){
-    //  Shared: a controller for the same address sends its commands on it.
+void VideoSource_MgbaLink::run_connection(
+    const std::shared_ptr<Logger>& logger, const std::string& host, uint16_t port
+){
+    //  Shared: a controller for the same address sends its commands on it. One
+    //  that waits for a reply holds it a little longer than this source, and
+    //  what then fails is logged: the logger lives as long as the connection.
     std::shared_ptr<Connection> connection;
+    const auto with_logger = [logger](Connection* done){
+        delete done;
+    };
     if (virtual_clock() != nullptr && m_builtin && m_builtin->attach_local_client()){
         //  A thread that waits for a socket looks busy to the virtual clock.
-        connection = std::make_shared<Connection>(
-            logger, GlobalThreadPools::unlimited_realtime(), "the built-in mGBA",
+        connection = std::shared_ptr<Connection>(new Connection(
+            *logger, GlobalThreadPools::unlimited_realtime(), "the built-in mGBA",
             [emulator = m_builtin](std::string_view line){ return emulator->command(line); }
-        );
+        ), with_logger);
     }else{
-        connection = std::make_shared<Connection>(
-            logger, GlobalThreadPools::unlimited_realtime(), host, port
-        );
+        connection = std::shared_ptr<Connection>(new Connection(
+            *logger, GlobalThreadPools::unlimited_realtime(), host, port
+        ), with_logger);
     }
     {
         std::lock_guard<Mutex> lg(m_lock);
@@ -371,7 +444,7 @@ void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& hos
         if (m_builtin){
             poll_builtin(*connection);
         }else{
-            poll_connected(logger, *connection);
+            poll_connected(*logger, *connection);
         }
     }catch (...){
         std::lock_guard<Mutex> lg(m_lock);
@@ -387,10 +460,11 @@ void VideoSource_MgbaLink::run_connection(Logger& logger, const std::string& hos
 }
 
 void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection){
+    const std::string path = bridge_picture_path(m_address);
     std::optional<FrameClock> clock;
     uint64_t last_frame = 0;
     do{
-        FrameReply reply = connection.frame();
+        FrameReply reply = connection.frame(path);
         WallClock now = current_time();
         if (clock && reply.frame == last_frame){
             continue;
@@ -405,13 +479,7 @@ void VideoSource_MgbaLink::poll_connected(Logger& logger, Connection& connection
         last_frame = reply.frame;
 
         //  Read the PNG before the next FRAME overwrites it.
-        ImageRGB32 gba_frame(reply.path);
-        if (gba_frame.width() != reply.width || gba_frame.height() != reply.height){
-            throw ConnectionException(&logger, std::format(
-                "MgbaLink: FRAME {} said {}x{}, but {} is {}x{}.",
-                reply.frame, reply.width, reply.height, reply.path, gba_frame.width(), gba_frame.height()
-            ));
-        }
+        ImageRGB32 gba_frame = read_bridge_picture(logger, reply, path);
         publish_frame(
             compose_mgba_frame(gba_frame, mgba_compose_geometry(gba_frame.width(), gba_frame.height())),
             stamp.time
@@ -471,6 +539,7 @@ void VideoSource_MgbaLink::compose_raw_picture_locked(){
 }
 
 void VideoSource_MgbaLink::publish_raw_picture(RawPicture picture){
+    m_pictures++;
     using Pixels = std::shared_ptr<const std::vector<uint32_t>>;
     //  The FPS readout and the stream history get the small picture.
     const WallClock timestamp = picture.timestamp;
@@ -491,6 +560,7 @@ void VideoSource_MgbaLink::publish_raw_picture(RawPicture picture){
 }
 
 void VideoSource_MgbaLink::publish_frame(ImageRGB32 frame, WallClock timestamp){
+    m_pictures++;
     VideoSnapshot snapshot(std::move(frame), timestamp);
     {
         std::lock_guard<Mutex> lg(m_lock);

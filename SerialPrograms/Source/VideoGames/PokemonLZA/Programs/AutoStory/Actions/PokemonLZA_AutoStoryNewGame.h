@@ -71,6 +71,10 @@ void confirm_new_game_choices(ConsoleHandle& console, ProControllerContext& cont
 //  Throws UserSetupError without launching anything if PLZA's tile is not found on HOME.
 void launch_plza_from_home(ConsoleHandle& console, ProControllerContext& context);
 
+//  AIPlaysAll: on the console's keyboard for a name: from Pinyin or Hangul, with which it opens in Simplified
+//  Chinese and Korean, to letters. Presses nothing for the other languages. Scarlet and Violet use it too.
+void switch_name_keyboard_to_letters(ConsoleHandle& console, ProControllerContext& context, Language language);
+
 
 
 } // namespace PokemonLZA

@@ -21,80 +21,14 @@
  *
  */
 
-#include <map>
 #include "Spec.h"
 #include "SpecEmerald.h"
+#include "SpecEmeraldHelpers.h"
 
 namespace PokemonAutomation{
 namespace FRLGStoryGen{
 namespace Spec{
 namespace Emerald{
-
-
-const std::vector<std::string> STARTERS{"TREECKO", "TORCHIC", "MUDKIP"};
-
-namespace{
-
-const std::string& PC_OF(const std::string& key){
-    static const std::map<std::string, std::string> PC{
-        {"OLDALE", "MAP_OLDALE_TOWN_POKEMON_CENTER_1F"},
-        {"PETALBURG", "MAP_PETALBURG_CITY_POKEMON_CENTER_1F"},
-        {"RUSTBORO", "MAP_RUSTBORO_CITY_POKEMON_CENTER_1F"},
-    };
-    return PC.at(key);
-}
-
-//  Level targets of the lead before each big fight. The C++ adds the user's
-//  "extra levels" option on top.
-//    RIVAL1: MAY on Route 103 has the starter that beats ours (level 5).
-//    WOODS:  the Team Aqua grunt in Petalburg Woods (POOCHYENA 9).
-//    ROXANNE: GEODUDE 12, GEODUDE 12, NOSEPASS 15. TREECKO has ABSORB and
-//      MUDKIP WATER GUN (four times as strong against GEODUDE). TORCHIC has
-//      nothing against rock until COMBUSKEN (16) learns DOUBLE KICK.
-//  The targets stay below a level that teaches a fifth move (TREECKO:
-//  PURSUIT 16, MUDKIP: BIDE 15), except for TORCHIC: the C++ declines PECK
-//  (13) and has DOUBLE KICK forget GROWL.
-int LEVEL(const std::string& key, const std::string& starter){
-    static const std::map<std::string, std::map<std::string, int>> LEVELS{
-        {"RIVAL1",  {{"TREECKO", 8},  {"TORCHIC", 8},  {"MUDKIP", 8}}},
-        {"WOODS",   {{"TREECKO", 10}, {"TORCHIC", 10}, {"MUDKIP", 10}}},
-        {"ROXANNE", {{"TREECKO", 15}, {"TORCHIC", 17}, {"MUDKIP", 14}}},
-    };
-    return LEVELS.at(key).at(starter);
-}
-
-Json grind_all_rse(const std::string& key, const std::string& map_id, const Json& tiles, const std::string& pc,
-                   const std::string& label, int every = 5){
-    Json out = Json::array();
-    for (const std::string& v : STARTERS){
-        out.push_back(only(strings({v}), L(grind(map_id, tiles, pc, LEVEL(key, v), label, {.every = every}))));
-    }
-    return out;
-}
-
-//  A list of steps with one more at the end.
-Json plus(Json steps, Json last){
-    steps.push_back(std::move(last));
-    return steps;
-}
-
-Json xy(int x, int y){
-    Json out = Json::array();
-    out.push_back(Json(x));
-    out.push_back(Json(y));
-    return out;
-}
-//  [[x, y], ...] for a list of tiles.
-Json tiles(std::initializer_list<std::pair<int, int>> list){
-    Json out = Json::array();
-    for (const auto& t : list){
-        out.push_back(xy(t.first, t.second));
-    }
-    return out;
-}
-Json placed(const std::string& key, Json where){
-    return obj({{key, std::move(where)}});
-}
 
 
 //  ---------------------------------------------------------------- chapter 0
@@ -109,11 +43,12 @@ Json CHAPTER0(){
         //  player stands in the middle of the 5x5 truck (src/overworld.c).
         {"start", obj({{"map", "MAP_INSIDE_OF_TRUCK"}, {"x", 2}, {"y", 2}, {"facing", "down"}})},
         {"steps", L(
-            //  The truck drives (STEP_CB_TRUCK) until the door opens. Then
+            //  The truck drives (STEP_CB_TRUCK) until the door opens
+            //  (Task_HandleTruckSequence, 14.5 s without buttons). Then
             //  (3,2) InsideOfTruck_EventScript_SetIntroFlags and the light
-            //  at (4,2), a warp to MAP_DYNAMIC (setdynamicwarp Littleroot 3,10).
-            wait(9000, "Truck ride"),
-            press("RIGHT", 4, 600, "Out of the truck"),
+            //  at (4,2), a warp to MAP_DYNAMIC (setdynamicwarp Littleroot
+            //  3,10) that takes one more RIGHT (MB_EAST_ARROW_WARP).
+            press("TRUCK", 4, 600, "The truck ride, and out of the door"),
             //  LittlerootTown_EventScript_StepOffTruckMale, then in the
             //  house PlayersHouse_1F_EventScript_EnterHouseMovingIn: the
             //  player walks up one tile at the end.
@@ -373,6 +308,13 @@ Json CHAPTER1(){
                 {"vars", obj({{"VAR_PETALBURG_WOODS_STATE", 1}})},
                 {"flags", strings({"FLAG_HIDE_PETALBURG_WOODS_AQUA_GRUNT", "FLAG_HIDE_PETALBURG_WOODS_DEVON_EMPLOYEE"})},
             }),
+            //  Route104_EventScript_Boy2 (5,26), north of the woods, gives TM09
+            //  without a condition. TREECKO is the only starter who learns it.
+            only(strings({"TREECKO"}), L(
+                talk("MAP_ROUTE104", {.obj = "31", .label = "BulletSeedBoy"}),
+                setst({{"flags", strings({"FLAG_RECEIVED_TM_BULLET_SEED"})}}),
+                teach_tm(1, "BULLET SEED")
+            )),
             heal(PC_OF("RUSTBORO"), "WoodsToRustboroPC"),
             save()
         )},
@@ -380,7 +322,16 @@ Json CHAPTER1(){
     segs.push_back(obj({
         {"id", "C1_05_TRAIN_ROXANNE"}, {"chapter", 1},
         {"title", "Train on Route 116 for Roxanne"},
-        {"steps", plus(grind_all_rse("ROXANNE", "MAP_ROUTE116", rect(10, 7, 16, 9), PC_OF("RUSTBORO"), "GrindRoute116"), save())},
+        {"steps", L(
+            //  With BULLET SEED TREECKO beats the GEODUDEs of the gym's three
+            //  trainers at once: four levels, some 18 minutes in the grass.
+            only(strings({"TREECKO"}), L(
+                talk("MAP_RUSTBORO_CITY_GYM", {.obj = "1", .mode = "battle", .label = "Josh"}),
+                talk("MAP_RUSTBORO_CITY_GYM", {.obj = "2", .mode = "battle", .label = "Tommy"}),
+                talk("MAP_RUSTBORO_CITY_GYM", {.obj = "4", .mode = "battle", .label = "Marc"}),
+                heal(PC_OF("RUSTBORO"), "GymToRustboroPC")
+            ))
+        ) + plus(grind_all_rse("ROXANNE", "MAP_ROUTE116", rect(10, 7, 16, 9), PC_OF("RUSTBORO"), "GrindRoute116"), save())},
     }));
     Json stolen = Json::array();
     for (int y = 20; y < 25; y++){
@@ -400,6 +351,7 @@ Json CHAPTER1(){
                 {"flags", strings({"FLAG_DEFEATED_RUSTBORO_GYM", "FLAG_BADGE01_GET", "FLAG_RECEIVED_TM39"})},
                 {"vars", obj({{"VAR_RUSTBORO_CITY_STATE", 1}, {"VAR_PETALBURG_GYM_STATE", 3}})},
             }),
+            teach_tm(1, "ROCK TOMB"),
             //  The way from the gym to the Pokemon Center crosses (23,20..24):
             //  RustboroCity_EventScript_StolenGoodsTrigger0..4 (city state 1).
             go("MAP_RUSTBORO_CITY", stolen, "ToStolenGoods", {.trigger = true}),
@@ -417,13 +369,11 @@ Json CHAPTER1(){
     return segs;
 }
 
-}
-
 
 const Json& story_spec(){
     static const Json spec = []{
         Json segments = Json::array();
-        for (Json chapter : {CHAPTER0(), CHAPTER1()}){
+        for (Json chapter : {CHAPTER0(), CHAPTER1(), CHAPTER2(), CHAPTER3(), CHAPTER4(), CHAPTER5()}){
             for (const Json& seg : chapter.items()){
                 segments.push_back(seg);
             }

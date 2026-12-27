@@ -1,0 +1,33 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.15",
+    "title": "Leave Hulbury Stadium and get Rose's League Card from Oleana",
+    "metadata": {
+      "notes": "Starts in Hulbury Stadium's lobby on the blue carpet, facing the gym's doors, where 05.14 saves. South along the carpet out through the stadium's front doors; outside the map shows the next goal, and Chairman Rose's secretary Oleana hands over his League Card and reminds the player of his dinner at the seafood restaurant. Ends in control on the stadium's forecourt, in front of its doors.",
+      "source": "GamePilot 05.15-hulbury-stadium-exit"
+    },
+    "events": [
+      {
+        "id": "to_front_doors",
+        "action": "walk",
+        "why": "South along the lobby's carpet through the front doors until the screen fades outside.",
+        "args": {
+          "legs": [[180, 5000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "oleana",
+        "action": "mash_until_overworld",
+        "why": "A through the map that shows the goal and Oleana's scene with Rose's League Card, until control returns in front of the stadium's doors.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

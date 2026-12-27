@@ -4,6 +4,7 @@
 
 - [Before you start](#before-you-start)
 - [When something goes wrong](#when-something-goes-wrong)
+- [The free Vivillon](#the-free-vivillon)
 - [After Main Mission 3: Follow the Story](#after-main-mission-3-follow-the-story)
 - [The checkpoints](#the-checkpoints)
 - [Adding the next part of the story yourself](#adding-the-next-part-of-the-story-yourself)
@@ -24,6 +25,15 @@ A run that ends at the last checkpoint goes on by itself with what [Follow the S
 A step that fails does not stop the run at once. The program loads the game's last autosave, looks where that is, and plays on from there, as often as *Attempts per Checkpoint* says. It counts again from zero after every save further on. If it does not find the HOME screen or the tile of the game, it keeps a picture of what it saw for the test log. When it stops for good, it takes a picture of the screen, goes to HOME (so that nothing can attack the player while it stands still) and says at which checkpoint and step it was.
 
 With *Start again by itself after an error* the programs page then presses Start again after a minute, at most 3 times an hour. When the board came loose from the computer, it waits until the board is back.
+
+## The free Vivillon
+
+*Experimental: tried on dayfine's pictures of the screens and in a made-up game, not on a console with AIPlaysAll yet.* Until **26 February 2027, 01:59 UTC** every save gets a Vivillon with the Poke Ball pattern for free ([Nintendo and The Pokémon Company](https://plza-news.pokemon-home.com/en/page/50.html)). It is a Mystery Gift, and Link Play has the Mystery Gifts once Mable gives you the Rewards of her research in Main Mission 3. That is the last checkpoint of the Auto Story, so a run from a new game gets there by itself.
+
+- **The Auto Story** saves the game after its last checkpoint and gets the gift, unless *Get the free Vivillon* is off, and then goes on with the story. When it does not work, it says why and goes on all the same. It stops only when the Vivillon was received and the game could not be saved after it.
+- **A save that is further on** gets it with the program *Claim the Free Vivillon* on the same tile: set *Game Language*, stand on the overworld and press Start.
+
+What it needs: the console on the Internet, and its user linked to a Nintendo Account. Nintendo Switch Online and a code are not needed. The gift goes to the party, or to the boxes when the party is full. Each save gets it once.
 
 ## After Main Mission 3: Follow the Story
 
@@ -104,7 +114,7 @@ A file with the id of a built-in checkpoint takes its place. That is how to try 
 
 A file with a mistake is not played: Start says which file, which step and what is wrong with it.
 
-**Let an AI do it.** With *MCP server for AI agents* on in the settings, Claude Code on the same computer sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
+**Let an AI do it.** With *MCP server for AI agents* on in the settings, an AI agent on the same computer, such as Claude Code or Codex, sees the picture of the console and can press its buttons while no program runs. It can walk a part once, write the file, and read the log and mend the file after a try. You open the page again, choose the checkpoint and press Start for each try: that it cannot do. Give it this page.
 
 ### The file
 

@@ -7,47 +7,18 @@
 
 #include <algorithm>
 #include <cmath>
-#include "Common/Cpp/Color.h"
-#include "CommonFramework/ImageTools/ImageBoxes.h"
-#include "CommonFramework/ImageTools/ImageStats.h"
-#include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "PokemonSwSh_AutoStoryImage.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonSwSh{
 
+using namespace StoryImage;
+
 
 namespace{
 
-
-//  A part of the frame, in pixels of 1920 x 1080.
-struct Box{
-    int x;
-    int y;
-    int w;
-    int h;
-};
-
-ImageViewRGB32 part(const ImageViewRGB32& frame, const Box& box){
-    return extract_box_reference(
-        frame,
-        ImageFloatBox(box.x / 1920., box.y / 1080., box.w / 1920., box.h / 1080.)
-    );
-}
-ImageStats stats(const ImageViewRGB32& frame, const Box& box){
-    return image_stats(part(frame, box));
-}
-
-bool all_at_least(const FloatPixel& color, double limit){
-    return color.r >= limit && color.g >= limit && color.b >= limit;
-}
-bool all_at_most(const FloatPixel& color, double limit){
-    return color.r <= limit && color.g <= limit && color.b <= limit;
-}
-bool between(double value, double low, double high){
-    return low <= value && value <= high;
-}
 
 //  The game's white is 253 of 255, and 225 to 227 on a dark capture card (MYPIN).
 //  Next below it is the edge of the new game's screens: 203, 210, 208 there.
@@ -67,6 +38,22 @@ bool main_menu_shows(const ImageViewRGB32& frame){
         band.average.g <= 90 &&
         between(band.average.b, 15, 90) &&
         band.stddev.sum() <= 8;
+}
+
+//  The circle of the tile that the cursor is on is black, and the others are
+//  white.
+std::optional<size_t> read_menu_tile(const ImageViewRGB32& frame){
+    for (size_t c = 0; c < X_MENU_TILES; c++){
+        const int x = 255 + 352 * (int)(c % X_MENU_COLUMNS);
+        const int y = 244 + 360 * (int)(c / X_MENU_COLUMNS);
+        const double black = share(frame, {x - 60, y - 60, 120, 120}, [](Color pixel){
+            return pixel.red() <= 60 && pixel.green() <= 60 && pixel.blue() <= 60;
+        });
+        if (black >= 0.3){
+            return c;
+        }
+    }
+    return std::nullopt;
 }
 
 std::optional<size_t> read_battle_slot(const ImageViewRGB32& frame){
@@ -171,16 +158,9 @@ std::optional<size_t> read_options_row(const ImageViewRGB32& frame){
 
 //  How much of the box is white: the text of the highlighted value.
 double white_share(const ImageViewRGB32& frame, const Box& box){
-    const ImageViewRGB32 image = part(frame, box);
-    size_t white = 0;
-    for (size_t y = 0; y < image.height(); y++){
-        for (size_t x = 0; x < image.width(); x++){
-            const Color pixel(image.pixel(x, y));
-            white += pixel.red() >= 200 && pixel.green() >= 200 && pixel.blue() >= 200;
-        }
-    }
-    const size_t total = image.width() * image.height();
-    return total == 0 ? 0 : (double)white / (double)total;
+    return share(frame, box, [](Color pixel){
+        return pixel.red() >= 200 && pixel.green() >= 200 && pixel.blue() >= 200;
+    });
 }
 
 std::optional<StoryOptionsColumn> read_options_column(const ImageViewRGB32& frame, size_t row){
@@ -215,6 +195,9 @@ bool is_mint(const ImageViewRGB32& frame, const Box& box){
 StoryScreen read_story_screen(const ImageViewRGB32& frame){
     StoryScreen ret;
     ret.main_menu = main_menu_shows(frame);
+    if (ret.main_menu){
+        ret.menu_tile = read_menu_tile(frame);
+    }
     ret.battle_slot = read_battle_slot(frame);
     ret.dialog = read_dialog(frame);
     ret.fade = read_fade(frame);

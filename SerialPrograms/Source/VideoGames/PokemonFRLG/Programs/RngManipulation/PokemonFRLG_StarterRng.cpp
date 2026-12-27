@@ -24,6 +24,7 @@
 #include "PokemonFRLG_SeedsDatabase.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngPlan.h"
+#include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_StarterRng.h"
@@ -520,13 +521,13 @@ int StarterRng::autolevel_on_route1(
     ProControllerContext& context, 
     AdvObservedPokemon& pokemon,
     AdvRngFilters& filters,
-    const BaseStats& BASE_STATS
+    const BaseStats& BASE_STATS,
+    bool& leftright
 ){
     Pokemon::EVs evyield = {0, 0, 0, 0, 0, 0};
     Pokemon::StatReads stats;
 
     env.log("Arrived at Route 1.");
-    bool leftright = true;
     context.wait_for_all_requests();
 
     while (true){
@@ -620,6 +621,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     RNG_CALIBRATION.reset_hits();
 
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
 
     //  "Find the target myself": the SIDs that are still possible, and the target they gave.
     std::vector<SidCandidate> sid_candidates;
@@ -986,6 +988,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         auto num_levels = pokemon.level.size();
         uint16_t MAX_LEVELS = 3;
+        bool leftright = true;  //  For grass_spin(): swapped after every battle, also the one of a level-up.
         while(true){
             if (num_levels > MAX_LEVELS){
                 env.log("RNG search not complete after 3 level-ups.");
@@ -999,7 +1002,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             env.log("Level: " + std::to_string(4 + pokemon.level.size()));
             env.log("Speed EVs: " + std::to_string(pokemon.evs.back().speed));
 
-            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS);
+            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS, leftright);
             if (ret2 < 0){
                 update_history(
                     env.console, uncertain_history, calibration_history, 

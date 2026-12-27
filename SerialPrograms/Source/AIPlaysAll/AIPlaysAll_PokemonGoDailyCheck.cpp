@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QTimeZone>
 #include "AIPlaysAll_PokemonGoDaily.h"
+#include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoStory.h"
 
 namespace PokemonAutomation{
@@ -356,6 +357,74 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
 }
 
 
+
+//  ---- the start of an app whose Pokémon storage is full (27 December 2026; not in the Python code)
+
+//  One app of the run, up to its first step.  What it was asked to do, in the order it was done.
+class FullStorage : public Pretend::Game, public Daily::Host{
+public:
+    bool reward_waits = false;                  //  the reward of the last set does not fit
+    bool due = true;                            //  the battle parties
+    State run;
+    QStringList done;
+
+    cv::Mat picture() override{ return map_picture(); }
+    Nav::Lines lines() override{ return Nav::Lines(); }
+    void touch(int, int) override{}
+    void drag(int, int, int, int) override{}
+    void go_back() override{}
+
+    double daily_step() override{
+        done << "step";
+        run.done = true;
+        return 0;
+    }
+    std::optional<QJsonObject> read_daily() override{ return std::nullopt; }
+    void write_daily(const QJsonObject&) override{}
+    QJsonValue setting_value(const QString&) override{ return QJsonValue(QJsonValue::Undefined); }
+    QStringList game_packages() override{ return {"game"}; }
+    bool battle_wanted() override{ return true; }
+    QString battle_app() override{ return "game"; }
+    void set_package(const QString&) override{}
+    void reset_for_game() override{}
+    void close_game_completely() override{ done << "close"; }
+    Start::AutoBattle auto_battle(const QString&, const Beat&, const Ask&, const Ask&) override{
+        done << "battles";
+        return Start::AutoBattle();
+    }
+    void bag_before_battles() override{ done << "bag"; }
+    bool teams_due(const QString&) override{ return false; }
+    void teams_refresh(const QString&, const Ask&) override{}
+    bool parties_due(const QString&) override{ return due; }
+    void make_parties(const QString&, const Beat&, const Ask&) override{ done << "parties"; }
+    bool battles_wait() override{
+        done << "look";
+        return reward_waits;
+    }
+    void watchdog(const QString&, bool) override{}
+    double slot_time(double now, int, int) override{ return now; }
+    QString local_text(double) override{ return QString(); }
+};
+
+int check_full_storage(QStringList& report){
+    int failed = 0;
+    const auto play_app = [&](const char* name, bool reward_waits, bool due, const QString& want){
+        FullStorage game;
+        game.reward_waits = reward_waits;
+        game.due = due;
+        QJsonObject daily = load_daily(game);
+        (void)run_one_game(game, game.run, "game", daily);
+        if (game.done.join(" ") != want){
+            failed++;
+            report << QString("FAILED: %1: %2, not %3").arg(name, game.done.join(" "), want);
+        }
+    };
+    play_app("no battle can start: no battle parties are made", true, true, "bag look battles step");
+    play_app("the battles can start: first the battle parties", false, true, "bag look parties battles step");
+    play_app("the battle parties are there: no look of its own", true, false, "bag battles step");
+    return failed;
+}
+
 }
 
 
@@ -368,7 +437,7 @@ int run_daily_checks(const QString& golden, QStringList& report, bool stop_at_fi
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = 0;
+    int failed = check_full_storage(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

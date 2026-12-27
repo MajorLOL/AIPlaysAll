@@ -37,13 +37,27 @@ QString u(const char* text){ return QString::fromUtf8(text); }
 
 //  The lines of the bot: Map and Step (the storage is full), Teams (the look at the storage), the catch.
 const char* const FULL_LINE = "POKÉMON STORAGE FULL";
+//  The look at the main menu, first thing when an app is played (Bag).  The map says nothing more after it, so until 27 December 2026 nothing was told at all of
+//  a storage that was full from the start.
+const char* const MENU_LINE = "menu check: Pokémon storage FULL";
 const char* const CAUGHT_LINE = "Pokémon CAUGHT ✔";
 const char* const PLACES_LINE = "storage: ";
 
 }
 
 bool says_something(const QString& text){
-    return text.startsWith(u(FULL_LINE)) || text.startsWith(u(CAUGHT_LINE)) || (text.startsWith(u(PLACES_LINE)) && text.endsWith("places used"));
+    return text.startsWith(u(FULL_LINE)) || text.startsWith(u(MENU_LINE)) || text.startsWith(u(CAUGHT_LINE)) || (text.startsWith(u(PLACES_LINE)) && text.endsWith("places used"));
+}
+
+News still_full(const QJsonObject& app){
+    News news;
+    news.full = true;
+    news.again = true;
+    const int max = app.value("max").toInt();
+    if (max > 0){
+        news.places = Places{max, max};
+    }
+    return news;
 }
 
 std::optional<News> line(const QString& text, QJsonObject& app, double now){
@@ -52,15 +66,11 @@ std::optional<News> line(const QString& text, QJsonObject& app, double now){
             return std::nullopt;
         }
         app["full"] = now;
-        News news;
-        news.full = true;
-        const int max = app.value("max").toInt();
-        if (max > 0){
-            news.places = Places{max, max};
-        }
+        News news = still_full(app);
+        news.again = false;
         return news;
     };
-    if (text.startsWith(u(FULL_LINE))){
+    if (text.startsWith(u(FULL_LINE)) || text.startsWith(u(MENU_LINE))){
         return tell_full();
     }
     if (text.startsWith(u(CAUGHT_LINE))){
@@ -90,7 +100,7 @@ std::optional<News> line(const QString& text, QJsonObject& app, double now){
         return std::nullopt;
     }
     app["few"] = now;
-    return News{false, now_used};
+    return News{false, now_used, false};
 }
 
 QString News::title() const{
@@ -103,7 +113,8 @@ QString News::title() const{
 
 QString News::what() const{
     return full
-        ? u("Transfer Pokémon in the game, or upgrade the storage. Catching goes on by itself when there is room.")
+        ? u("Only you can make room: transfer Pokémon in the game, or upgrade the storage. Until then the bot catches nothing, puts no egg in an incubator, "
+            "does not battle Team GO Rocket, and starts no GO Battle League while a reward of it waits. It goes on by itself when there is room.")
         : u("Nothing is caught any more once it is full. Transfer Pokémon in the game, or upgrade the storage.");
 }
 
@@ -153,11 +164,20 @@ int run_self_check(QString& log){
         news = line(u("POKÉMON STORAGE FULL - transfer some Pokémon; catching paused for 30 min"), app, now);
         check(news.has_value() && news->full && !news->places.has_value(), "full by the notice of the game, before the places were ever read");
         check(!line(u("POKÉMON STORAGE AND BAG FULL - cleaning up the bag first"), app, now).has_value(), "the bag is another matter");
+        app = QJsonObject();
+        const QString menu = u("menu check: Pokémon storage FULL, bag ok");
+        news = line(menu, app, now);
+        check(says_something(menu) && news.has_value() && news->full && !news->again, "full from the start, by the look at the main menu: told");
+        check(!line(menu, app, now + 600).has_value() && !line(full, app, now + 700).has_value() && still_full(app).again && still_full(app).full,
+            "ten minutes later the menu says it again: not told again, only for the log of the next app or run");
+        check(!says_something(u("menu check: Pokémon storage ok, bag FULL")), "a full bag alone says nothing of the storage");
     }
     {
         News one;
         one.places = Places{374, 375};
-        check(one.title().endsWith("1 place left") && one.what() != News{true, std::nullopt}.what(), "the texts");
+        const QString all = still_full(QJsonObject()).what();
+        check(one.title().endsWith("1 place left") && one.what() != all && all.contains("Only you") && all.contains("egg") && all.contains("Rocket")
+            && all.contains("GO Battle League"), "the texts: what waits for room, and who can make it");
         check(says_something("storage: 367 of 375 places used") && !says_something("storage: step 0: SETTINGS") && !says_something("encounter opened"),
             "which lines are looked at");
     }

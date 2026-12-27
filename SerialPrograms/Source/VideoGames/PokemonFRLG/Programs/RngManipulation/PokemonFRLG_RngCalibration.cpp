@@ -106,6 +106,31 @@ std::vector<AdvRngMethod> methods_on_target(
     return methods;
 }
 
+std::vector<AdvRngState> only_target_hits(
+    const std::vector<AdvRngState>& hits,
+    AdvRngWildSearcher& searcher,
+    uint32_t target_seed,
+    uint64_t target_advances,
+    const AdvWildPokemonResult& target,
+    bool super_rod
+){
+    std::vector<AdvRngState> on_target;
+    for (const AdvRngState& hit : hits){
+        if (hit.seed != target_seed){
+            return hits;
+        }
+        searcher.state = hit;
+        const AdvWildPokemonResult result = searcher.generate_pokemon(super_rod);
+        if (result.pid != target.pid || result.species != target.species || result.level != target.level){
+            return hits;
+        }
+        if (hit.advance == target_advances){
+            on_target.emplace_back(hit);
+        }
+    }
+    return on_target.empty() ? hits : on_target;
+}
+
 void apply_seed_bump(RngCalibrations& calibrations, const RngUncertainHistory& uncertain_history){
     static const double SEED_BUMPS[] = {0, 1, -1, 2, -2};
     double seed_bump = SEED_BUMPS[uncertain_history.results.size() % 5];
@@ -162,7 +187,13 @@ RngTimings prepare_timings(
 ){
     double modified_ingame_advances = INGAME_ADVANCES + calibrations.ingame_offset + fixed_advances_offset(target);
     if (modified_ingame_advances < 0){
-        throw UserSetupError(console, "In-game advances cannot be negative. Check your in-game advances and calibration.");
+        const uint64_t needed = min_ingame_advances(target, LANGUAGE, calibrations.ingame_offset);
+        throw UserSetupError(
+            console,
+            "In-game advances cannot be negative. With your current calibration, this target needs at least "
+                + std::to_string(needed) + " in-game advances (" + std::to_string(needed + CONTINUE_SCREEN_FRAMES)
+                + " total). Check your advances and calibration or pick a new target."
+        );
     }
 
     bool safari_zone = (

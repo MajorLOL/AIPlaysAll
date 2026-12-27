@@ -6,6 +6,9 @@
 > [AIPlaysAll's issues](https://github.com/MajorLOL/AIPlaysAll/issues) or #bug-reports, and
 > AI is welcome: see [Using AI in AIPlaysAll](#using-ai-in-aiplaysall). What below names
 > Pokémon Automation (its PR limits, its "Using AI") is about what you send to them.
+> Two things differ here: the Windows build uses MSVC (not clang-cl), and test pictures go
+> in [SerialPrograms/TesterPictures](SerialPrograms/TesterPictures/README.md) of this
+> repository; the licenses of what we use are in [CREDITS.md](CREDITS.md).
 > Everyone here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Thanks for your interest in helping! This guide explains how to get help and send a change.

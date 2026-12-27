@@ -294,6 +294,7 @@ void GiftRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     RNG_CALIBRATION.reset_hits();
 
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
 
     //  "Find the target myself": the SIDs that are still possible, and the target they gave.
     //  The same steps as in Starter RNG.

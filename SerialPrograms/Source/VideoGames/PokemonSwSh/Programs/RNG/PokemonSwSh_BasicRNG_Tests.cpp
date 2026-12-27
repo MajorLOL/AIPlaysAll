@@ -8,6 +8,7 @@
 #include <format>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "PokemonSwSh_BasicRNG.h"
+#include "PokemonSwSh_CramomaticRNG.h"
 #include "PokemonSwSh_BasicRNG_Tests.h"
 
 namespace PokemonAutomation{
@@ -54,7 +55,7 @@ public:
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Xoroshiro128Plus seeds(0x0123456789abcdef, 0xfedcba9876543210);
-        for (size_t range : {(size_t)0, (size_t)1, (size_t)2, (size_t)100, (size_t)300, (size_t)10000}){
+        for (size_t range : {(size_t)0, (size_t)1, (size_t)2, (size_t)100, (size_t)300, (size_t)10000, (size_t)50000}){
             for (size_t advances : {(size_t)0, (size_t)1, range / 2, range - range / 100, range}){
                 if (advances > range){
                     continue;
@@ -145,12 +146,107 @@ public:
 };
 
 
+class Test_CountNpcs : public UnitTest{
+public:
+    Test_CountNpcs()
+        : UnitTest("PokemonSwSh::BasicRNG - counting the NPCs")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        const uint8_t MAX_NPCS = 40;
+        const size_t MAX_CHECKS = 5;
+        const size_t NEEDED = 2;
+        const size_t TRIALS = 20;
+        Xoroshiro128Plus seeds(0x0123456789abcdef, 0xfedcba9876543210);
+        size_t not_counted = 0;
+        size_t checks = 0;
+        for (uint8_t npcs = 0; npcs <= MAX_NPCS; npcs++){
+            for (size_t c = 0; c < TRIALS; c++){
+                Xoroshiro128Plus rng(random_state(seeds));
+                Xoroshiro128PlusState last = rng.get_state();
+                bool wrong_start = false;
+                const NpcCount count = count_npcs(
+                    logger, rng, MAX_NPCS, MAX_CHECKS, NEEDED,
+                    [&](Xoroshiro128PlusState state){
+                        wrong_start |= !same(state, last);
+                        const uint64_t animations = 9 + seeds.next() % 8;
+                        last = state_after(predict_state_after_menu_close(state, npcs), (size_t)animations);
+                        return std::pair<Xoroshiro128PlusState, uint64_t>(last, animations);
+                    }
+                );
+                if (wrong_start || !same(rng.get_state(), last)){
+                    return "The state is not the one of the last check.";
+                }
+                if (count.unexplained != 0){
+                    return std::format("{} NPCs: {} checks fitted no number.", npcs, count.unexplained);
+                }
+                checks += count.checks;
+                if (!count.npcs){
+                    not_counted++;
+                }else if (*count.npcs != npcs){
+                    return std::format("{} NPCs were counted as {}.", npcs, *count.npcs);
+                }
+            }
+        }
+        const size_t games = TRIALS * (MAX_NPCS + (size_t)1);
+        if (not_counted > games / 100 || checks > games * 5 / 2){
+            return std::format("{} games: {} were not counted, {} checks.", games, not_counted, checks);
+        }
+
+        //  A game that uses the RNG for something else too.
+        Xoroshiro128Plus rng(random_state(seeds));
+        const NpcCount count = count_npcs(
+            logger, rng, MAX_NPCS, MAX_CHECKS, NEEDED,
+            [&](Xoroshiro128PlusState state){
+                return std::pair<Xoroshiro128PlusState, uint64_t>(state_after(state, 290), 9);
+            }
+        );
+        if (count.npcs || count.checks != MAX_CHECKS || count.unexplained != MAX_CHECKS){
+            return "NPCs were counted in a game that does not fit.";
+        }
+        return true;
+    }
+};
+
+
+class Test_CramomaticBalls : public UnitTest{
+public:
+    Test_CramomaticBalls()
+        : UnitTest("PokemonSwSh::CramomaticRNG - balls")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const CramomaticBallType TYPES[] = {
+            CramomaticBallType::Poke, CramomaticBallType::Great, CramomaticBallType::Shop1, CramomaticBallType::Shop2,
+            CramomaticBallType::Apricorn, CramomaticBallType::Safari, CramomaticBallType::Sport
+        };
+        const std::pair<std::string, CramomaticBallType> BALLS[] = {
+            {"poke-ball", CramomaticBallType::Poke},
+            {"great-ball", CramomaticBallType::Great},
+            {"premier-ball", CramomaticBallType::Shop1},
+            {"luxury-ball", CramomaticBallType::Shop2},
+            {"love-ball", CramomaticBallType::Apricorn},
+            {"safari-ball", CramomaticBallType::Safari},
+            {"sport-ball", CramomaticBallType::Sport},
+        };
+        for (const auto& ball : BALLS){
+            for (CramomaticBallType type : TYPES){
+                if (is_ball_of_type(type, ball.first) != (type == ball.second)){
+                    return ball.first + " is not taken for the right kind of ball.";
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 }
 
 void add_tests_BasicRNG(UnitTestDatabase& database){
     database.add<Test_MatchAnimationsInRange>();
     database.add<Test_MatchAnimationsOutOfRange>();
     database.add<Test_PossibleNpcCounts>();
+    database.add<Test_CountNpcs>();
+    database.add<Test_CramomaticBalls>();
 }
 
 

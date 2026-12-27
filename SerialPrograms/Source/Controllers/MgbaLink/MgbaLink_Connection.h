@@ -79,7 +79,9 @@ public:
     std::string command(std::string_view line);
 
     //  "FRAME": the bridge writes the last finished frame as a PNG.
-    FrameReply frame();
+    //  AIPlaysAll: in the file "path" (UTF-8, may contain spaces) if one is
+    //  given and the bridge knows that (bridge-0.3); the reply says where.
+    FrameReply frame(std::string_view path = std::string_view());
 
     //  "KEYS <frame> <mask>": hold "mask" from "frame" on. Returns how many
     //  frames late the command arrived (0 = on time).

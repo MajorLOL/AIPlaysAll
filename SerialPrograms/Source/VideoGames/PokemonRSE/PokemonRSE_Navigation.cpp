@@ -24,6 +24,7 @@
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_LoadMenuDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Sounds/PokemonRSE_ShinySoundDetector.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "PokemonRSE_Navigation.h"
 
@@ -110,7 +111,7 @@ void shiny_sound_check(ConsoleHandle& console){
 //  while the message of a dry battery is on the screen: on CONTINUE it would
 //  load the game. "ups": the cursor can be this many rows down (it stops at
 //  the first one, and the message does not listen to UP).
-static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& context, int ups){
+static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& context, int ups, bool* message = nullptr){
     BatteryDryDetector battery_dry(COLOR_BLUE);
     LoadMenuDetector load_menu(COLOR_RED);
     bool message_seen = false;
@@ -131,6 +132,9 @@ static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& con
                     "Without a clock, Ruby and Sapphire start with the same random seed after every reset."
                 );
                 message_seen = true;
+                if (message != nullptr){
+                    *message = true;
+                }
             }
             pbf_press_button(context, BUTTON_A, 160ms, 640ms);
             continue;
@@ -151,7 +155,7 @@ static bool wait_for_load_menu(ConsoleHandle& console, ProControllerContext& con
     return false;
 }
 
-bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context){
+bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context, bool* battery_dry_seen){
     LoadMenuWatcher load_menu(COLOR_RED);
     BatteryDryWatcher battery_dry(COLOR_BLUE);
     int ret = run_until<ProControllerContext>(
@@ -169,7 +173,10 @@ bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context){
         { load_menu, battery_dry }
     );
     context.wait_for_all_requests();
-    return ret >= 0 && wait_for_load_menu(console, context, 0);
+    if (battery_dry_seen != nullptr){
+        *battery_dry_seen = ret == 1;
+    }
+    return ret >= 0 && wait_for_load_menu(console, context, 0, battery_dry_seen);
 }
 
 bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context){
@@ -179,7 +186,7 @@ bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context){
 }
 
 
-bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context){
+bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context, ResetWaitOption* reset_wait){
     // A + B + Select + Start
     pbf_press_button(context, BUTTON_B | BUTTON_A | BUTTON_MINUS | BUTTON_PLUS, 360ms, 1440ms);
 
@@ -188,7 +195,8 @@ bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context){
     context.wait_for_all_requests();
 
     //Wait for save file select screen
-    if (enter_load_menu(console, context)){
+    bool battery_dry = false;
+    if (enter_load_menu(console, context, &battery_dry)){
         console.log_info("Entered load menu. (LoadMenu)");
     }else{
         console.log_warning("soft_reset(): Unable to enter load menu.");
@@ -213,18 +221,24 @@ bool try_soft_reset(ConsoleHandle& console, ProControllerContext& context){
     }
 
     //Random wait
-    console.log_info("Randomly waiting to avoid duplicate hits.");
-    Milliseconds rng_wait2 = std::chrono::milliseconds(random_u32(0, 5000));
+    //  AIPlaysAll: or a growing one, for a game without a working clock.
+    Milliseconds rng_wait2(0);
+    if (reset_wait != nullptr){
+        rng_wait2 = reset_wait->next(console.logger(), battery_dry);
+    }else{
+        console.log_info("Randomly waiting to avoid duplicate hits.");
+        rng_wait2 = std::chrono::milliseconds(random_u32(0, 5000));
+    }
     pbf_wait(context, rng_wait2);
     context.wait_for_all_requests();
 
     return true;
 }
 
-uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context){
+uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context, ResetWaitOption* reset_wait){
     uint64_t errors = 0;
     for (; errors < 5; errors++){
-        if (try_soft_reset(console, context)){
+        if (try_soft_reset(console, context, reset_wait)){
             console.log_info("Soft reset completed.");
             return errors;
         }

@@ -9,6 +9,7 @@
 #include "Common/Cpp/Containers/FixedLimitVector.tpp"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_LetGo.h"
 #include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "ConsoleProgramSession.h"
@@ -110,6 +111,9 @@ void ConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
         //  AIPlaysAll: a Switch that does not allow a wired Pro Controller gets
         //  the board as NS1: Wired Controller.
         AIPlaysAll::use_wired_controller_if_refused(logger(), *m_scope, m_system.controller(c));
+
+        //  AIPlaysAll: a board that let go of the console at the last Stop.
+        AIPlaysAll::reach_console_again(logger(), *m_scope, m_system.controller(c), m_system.video());
     }
 
     //  Attach all the controllers to the scope so they can be cancelled from the top.

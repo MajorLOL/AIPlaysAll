@@ -12,6 +12,7 @@
 #include "PokemonFRLG_Settings.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStory.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxNamer.h"
+#include "Programs/ClaudePlays/PokemonFRLG_AiComparison.h"
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorterLivingDex.h"
@@ -82,6 +83,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll/ClaudePlays.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(make_SingleSwitchProgram<ClaudePlays>());
+    //  Which AI plays best: short tasks from the same moment, in the built-in mGBA.
+    ret.emplace_back(make_SingleSwitchProgram<AiComparison>());
 
     //  AIPlaysAll's own programs that have not been tested on a console
     //  yet (PanelQualityStanding::EXPERIMENTAL).

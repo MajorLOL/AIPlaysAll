@@ -1,0 +1,37 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "02.02",
+    "title": "Take the train from Crown Tundra Station to the Wild Area Station",
+    "metadata": {
+      "notes": "Starts inside Crown Tundra Station where 02.01 saves, facing the Poke Mart counter. Walks west and north into the green ticket gate, whose staff asks which station; her menu reads Wedgehurst Station / Wild Area Station / Quit, the same card as Wedgehurst's DLC menu, so row 1 boards the train straight to the Wild Area Station (no stop in Wedgehurst).",
+      "source": "GamePilot 02.02-train-to-wild-area-station"
+    },
+    "events": [
+      {
+        "id": "walk_to_gate",
+        "action": "walk",
+        "why": "West past the Mart counter to the benches, north-west to just below the green ticket gate (the staff stands right of it, on the gates' row, so a plain west-then-north walks into her), then north into the gate: it opens the staff's \"Which station do you want to go to?\". South of the save is the station door. The last leg is a ceiling.",
+        "args": {
+          "legs": [[270, 800], [310, 700], [0, 1500]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "board_wild_area",
+        "action": "board_wild_area",
+        "why": "Advance the gate staff's \"Which station do you want to go to?\" until her menu shows, pick Wild Area Station (row 1) and board."
+      },
+      {
+        "id": "arrive_wild_area",
+        "action": "mash_until_overworld",
+        "why": "Clear the train ride and arrival until free control inside the Wild Area Station.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

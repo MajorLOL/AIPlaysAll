@@ -97,6 +97,9 @@ std::optional<Result> battles_result(const Flow::Run& run, const QStringList& li
     if (run.done_today || run.catch_reward.value_or(false)){
         return Result{Outcome::NOTHING, ""};
     }
+    if (run.storage_full){                                      //  (waits for the person: Storage::PART says so, with how long)
+        return Result{Outcome::NOTHING, ""};
+    }
     if (std::optional<QString> why = after(lines, "the party screen was not reached: ")){
         if (why->startsWith(u("a Pokémon to catch came up"))){
             return Result{Outcome::NOTHING, ""};                //  (a reward that was claimed first: the battles come after it)
@@ -316,6 +319,10 @@ int run_self_check(QString& log){
         run.done_today = true;
         check(battles_result(run, {"battle: the party screen was not reached: all done"})->outcome == Outcome::NOTHING, "battles: done for today is no failure");
         run = Flow::Run();
+        run.storage_full = true;
+        check(battles_result(run, {u("battle: the party screen was not reached: the Pokémon storage is full: the reward of the last set cannot be collected")})->outcome
+            == Outcome::NOTHING, "battles: a reward that waits for room in the storage is no failure");
+        run = Flow::Run();
         run.fought = 2;
         check(battles_result(run, {"battle: the party screen was not reached: x"})->outcome == Outcome::WORKED, "battles: some fought is a success");
     }
@@ -368,7 +375,11 @@ int run_self_check(QString& log){
             "the bag: all of it is kept");
     }
     {
-        check(spin_result(false, {"spin failed (too far away?) - closing stop"})->why == "spin failed (too far away?)", "a stop out of reach");
+        const std::optional<Result> none = spin_result(false, {"spin failed (3% of the ring is purple, 1% before the swipes) - closing stop",
+            u("the PokéStops take no spin now (2 times in a row) - leaving them alone for 10 min")});
+        check(none->outcome == Outcome::FAILED && none->why == "spin failed (3% of the ring is purple, 1% before the swipes)", "a stop that took no spin, with what was seen");
+        check(spin_result(false, {"spin refused (the game says 'TRY AGAIN LATER.', and the bag is not full)"})->why.find("TRY AGAIN") != std::string::npos,
+            "a stop that says no, with what the game says");
         check(spin_result(false, {"stop already spun - closing"})->outcome == Outcome::NOTHING, "a stop spun before is no failure");
     }
     {

@@ -31,7 +31,9 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Actions/PokemonLZA_AutoStoryNewGame.h"
 #include "Actions/PokemonLZA_AutoStoryWorldWalks.h"
+#include "VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h"
 #include "VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.h"
+#include "VideoGames/PokemonLZA/Programs/PokemonLZA_BasicNavigation.h"
 #include "PokemonLZA_AutoStoryScreenEvents.h"
 #include "PokemonLZA_AutoStoryConsoleBackend.h"
 #include "PokemonLZA_AutoStoryFiles.h"
@@ -398,13 +400,70 @@ size_t checked_first_checkpoint(
     return *from;
 }
 
+//  The story does not need the gift: what goes wrong is told, and the game is
+//  brought back to the overworld for what comes next. Returns what came of it.
+std::string get_free_vivillon(SingleSwitchProgramEnvironment& env, StoryEnv& story, EventNotificationOption& recoverable){
+    if (free_vivillon_is_over()){
+        env.console.log("AutoStory: no free Vivillon: it ended on 26 February 2027.");
+        return {};
+    }
+    AIPlaysAll::story_progress_note("Getting the free Vivillon from Mystery Gift");
+    story.cached_map_pin.reset();
+    std::string told;
+    VideoSnapshot frame;
+    //  Before the gift: the last checkpoint itself is not known to save, and
+    //  a load after a gift that went wrong must not undo it.
+    bool saved = false;
+    FreeVivillon result;
+    try{
+        saved = save_game_to_menu(env.console, story.context);
+        if (saved){
+            result = claim_free_vivillon(env.console, story.context, new_game_ocr_language(story.new_game.language));
+            told = tell_free_vivillon(result);
+            frame = result.claim.frame;
+        }else{
+            told = "The program did not get the free Vivillon: the game could not be saved first. " + GET_VIVILLON_LATER;
+        }
+    }catch (OperationFailedException& e){
+        told = std::format("The free Vivillon was not received: {} {}", e.message(), GET_VIVILLON_LATER);
+    }
+    const bool good = result.received() && result.saved;
+    env.console.log(std::format("AutoStory: {}", told), good ? COLOR_BLUE : COLOR_RED);
+    if (result.received() && !result.saved){
+        //  The story loads the save after a failure: that could lose the gift.
+        stop_with_error(env.console, story.context, ErrorReportMode::SEND_ERROR_REPORT, told);
+    }
+    if (!good){
+        if (!frame){
+            frame = env.console.video().snapshot();
+        }
+        send_program_recoverable_error_notification(env, recoverable, told, frame ? ImageViewRGB32(frame) : ImageViewRGB32());
+    }
+    if (result.on_overworld || back_to_overworld(env.console, story.context)){
+        return told;
+    }
+    if (!saved){
+        env.console.log("AutoStory: going on from the screen that shows: there is no save to go back to that is sure to be after the last checkpoint.", COLOR_ORANGE);
+        return told;
+    }
+    go_home(env.console, story.context);
+    if (const std::optional<StoryFailure> not_loaded = reload_latest_save(story)){
+        stop_with_error(
+            env.console, story.context, ErrorReportMode::SEND_ERROR_REPORT,
+            std::format("{} After that the save did not load: {}", told, *not_loaded)
+        );
+    }
+    return told;
+}
+
 } // namespace
 
 
 AutoStory::AutoStory()
     : RANGE("Checkpoints", checkpoint_database())
     , GAME_LANGUAGE(
-        "<b>Game Language:</b><br>For a new game: 01.00a picks it on the game's language list, 01.00b checks it on \"Confirm Choices\".",
+        "<b>Game Language:</b><br>For a new game: 01.00a picks it on the game's language list, 01.00b checks it on \"Confirm Choices\". "
+        "For a run from a save too: the program reads the names of places, and of the free Vivillon, in it.",
         new_game_language_database(),
         LockMode::LOCK_WHILE_RUNNING,
         NewGameLanguage::English
@@ -442,6 +501,13 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         /*default_value=*/false
     )
+    , FREE_VIVILLON(
+        "<b>Get the free Vivillon:</b><br>Mystery Gift opens at the last checkpoint of the list. A run that ends there gets the free Vivillon "
+        "with the Poke Ball pattern over the Internet (until 26 February 2027, 01:59 UTC). The user of the console must be linked to a Nintendo Account. "
+        "Without the gift the story goes on just the same.",
+        LockMode::LOCK_WHILE_RUNNING,
+        /*default_value=*/true
+    )
     , GO_ON_AFTER_LAST(
         "<b>Go on after the last checkpoint:</b><br>A run that ends at the last checkpoint of the list plays on without checkpoints: "
         "it walks to the marker of each next mission, like the program Follow the Story.",
@@ -468,6 +534,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(ATTEMPTS_PER_CHECKPOINT);
     PA_ADD_OPTION(LOAD_SAVE_FIRST);
     PA_ADD_OPTION(RESTART_AFTER_ERROR);
+    PA_ADD_OPTION(FREE_VIVILLON);
     PA_ADD_OPTION(GO_ON_AFTER_LAST);
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(BATTLE_AI);
@@ -619,12 +686,19 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     env.update_stats();
     env.console.log(std::format("AutoStory: done through {}.", checkpoints[last].id));
     std::string done;
-    if (GO_ON_AFTER_LAST && last + 1 == checkpoints.size()){
+    const bool past_last = last + 1 == checkpoints.size();
+    if (past_last){
         allow_restart(new_game_unsaved, "The story is past the last checkpoint of the Auto Story: start Follow the Story to go on.");
+    }
+    if (FREE_VIVILLON && past_last){
+        done = get_free_vivillon(env, story, NOTIFICATION_ERROR_RECOVERABLE);
+        done += done.empty() ? "" : "\n";
+    }
+    if (GO_ON_AFTER_LAST && past_last){
         AIPlaysAll::story_progress_part(
             mission_of(checkpoints[last].id) + 1, "FOLLOW", "Follow the Story", checkpoints.size(), checkpoints.size(), 0
         );
-        done = follow_story(env, story, backend, FollowStoryRun{
+        done += follow_story(env, story, backend, FollowStoryRun{
             .royale = true,
             .reloads = attempts - 1,
             .recoverable = NOTIFICATION_ERROR_RECOVERABLE,
@@ -642,6 +716,8 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 env.update_stats();
             },
         });
+    }else if (past_last){
+        done += "The story is past the last checkpoint of the Auto Story: to go on, start the program Follow the Story.";
     }
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, done);
     GO_HOME_WHEN_DONE.run_end_of_program(context);

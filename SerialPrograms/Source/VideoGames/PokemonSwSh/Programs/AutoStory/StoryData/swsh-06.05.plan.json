@@ -1,0 +1,59 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.05",
+    "title": "Galar Mine No. 2: Rail Staff Vincent",
+    "metadata": {
+      "notes": "Starts in Galar Mine No. 2 where 06.04 saves, after Team Yell's scene. South down the path to the fork beside the pool, then the east branch, where Rail Staff Vincent spots the player and battles. The west branch hides a Galarian Stunfisk in the ground. Ends in control beside Vincent after his battle.",
+      "source": "GamePilot 06.05-galar-mine-2-vincent"
+    },
+    "events": [
+      {
+        "id": "to_fork",
+        "action": "walk_clearing_battles",
+        "why": "South-south-west and south down the path toward the fork above the pool. Wild Pokemon roam here, a Croagunk by the fork most of all; a wild battle on the way is fled.",
+        "args": {
+          "legs": [[217, 3000], [180, 1000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_pool",
+        "action": "walk_clearing_battles",
+        "why": "South until the pool's north shore stops the player. A fled battle leaves the player anywhere around the fork; the shore gives the next walk one starting line.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_vincent",
+        "action": "walk",
+        "why": "East along the shore and the fork's east branch into Vincent's sight. His \"!\" stops the player and takes control, which ends the walk; his battle starts only once the stick is let go.",
+        "args": {
+          "legs": [[100, 6000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "meet_vincent",
+        "action": "await_battle",
+        "why": "Waits, pressing nothing, while Vincent walks over and his battle's challenge line opens, then A to his battle's menu.",
+        "args": {
+          "start_timeout_ms": 15000
+        }
+      },
+      {
+        "id": "vincent_battle",
+        "action": "mash_until_overworld",
+        "why": "Through Vincent's battle until control returns beside him. B after A: the player faces Vincent, and A would talk to him again.",
+        "args": {
+          "b_after_a": true,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

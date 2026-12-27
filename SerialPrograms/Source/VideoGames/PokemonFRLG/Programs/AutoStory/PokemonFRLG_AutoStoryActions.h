@@ -27,6 +27,9 @@ namespace PokemonFRLG{
 //  Read the level of the lead (party slot 1) from its summary.
 //  Returns -1 if it could not be read. Starts and ends in the overworld.
 int story_read_lead_level(StoryRuntime& rt);
+//  The starter fights again: what a training set for the one in training, and
+//  for the starter that came in for it, is over (its end, a reset, a loss).
+void story_training_over(StoryRuntime& rt);
 
 //  Teach an HM from the TM Case. "hm_rank" is the position of the HM in
 //  the TM Case (HMs come first), "party_slot" is 1-6. "forget_slot" is the
@@ -39,6 +42,24 @@ void story_teach_hm(
     int hm_rank, int party_slot, int forget_slot,
     const std::string& move, bool tm = false
 );
+
+//  Opens the start menu and looks which one it is: in the Safari Zone RETIRE is
+//  on top, and everything else a line lower. (For who was not told, unlike
+//  StoryRuntime::in_safari. A game without a POKeDEX yet is not told apart.)
+StartMenuContext story_start_menu_kind(StoryRuntime& rt);
+
+//  The first half of that, for AI Plays (PokemonFRLG_ClaudeRoutines.h): the
+//  bag, the TM CASE, the HM found by its name ("ROCK SMASH"), USE, and the
+//  cursor on the party slot (1-6). What the screen shows otherwise is left as
+//  it is: the caller backs out.
+enum class StoryTeachMenu{
+    OPEN,           //  "Teach which POKEMON?", nobody chosen yet.
+    NO_TM_CASE,     //  No TM CASE in the bag.
+    NO_HM,          //  The TM CASE does not have it, or it was not read.
+    NO_PARTY_MENU,
+    NO_SUCH_SLOT,   //  The party is smaller than that. Nothing was chosen.
+};
+StoryTeachMenu story_open_teach_menu(StoryRuntime& rt, const std::string& hm, int party_slot);
 
 //  Facing a Poke Mart clerk: buy "quantity" of the item at "index" of the
 //  list (as many as the money allows).
@@ -112,7 +133,12 @@ void story_fix_party_order(StoryRuntime& rt, bool force);
 //  The starter must lead (party slot 1). A run stopped while a team member
 //  trained in front, then started again at a later segment, leaves it out
 //  of order: find the starter and swap it back to slot 1.
-void story_check_lead(StoryRuntime& rt);
+//  "training": the step that comes next trains one of these species in front,
+//  with the starter in the party slot "starter_slot" meanwhile. A save made at
+//  the nurse in the middle of it has them so, and so they stay.
+void story_check_lead(
+    StoryRuntime& rt, const std::set<std::string>& training = {}, int starter_slot = 0
+);
 
 //  Use an item from the bag's ITEMS pocket (found by a word of its
 //  description) on a party slot (1-6): an evolution stone.

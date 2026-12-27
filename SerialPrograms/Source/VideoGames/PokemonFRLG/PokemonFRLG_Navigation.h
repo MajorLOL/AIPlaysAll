@@ -121,7 +121,8 @@ void use_teleport_from_overworld(ConsoleHandle& console, ProControllerContext& c
 void open_fly_map_from_overworld(ConsoleHandle& console, ProControllerContext& context);
 
 // Starting from the Kanto Fly map, fly to a specified location.
-void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, KantoFlyLocation destination);
+// Gives up after more than "max_errors" tries (AIPlaysAll: a town that was not visited yet cannot be picked).
+void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, KantoFlyLocation destination, uint64_t max_errors = 5);
 
 // Enter a PokeCenter. Assumes the player is standing in front of its door
 void enter_pokecenter(ConsoleHandle& console, ProControllerContext& context);
@@ -133,9 +134,10 @@ void leave_pokecenter(ConsoleHandle& console, ProControllerContext& context);
 // Combine with enter_pokecenter, leave_pokecenter, and use_teleport_from_overworld for automating healing your party
 void heal_at_pokecenter(ConsoleHandle& console, ProControllerContext& context);
 
-// Trigger encounters in grass without moving by tapping the left thumbstick back and forth
-// Can be used to alternate left/right and up/down. It is important that the player is not facing
-// the same direction as the first thumbstick press.
+// Trigger encounters in grass without moving by tapping the left thumbstick in three directions in turn.
+// The player must not face the direction of the first tap: that is right with leftright, and down without it.
+// So use leftright when the player faces up or down, and swap it after every battle: the player then faces the
+// direction of the turn that started the battle, and that is never the first one of the other order.
 // returns -1 if no encounter is triggered, 0 if a non-shiny is encounter, and 1 if a shiny is encountered
 // A spin that stops without starting a battle also returns -1, as long as the player is still in the overworld.
 int grass_spin(ConsoleHandle& console, ProControllerContext& context, bool leftright, Seconds timeout = 60s);

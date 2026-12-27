@@ -205,6 +205,15 @@ GlobalSettings::GlobalSettings()
         LockMode::LOCK_WHILE_RUNNING,
         WaitTimesMode::AUTO
     )
+    , LET_GO_AFTER_STOP(
+        "<b>Let go of the console after Stop:</b><br>"
+        "After Stop, and after \"Play with the keyboard\", the board is no longer a controller of the console, "
+        "so that you can use your own: press L + R on it. The next Start makes the board the controller again; "
+        "turn your own controller off before it. When this is off, the board stays controller 1 until you unplug it. "
+        "A board that is a wireless controller always stays connected.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        true
+    )
     , RESUME_AFTER_RESTART(
         "<b>Start again after a crash or a restart:</b><br>"
         "When AIPlaysAll was ended while a program ran (a crash, a power cut, or Windows that restarted the computer "
@@ -442,6 +451,7 @@ GlobalSettings::GlobalSettings()
     //  own at the start any more.)
     PA_ADD_OPTION(KEEP_SCREEN_ON);
     PA_ADD_OPTION(WAIT_TIMES);
+    PA_ADD_OPTION(LET_GO_AFTER_STOP);
     PA_ADD_OPTION(RESUME_AFTER_RESTART);
 #ifdef _WIN32
     PA_ADD_OPTION(START_WITH_WINDOWS);

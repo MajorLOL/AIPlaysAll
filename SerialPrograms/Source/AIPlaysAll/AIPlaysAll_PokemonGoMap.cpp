@@ -49,6 +49,9 @@ const double MENU_CHECK_INTERVAL = 600;             //  s
 const double STOP_LOAD = 0.5;                       //  s: let the stop screen finish loading
 const double SPIN_FIRST_LOOK = 0.8;                 //  s after the swipe until the first look at the ring ...
 const double SPIN_POLL_UNTIL = 4.5;                 //  ... then looking again straight away until this many s after the swipe
+const double RING_HALF = 0.2;                       //  this much of the ring is purple at the end of the looks, and it was not before the swipe: spun as well
+const double RING_ROSE = 0.15;                      //  (only in C++, with the sight filters: see do_pokestop())
+const int PINK_Y[2] = {1030, 1175};                 //  px: the lines of a pink message over the photo of the stop
 const double STOP_CLOSE_DELAY = 0.4;                //  s between 'ring is purple' and closing the stop
 const double AFTER_STOP_TAP = 2.0;                  //  s between tapping a stop on the map and the next look
 const int SPIN_FAILS = 2;                           //  this many stops in a row that take no spin (only in C++, with the sight filters) ...
@@ -150,7 +153,7 @@ int floor_half(int n){
 
 //  ---- the readers of pixels
 
-bool ring_spun(const cv::Mat& img){
+double ring_share(const cv::Mat& img){
     //  (the pixels with a distance to the middle between the two radii: the squares of whole numbers are compared, which is what the
     //  distance of the Python code comes to)
     const int y0 = std::max(RING_CENTER_Y - RING_R_HIGH, 0);
@@ -158,7 +161,7 @@ bool ring_spun(const cv::Mat& img){
     const int x0 = std::max(RING_CENTER_X - RING_R_HIGH, 0);
     const int x1 = std::min(RING_CENTER_X + RING_R_HIGH + 1, img.cols);
     if (y0 >= y1 || x0 >= x1){
-        return false;
+        return 0.0;
     }
     cv::Mat hsv;
     cv::cvtColor(img(cv::Range(y0, y1), cv::Range(x0, x1)), hsv, cv::COLOR_BGR2HSV);
@@ -178,8 +181,12 @@ bool ring_spun(const cv::Mat& img){
             }
         }
     }
-    //  (the part of the ring that is on the picture; the mean of nothing is not a number: no)
-    return total > 0 && (double)purple / (double)total > 0.4;
+    //  (the part of the ring that is on the picture; the mean of nothing is not a number: none)
+    return total > 0 ? (double)purple / (double)total : 0.0;
+}
+
+bool ring_spun(const cv::Mat& img){
+    return ring_share(img) > 0.4;
 }
 
 bool bag_full(const cv::Mat& img){
@@ -323,6 +330,29 @@ void reset_encounter(Host& host, State& state){
 }
 
 
+//  ---- the bag
+
+bool may_clean_bag(Host& host, const State& state){
+    return host.setting("bag_clean", true)
+        && (state.bag_cleaned.value_or(0.0) + BAG_CLEAN_EVERY < host.wall() || (state.storage_full && state.bag_gave));
+}
+
+int clean_bag_now(Host& host, State& state){
+    int gone;
+    try{
+        gone = host.clean_bag();
+    }catch (const Flow::Interrupted&){
+        throw;
+    }catch (const std::exception& e){
+        host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
+        host.bag_to_map();
+        gone = 0;
+    }
+    state.bag_gave = gone != 0;
+    return gone;
+}
+
+
 //  ---- the map
 
 //  The start of a run (MajorLOL, 5 Dec 2026): first the bag - is there room?  When it is full, it is cleaned up now
@@ -337,17 +367,7 @@ static void bag_first(Host& host, State& state){
     }
     state.bag_cleaned = host.wall();
     host.log("the bag is full at the start - cleaning it up first, then the gifts and the catching");
-    int gone;
-    try{
-        gone = host.clean_bag();
-    }catch (const Flow::Interrupted&){
-        throw;
-    }catch (const std::exception& e){
-        host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
-        host.bag_to_map();
-        gone = 0;
-    }
-    if (gone != 0){
+    if (clean_bag_now(host, state) != 0){
         state.bag_is_full = false;
     }
 }
@@ -802,6 +822,31 @@ double do_pokestop(Host& host, State& state, const cv::Mat& img){
         host.back();
         return 1.5;
     }
+    const bool filters = host.setting("sight_filters", false);
+    const double ring_before = ring_share(img);
+    //  The ring does not always turn purple all over.  27 December 2026: 5 stops of that day "failed" while the map showed each of them purple a few
+    //  seconds later and their items were in the bag; on the picture that was kept of such a stop 0.38 of the ring was purple, the other half blue.
+    const auto half_spun = [&](const cv::Mat& shot){
+        const double share = ring_share(shot);
+        return filters && share > RING_HALF && share > ring_before + RING_ROSE;
+    };
+    const auto spun = [&](double t_swipe){
+        state.spin_fails = 0;
+        const QString counted = host.count("stops");
+        host.log(QString("stop spun ✔ %1 - spin took %2 s").arg(counted, fixed(host.wall() - t_swipe, 1)));
+    };
+    const auto no_spin = [&](const QString& what, const cv::Mat& shot){
+        host.log(what);
+        if (!filters || state.rocket_stop){
+            return;
+        }
+        host.save_picture("g_spin_failed.png", shot);
+        state.spin_fails++;
+        if (state.spin_fails >= SPIN_FAILS){            //  (still so after the rest: one try, and then the next rest)
+            state.stops_rest_until = host.wall() + SPIN_REST;
+            host.log(QString("the PokéStops take no spin now (%1 times in a row) - leaving them alone for %2 min").arg(state.spin_fails).arg((int)(SPIN_REST / 60)));
+        }
+    };
     host.sleep(STOP_LOAD);                              //  let the stop load
     cv::Mat last;
     for (int attempt = 1; attempt < 5; attempt++){
@@ -811,30 +856,41 @@ double do_pokestop(Host& host, State& state, const cv::Mat& img){
         while (true){                                   //  no fixed wait: look until the ring turns purple
             const cv::Mat shot = host.screenshot();
             last = shot;
-            if (ring_spun(shot)){
-                state.spin_fails = 0;
-                const QString counted = host.count("stops");
-                host.log(QString("stop spun ✔ %1 - spin took %2 s").arg(counted, fixed(host.wall() - t_swipe, 1)));
+            const bool late = host.wall() - t_swipe > SPIN_POLL_UNTIL;
+            if (ring_spun(shot) || (late && half_spun(shot))){
+                spun(t_swipe);
                 host.sleep(STOP_CLOSE_DELAY);
                 host.back();
                 return 1.5;
             }
             if (bag_full(shot)){
+                const QString words = filters ? Nav::reads(host.ocr_lines(shot, PINK_Y[0], PINK_Y[1]), 60) : QString();
                 host.back();
-                if (host.setting("bag_clean", true) && state.bag_cleaned.value_or(0.0) + BAG_CLEAN_EVERY < host.wall()){
-                    state.bag_cleaned = host.wall();
+                if (filters){
+                    //  It is not always the bag: 14 of the 45 clean-ups that this message started in December 2026 found room in it (1284 of 1625 items,
+                    //  on 9 December), and on the 26th an app was closed for it.  The other one is 'Try again later', the answer to a second swipe over a
+                    //  stop that was just spun.  The main menu says whether the bag is full.
                     host.sleep(2.0);
-                    int gone;
-                    try{
-                        gone = host.clean_bag();
-                    }catch (const Flow::Interrupted&){
-                        throw;
-                    }catch (const std::exception& e){
-                        host.log(QString("bag clean-up: error ") + QString::fromUtf8(e.what()));
-                        host.bag_to_map();
-                        gone = 0;
+                    host.bag_to_map();                  //  (a Grunt can come up when his stop closes, 6 December, 22:00: he would get the tap for the menu)
+                    state.bag_is_full = !half_spun(shot);           //  (what the message says, for when the main menu is not read)
+                    host.check_menu_full();
+                    if (!state.bag_is_full && half_spun(shot)){
+                        spun(t_swipe);
+                        return 1.5;
                     }
-                    if (gone != 0){
+                    if (!state.bag_is_full){
+                        no_spin(QString("spin refused (the game says '%1', and the bag is not full)").arg(words), shot);
+                        return 5;
+                    }
+                }
+                if (may_clean_bag(host, state)){
+                    state.bag_cleaned = host.wall();
+                    if (filters){
+                        host.log("BAG FULL at the PokéStop - cleaning up the bag now");
+                    }
+                    host.sleep(2.0);
+                    if (clean_bag_now(host, state) != 0){
+                        state.bag_is_full = false;
                         return 2;
                     }
                 }
@@ -845,20 +901,15 @@ double do_pokestop(Host& host, State& state, const cv::Mat& img){
                 host.check_all_full();
                 return 3;
             }
-            if (host.wall() - t_swipe > SPIN_POLL_UNTIL){
+            if (late){
                 break;
             }
         }
     }
-    host.log("spin failed (too far away?) - closing stop");
-    if (host.setting("sight_filters", false) && !state.rocket_stop){
-        host.save_picture("g_spin_failed.png", last);   //  (what the game says about it, nobody has seen yet)
-        state.spin_fails++;
-        if (state.spin_fails >= SPIN_FAILS){            //  (still so after the rest: one try, and then the next rest)
-            state.stops_rest_until = host.wall() + SPIN_REST;
-            host.log(QString("the PokéStops take no spin now (%1 times in a row) - leaving them alone for %2 min").arg(state.spin_fails).arg((int)(SPIN_REST / 60)));
-        }
-    }
+    no_spin(filters
+        ? QString("spin failed (%1% of the ring is purple, %2% before the swipes) - closing stop")
+            .arg(fixed(100 * ring_share(last), 0), fixed(100 * ring_before, 0))
+        : QString("spin failed (too far away?) - closing stop"), last);
     host.back();
     return 5;
 }

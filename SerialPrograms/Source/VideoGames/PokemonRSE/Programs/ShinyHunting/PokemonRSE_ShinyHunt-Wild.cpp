@@ -5,6 +5,7 @@
  *
  */
 
+#include <utility>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -13,6 +14,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "AIPlaysAll/AIPlaysAll_ShinyClip.h"
+#include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_DialogDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h"
@@ -70,8 +72,8 @@ ShinyHuntWild::ShinyHuntWild()
     , METHOD(
         "<b>How to start a battle:</b>",
         {
-            {Method::SPIN_LEFT_RIGHT,   "spin-lr",  "Turn in place, left and right"},
-            {Method::SPIN_UP_DOWN,      "spin-ud",  "Turn in place, up and down"},
+            {Method::SPIN_LEFT_RIGHT,   "spin-lr",  "Turn in place (stand facing up or down)"},
+            {Method::SPIN_UP_DOWN,      "spin-ud",  "Turn in place (stand facing left or right)"},
             {Method::FISHING,           "fishing",  "Fish with the registered rod"},
         },
         LockMode::LOCK_WHILE_RUNNING,
@@ -102,15 +104,7 @@ int ShinyHuntWild::spin(SingleSwitchProgramEnvironment& env, ProControllerContex
     int ret = run_until<ProControllerContext>(
         env.console, context,
         [leftright](ProControllerContext& context){
-            for (size_t c = 0; c < 160; c++){
-                if (leftright){
-                    pbf_move_left_joystick(context, {+1, 0}, 33ms, 150ms);
-                    pbf_move_left_joystick(context, {-1, 0}, 33ms, 150ms);
-                }else{
-                    pbf_move_left_joystick(context, {0, +1}, 33ms, 150ms);
-                    pbf_move_left_joystick(context, {0, -1}, 33ms, 150ms);
-                }
-            }
+            AIPlaysAll::turn_in_place(context, leftright, 60000ms);
         },
         {battle_triggered, battle_entered}
     );
@@ -191,6 +185,8 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     home_black_border_check(env.console, context);
 
     const Method method = METHOD;
+    //  Swapped after every battle: the first turn must not be where the player faces.
+    bool leftright = method == Method::SPIN_LEFT_RIGHT;
     uint16_t misses = 0;
     while (true){
         send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
@@ -198,8 +194,10 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         int result = -1;
         try{
             switch (method){
-            case Method::SPIN_LEFT_RIGHT:   result = spin(env, context, true); break;
-            case Method::SPIN_UP_DOWN:      result = spin(env, context, false); break;
+            case Method::SPIN_LEFT_RIGHT:
+            case Method::SPIN_UP_DOWN:
+                result = spin(env, context, std::exchange(leftright, !leftright));
+                break;
             case Method::FISHING:           result = fish(env, context); break;
             }
         }catch (OperationFailedException&){

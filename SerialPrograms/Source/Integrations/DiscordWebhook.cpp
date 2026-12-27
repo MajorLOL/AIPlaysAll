@@ -18,6 +18,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Notifications/EventNotificationOption.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
+#include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "DiscordSettingsOption.h"
 #include "DiscordWebhook.h"
@@ -268,7 +269,8 @@ void DiscordWebhookSender::internal_send(
             c++;
         }
 
-        QNetworkRequest request(url);
+        //  AIPlaysAll: a row can delete its messages later.
+        QNetworkRequest request(AIPlaysAll::DiscordCleanup::address_to_send(url));
         QNetworkAccessManager manager;
         m_event_loop->connect(&manager, SIGNAL(finished(QNetworkReply*)), SLOT(quit()));
 //        cout << "Sending Webhook Message... (queue = " + tostr_u_commas(m_queue.size()) + ")" << endl;
@@ -280,6 +282,9 @@ void DiscordWebhookSender::internal_send(
 
             m_event_loop->exec();
             process_reply(reply.get());
+            if (reply && reply->isFinished() && reply->error() == QNetworkReply::NoError){
+                AIPlaysAll::DiscordCleanup::note_sent(url, reply->readAll());
+            }
 
 //            cout << "internal_send() - end" << endl;
         }

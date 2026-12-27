@@ -52,6 +52,7 @@
 #include "Assistant/Assistant_Service.h"
 #include "Assistant/Assistant_Settings.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
+#include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRoutines.h"
 #include "VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h"
 #include "VideoGames/PokemonFRLG/Inference/PokemonFRLG_GameNames.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
@@ -321,6 +322,13 @@ CheckResult check_own_tests(){
         const std::string report = NintendoSwitch::PokemonFRLG::claude_rules_test_failures();
         if (!report.empty()){
             failed += "what the AI may not do in FireRed and LeafGreen";
+            tell(report);
+        }
+    }
+    {
+        const std::string report = NintendoSwitch::PokemonFRLG::claude_routines_test_failures();
+        if (!report.empty()){
+            failed += "the AI's routines for HMs, Fly, elevators and boulders in FireRed and LeafGreen";
             tell(report);
         }
     }

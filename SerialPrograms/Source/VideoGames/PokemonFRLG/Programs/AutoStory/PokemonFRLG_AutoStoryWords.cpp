@@ -39,26 +39,30 @@ const std::vector<StoryWord>& spanish_words(){
     {"room", "sustituir|borrar|olvid"},
     {"forget", "olvid|sustituir"},
     {"next", "siguiente"},
-    {"change", "cambiar de pokemon"},
-    {"switch", "cambiar de pokemon|boton"},
+    {"change", "cambiar de pok"},
+    {"switch", "cambiar de pok|boton"},
     {"nickname", "mote|dar un nombre"},
     //  Battle: messages
     {"defeated", "derrotaste"},
     {"for winning", "gano"},
-    {"whited", "fuera de combate"},
-    {"blacked", "fuera de combate"},
-    {"usable", "no le quedan"},
-    {"grew to", "subio al"},
-    {"exp", "experiencia"},
+    //  (Lost. Not a trainer's "Fuera de combate!", nor "no le quedan" alone:
+    //  "... mas movimientos!", "... fuerzas para luchar!".)
+    {"whited", "esta fuera de combate|has perdido contra|tuvo que pagar|se ha asustado y|devolverles la forma"},
+    {"blacked", "esta fuera de combate|has perdido contra|tuvo que pagar|se ha asustado y|devolverles la forma"},
+    {"usable", "no le quedan pok|no le quedan mas pok"},
+    {"grew to", "subio al niv|subio a1 niv|subio ai niv"},
+    {"exp", "puntos de exp|de exp."},
     {"explosion", "explosion"},
     {"trying to learn", "intenta aprender|quiere aprender"},
-    {"evolved into", "evoluciono|evolucionado"},
-    {"gotcha", "ya esta"},
-    {"was caught", "atrapado"},
-    {"transferred", "enviado|enviada"},
+    {"evolved into", "ha convertido en"},
+    //  (Not "atrapado": "Parecia que lo habias atrapado!" is a BALL that
+    //  failed. Not "ya esta": "ya esta confuso!".)
+    {"gotcha", "ya esta!|ya esta1|ya estal"},
+    {"was caught", "ya esta!|ya esta1|ya estal"},
+    {"transferred", "fue enviad|se envio"},
     {"pc was full", "estaba llena|estaba lleno"},
-    {"dodged", "esquivo"},
-    {"game over", "se acabo"},
+    {"dodged", "esquivo la"},
+    {"game over", "se acabo el tiempo"},
     {"out of", "no te quedan"},
     {"safari", "safari"},
     {"ball", "ball|bola"},
@@ -66,11 +70,11 @@ const std::vector<StoryWord>& spanish_words(){
     {"energy", "no le quedan fuerzas|fuerzas"},
     {"left to", "no le quedan fuerzas"},
     {"has no", "no le quedan fuerzas"},
-    {"already", "ya esta luchando"},
+    {"already", "ya esta luchando|ya conoce|ya ha sido"},
     {"switched", "se puede cambiar a"},
     {"switching", "impide el cambio"},
-    {"prevents", "impide el"},
-    {"do what", "que quieres hacer"},
+    {"prevents", "impide el|impide e1"},
+    {"do what", "que quieres hacer|seleccionado"},
     //  Balls (ball_rank)
     {"camouflage", "camuflaje"},
     {"ultimate", "es la mejor"},
@@ -110,7 +114,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"sp.atk", "at.esp"},
     {"sp atk", "at esp"},
     {"sp, atk", "at, esp"},
-    {"attack", "ataque"},
+    {"attack", "el ataque|e1 ataque"},
     {"speed stat", "velocidad"},
     {"speed", "velocidad|velocid"},
     {"defense stat", "defensa"},
@@ -126,18 +130,22 @@ const std::vector<StoryWord>& spanish_words(){
     {"or a dungeon", "sitios cerrados"},
     {"prevents weak", "salvajes debiles"},
     {"weak wild", "salvajes debiles"},
-    {"from appearing", "repele pokemon"},
+    {"from appearing", "repele pok"},
     {"raises the level", "aumenta 1 nivel"},
     {"level of a", "aumenta 1 nivel"},
     {"packed with energy", "rebosante de energia"},
-    {"share of", "puntos de exp|puntos de experiencia"},
-    {"evolve", "evolucionar"},
+    {"share of", "se toman puntos|sin que haya que luchar"},
+    {"evolve", "evolucionar a"},
     {"aroma", "aroma que libera"},
     {"reduces", "baja algo la"},
-    {"base attack", "aumenta el ataque"},
-    {"base atta", "aumenta el ataq"},
-    {"base defense", "aumenta la defensa"},
-    {"base defen", "aumenta la defen"},
+    {"all moves", "todos los ataques"},
+    {"pp of all", "todos los ataques"},
+    {"of all", "todos los ataques"},
+    {"selected move", "que elijas"},
+    {"base attack", "que aumenta el ataque|que aumenta e1 ataque"},
+    {"base atta", "que aumenta el ataq|que aumenta e1 ataq"},
+    {"base defense", "que aumenta la defensa"},
+    {"base defen", "que aumenta la defen"},
     {"colored orange", "naranja"},
     {"orange", "naranja"},
     {"thunderbolt", "un trueno"},
@@ -182,6 +190,8 @@ const std::vector<StoryWord>& spanish_words(){
     {"climb", "remonta"},
     //  Party: teaching a move
     {"compatible", "incompatible"},
+    {"can't", "no puede aprender"},
+    {"cannot", "no puede aprender"},
     {"four", "cuatro"},
     {"replace", "sustituir"},
     {"wants", "quiere aprender"},
@@ -249,7 +259,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"different", "ya hay una partida"},
     {"game file", "partida guardada"},
     {"other file", "los otros datos"},
-    {"adventure", "perderas los datos"},
+    {"adventure", "perderas los datos|incluyendo los"},
     {"entirely", "perderas los datos"},
     {"will be", "perderas"},
     {"wore off", "dejado de hacer efecto|se agoto"},
@@ -259,15 +269,16 @@ const std::vector<StoryWord>& spanish_words(){
     {"which pc", "a que pc"},
     {"be accessed", "a que pc"},
     {"should be", "a que pc"},
-    {"accessed", "accedio|acceso"},
-    {"storage system", "sistema de almacenamiento"},
-    {"system opened", "sistema de almacenamiento"},
+    {"accessed", "accedio"},
+    {"storage system", "sistema de almacenamiento|almacenamiento de pok|concedido"},
+    {"system opened", "sistema de almacenamiento|almacenamiento de pok|concedido"},
     {"can't take", "equipo esta completo|solo llevas"},
     {"cant take", "equipo esta completo|solo llevas"},
     {"any more", "equipo esta completo"},
     {"the last", "solo llevas"},
-    {"withdraw", "sacar"},
-    {"deposit", "dejar"},
+    //  (The line under the menu, not the menu's own SACAR and DEJAR.)
+    {"withdraw", "guardado en|a tu equipo"},
+    {"deposit", "guardar algun|equipo en una caja"},
     {"stored in", "ordenar"},
     {"that are stored", "ordenar"},
     {"items held", "mover objetos|mover los objetos"},
@@ -301,7 +312,7 @@ const std::vector<StoryWord>& spanish_words(){
     {"got away", "se escapo|se ha escapado"},
     {"fishing rod", "para pescar|todo tipo de aguas"},
     {"body of water", "todo tipo de aguas|para pescar"},
-    {"to fish for", "pesca pokemon|para pescar"},
+    {"to fish for", "pesca pok|para pescar"},
     };
     return words;
 }
@@ -534,6 +545,14 @@ bool story_says(const std::string& text, const std::string& english){
     return story_says(text, english.c_str());
 }
 
+bool story_says_prize(const std::string& text){
+    if (!story_says(text, "for winning")){
+        return false;
+    }
+    return story_language() == Language::English ||
+        (!story_says(text, "exp") && text.find("puntos") == std::string::npos);
+}
+
 bool story_says_lost(const std::string& text){
     if (story_says(text, "usable") || story_says(text, "whited") || story_says(text, "blacked")){
         return true;
@@ -734,9 +753,7 @@ std::string story_words_test_failures(){
     //  Spanish: the table (the game's own lines, folded).
     story_set_language(Language::Spanish);
     check(story_language() == Language::Spanish, "Spanish: set");
-    check(story_says(story_fold("\xc2\xa1" "CHARMANDER subi\xc3\xb3 al nivel 12!"), "grew to"), "Spanish: grew to");
     check(story_says(story_fold("\xc2\xa1" "Derrotaste a ENTRENADOR BRUNO!"), "defeated"), "Spanish: defeated");
-    check(story_says(story_fold("\xc2\xa1" "CHARMANDER gan\xc3\xb3 123 puntos de experiencia!"), "exp"), "Spanish: the EXP text");
     check(story_says(story_fold("\xc2\xbf" "Usas el siguiente POK\xc3\xa9MON?"), "next"), "Spanish: next");
     check(story_says(story_fold("Medicina en spray, que cura heridas y restaura 200 PS de un POK\xc3\xa9MON."), "point"), "Spanish: point");
     length = 0;
@@ -750,6 +767,101 @@ std::string story_words_test_failures(){
     check(story_says_cannot_leave(story_fold("\xc2\xa1" "SOMBRATRAMPA de WOBBUFFET\nimpide el cambio!")), "Spanish: prevents switching");
     check(!story_says_cannot_leave(story_fold("\xc2\xa1" "A ELECTRODE no le quedan\nfuerzas para luchar!")), "Spanish: no energy left");
     check(!story_says_cannot_leave(story_fold("\xc2\xa1" "ELECTRODE ya est\xc3\xa1\nluchando!")), "Spanish: already in battle");
+    //  The game's own lines ("\n": the line break), and as a tester's run
+    //  read them (26 December 2026): which words they say, and which not.
+    struct SpanishLine{
+        const char* text;
+        std::vector<const char*> says;
+        std::vector<const char*> says_not;
+    };
+    const SpanishLine SPANISH_LINES[] = {
+        //  A battle.
+        {"\xc2\xa1" "IVYSAUR gan\xc3\xb3 54\npuntos de EXP.!", {"exp"}, {"explosion", "grew to"}},
+        {"ivysaur gano_77 puntos de exp.!", {"exp"}, {}},
+        {"\xc2\xa1" "ROJO gan\xc3\xb3 480$!", {"for winning"}, {"exp"}},
+        {"\xc2\xa1" "BULBASAUR subi\xc3\xb3 al\nnivel 6!", {"grew to"}, {"exp"}},
+        {"bulbasaur subio a1 nivel 6!", {"grew to"}, {}},
+        {"\xc2\xa1" "REFLEJO de POK\xc3\xa9MON\nenemigo subi\xc3\xb3 algo DEFENSA!", {}, {"grew to"}},
+        {"\xc2\xa1" "Enhorabuena! \xc2\xa1" "Tu BULBASAUR\nse ha convertido en IVYSAUR!", {"evolved into"}, {}},
+        {"IVYSAUR, \xc2\xbf" "quieres \ncambiar de POK\xc3\xa9MON?", {"change", "switch"}, {}},
+        {"juan, quieres cambiar de pokmon?", {"change", "switch"}, {}},
+        {"\xc2\xa1" "Ya est\xc3\xa1!\n\xc2\xa1" "PIDGEY atrapado!", {"gotcha", "was caught"}, {}},
+        {"\xc2\xa1" "Vaya! \xc2\xa1" "Parec\xc3\xad" "a que lo\nhab\xc3\xad" "as atrapado!", {}, {"gotcha", "was caught"}},
+        {"ONIX ya est\xc3\xa1\nquemado.", {}, {"gotcha", "was caught"}},
+        {"\xc2\xa1" "PIDGEY ya est\xc3\xa1\nconfuso!", {}, {"gotcha", "was caught", "already"}},
+        {"PIDGEY fue enviado al PC\nde BILL.", {"transferred"}, {}},
+        {"\xc2\xa1" "METAPOD es el POK\xc3\xa9MON enviado\npor CAZABICHOS JAIME!", {}, {"transferred"}},
+        {"\xc2\xa1" "Esquiv\xc3\xb3 la BALL! \xc2\xa1" "No has podido\natrapar a este POK\xc3\xa9MON!", {"dodged"}, {"gotcha", "was caught"}},
+        {"\xc2\xa1" "PIDGEY esquiv\xc3\xb3\nel ataque!", {}, {"dodged"}},
+        {"ENCARGADO: \xc2\xa1No te quedan m\xc3\xa1s\nSAFARI BALLS! \xc2\xa1Se acab\xc3\xb3 el tiempo!", {"game over", "out of", "safari"}, {}},
+        {"\xc2\xa1" "Esto se acab\xc3\xb3!", {}, {"game over"}},
+        //  The party menu.
+        {"PIDGEY seleccionado.", {"do what"}, {"already", "energy"}},
+        {"PIDGEY ya ha sido \nseleccionado.", {"already"}, {"energy"}},
+        {"\xc2\xa1" "PIDGEY ya est\xc3\xa1\nluchando!", {"already"}, {"gotcha", "energy"}},
+        {"PIDGEY ya conoce\nGOLPE A\xc3\x89REO.", {"already"}, {"learned"}},
+        {"No puede aprender\nGOLPE A\xc3\x89REO.", {"can't", "cannot"}, {"learned", "wants"}},
+        //  The bag.
+        {"Aumenta el ATAQUE en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", {"attack", "in battle", "wears off"}, {"base attack", "base atta", "accuracy"}},
+        {"Aumenta la PRECISI\xc3\x93N de los\nataques en combate. Al cambiar\nde POK\xc3\xa9MON, el efecto desaparece.", {"accuracy", "in battle"}, {"attack"}},
+        {"Aumenta la DEFENSA en combate.\nAl cambiar de POK\xc3\xa9MON, el efecto\ndesaparece.", {"defense", "in battle"}, {"base defense", "base defen"}},
+        {"Nutritiva bebida que aumenta\nel ATAQUE de un POK\xc3\xa9MON.", {"base", "base attack", "base atta"}, {"in battle"}},
+        {"Nutritiva bebida que aumenta\nla DEFENSA de un POK\xc3\xa9MON.", {"base", "base defense", "base defen"}, {"in battle"}},
+        {"Extra\xc3\xb1o tipo de hueso. Suelen\nllevarlo CUBONE o MAROWAK.\nAumenta el ATAQUE.", {}, {"base attack", "base atta"}},
+        {"Al llevarlo, se toman puntos\nde EXP. de los combates,\nsin que haya que luchar.", {"share of"}, {}},
+        {"Al llevarlo, ganar\xc3\xa1s muchos m\xc3\xa1s\npuntos de EXP. en combate.\nEst\xc3\xa1 lleno de felicidad.", {}, {"share of"}},
+        {"Curiosa piedra que hace\nevolucionar a especies de POK\xc3\xa9MON.\nEs roja como el sol.", {"evolve", "as the sun"}, {}},
+        {"El POK\xc3\xa9MON que lleve esta piedra\nm\xc3\xa1gica no evolucionar\xc3\xa1.", {}, {"evolve"}},
+        {"Restaura completamente\nlos PP de todos los ataques\nde un POK\xc3\xa9MON.", {"all moves", "pp of all", "of all"}, {"selected move", "fully restores"}},
+        {"Restaura 10 PP del ataque\nque elijas de un POK\xc3\xa9MON.", {"selected move"}, {"all moves", "of all"}},
+        //  The PC (the second one: after the scroll).
+        {"Acceso al Sistema de\nAlmacenamiento de POK\xc3\xa9MON", {"storage system", "system opened"}, {"accessed", "withdraw", "deposit"}},
+        {"Almacenamiento de POK\xc3\xa9MON\nconcedido.", {"storage system", "system opened"}, {"accessed", "withdraw", "deposit"}},
+        {"Accedi\xc3\xb3 al PC de BILL.", {"accessed"}, {"storage system"}},
+        {"Pasar un POK\xc3\xa9MON guardado en \nalguna CAJA a tu equipo.", {"withdraw"}, {"deposit", "stored in", "move items"}},
+        {"Guardar alg\xc3\xban POK\xc3\xa9MON de tu\nequipo en una CAJA.", {"deposit"}, {"withdraw", "stored in", "move items"}},
+        {"Ordenar los POK\xc3\xa9MON de las\nCAJAS y de tu equipo.", {"stored in"}, {"withdraw", "deposit", "move items"}},
+        {"Mover los objetos de los POK\xc3\xa9MON\nde las CAJAS o de tu equipo.", {"move items"}, {"withdraw", "deposit", "stored in"}},
+        //  Saving over another game (after the scroll).
+        {"de la partida incluyendo los\nobjetos y los POK\xc3\xa9MON.", {"adventure"}, {"sure", "overwrite"}},
+    };
+    for (const SpanishLine& line : SPANISH_LINES){
+        const std::string text = story_fold(line.text);
+        for (const char* words : line.says){
+            check(story_says(text, words), "Spanish: \"" + text + "\" says: " + words);
+        }
+        for (const char* words : line.says_not){
+            check(!story_says(text, words), "Spanish: \"" + text + "\" does not say: " + words);
+        }
+    }
+    for (const char* text : {
+        "\xc2\xa1" "A ROJO no le\nquedan POK\xc3\xa9MON!",
+        "a juan no le quedan pokmon!",
+        "\xc2\xa1" "A ROJO no le quedan\nm\xc3\xa1s POK\xc3\xa9MON!",
+        "\xc2\xa1Has perdido contra\nCAMPE\xc3\x93N AZUL!",
+        "\xc2\xa1" "ROJO tuvo que pagar\n480$!...",
+        "\xc2\xa1" "ROJO se ha asustado\ny ha perdido 480$!...",
+        "\xc2\xa1" "ROJO est\xc3\xa1 fuera\nde combate!",
+        "Primero, deber\xc3\xad" "as devolverles\nla forma a tus POK\xc3\xa9MON.",
+    }){
+        check(story_says_lost(story_fold(text)), "Spanish: lost: " + story_fold(text));
+    }
+    for (const char* text : {
+        "",
+        "\xc2\xa1" "A ONIX no le quedan\nm\xc3\xa1s movimientos!",
+        "\xc2\xa1" "A PIDGEY no le quedan\nfuerzas para luchar!",
+        "\xc2\xa1" "Fuera de combate!",
+        "\xc2\xa1" "Derrotaste a\nL\xc3\x8d" "DER BROCK!",
+    }){
+        check(!story_says_lost(story_fold(text)), "Spanish: not lost: " + story_fold(text));
+    }
+    //  A trainer is beaten when the prize money comes, not when the first of
+    //  the Pokemon faints (a tester's run, 26 December 2026: "The trainer is
+    //  beaten: ivysaur gano 157 puntos de exp.!").
+    check(story_says_prize(story_fold("\xc2\xa1" "JUAN gan\xc3\xb3\n123$!")), "Spanish: the prize money");
+    check(story_says_prize("juan gano o!"), "Spanish: the prize money, the amount read wrong");
+    check(!story_says_prize(story_fold("\xc2\xa1" "IVYSAUR gan\xc3\xb3 157\npuntos de EXP.!")), "Spanish: the EXP is no prize");
+    check(!story_says_prize("ivysaur gano 157 puntos de ekp.!"), "Spanish: nor with a letter read wrong");
     //  A word without Spanish: the English one, and the list says so.
     check(story_says("no such words xyzzy", "xyzzy"), "Spanish: an English word without Spanish");
     bool listed = false;

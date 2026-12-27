@@ -1,0 +1,27 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.07",
+    "title": "Wild Area: across Dusty Bowl and up its slope to a big rock",
+    "metadata": {
+      "notes": "Starts just inside Dusty Bowl, where 07.06 saves, tall grass on the left. Straight on first, since turning at once walks into that grass and a battle resets the camera; then left, across the bowl and up a grassy slope to a big rock beside a dirt path lined with bare trees. A small rock lower on the slope, in front of the big one, can stop the walk early; a wild battle in the slope's grass restarts the legs from where it ends.",
+      "source": "GamePilot 07.07-dusty-bowl-north-rock"
+    },
+    "events": [
+      {
+        "id": "to_big_rock",
+        "action": "walk_clearing_battles",
+        "why": "Straight on for 3 s across open ground, left for 1.5 s, then straight on over the bowl and up the grassy slope until the big rock stops the walk; a dirt path with bare trees runs past its right side.",
+        "args": {
+          "legs": [[0, 3000], [270, 1500], [0, 30000]],
+          "end": "wall",
+          "free_camera": true,
+          "earliest_end_ms": 15000,
+          "area": "Dusty Bowl"
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -112,6 +113,104 @@ bool is_black_all_over(const ImageViewRGB32& screen){
 }
 
 
+namespace{
+
+//  Looks from one edge of the picture inwards.
+struct EdgeLook{
+    double black;   //  How much of the picture is black there, before the first line with something on it.
+    double line;    //  How much one line is.
+    bool sharp;     //  The picture begins there at once, not little by little.
+};
+enum class Edge{ LEFT, RIGHT, TOP, BOTTOM };
+
+EdgeLook look_from_edge(const ImageViewRGB32& screen, Edge edge, uint32_t black_sum){
+    const double FIRST = 0.003;         //  Of the picture. BlackBorderDetector looked at what is before it.
+    const double LAST = 0.06;           //  A screen size of 90% has 0.05.
+    const double SOMETHING = 0.01;      //  Of the line.
+    const double PICTURE = 0.03;        //  Of the line.
+    const size_t BLUR = 2;              //  The lines in which the picture may begin.
+    //  Room for the noise that a card with MJPEG leaves next to the picture.
+    const uint32_t NOISE = 45;
+
+    const bool columns = edge == Edge::LEFT || edge == Edge::RIGHT;
+    const bool from_the_end = edge == Edge::RIGHT || edge == Edge::BOTTOM;
+    const size_t lines = columns ? screen.width() : screen.height();
+    const size_t length = columns ? screen.height() : screen.width();
+
+    //  How much of a line is not black, and how bright that is.
+    struct Line{
+        double part = 0;
+        double light = 0;
+    };
+    auto look = [&](size_t line){
+        const size_t index = from_the_end ? lines - 1 - line : line;
+        size_t count = 0;
+        uint64_t light = 0;
+        for (size_t c = 0; c < length; c++){
+            const Color color(columns ? screen.pixel(index, c) : screen.pixel(c, index));
+            const uint32_t sum = (uint32_t)color.red() + color.green() + color.blue();
+            if (sum > black_sum + NOISE){
+                count++;
+                light += sum - black_sum;
+            }
+        }
+        return Line{(double)count / (double)length, (double)light / (double)length};
+    };
+
+    const size_t end = (size_t)((double)lines * LAST);
+    size_t line = (size_t)((double)lines * FIRST);
+    while (line < end && look(line).part < SOMETHING){
+        line++;
+    }
+    const Line picture = look(line + BLUR);
+    const Line further = look(line + lines / 100);
+    return EdgeLook{
+        (double)line / (double)lines,
+        1. / (double)lines,
+        line < end && picture.part >= PICTURE && picture.light >= further.light * 0.7
+    };
+}
+
+}
+
+bool is_screen_size_border(const ImageViewRGB32& screen){
+    if (screen.width() < 640 || screen.height() < 360){
+        return false;
+    }
+
+    //  What black is depends on the capture card: (0, 0, 0) to (16, 16, 16).
+    const double black = image_stats(
+        extract_box_reference(screen, ImageFloatBox(0.001, 0.001, 0.997, 0.002))
+    ).average.sum();
+    if (black > 60){
+        return false;
+    }
+    const uint32_t black_sum = (uint32_t)(black + 0.5);
+
+    const EdgeLook edges[] = {
+        look_from_edge(screen, Edge::LEFT, black_sum),
+        look_from_edge(screen, Edge::RIGHT, black_sum),
+        look_from_edge(screen, Edge::TOP, black_sum),
+        look_from_edge(screen, Edge::BOTTOM, black_sum),
+    };
+    double border = 1;
+    for (const EdgeLook& edge : edges){
+        border = std::min(border, edge.black);
+    }
+
+    //  1% of the screen size is 0.005 on each side: 10 columns and 5 rows at
+    //  1080p. One side may have more black: the bar with the buttons at the
+    //  bottom of a menu, the sky at night.
+    size_t same = 0;
+    for (const EdgeLook& edge : edges){
+        if (edge.sharp && edge.black <= border + 0.0005 + 2 * edge.line){
+            same++;
+        }
+    }
+    return same >= 3 && border > 0.004 && border < 0.053;
+}
+
+
 class Test_BlackBorderDetector : public ImageUnitTest{
 public:
     Test_BlackBorderDetector(const std::string& image, bool expected)
@@ -154,6 +253,66 @@ private:
 };
 
 
+//  AIPlaysAll: a picture of a game is no screen size below 100%, and the same
+//  picture on a console with a smaller screen size is.
+class Test_ScreenSizeBorder : public ImageUnitTest{
+public:
+    Test_ScreenSizeBorder(const std::string& image, bool test_smaller_sizes)
+        : ImageUnitTest("CommonFramework::ScreenSizeBorder - " + image, {image})
+        , m_test_smaller_sizes(test_smaller_sizes)
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
+        BlackBorderDetector detector;
+        if (detector.detect(image) && is_screen_size_border(image)){
+            return "100%: taken for a smaller screen size";
+        }
+        if (!m_test_smaller_sizes){
+            return true;
+        }
+        for (size_t percent = 90; percent < 100; percent++){
+            const ImageRGB32 smaller = image.scale_to(
+                (image.width() * percent + 50) / 100,
+                (image.height() * percent + 50) / 100
+            );
+            //  Also as a card sends it that keeps the range of TV (16 to 235).
+            for (bool tv_range : {false, true}){
+                ImageRGB32 screen(image.width(), image.height());
+                screen.fill(tv_range ? to_tv_range(0xff000000) : 0xff000000);
+                const size_t min_x = (image.width() - smaller.width()) / 2;
+                const size_t min_y = (image.height() - smaller.height()) / 2;
+                for (size_t y = 0; y < smaller.height(); y++){
+                    for (size_t x = 0; x < smaller.width(); x++){
+                        const uint32_t pixel = smaller.pixel(x, y);
+                        screen.pixel(min_x + x, min_y + y) = tv_range ? to_tv_range(pixel) : pixel;
+                    }
+                }
+                if (!detector.detect(screen) || !is_screen_size_border(screen)){
+                    return std::to_string(percent) + "%: not recognized";
+                }
+            }
+        }
+        return true;
+    }
+
+private:
+    static uint32_t to_tv_range(uint32_t pixel){
+        const Color color(pixel);
+        return (uint32_t)Color(
+            (uint8_t)(16 + color.red() * 219 / 255),
+            (uint8_t)(16 + color.green() * 219 / 255),
+            (uint8_t)(16 + color.blue() * 219 / 255)
+        );
+    }
+
+    bool m_test_smaller_sizes;
+};
+
+
 namespace{
 
 uint32_t test_grey(uint8_t value){
@@ -179,6 +338,13 @@ ImageRGB32 test_dark_scene_with_border(){
             test_fill(image, x, y, x + 64, y + 36, (x / 64 + y / 36) % 2 == 0 ? 20 : 32);
         }
     }
+    return image;
+}
+//  A dark scene with black edges on a TV size of 100%: something is lit in the
+//  middle, and it does not come as close to the edge on every side.
+ImageRGB32 test_dark_scene_without_border(){
+    ImageRGB32 image = test_picture(0);
+    test_fill(image, 30, 40, 1240, 560, 60);
     return image;
 }
 
@@ -285,6 +451,7 @@ public:
         const VideoSnapshot none;
         const VideoSnapshot black(test_picture(0), WallClock::min());
         const VideoSnapshot border(test_dark_scene_with_border(), WallClock::min());
+        const VideoSnapshot dark_scene(test_dark_scene_without_border(), WallClock::min());
         const VideoSnapshot game(test_picture(120), WallClock::min());
 
         {
@@ -330,6 +497,24 @@ public:
                 return "a border after black: said as a border";
             }
         }
+        {
+            Feed feed({dark_scene});
+            if (!error_of(logger, feed, short_wait).empty() || feed.looks() < 2){
+                return "a dark scene with black edges: looked at again, and the program starts";
+            }
+        }
+        {
+            Feed feed({dark_scene, black, black, black, game});
+            if (!error_of(logger, feed, long_wait).empty()){
+                return "a dark scene that fades to black and comes back: the program starts";
+            }
+        }
+        {
+            Feed feed({dark_scene, border});
+            if (!error_of(logger, feed, short_wait).starts_with(border_text)){
+                return "a border that shows after a dark scene: said as a border";
+            }
+        }
         return true;
     }
 };
@@ -342,6 +527,13 @@ void add_tests_BlackBorderDetector(UnitTestDatabase& database){
     database.add<Test_BlackAllOver>("PokemonLA/BlackOutDetector/WinPowcxy/BlackOut_True.png", false);
     database.add<Test_BlackAllOver>("PokemonBDSP/MenuDetector/Synthetic_Black.png", true);
     database.add<Test_BlackAllOverGenerated>();
+    database.add<Test_ScreenSizeBorder>("CommonFramework/BlackBorderDetector/Dark_SV_Crystal_False.png", true);
+    database.add<Test_ScreenSizeBorder>("PokemonSV/OverworldDetector/ZeroGateDay_2_True.png", true);
+    database.add<Test_ScreenSizeBorder>("PokemonSwSh/RotomPhoneMenuArrowFinder/Map_5.png", true);
+    database.add<Test_ScreenSizeBorder>("PokemonLA/MMOSpriteMatcher/WinShadowCast/MMO_Region_Fieldlands.png", false);
+    database.add<Test_ScreenSizeBorder>("PokemonLA/BlackOutDetector/WinPowcxy/BlackOut_True.png", false);
+    database.add<Test_ScreenSizeBorder>("PokemonFRLG/Party/Party_2.png", false);
+    database.add<Test_ScreenSizeBorder>("PokemonBDSP/MenuDetector/Synthetic_Black.png", false);
     database.add<Test_CheckBorder>();
 }
 

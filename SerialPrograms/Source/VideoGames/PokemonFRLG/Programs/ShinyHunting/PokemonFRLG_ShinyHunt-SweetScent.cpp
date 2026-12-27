@@ -209,16 +209,18 @@ ShinyHuntSweetScent::ShinyHuntSweetScent()
         "or the ability Run Away. Being faster than the wild ones works too, but not against Diglett, Dugtrio and "
         "Wobbuffet: they can stop you from running, and then the program has to fight with the first move of the "
         "lead. For Sweet Scent, a Pokémon in the party must know it: the program finds it "
-        "in the party by itself and stops with a message if no one knows it. For turning in place, stand in the grass facing another way than the first turn. Turning "
-        "takes no steps, so it works in the Safari Zone too.<br><br>"
+        "in the party by itself and stops with a message if no one knows it. For turning in place, stand in the grass or a cave, facing the way the "
+        "choice below says (up or down, or left or right). Don't stand on the tile of an exit or right above or below "
+        "a sign: turning towards it leaves the cave or opens the sign. Turning takes no steps, so it works in the "
+        "Safari Zone too.<br><br>"
         "Experimental: not tried on a Switch yet."
     )
     , METHOD(
         "<b>How to start a battle:</b>",
         {
             {Method::SWEET_SCENT,       "sweet-scent",  "Sweet Scent from the party"},
-            {Method::SPIN_LEFT_RIGHT,   "spin-lr",      "Turn in place, left and right"},
-            {Method::SPIN_UP_DOWN,      "spin-ud",      "Turn in place, up and down"},
+            {Method::SPIN_LEFT_RIGHT,   "spin-lr",      "Turn in place (stand facing up or down)"},
+            {Method::SPIN_UP_DOWN,      "spin-ud",      "Turn in place (stand facing left or right)"},
         },
         LockMode::LOCK_WHILE_RUNNING,
         Method::SWEET_SCENT
@@ -256,6 +258,8 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
     SPECIES_TALLY.reset();
 
     const Method method = METHOD;
+    //  Swapped after every battle: the first turn must not be where the player faces.
+    bool leftright = method == Method::SPIN_LEFT_RIGHT;
     uint16_t misses = 0;
     SweetScentUser sweet_scent_user{false, (int)FROM_LAST};
     bool sweet_scent_found = false;
@@ -275,7 +279,8 @@ void ShinyHuntSweetScent::program(SingleSwitchProgramEnvironment& env, ProContro
                 pbf_mash_button(context, BUTTON_B, 2000ms);
             }
         }else{
-            result = grass_spin(env.console, context, method == Method::SPIN_LEFT_RIGHT);
+            result = grass_spin(env.console, context, leftright);
+            leftright = !leftright;
         }
 
         if (result < 0){

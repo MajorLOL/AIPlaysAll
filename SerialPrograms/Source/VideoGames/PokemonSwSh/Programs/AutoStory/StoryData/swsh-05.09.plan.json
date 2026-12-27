@@ -1,0 +1,53 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.09",
+    "title": "Beat Heather on the Hulbury Gym mission's second platform",
+    "metadata": {
+      "notes": "Starts at the top of the Hulbury Gym mission's first stairs, beside the red switch there, where 05.08 saves. Round that switch to the platform's east edge, north to its north edge and west along it to Heather, who stops the player and battles. Ends beside Heather after the battle, before the yellow switch behind her.",
+      "source": "GamePilot 05.09-hulbury-gym-heather"
+    },
+    "events": [
+      {
+        "id": "to_east_edge",
+        "action": "walk",
+        "why": "South past the red switch beside the stairs (don't press it) and east until the platform's east edge stops the player.",
+        "args": {
+          "legs": [[180, 300], [90, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_north_edge",
+        "action": "walk",
+        "why": "North past the red and yellow grates until the platform's north edge stops the player.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_heather",
+        "action": "walk",
+        "why": "West along the north edge until Heather sees the player and walks up; no dialog box shows until A.",
+        "args": {
+          "legs": [[270, 2500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "heather_battle",
+        "action": "mash_until_overworld",
+        "why": "A starts Heather's talk and battle; press on until control returns. B, not A, after the battle: the player still faces Heather, and A would talk to her again.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

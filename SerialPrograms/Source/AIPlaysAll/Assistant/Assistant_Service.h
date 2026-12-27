@@ -135,6 +135,10 @@ public:
     OtherModel model_of(AiService service, AiUse use) const{
         return Assistant::model_of(m_settings, *m_secrets, service, use);
     }
+    //  Another model of that service, whatever the settings have ("id" empty:
+    //  the one of the settings). Its price and what it can do are known once
+    //  the service's list came in, see refresh_service_models().
+    OtherModel model_of(AiService service, const QString& id, AiUse use) const;
 
     //  The models of the local model's server, once a test asked it (their
     //  names).

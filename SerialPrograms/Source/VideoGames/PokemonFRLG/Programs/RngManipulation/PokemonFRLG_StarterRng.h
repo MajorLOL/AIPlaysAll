@@ -72,7 +72,8 @@ private:
         ProControllerContext& context, 
         AdvObservedPokemon& pokemon,
         AdvRngFilters& filters,
-        const BaseStats& BASE_STATS
+        const BaseStats& BASE_STATS,
+        bool& leftright
     );
 
     RngGameOptionsText GAME_OPTIONS;

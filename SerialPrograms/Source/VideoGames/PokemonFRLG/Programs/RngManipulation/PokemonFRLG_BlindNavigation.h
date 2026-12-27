@@ -96,6 +96,10 @@ namespace PokemonFRLG{
     // the approximate fixed difference (in frames) between the in-game delay and the advances hit for each target
     int64_t fixed_advances_offset(PokemonFRLG_RngTarget target);
 
+    // AIPlaysAll: the fewest in-game advances (without those of the Continue screen) that leave check_timings() enough time
+    // for this target, without the Teachy TV. "ingame_calibration" is the user's In-Game Advances Calibration.
+    uint64_t min_ingame_advances(PokemonFRLG_RngTarget target, Language language, double ingame_calibration);
+
     // checks seed, continue screen, and in-game timings for the specified RNG manipulation target
     // and fires an error if any of the timings are too short.
     // seed_time, ingame_advances and continue_screen_frames are the uncalibrated values the timings were prepared from.

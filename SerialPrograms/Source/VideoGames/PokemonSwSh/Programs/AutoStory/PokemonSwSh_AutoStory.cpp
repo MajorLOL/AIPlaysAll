@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstdlib>
 #include <format>
 #include <set>
 #include <span>
@@ -40,7 +41,8 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "PokemonSwSh:AutoStory",
         STRING_POKEMON + " SwSh", "Auto Story",
         "Programs/PokemonSwSh/AutoStory.html",
-        "Play the start of the story of Pokemon Sword or Shield, from a new game to the Wild Area (checkpoints 00.00 through 01.16), with Sobble. "
+        "Play the story of Pokemon Sword or Shield, from a new game through the fifth badge (checkpoints 00.00 through 08.04), with Sobble. "
+        "From 01.20 on, after the first trip to the Wild Area, it needs the expansion The Crown Tundra, and at two places you play a part yourself. "
         "The program saves after every checkpoint and sets the start below to the next one, and a failure goes back to that save. "
         "Checkpoint 00.00 starts a new game from the HOME screen: the game on the first tile, and a user without a save of it. "
         "A game that is running gets closed without saving. "
@@ -130,7 +132,12 @@ std::string step_for_viewers(std::string name){
     return name;
 }
 
-//  The overlay of a stream shows the checkpoint and its step. The last step that
+//  "04.11" -> 4.
+int chapter_of(const std::string& checkpoint_id){
+    return std::atoi(checkpoint_id.c_str());
+}
+
+//  The overlay of a stream shows the checkpoint, its step and the badges. The last step that
 //  failed goes to "failed_step", for when the save cannot be loaded after it.
 void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_step){
     for (size_t index = 0; index < checkpoints.size(); index++){
@@ -143,12 +150,14 @@ void tell_steps(std::vector<StoryCheckpoint>& checkpoints, std::string& failed_s
                 &failed_step, run = std::move(step.run)
             ](StoryBackend& backend, RunState& state) mutable -> std::optional<StoryFailure>{
                 if (c == 0){
-                    AIPlaysAll::story_progress_part(id.starts_with("00") ? 0 : 1, id, title, number, total, 0);
+                    AIPlaysAll::story_progress_part(chapter_of(id), id, title, number, total, badges_before(id));
                 }
                 AIPlaysAll::story_progress_step(c + 1, steps, doing);
                 std::optional<StoryFailure> failure = run(backend, state);
                 if (failure){
                     failed_step = std::format("{}, step {} {}: {}", id, c + 1, doing, *failure);
+                }else if (c + 1 == steps){
+                    AIPlaysAll::story_progress_badge(badge_of(id));
                 }
                 return failure;
             };
@@ -203,8 +212,15 @@ std::string story_rescue_goal(const StoryCheckpoint& checkpoint, const std::stri
 
 AutoStory::AutoStory()
     : RANGE("Checkpoints", checkpoint_database())
+    , OWN_PARTS(
+        "<b>What you play yourself:</b><br>After 01.25: Dynamax Adventures in the Max Lair, until you have three Pokemon of level 65. "
+        "After 07.09: from Hammerlocke's gate to the Pokemon Center of Stow-on-Side. "
+        "The program stops there and says what to do. When that is done, press Start again. "
+        "From 01.20 on the game needs the expansion The Crown Tundra."
+    )
     , GAME_LANGUAGE(
-        "<b>Game Language:</b><br>For a new game, and for the AI when it rescues. The story was only played in English so far.",
+        "<b>Game Language:</b><br>The language of the game. A new game gets it, and in the Wild Area the program reads the names "
+        "of the areas when it is English. The story was only played in English so far.",
         language_database(),
         LockMode::LOCK_WHILE_RUNNING,
         StoryLanguage::ENGLISH
@@ -270,6 +286,7 @@ AutoStory::AutoStory()
     })
 {
     PA_ADD_OPTION(RANGE);
+    PA_ADD_OPTION(OWN_PARTS);
     PA_ADD_OPTION(GAME_LANGUAGE);
     PA_ADD_OPTION(PLAYER_LOOK);
     PA_ADD_OPTION(PLAYER_NAME);
@@ -303,7 +320,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     const size_t attempts = ATTEMPTS_PER_CHECKPOINT;
     AIPlaysAll::RunResetsScope resets_scope("AutoStory", (int)attempts - 1);
 
-    SwShConsoleBackend backend(console, context);
+    SwShConsoleBackend backend(console, context, GAME_LANGUAGE == StoryLanguage::ENGLISH);
     const StoryNewGameChoices choices{.language = GAME_LANGUAGE, .look = PLAYER_LOOK, .name = PLAYER_NAME};
     const SwShStoryHooks hooks{
         .backend = &backend,
@@ -319,16 +336,26 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         throw UserSetupError(console, std::format("There is no checkpoint {}. Choose the start and end checkpoints again.", missing));
     }
     const size_t first = RANGE.start_index();
-    const size_t last = RANGE.end_index();
-    if (last >= checkpoints.size() || first > last){
+    if (RANGE.end_index() >= checkpoints.size() || first > RANGE.end_index()){
         throw UserSetupError(console, "The start checkpoint must not come after the end checkpoint.");
     }
+    //  Not past a part that the player does.
+    size_t last = first;
+    while (last < RANGE.end_index() && own_part_after(checkpoints[last].id).empty()){
+        last++;
+    }
+    const std::string own_part = own_part_after(checkpoints[last].id);
     const bool new_game = starts_new_game(checkpoints[first]);
     if (new_game){
         if (const std::optional<std::string> problem = new_game_problem(choices)){
             throw UserSetupError(console, *problem);
         }
-        //  Before any other press: this shows that nobody is in a game.
+    }
+    //  First, since a controller that the console refuses would look like a HOME
+    //  that does not show.
+    require_player(console, context, BUTTON_L);
+    if (new_game){
+        //  This shows that nobody is in a game.
         if (!story_on_switch_home(console, context)){
             throw UserSetupError(
                 console,
@@ -337,7 +364,6 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             );
         }
     }
-    require_player(console, context, BUTTON_L);
 
     bool ai_rescue = AI_RESCUE;
     if (ai_rescue){
@@ -348,7 +374,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         }
     }
 
-    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Sword and Shield: AutoStory", {});
+    AIPlaysAll::StoryProgressScope progress_scope("Pokemon Sword and Shield: AutoStory", swsh_story_badges());
 
     //  The checkpoint whose start the save is at. None: there is no save of
     //  this run, and none was loaded.
@@ -366,30 +392,20 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         return index;
     };
     auto save_after = [&](size_t index) -> std::optional<StoryFailure>{
-        std::optional<StoryFailure> failure = save_story(backend);
-        if (failure){
-            backend.log_detail(std::format("The save failed: {}. Trying once more.", *failure));
-            //  Out of whatever menu it is in.
-            if (!mash_story(backend, StoryMash{.with_b = true, .timeout = Milliseconds(30000)})){
-                failure = save_story(backend);
+        return save_story(backend, [&, index]{
+            save_at = index + 1;
+            if (index + 1 < checkpoints.size()){
+                RANGE.START_CHECKPOINT.set_by_index(index + 1);
+                request_panel_settings_save();
+            }else{
+                env.log("This was the last checkpoint there is. Choose another start before you press Start again.", COLOR_ORANGE);
             }
-        }
-        if (failure){
-            return failure;
-        }
-        save_at = index + 1;
-        stats.saves++;
-        env.update_stats();
-        if (index + 1 < checkpoints.size()){
-            RANGE.START_CHECKPOINT.set_by_index(index + 1);
-            request_panel_settings_save();
-        }else{
-            env.log("This was the last checkpoint there is. Choose another start before you press Start again.", COLOR_ORANGE);
-        }
-        AIPlaysAll::story_progress_saved(std::format("{} {}", checkpoints[index].id, checkpoints[index].title));
-        AIPlaysAll::story_progress_note("");
-        tell_restart(true);
-        return std::nullopt;
+            AIPlaysAll::story_progress_saved(std::format("{} {}", checkpoints[index].id, checkpoints[index].title));
+            AIPlaysAll::story_progress_note("");
+            tell_restart(true);
+            stats.saves++;
+            env.update_stats();
+        });
     };
     //  Back to the save, or to HOME for another new game. Returns the
     //  checkpoint that the game is at.
@@ -519,10 +535,29 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     }
 
     env.log(std::format("AutoStory: done through {}.", checkpoints[last].id), COLOR_BLUE);
-    if (!not_saved.empty()){
-        env.log("AutoStory: " + not_saved, COLOR_ORANGE);
+    std::string message = not_saved;
+    auto add_to_message = [&](const std::string& text){
+        message += (message.empty() ? "" : " ") + text;
+    };
+    if (last + 1 < checkpoints.size()){
+        const std::string& next = checkpoints[last + 1].id;
+        if (!own_part.empty()){
+            add_to_message(own_part);
+        }
+        if (!not_saved.empty()){
+            //  The start checkpoint is still the one of the last save.
+            add_to_message(std::format("After that, set the start checkpoint to {} and press Start.", next));
+        }else if (!own_part.empty() && last == RANGE.end_index()){
+            add_to_message(std::format("After that, choose a later end checkpoint and press Start to go on from {}.", next));
+        }else if (!own_part.empty()){
+            add_to_message(std::format("After that, press Start to go on from {}.", next));
+        }
     }
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, not_saved);
+    if (!message.empty()){
+        env.log("AutoStory: " + message, COLOR_ORANGE);
+        console.overlay().add_log(message);
+    }
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, message);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
 

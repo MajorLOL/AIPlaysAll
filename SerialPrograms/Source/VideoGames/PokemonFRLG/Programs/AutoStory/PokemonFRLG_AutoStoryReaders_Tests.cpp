@@ -403,6 +403,51 @@ private:
 };
 
 
+//  The four slots of the move menu: none is empty on the picture. Then the two
+//  at the bottom painted over, one with the game's "-" and one with nothing:
+//  only the first is a slot without a move. In every color of DISTORTIONS.
+class Test_EmptyMoveSlot : public ImageUnitTest{
+public:
+    explicit Test_EmptyMoveSlot(const std::string& image)
+        : ImageUnitTest("PokemonFRLG::AutoStoryEmptyMoveSlot - " + image, {image})
+    {
+        m_memory += 2 * MAX_TEST_IMAGE_RGB32_BYTES;     //  the copies
+    }
+private:
+    UnitTestResult run_on_images(
+        Logger&, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        ImageRGB32 painted = images[0].copy();
+        paint(painted, 15, 139, 78, 151, WHITE);
+        paint(painted, 87, 139, 150, 151, WHITE);
+        paint(painted, 17, 145, 22, 146, DARK);
+        std::string failures;
+        auto look = [&](const ImageViewRGB32& frame, const char* what, const bool (&expected)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                if (fight_menu_slot_empty(frame, slot) != expected[slot]){
+                    failures += std::string("[") + what + "] slot " + std::to_string(slot + 1) +
+                        (expected[slot] ? ": the \"-\" was not seen. " : ": taken for empty. ");
+                }
+            }
+        };
+        const bool NONE[4] = {false, false, false, false};
+        const bool THIRD[4] = {false, false, true, false};
+        look(images[0], "as it is", NONE);
+        look(painted, "painted", THIRD);
+        for (const Distortion& distortion : DISTORTIONS){
+            scope.throw_if_cancelled();
+            look(distort(images[0], distortion), distortion.name, NONE);
+            look(distort(painted, distortion), distortion.name, THIRD);
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 //  The battle loop of AutoStory looks for the bag while it throws balls at a
 //  Pokemon (a bag opened by an A meant for something else gets a B). On a
 //  battle screen it must not see one: a B there would be a press for
@@ -527,6 +572,108 @@ public:
         check(fixed_damage_line({"voltorb", "electrode"}), "the VOLTORB line can have SONICBOOM");
         check(fixed_damage_line({"magikarp", "gyarados"}), "GYARADOS can have DRAGON RAGE");
         check(!fixed_damage_line({"bulbasaur", "ivysaur", "venusaur"}), "the BULBASAUR line has neither");
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+//  The move of a turn: the one that wins in the fewest turns, as estimated from
+//  the species and level of the one that fights and the level of the wild
+//  Pokemon where it trains. The moves and foes are those of a run of 27
+//  December 2026 in Victory Road (wild Pokemon up to level 48), where VENUSAUR
+//  of level 100 used SOLARBEAM on all but the ones that fly.
+class Test_FewestTurns : public UnitTest{
+public:
+    Test_FewestTurns()
+        : UnitTest("PokemonFRLG::AutoStory the move that wins in the fewest turns")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto fighter = [](const char* slug, int level, int foe_level){
+            StoryBattleSettings settings;
+            for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+                if (std::string(slug) == info.slug){
+                    settings.lead_species = &info;
+                    settings.lead_type1 = info.type1;
+                    settings.lead_type2 = info.type2;
+                }
+            }
+            settings.lead_level = level;
+            settings.foe_level = foe_level;
+            return settings;
+        };
+        auto numbers = [](const std::vector<std::string>& names, int (&moves)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                moves[slot] = -1;
+                for (size_t i = 0; slot < names.size() && i < AutoStoryDex::moves().size(); i++){
+                    if (names[slot] == AutoStoryDex::moves()[i].name){
+                        moves[slot] = (int)i;
+                    }
+                }
+            }
+        };
+        auto uses = [&](
+            const StoryBattleSettings& settings, const std::vector<std::string>& names,
+            const std::string& foe, const std::string& expected
+        ){
+            int moves[4];
+            numbers(names, moves);
+            const std::string& move = names[(size_t)story_best_move(moves, settings, foe)];
+            if (move != expected){
+                failures += (foe.empty() ? "a foe not read" : foe) + ": " + move + ", not " + expected + "; ";
+            }
+        };
+        auto turns = [&](
+            const StoryBattleSettings& settings, const std::vector<std::string>& names,
+            const std::string& foe, int expected
+        ){
+            int moves[4];
+            numbers(names, moves);
+            const int found = story_turns_to_win(moves, settings, foe);
+            if (found != expected){
+                failures += foe + ": " + std::to_string(found) + " turns, not " + std::to_string(expected) + "; ";
+            }
+        };
+
+        const std::vector<std::string> GRASS{"SOLARBEAM", "RAZOR LEAF", "CUT", "VINE WHIP"};
+        const StoryBattleSettings venusaur = fighter("venusaur", 100, 48);
+        for (const char* foe : {"machop", "machoke", "geodude", "onix", "primeape", "marowak"}){
+            uses(venusaur, GRASS, foe, "RAZOR LEAF");
+            turns(venusaur, GRASS, foe, 1);
+        }
+        for (const char* foe : {"zubat", "golbat", "arbok"}){
+            uses(venusaur, GRASS, foe, "CUT");
+        }
+        turns(venusaur, GRASS, "zubat", 1);
+        turns(venusaur, GRASS, "golbat", 2);
+        //  Foes of its own level. SLOWBRO: one hit of SOLARBEAM is enough, two
+        //  of RAZOR LEAF are not, so it is worth the turn it charges. GOLDUCK:
+        //  they are, in as many turns and without charging.
+        const StoryBattleSettings at_60 = fighter("venusaur", 60, 0);
+        uses(at_60, GRASS, "slowbro", "SOLARBEAM");
+        turns(at_60, GRASS, "slowbro", 2);
+        uses(at_60, GRASS, "golduck", "RAZOR LEAF");
+        //  Without an estimate: RAZOR LEAF is nearly as strong by the turn, a
+        //  move that is much weaker does not take its place.
+        StoryBattleSettings unknown = venusaur;
+        unknown.lead_species = nullptr;
+        unknown.lead_level = 0;
+        for (const char* foe : {"", "machoke"}){
+            uses(unknown, GRASS, foe, "RAZOR LEAF");
+            uses(unknown, {"SOLARBEAM", "CUT", "SWEET SCENT", "VINE WHIP"}, foe, "SOLARBEAM");
+        }
+        turns(unknown, GRASS, "machoke", -1);
+        //  Of two that win in one hit the one that does not miss, and the
+        //  stronger one where it saves a hit.
+        const std::vector<std::string> WATER{"HYDRO PUMP", "SURF", "BITE", "SKULL BASH"};
+        uses(fighter("blastoise", 100, 48), WATER, "machoke", "SURF");
+        uses(fighter("blastoise", 60, 0), WATER, "tauros", "HYDRO PUMP");
+        //  Moves that do nothing, and moves that were not read.
+        turns(venusaur, {"SWEET SCENT", "SLEEP POWDER"}, "machoke", 99);
+        turns(venusaur, {}, "machoke", -1);
         if (failures.empty()){
             return true;
         }
@@ -752,6 +899,7 @@ private:
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_SaveNotedAtStop>();
     database.add<Test_FixedDamageWeakening>();
+    database.add<Test_FewestTurns>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();
@@ -769,6 +917,7 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
         database.add<Test_FoeHp>(path);
         database.add<Test_PlayerHp>(path, 1.0);
         database.add<Test_Distorted>(path, 1, 1.0, 1.0);
+        database.add<Test_EmptyMoveSlot>(path);
     }
     //  Bars of a Pokemon that took damage, on the full ones of the move menu:
     //  the filled part is "columns filled / 48".

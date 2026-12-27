@@ -7,12 +7,12 @@ the frame the program meant. It makes it possible to try the programs of FireRed
 of Ruby, Sapphire and Emerald, and AI Plays, without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
-it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests
-(a made-up bridge, no mGBA). It has not been run against mGBA here yet.
+it ran the FRLG AutoStory on mGBA. In AIPlaysAll a separate mGBA with `bridge.lua` is only checked by
+the unit tests (a made-up bridge, no mGBA). The built-in mGBA is tested further: see below.
 
 ## The easy way: mGBA built into AIPlaysAll
 
-Since December 2026 AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
+AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
 Color and the Game Boy Advance (libmgba 0.10, see [CREDITS.md](../CREDITS.md)). Nothing else to
 install, no script to load:
 
@@ -104,7 +104,10 @@ the scripting window.
 
 - **Picture:** the GBA picture (240x160) is scaled 6.5 times, without smoothing, into a 1920x1080
   frame at the place where the Switch version shows it. The readers of FRLG and of Ruby, Sapphire and
-  Emerald then see the same picture as on a console.
+  Emerald then see the same picture as on a console. It goes from mGBA to AIPlaysAll as a PNG in
+  the temporary folder of your computer. When it cannot be written or read, the log says so once,
+  with the file; `frame_path` at the top of the script names another file. On Windows the
+  `bridge.lua` of version 0.2 gives no picture: load the one of this version.
 - **Buttons:** the Pro Controller's A, B, L, R, Plus (Start), Minus (Select) and D-pad, and the left
   stick as D-pad past half way. The other buttons do nothing.
 - **Clock:** AIPlaysAll tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
@@ -115,7 +118,7 @@ the scripting window.
 
 ## The game's memory (FireRed and LeafGreen)
 
-With `bridge.lua` 0.2 (this build's) the program can also read the GBA's memory, without changing it
+With `bridge.lua` 0.2 or newer (this build's is 0.3) the program can also read the GBA's memory, without changing it
 (the command `READ`). AI Plays of FireRed and LeafGreen uses that: after every action the AI gets,
 next to what is read from the picture, the team (species, level, HP, status, shiny), the other side of
 a battle (a shiny is known at once), the badges, the Pokédex and the money. On a Switch this part is
@@ -123,14 +126,47 @@ left out. The code is `AIPlaysAll_FrlgMemory.*`, written from public description
 (Bulbapedia, pret/pokefirered), not from PKHeX. Experimental: tested on made-up memory only. If an
 older `bridge.lua` is loaded, the log says so once and AI Plays goes on without it.
 
+## AI Comparison: which AI plays best
+
+*AI Comparison*, in the list of FireRed and LeafGreen, lets several AIs play the same short tasks and
+says which one plays best and which one is the cheapest. It needs the built-in mGBA with your own
+game, the controller *TCP: mGBA Link* and the Device *GBA Emulator* (the easy way, above), and an
+account or key for each AI (*AI Assistant*, *Settings*, *AI services*).
+
+- **The same beginning for everyone.** Each try starts from the same save state. *A new game* has
+  eight tasks: leave the house, get the first Pokémon, beat the rival, walk to Viridian City, heal at
+  its Pokémon Center, bring Professor Oak his parcel, catch a Pokémon, reach Pewter City. A task
+  begins where the first AI that solved the one before it ended, and that moment is kept for later
+  comparisons. *Where the game is now* is one task from the moment you press Start: heal, catch a
+  Pokémon, win a badge, or a goal in your own words.
+- **The game decides, not the AI.** The program reads in the game's memory whether a task is done. An
+  AI that says it is done when it is not, is told apart in the report. Only a goal of your own goes by
+  what the AI says. The AIs play with the help and the rules of AI Plays: for a goal of your own too,
+  they may not save, buy, sell or trade.
+- **It costs money.** The services bill each request. *Most that each try may cost* and *Most that
+  everything together may cost* hold that back, counted with the public prices. (The last request of a try
+  can go a little over it: what it costs is only known afterwards.) A round is one try of every AI, and
+  only begins when there is money left for all of them. A try of an AI of which the price is not known
+  is held back by the actions and minutes only, and counts for an equal share of the total.
+- **Luck.** The same AI does not play the same way twice. One try for each task is a first
+  impression; three say a lot more, and cost three times as much.
+- **Your own game** is set aside while the program runs and goes on where it was, also after Stop. Its
+  save is not touched.
+
+The results are in the folder `PokemonFRLG-AiComparison`, next to the program's folder `UserSettings`,
+with a folder in it for each game file: `report.html` with every try, and `results.json`. Results of
+earlier comparisons with the same game and beginnings count along, if they would have ended the same
+way with the limits of now.
+Experimental: tried with a game and AIs made for the test, not with a real FireRed or a real AI yet.
+
 ## Not yet
 
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not
   work on mGBA: HOME does nothing there. They say so and stop at the start. The AutoStory restarts with the game's own soft reset, which
   works. No program of Ruby, Sapphire and Emerald restarts through HOME.
-- The built-in mGBA gives no sound, so a hunt that listens for the shiny sound does not notice a shiny
-  there. Those of Ruby, Sapphire and Emerald say so and stop at the start; those of FireRed and
-  LeafGreen do not check it yet. Gift Reset of Ruby, Sapphire and Emerald looks at the summary screen
+- The built-in mGBA gives no sound. The hunts of FireRed and LeafGreen know a shiny there by its
+  colors (experimental). Those of Ruby, Sapphire and Emerald that listen for the shiny sound say so and
+  stop at the start. Gift Reset of Ruby, Sapphire and Emerald looks at the summary screen
   and needs no sound.
 - Save states as starting points for tests, and replaying a recorded run in CI.
 

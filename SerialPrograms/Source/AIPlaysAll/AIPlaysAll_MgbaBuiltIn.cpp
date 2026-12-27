@@ -199,6 +199,7 @@ MgbaBuiltIn::~MgbaBuiltIn(){
     m_client.reset();
     //  Closing the core writes the game's own save.
     m_core.reset();
+    m_aside.reset();
 }
 
 std::string MgbaBuiltIn::address() const{
@@ -263,6 +264,61 @@ void MgbaBuiltIn::set_speed(double speed){
         m_reset_clock = true;
     }
     m_cv.notify_all();
+}
+
+//  "core" and the game that runs change places. The frame numbers go on: the
+//  controller's keys and its grant are for the frames to come.
+void MgbaBuiltIn::take_place_locked(std::unique_ptr<MgbaCore>& core){
+    core->count_from(m_core->frame());
+    std::swap(m_core, core);
+    m_pending.clear();
+    m_held.reset();
+    m_reset_clock = true;
+}
+std::string MgbaBuiltIn::set_aside(const std::string& save_path){
+    if (m_options.rom_path.empty()){
+        return "The game is not in a file.";
+    }
+    if (save_path.empty()){
+        return "No file for the save.";
+    }
+    //  Loaded before the lock is taken: the game that runs goes on meanwhile.
+    std::unique_ptr<MgbaCore> core = std::make_unique<MgbaCore>();
+    const std::string error = core->load_rom_file(m_options.rom_path, save_path);
+    if (!error.empty()){
+        return error;
+    }
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        if (m_aside){
+            return "The game is already put aside.";
+        }
+        if (core->game_code() != m_game_code){
+            return "The game file is not the game that runs any more.";
+        }
+        take_place_locked(core);
+        m_aside = std::move(core);
+    }
+    m_cv.notify_all();
+    m_logger.log("Built-in mGBA: the game that ran is put aside; the same game starts anew, with a save of its own.");
+    return std::string();
+}
+void MgbaBuiltIn::bring_back(){
+    std::unique_ptr<MgbaCore> lent;
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        if (!m_aside){
+            return;
+        }
+        take_place_locked(m_aside);
+        lent = std::move(m_aside);
+    }
+    m_cv.notify_all();
+    m_logger.log("Built-in mGBA: the game that was put aside goes on where it was.");
+}
+bool MgbaBuiltIn::is_set_aside() const{
+    std::lock_guard<Mutex> lg(m_lock);
+    return (bool)m_aside;
 }
 
 
@@ -364,9 +420,12 @@ void MgbaBuiltIn::drop_client_locked(const std::string& reason){
 }
 
 
-std::string MgbaBuiltIn::frame_path() const{
+std::string MgbaBuiltIn::frame_path(const std::string& asked) const{
     if (!m_options.frame_path.empty()){
         return m_options.frame_path;
+    }
+    if (asked.ends_with(".png")){
+        return asked;
     }
     std::error_code ec;
     std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
@@ -426,7 +485,7 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
         return "OK";
     }
     if (cmd == "FRAME"){
-        const std::string path = frame_path();
+        const std::string path = frame_path(rest_of_line(line));
         if (!write_png(path, m_latest)){
             return "ERR internal cannot write " + path;
         }
@@ -861,6 +920,24 @@ public:
                 check(std::filesystem::file_size(utf8_path(reply->path), ec) > 100 && !ec, "FRAME wrote a PNG");
                 std::filesystem::remove(utf8_path(reply->path), ec);
             }
+
+            //  In the file that the client names, as bridge.lua does.
+            const std::string asked = path_utf8(
+                std::filesystem::temp_directory_path() / std::format("aiplaysall mgba test {}.png", emulator.port())
+            );
+            reply = parse_frame_reply(emulator.command("FRAME " + asked));
+            check(reply && reply->path == asked, "FRAME with a path");
+            std::error_code ec;
+            check(std::filesystem::remove(utf8_path(asked), ec) && !ec, "FRAME wrote the PNG where it was asked to");
+            check(
+                emulator.command("FRAME " + asked + "/no such folder.png").starts_with("ERR"),
+                "FRAME says that it could not write the PNG"
+            );
+            reply = parse_frame_reply(emulator.command("FRAME " + asked + ".txt"));
+            check(reply && reply->path != asked + ".txt", "FRAME writes over no other file than a PNG");
+            if (reply){
+                std::filesystem::remove(utf8_path(reply->path), ec);
+            }
         }
 
         //  Through the socket, as the program's video source and controller do.
@@ -992,6 +1069,97 @@ public:
     }
 };
 
+//  The player's game is put aside for another run of the same game, and comes
+//  back as it was: its memory, its save, and frame numbers that only go up.
+class Test_MgbaBuiltIn_Aside : public UnitTest{
+public:
+    Test_MgbaBuiltIn_Aside()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - the game is put aside and comes back where it was")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        std::mt19937 rng{std::random_device{}()};
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / std::format("aiplaysall-mgba-test-{}", rng());
+        std::filesystem::create_directory(folder);
+        const std::filesystem::path rom_path = folder / "Game.gba";
+        {
+            const std::vector<uint8_t> rom = make_test_rom_gba();
+            std::ofstream file(rom_path, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(rom.data()), (std::streamsize)rom.size());
+        }
+        {
+            MgbaBuiltIn::Options options;
+            options.rom_path = path_utf8(rom_path);
+            options.first_port = (uint16_t)(20000 + rng() % 12000);
+            options.speed = 0;
+            MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+            auto wait_for = [](auto&& condition){
+                const WallClock deadline = current_time() + std::chrono::seconds(10);
+                while (!condition()){
+                    if (current_time() > deadline){
+                        return false;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                }
+                return true;
+            };
+            //  The game's own counter ("OK <4 bytes, the lowest first>").
+            auto counter = [&]{
+                const std::string reply = emulator.command("READ 0x02000008 4");
+                uint32_t value = 0;
+                for (size_t c = 0; c < 4 && reply.size() == 11; c++){
+                    value |= (uint32_t)std::stoul(reply.substr(3 + 2 * c, 2), nullptr, 16) << (8 * c);
+                }
+                return value;
+            };
+            check(emulator.ok(), "starts: " + emulator.error());
+            emulator.bring_back();
+            check(!emulator.is_set_aside(), "nothing to bring back");
+            check(wait_for([&]{ return emulator.frames_run() > 100; }), "runs");
+
+            //  With a controller, whose grant holds both games still: what is
+            //  read then does not depend on how busy the computer is.
+            MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+            try{
+                connection.open();
+                connection.command("GRANT 0");
+                const uint64_t held = emulator.latest_frame().number;
+                const uint32_t before = counter();
+
+                const std::string error = emulator.set_aside(path_utf8(folder / "Other.sav"));
+                check(error.empty() && emulator.is_set_aside(), "put aside: " + error);
+                check(!emulator.set_aside(path_utf8(folder / "Third.sav")).empty(), "not twice");
+                const uint32_t anew = counter();
+                check(anew < before, std::format("starts anew: {}, the player's game had {}", anew, before));
+                connection.command(std::format("GRANT {}", held + 20));
+                check(wait_for([&]{ return emulator.latest_frame().number == held + 20; }), "the frame numbers go on");
+                const uint32_t other = counter();
+                check(other > anew && other != before, "the other run counts by itself");
+
+                emulator.bring_back();
+                check(!emulator.is_set_aside(), "brought back");
+                const uint32_t back = counter();
+                check(back == before, std::format("where it was: {}, now {}", before, back));
+                connection.command(std::format("GRANT {}", held + 40));
+                check(wait_for([&]{ return emulator.latest_frame().number == held + 40; }), "runs on");
+                check(counter() > back, "the player's game goes on");
+                connection.close();
+            }catch (Exception& e){
+                check(false, "over TCP: " + e.message());
+            }
+        }
+        std::error_code ec;
+        check(std::filesystem::exists(folder / "Other.sav", ec), "the other run has a save of its own");
+        std::filesystem::remove_all(folder, ec);
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+};
+
 //  A file that is no game: an error that says so, and nothing runs.
 class Test_MgbaBuiltIn_NoGame : public UnitTest{
 public:
@@ -1030,6 +1198,7 @@ void add_tests_MgbaBuiltIn(UnitTestDatabase& database){
         160, 144, 0xC000, 0x0f, 0xffffff, 0x000000, true,
     });
     database.add<Test_MgbaBuiltIn_File>();
+    database.add<Test_MgbaBuiltIn_Aside>();
     database.add<Test_MgbaBuiltIn_NoGame>();
 }
 

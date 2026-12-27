@@ -26,6 +26,10 @@
  *  changed is fetched again. Two installations of the same folder do not
  *  download at the same time (a lock file).
  *
+ *  GitHub is too busy now and then, and refuses files. Such a file is tried
+ *  again after the others, as often as it takes; only when nothing at all came
+ *  in for a minute does the download give up (and wait_for_packages() asks).
+ *
  *  A file marked "OnDemand" (the 85 MB model that reads Japanese and Chinese)
  *  is not fetched at the start but the first time a program needs it
  *  (fetch_package_file_now()).
@@ -45,6 +49,7 @@
 #include <stdint.h>
 #include <string>
 #include <vector>
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 
 class QApplication;
 
@@ -110,6 +115,8 @@ std::string fetch_package_file_now(const std::string& path);
 bool package_file_listed(const std::string& path);
 
 int run_packages_test(QApplication& application, int argc, char** argv);
+
+void add_tests_Packages(UnitTestDatabase& database);
 
 
 }

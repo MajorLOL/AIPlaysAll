@@ -987,6 +987,7 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 host.save_picture("g_battle_storage_full.png", shot);
                 host.tap(at.x, at.y);
                 info.why = "the Pokémon storage is full: the reward of the last set cannot be collected";
+                info.storage_full = true;
                 break;
             }else if (claim.since != 0.0 && kind == "other"){       //  the screens after the claim button
                 if (after_claim(shot, lines, k)){
@@ -1191,6 +1192,7 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
                 host.log("battle: the party screen was not reached: " + info.why);
                 res.leave = info.leave;
                 res.catch_reward = info.catch_reward;
+                res.storage_full = info.storage_full;
                 if (info.done_today){
                     res.done_today = true;
                     host.mark_battles_done();

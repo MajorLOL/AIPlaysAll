@@ -71,6 +71,9 @@ public:
 
     //  The number of frames finished since the game was loaded.
     uint64_t frame() const;
+    //  Counts on from "frame" instead: for a game that takes the place of
+    //  another one, whose clients go by the frame number.
+    void count_from(uint64_t frame);
 
     //  GBA KEYINPUT bits, pressed = 1: A=1, B=2, Select=4, Start=8, Right=16,
     //  Left=32, Up=64, Down=128, R=256, L=512. (The Game Boy has the first

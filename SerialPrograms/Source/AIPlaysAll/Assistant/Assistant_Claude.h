@@ -331,6 +331,9 @@ struct ClaudeEvents{
     //  What the client waits for ("The API is busy. Trying again in 6 s").
     //  Empty: nothing special any more.
     std::function<void(const QString& what)> status;
+    //  The call was aborted: what it used, as far as that is known. (What came
+    //  in is paid for, and nobody gets a reply that says so.)
+    std::function<void(const Usage& used)> broken_off;
 };
 
 
@@ -420,6 +423,10 @@ public:
     //  other one (with its address). What one of them thought cannot go to
     //  another: a conversation that moves goes on without it (Agent).
     QString answers(const QString& model, AiUse use) const;
+    //  The same for a request that names who answers (ClaudeRequest::ask).
+    static QString answers(const QString& model, const OtherModel& other){
+        return other.active() ? refused_by(other) : model;
+    }
 
     //  Times between tries: 0 for the tests.
     void set_retry_scale(double scale){ m_retry_scale = scale; }

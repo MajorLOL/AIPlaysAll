@@ -369,15 +369,26 @@ Data::Data(const std::string& root)
             }
             size_t c = inner.find(',');
             std::string a = inner.substr(0, c), d = inner.substr(c + 1);
-            size_t ds = 0;
-            while (ds < d.size() && space(d[ds])) ds++;
-            s.types = {a.substr(5), d.substr(ds + 5)};
+            //  (pokeemerald writes them with spaces inside the braces.)
+            auto trimmed = [](const std::string& x){
+                size_t from = 0, to = x.size();
+                while (from < to && space(x[from])) from++;
+                while (to > from && space(x[to - 1])) to--;
+                return x.substr(from, to - from);
+            };
+            s.types = {trimmed(a).substr(5), trimmed(d).substr(5)};
             //  .abilities = {ABILITY_X, ABILITY_NONE}
             if (brace_field(body, "abilities", inner)){
                 std::vector<std::string> list = split_list(inner, "ABILITY_NONE");
                 if (list.size() > 0) s.abilities.first = list[0].substr(8);
                 if (list.size() > 1) s.abilities.second = list[1].substr(8);
             }
+            int_field(body, "expYield", s.exp_yield);
+            const char* yields[6] = {"evYield_HP", "evYield_Attack", "evYield_Defense", "evYield_Speed", "evYield_SpAttack", "evYield_SpDefense"};
+            for (int i = 0; i < 6; i++){
+                int_field(body, yields[i], s.ev_yield[(size_t)i]);
+            }
+            text_field(body, "genderRatio", s.gender);
             m_species[key] = s;
         }
     }
@@ -406,6 +417,7 @@ Data::Data(const std::string& root)
             m.chance = std::atoi(f("secondaryEffectChance", "0").c_str());
             m.priority = std::atoi(f("priority", "0").c_str());
             m.contact = f("flags", "").find("FLAG_MAKES_CONTACT") != std::string::npos;
+            m.protect = f("flags", "").find("FLAG_PROTECT_AFFECTED") != std::string::npos;
             m_moves[key] = m;
         }
     }
@@ -558,6 +570,7 @@ Data::Data(const std::string& root)
                     pm.has_moves = true;
                     pm.moves = split_list(mv, "MOVE_NONE");
                 }
+                if (!word_field(body, "heldItem", "ITEM_", pm.item) || pm.item == "ITEM_NONE") pm.item.clear();
                 mons.push_back(pm);
             }
             m_parties[name] = mons;
@@ -606,6 +619,24 @@ Data::Data(const std::string& root)
             std::string items;
             if (brace_field(body, "items", items)){
                 tr.items = split_list(items, "ITEM_NONE");
+            }
+            std::string text;
+            if (text_field(body, "trainerName", text)){
+                size_t a = text.find('"'), z = text.rfind('"');
+                if (a != std::string::npos && z > a) tr.name = text.substr(a + 1, z - a - 1);
+            }
+            word_field(body, "trainerClass", "TRAINER_CLASS_", tr.trainer_class);
+            text.clear();
+            text_field(body, "encounterMusic_gender", text);
+            tr.female = text.find("F_TRAINER_FEMALE") != std::string::npos;
+            text.clear();
+            tr.double_battle = text_field(body, "doubleBattle", text) && text == "TRUE";
+            text.clear();
+            text_field(body, "aiFlags", text);
+            for (size_t p = text.find("AI_SCRIPT_"); p != std::string::npos; p = text.find("AI_SCRIPT_", p + 1)){
+                size_t e = p;
+                while (e < text.size() && word(text[e])) e++;
+                tr.ai.push_back(text.substr(p, e - p));
             }
             m_trainers[key] = tr;
         }
@@ -692,6 +723,7 @@ bool fixed(const std::string& e){
                "EFFECT_BEAT_UP"}
 #define HALF {"EFFECT_RECHARGE", "EFFECT_TWO_TURNS_ATTACK", "EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", \
               "EFFECT_SKULL_BASH", "EFFECT_RAZOR_WIND", "EFFECT_SEMI_INVULNERABLE"}
+#define CHARGES_FIRST {"EFFECT_SOLAR_BEAM", "EFFECT_SKY_ATTACK", "EFFECT_SKULL_BASH", "EFFECT_RAZOR_WIND"}
 #define VARIABLE {"EFFECT_FLAIL", "EFFECT_RETURN", "EFFECT_FRUSTRATION", "EFFECT_LOW_KICK", \
                   "EFFECT_PRESENT", "EFFECT_MAGNITUDE"}
 
@@ -1547,6 +1579,9 @@ std::string lead_choice(const Data& data, const Mon& me, const Mon& foe){
             if (me.pp_get(m, 0) <= 0) continue;
             if (pass == 0 && ability_blocks(foe, data.move(m))) continue;
             double s = autostory_value(data, m, me.types, &foe.types);
+            if (in(data.move(m).effect, CHARGES_FIRST)){
+                s *= 0.8;       //  best_move_slot(): the foe hits while it charges.
+            }
             if (s > best_score){
                 best = m;
                 best_score = s;

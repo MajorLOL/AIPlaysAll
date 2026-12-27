@@ -1,0 +1,47 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.10",
+    "title": "Motostoke Stadium: register for Kabu's gym mission",
+    "metadata": {
+      "notes": "Starts at Motostoke Stadium's door after Hop's scene, where 06.09 saves. In and north to the front desk, where the receptionist sends the player to change into the uniform; the gym mission's field and its rules (catch or defeat the Pokémon the gym trainers herd, for points). Ends in control on the field at the mission's start.",
+      "source": "GamePilot 06.10-motostoke-gym-reception"
+    },
+    "events": [
+      {
+        "id": "enter_stadium",
+        "action": "walk",
+        "why": "North into the stadium's door, which starts a wide shot of the player going in; its fade comes seconds after the step.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "settle_lobby",
+        "action": "mash_until_overworld",
+        "why": "Wait out the wide shot and the fade into the stadium's lobby.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_desk",
+        "action": "walk",
+        "why": "North along the carpet to the front desk, facing the receptionist.",
+        "args": {
+          "legs": [[0, 5000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "register",
+        "action": "talk",
+        "why": "A on the receptionist, through the uniform change and the gym mission's rules, which leave the player in control on the field."
+      }
+    ]
+  },
+  "execution": {}
+}

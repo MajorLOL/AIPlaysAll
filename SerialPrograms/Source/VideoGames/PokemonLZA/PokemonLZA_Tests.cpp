@@ -23,6 +23,7 @@
 #include "Inference/PokemonLZA_PartyBarDetector.h"
 #include "Inference/PokemonLZA_SelectionArrowDetector.h"
 #include "Programs/AutoStory/PokemonLZA_AutoStory_Tests.h"
+#include "Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h"
 #include "Programs/Pilot/PokemonLZA_Pilot_Tests.h"
 
 namespace PokemonAutomation{
@@ -53,6 +54,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AutoStoryLogic(database);
     add_tests_AutoStoryImage(database);
     add_tests_Pilot(database);
+    add_tests_MysteryGift(database);
 
 }
 

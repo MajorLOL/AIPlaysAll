@@ -16,6 +16,7 @@
 #ifndef PokemonAutomation_PokemonSwSh_AutoStoryWalks_H
 #define PokemonAutomation_PokemonSwSh_AutoStoryWalks_H
 
+#include <string>
 #include <vector>
 #include "PokemonSwSh_AutoStoryBackend.h"
 
@@ -33,10 +34,12 @@ enum class StoryWalkEnd{
     DIALOG,
     FADE_BLACK,
     FADE_WHITE,
+    //  The banner of the walk's area shows.
+    AREA,
 };
 
 struct StoryWalkLeg{
-    //  Clockwise from up.
+    //  Clockwise from up on the screen.
     double degrees = 0;
     Milliseconds duration = Milliseconds(0);
 
@@ -51,9 +54,28 @@ struct StoryWalk{
     //  Battles, trainers and texts on the way are cleared, and the walk goes
     //  on. Otherwise they fail it.
     bool clear_battles = false;
+    //  The Wild Area and other places where the camera turns along with the
+    //  player. A battle there leaves the camera behind the player, so it is
+    //  turned back before the walk goes on.
+    bool free_camera = false;
+    //  Before the walk starts.
+    Milliseconds wait_first = Milliseconds(0);
+    //  How far into the last leg its end can be. A text before that is part of
+    //  the scenery, and a wall is something to walk around.
+    Milliseconds earliest_end = Milliseconds(0);
+    //  The English name of the area that the walk leads into (or through), one
+    //  of the known ones of PokemonSwSh_AutoStoryAreaBanner.h. "": any.
+    std::string area = {};
 };
 
 StoryResult walk_story(SwShStoryBackend& backend, StoryWalk walk);
+
+//  Turns a free camera, to the right if "degrees" is more than 0. A battle that
+//  starts meanwhile is cleared, and the camera turned again.
+StoryResult turn_story_camera(SwShStoryBackend& backend, double degrees);
+
+//  On or off the Rotom Bike.
+StoryResult toggle_story_bike(SwShStoryBackend& backend);
 
 
 

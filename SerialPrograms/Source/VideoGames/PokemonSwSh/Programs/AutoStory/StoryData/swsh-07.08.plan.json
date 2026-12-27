@@ -1,0 +1,74 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.08",
+    "title": "Wild Area: by Rotom Bike from Dusty Bowl's big rock past den 1 to the rock in front of den 2",
+    "metadata": {
+      "notes": "Starts at the big rock up Dusty Bowl's slope, where 07.07 saves, on foot, facing it. Gets on the Rotom Bike, rides past the rock and down the path to den 1, then turns and rides straight up across the grass until the big rock with bushes just in front of den 2 stops the bike, den 2's pink stones straight ahead past it. The stop at den 1 is a timed ride and varies by about a den width. Den 2's aim window is narrow: about 10 deg right passes the rock on its right, no turn passes it on its left. The program runs from wild battles in the grass; each stops the ride and the leg resumes with its riding time left.",
+      "source": "GamePilot 07.08-dusty-bowl-to-den-2"
+    },
+    "events": [
+      {
+        "id": "get_on_bike",
+        "action": "toggle_bike",
+        "why": "Get on the Rotom Bike; the save stands on foot facing the big rock."
+      },
+      {
+        "id": "turn_right_at_rock",
+        "action": "turn_camera",
+        "why": "A standing turn about 113 deg right, so the ride past the rock goes straight ahead.",
+        "args": {
+          "degrees": 113
+        }
+      },
+      {
+        "id": "past_the_rock",
+        "action": "walk_clearing_battles",
+        "why": "Ride 1.7 s straight on, past the rock.",
+        "args": {
+          "legs": [[0, 1660]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "turn_left_to_den_1",
+        "action": "turn_camera",
+        "why": "A standing turn about 100 deg left: den 1 shows down the path just ahead.",
+        "args": {
+          "degrees": -100
+        }
+      },
+      {
+        "id": "to_den_1",
+        "action": "walk_clearing_battles",
+        "why": "Ride down the path and stop beside den 1, which then lies just behind and to the left.",
+        "args": {
+          "legs": [[0, 3300]],
+          "end": "done",
+          "free_camera": true
+        }
+      },
+      {
+        "id": "turn_to_den_2",
+        "action": "turn_camera",
+        "why": "A standing turn about 45 deg right beside den 1, so den 2 and the rock in front of it lie straight ahead.",
+        "args": {
+          "degrees": 45
+        }
+      },
+      {
+        "id": "to_den_2",
+        "action": "walk_clearing_battles",
+        "why": "Straight on up across the grass until the rock just in front of den 2 stops the bike. The program runs from wild battles.",
+        "args": {
+          "legs": [[0, 16000]],
+          "end": "wall",
+          "free_camera": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

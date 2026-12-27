@@ -38,6 +38,13 @@ private:
 bool is_black_all_over(const ImageViewRGB32& screen);
 
 
+//  AIPlaysAll: the black border is the one of a screen size below 100% ("Adjust
+//  Screen Size" of the Switch, 90% to 99%): the same part of the picture on all
+//  four sides, and right inside it the picture begins. The detector above also
+//  says "black border" to a scene or a menu with black edges.
+bool is_screen_size_border(const ImageViewRGB32& screen);
+
+
 void add_tests_BlackBorderDetector(UnitTestDatabase& database);
 
 

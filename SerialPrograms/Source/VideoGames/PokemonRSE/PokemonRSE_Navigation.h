@@ -18,19 +18,22 @@ namespace NintendoSwitch{
     class ProController;
     using ProControllerContext = ControllerContext<ProController>;
 namespace PokemonRSE{
+    class ResetWaitOption;
 
 // Press A+B+Select+Start at the same time to soft reset, then re-enter the game.
 // This is intended for R/S (E's RNG is broken).
 // AIPlaysAll: The message of a dry battery is closed, see enter_load_menu(). But the clock stands still then, so
-// R/S start with the same seed each time (as E does): only the randomized wait below makes a difference.
+// R/S start with the same seed each time (as E does): only the wait below makes a difference.
 // For R/S, the initial seed is based on the real time clock and changes every minute
 // A randomized wait is used after loading in to avoid hitting the same frame
-uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context);
+// AIPlaysAll: With "reset_wait" that wait grows by one frame each time for a game without a working clock, see
+// PokemonRSE_ResetWait.h. Give it for each reset after which the hunt looks for a shiny.
+uint64_t soft_reset(ConsoleHandle& console, ProControllerContext& context, ResetWaitOption* reset_wait = nullptr);
 
 // AIPlaysAll: From "PRESS START" to the menu after it, with the cursor on its first row: CONTINUE, or NEW GAME
 // without a save. Closes the message of a dry battery (PokemonRSE_BatteryDryDetector.h) that comes before the menu.
-// Returns false if the menu was not seen.
-bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context);
+// Returns false if the menu was not seen. "battery_dry" is set if that message was.
+bool enter_load_menu(ConsoleHandle& console, ProControllerContext& context, bool* battery_dry = nullptr);
 
 // AIPlaysAll: The same after closing the option menu, which shows that message again: back to the first row.
 bool return_to_load_menu(ConsoleHandle& console, ProControllerContext& context);

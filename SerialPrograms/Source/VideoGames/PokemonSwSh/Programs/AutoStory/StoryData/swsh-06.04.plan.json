@@ -1,0 +1,77 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "06.04",
+    "title": "Galar Mine No. 2: Team Yell and Hop's double battle",
+    "metadata": {
+      "notes": "Starts beside Worker Francis in Galar Mine No. 2, where 06.03 saves. East-south-east to the cave's east wall, south between the wall and the pool, south-south-west and a step east onto the path Worker Yvonne walks, where the player waits for her battle. Then south-south-west and west-south-west into two Team Yell grunts, who start a scene and a double battle with Hop. Ends in control after the scene.",
+      "source": "GamePilot 06.04-galar-mine-2-team-yell"
+    },
+    "events": [
+      {
+        "id": "to_yvonne",
+        "action": "walk",
+        "why": "East-south-east, south, south-south-west and a step east back onto the path Worker Yvonne walks up and down. The walk stops there and lets her come to the player: met on the move, her walk over ate into the next leg and left the player short of the grunts. A battle on the way fails the walk.",
+        "args": {
+          "legs": [[107, 2500], [180, 2500], [210, 2400], [90, 700]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "meet_yvonne",
+        "action": "await_battle",
+        "why": "Waits, pressing nothing, until Yvonne spots the player standing on her path and speaks, then A to her battle's menu. Her round trip is longer than a scene's wait, so this one waits thirty seconds; no line by then fails here.",
+        "args": {
+          "start_timeout_ms": 30000
+        }
+      },
+      {
+        "id": "beat_yvonne",
+        "action": "mash_until_overworld",
+        "why": "Through Yvonne's battle until control returns where the player stood. B after A: the player faces her, and A would talk to her again.",
+        "args": {
+          "b_after_a": true
+        }
+      },
+      {
+        "id": "to_path_edge",
+        "action": "walk",
+        "why": "East until the ledge on the path's east side stops the player. Where Yvonne finds the player varies by a step or two; the ledge gives the next walk one starting line.",
+        "args": {
+          "legs": [[90, 1500]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_team_yell",
+        "action": "walk",
+        "why": "South-south-west down the path from its east edge and west-south-west toward the grunts. Their scene takes the camera near the end of the south-south-west leg and holds it for several seconds before the first line, so the walk ends on time and the next step waits for that line.",
+        "args": {
+          "legs": [[197, 3000], [247, 1500]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "meet_team_yell",
+        "action": "await_battle",
+        "why": "Waits, pressing nothing, for the grunts' first line, then A through the scene to the double battle's menu. No line within fifteen seconds means the walk missed them, and this step fails.",
+        "args": {
+          "start_timeout_ms": 15000
+        }
+      },
+      {
+        "id": "beat_team_yell",
+        "action": "mash_until_overworld",
+        "why": "The double battle beside Hop and the scene after it, until control returns.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,24 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.04",
+    "title": "Take the strong team back out of Box 1 in Motostoke",
+    "metadata": {
+      "notes": "Starts at the top of Motostoke's stairs where 03.03 saves, with Slowpoke alone in the party and Box 1 holding Starmie (0, 0), Magneton (1, 1), Combusken (2, 2), all level 65, and Sobble (3, 1), as 03.01 and 03.02 boxed them. Takes the three level 65s back into the party for Motostoke's battles and the gyms; Sobble stays boxed.",
+      "source": "GamePilot 03.04-withdraw-team"
+    },
+    "events": [
+      {
+        "id": "withdraw_level_65s",
+        "action": "withdraw_party",
+        "why": "The X menu, Pokémon, R for the boxes: the three strong Pokémon go from Box 1 back into the party, behind Slowpoke.",
+        "args": {
+          "box_slots": [[0, 0], [1, 1], [2, 2]],
+          "party_size": 1
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

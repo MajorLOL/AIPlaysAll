@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll：スカーレット・バイオレットのAutoStoryの新しいゲーム。",
+ "<b>Game Language:</b><br>The program also chooses it for a new game.": "<b>ゲームの言語：</b><br>新しいゲームでは、プログラムがゲーム内でもこの言語を選びます。",
+ "<b>Player Name:</b><br>For a new game. Letters and digits: at most 12, or 6 in Japanese, Korean and Chinese.": "<b>主人公の名前：</b><br>新しいゲーム用です。英字と数字が使えます。最大12文字で、日本語、韓国語、中国語では最大6文字です。"
+}

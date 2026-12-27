@@ -86,10 +86,18 @@ void check_border(VideoStream& stream, std::chrono::milliseconds wait_for_pictur
     //  When it stays black the program stops, as it always did, also one that
     //  can do without video (FeedbackType::OPTIONAL_): with a video that gives
     //  frames it does look at them, and nothing it waits for ever shows.
-    if (is_black_all_over(screen)){
-        stream.log("The picture is black all over. Waiting a moment for something to show...", COLOR_ORANGE);
-        const auto deadline = std::chrono::steady_clock::now() + wait_for_picture;
-        while (std::chrono::steady_clock::now() < deadline){
+    //  A scene or a menu of the game with black edges is no TV size below 100%
+    //  either. It gets a shorter look, and is no reason to stop.
+    if (!is_screen_size_border(screen)){
+        bool black = is_black_all_over(screen);
+        stream.log(
+            black
+                ? "The picture is black all over. Waiting a moment for something to show..."
+                : "The edges of the picture are black. Looking again for a moment...",
+            COLOR_ORANGE
+        );
+        const auto start = std::chrono::steady_clock::now();
+        while (std::chrono::steady_clock::now() - start < (black ? wait_for_picture : wait_for_picture / 3)){
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             VideoSnapshot next = stream.video().snapshot();
             if (!next){
@@ -100,8 +108,9 @@ void check_border(VideoStream& stream, std::chrono::milliseconds wait_for_pictur
                 return;
             }
             screen = std::move(next);
+            black = is_black_all_over(screen);
         }
-        if (is_black_all_over(screen)){
+        if (black){
             throw UserSetupError(
                 stream.logger(),
                 "The picture is black all over: the program cannot see the game.\n\n"
@@ -112,6 +121,14 @@ void check_border(VideoStream& stream, std::chrono::milliseconds wait_for_pictur
                 "4. On a PlayStation 4 or 5, turn off HDCP in the settings of the console.\n\n"
                 "Start the program again once the video shows the game."
             );
+        }
+        if (!is_screen_size_border(screen)){
+            stream.log_warning(
+                "The edges of the picture are black, but not the way a screen size below 100% makes them: "
+                "taken for a dark scene of the game. If the video has a black frame around the picture, "
+                "set your screen size to 100% in the TV Settings on your Nintendo Switch."
+            );
+            return;
         }
     }
     throw UserSetupError(

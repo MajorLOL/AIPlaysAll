@@ -1,0 +1,29 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.19",
+    "title": "Catch the Galarian Slowpoke in Wedgehurst Station",
+    "metadata": {
+      "notes": "Catches the Galarian Slowpoke in Wedgehurst Station, clears Avery's post-catch cutscene, and saves.",
+      "source": "GamePilot 01.19-catch-slowpoke"
+    },
+    "events": [
+      {
+        "id": "face_slowpoke",
+        "action": "walk",
+        "why": "Turn west to face Galarian Slowpoke.",
+        "args": {
+          "legs": [[260, 420], [0, 120]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "catch_slowpoke",
+        "action": "catch_wild",
+        "why": "Throw Poke Balls at Galarian Slowpoke until caught, and clear Avery's post-catch dialog."
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1139,7 +1139,7 @@ StoryBattleResult story_battle(
     //  Center. Each one only costs what the trainers ahead need. (Mt. Moon,
     //  5 December 2026: the party fainted to a wild PARAS after a long walk
     //  of wild fights without PP for VINE WHIP.)
-    if (result != StoryBattleResult::LOST && !rt.battle.wild_run &&
+    if (result != StoryBattleResult::LOST && (!rt.battle.wild_run || rt.sparing_hp) &&
         (kind == StoryBattleKind::WILD || kind == StoryBattleKind::TRAINER) &&
         (rt.lead_fainted || (rt.memory.player_hp >= 0 && rt.memory.player_hp < 0.35) || low_on_damage_pp(rt.memory))
     ){
@@ -1147,6 +1147,7 @@ StoryBattleResult story_battle(
         int total = 0;
         const bool few = low_on_damage_pp(rt.memory, &left, &total);
         rt.flee_until_heal = true;
+        rt.sparing_hp = false;
         rt.battle.wild_run = true;
         rt.console.log(
             (rt.lead_fainted ? std::string("The lead fainted")
@@ -3693,6 +3694,7 @@ void story_flee_over(StoryRuntime& rt){
     //  battle settings back that it started with, and the fleeing of then with
     //  them.
     rt.flee_until_heal = false;
+    rt.sparing_hp = false;
     rt.battle.wild_run = rt.laps.on || rt.always_wild_run;
     rt.laps.saved.wild_run = rt.always_wild_run;
 }
@@ -3984,12 +3986,16 @@ bool story_confirm_save(StoryRuntime& rt){
         }
         //  Never A on the last question: NO is first there.
         const bool question = has(text, "sure") || has(text, "overwrite");
-        if (!question && (
-            has(text, "arning") || has(text, "different") || has(text, "game file") ||
-            has(text, "other file") || has(text, "adventure") || has(text, "entirely") ||
-            has(text, "will be")
-        )){
-            if (!warned){
+        const bool file = has(text, "different") || has(text, "game file");
+        //  (In Spanish the question over the own save starts with a sentence of
+        //  the warning, "Ya hay una partida guardada.", so that alone is none:
+        //  the log told of a warning at every save.)
+        const bool warning =
+            has(text, "arning") || has(text, "other file") || has(text, "adventure") ||
+            has(text, "entirely") || has(text, "will be") ||
+            (file && story_language() == Language::English);
+        if (!question && (file || warning)){
+            if (warning && !warned){
                 console.log("The game warns of another game's save (the first save after NEW GAME).", COLOR_ORANGE);
                 warned = true;
             }

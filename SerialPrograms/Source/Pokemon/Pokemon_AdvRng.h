@@ -221,6 +221,9 @@ AdvAbility ability_slot_from_ability(
 // returns search filters that correspond with observed stats
 AdvRngFilters observation_to_filters(const AdvObservedPokemon& observation, const BaseStats& basestats, AdvRngMethod method = AdvRngMethod::Method1);
 
+// Returns true if two parents with this compatibility make an egg on the held advance with this state (its s0)
+bool egg_held_at_state(uint32_t state, AdvEggCompatibility compatibility);
+
 AdvPokemonResult egg_to_pokemon(
     AdvEggResult& egg_result,
     AdvIVs& parentA_ivs, 
