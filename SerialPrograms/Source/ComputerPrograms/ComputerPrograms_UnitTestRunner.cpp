@@ -68,6 +68,7 @@
 #include "AIPlaysAll/AIPlaysAll_AzurLanePlay.h"
 #include "AIPlaysAll/FateGrandOrder/FateGrandOrder_Tests.h"
 #include "AIPlaysAll/AIPlaysAll_MoreCheckups.h"
+#include "AIPlaysAll/AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
@@ -223,6 +224,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::FateGrandOrder::add_tests_FateGrandOrder(ret);
     AIPlaysAll::add_tests_MoreCheckups(ret);
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
+    AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_VirtualPad(ret);
     AIPlaysAll::add_tests_Watch(ret);

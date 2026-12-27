@@ -29,6 +29,8 @@ public:
     BooleanCheckBoxCell ping;
     StringCell tags_text;
     SimpleIntegerCell<uint8_t> delay;
+    //  AIPlaysAll: 0 keeps the messages (AIPlaysAll_DiscordCleanup.h).
+    SimpleIntegerCell<uint16_t> delete_after_hours;
     StringCell url;
 };
 
