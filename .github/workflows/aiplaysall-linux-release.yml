@@ -1,20 +1,25 @@
 name: AIPlaysAll - Linux build to the release
 
-# Puts the Linux and macOS builds of a commit on main on that commit's
-# release, so that the program on Linux (the AppImage) can update itself as on
-# Windows (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find them next
-# to the Windows zip.
+# Puts the Linux builds of a commit on main on that commit's release, and the
+# macOS build of a beta or a stable build on that one, so that the program
+# there can update itself as on Windows
+# (Source/AIPlaysAll/AIPlaysAll_Updater.h) and testers find them next to the
+# Windows zip.
 #
 # The Windows workflow makes the release (v0.3.8.4); the workflow "AIPlaysAll -
 # Linux and macOS build" builds the same commit with that version (it reads
 # the tag that the Windows workflow reserved) and keeps each build as an
-# artifact of its run: "AIPlaysAll-Linux" (x86-64), "AIPlaysAll-Linux-ARM"
-# (aarch64) and "AIPlaysAll-macOS" (Apple Silicon).
+# artifact of its run: "AIPlaysAll-Linux" (x86-64) and
+# "AIPlaysAll-Linux-ARM" (aarch64).
 # Once that run has finished (all its builds), this takes those artifacts and adds them to
 # the release that the Windows build published: for Linux the .tar.gz to download by hand and the .zip
 # that the program downloads, for macOS the .dmg (experimental, not signed by
 # Apple), each with its SHA-256. A build of another version, or one that
 # failed, is not added; the others still are.
+#
+# macOS (Apple Silicon, "AIPlaysAll-macOS") is built only for a beta or a
+# stable build: the workflow "AIPlaysAll - Beta" builds it in a run of its own
+# and then calls this one with that run.
 
 on:
   workflow_run:
@@ -26,6 +31,19 @@ on:
       tag:
         description: 'The release (v0.3.8.4) to add the Linux build of its commit to'
         required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release (v0.3.8.4) to add the builds of the run to'
+        type: string
+        required: true
+      run:
+        description: 'The run with the builds: the calling one, where they are done'
+        type: string
+        required: true
+    secrets:
+      AIPLAYSALL_SIGNING_KEY:
+        required: false
 
 permissions:
   contents: write
@@ -59,6 +77,7 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           TAG_INPUT: ${{ inputs.tag }}
+          RUN_INPUT: ${{ inputs.run }}
         run: |
           if [ -n "$TAG_INPUT" ]; then
             TAG="$TAG_INPUT"
@@ -83,6 +102,11 @@ jobs:
             sleep 60
           done
           echo "The release: $TAG ($SHA)."
+          if [ -n "$RUN_INPUT" ]; then
+            echo "tag=$TAG" >> $GITHUB_OUTPUT
+            echo "run=$RUN_INPUT" >> $GITHUB_OUTPUT
+            exit 0
+          fi
           #  The run of the Linux build of this commit (a push to main),
           #  waited for while it still runs.
           RUN=""
@@ -107,7 +131,8 @@ jobs:
 
       #  Each build of the run that succeeded, with the version of the
       #  release: Linux x86-64 (the program on Linux updates itself with its
-      #  zip), macOS on Apple Silicon, and (experimental) Linux on ARM.
+      #  zip), (experimental) Linux on ARM, and macOS on Apple Silicon when
+      #  the run has it: the run of a beta, or one from before 27 December 2026.
       #  A build that failed or says another version
       #  is left out with a warning; the others are still added.
       - name: Add the builds to the release
@@ -144,11 +169,12 @@ jobs:
             NAME="${BUILD%% *}"
             VERSION_FILE="${BUILD#* }"
             CONCLUSION=$(echo "$JOBS" | jq -r --arg n "$NAME" '[.jobs[] | select(.name | endswith(", " + $n + ")"))] | first | .conclusion // empty')
+            if [ -z "$CONCLUSION" ]; then
+              echo "The run has no $NAME build."
+              continue
+            fi
             if [ "$CONCLUSION" != "success" ]; then
-              #  A run that waited behind a newer push to main is cancelled
-              #  before it starts; Linux on ARM is not built for every
-              #  commit before 14 December 2026.
-              echo "::warning::The $NAME build of $TAG did not succeed (${CONCLUSION:-not built}): it is not added."
+              echo "::warning::The $NAME build of $TAG did not succeed ($CONCLUSION): it is not added."
               continue
             fi
             DIR="build-$NAME"

@@ -35,7 +35,7 @@ shares no git history with Pokémon Automation.
 | `Mobile/` | The phone's side (since 12 Dec 2026 the phone is on the PC's USB, no Pi): `Mobile/agent/` is the Python reference of the phone's HTTP protocol (picture, taps, display, sound), run by `--mobile-test`; the program's own agent is `AIPlaysAll_PhoneUsb.cpp`. `Mobile/tests/fixtures/*_golden.json.qz` are the frozen answers of the Python GO bot (removed 12 Dec 2026) that the C++ port is held to. |
 | `WiiU/vanilla-bridge/` | C bridge for a Raspberry Pi as Wii U GamePad (Vanilla); the C++ side is `AIPlaysAll_WiiU.cpp`. |
 | `Common/`, the rest of `SerialPrograms/Source/` | Pokémon Automation's code. Change it only for a real fix; keeping it close to upstream keeps syncing easy. |
-| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta), `aiplaysall-linux-mac.yml` (experimental Linux and macOS builds), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
+| `.github/workflows/` | `aiplaysall-windows.yml` (build, tests, release), `aiplaysall-beta.yml` (makes a published build a beta, and builds its macOS version), `aiplaysall-linux-mac.yml` (experimental Linux builds, and macOS for a beta), `aiplaysall-recognition.yml` (repairs for new screens of a game, no build: `docs/RECOGNITION.md`), `mobile-python.yml`, `tabs.yml`, `translations.yml` (every interface text in nl/de/fr/es, a warning for ja/zh), `lint.yml` (ruff errors-only + actionlint, when Python or a workflow changes). Dependabot: actions and `Mobile/requirements-*ci.txt`, monthly, grouped. |
 
 ## Build and test
 
@@ -47,11 +47,11 @@ There is no Windows machine or Qt 6.10 here. The real build and the tests run in
   `--host-test`, `--packages-test`, `--crash-test`, `--mobile-test`, `--self-test`) and
   upstream's `--command-line-test-mode`. A run takes about 20 minutes: the build ~2 minutes
   with a warm ccache (~35 minutes from an empty cache), the tests ~15. A new push to the same branch cancels the running build.
-- **Linux and macOS on a PR:** `aiplaysall-linux-mac.yml` builds both. The macOS job is
-  `build (macos-15, macOS, optional)` on a PR: GitHub often has no Apple Silicon runner free
-  ("The job was not acquired by Runner", shown as cancelled). That does not block a merge
-  ("merge when green" means every other check); a macOS job that ran and failed on the code
-  does. On a push to `main` macOS is required: it is the .dmg on the release.
+- **Linux and macOS:** `aiplaysall-linux-mac.yml` builds Linux on every PR and every push to
+  `main`. macOS is built only for a beta or a stable build (the owner, 27 December 2026): the
+  workflow "AIPlaysAll - Beta" builds it once the build is marked and adds it to that release.
+  So a fault that only a Mac has shows there first; after a change to Mac-only code, run the
+  Linux and macOS workflow by hand on the branch.
 - **A push to `main`** is built, tested and published as a pre-release (`v0.3.0.N`: the
   version is the one line of `VERSION.txt`, raised by hand at a milestone of
   `MILESTONES.md`; N counts the builds of that version).

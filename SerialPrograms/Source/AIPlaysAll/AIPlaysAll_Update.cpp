@@ -578,8 +578,8 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
     const int current = m_current;
     const UpdateChannel channel = m_channel;
     //  The stable channel asks for GitHub's latest release, the others for
-    //  the list (the betas for the latest release too, when the list has no
-    //  beta).
+    //  the list (and for the latest release too, when the list has no build
+    //  for them).
     m_call = m_transport.send(
         request_for(m_channel == UpdateChannel::STABLE ? m_location.latest_url : m_location.api_url),
         nullptr,
@@ -587,14 +587,15 @@ void UpdateCheck::start(std::function<void(const UpdateResult& result)> done){
             //  Kept until the end of this handler: it is the handler of the call.
             std::shared_ptr<HttpCall> call = std::move(m_call);
             const UpdateResult result = update_result(response, location, current, channel);
-            if (channel != UpdateChannel::BETA || result.state != UpdateState::NO_BUILDS){
+            if (channel == UpdateChannel::STABLE || result.state != UpdateState::NO_BUILDS){
                 m_running = false;
                 done(result);
                 return;
             }
             //  No beta among the releases of the list: more than a hundred
             //  dev builds came after it. GitHub gives it by itself. (404:
-            //  there is no beta at all.)
+            //  there is no beta at all.) On macOS also for the dev channel:
+            //  only the betas and the stable builds have a macOS version.
             m_call = m_transport.send(
                 request_for(location.latest_url),
                 nullptr,
