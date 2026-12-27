@@ -112,8 +112,8 @@ void date_forward_and_back(ConsoleHandle& console, ProControllerContext& context
         neutral_date_skip(console, context);
         return;
     }
-    //  On a Switch 1 neutral_date_skip() leaves the menu without pressing OK the second time. Here the date
-    //  has to be right again, so press OK both times.
+    //  On a Switch 1 neutral_date_skip() leaves the menu with HOME instead of OK the second time, to save time.
+    //  Here the date has to be right again, so press OK both times.
     for (DpadPosition direction : {SSF_SCROLL_UP, SSF_SCROLL_DOWN}){
         ssf_press_button_ptv(context, BUTTON_A, 160ms, 80ms);
         //  The cursor can still be on OK from the last time.
