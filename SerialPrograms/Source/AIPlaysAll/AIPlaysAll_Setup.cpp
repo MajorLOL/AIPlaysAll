@@ -19884,17 +19884,23 @@ int run_setup_test(QApplication& application, const QString& folder){
 
     //  What leaves the program (to Claude, to a file) has nothing private in it.
     {
-        const QString webhook = "https://discord.com/api/webhooks/123456789012345678/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCdEf";
+        //  The keys are made while the test runs. One that is written out here
+        //  is reported by GitHub as a leaked key, real or not.
+        const auto made_up = [](qsizetype length){
+            const QString letters = "0123456789abcdefghijABCDEFGHIJ";
+            return letters.repeated(length / letters.size() + 1).left(length);
+        };
+        const QString webhook = "https://discord.com/api/webhooks/" + QString(18, QChar('4')) + "/" + made_up(35) + "-_" + made_up(6);
         const QString scrubbed = scrub_private_text(
             "Sending to " + webhook + "\n"
-            "Key sk-ant-api03-AbCdEf0123456789-xyz and token ghp_abcdefghijklmnopqrstuvwxyz0123456789\n"
+            "Key sk-ant-" + made_up(20) + "-xyz and token ghp_" + made_up(36) + "\n"
             "Opened C:\\Users\\Jane Doe\\Documents\\AIPlaysAll\\log.txt and /home/jane/x\n"
             "DEVELOPER_TOKEN = hunter2abc, password: \"p4ss w0rd\" and Authorization: Bearer abcdefgh12345678\n"
             "max_tokens: 4096, a token count of 5, and the game's name\n"
         );
-        checker.check(!scrubbed.contains("123456789012345678") && !scrubbed.contains("AbCdEfGhIj") && scrubbed.contains("<webhook address>"),
+        checker.check(!scrubbed.contains("4444") && !scrubbed.contains(made_up(6)) && scrubbed.contains("<webhook address>"),
             "a webhook address is taken out of what leaves the program");
-        checker.check(!scrubbed.contains("sk-ant-api03") && !scrubbed.contains("ghp_abcdef") && scrubbed.contains("<api key>") && scrubbed.contains("<token>"),
+        checker.check(!scrubbed.contains("sk-ant-") && !scrubbed.contains("ghp_") && scrubbed.contains("<api key>") && scrubbed.contains("<token>"),
             "the key of Claude and a GitHub token are taken out");
         checker.check(!scrubbed.contains("Jane") && !scrubbed.contains("Doe") && !scrubbed.contains("jane") &&
             scrubbed.contains("C:\\Users\\<user>\\Documents\\AIPlaysAll\\log.txt") && scrubbed.contains("/home/<user>/x"),
@@ -19905,8 +19911,8 @@ int run_setup_test(QApplication& application, const QString& folder){
             "the rest of a line is left as it was");
 
         const QString services = scrub_private_text(
-            "sk-or-v1-0123456789abcdef0123456789abcdef and sk-proj-Ab_Cd-0123456789 and sk-0123456789abcdefghijABCDEFGHIJ\n"
-            "AIzaSyA0123456789_abcdefghijklmnopqrstu and gsk_0123456789abcdefghijABCD\n"
+            "sk-or-v1-" + made_up(32) + " and sk-proj-Ab_Cd-" + made_up(10) + " and sk-" + made_up(30) + "\n"
+            "AIza" + made_up(20) + "_" + made_up(14) + " and gsk_" + made_up(24) + "\n"
             "the task-force, risk-free, disk-0123 and task-or-network-error\n"
         );
         checker.check(!services.contains("0123456789") && services.count("<api key>") == 5,
