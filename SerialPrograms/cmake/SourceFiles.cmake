@@ -4134,6 +4134,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens.cpp
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens.h
     Source/VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStoryWoolooScreens_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleConsole.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleRunner.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleRunner.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleScreens.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTeamTable.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTeamTable.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTower.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_BattleTower.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_ChampionCup.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_ChampionCup.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.cpp
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h
     Source/VideoGames/PokemonSwSh/Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.cpp
