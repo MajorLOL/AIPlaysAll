@@ -244,63 +244,144 @@ bool SkillCommand::empty() const{
 }
 
 
-CardPriority::CardPriority(){
-    for (Affinity affinity : {Affinity::WEAK, Affinity::NORMAL, Affinity::RESIST}){
-        if (m_waves.empty()){
-            m_waves.emplace_back();
+bool parse_numbers(const std::string& text, int most, std::vector<int>& numbers, std::string& error){
+    std::vector<int> ret;
+    for (char c : text){
+        if (std::isspace((unsigned char)c) || c == ','){
+            continue;
         }
-        for (CardType type : {CardType::BUSTER, CardType::ARTS, CardType::QUICK}){
-            m_waves[0].push_back(Card{type, affinity, false});
+        const int number = c - '1';
+        if (number < 0 || number >= most){
+            error = std::string("\"") + c + "\" is not a number from 1 to " + std::to_string(most) + ".";
+            return false;
+        }
+        if (std::find(ret.begin(), ret.end(), number) == ret.end()){
+            ret.push_back(number);
         }
     }
+    numbers = std::move(ret);
+    error.clear();
+    return true;
+}
+
+std::optional<int> phantasm_level(const std::string& text){
+    //  From the end: the name before it can be anything.
+    std::string plain;
+    for (char c : text){
+        if (!std::isspace((unsigned char)c)){
+            plain += c;
+        }
+    }
+    for (size_t at = plain.size(); at-- > 1;){
+        if (plain[at] != 'v' && plain[at] != 'V'){
+            continue;
+        }
+        const char before = plain[at - 1];
+        if (before != 'L' && before != 'l' && before != 'I' && before != '1'){
+            continue;
+        }
+        size_t digit = at + 1;
+        while (digit < plain.size() && (plain[digit] == '.' || plain[digit] == ',' || plain[digit] == ':')){
+            digit++;
+        }
+        if (digit >= plain.size()){
+            return std::nullopt;
+        }
+        //  "Lv.90" is the level of the Servant.
+        if (digit + 1 < plain.size() && std::isdigit((unsigned char)plain[digit + 1])){
+            return std::nullopt;
+        }
+        switch (plain[digit]){
+        case '1': case 'l': case 'I': case '|': return 1;
+        case '2':           return 2;
+        case '3':           return 3;
+        case '4':           return 4;
+        case '5': case 'S': return 5;
+        }
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+
+namespace{
+
+bool only_spaces(const std::string& text){
+    return std::all_of(text.begin(), text.end(), [](char c){ return std::isspace((unsigned char)c) != 0; });
+}
+
+//  "WB, WA, WQ, B, A, Q, RB, RA, RQ" in any order. Throws the reason as a std::string.
+std::vector<Card> read_cards(const std::string& text){
+    if (only_spaces(text)){
+        throw std::string("no cards stand there. Leave out a \";\" at the end: the last part goes on by itself.");
+    }
+    std::vector<Card> cards;
+    for (const std::string& part : split(text, ",")){
+        std::string code;
+        for (char c : part){
+            if (!std::isspace((unsigned char)c)){
+                code += (char)std::toupper((unsigned char)c);
+            }
+        }
+        const std::string wrong = "\"" + code + "\" is not a card. The cards are WB, WA, WQ, B, A, Q, RB, RA and RQ.";
+        Card card;
+        if (code.size() == 2 && code[0] == 'W'){
+            card.affinity = Affinity::WEAK;
+        }else if (code.size() == 2 && code[0] == 'R'){
+            card.affinity = Affinity::RESIST;
+        }else if (code.size() != 1){
+            throw wrong;
+        }
+        switch (code.back()){
+        case 'B':   card.type = CardType::BUSTER; break;
+        case 'A':   card.type = CardType::ARTS; break;
+        case 'Q':   card.type = CardType::QUICK; break;
+        default:    throw wrong;
+        }
+        const bool twice = std::any_of(cards.begin(), cards.end(), [&](const Card& other){
+            return other.type == card.type && other.affinity == card.affinity;
+        });
+        if (twice){
+            throw "\"" + code + "\" is there twice.";
+        }
+        cards.push_back(card);
+    }
+    if (cards.size() != 9){
+        throw "all nine cards have to be there (WB, WA, WQ, B, A, Q, RB, RA, RQ), and there are " + std::to_string(cards.size()) + ".";
+    }
+    return cards;
+}
+
+}
+
+CardPriority::CardPriority(){
+    std::vector<Card> cards;
+    for (Affinity affinity : {Affinity::WEAK, Affinity::NORMAL, Affinity::RESIST}){
+        for (CardType type : {CardType::BUSTER, CardType::ARTS, CardType::QUICK}){
+            cards.push_back(Card{type, affinity, false});
+        }
+    }
+    m_waves.push_back({std::move(cards)});
 }
 
 bool CardPriority::parse(const std::string& text, CardPriority& priority, std::string& error){
     CardPriority ret;
-    std::vector<std::vector<Card>> waves;
+    std::vector<std::vector<std::vector<Card>>> waves;
     for (const std::string& line : split(text, "\n")){
-        if (std::all_of(line.begin(), line.end(), [](char c){ return std::isspace((unsigned char)c) != 0; })){
+        if (only_spaces(line)){
             continue;
         }
-        std::vector<Card> cards;
-        for (const std::string& part : split(line, ",")){
-            std::string code;
-            for (char c : part){
-                if (!std::isspace((unsigned char)c)){
-                    code += (char)std::toupper((unsigned char)c);
-                }
-            }
-            Card card;
-            if (code.size() == 2 && code[0] == 'W'){
-                card.affinity = Affinity::WEAK;
-            }else if (code.size() == 2 && code[0] == 'R'){
-                card.affinity = Affinity::RESIST;
-            }else if (code.size() != 1){
-                error = "\"" + code + "\" is not a card. The cards are WB, WA, WQ, B, A, Q, RB, RA and RQ.";
+        std::vector<std::vector<Card>> turns;
+        const std::vector<std::string> texts = split(line, ";");
+        for (size_t turn = 0; turn < texts.size(); turn++){
+            try{
+                turns.push_back(read_cards(texts[turn]));
+            }catch (const std::string& why){
+                error = "wave " + std::to_string(waves.size() + 1) + (texts.size() == 1 ? "" : ", turn " + std::to_string(turn + 1)) + ": " + why;
                 return false;
             }
-            switch (code.back()){
-            case 'B':   card.type = CardType::BUSTER; break;
-            case 'A':   card.type = CardType::ARTS; break;
-            case 'Q':   card.type = CardType::QUICK; break;
-            default:
-                error = "\"" + code + "\" is not a card. The cards are WB, WA, WQ, B, A, Q, RB, RA and RQ.";
-                return false;
-            }
-            const bool twice = std::any_of(cards.begin(), cards.end(), [&](const Card& other){
-                return other.type == card.type && other.affinity == card.affinity;
-            });
-            if (twice){
-                error = "\"" + code + "\" is there twice in a line.";
-                return false;
-            }
-            cards.push_back(card);
         }
-        if (cards.size() != 9){
-            error = "a line has all nine cards (WB, WA, WQ, B, A, Q, RB, RA, RQ), and one has " + std::to_string(cards.size()) + ".";
-            return false;
-        }
-        waves.push_back(std::move(cards));
+        waves.push_back(std::move(turns));
     }
     if (!waves.empty()){
         ret.m_waves = std::move(waves);
@@ -310,8 +391,9 @@ bool CardPriority::parse(const std::string& text, CardPriority& priority, std::s
     return true;
 }
 
-std::vector<int> CardPriority::order(const std::array<Card, 5>& cards, size_t wave) const{
-    const std::vector<Card>& wanted = m_waves[std::min(wave, m_waves.size() - 1)];
+std::vector<int> CardPriority::order(const std::array<Card, 5>& cards, size_t wave, size_t turn) const{
+    const std::vector<std::vector<Card>>& turns = m_waves[std::min(wave, m_waves.size() - 1)];
+    const std::vector<Card>& wanted = turns[std::min(turn, turns.size() - 1)];
     const auto rank = [&](const Card& card) -> size_t{
         if (card.stunned){
             return wanted.size() + 1;
