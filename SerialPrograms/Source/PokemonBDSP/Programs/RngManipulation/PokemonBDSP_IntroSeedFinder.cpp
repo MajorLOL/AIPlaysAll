@@ -9,6 +9,7 @@
 #include <chrono>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
+#include "Common/Cpp/Time.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonTools/Async/InferenceSession.h"
@@ -17,6 +18,7 @@
 #include "PokemonBDSP/Inference/Rng/PokemonBDSP_BlinkExtraction.h"
 #include "PokemonBDSP/Inference/Rng/PokemonBDSP_EyeBlinkDetector.h"
 #include "PokemonBDSP/Inference/Rng/PokemonBDSP_EyeCapture.h"
+#include "PokemonBDSP/Rng/PokemonBDSP_SidSearch.h"
 #include "PokemonBDSP/Rng/PokemonBDSP_StateSolver.h"
 #include "PokemonBDSP_IntroSeedFinder.h"
 
@@ -44,9 +46,8 @@ IntroSeedFinder_Descriptor::IntroSeedFinder_Descriptor()
         STRING_POKEMON + " BDSP", "Intro Seed Finder",
         "",
         "Recover the RNG seed from the intro cutscene by watching Munchlax blink. The seed is shown "
-        "and written to the log in the form that tools such as PokeFinder use. This program does not "
-        "find the secret ID: work that out with such a tool, from the seed and the ID on your "
-        "trainer card.",
+        "and written to the log in the form that tools such as PokeFinder use. SID Finder can then work "
+        "out your Secret ID from it.",
         PanelQualityStanding::OFFICIAL_BETA,
         ProgramControllerClass::StandardController_NoRestrictions,
         FeedbackType::REQUIRED,
@@ -249,6 +250,13 @@ void IntroSeedFinder::program(SingleSwitchProgramEnvironment& env, ProController
         + tostr_default(confirmed.worst_residual_seconds) + "s, weakest reading had "
         + tostr_default(confirmed.weakest_margin_used) + "s of room, "
         + std::to_string(confirmed.mistimed_intervals) + " gaps disagreed.", COLOR_BLUE);
+    try{
+        save_intro_state(intro_state_file(), {confirmed.state, current_time_to_str()});
+        env.log("For your Secret ID: play on without closing the game, and start SID Finder when "
+            "your ID No. is on screen.");
+    }catch (const FileException&){
+        env.log("Could not save the seeds for SID Finder. Paste them there yourself.", COLOR_RED);
+    }
 
     STATE_DISPLAY.set_state(confirmed.state, confirmed_blinks);
     COLLECTION_DISPLAY.set_progress(confirmed_blinks, confirmed_blinks);

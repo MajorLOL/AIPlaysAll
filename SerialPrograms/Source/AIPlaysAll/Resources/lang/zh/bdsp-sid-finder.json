@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll：SID Finder（晶灿钻石／明亮珍珠）根据 Intro Seed Finder 的种子和游戏中的 ID No. 找出新游戏的里 ID。",
+ "Find the Secret ID of a new game, from what Intro Seed Finder found and the ID No. in the game.": "根据 Intro Seed Finder 找到的种子和游戏中的 ID No.，找出新游戏的里 ID（SID）。",
+ "<b>How it works:</b><br>Only for a new game: the SID of a save that is past the intro can't be found.<br>1. Start a new game. While Munchlax is on screen in the intro, run Intro Seed Finder. Stay on that screen until it has finished, which takes about ten minutes.<br>2. Play on and choose your character and your name. Don't close the game before that.<br>3. Later, bring your ID No. on screen: open your Trainer Card, or the summary of a Pokémon that you got yourself, such as your starter. Then start this program. It only looks at the screen.<br>In these games the SID only matters for shinies from eggs: whether a wild Pokémon is shiny does not depend on it.<br>Not tested on a console yet.": "<b>使用方法：</b><br>仅适用于新游戏：已经过了开场的存档，无法再找出里 ID（SID）。<br>1. 开始新游戏。开场中小卡比兽出现在画面上时，运行 Intro Seed Finder。在它完成之前（大约十分钟），请停留在该画面。<br>2. 继续游戏，选择角色外观并取名。在此之前不要关闭游戏。<br>3. 之后让 ID No. 显示在画面上：打开训练家卡片，或打开自己获得的宝可梦（例如初始宝可梦）的能力页面，然后启动此程序。它只会查看画面。<br>在这两个游戏中，里 ID（SID）只影响由蛋孵化的异色宝可梦：野生宝可梦是否异色与它无关。<br>尚未在主机上测试。",
+ "Your IDs": "你的 ID",
+ "<b>ID No.:</b>": "<b>ID No.：</b>",
+ "<b>Certainty:</b>": "<b>可靠程度：</b>",
+ "<b>ID No.:</b><br>0 = read it from the screen. If that fails, type the six digits here.": "<b>ID No.：</b><br>0 = 从画面读取。如果读取失败，请在此输入六位数字。",
+ "<b>PokeFinder Seeds:</b><br>Leave this empty to use the last ones that Intro Seed Finder found. For older ones, paste them from the log.": "<b>PokeFinder 种子：</b><br>留空则使用 Intro Seed Finder 最近找到的种子。若要使用更早的种子，请从日志中粘贴。"
+}

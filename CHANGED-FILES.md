@@ -1271,6 +1271,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## SID Finder for Brilliant Diamond and Shining Pearl (26 December 2026)
+
+- A `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_SidFinder.cpp`, `PokemonBDSP_SidFinder.h`
+- A `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_SidSearch.cpp`, `PokemonBDSP_SidSearch.h`, `PokemonBDSP_SidSearch_Tests.cpp`, `PokemonBDSP_SidSearch_Tests.h`
+- M `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/Pokecon-BDSPRNG-MIT.txt`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-sid-finder.json`
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)

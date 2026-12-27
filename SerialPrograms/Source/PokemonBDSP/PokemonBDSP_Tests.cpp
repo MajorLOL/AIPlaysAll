@@ -11,6 +11,7 @@
 #include "Inference/PokemonBDSP_MenuCursorDetector.h"
 #include "Inference/PokemonBDSP_MenuDetector.h"
 #include "Rng/PokemonBDSP_BlinkRecovery_Tests.h"
+#include "Rng/PokemonBDSP_SidSearch_Tests.h"
 #include "PokemonBDSP_Tests.h"
 
 namespace PokemonAutomation{
@@ -26,6 +27,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_MenuCursorDetector(database);
     add_tests_MenuDetector(database);
     add_tests_BlinkRecovery(database);
+    add_tests_SidSearch(database);
 }
 
 
