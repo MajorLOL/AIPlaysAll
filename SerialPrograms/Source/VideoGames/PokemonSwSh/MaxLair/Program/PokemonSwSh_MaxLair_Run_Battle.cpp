@@ -9,6 +9,7 @@
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "Pokemon/Pokemon_Strings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
@@ -115,6 +116,7 @@ bool read_battle_menu(
         player.dmax_turns_left = 0;
         player.health = Health{0, 1};
         player.can_dmax = false;
+        state.update_lives();
         pbf_press_button(context, BUTTON_A, 80ms, 1000ms);
         context.wait_for_all_requests();
         return true;
@@ -148,6 +150,7 @@ bool read_battle_menu(
     if (health[1].hp >= 0) state.players[1].health = health[1];
     if (health[2].hp >= 0) state.players[2].health = health[2];
     if (health[3].hp >= 0) state.players[3].health = health[3];
+    state.update_lives();
 
 
     for (size_t attempts = 0; attempts < 5; attempts++){
@@ -229,6 +232,12 @@ StateMachineAction run_move_select(
 
     GlobalState inferred = state_tracker.synchronize(stream.logger(), console_index);
 
+    //  AIPlaysAll: Work out the weather and the terrain of this turn. It needs the
+    //  Max Moves of the last turn, so clear ours after that.
+    inferred.start_turn(state.field);
+    inferred.field = state.field;
+    player.last_max_move = papkmnlib::Type::none;
+
     bool all_moves_blocked = false;
 
     for (size_t attempts = 0;; attempts++){
@@ -289,6 +298,9 @@ StateMachineAction run_move_select(
         //  No battle menu detected, we're good.
         if (result < 0){
             player.move_blocked[state.move_slot] = false;
+            if (player.dmax_turns_left > 0){
+                player.last_max_move = get_max_move_type(inferred, player_index, state.move_slot);
+            }
             break;
         }
 
@@ -327,6 +339,7 @@ StateMachineAction run_move_select(
         state.move_slot = 0;
 
         inferred = state_tracker.infer_actual_state(console_index);
+        inferred.field = state.field;
 //        inferred.players[player_index].move_blocked[state.move_slot] = true;
 
     }
@@ -347,6 +360,13 @@ StateMachineAction throw_balls(
     const EndBattleDecider& decider
 ){
     GlobalState& state = state_tracker[console_index];
+
+    //  AIPlaysAll: Get this before the state forgets about the battle.
+    std::set<std::string> opponent = state.opponent;
+    if (opponent.empty()){
+        opponent = state_tracker.infer_actual_state(console_index).opponent;
+    }
+
     state.clear_battle_state();
 
     state.wins++;
@@ -358,6 +378,7 @@ StateMachineAction throw_balls(
     GlobalState inferred = state_tracker.synchronize(stream.logger(), console_index);
 
     std::string ball;
+    std::string pokemon_ball;
 
     bool boss = inferred.wins == 4;
     if (boss){
@@ -366,11 +387,22 @@ StateMachineAction throw_balls(
         ball = decider.boss_ball(console_index, inferred.boss);
     }else{
         ball = decider.normal_ball(console_index);
+        pokemon_ball = decider.pokemon_ball(opponent);
     }
 
     BattleBallReader reader(stream, language);
     pbf_press_button(context, BUTTON_A, 400ms, 600ms);
     context.wait_for_all_requests();
+
+    //  AIPlaysAll: The ball for this Pokemon, if there is one and you still have it.
+    if (!pokemon_ball.empty() && pokemon_ball != ball){
+        stream.log("Ball for this " + STRING_POKEMON + ": " + pokemon_ball, COLOR_PURPLE);
+        if (move_to_ball(reader, stream, context, pokemon_ball) != 0){
+            pbf_mash_button(context, BUTTON_A, 1000ms);
+            return StateMachineAction::KEEP_GOING;
+        }
+        stream.log("Unable to find " + pokemon_ball + ". Using the normal ball.", COLOR_RED);
+    }
 
     int16_t balls = move_to_ball(reader, stream, context, ball);
     if (balls != 0){

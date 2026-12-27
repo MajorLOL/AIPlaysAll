@@ -12,8 +12,11 @@
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
+#include "VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_Tests.h"
+#include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore_Tests.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_BattleMenu.h"
+#include "VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_EnterLobby.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
@@ -37,6 +40,9 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBattleMenuDetector(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);
+    NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairOre(database);
+    NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBallTable(database);
+    NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairAI(database);
     NintendoSwitch::PokemonSwSh::add_tests_AutoStory(database);
     NintendoSwitch::PokemonSwSh::add_tests_BasicRNG(database);
     NintendoSwitch::PokemonSwSh::add_tests_OverworldRNG(database);

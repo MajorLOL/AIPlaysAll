@@ -60,6 +60,13 @@ std::pair<uint8_t, bool> select_move(
     size_t player_index
 );
 
+//  AIPlaysAll: The type of the Max Move in this slot. Type::none if it isn't known,
+//  or if it is a Max Guard.
+papkmnlib::Type get_max_move_type(
+    const GlobalState& state,
+    size_t player_index, uint8_t move_slot
+);
+
 //  Swap with newly caught Pokemon.
 bool should_swap_with_newly_caught(
     Logger& logger,

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll：Raid Item Farmer (OHKO)（ソード・シールド）：Switchごとのわざと、捕まえるかどうか。",
+ "Switch 0 (Top Left)": "Switch 0（左上）",
+ "Switch 1 (Top Right)": "Switch 1（右上）",
+ "Switch 2 (Bottom Left)": "Switch 2（左下）",
+ "Switch 3 (Bottom Right)": "Switch 3（右下）",
+ "This Switch hosts the raids. It closes the game before the end of each raid to keep the den, so it can't catch anything.": "このSwitchがレイドのホストです。巣穴を残すために、レイドが終わる前に毎回ゲームを閉じます。そのため、捕まえることはできません。",
+ "<b>Move Slot:</b><br>Attack with this move. (1 is the top one)<br>For the other moves the battle menu must be open when the program attacks. If it picks the wrong thing, increase the \"Raid Start to Attack Delay\".": "<b>わざの位置：</b><br>このわざで攻撃します。（1が一番上）<br>ほかのわざでは、プログラムが攻撃するときにバトルのメニューが開いている必要があります。違うものを選ぶときは、「レイド開始から攻撃までの待ち時間」を長くしてください。",
+ "<b>Catch:</b><br>Catch the Pokémon with the ball that the game shows first.<br>You need enough of that ball and room in your boxes. In the options of the game, set Send to Boxes to Automatic and Give Nicknames to Don't Give.": "<b>捕まえる：</b><br>ゲームが最初に表示するボールでポケモンを捕まえます。<br>そのボールが十分にあり、ボックスに空きがある必要があります。ゲームの設定で、Send to BoxesをAutomaticに、Give NicknamesをDon't Giveにしてください。",
+ "<b>Catch to Overworld Delay:</b><br>Time from when you throw the ball to when you return to the overworld. This is only for a Switch that catches.": "<b>捕獲からフィールドまでの待ち時間：</b><br>ボールを投げてからフィールドに戻るまでの時間です。捕まえるSwitchだけに使います。"
+}
