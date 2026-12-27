@@ -78,6 +78,7 @@ void PABotBase2_WiredController::update_status(Cancellable& cancellable){
     if (header->data != PABB_CID_NintendoSwitch_WiredController &&
         header->data != PABB_CID_NintendoSwitch2_WiredController
     ){
+        m_console_connected.store(false, std::memory_order_relaxed);
         m_connection.set_status_line1("");
         return;
     }
@@ -92,6 +93,7 @@ void PABotBase2_WiredController::update_status(Cancellable& cancellable){
     }
 
     uint8_t status = *(const uint8_t*)(header + 1);
+    m_console_connected.store(status & 1, std::memory_order_relaxed);
 
     std::string str;
     str += "Connected: " + (status & 1

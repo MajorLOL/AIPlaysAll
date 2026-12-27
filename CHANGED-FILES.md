@@ -1159,6 +1159,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/ML/Models/ML_OrtEnv.cpp`, `ML_ONNXRuntimeHelpers.cpp` (the models use `AIPlaysAll_ModelMemory`)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## A Switch that refuses a wired Pro Controller gets NS1: Wired Controller (27 December 2026)
+
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.cpp`, `NintendoSwitch_PABotBase2_OemController.h` (`usb_refused()`)
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_WiredController.cpp`, `NintendoSwitch_PABotBase2_WiredController.h` (`console_connected()`)
+- M `SerialPrograms/Source/Controllers/ControllerSession.cpp`, `ControllerSession.h` (`set_controller_of_program()`, `wait_until_connected()`), `ControllerSelectorWidget.cpp`
+- M `SerialPrograms/Source/GameConsole/Framework/ConsoleProgramSession.cpp`, `MultiConsoleProgramSession.cpp` (`AIPlaysAll::use_wired_controller_if_refused()`)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The console does not take the keyboard's controller (22 December 2026)
 
 - M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)

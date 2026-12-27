@@ -8,6 +8,7 @@
 #include "Common/Cpp/Json/JsonObject.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
+#include "AIPlaysAll/AIPlaysAll_WiredFallback.h"
 #include "AIPlaysAll/AIPlaysAll_WaitTimes.h"
 #include "MultiConsoleProgramSession.h"
 
@@ -122,6 +123,10 @@ void MultiConsoleProgramSession::internal_run_program(ProgramEnvironment& env){
         //  the last 2 after waking an ESP32 from its bootloader.
         for (size_t controller = 0; controller < total_controllers; controller++){
             m_system[console].controller(controller).wait_for_connection(*m_scope, std::chrono::seconds(10));
+
+            //  AIPlaysAll: a Switch that does not allow a wired Pro Controller gets
+            //  the board as NS1: Wired Controller.
+            AIPlaysAll::use_wired_controller_if_refused(logger(), *m_scope, m_system[console].controller(controller));
         }
 
         //  Attach all the controllers to the scope so they can be cancelled from the top.
