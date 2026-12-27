@@ -680,7 +680,7 @@ std::vector<uint8_t> MgbaBuiltIn::save_data() const{
     return m_core->save_data();
 }
 std::vector<uint8_t> MgbaBuiltIn::players_save_data() const{
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     return (m_aside ? m_aside : m_core)->save_data();
 }
 std::vector<uint8_t> MgbaBuiltIn::read_memory(uint32_t address, size_t bytes) const{
