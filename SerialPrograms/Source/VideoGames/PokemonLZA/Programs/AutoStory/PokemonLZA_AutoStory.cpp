@@ -31,6 +31,7 @@
 #include "Pokemon/Pokemon_Strings.h"
 #include "Actions/PokemonLZA_AutoStoryNewGame.h"
 #include "Actions/PokemonLZA_AutoStoryWorldWalks.h"
+#include "VideoGames/PokemonLZA/Programs/Pilot/PokemonLZA_FollowStory.h"
 #include "PokemonLZA_AutoStoryScreenEvents.h"
 #include "PokemonLZA_AutoStoryConsoleBackend.h"
 #include "PokemonLZA_AutoStoryFiles.h"
@@ -55,7 +56,7 @@ AutoStory_Descriptor::AutoStory_Descriptor()
         "Play the main story of Pokemon Legends: Z-A from a new game through Main Mission 03 (checkpoints 01.00a through 03.11), "
         "choosing the selected starter. "
         "After every autosave of the game the start below is set to it, and a failure goes back to the latest save and on from there. "
-        "Checkpoint 01.00a starts a new game (delete the save first) from the HOME screen (its tile among the first 8; a running game is closed) "
+        "Checkpoint 01.00a starts a new game (delete the save first): it goes to HOME, closes the game that runs (save in it first), opens this one (its tile among the first 8) "
         "and makes the language, look and name below, up to Confirm Choices. 01.00b starts on Confirm Choices (made by the program or by hand), "
         "checks them and confirms. "
         "Later checkpoints load the latest save first, unless that is turned off. "
@@ -72,16 +73,23 @@ AutoStory_Descriptor::AutoStory_Descriptor()
 struct AutoStory_Descriptor::Stats : public StatsTracker{
     Stats()
         : checkpoints(m_stats["Checkpoints"])
+        , missions(m_stats["Missions"])
+        , battles(m_stats["Battles"])
         , saves(m_stats["Saves"])
         , resets(m_stats["Resets"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Checkpoints");
+        //  After the last checkpoint.
+        m_display_order.emplace_back("Missions", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Battles", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Saves");
         m_display_order.emplace_back("Resets", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
     std::atomic<uint64_t>& checkpoints;
+    std::atomic<uint64_t>& missions;
+    std::atomic<uint64_t>& battles;
     std::atomic<uint64_t>& saves;
     std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& errors;
@@ -270,15 +278,19 @@ void check_new_game_choices(ConsoleHandle& console, std::span<const StoryCheckpo
     }
 }
 
-//  A new game's start screen proves the save is fresh, so it is checked
-//  before any press, the connect press included.
+//  Confirm Choices proves the save is fresh, so it is checked before any
+//  press, the connect press included. A new game goes to HOME with the
+//  controller, so there the controller comes first: one that the console
+//  refuses would look like a HOME that is not found.
 void connect_controller(ConsoleHandle& console, ProControllerContext& context, const StoryCheckpoint& first_row){
-    if (checkpoint_makes_new_game_choices(first_row)){
-        require_new_game_home(console, context);
-    }else if (checkpoint_starts_without_save(first_row)){
+    const bool new_game = checkpoint_makes_new_game_choices(first_row);
+    if (!new_game && checkpoint_starts_without_save(first_row)){
         require_confirm_choices(console, context);
     }
     require_player(console, context, BUTTON_L);
+    if (new_game){
+        go_to_new_game_home(console, context);
+    }
 }
 
 //  First checkpoint whose walks hold B to run; dash unlocks after Taunie's battle in 03.02b.
@@ -369,7 +381,8 @@ size_t checked_first_checkpoint(
         stop_with_error(
             console, story.context, ErrorReportMode::NO_ERROR_REPORT,
             std::format(
-                "AutoStory: start_position_unknown: the screen ({}) matches no checkpoint start up to {}; nothing was run",
+                "AutoStory: start_position_unknown: the screen ({}) matches no checkpoint start up to {}; nothing was run. "
+                "Is the save after Main Mission 3? Then start Follow the Story instead.",
                 to_string(read), checkpoints[first].id
             )
         );
@@ -428,6 +441,12 @@ AutoStory::AutoStory()
         LockMode::LOCK_WHILE_RUNNING,
         /*default_value=*/false
     )
+    , GO_ON_AFTER_LAST(
+        "<b>Go on after the last checkpoint:</b><br>A run that ends at the last checkpoint of the list plays on without checkpoints: "
+        "it walks to the marker of each next mission, like the program Follow the Story.",
+        LockMode::LOCK_WHILE_RUNNING,
+        /*default_value=*/true
+    )
     , STARTER(
         "<b>Starter:</b><br>The starter to pick in 01.03.",
         starter_database(),
@@ -448,6 +467,7 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(ATTEMPTS_PER_CHECKPOINT);
     PA_ADD_OPTION(LOAD_SAVE_FIRST);
     PA_ADD_OPTION(RESTART_AFTER_ERROR);
+    PA_ADD_OPTION(GO_ON_AFTER_LAST);
     PA_ADD_OPTION(STARTER);
     PA_ADD_OPTION(BATTLE_AI);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
@@ -564,7 +584,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         const size_t at = std::min(first + index, checkpoints.size() - 1);
         if (first + index >= checkpoints.size()){
             env.console.log(std::format(
-                "AutoStory: the save is now past the end of {}, the last checkpoint there is: a new start from this save has nothing to play.", checkpoints[at].id
+                "AutoStory: the save is now past the end of {}, the last checkpoint there is: from this save, start Follow the Story instead.", checkpoints[at].id
             ), COLOR_ORANGE);
         }
         if (at > saved_at){
@@ -597,7 +617,32 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     stats.checkpoints++;
     env.update_stats();
     env.console.log(std::format("AutoStory: done through {}.", checkpoints[last].id));
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    std::string done;
+    if (GO_ON_AFTER_LAST && last + 1 == checkpoints.size()){
+        allow_restart(new_game_unsaved, "The story is past the last checkpoint of the Auto Story: start Follow the Story to go on.");
+        AIPlaysAll::story_progress_part(
+            mission_of(checkpoints[last].id) + 1, "FOLLOW", "Follow the Story", checkpoints.size(), checkpoints.size(), 0
+        );
+        done = follow_story(env, story, backend, FollowStoryRun{
+            .royale = true,
+            .reloads = attempts - 1,
+            .recoverable = NOTIFICATION_ERROR_RECOVERABLE,
+            .on_progress = [&](const PilotProgress& more){
+                stats.missions += more.missions;
+                stats.battles += more.battles;
+                env.update_stats();
+            },
+            .on_reload = [&]{
+                stats.resets++;
+                env.update_stats();
+            },
+            .on_stop = [&]{
+                stats.errors++;
+                env.update_stats();
+            },
+        });
+    }
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, done);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
 

@@ -1161,7 +1161,7 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## The console does not take the keyboard's controller (22 December 2026)
 
-- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`)
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_OemController.h`, `NintendoSwitch2_PABotBase2_OemController.h` (`last_player_number()`, `controller_type()`)
 - M `SerialPrograms/Source/CommonFramework/Windows/MainWindow.cpp` (gives it to the page with the programs)
 
 ## A cell of a table that shows up later is as wide as it needs (24 December 2026)

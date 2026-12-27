@@ -50,6 +50,10 @@ public:
     ControllerPlayerNumber last_player_number() const{
         return m_player_number.load(std::memory_order_relaxed);
     }
+    //  AIPlaysAll: for the error of a console that does not take it.
+    ControllerType controller_type() const{
+        return m_controller_type;
+    }
 
 
 private:
