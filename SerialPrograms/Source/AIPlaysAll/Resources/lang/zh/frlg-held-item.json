@@ -1,0 +1,6 @@
+{
+ "<b>Held Item (experimental):</b><br>Aim for one that holds an item. The program then picks the Advances itself: from the ones above on, the same Pokémon where the item is most likely. Its nature and IVs can be any.": "<b>携带道具（实验性）：</b><br>瞄准携带道具的宝可梦。此时推进数由程序自己选择：从上面的推进数开始，选同一种宝可梦最可能携带该道具的位置。性格和个体值不限。",
+ "<b>Item Distance:</b><br>How many random numbers after the Pokémon the game chooses its item. It differs per place and per Pokémon, and was only counted in an emulator: 92 at Mt. Moon, 94 in the Safari Zone. On a Switch it may be twice as many. The program corrects it with what it catches: the log says what it found.": "<b>道具距离：</b><br>游戏在决定宝可梦之后的第几个乱数上决定它的道具。因地点和宝可梦而异，且只在模拟器上数过：月见山为 92，狩猎地带为 94。在 Switch 上可能是两倍。程序会根据捕捉到的结果进行修正，并把结果写入日志。",
+ "<b>Look This Far for the Item:</b><br>In advances after the target. Every 7,000 advances are a minute of waiting per reset.": "<b>寻找道具的范围：</b><br>目标之后的推进数。每 7,000 推进数相当于每次重置多等一分钟。",
+ "<b>Shiny Too, for Trainer ID / Secret ID:</b><br>Example: 12345/54321. Empty: it does not have to be shiny.": "<b>同时要异色（表 ID / 里 ID）：</b><br>例如：12345/54321。留空则不必是异色。"
+}

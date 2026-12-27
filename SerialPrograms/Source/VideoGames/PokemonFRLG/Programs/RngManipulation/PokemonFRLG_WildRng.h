@@ -51,6 +51,12 @@ private:
         leafgreen
     };
 
+    enum class HeldItem{
+        any,
+        common,
+        rare
+    };
+
     enum class EncounterType{
         grass,
         rocksmash,
@@ -79,6 +85,12 @@ private:
     EnumDropdownOption<AdvRngMethod> RNG_METHOD;
     StringOption SEED;
     SimpleIntegerOption<uint64_t>ADVANCES;
+
+    //  AIPlaysAll: PokemonFRLG_WildItem.h
+    EnumDropdownOption<HeldItem> HELD_ITEM;
+    SimpleIntegerOption<uint32_t> ITEM_DISTANCE;
+    SimpleIntegerOption<uint64_t> ITEM_SEARCH;
+    StringOption ITEM_TID_SID;
 
     SectionDividerOption m_program_settings;
     BooleanCheckBoxOption AUTO_CATCH_SHINY;
