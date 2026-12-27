@@ -24,6 +24,7 @@
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "PokemonFRLG_AutoStoryDex.h"
+#include "PokemonFRLG_AutoStoryRefusedMove.h"
 
 namespace PokemonAutomation{
 
@@ -260,6 +261,11 @@ struct StoryBattleSettings{
     //  more between the rooms (league-again-sim).
     bool heal_in_battle = true;
 
+    //  Set by run_story_battle(): a trainer battle. LEECH SEED is worth its
+    //  turn there where it brings the foe down sooner (a wild battle is over
+    //  soon, or run from).
+    bool trainer_battle = false;
+
     //  Experimental (the option "Faster battles"): the end of a battle is
     //  looked for when the screen fades to black, not only after 6 seconds
     //  without anything of a battle on it. The game fades out at the end of
@@ -300,9 +306,13 @@ struct StoryBattleMemory{
     //  many). With the move's PP it tells how many attacks are left before
     //  the FIGHT menu shows a move in red. Cleared with no_pp.
     uint8_t pp_used[4] = {0, 0, 0, 0};
+    //  Moves the game refused although they have PP: the foe's DISABLE. Left
+    //  out for a moment, then tried again.
+    StoryRefusedMoves refused;
     //  The party was healed (or the save reloaded): all PP back.
     void pp_restored(){
         no_pp = 0;
+        refused.reset();
         for (uint8_t& used : pp_used){
             used = 0;
         }
@@ -327,6 +337,10 @@ struct StoryBattleMemory{
     //  evasion up): in a trainer battle another team member comes in.
     int dry_turns = 0;
     const AutoStoryDex::SpeciesInfo* foe_for_hp = nullptr;
+    //  LEECH SEED on this foe: how often it was picked, and whether the foe
+    //  lost HP after it.
+    int seed_picks = 0;
+    bool foe_seeded = false;
 
     void reset_foe(){
         useless = 0;
@@ -339,6 +353,8 @@ struct StoryBattleMemory{
         }
         foe_hp = -1;
         foe_for_hp = nullptr;
+        seed_picks = 0;
+        foe_seeded = false;
     }
     //  Another Pokemon of the player's came in: its moves are not known
     //  yet, and what the slots of the one before did to this foe says
@@ -514,6 +530,13 @@ int choose_move_to_forget(
 //  empty: not known), of moves[] (-1: not read), and the turns the best of
 //  them takes to win, as estimated (-1: not known).
 int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
+//  The same as the battle goes: without the moves that are out of PP, refused
+//  or do nothing to this foe, and LEECH SEED where it is worth its turn
+//  ("foe_hp": 0 to 1).
+int story_pick_move(
+    Logger& logger, StoryBattleMemory& memory, const StoryBattleSettings& settings,
+    const std::string& foe, double foe_hp
+);
 int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe);
 
 //  The value of a move without knowing the opponent (power, accuracy,
