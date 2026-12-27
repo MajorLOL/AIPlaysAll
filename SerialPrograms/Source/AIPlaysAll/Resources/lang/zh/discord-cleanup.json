@@ -1,0 +1,3 @@
+{
+ "Delete After (hours): AIPlaysAll deletes its own messages from that channel once they are this old, for example 24 for a day. 0 keeps them. It only works in Discord, while AIPlaysAll is open, and for messages sent after you set it.": "Delete After (hours)：AIPlaysAll 自己发送的消息超过这个时间后，会从该频道中删除，例如 24 表示一天。0 表示保留。仅适用于 Discord，仅在 AIPlaysAll 打开时进行，并且只针对设置之后发送的消息。"
+}

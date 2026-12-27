@@ -64,6 +64,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Scrub.h"
+#include "AIPlaysAll_DiscordCleanup.h"
 #include "AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll_PartCounts.h"
 #include "AIPlaysAll_DirectStream.h"
@@ -2032,6 +2033,10 @@ void start(){
         sync_shared_settings();
     });
     timer->start();
+    DiscordCleanup::start([](const std::string& text, bool problem){
+        note(text, problem);
+        global_logger_tagged().log(text, problem ? COLOR_ORANGE : COLOR_BLUE);
+    });
 }
 
 
@@ -2162,12 +2167,14 @@ public:
             body["embeds"] = std::move(embeds);
             QNetworkReply* reply = m_network->post(request, QByteArray::fromStdString(body.dump()));
             m_waiting++;
-            connect(reply, &QNetworkReply::finished, this, [this, reply, name, row]{
+            connect(reply, &QNetworkReply::finished, this, [this, reply, name, row, target]{
                 reply->deleteLater();
                 const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
                 if (status == 200 || status == 204){
                     WebhookRow answered = row;
-                    read_webhook_answer(answered, reply->readAll());
+                    const QByteArray answer = reply->readAll();
+                    read_webhook_answer(answered, answer);
+                    DiscordCleanup::note_sent(target, answer);
                     note(
                         name + ": Discord took the message" +
                         (answered.webhook.empty() ? std::string() : ", posted by the webhook \"" + answered.webhook + "\"") +
@@ -2442,6 +2449,11 @@ QWidget* channels_page(QWidget* parent){
     layout->addWidget(label(page, "ppCardText",
         "The webhooks are the same in every installation. What you fill in is kept when you leave the cell "
         "or close this panel; Load Table and Save Table are only for a file of your own."
+    ));
+    layout->addWidget(label(page, "ppCardText",
+        "Delete After (hours): AIPlaysAll deletes its own messages from that channel once they are this old, for "
+        "example 24 for a day. 0 keeps them. It only works in Discord, while AIPlaysAll is open, and for messages "
+        "sent after you set it."
     ));
     Integration::DiscordSettingsOption& pa = GlobalSettings::instance().DISCORD;
     layout->addWidget(&ConfigWidget::make_from_option(pa.webhooks, page)->widget());

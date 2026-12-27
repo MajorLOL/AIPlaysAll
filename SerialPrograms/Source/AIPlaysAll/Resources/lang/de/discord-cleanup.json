@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: old messages deleted from a Discord channel.",
+ "Delete After (hours): AIPlaysAll deletes its own messages from that channel once they are this old, for example 24 for a day. 0 keeps them. It only works in Discord, while AIPlaysAll is open, and for messages sent after you set it.": "Delete After (hours): AIPlaysAll löscht seine eigenen Nachrichten aus diesem Kanal, sobald sie so alt sind, zum Beispiel 24 für einen Tag. Bei 0 bleiben sie. Das geht nur in Discord, solange AIPlaysAll geöffnet ist, und für Nachrichten, die nach dem Einstellen gesendet wurden."
+}
