@@ -1129,7 +1129,6 @@
  "<b>Game Version:</b>": "<b>Spelversie:</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>Geluid:</b><br>Je geluidsinstelling in het spel. Dit beïnvloedt de mogelijke seeds.",
  "<b>Egg Species:</b>": "<b>Soort van het ei:</b>",
- "<b>Parent Compatibility:</b>": "<b>Compatibiliteit van de ouders:</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>Held-advances:</b><br>Het totale aantal RNG-advances voor je held-doel.",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>Pickup-advances:</b><br>Het totale aantal RNG-advances voor je pickup-doel.",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>Straal van nabije seeds:</b><br>Het aantal nabije seeds aan elke kant van het doel dat doorzocht wordt om te bepalen welke seed geraakt is.",

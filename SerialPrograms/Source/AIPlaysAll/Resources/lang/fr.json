@@ -1130,7 +1130,6 @@
  "<b>Game Version:</b>": "<b>Version du jeu :</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>Son :</b><br>Ton réglage du son dans le jeu. Il influe sur les graines possibles.",
  "<b>Egg Species:</b>": "<b>Espèce de l'œuf :</b>",
- "<b>Parent Compatibility:</b>": "<b>Compatibilité des parents :</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>Avances held :</b><br>Le nombre total d'avances RNG pour ta cible held.",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>Avances pickup :</b><br>Le nombre total d'avances RNG pour ta cible pickup.",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>Rayon des graines voisines :</b><br>Le nombre de graines voisines de chaque côté de la cible à examiner pour savoir laquelle a été atteinte.",

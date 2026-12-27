@@ -1130,7 +1130,6 @@
  "<b>Game Version:</b>": "<b>Spielversion:</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>Ton:</b><br>Deine Toneinstellung im Spiel. Sie beeinflusst die möglichen Seeds.",
  "<b>Egg Species:</b>": "<b>Art des Eis:</b>",
- "<b>Parent Compatibility:</b>": "<b>Kompatibilität der Eltern:</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>Held-Advances:</b><br>Die Gesamtzahl der RNG-Advances für dein Held-Ziel.",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>Pickup-Advances:</b><br>Die Gesamtzahl der RNG-Advances für dein Pickup-Ziel.",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>Radius naher Seeds:</b><br>Die Anzahl naher Seeds auf jeder Seite des Ziels, die durchsucht werden, um zu bestimmen, welcher Seed getroffen wurde.",

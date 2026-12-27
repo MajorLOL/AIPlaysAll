@@ -12,12 +12,18 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "CommonFramework/Language.h"
 #include "Pokemon/Pokemon_AdvRng.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonFRLG{
 
+
+//  For a game in a language that has no seed list of its own, so that the English one is used (seeds_json_path()).
+//  Nobody measured whether such a game has the same seeds: Pokemon Automation's manual says that only the Japanese game has
+//  other ones, some players think otherwise. Empty for the languages that have a list.
+std::string english_seed_list_message(Language language);
 
 //  The target was hit and was not shiny. The programs do not know the TID and SID that the
 //  user searched the target with, so they cannot tell whether that was the plan.

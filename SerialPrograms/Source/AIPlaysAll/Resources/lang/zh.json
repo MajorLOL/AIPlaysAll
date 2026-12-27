@@ -1130,7 +1130,6 @@
  "<b>Game Version:</b>": "<b>游戏版本：</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>声音：</b><br>你在游戏中的声音设置。它会影响可能出现的种子。",
  "<b>Egg Species:</b>": "<b>蛋的种类：</b>",
- "<b>Parent Compatibility:</b>": "<b>亲代相性：</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>生成推进数（Held）：</b><br>生成目标的乱数推进总数。",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>领取推进数（Pickup）：</b><br>领取目标的乱数推进总数。",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>邻近种子范围：</b><br>判断实际命中哪个种子时，在目标两侧各搜索多少个邻近的种子。",

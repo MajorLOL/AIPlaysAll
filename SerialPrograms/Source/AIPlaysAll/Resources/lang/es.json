@@ -1130,7 +1130,6 @@
  "<b>Game Version:</b>": "<b>Versión del juego:</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>Sonido:</b><br>Tu ajuste de sonido en el juego. Afecta a las semillas posibles.",
  "<b>Egg Species:</b>": "<b>Especie del huevo:</b>",
- "<b>Parent Compatibility:</b>": "<b>Compatibilidad de los padres:</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>Avances held:</b><br>El número total de avances RNG para tu objetivo held.",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>Avances pickup:</b><br>El número total de avances RNG para tu objetivo pickup.",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>Radio de semillas cercanas:</b><br>El número de semillas cercanas a cada lado del objetivo que se buscan para saber cuál se alcanzó.",

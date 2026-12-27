@@ -1,4 +1,3 @@
 {
- "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "このプログラムは実際のSwitchの時間をもとに計算します。そのため、エミュレーターでは使えません。エミュレーターでは別のプログラムを選んでください。ゲームがSwitchで動いている場合は、「Game Settings」の「機器」をNintendo Switch 1 and 2にしてください。",
- "<b>Egg Method:</b><br>The method of your target in the RNG search tool. It decides the IVs of the egg, not its nature or whether it is shiny.<br>All methods are checked during calibration regardless of this setting.": "<b>タマゴの方式（Method）：</b><br>乱数の検索ツールで選んだ目標の方式です。タマゴの個体値が決まります。性格や色違いかどうかは変わりません。<br>調整中は、この設定に関係なくすべての方式を確認します。"
+ "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "このプログラムは実際のSwitchの時間をもとに計算します。そのため、エミュレーターでは使えません。エミュレーターでは別のプログラムを選んでください。ゲームがSwitchで動いている場合は、「Game Settings」の「機器」をNintendo Switch 1 and 2にしてください。"
 }

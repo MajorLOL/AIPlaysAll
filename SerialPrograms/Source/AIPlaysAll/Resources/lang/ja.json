@@ -1130,7 +1130,6 @@
  "<b>Game Version:</b>": "<b>ゲームのバージョン：</b>",
  "<b>Sound:</b><br>Your in-game sound setting. This affects the possible seeds.": "<b>サウンド：</b><br>ゲーム内のサウンドの設定です。出る可能性のあるシードが変わります。",
  "<b>Egg Species:</b>": "<b>タマゴのポケモン：</b>",
- "<b>Parent Compatibility:</b>": "<b>両親の相性：</b>",
  "<b>Held Advances:</b><br>The total number of RNG advances for your held target.": "<b>生成フレームの消費数：</b><br>目標の生成フレームまでの、乱数の消費数の合計です。",
  "<b>Pickup Advances:</b><br>The total number of RNG advances for your pickup target.": "<b>受け取りフレームの消費数：</b><br>目標の受け取りフレームまでの、乱数の消費数の合計です。",
  "<b>Nearby Seed Radius:</b><br>The number of nearby seeds on each side of the target to search when identifying which seed was hit.": "<b>近くのシードの検索範囲：</b><br>どのシードを引いたかを特定するときに、目標の前後それぞれ何個のシードまで調べるかを指定します。",

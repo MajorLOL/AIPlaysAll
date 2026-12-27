@@ -247,6 +247,7 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
 
     const uint16_t TARGET_SEED = parse_seed(env.console, SEED);
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
     const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!seed_match.found){
         throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");

@@ -79,6 +79,20 @@ std::vector<AdvRngMethod> methods_on_target(
     uint32_t target_seed, uint64_t target_advances, const std::vector<AdvRngState>& hits
 );
 
+// AIPlaysAll: the game throws PIDs of a wild Pokemon away until one has the right nature (or the right letter of Unown),
+// so several advances of one seed can give the very same Pokemon. Which of them was hit cannot be told then.
+// When every search hit is on the target seed and gives the target itself (its species, level and PID), this returns
+// only the hits on the target's own advance. In every other case it returns the hits as they are.
+// It changes the state of the searcher.
+std::vector<AdvRngState> only_target_hits(
+    const std::vector<AdvRngState>& hits,
+    AdvRngWildSearcher& searcher,
+    uint32_t target_seed,
+    uint64_t target_advances,
+    const AdvWildPokemonResult& target,
+    bool super_rod
+);
+
 // if previous resets had uncertain advances, slightly nudge the seed offset to try
 // to land on a different target. Cycles through {0, +1, -1, +2, -2} frames.
 void apply_seed_bump(RngCalibrations& calibrations, const RngUncertainHistory& uncertain_history);

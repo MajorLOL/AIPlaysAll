@@ -13,6 +13,25 @@ namespace PokemonFRLG{
 using namespace Pokemon;
 
 
+std::string english_seed_list_message(Language language){
+    switch (language){
+    case Language::Spanish:
+    case Language::French:
+    case Language::German:
+    case Language::Italian:
+        break;
+    default:
+        return "";
+    }
+    const std::string name = language_data(language).name;
+    return "There is no list of seeds for the " + name + " game yet, so this program uses the one that was measured on "
+        "the English game. It is not known whether the " + name + " game has the same seeds. "
+        "If the program keeps finding no matches although your settings are right, the seeds may be other ones. "
+        "What you can do then: if you have a seed that was measured on a " + name + " game, use RNG Helper and type the "
+        "delay of that seed yourself. Or hunt with a program that needs no seeds, such as Gift Reset (the starters too) "
+        "or Legendary Reset.";
+}
+
 std::string nonshiny_hit_message(){
     return "The target was hit, but it is not shiny for this save. "
         "If you picked a target that is not shiny on purpose, you have it now. "

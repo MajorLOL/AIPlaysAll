@@ -1314,6 +1314,12 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidHelper.cpp`, `PokemonFRLG_RngDisplays.cpp`, `PokemonFRLG_RngDisplays.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadTrainerId.cpp`
 
+## FRLG Egg RNG checks its target first (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRngChecks.cpp`, `PokemonFRLG_EggRngChecks.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRng.cpp`, `PokemonFRLG_RngLoopRoutines.cpp`, `PokemonFRLG_RngLoopRoutines.h`, `PokemonFRLG_RngLoop_Tests.cpp`
+- M `SerialPrograms/Source/Pokemon/Pokemon_AdvRng.h`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## SID Finder: the Secret ID of a save from one shiny (25 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidFinder.cpp`, `PokemonFRLG_SidFinder.h`
