@@ -1187,6 +1187,34 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SwitchWake/bin/switch-wake-esp32.bin`
 - A `SwitchWake/bin/switch-wake-esp32s3.bin`
 
+## Wake or Restart the Switch, and the setup of the board on a Mac (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp`, `AIPlaysAll_WakeOrRestart.h`
+- M `SerialPrograms/Source/NintendoSwitch/NintendoSwitch_Panels.cpp`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Messages on the video (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp`, `AIPlaysAll_VideoMessages.h`, `AIPlaysAll_VideoMessages_Tests.cpp`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.cpp` (the setting), `ProgramSession.cpp` (the error that a program stops with)
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoOverlayOption.cpp`, `VideoOverlayOption.h` (`log_turned_off`), `VideoOverlaySession.cpp`, `VideoOverlaySession.h` (rows, the color of a line without one)
+- M `SerialPrograms/Source/GameConsole/ConsoleHandle.cpp`, `SerialPrograms/Source/GameConsole/UI/CommandRowWidget.cpp` (the levels in the menu *Overlays*)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Typewriter: Japanese kana and a Japanese keyboard (27 December 2026)
+
+- M `SerialPrograms/Source/ControllerInput/Keyboard/KeyboardHidButtons.h`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.cpp`, `NintendoSwitch_Typewriter.h`, `NintendoSwitch_Typewriter_Tests.cpp`, `NintendoSwitch_Typewriter_Tests.h`
+- A `SerialPrograms/Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp`, `NintendoSwitch_TypewriterJapanese.h`, `NintendoSwitch_TypewriterJapanese_Tests.cpp`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Pokémon HOME: what is missing from the living dex (27 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex.cpp`, `PokemonHome_BoxSorterLivingDex.h`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/PokemonHome_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp`, `PokemonHome_LivingDexReport.h`, `PokemonHome_LivingDexReportFiles.cpp`, `PokemonHome_LivingDexReport_Tests.cpp`, `PokemonHome_LivingDexReport_Tests.h`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A wireless board for the Switch 2 (26 December 2026)
 
 - A `.github/workflows/switch2-wireless.yml`
