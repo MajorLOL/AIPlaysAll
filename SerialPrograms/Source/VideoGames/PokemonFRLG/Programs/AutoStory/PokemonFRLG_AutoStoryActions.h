@@ -27,6 +27,9 @@ namespace PokemonFRLG{
 //  Read the level of the lead (party slot 1) from its summary.
 //  Returns -1 if it could not be read. Starts and ends in the overworld.
 int story_read_lead_level(StoryRuntime& rt);
+//  The starter fights again: what a training set for the one in training, and
+//  for the starter that came in for it, is over (its end, a reset, a loss).
+void story_training_over(StoryRuntime& rt);
 
 //  Teach an HM from the TM Case. "hm_rank" is the position of the HM in
 //  the TM Case (HMs come first), "party_slot" is 1-6. "forget_slot" is the

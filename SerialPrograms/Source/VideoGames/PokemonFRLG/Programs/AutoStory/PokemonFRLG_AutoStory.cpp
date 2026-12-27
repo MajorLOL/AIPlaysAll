@@ -4388,11 +4388,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         rt.party_extras = rt.party_extras_at_save;
         rt.party_order_final = rt.party_order_final_at_save;
         //  A team member may have been training in front.
-        rt.battle.lead_type1 = rt.lead_type1;
-        rt.battle.lead_type2 = rt.lead_type2;
-        rt.battle.share_position = 0;
-        rt.battle.never_learn = false;
-        rt.memory.member_moves_known = false;
+        story_training_over(rt);
         rt.memory.no_heal_items = false;
         //  The team and the bag as the save has them.
         rt.memory.team_down = rt.team_down_at_save;
@@ -5413,10 +5409,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 rt.arrived_by_warp = false;
                 rt.lead_fainted = false;
                 rt.battle.team.clear();
-                rt.battle.lead_type1 = rt.lead_type1;
-                rt.battle.lead_type2 = rt.lead_type2;
-                rt.battle.share_position = 0;
-                rt.memory.member_moves_known = false;
+                story_training_over(rt);
                 rt.memory.pp_restored();
                 rt.memory.no_heal_items = false;
                 for (double& hp : rt.memory.team_hp){
@@ -5617,10 +5610,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                         rt.arrived_by_warp = false;
                         rt.lead_fainted = false;
                         rt.battle.team.clear();
-                        rt.battle.lead_type1 = rt.lead_type1;
-                        rt.battle.lead_type2 = rt.lead_type2;
-                        rt.battle.share_position = 0;
-                        rt.memory.member_moves_known = false;
+                        story_training_over(rt);
                         rt.memory.pp_restored();
                         rt.memory.no_heal_items = false;
                         for (double& hp : rt.memory.team_hp){
@@ -5666,10 +5656,7 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                     rt.arrived_by_warp = false;
                     rt.lead_fainted = false;
                     rt.battle.team.clear();
-                    rt.battle.lead_type1 = rt.lead_type1;
-                    rt.battle.lead_type2 = rt.lead_type2;
-                    rt.battle.share_position = 0;
-                    rt.memory.member_moves_known = false;
+                    story_training_over(rt);
                     rt.memory.pp_restored();
                     rt.memory.no_heal_items = false;
                     rt.segment_id = rooms.id;
