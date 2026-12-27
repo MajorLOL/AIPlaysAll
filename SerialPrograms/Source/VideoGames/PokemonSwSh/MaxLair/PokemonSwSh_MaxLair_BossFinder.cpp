@@ -74,6 +74,7 @@ MaxLairBossFinder::MaxLairBossFinder()
     : MultiSwitchProgramInstance({"Notifs", "LiveHost"})
     , GO_HOME_WHEN_DONE(false)
     , CONSOLES(MaxLairBossFinder_ConsoleFactory())
+    , ORE(false)
     , NOTIFICATION_STATUS("Status Update", true, false)
     , NOTIFICATION_SHINY("Shiny Catch", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
@@ -89,7 +90,9 @@ MaxLairBossFinder::MaxLairBossFinder()
 
     PA_ADD_OPTION(CONSOLES);
     PA_ADD_OPTION(BOSS_LIST);
+    PA_ADD_OPTION(POKEMON_BALLS);
     PA_ADD_OPTION(HOSTING);
+    PA_ADD_OPTION(ORE);
 
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -110,6 +113,10 @@ std::string MaxLairBossFinder::check_validity() const{
     if (!error.empty()){
         return error;
     }
+    error = ORE.check_validity(0, false);
+    if (!error.empty()){
+        return error;
+    }
     return std::string();
 }
 void MaxLairBossFinder::update_active_consoles(size_t switch_count){
@@ -121,14 +128,22 @@ void MaxLairBossFinder::update_active_consoles(size_t switch_count){
 
 class EndBattleDecider_BossFinder : public EndBattleDecider{
 public:
-    EndBattleDecider_BossFinder(const Consoles& consoles, const BossActionTable& boss_list)
+    EndBattleDecider_BossFinder(
+        const Consoles& consoles,
+        const PokemonBallTable& pokemon_balls,
+        const BossActionTable& boss_list
+    )
         : m_consoles(consoles)
+        , m_pokemon_balls(pokemon_balls)
         , m_boss_list(boss_list)
     {}
     virtual std::string normal_ball(
         size_t console_index
     ) const override{
         return console(console_index).normal_ball.slug();
+    }
+    virtual std::string pokemon_ball(const std::set<std::string>& opponent) const override{
+        return m_pokemon_balls.find_ball(opponent);
     }
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug
@@ -175,6 +190,7 @@ private:
     }
 
     const Consoles& m_consoles;
+    const PokemonBallTable& m_pokemon_balls;
     const BossActionTable& m_boss_list;
 
 };
@@ -200,13 +216,14 @@ void MaxLairBossFinder::program(MultiSwitchProgramEnvironment& env, CancellableS
         }
     });
 
-    EndBattleDecider_BossFinder decider(CONSOLES, BOSS_LIST);
+    EndBattleDecider_BossFinder decider(CONSOLES, POKEMON_BALLS, BOSS_LIST);
 
     loop_adventures(
         env, scope, CONSOLES,
         host_index, 0,
         decider,
         GO_HOME_WHEN_DONE,
+        ORE.limits(),
         HOSTING,
         TOUCH_DATE_INTERVAL,
         NOTIFICATION_STATUS,

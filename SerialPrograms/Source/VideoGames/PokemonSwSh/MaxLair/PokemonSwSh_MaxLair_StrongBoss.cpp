@@ -117,6 +117,7 @@ MaxLairStrongBoss::MaxLairStrongBoss()
         0.75, 0, 1.0
     )
     , CONSOLES(MaxLairStrongBoss_ConsoleFactory())
+    , ORE(true)
     , NOTIFICATION_STATUS("Status Update", true, false)
     , NOTIFICATION_SHINY("Shiny Catch", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
@@ -134,7 +135,9 @@ MaxLairStrongBoss::MaxLairStrongBoss()
     PA_ADD_OPTION(BOSS_SLOT);
 
     PA_ADD_OPTION(CONSOLES);
+    PA_ADD_OPTION(POKEMON_BALLS);
     PA_ADD_OPTION(HOSTING);
+    PA_ADD_OPTION(ORE);
 
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -155,6 +158,16 @@ std::string MaxLairStrongBoss::check_validity() const{
     if (!error.empty()){
         return error;
     }
+    const CaughtScreenActionsOption& host_actions =
+        static_cast<const MaxLairStrongBoss_ConsoleOptions&>(CONSOLES[CONSOLES.HOST.current_value()]).actions();
+    error = ORE.check_validity(
+        BOSS_SLOT.current_value(),
+        host_actions.no_shinies == CaughtScreenAction::RESET ||
+        host_actions.shiny_nonboss == CaughtScreenAction::RESET
+    );
+    if (!error.empty()){
+        return error;
+    }
     return std::string();
 }
 void MaxLairStrongBoss::update_active_consoles(size_t switch_count){
@@ -169,11 +182,12 @@ class EndBattleDecider_StrongBoss : public EndBattleDecider{
 public:
     EndBattleDecider_StrongBoss(
         Logger& logger,
-        const Consoles& consoles, size_t host_index,
+        const Consoles& consoles, const PokemonBallTable& pokemon_balls, size_t host_index,
         const FloatingPointOption& min_win_ratio
     )
         : m_logger(logger)
         , m_consoles(consoles)
+        , m_pokemon_balls(pokemon_balls)
         , m_host_index(host_index)
         , m_min_win_ratio(min_win_ratio)
     {}
@@ -181,6 +195,9 @@ public:
         size_t console_index
     ) const override{
         return console(console_index).normal_ball.slug();
+    }
+    virtual std::string pokemon_ball(const std::set<std::string>& opponent) const override{
+        return m_pokemon_balls.find_ball(opponent);
     }
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug
@@ -225,6 +242,7 @@ private:
 
     Logger& m_logger;
     const Consoles& m_consoles;
+    const PokemonBallTable& m_pokemon_balls;
     size_t m_host_index;
     const FloatingPointOption& m_min_win_ratio;
 };
@@ -250,7 +268,7 @@ void MaxLairStrongBoss::program(MultiSwitchProgramEnvironment& env, CancellableS
 
     EndBattleDecider_StrongBoss decider(
         env.logger(),
-        CONSOLES, host_index,
+        CONSOLES, POKEMON_BALLS, host_index,
         MIN_WIN_RATE
     );
 
@@ -259,6 +277,7 @@ void MaxLairStrongBoss::program(MultiSwitchProgramEnvironment& env, CancellableS
         host_index, BOSS_SLOT.current_value(),
         decider,
         GO_HOME_WHEN_DONE,
+        ORE.limits(),
         HOSTING,
         TOUCH_DATE_INTERVAL,
         NOTIFICATION_STATUS,

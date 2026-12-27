@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Strong Spawn (Schwert und Schild): nach dem Start zum Pokémon laufen.",
+ "<b>Walk After the Start:</b><br>For a Pokémon that does not attack by itself when the game starts, like the Wailord of the Isle of Armor: save so far away that it isn't there yet, and let the program walk, ride or swim to it for this long. After that it whistles and moves in circles. 0 = stand still and wait. Not tested on a console yet.": "<b>Nach dem Start laufen:</b><br>Für ein Pokémon, das beim Start des Spiels nicht von selbst angreift, wie das Wailord der Insel der Rüstung: Speichere so weit weg, dass es noch nicht da ist, und lass das Programm so lange zu ihm laufen, fahren oder schwimmen. Danach pfeift es und bewegt sich im Kreis. 0 = stehen bleiben und warten. Noch nicht auf einer Konsole getestet."
+}

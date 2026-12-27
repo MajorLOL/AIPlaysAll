@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll : Den Roller (Épée et Bouclier) : s'arrêter à un nombre d'étoiles.",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>Étoiles voulues :</b><br>S'arrête automatiquement à un raid avec ce nombre d'étoiles. La sortie vidéo est requise. Si un Pokémon est choisi ci-dessus, les deux doivent correspondre.<br>L'antre ne montre jamais si le Pokémon est chromatique, le programme ne peut donc pas le chercher.",
+ "Any number of stars": "N'importe quel nombre d'étoiles",
+ "2 stars or more": "2 étoiles ou plus",
+ "3 stars or more": "3 étoiles ou plus",
+ "4 stars or more": "4 étoiles ou plus",
+ "Exactly 1 star": "Exactement 1 étoile",
+ "Exactly 2 stars": "Exactement 2 étoiles",
+ "Exactly 3 stars": "Exactement 3 étoiles",
+ "Exactly 4 stars": "Exactement 4 étoiles",
+ "Exactly 5 stars": "Exactement 5 étoiles"
+}

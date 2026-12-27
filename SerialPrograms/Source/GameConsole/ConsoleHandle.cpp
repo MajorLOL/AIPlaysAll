@@ -9,6 +9,7 @@
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "CommonFramework/VideoPipeline/Stats/ThreadUtilizationStats.h"
 #include "Controllers/NullController.h"
+#include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 #include "Framework/ConsoleSystemSession.h"
 #include "ConsoleHandle.h"
 
@@ -30,6 +31,9 @@ struct ConsoleHandle::Data{
     ThreadPoolUtilizationStat m_normal_inference_utilization;
     ThreadUtilizationStat m_thread_utilization;
 
+    //  AIPlaysAll: what the program writes in the log, on the video.
+    AIPlaysAll::VideoMessages::ConsoleMessages m_messages;
+
     Data(ConsoleSystemSession& session)
         : m_session(session)
         , m_index(session.console_number())
@@ -46,6 +50,7 @@ struct ConsoleHandle::Data{
             current_thread_handle(),
             "Program Thread:"
         )
+        , m_messages(session.console_number(), session.overlay())
     {}
 };
 

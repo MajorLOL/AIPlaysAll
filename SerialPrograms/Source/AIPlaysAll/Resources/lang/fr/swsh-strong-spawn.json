@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : Strong Spawn (Épée et Bouclier) : marcher vers le Pokémon après le démarrage.",
+ "<b>Walk After the Start:</b><br>For a Pokémon that does not attack by itself when the game starts, like the Wailord of the Isle of Armor: save so far away that it isn't there yet, and let the program walk, ride or swim to it for this long. After that it whistles and moves in circles. 0 = stand still and wait. Not tested on a console yet.": "<b>Marcher après le démarrage :</b><br>Pour un Pokémon qui n'attaque pas tout seul quand le jeu démarre, comme le Wailord de l'Isolarmure : sauvegarde assez loin pour qu'il ne soit pas encore là, et laisse le programme marcher, rouler ou nager vers lui pendant ce temps. Ensuite il siffle et tourne en rond. 0 = rester sur place et attendre. Pas encore testé sur une console."
+}

@@ -15,10 +15,12 @@
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h"
+#include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_MarkCheck.h"
 #include "PokemonSwSh_StatsReset-Moltres.h"
 
 
@@ -75,6 +77,18 @@ StatsResetMoltres::StatsResetMoltres()
     , SPATK("<b>Sp. Atk:</b>")
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
+    , NATURE(
+        "<b>Nature:</b><br>Only stop at this nature. The five natures that change no stat look the same to the program.",
+        NatureCheckerFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        NatureCheckerFilter::Any
+    )
+    , MARK(
+        "<b>Mark:</b><br>Only stop at one with this mark. The program looks in the summary, and only if the stats and the nature are right. Experimental: not tested on a console yet.",
+        MarkFilter_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        MarkFilter::ANYTHING
+    )
     , NOTIFICATIONS({
         &NOTIFICATION_PROGRAM_FINISH,
         &NOTIFICATION_ERROR_FATAL,
@@ -90,6 +104,8 @@ StatsResetMoltres::StatsResetMoltres()
     PA_ADD_OPTION(SPATK);
     PA_ADD_OPTION(SPDEF);
     PA_ADD_OPTION(SPEED);
+    PA_ADD_OPTION(NATURE);
+    PA_ADD_OPTION(MARK);
 
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -111,6 +127,10 @@ void StatsResetMoltres::program(SingleSwitchProgramEnvironment& env, ProControll
     }
 
     StatsResetMoltres_Descriptor::Stats& stats = env.current_stats<StatsResetMoltres_Descriptor::Stats>();
+
+    if (MARK != MarkFilter::ANYTHING){
+        prepare_mark_check(LANGUAGE);
+    }
 
     while (true){
         context.wait_for_all_requests();
@@ -160,7 +180,8 @@ void StatsResetMoltres::program(SingleSwitchProgramEnvironment& env, ProControll
 
         context.wait_for_all_requests();
         IvJudgeReaderScope reader(env.console, LANGUAGE);
-        IvJudgeReader::Results results = reader.read(env.console, env.console.video().snapshot());
+        VideoSnapshot screen = env.console.video().snapshot();
+        IvJudgeReader::Results results = reader.read(env.console, screen);
         bool ok = true;
         ok &= HP.matches(stats.errors, results.hp);
         ok &= ATTACK.matches(stats.errors, results.attack);
@@ -168,7 +189,11 @@ void StatsResetMoltres::program(SingleSwitchProgramEnvironment& env, ProControll
         ok &= SPATK.matches(stats.errors, results.spatk);
         ok &= SPDEF.matches(stats.errors, results.spdef);
         ok &= SPEED.matches(stats.errors, results.speed);
+        ok &= box_nature_matches(env.console, env.console, screen, NATURE);
         env.update_stats();
+        if (ok && MARK != MarkFilter::ANYTHING){
+            ok = mark_filter_match(MARK, check_mark_from_box(env.console, context, LANGUAGE).mark);
+        }
         if (ok){
             break;
         }else{

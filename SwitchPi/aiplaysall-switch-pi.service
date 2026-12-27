@@ -1,0 +1,36 @@
+# AIPlaysAll: this Raspberry Pi as the controller of a Nintendo Switch (experimental).
+# install.sh puts this file in /etc/systemd/system.
+
+[Unit]
+Description=AIPlaysAll: Raspberry Pi as the controller of a Nintendo Switch (experimental)
+After=bluetooth.service network-online.target
+Wants=bluetooth.service network-online.target
+
+[Service]
+ExecStart=/opt/aiplaysall-switch-pi/venv/bin/python -I /opt/aiplaysall-switch-pi/aiplaysall_switch_pi.py
+Restart=on-failure
+RestartSec=5
+# Only the program itself hears that it has to stop. It releases the buttons first,
+# and then ends the processes of NUXBT.
+KillMode=mixed
+TimeoutStopSec=15
+Nice=-10
+
+# Root, because the Bluetooth ports of a controller (17 and 19) are for root only,
+# and because the Bluetooth service has to restart without its own plugins.
+User=root
+
+# What root does not need here. The token is in /var/lib/aiplaysall-switch-pi.
+StateDirectory=aiplaysall-switch-pi
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+
+# Only the network at home. (The program checks this too.)
+IPAddressDeny=any
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16
+
+[Install]
+WantedBy=multi-user.target

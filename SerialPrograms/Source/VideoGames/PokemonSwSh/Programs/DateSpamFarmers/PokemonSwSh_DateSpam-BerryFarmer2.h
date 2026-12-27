@@ -54,10 +54,13 @@ private:
 
 private:
     StaticTextOption REQUIRES_AUDIO;
+    StaticTextOption m_apricorns;   //  AIPlaysAll
     StartInGripOrGameOption START_LOCATION;
 
     SimpleIntegerOption<uint32_t> FETCH_ATTEMPTS;
     SimpleIntegerOption<uint16_t> SAVE_ITERATIONS0;
+    SimpleIntegerOption<uint16_t> MAX_SHAKES;   //  AIPlaysAll
+    SimpleIntegerOption<uint32_t> MAX_DAYS;     //  AIPlaysAll
 
     EncounterBotLanguage LANGUAGE;
     EncounterBotCommonOptions ENCOUNTER_BOT_OPTIONS;

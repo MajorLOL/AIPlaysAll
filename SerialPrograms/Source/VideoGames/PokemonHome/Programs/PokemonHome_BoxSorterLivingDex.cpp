@@ -4,12 +4,14 @@
  *
  */
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <optional>
 #include <sstream>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/Time.h"
 #include "Common/Cpp/Strings/Unicode.h"
 #include "Common/Cpp/Json/JsonValue.h"
 #include "Common/Cpp/Json/JsonArray.h"
@@ -51,14 +53,29 @@ struct BoxSorterLivingDex_Descriptor::Stats : public StatsTracker{
         : pkmn(m_stats["Pokemon"])
         , empty(m_stats["Empty Slots"])
         , swaps(m_stats["Swaps"])
+        , have(m_stats["Have"])
+        , missing(m_stats["Missing"])
     {
         m_display_order.emplace_back(Stat("Pokemon"));
         m_display_order.emplace_back(Stat("Empty Slots"));
         m_display_order.emplace_back(Stat("Swaps"));
+        m_display_order.emplace_back(Stat("Have", HIDDEN_IF_ZERO));
+        m_display_order.emplace_back(Stat("Missing", HIDDEN_IF_ZERO));
+    }
+    //  How far the living dex is now. Adding it up over runs would say nothing,
+    //  so it does not go in the file with the totals. These two are the last ones.
+    virtual std::string to_str(PrintMode mode) const override{
+        std::string str = StatsTracker::to_str(mode);
+        if (mode == SAVE_TO_STATS_FILE){
+            str = str.substr(0, std::min(str.find(" - Have: "), str.find(" - Missing: ")));
+        }
+        return str;
     }
     std::atomic<uint64_t>& pkmn;
     std::atomic<uint64_t>& empty;
     std::atomic<uint64_t>& swaps;
+    std::atomic<uint64_t>& have;
+    std::atomic<uint64_t>& missing;
 };
 
 std::unique_ptr<StatsTracker> BoxSorterLivingDex_Descriptor::make_stats() const{
@@ -66,12 +83,20 @@ std::unique_ptr<StatsTracker> BoxSorterLivingDex_Descriptor::make_stats() const{
 }
 
 BoxSorterLivingDex::~BoxSorterLivingDex(){
+    LIST_ONLY.remove_listener(*this);
     LIVING_DEX_STYLE.remove_listener(*this);
     OT_NAME_LANGUAGE.remove_listener(*this);
 };
 
 BoxSorterLivingDex::BoxSorterLivingDex()
-    : LIVING_DEX_START_BOX(
+    : LIST_ONLY(
+        "<b>Only Make the List (experimental):</b><br>Look through the boxes and write down what is still missing. Nothing is moved. "
+        "Any box may be open when you start, and no reject boxes are needed: "
+        "if you keep " + STRING_POKEMON + " in other boxes too, set the reject box range to those and they count as well.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , LIVING_DEX_START_BOX(
         "<b>Living Dex Starting Box:</b><br>Box number where the living dex placement begins (1-indexed).",
         LockMode::LOCK_WHILE_RUNNING,
         1, 1, (uint16_t)MAX_HOME_BOXES
@@ -145,15 +170,42 @@ BoxSorterLivingDex::BoxSorterLivingDex()
         "",
         "Enter OT name here..."
     )
+    , COUNTING(
+        "What the List Counts",
+        LockMode::LOCK_WHILE_RUNNING
+    )
+    , COUNT_GENDERS(
+        "<b>Both Genders:</b><br>Where the male and the female look different, each counts. If unchecked, one of them is enough.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , COUNT_REGIONAL_FORMS(
+        "<b>Regional Forms:</b><br>Alolan, Galarian, Hisuian and Paldean forms count. If unchecked, they are left out.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , COUNT_GIGANTAMAX(
+        "<b>Gigantamax:</b><br>" + STRING_POKEMON + " that can Gigantamax count as forms of their own. If unchecked, they are left out.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , COUNT_OTHER_FORMS(
+        "<b>Other Forms:</b><br>All other forms count, such as the letters of Unown. If unchecked, one form of each " + STRING_POKEMON + " is enough.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , OUTPUT_FILE(
           false,
-          "<b>Output File:</b><br>JSON file basename to catalogue box info found by the program.",
+          "<b>Output File:</b><br>Name of the list of what is missing: &lt;name&gt;-list.html, to open in a browser, and &lt;name&gt;-list.json, "
+          "which remembers the last time. Use another name for each living dex that you keep.",
           LockMode::LOCK_WHILE_RUNNING,
           "living_dex_order",
           "living_dex_order"
     )
     , DRY_RUN(
-          "<b>Dry Run:</b><br>Catalogue and make sorting plan without execution. Check output at &lt;output_file&gt;.json and &lt;output_file&gt;-sorted.json.",
+          "<b>Dry Run:</b><br>Try the sorting out: make the list and the sorting plan, but move nothing. It needs the same boxes as the real sorting. "
+          "The boxes as they are go to living_boxes_unsorted.json and reject_boxes_unsorted.json, and the plan to "
+          "living_boxes_sorted.json and reject_boxes_sorted.json.",
           LockMode::LOCK_WHILE_RUNNING,
           false
     )
@@ -166,6 +218,7 @@ BoxSorterLivingDex::BoxSorterLivingDex()
           &NOTIFICATION_PROGRAM_FINISH
     })
 {
+    PA_ADD_OPTION(LIST_ONLY);
     PA_ADD_OPTION(LIVING_DEX_START_BOX);
     PA_ADD_OPTION(REJECT_BOX_START);
     PA_ADD_OPTION(REJECT_BOX_END);
@@ -174,6 +227,11 @@ BoxSorterLivingDex::BoxSorterLivingDex()
     PA_ADD_OPTION(SHINY_DEX);
     PA_ADD_OPTION(OT_NAME_LANGUAGE);
     PA_ADD_OPTION(OT_NAME);
+    COUNTING.add_option(COUNT_GENDERS, "GENDERS");
+    COUNTING.add_option(COUNT_REGIONAL_FORMS, "REGIONAL_FORMS");
+    COUNTING.add_option(COUNT_GIGANTAMAX, "GIGANTAMAX");
+    COUNTING.add_option(COUNT_OTHER_FORMS, "OTHER_FORMS");
+    PA_ADD_OPTION(COUNTING);
     PA_ADD_OPTION(OUTPUT_FILE);
     PA_ADD_OPTION(DRY_RUN);
     if (STATIC_GLOBALS.DEVELOPER_MODE){
@@ -183,6 +241,7 @@ BoxSorterLivingDex::BoxSorterLivingDex()
 
     BoxSorterLivingDex::on_config_value_changed(this);
 
+    LIST_ONLY.add_listener(*this);
     LIVING_DEX_STYLE.add_listener(*this);
     OT_NAME_LANGUAGE.add_listener(*this);
 }
@@ -196,6 +255,8 @@ void BoxSorterLivingDex::on_config_value_changed(void* object){
     }else{
         OT_NAME.set_visibility(ConfigOptionState::ENABLED);
     }
+    //  Nothing is moved then, so there is no sorting to try out.
+    DRY_RUN.set_visibility(LIST_ONLY ? ConfigOptionState::DISABLED : ConfigOptionState::ENABLED);
 }
 
 void validate_living_dex_template(const JsonValue& json, const std::string& path){
@@ -269,39 +330,95 @@ bool BoxSorterLivingDex::is_viable_for_dex(
     const CollectedPokemonInfo& pokemonInfo, 
     const std::string& normalized_ot_name
 ){
-    if (OT_NAME_LANGUAGE != Language::None){
-        if (normalized_ot_name != pokemonInfo.ot_name){
-            return false;
+    return fits_living_dex_entry(entry, pokemonInfo, dex_filter(normalized_ot_name));
+}
+
+LivingDexFilter BoxSorterLivingDex::dex_filter(const std::string& normalized_ot_name) const{
+    //  A blank name accepts any, as the option says.
+    return {SHINY_DEX, OT_NAME_LANGUAGE != Language::None && !normalized_ot_name.empty(), normalized_ot_name};
+}
+
+LivingDexReport BoxSorterLivingDex::make_list(
+    SingleSwitchProgramEnvironment& env, LivingDexListFiles& files,
+    const std::vector<LivingDexEntry>& living_dex_order,
+    const LivingDexSlots& living_dex_boxes_data, const LivingDexSlots& reject_boxes_data,
+    std::vector<size_t> reject_boxes, const LivingDexFilter& filter
+){
+    //  The one bundled template with all forms.
+    std::vector<LivingDexEntry> known_entries;
+    const std::string known_path = RESOURCE_PATH() + "PokemonHome/DexTemplates/living_dex_by_forms.json";
+    try{
+        known_entries = read_living_dex_template(load_json_file(known_path), known_path);
+    }catch (const FileException& e){
+        env.log_warning(e.message());
+    }catch (const ParseException& e){
+        env.log_warning(e.message());
+    }
+
+    LivingDexListInfo info;
+    info.style = LIVING_DEX_STYLE.database().find(LIVING_DEX_STYLE.current_value())->display;
+    info.made = current_time_to_str().substr(0, 16);
+    info.filter = filter;
+    info.counting = {COUNT_GENDERS, COUNT_REGIONAL_FORMS, COUNT_GIGANTAMAX, COUNT_OTHER_FORMS};
+
+    LivingDexReport report = make_living_dex_report({
+        living_dex_order, known_entries, living_dex_boxes_data, reject_boxes_data,
+        (size_t)LIVING_DEX_START_BOX - 1, std::move(reject_boxes), filter, info.counting
+    });
+    files.write(report, info, living_dex_order);
+
+    BoxSorterLivingDex_Descriptor::Stats& stats = env.current_stats<BoxSorterLivingDex_Descriptor::Stats>();
+    stats.pkmn = report.pokemon;
+    stats.empty = report.empty_slots;
+    stats.have = report.have;
+    stats.missing = report.missing();
+    env.update_stats();
+    return report;
+}
+
+void BoxSorterLivingDex::make_list_only(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t capacity,
+    const std::vector<LivingDexEntry>& living_dex_order, const LivingDexFilter& filter
+){
+    const size_t first_box = LIVING_DEX_START_BOX - 1;
+    const size_t box_count = (living_dex_order.size() + 29) / 30;
+    if (first_box >= capacity){
+        throw UserSetupError(env.logger(), "The living dex starts in box " + std::to_string(first_box + 1)
+            + ", but HOME has " + std::to_string(capacity) + " boxes.");
+    }
+    if (first_box + box_count > capacity){
+        env.log_warning("This living dex goes up to box " + std::to_string(first_box + box_count) + ", but HOME has "
+            + std::to_string(capacity) + " boxes. Those are looked at; the list gives the places as if there were enough.");
+    }
+
+    const std::vector<SortingRule> sort_preferences({{SortingRuleType::NationalDexNo, false}});
+    const LivingDexSlots living_dex_boxes_data = scan_box_range(
+        env, context, first_box, std::min(box_count, capacity - first_box),
+        sort_preferences, OT_NAME_LANGUAGE, Language::None
+    );
+
+    std::vector<size_t> reject_boxes = reject_boxes_to_look_at(
+        first_box, box_count, REJECT_BOX_START - 1, REJECT_BOX_END - REJECT_BOX_START + 1, capacity
+    );
+    LivingDexSlots reject_boxes_data;
+    for (size_t i = 0; i < reject_boxes.size();){
+        //  One range before the living dex and one after it, at most.
+        size_t count = 1;
+        while (i + count < reject_boxes.size() && reject_boxes[i + count] == reject_boxes[i] + count){
+            count++;
         }
+        const LivingDexSlots range = scan_box_range(
+            env, context, reject_boxes[i], count, sort_preferences, OT_NAME_LANGUAGE, Language::None
+        );
+        reject_boxes_data.insert(reject_boxes_data.end(), range.begin(), range.end());
+        i += count;
     }
 
-    if (SHINY_DEX != pokemonInfo.shiny){
-        return false;
-    }
-
-    if (entry.nat_id != pokemonInfo.national_dex_number){
-        return false;
-    }
-
-    if (entry.has_gender_difference){
-        if (entry.slug.ends_with("-female") && pokemonInfo.gender != StatsHuntGenderFilter::Female){
-            return false;
-        }
-
-        if (entry.slug.ends_with("-male") && pokemonInfo.gender != StatsHuntGenderFilter::Male){
-            return false;
-        }
-    }
-
-    if (entry.primary_type != pokemonInfo.primary_type || entry.secondary_type != pokemonInfo.secondary_type){
-        return false;
-    }
-
-    if (entry.form_slug == "gigantamax" && !pokemonInfo.gmax){
-        return false;
-    }
-
-    return true;
+    LivingDexListFiles files(env.logger(), OUTPUT_FILE);
+    const LivingDexReport report = make_list(
+        env, files, living_dex_order, living_dex_boxes_data, reject_boxes_data, std::move(reject_boxes), filter
+    );
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, "Living dex: " + living_dex_summary(report) + ".");
 }
 
 void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -373,22 +490,7 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
     }catch (const ParseException& e){
         throw UserSetupError(env.logger(), "Invalid living dex template:\n" + e.message());
     }
-    const JsonArray& slugs = json.to_array_throw(path);
-
-    std::vector<LivingDexEntry> living_dex_order;
-    living_dex_order.reserve(slugs.size());
-    for (const JsonValue& entry_value : slugs){
-        const JsonObject& obj = entry_value.to_object_throw(path);
-        LivingDexEntry entry;
-        entry.species_slug = obj.get_string_throw("species_slug", path);
-        entry.form_slug = obj.get_string_throw("form_slug", path);
-        entry.nat_id = (uint16_t)obj.get_integer_throw("natID", path);
-        entry.primary_type = POKEMON_TYPE_SLUGS().get_enum(obj.get_string_throw("primaryType", path), PokemonType::NONE);
-        entry.secondary_type = POKEMON_TYPE_SLUGS().get_enum(obj.get_string_default("secondaryType", "none"), PokemonType::NONE);
-        entry.slug = obj.get_string_throw("slug", path);
-        entry.has_gender_difference = obj.get_boolean_throw("has_gender_difference", path);
-        living_dex_order.emplace_back(std::move(entry));
-    }
+    const std::vector<LivingDexEntry> living_dex_order = read_living_dex_template(json, path);
 
     std::string ot_name = static_cast<std::string>(OT_NAME);
     env.log_info("OT Name user input: " + ot_name);
@@ -415,14 +517,14 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
         );
     }
 
-    if (living_dex_end > MAX_HOME_BOXES){
+    if (living_dex_end > MAX_HOME_BOXES && !LIST_ONLY){
         throw UserSetupError(
             env.logger(),
             "ERROR: Living dex boxes exceed max box count, please adjust box settings."
         );
     }
 
-    if (LIVING_DEX_START_BOX <= REJECT_BOX_END && REJECT_BOX_START <= living_dex_end){
+    if (LIVING_DEX_START_BOX <= REJECT_BOX_END && REJECT_BOX_START <= living_dex_end && !LIST_ONLY){
         throw UserSetupError(
             env.logger(),
             "ERROR: Living dex boxes overlap with reject boxes, please adjust box settings."
@@ -433,6 +535,10 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
     switch_selection_mode(env, context, BoxSelectionMode::Normal);
 
     const BoxNumber start = read_current_box(env, context);
+    if (LIST_ONLY){
+        make_list_only(env, context, start.capacity, living_dex_order, dex_filter(ot_name_normalized));
+        return;
+    }
     if (start.number != LIVING_DEX_START_BOX){
         throw UserSetupError(env.logger(), "Open HOME box " + std::to_string(LIVING_DEX_START_BOX.current_value())
             + " before starting the Living Dex sorter. The current box is " + std::to_string(start.number) + ".");
@@ -456,6 +562,19 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
     if (DRY_RUN){
         save_boxes_data_to_json(living_dex_boxes_data, "living_boxes_unsorted.json");
         save_boxes_data_to_json(reject_boxes_data, "reject_boxes_unsorted.json");
+    }
+
+    //  Before the sorting: it can take hours, and the list is known now.
+    LivingDexListFiles list_files(env.logger(), OUTPUT_FILE);
+    std::vector<size_t> reject_boxes;
+    for (size_t box = first_reject_box; box < REJECT_BOX_END; box++){
+        reject_boxes.emplace_back(box);
+    }
+    LivingDexReport report = make_list(
+        env, list_files, living_dex_order, living_dex_boxes_data, reject_boxes_data, reject_boxes, dex_filter(ot_name_normalized)
+    );
+    if (!report.enough_room){
+        env.log_warning("There are not enough empty places to put Pokemon aside, so the sorting will stop before the end. Add reject boxes.");
     }
 
     std::ostringstream ss;
@@ -637,7 +756,20 @@ void BoxSorterLivingDex::program(SingleSwitchProgramEnvironment& env, ProControl
         );
     }
 
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+    if (!DRY_RUN){
+        //  Again, from the boxes as they are now: the same count, other places.
+        LivingDexReport after = make_list(
+            env, list_files, living_dex_order, living_dex_boxes_data, reject_boxes_data, reject_boxes, dex_filter(ot_name_normalized)
+        );
+        if (after.have != report.have || after.places_filled != report.places_filled){
+            env.log_warning("The sorting did not give what the list expected: "
+                + std::to_string(after.places_filled) + " places are filled, not " + std::to_string(report.places_filled)
+                + ". Please report this. The list shows the boxes as they are now.");
+        }
+        report = std::move(after);
+    }
+
+    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, "Living dex: " + living_dex_summary(report) + ".");
 }
 
 }

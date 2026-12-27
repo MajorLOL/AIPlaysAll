@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <vector>
 #include "Common/Cpp/Exceptions.h"
 #include "VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Pokemon.h"
@@ -28,7 +29,9 @@ std::unique_ptr<papkmnlib::Pokemon> convert_player_to_pkmnlib(const PlayerState&
         return nullptr;
     }
     std::unique_ptr<Pokemon> pokemon(new Pokemon(get_pokemon(player.pokemon)));
-    pokemon->set_hp_ratio(player.health.value.dead ? 0 : player.health.value.hp);
+    //  AIPlaysAll: Unknown health (-1) isn't the same as dead.
+    const Health& health = player.health;
+    pokemon->set_hp_ratio(health.dead == 1 ? 0 : health.hp < 0 ? 1.0 : health.hp);
     pokemon->set_is_dynamax(player.dmax_turns_left > 0);
     size_t move_count = std::min(pokemon->num_moves(), (size_t)4);
     for (size_t i = 0; i < move_count; i++){
@@ -126,7 +129,9 @@ double evaluate_hypothetical_team(
 ){
     using namespace papkmnlib;
 
-    uint8_t lives = 4;
+    //  AIPlaysAll: The fewer lives are left, the more the health counts. Counting
+    //  with only one is not better than with two in the simulation.
+    int lives = state.lives_left < 0 ? 4 : std::min(std::max((int)state.lives_left, 2), 4);
 
     double total = 0;
     for (size_t c = 0; c < 4; c++){

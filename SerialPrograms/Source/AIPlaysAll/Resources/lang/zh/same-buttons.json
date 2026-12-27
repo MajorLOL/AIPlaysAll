@@ -1,0 +1,16 @@
+{
+ "<b>Same buttons on every console (experimental):</b><br>What you press on the keyboard, or on a controller plugged into this computer, goes to every console on this page at the same moment, not only to the one you clicked on.": "<b>所有主机使用相同按键（实验性）：</b><br>你在键盘或连接到这台电脑的手柄上按下的内容，会同时发送到此页面上的每台主机，而不仅是你点击的那一台。",
+ "Games drift apart by themselves: loading times and random events are not the same on two consoles. So this is for menus, codes and playing by hand while you watch all the pictures. For steps that repeat there is the program \"Macro on Several Switches\" in the same list.": "游戏会自然地逐渐不同步：两台主机的加载时间和随机事件不会相同。因此，这适用于菜单、输入代码，以及在你看着所有画面时手动游玩。对于重复的步骤，请使用同一列表中的程序“Macro on Several Switches”。",
+ "Now only the console you clicked on gets the buttons.": "现在只有你点击的那台主机会收到按键。",
+ "Console %1": "主机 %1",
+ "its controller is switched off": "它的手柄已关闭",
+ "no controller": "没有手柄",
+ "<b>Take part:</b> %1.": "<b>参与：</b>%1。",
+ "<b>Left out:</b> %1.": "<b>未参与：</b>%1。",
+ "Choose a controller for at least two consoles above.": "请在上方为至少两台主机选择手柄。",
+ "Click on the picture of one of them to start: it does not matter which one.": "点击其中任意一台的画面即可开始：哪一台都可以。",
+ "Plays the same macro on 2 to 4 consoles at the same time.": "在 2 到 4 台主机上同时播放同一个宏。",
+ "Plays the same steps on every console of this page (experimental). Each round starts on all of them at the same moment, and the next one waits until all are done. Each console needs a board of its own.<br><br><b>Play</b> plays a macro that you recorded with the program Macro (in the list Other Games) on one console. <b>Play the list</b> plays steps you type in below. <b>Play the steps with pictures</b> plays several macros and looks at the screen between them. The pictures come from the program Macro too. Every console is judged by its own picture: one that is done, or that does not show what it should, stops while the others go on.<br><br>Games drift apart by themselves: loading times and random events are not the same on two consoles. Leave room for that with longer waits, or wait for a picture.": "在此页面的每台主机上播放相同的步骤（实验性）。每一轮在所有主机上同时开始，下一轮会等到全部完成后再开始。每台主机都需要自己的开发板。<br><br><b>播放（Play）</b>会播放你用程序 Macro（在列表 Other Games 中）在一台主机上录制的宏。<b>按列表播放（Play the list）</b>会播放你在下方输入的步骤。<b>播放带图片的步骤（Play the steps with pictures）</b>会播放多个宏，并在各个宏之间查看屏幕。图片同样来自程序 Macro。每台主机都按自己的画面判断：已经完成的主机，或没有显示应有画面的主机会停止，其他主机则继续。<br><br>游戏会自然地逐渐不同步：两台主机的加载时间和随机事件不会相同。请用较长的等待时间留出余量，或等待图片出现。",
+ "<b>Name of the macro:</b><br>The name you gave it in the program Macro.": "<b>宏的名称：</b><br>你在程序 Macro 中给它起的名称。",
+ "<b>The screen looks like the picture when at most this part of it differs (%):</b><br>Two capture cards do not show the same colors: allow a little more for the consoles that you did not save the picture with.": "<b>画面中不同的部分不超过此比例时，视为与图片一致（%）：</b><br>两张采集卡显示的颜色并不相同：对于不是用来保存图片的主机，请允许稍大一些的差异。"
+}

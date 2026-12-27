@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Friend Delete (Nintendo Switch): rechazar solicitudes de amistad.",
+ "<b>What to Do:</b>": "<b>Qué hacer:</b>",
+ "Delete friends": "Eliminar amigos",
+ "Decline friend requests": "Rechazar solicitudes de amistad",
+ "<b>What you need:</b><br>Open the friend requests that you received: your user page on the HOME menu, then Add Friend. Put the cursor on the first request and start. The program declines them from there, one after the other: it can't choose who. Video output is required.<br>It reads the buttons on the screen and stops at a page that it doesn't know.<br>Not tested on a console yet.": "<b>Lo que necesitas:</b><br>Abre las solicitudes de amistad que has recibido: tu página de usuario en el menú HOME y luego Añadir amigos. Pon el cursor en la primera solicitud y empieza. El programa las rechaza desde ahí, una tras otra: no puede elegir a quién. Requiere salida de vídeo.<br>Lee los botones de la pantalla y se detiene en una página que no conoce.<br>Aún no probado en una consola.",
+ "<b>Number of Friend Requests to Decline:</b><br>It also stops when there are no more.": "<b>Número de solicitudes de amistad a rechazar:</b><br>También se detiene cuando no quedan más.",
+ "<b>Console Language:</b><br>The language of the menus of the Switch itself.": "<b>Idioma de la consola:</b><br>El idioma de los menús de la propia Switch.",
+ "<b>Button to Accept:</b><br>Open a friend request and look at its buttons. Type the words of the button to become friends, as your Switch shows them. The program stays away from it.": "<b>Botón para aceptar:</b><br>Abre una solicitud de amistad y mira sus botones. Escribe las palabras del botón para haceros amigos, tal como las muestra tu Switch. El programa no lo toca.",
+ "<b>Button to Decline:</b><br>The words of the button to decline the request, as your Switch shows them.": "<b>Botón para rechazar:</b><br>Las palabras del botón para rechazar la solicitud, tal como las muestra tu Switch."
+}

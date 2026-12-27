@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonSwSh_FastCodeEntry_H
 #define PokemonAutomation_PokemonSwSh_FastCodeEntry_H
 
+#include "Common/Cpp/Options/BooleanCheckBoxOption.h"
 #include "Common/Cpp/Options/FixedCodeOption.h"
 #include "Common/Cpp/Options/TimeDurationOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
@@ -33,6 +34,7 @@ public:
 private:
     FixedCodeOption RAID_CODE;
     MillisecondsOption INITIAL_DELAY0;
+    BooleanCheckBoxOption KEYBOARD_AFTERWARDS;
 };
 
 

@@ -434,22 +434,29 @@ const std::map<std::string, Pokemon>& all_boss_pokemon(){
     return pokemon;
 }
 
-const Pokemon& get_pokemon(const std::string& slug){
+const Pokemon* get_pokemon_nothrow(const std::string& slug){
     {
         const std::map<std::string, Pokemon>& database = all_rental_pokemon();
         auto iter = database.find(slug);
         if (iter != database.end()){
-            return iter->second;
+            return &iter->second;
         }
     }
     {
         const std::map<std::string, Pokemon>& database = all_boss_pokemon();
         auto iter = database.find(slug);
         if (iter != database.end()){
-            return iter->second;
+            return &iter->second;
         }
     }
-    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Slug not found: " + slug);
+    return nullptr;
+}
+const Pokemon& get_pokemon(const std::string& slug){
+    const Pokemon* pokemon = get_pokemon_nothrow(slug);
+    if (pokemon == nullptr){
+        throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "Slug not found: " + slug);
+    }
+    return *pokemon;
 }
 
 

@@ -8,6 +8,7 @@
 #define PokemonAutomation_PokemonHome_BoxSorterLivingDex_H
 
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/GroupOption.h"
 #include "Common/Cpp/Options/PathOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/StringOption.h"
@@ -17,6 +18,7 @@
 #include "Pokemon/Pokemon_CollectedPokemonInfo.h"
 #include "Pokemon/Pokemon_Types.h"
 #include "Pokemon/Pokemon_BoxCursor.h"
+#include "PokemonHome_LivingDexReport.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -43,17 +45,6 @@ public:
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
 
 private:
-    struct LivingDexEntry{
-        std::string species_slug;
-        std::string form_slug;
-        uint16_t nat_id;
-        PokemonType primary_type;
-        PokemonType secondary_type;
-        std::string slug;
-        bool has_gender_difference;
-    };
-
-
     enum class LivingDexStyle{
         SORTED_BY_FORMS,
         SORTED_BY_SPECIES,
@@ -76,9 +67,29 @@ private:
     // Currently the checks include: 
     // National Dex Id, Types (for regional forms), Gender (if no gender difference either is fine)
     // Shiny (if the user has selected to only include shinies in the living dex).
+    // The rule itself is fits_living_dex_entry() (PokemonHome_LivingDexReport.h).
     bool is_viable_for_dex(const LivingDexEntry& entry, const CollectedPokemonInfo& pokemonInfo, const std::string& normalized_ot_name);
 
     virtual void on_config_value_changed(void* object) override;
+
+    LivingDexFilter dex_filter(const std::string& normalized_ot_name) const;
+
+    // Works out what is missing from boxes that were read, and writes it to the
+    // log, the statistics and the files. `reject_boxes` are zero-based.
+    LivingDexReport make_list(
+        SingleSwitchProgramEnvironment& env, LivingDexListFiles& files,
+        const std::vector<LivingDexEntry>& living_dex_order,
+        const LivingDexSlots& living_dex_boxes_data, const LivingDexSlots& reject_boxes_data,
+        std::vector<size_t> reject_boxes, const LivingDexFilter& filter
+    );
+    // The program when only the list is wanted: reads the boxes and moves nothing.
+    void make_list_only(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context, size_t capacity,
+        const std::vector<LivingDexEntry>& living_dex_order, const LivingDexFilter& filter
+    );
+
+    // Nothing is moved, and no reject boxes are needed.
+    BooleanCheckBoxOption LIST_ONLY;
 
     // Working boxes
     SimpleIntegerOption<uint16_t> LIVING_DEX_START_BOX;
@@ -93,6 +104,13 @@ private:
     BooleanCheckBoxOption SHINY_DEX;
     OCR::LanguageOCROption OT_NAME_LANGUAGE;
     StringOption OT_NAME;
+
+    // What counts in the list of what is missing. The sorting does not look at it.
+    GroupOption COUNTING;
+    BooleanCheckBoxOption COUNT_GENDERS;
+    BooleanCheckBoxOption COUNT_REGIONAL_FORMS;
+    BooleanCheckBoxOption COUNT_GIGANTAMAX;
+    BooleanCheckBoxOption COUNT_OTHER_FORMS;
 
     // Setup options
     StringOption OUTPUT_FILE;

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Friend Delete (Nintendo Switch): vriendschapsverzoeken afwijzen.",
+ "<b>What to Do:</b>": "<b>Wat te doen:</b>",
+ "Delete friends": "Vrienden verwijderen",
+ "Decline friend requests": "Vriendschapsverzoeken afwijzen",
+ "<b>What you need:</b><br>Open the friend requests that you received: your user page on the HOME menu, then Add Friend. Put the cursor on the first request and start. The program declines them from there, one after the other: it can't choose who. Video output is required.<br>It reads the buttons on the screen and stops at a page that it doesn't know.<br>Not tested on a console yet.": "<b>Wat je nodig hebt:</b><br>Open de vriendschapsverzoeken die je hebt ontvangen: je gebruikerspagina in het HOME-menu, dan Vriend toevoegen. Zet de cursor op het eerste verzoek en start. Het programma wijst ze vanaf daar één voor één af: het kan niet kiezen wie. Videobeeld is nodig.<br>Het leest de knoppen op het scherm en stopt bij een pagina die het niet kent.<br>Nog niet op een console getest.",
+ "<b>Number of Friend Requests to Decline:</b><br>It also stops when there are no more.": "<b>Aantal vriendschapsverzoeken om af te wijzen:</b><br>Het stopt ook als er geen meer zijn.",
+ "<b>Console Language:</b><br>The language of the menus of the Switch itself.": "<b>Taal van de console:</b><br>De taal van de menu's van de Switch zelf.",
+ "<b>Button to Accept:</b><br>Open a friend request and look at its buttons. Type the words of the button to become friends, as your Switch shows them. The program stays away from it.": "<b>Knop om te accepteren:</b><br>Open een vriendschapsverzoek en kijk naar de knoppen. Typ de woorden van de knop om vrienden te worden, zoals je Switch ze toont. Het programma blijft daar vanaf.",
+ "<b>Button to Decline:</b><br>The words of the button to decline the request, as your Switch shows them.": "<b>Knop om af te wijzen:</b><br>De woorden van de knop om het verzoek af te wijzen, zoals je Switch ze toont."
+}

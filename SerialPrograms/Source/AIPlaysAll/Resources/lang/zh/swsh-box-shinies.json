@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll：Find Shinies in the Boxes（剑／盾）：列出盒子里的异色宝可梦，并把它们放在一起。",
+ "Look at every Pokémon in your boxes, make a list of the shinies and, if you want, put them together.": "查看盒子里的每只宝可梦，列出异色宝可梦，需要时还可以把它们放在一起。",
+ "Put the Shinies Together": "把异色宝可梦放在一起",
+ "<b>Move Them to These Boxes:</b><br>The numbers of the boxes, with commas between them. Only boxes that you already have. A shiny only goes to a slot that is empty, and shinies that are already in one of these boxes stay there. The program looks after every move whether the shiny arrived, and stops if it did not. It never releases a Pokémon and it does not save the game. Save the game yourself before you start, and look at your boxes before you save again.": "<b>移到这些盒子：</b><br>盒子的编号，用逗号隔开。只能填你已经拥有的盒子。异色宝可梦只会移到空位，已经在这些盒子里的异色宝可梦会留在原处。每次移动后程序都会检查它是否到位，没有到位就停止。程序绝不会放生宝可梦，也不会存档。开始之前请自己存档，再次存档之前请先看看你的盒子。",
+ "<b>What you need:</b><br>Open the boxes in the game and go to the first box that you want to check. Leave the cursor in the box. At the top of the screen, next to X, the first of the three choices must be on: \"Sort Pokémon\". Two boxes next to each other need different names.<br>The program takes about 30 seconds for a full box. The list is in the log, in the notification and in a text file in the folder <i>PokemonSwSh-Shinies</i> of your user files.<br>It does not change anything in your boxes unless you turn on <i>Put the Shinies Together</i>.<br>Not tested on a console yet.": "<b>你需要：</b><br>在游戏中打开盒子，切换到要检查的第一个盒子。让光标停在盒子里。画面上方 X 旁边的三个选项中，必须选中第一个（英文为“Sort Pokémon”）。相邻的两个盒子需要有不同的名称。<br>一个装满的盒子大约需要 30 秒。列表会出现在日志、通知，以及用户文件的 <i>PokemonSwSh-Shinies</i> 文件夹中的文本文件里。<br>除非打开<i>把异色宝可梦放在一起</i>，否则不会改动盒子里的任何东西。<br>尚未在主机上测试过。",
+ "<b>Game Language:</b><br>For the names in the list. Without it the list only has the places.": "<b>游戏语言：</b><br>用于列表中的名称。不选择则列表只有位置。",
+ "<b>Number of the First Box:</b><br>The box that is open now. The list counts from here.": "<b>第一个盒子的编号：</b><br>现在打开的盒子。列表从这里开始计数。",
+ "<b>Number of Boxes:</b><br>Check this many boxes, this one and the ones to the right of it.": "<b>盒子数量：</b><br>检查这么多个盒子：当前盒子和它右边的盒子。"
+}

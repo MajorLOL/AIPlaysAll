@@ -7,7 +7,6 @@
 
 #include <errno.h>
 #include <chrono>
-#include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
@@ -20,6 +19,7 @@
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "AIPlaysAll_CardClaim.h"
 #include "AIPlaysAll_Firmware.h"
+#include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_BoardFirmware.h"
 
 namespace PokemonAutomation{
@@ -99,7 +99,7 @@ void put_firmware_on_board(
     //  esptool opens the port itself. The claim was only to ask.
     release_board_port(port);
 
-    const FlashTool tool = find_flash_tool(QCoreApplication::applicationDirPath());
+    const FlashTool tool = find_flash_tool(this_program_folder());
     if (!tool.found){
         throw UserSetupError(env.logger(), "The flash tool (esptool) is not on this computer.");
     }

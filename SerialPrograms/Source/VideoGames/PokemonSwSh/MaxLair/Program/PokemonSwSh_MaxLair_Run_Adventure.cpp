@@ -5,7 +5,9 @@
  */
 
 #include "CommonFramework/Exceptions/OperationFailedException.h"
+#include "CommonFramework/Exceptions/ProgramFinishedException.h"
 #include "CommonFramework/ErrorReports/ErrorReports.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
@@ -19,6 +21,45 @@ namespace PokemonAutomation{
 namespace NintendoSwitch{
 namespace PokemonSwSh{
 namespace MaxLairInternal{
+
+
+//  AIPlaysAll: Stop the program if a Switch has reached the player's limit for the
+//  ore. At this point, all the Switches have pressed B to get out of the lobby.
+void stop_if_out_of_ore(
+    MultiSwitchProgramEnvironment& env, CancellableScope& scope,
+    AdventureRuntime& runtime
+){
+    std::string message;
+    size_t index = 0;
+    for (size_t c = 0; c < env.consoles(); c++){
+        const std::string& str = runtime.consoles[c].ore.stop_message();
+        if (str.empty()){
+            continue;
+        }
+        if (message.empty()){
+            index = c;
+        }else{
+            message += "\n";
+        }
+        message += "Console " + std::to_string(c) + ": " + str;
+    }
+    if (message.empty()){
+        return;
+    }
+
+    ConsoleHandle& console = env.console(index);
+    VideoSnapshot screenshot = console.video().snapshot();
+    if (runtime.go_home_when_done){
+        env.run_in_parallel<ProController>(scope, [&](ConsoleHandle&, ProControllerContext& context){
+            pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY_SAFE0);
+        });
+    }
+    env.update_stats();
+    throw_and_log<ProgramFinishedException>(
+        console.logger(),
+        std::move(message), &console, std::move(screenshot.frame)
+    );
+}
 
 
 AdventureResult run_adventure(
@@ -44,9 +85,17 @@ AdventureResult run_adventure(
         runtime.session_stats,
         runtime.consoles
     )){
+        stop_if_out_of_ore(env, scope, runtime);
         runtime.session_stats.add_error();
         return AdventureResult::START_ERROR;
     }
+
+    //  AIPlaysAll: While the host earns ore, it plays against any boss. So this
+    //  adventure says nothing about the path in the slot.
+    //  Get this now. It can change at the end of the adventure.
+    const bool other_path = boss_slot != 0 && runtime.consoles[runtime.host_index].ore.earning();
+    const uint64_t path_runs = runtime.path_stats.runs();
+    const uint64_t path_wins = runtime.path_stats.wins();
 
     uint64_t epoch = 0;
     SpinLock lock;
@@ -70,7 +119,8 @@ AdventureResult run_adventure(
             size_t index = console.index();
             action = run_state_iteration(
                 runtime, index,
-                env, console, context, boss_slot != 0 && console.index() == runtime.host_index,
+                env, console, context,
+                boss_slot != 0 && !other_path && console.index() == runtime.host_index,
                 state_tracker, runtime.actions,
                 *entrance[index]
             );
@@ -98,6 +148,10 @@ AdventureResult run_adventure(
         }
     });
 
+    if (other_path){
+        runtime.path_stats.restore(path_runs, path_wins);
+    }
+
     std::string boss = state_tracker.infer_actual_state(0).boss;
     if (!boss.empty()){
         runtime.last_boss = std::move(boss);
@@ -122,6 +176,7 @@ void loop_adventures(
     size_t host_index, size_t boss_slot,
     const EndBattleDecider& decider,
     bool go_home_when_done,
+    const OreLimits& ore_limits,
     HostingSettings& HOSTING,
     TouchDateIntervalOption& TOUCH_DATE_INTERVAL,
     EventNotificationOption& notification_status,
@@ -135,6 +190,7 @@ void loop_adventures(
         consoles,
         decider,
         go_home_when_done,
+        ore_limits,
         HOSTING,
         notification_status,
         notification_shiny,

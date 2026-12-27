@@ -10,6 +10,7 @@
 #include <string>
 #include <set>
 #include <map>
+#include <vector>
 #include "Pokemon/Pokemon_Types.h"
 
 namespace PokemonAutomation{
@@ -56,6 +57,7 @@ struct MaxLairMon{
 
 const std::map<size_t, std::string>& all_bosses_by_dex();
 bool is_boss(const std::string& slug);
+std::vector<std::string> all_rental_slugs();
 
 const MaxLairMon& get_maxlair_mon(const std::string& slug);
 const MaxLairMon* get_maxlair_mon_nothrow(const std::string& slug);

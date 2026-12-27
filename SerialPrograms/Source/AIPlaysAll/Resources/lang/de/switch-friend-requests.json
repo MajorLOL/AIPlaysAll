@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Friend Delete (Nintendo Switch): Freundschaftsanfragen ablehnen.",
+ "<b>What to Do:</b>": "<b>Was zu tun ist:</b>",
+ "Delete friends": "Freunde löschen",
+ "Decline friend requests": "Freundschaftsanfragen ablehnen",
+ "<b>What you need:</b><br>Open the friend requests that you received: your user page on the HOME menu, then Add Friend. Put the cursor on the first request and start. The program declines them from there, one after the other: it can't choose who. Video output is required.<br>It reads the buttons on the screen and stops at a page that it doesn't know.<br>Not tested on a console yet.": "<b>Was du brauchst:</b><br>Öffne die Freundschaftsanfragen, die du erhalten hast: deine Nutzerseite im HOME-Menü, dann Freund hinzufügen. Setze den Cursor auf die erste Anfrage und starte. Das Programm lehnt sie von dort an nacheinander ab: Es kann nicht aussuchen, wen. Eine Videoausgabe ist nötig.<br>Es liest die Tasten auf dem Bildschirm und hält bei einer Seite an, die es nicht kennt.<br>Noch nicht auf einer Konsole getestet.",
+ "<b>Number of Friend Requests to Decline:</b><br>It also stops when there are no more.": "<b>Anzahl der abzulehnenden Freundschaftsanfragen:</b><br>Es hält auch an, wenn keine mehr da sind.",
+ "<b>Console Language:</b><br>The language of the menus of the Switch itself.": "<b>Sprache der Konsole:</b><br>Die Sprache der Menüs der Switch selbst.",
+ "<b>Button to Accept:</b><br>Open a friend request and look at its buttons. Type the words of the button to become friends, as your Switch shows them. The program stays away from it.": "<b>Taste zum Annehmen:</b><br>Öffne eine Freundschaftsanfrage und sieh dir die Tasten an. Tippe die Wörter der Taste ein, mit der ihr Freunde werdet, so wie deine Switch sie zeigt. Das Programm lässt sie in Ruhe.",
+ "<b>Button to Decline:</b><br>The words of the button to decline the request, as your Switch shows them.": "<b>Taste zum Ablehnen:</b><br>Die Wörter der Taste, die die Anfrage ablehnt, so wie deine Switch sie zeigt."
+}

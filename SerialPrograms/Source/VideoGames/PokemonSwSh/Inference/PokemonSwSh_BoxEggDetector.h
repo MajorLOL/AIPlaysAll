@@ -24,7 +24,8 @@ enum class SlotLocation{
 
 class BoxEggDetector : public StaticScreenDetector{
 public:
-    BoxEggDetector(SlotLocation side, uint8_t row, double min_euclidean_distance = 100, Color color = COLOR_BLUE);
+    //  AIPlaysAll: "column" is for the box. The party has only one.
+    BoxEggDetector(SlotLocation side, uint8_t row, double min_euclidean_distance = 100, Color color = COLOR_BLUE, uint8_t column = 0);
 
     virtual void make_overlays(VideoOverlaySet& items) const override;
     virtual bool detect(const ImageViewRGB32& screen) override;

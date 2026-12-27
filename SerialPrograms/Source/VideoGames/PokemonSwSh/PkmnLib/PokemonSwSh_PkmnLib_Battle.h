@@ -28,6 +28,10 @@ double damage_score(
     size_t moveIdx, const Field& field, bool multipleTargets = false
 );
 
+//  AIPlaysAll: The type that this move has as a Max Move, which also says what its
+//  extra effect is. Type::none if it becomes a Max Guard.
+Type max_move_type(const Pokemon& attacker, size_t moveIdx, const Field& field);
+
 
 }
 }

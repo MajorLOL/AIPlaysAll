@@ -28,10 +28,66 @@ The capture card works through Video4Linux (V4L2), as in Pokémon Automation.
 The Mac version is **not signed by Apple** (that needs a paid Apple Developer account). macOS therefore says that it cannot check the program the first time.
 
 1. Open the .dmg and drag the folder `AIPlaysAll` to your Applications folder or your home folder (not only the app: the folders `Resources`, `Firmware` and `Scripts` must stay next to it).
-2. Right-click `AIPlaysAll.app` and choose **Open**, then **Open** again. On newer macOS: try to open it once, then go to *System Settings > Privacy & Security* and click **Open Anyway**.
-3. macOS asks for the camera (the capture card) and the microphone (its sound): allow both.
+2. Try to open `AIPlaysAll.app` once. macOS says that it cannot check it. Then go to *System Settings > Privacy & Security*, scroll down to *Security* and click **Open Anyway** (that button is there for about an hour), and type the password of your Mac. Up to macOS 14, a right-click on the app and **Open** does the same.
+3. macOS asks for the camera (the capture card) and the microphone (its sound): allow both. Clicked it away? *System Settings > Privacy & Security > Camera*, and *Microphone*: turn AIPlaysAll on, and start the program again.
 
-Or, in Terminal, once: `xattr -dr com.apple.quarantine ~/Applications/AIPlaysAll`.
+Or, in Terminal, once, with the folder where you put it: `xattr -dr com.apple.quarantine /Applications/AIPlaysAll`.
+
+## The ESP32-S3 board on a Mac
+
+**Nobody has walked through this on a Mac yet.** It is put together from what the program does and from the pages of Apple and of the makers of the chips. Please tell us where it is wrong (the issue form "Tester report").
+
+You need an ESP32-S3 board with **two** USB ports, and two USB cables that carry data (some only charge).
+
+### 1. Which port goes where
+
+- The port labeled **COM** or **UART** goes into the **Mac**.
+- The port labeled **USB** or **OTG** goes into the **Switch dock**.
+
+They are not interchangeable. On a MacBook with Apple silicon, macOS asks **"Do you want to connect the USB accessory to this Mac?"**: click **Allow**. Without it the board gets power, but the Mac does not see it. Clicked it away? Unplug the board, unlock the Mac and plug it in again, or look at *System Settings > Privacy & Security > Accessories*. A Mac mini, iMac or Mac Studio does not ask this.
+
+### 2. Its name on a Mac
+
+There are no COM ports on a Mac. A port has a name that starts with `/dev/cu.`; which one depends on the chip between the USB port and the board. The setup shows the chip next to the port.
+
+| Chip of the board | Name of the port | Driver |
+|---|---|---|
+| CP2102, CP2102N (Silicon Labs) | `cu.usbserial-...`, or `cu.SLAB_USBtoUART` with the driver of Silicon Labs | Recent macOS seems to have one of its own (people report it from macOS 14 on). Only if no port shows up: [the driver of Silicon Labs](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers). |
+| CH343, CH9102 (WCH) | `cu.usbmodem...` without a driver, `cu.wchusbserial...` with the driver of WCH | macOS knows it as a plain serial port. That is enough to talk to the board, but putting the firmware on it may fail: then install [the driver of WCH](https://github.com/WCHSoftGroup/ch34xser_macos). |
+| CH340 (WCH) | `cu.wchusbserial...` or `cu.usbserial-...` | [The driver of WCH](https://github.com/WCHSoftGroup/ch34xser_macos), when no port shows up. |
+| ESP32-S3: you plugged in the port labeled USB | `cu.usbmodem...` | That is the wrong port. Use the one labeled COM or UART. |
+
+Not sure which port is the board? In Terminal, run `ls /dev/cu.*` without the board and again with it: the name that is new is the board. (`cu.Bluetooth-Incoming-Port` and `cu.debug-console` belong to the Mac. Every port also exists as `tty.`: use the one with `cu.`.)
+
+After installing a driver of WCH or Silicon Labs, macOS wants a yes for it: open the app that came with it and click Install, turn it on under *System Settings > General > Login Items & Extensions > Driver Extensions*, and plug the board in again.
+
+### 3. Put the firmware on it from the setup
+
+1. The Mac version does not have the flash tool **esptool** in it (the Windows version does). Install [Homebrew](https://brew.sh), and then in Terminal: `brew install esptool`. The setup finds it there. Without Homebrew: download `esptool-...-macos-arm64.tar.gz` from [its releases](https://github.com/espressif/esptool/releases), and put the file `esptool` from it in a folder `Tools/esptool` next to `AIPlaysAll.app`.
+2. In the setup, choose the Switch and the ESP32-S3, and follow the steps. At **Flash the firmware**, pick the port of the table above and the newest version, and press **Flash now**.
+3. Press **RST** (or EN, RESET) on the board, or unplug both cables and plug them in again.
+4. On the Switch: *System Settings > Controllers and Sensors > Pro Controller Wired Communication* on.
+5. In the program: **Serial: PABotBase2**, the same port (it starts with `cu.`), and **NS1: Wired Pro Controller**.
+
+### 4. When it does not work
+
+- **No new port:** another cable first, then another USB port of the Mac without a hub in between, then the accessory question of step 1, then the driver of step 2.
+- **"The flash tool (esptool) was not found":** see step 3. Open the page of the setup again after you installed it.
+- **It does not connect to the board while flashing:** hold the button **BOOT** on the board, press **RST** once, let go of BOOT, and press *Try again*. With a CH343 or CH9102, install the driver of WCH and pick the port `cu.wchusbserial...`.
+- **The port is in use:** close other programs that have it open (Arduino IDE, a serial monitor, another AIPlaysAll).
+- **macOS asks to install the "command line developer tools":** that is for the Python of macOS. AIPlaysAll does not need them: click Cancel.
+
+### 5. Without the setup, in Terminal
+
+Go to the folder that has `AIPlaysAll.app` in it, and fill in your own port and the newest file of the folder `Firmware`:
+
+```
+cd /Applications/AIPlaysAll
+ls /dev/cu.* Firmware
+esptool --chip esp32s3 --port /dev/cu.usbmodem101 --baud 460800 write-flash 0x0 Firmware/PABotBase2-ESP32-S3-2026102500.bin
+```
+
+(esptool older than version 5 calls it `write_flash`.) It is done when it says "Hash of data verified". This replaces everything that was on the board.
 
 ## What is different from Windows
 

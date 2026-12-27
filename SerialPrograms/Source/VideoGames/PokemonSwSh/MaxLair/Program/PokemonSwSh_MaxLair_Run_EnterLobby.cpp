@@ -4,6 +4,7 @@
  *
  */
 
+#include <set>
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/ImageTools/ImageStats.h"
@@ -13,6 +14,7 @@
 #include "CommonTools/Images/ImageFilter.h"
 #include "CommonTools/Images/SolidColorTest.h"
 #include "CommonTools/Async/InferenceRoutines.h"
+#include "CommonTools/OCR/OCR_NumberReader.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_SelectionArrowFinder.h"
@@ -72,11 +74,43 @@ public:
 
 
 
+const ImageFloatBox ORE_QUANTITY_BOX(0.945, 0.010, 0.0525, 0.050);
+
+//  Returns the "xNNN" above the prompt to pay ore. Negative if it isn't readable.
+int16_t read_ore(Logger& logger, const ImageViewRGB32& screen){
+    ImageRGB32 image = to_blackwhite_rgb32_range(
+        extract_box_reference(screen, ORE_QUANTITY_BOX),
+        true,
+        0xff808080, 0xffffffff
+    );
+    ImageRGB32 filtered = pad_image(image, 10, 0xffffffff);
+    int ore = OCR::read_number(logger, filtered);
+    return ore < 0 || ore > 999 ? (int16_t)-1 : (int16_t)ore;
+}
+
+//  AIPlaysAll: The program stops or changes what it does because of this number,
+//  so don't trust it until it has read the same two times.
+int16_t read_ore(VideoStream& stream, ProControllerContext& context){
+    std::set<int16_t> seen;
+    for (size_t c = 0; c < 5; c++){
+        if (c != 0){
+            context.wait_for(200ms);
+        }
+        int16_t ore = read_ore(stream.logger(), stream.video().snapshot());
+        if (ore >= 0 && !seen.insert(ore).second){
+            return ore;
+        }
+    }
+    stream.log("Unable to read the ore.", COLOR_RED);
+    return -1;
+}
+
+
 std::shared_ptr<const ImageRGB32> enter_lobby(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     size_t boss_slot, bool connect_to_internet,
-    ReadableQuantity999& ore
+    OreKeeper& ore
 ){
     pbf_mash_button(context, BUTTON_B, 2000ms);
 
@@ -95,7 +129,7 @@ std::shared_ptr<const ImageRGB32> enter_lobby(
     //  first two rows, pushing the stddev sum right up against the is_solid limit so the prompt
     //  is missed (and then "Boss Slot" silently falls back to Slot 1, see issue #1925).
     OverlayBoxScope ore_box(stream.overlay(), {0.930, 0.052, 0.065, 0.008});
-    OverlayBoxScope ore_quantity(stream.overlay(), {0.945, 0.010, 0.0525, 0.050});
+    OverlayBoxScope ore_quantity(stream.overlay(), ORE_QUANTITY_BOX);
 
     size_t arrow_count = 0;
     size_t ore_dialog_count = 0;
@@ -142,34 +176,53 @@ std::shared_ptr<const ImageRGB32> enter_lobby(
                 stream.log("Need to pay ore.", COLOR_PURPLE);
 
                 arrow_count = 0;
-                ImageRGB32 image = to_blackwhite_rgb32_range(
-                    extract_box_reference(screen, ore_quantity),
-                    true,
-                    0xff808080, 0xffffffff
-                );
-                ImageRGB32 filtered = pad_image(image, 10, 0xffffffff);
-                ore.update_with_ocr(stream.logger(), filtered);
-
-                if (ore.quantity < 20){
+                bool was_earning = ore.earning();
+                switch (ore.on_ask_to_pay(read_ore(stream, context))){
+                case OreKeeper::Decision::PAY:
+                    break;
+                case OreKeeper::Decision::UNREADABLE:
                     OperationFailedExceptionWithScreenshot::fire(
                         ErrorReportMode::NO_ERROR_REPORT,
-                        "You have less than 20 ore. Program stopped. (Quantity: " + ore.to_str() + ")",
+                        "Unable to read how much ore you have. Program stopped before paying.",
                         stream
                     );
+                case OreKeeper::Decision::STOP:
+                    if (ore.limits().keep == OreLimits().keep){
+                        OperationFailedExceptionWithScreenshot::fire(
+                            ErrorReportMode::NO_ERROR_REPORT,
+                            "You have less than 20 ore. Program stopped. (Quantity: " + ore.last_seen().to_str() + ")",
+                            stream
+                        );
+                    }
+                    //  This is the player's own limit, so it's not an error.
+                    //  Say no to paying. The caller stops all the Switches.
+                    ore.set_stop_message(
+                        "Stopped to keep " + std::to_string(ore.limits().keep) +
+                        " Dynite Ore. (You have: " + ore.last_seen().to_str() + ")"
+                    );
+                    stream.log(ore.stop_message(), COLOR_PURPLE);
+                    pbf_mash_button(context, BUTTON_B, 5000ms);
+                    context.wait_for_all_requests();
+                    return std::make_shared<ImageRGB32>();
+                }
+                if (!was_earning && ore.earning()){
+                    stream.log("Low on ore. Finishing adventures until there is enough again.", COLOR_PURPLE);
                 }
 
                 ore_dialog_count++;
                 if (ore_dialog_count >= 2){
                     OperationFailedExceptionWithScreenshot::fire(
                         ErrorReportMode::NO_ERROR_REPORT,
-                        "Unable to start adventure. Are you out of ore? (Quantity: " + ore.to_str() + ")",
+                        "Unable to start adventure. Are you out of ore? (Quantity: " + ore.last_seen().to_str() + ")",
                         stream
                     );
                 }
             }else if (arrow_count == 2){
                 //  Select a boss.
                 stream.log("Detected boss selection.");
-                if (boss_slot > 0){
+                //  Finishing an adventure can use up its path. So while earning ore,
+                //  play against any boss to keep the path in the slot.
+                if (boss_slot > 0 && !ore.earning()){
                     for (size_t c = 1; c < boss_slot; c++){
                         pbf_press_dpad(context, DPAD_DOWN, 160ms, 400ms);
                     }
@@ -229,6 +282,33 @@ std::shared_ptr<const ImageRGB32> enter_lobby(
 
 
 
+//  The number of ore on that same prompt.
+class Test_MaxLairEnterLobbyOreQuantity : public ImageUnitTest{
+public:
+    Test_MaxLairEnterLobbyOreQuantity(const std::string& image, int16_t expected)
+        : ImageUnitTest("PokemonSwSh::MaxLairEnterLobbyOreQuantity - " + image, {image})
+        , m_expected(expected)
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        int16_t ore = read_ore(logger, images[0]);
+        if (ore == m_expected){
+            return UnitTestResult(true);
+        }
+        return UnitTestResult(
+            UnitTestResult::FAILED,
+            "Expected " + std::to_string(m_expected) + ", got " + std::to_string(ore)
+        );
+    }
+
+private:
+    int16_t m_expected;
+};
+
+
 //  The ore-payment prompt check of enter_lobby(): the bar behind the "pay N ore?" dialog is a
 //  solid warm color. Regression test for #1925: on captures where the "xNNN" ore counter above
 //  the bar causes block-compression ringing, the check used to sit right at the is_solid stddev
@@ -262,6 +342,10 @@ private:
 void add_tests_MaxLairEnterLobbyOrePrompt(UnitTestDatabase& database){
     database.add<Test_MaxLairEnterLobbyOrePrompt>(
         "PokemonSwSh/MaxLair_EnterLobbyOrePrompt/MiraBox_macOS_Japanese_OrePaymentPrompt.png"
+    );
+    database.add<Test_MaxLairEnterLobbyOreQuantity>(
+        "PokemonSwSh/MaxLair_EnterLobbyOrePrompt/MiraBox_macOS_Japanese_OrePaymentPrompt.png",
+        (int16_t)379
     );
 }
 }

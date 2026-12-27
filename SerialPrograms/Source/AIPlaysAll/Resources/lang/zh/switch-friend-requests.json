@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Friend Delete（Nintendo Switch）：拒绝好友申请。",
+ "<b>What to Do:</b>": "<b>要做什么：</b>",
+ "Delete friends": "删除好友",
+ "Decline friend requests": "拒绝好友申请",
+ "<b>What you need:</b><br>Open the friend requests that you received: your user page on the HOME menu, then Add Friend. Put the cursor on the first request and start. The program declines them from there, one after the other: it can't choose who. Video output is required.<br>It reads the buttons on the screen and stops at a page that it doesn't know.<br>Not tested on a console yet.": "<b>你需要：</b><br>打开你收到的好友申请：HOME 菜单中的用户页面，然后选择添加好友。把光标放在第一个申请上，然后开始。程序会从那里开始逐个拒绝，不能选择拒绝谁。需要视频输出。<br>程序会读取屏幕上的按钮，遇到不认识的页面就停止。<br>尚未在主机上测试。",
+ "<b>Number of Friend Requests to Decline:</b><br>It also stops when there are no more.": "<b>要拒绝的好友申请数量：</b><br>没有更多申请时也会停止。",
+ "<b>Console Language:</b><br>The language of the menus of the Switch itself.": "<b>主机语言：</b><br>Switch 主机菜单的语言。",
+ "<b>Button to Accept:</b><br>Open a friend request and look at its buttons. Type the words of the button to become friends, as your Switch shows them. The program stays away from it.": "<b>接受按钮：</b><br>打开一个好友申请，查看其中的按钮。按 Switch 显示的内容输入成为好友的按钮文字。程序不会碰这个按钮。",
+ "<b>Button to Decline:</b><br>The words of the button to decline the request, as your Switch shows them.": "<b>拒绝按钮：</b><br>拒绝申请的按钮文字，按 Switch 显示的内容输入。"
+}

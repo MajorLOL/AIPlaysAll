@@ -5,13 +5,17 @@
  */
 
 #include "Common/Cpp/PrettyPrint.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
+#include "CommonTools/Async/InferenceRoutines.h"
 #include "CommonTools/StartupChecks/StartProgramChecks.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
+#include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
+#include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.h"
 #include "PokemonSwSh_RaidItemFarmerOKHO.h"
@@ -39,12 +43,45 @@ RaidItemFarmerOHKO_Descriptor::RaidItemFarmerOHKO_Descriptor()
 
 
 
+RaidItemFarmerOHKO_Console::RaidItemFarmerOHKO_Console(std::string label, bool host)
+    : GroupOption(std::move(label), LockMode::LOCK_WHILE_RUNNING)
+    , m_host(host)
+    , HOST_LABEL("This Switch hosts the raids. It closes the game before the end of each raid to keep the den, so it can't catch anything.")
+    , MOVE_SLOT(
+        "<b>Move Slot:</b><br>Attack with this move. (1 is the top one)<br>"
+        "For the other moves the battle menu must be open when the program attacks. "
+        "If it picks the wrong thing, increase the \"Raid Start to Attack Delay\".",
+        LockMode::LOCK_WHILE_RUNNING,
+        1, 1, 4
+    )
+    , CATCH(
+        "<b>Catch:</b><br>Catch the " + STRING_POKEMON + " with the ball that the game shows first.<br>"
+        "You need enough of that ball and room in your boxes. In the options of the game, "
+        "set Send to Boxes to Automatic and Give Nicknames to Don't Give.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+{
+    if (host){
+        PA_ADD_STATIC(HOST_LABEL);
+    }
+    PA_ADD_OPTION(MOVE_SLOT);
+    if (!host){
+        PA_ADD_OPTION(CATCH);
+    }
+}
+
+
 RaidItemFarmerOHKO::RaidItemFarmerOHKO()
     : BACKUP_SAVE(
         "<b>Load Backup Save:</b><br>For backup save soft-locking method.",
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , CONSOLE0("Switch 0 (Top Left)", true)
+    , CONSOLE1("Switch 1 (Top Right)", false)
+    , CONSOLE2("Switch 2 (Bottom Left)", false)
+    , CONSOLE3("Switch 3 (Bottom Right)", false)
 //    , m_advanced_options(
 //        "<font size=4><b>Advanced Options:</b> You should not need to touch anything below here.</font>"
 //    )
@@ -80,6 +117,11 @@ RaidItemFarmerOHKO::RaidItemFarmerOHKO()
         LockMode::LOCK_WHILE_RUNNING,
         "18 s"
     )
+    , CATCH_TO_OVERWORLD_DELAY0(
+        "<b>Catch to Overworld Delay:</b><br>Time from when you throw the ball to when you return to the overworld. This is only for a Switch that catches.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "45 s"
+    )
     , TOUCH_DATE_INTERVAL0(
         "<b>Rollover Prevention:</b><br>Prevent the den from rolling over by periodically touching the date. If set to zero, this feature is disabled.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -87,6 +129,10 @@ RaidItemFarmerOHKO::RaidItemFarmerOHKO()
     )
 {
     PA_ADD_OPTION(BACKUP_SAVE);
+    PA_ADD_OPTION(CONSOLE0);
+    PA_ADD_OPTION(CONSOLE1);
+    PA_ADD_OPTION(CONSOLE2);
+    PA_ADD_OPTION(CONSOLE3);
 //    PA_ADD_STATIC(m_advanced_options);
     PA_ADD_OPTION(WAIT_FOR_STAMP_DELAY0);
     PA_ADD_OPTION(ENTER_STAMP_MASH_DURATION0);
@@ -94,7 +140,64 @@ RaidItemFarmerOHKO::RaidItemFarmerOHKO()
     PA_ADD_OPTION(RAID_START_TO_ATTACK_DELAY0);
     PA_ADD_OPTION(ATTACK_TO_CATCH_DELAY0);
     PA_ADD_OPTION(RETURN_TO_OVERWORLD_DELAY0);
+    PA_ADD_OPTION(CATCH_TO_OVERWORLD_DELAY0);
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL0);
+
+    RaidItemFarmerOHKO::update_active_consoles(2);
+}
+
+const RaidItemFarmerOHKO_Console& RaidItemFarmerOHKO::console_options(size_t index) const{
+    switch (index){
+    case 0:  return CONSOLE0;
+    case 1:  return CONSOLE1;
+    case 2:  return CONSOLE2;
+    default: return CONSOLE3;
+    }
+}
+void RaidItemFarmerOHKO::update_active_consoles(size_t switch_count){
+    CONSOLE2.set_visibility(switch_count > 2 ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+    CONSOLE3.set_visibility(switch_count > 3 ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+}
+
+
+//  Attack with a move. This always takes 5 seconds.
+void attack_in_raid(ProControllerContext& context, uint8_t move_slot){
+    Milliseconds mash_duration = 5000ms;
+    if (move_slot > 1){
+        //  Go into the moves, out and in again. So this still gets there if the
+        //  menu isn't open yet at the first button.
+        pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+        pbf_press_button(context, BUTTON_B, 160ms, 640ms);
+        pbf_press_button(context, BUTTON_A, 160ms, 640ms);
+        mash_duration -= 2400ms;
+        for (uint8_t c = 1; c < move_slot; c++){
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 240ms);
+            mash_duration -= 400ms;
+        }
+    }
+    pbf_mash_button(context, BUTTON_A, mash_duration);
+}
+
+//  Without a picture, this waits as long as it does for a Switch that doesn't
+//  catch. With a picture, it goes on as soon as the menu shows up.
+void RaidItemFarmerOHKO::wait_for_catch_menu(ConsoleHandle& console, ProControllerContext& context) const{
+    if (!console.video().snapshot()){
+        pbf_wait(context, ATTACK_TO_CATCH_DELAY0);
+        return;
+    }
+    context.wait_for_all_requests();
+    RaidCatchWatcher detector(console.overlay());
+    int ret = wait_until(
+        console, context,
+        ATTACK_TO_CATCH_DELAY0.get() + 10s,
+        {detector}
+    );
+    if (ret == 0){
+        console.log("Detected catch menu.");
+        context.wait_for(250ms);
+    }else{
+        console.log("Unable to find the catch menu. Going on without it.", COLOR_RED);
+    }
 }
 
 void RaidItemFarmerOHKO::program(MultiSwitchProgramEnvironment& env, CancellableScope& scope){
@@ -168,7 +271,18 @@ void RaidItemFarmerOHKO::program(MultiSwitchProgramEnvironment& env, Cancellable
             [&](ConsoleHandle& console, ProControllerContext& context){
                 pbf_mash_button(context, BUTTON_A, RAID_START_MASH_DURATION0);
                 pbf_wait(context, RAID_START_TO_ATTACK_DELAY0);
-                pbf_mash_button(context, BUTTON_A, 5000ms);
+
+                const RaidItemFarmerOHKO_Console& options = console_options(console.index());
+                attack_in_raid(context, options.MOVE_SLOT);
+
+                if (options.catches()){
+                    wait_for_catch_menu(console, context);
+                    pbf_press_button(context, BUTTON_A, 160ms, 1840ms);     //  Catch
+                    pbf_mash_button(context, BUTTON_A, 1000ms);             //  Throw the ball
+                    pbf_mash_button(context, BUTTON_B, CATCH_TO_OVERWORLD_DELAY0);
+                    return;
+                }
+
                 pbf_wait(context, ATTACK_TO_CATCH_DELAY0);
 
                 if (console.index() == 0){
