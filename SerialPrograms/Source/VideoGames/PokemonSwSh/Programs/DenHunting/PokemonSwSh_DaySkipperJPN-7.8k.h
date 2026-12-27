@@ -12,6 +12,7 @@
 #include "Common/Cpp/Options/DateOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "PokemonSwSh_DaySkipperTownMap.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -36,6 +37,7 @@ public:
 private:
     SimpleIntegerOption<uint32_t> SKIPS;
     DateTimeOption START_DATE;
+    OpenTownMapOption OPEN_TOWN_MAP;    //  AIPlaysAll
 
     EventNotificationOption NOTIFICATION_PROGRESS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;

@@ -4162,6 +4162,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperStats.h
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_EventBeamFinder.cpp
