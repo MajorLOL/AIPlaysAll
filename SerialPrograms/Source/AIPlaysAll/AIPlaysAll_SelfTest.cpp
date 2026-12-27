@@ -409,10 +409,10 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
             bool usum_ok = false;
             bool android_ok = false;
             bool forza_ok = false;
-            int phone_ok = 0;
             int retro_ok = 0;
             bool retro_wrong = false;
             bool switch_ok = true;
+            int phone_ok = 0;
             const char* const OTHERS[] = {"mobile", "ps3", "xbox", "retro", "xbox360", "psremote", "xboxremote", "iphone", "psclassic", "wiiu", "psdirect", "xboxdirect", "steam", "vita", "3ds"};
             //  The lists of the Xbox 360, Remote Play, the iPhone and the PlayStation Classic, and their consoles.
             const std::map<QString, const char*> LATER{
@@ -497,9 +497,13 @@ int take_pictures(QApplication& application, MainWindow& window, const QString& 
                     switch_ok = switch_ok && fine;
                 }
             }
-            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || phone_ok != (int)PhoneGame::own_lists().size() || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
+            if (!go_ok || !ps3_ok || !xbox_ok || !wiiu_ok || !vita_ok || !n3ds_ok || !usum_ok || !android_ok || !forza_ok || retro_ok != 5 || later_ok != (int)LATER.size() || retro_wrong || !switch_ok){
                 failed++;
                 logger.log("UI test: the games are not divided over the consoles (Pokemon GO for the phone, AI Plays of the PlayStation 3, the original Xbox, the five retro consoles, the Xbox 360, Remote Play, the iPhone, the PlayStation Classic and the Wii U for them, the rest for the Switch)", COLOR_RED);
+            }
+            if (phone_ok != (int)PhoneGame::own_lists().size()){
+                failed++;
+                logger.log("UI test: a game of the phone is not in a tile of its own under the phone", COLOR_RED);
             }
         }
         //  The Wii U: the symbols to pair, as typed, and a touch on Claude's

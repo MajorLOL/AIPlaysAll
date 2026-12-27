@@ -8,6 +8,7 @@
 #define PokemonAutomation_MissingResourceTracker_H
 
 #include <unordered_set>
+#include <vector>
 #include <future>
 #include "Common/Cpp/Concurrency/Mutex.h"
 // #include "Common/Cpp/ListenerSet.h"
@@ -68,6 +69,10 @@ private:
     ProgramSession& m_session;
 
     std::unordered_set<std::shared_ptr<ResourceDownload>> m_missing_resources;
+
+    //  AIPlaysAll: every resource that was added, for the destructor. Only
+    //  used by the thread that makes this object.
+    std::vector<std::shared_ptr<ResourceDownload>> m_all_resources;
 
     bool m_is_accepting_jobs = true;
     Mutex m_lock;
