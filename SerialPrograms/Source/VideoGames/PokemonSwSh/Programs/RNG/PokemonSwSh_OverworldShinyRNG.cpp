@@ -366,6 +366,12 @@ void OverworldShinyRNG::log_estimate(
     const FixedSpawnSearch& search, const OverworldTargetFilter& filter
 ) const{
     const double chance = target_filter_chance(filter, search.spawn, search.luck, search.weather);
+    if (filter.mark == OverworldMarkFilter::WEATHER_MARK && search.weather == OverworldWeather::CLEAR){
+        throw UserSetupError(
+            env.console,
+            "There is no weather mark in clear weather. Choose another \"Mark\", or a spawn and a day with other weather."
+        );
+    }
     if (chance <= 0){
         throw UserSetupError(
             env.console,
@@ -384,7 +390,14 @@ void OverworldShinyRNG::log_estimate(
     const double max_advances = (double)(uint32_t)MAX_ADVANCES;
     const double total = total_advances_to_target(average, overhead, max_advances);
     const std::string distance = "about " + tostr_u_commas((int64_t)average) + " advances";
-    if (best_total * seconds_per_advance > MAX_TOTAL_SECONDS){
+    //  What could be asked before the filters below it came (a shiny with a nature, any mark or the
+    //  Rare Mark) is never refused: the player may be lucky.
+    const bool only_old_filters =
+        filter.shiny && (filter.mark <= OverworldMarkFilter::RARE_MARK) &&
+        std::all_of(filter.ivs.begin(), filter.ivs.end(), [](const ObservedShiny::Range& range){
+            return range.min == 0 && range.max == 31;
+        });
+    if (!only_old_filters && best_total * seconds_per_advance > MAX_TOTAL_SECONDS){
         throw UserSetupError(
             env.console,
             "On average this is " + distance + " away: even with the best Max Advances it takes about " +

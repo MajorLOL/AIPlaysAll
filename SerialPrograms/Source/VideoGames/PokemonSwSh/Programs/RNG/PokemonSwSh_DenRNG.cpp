@@ -649,8 +649,10 @@ struct SeedBlock{
 const size_t BLOCK_BITS = 20;
 //  Stop making equations when this few bits are left free.
 const size_t MIN_FREE_BITS = 10;
-//  Check the blocks when there are this many.
+//  Check the blocks when there are this many, or when they have this many seeds together (a few
+//  seconds): "stop", the progress and a seed that was found are looked at in between.
 const size_t BLOCKS_AT_ONCE = 4096;
+const uint64_t SEEDS_AT_ONCE = (uint64_t)1 << 28;
 
 
 class DenSearch{
@@ -782,7 +784,8 @@ private:
             block.count = (uint8_t)inside;
             std::copy(basis.begin(), basis.begin() + inside, block.basis.begin());
             m_blocks.emplace_back(block);
-            if (m_blocks.size() >= BLOCKS_AT_ONCE){
+            m_waiting += (uint64_t)1 << block.count;
+            if (m_blocks.size() >= BLOCKS_AT_ONCE || m_waiting >= SEEDS_AT_ONCE){
                 check_blocks();
                 if (stopped()){
                     return;
@@ -803,6 +806,7 @@ private:
 
     void check_blocks(){
         if (m_blocks.empty() || stopped()){
+            m_waiting = 0;
             m_blocks.clear();
             return;
         }
@@ -831,9 +835,8 @@ private:
             }
         }, m_blocks.size());
 
-        for (const SeedBlock& block : m_blocks){
-            m_done += (double)((uint64_t)1 << block.count);
-        }
+        m_done += (double)m_waiting;
+        m_waiting = 0;
         m_blocks.clear();
         if (m_progress){
             m_progress(std::min(m_done / m_candidates, 0.99));
@@ -855,6 +858,7 @@ private:
     std::vector<size_t> m_order;
 
     std::vector<SeedBlock> m_blocks;
+    uint64_t m_waiting = 0;     //  The seeds in m_blocks.
     double m_done = 0;
     bool m_finished = false;
     std::mutex m_lock;
@@ -867,7 +871,11 @@ private:
 
 
 double den_day_bits(const DenDay& day){
-    const double chance = ivs_chance(day) * (double)std::popcount(day.natures & ALL_NATURES) / 25;
+    //  Not sure how many numbers the ability and the gender take: one nature for each count, and
+    //  a wrong seed fits when one of them does. So the nature says less then.
+    const double nature = (double)std::popcount(day.natures & ALL_NATURES) / 25;
+    const size_t counts = std::max<size_t>(numbers_before_nature(day).counts.size(), 1);
+    const double chance = ivs_chance(day) * (1 - std::pow(1 - nature, (double)counts));
     return chance > 0 ? -std::log2(chance) : 1000;
 }
 
@@ -875,14 +883,18 @@ double den_day_bits(const DenDay& day){
 DenSearchPlan plan_den_search(const std::vector<DenDay>& days){
     DenSearchPlan ret;
     ret.candidates_log2 = 1000;
+    double best_cost = 1000;
     for (size_t c = 0; c < days.size(); c++){
         ret.total_bits += den_day_bits(days[c]);
         const DrawPlan plan = make_draw_plan(days[c]);
         if (plan.candidates <= 0){
             continue;
         }
+        //  A plan that leaves many ways out looks quick, but would often miss the seed.
         const double candidates = std::log2(plan.candidates);
-        if (candidates < ret.candidates_log2){
+        const double cost = candidates - std::log2(plan.coverage);
+        if (cost < best_cost){
+            best_cost = cost;
             ret.base_day = c;
             ret.candidates_log2 = candidates;
             ret.base_bits = den_day_bits(days[c]);

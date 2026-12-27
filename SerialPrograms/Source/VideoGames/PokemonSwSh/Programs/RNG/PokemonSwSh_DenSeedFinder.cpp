@@ -73,8 +73,9 @@ namespace{
 const double CHECKS_PER_SECOND_PER_THREAD = 30000000;
 //  A search of more than about 2^this seeds is not started: it takes days.
 const double MAX_CANDIDATES_LOG2 = 41;
-//  With less than this many bits from all days, too many seeds fit.
-const double MIN_TOTAL_BITS = 56;
+//  With less than this many bits from all days, more than one seed is expected to fit (about
+//  2^(64 - bits) wrong ones), and the search would be for nothing.
+const double MIN_TOTAL_BITS = 62;
 
 const EnumDropdownDatabase<DenGuaranteedIVs>& DenGuaranteedIVs_Database(){
     static const EnumDropdownDatabase<DenGuaranteedIVs> database({
@@ -226,7 +227,8 @@ DenRaidTable::DenRaidTable()
         "<b>Raids, one row per day, in a row:</b><br>"
         "IVs as HP/Atk/Def/SpA/SpD/Spe, like 31/4/20/31/6/29. A range like 20-22, or x for one you do not know, "
         "is allowed but makes the search slower or not possible. Ability and gender: of the species of that raid. "
-        "\"Not sure\" is always right, but slower.",
+        "\"Not sure\" is always right, but slower. For a Toxtricity leave the nature on \"Any\": the game may choose it in "
+        "another way.",
         LockMode::LOCK_WHILE_RUNNING
     )
 {
@@ -269,9 +271,10 @@ DenSeedFinder::DenSeedFinder()
         "the raids of two or three days in a row it finds that seed, and then lists the days on which the den has a "
         "shiny raid.<br>"
         "<b>What you need, for each day:</b> save in front of the den that has a raid. Catch the raid "
-        + STRING_POKEMON + " and write down its exact IVs (from its stats, with an IV calculator: the judge alone "
-        "is not enough) and its nature. Then close the game without saving, so that the den keeps its raid. Move "
-        "the date one day forward, and save again in front of the den.<br>"
+        + STRING_POKEMON + ", raise it to level 100 with Exp. Candies, and write down its nature and its exact IVs "
+        "(from its stats, with an IV calculator: the judge alone, or a low level, is not enough). Then close the "
+        "game without saving: the den keeps its raid, and you keep your candies. Move the date one day forward, "
+        "and save again in front of the den.<br>"
         "<b>How long:</b> with a raid of 1 guaranteed IV (1 or 2 stars) a few minutes on every core of this "
         "computer, with 2 (3 stars) about 13 times as long. Raids with more guaranteed IVs are only used to check."
     )
@@ -405,8 +408,8 @@ uint64_t DenSeedFinder::find_seed(ProgramEnvironment& env, CancellableScope& sco
     const double seconds = std::exp2(plan.candidates_log2) / (CHECKS_PER_SECOND_PER_THREAD * (double)threads);
     env.log(
         std::to_string(days.size()) + (days.size() == 1 ? " day" : " days") + " say " +
-        QString::number(plan.total_bits, 'f', 1).toStdString() + " bits (64 are needed for one seed). The equations "
-        "of day " + std::to_string(plan.base_day + 1) + " leave about 2^" +
+        QString::number(plan.total_bits, 'f', 1).toStdString() + " bits (more than 64 are needed for one seed, below 68 "
+        "a second one can fit too). The equations of day " + std::to_string(plan.base_day + 1) + " leave about 2^" +
         QString::number(plan.candidates_log2, 'f', 1).toStdString() + " seeds to check: about " +
         duration_text(seconds) + " with " + std::to_string(threads) + " threads. They cover " +
         QString::number(plan.coverage * 100, 'f', 1).toStdString() + "% of the ways the game can have made the raid.",
@@ -434,8 +437,16 @@ uint64_t DenSeedFinder::find_seed(ProgramEnvironment& env, CancellableScope& sco
     timer.start();
     const DenSearchResult result = find_den_seeds(
         days,
-        [](const std::function<void(size_t)>& function, size_t count){
-            GlobalThreadPools::computation_normal().run_in_parallel(function, 0, count, 1);
+        [&](const std::function<void(size_t)>& function, size_t count){
+            GlobalThreadPools::computation_normal().run_in_parallel(
+                [&](size_t index){
+                    if (scope.cancelled()){
+                        stop.store(true);
+                    }
+                    function(index);
+                },
+                0, count, 1
+            );
         },
         [&](double part){
             if (scope.cancelled()){
