@@ -7,6 +7,7 @@
 #include <sstream>
 #include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
@@ -107,6 +108,7 @@ TeraFarmerStopConditions::TeraFarmerStopConditions()
     PA_ADD_OPTION(MAX_CATCHES);
     PA_ADD_OPTION(STOP_ON_SHINY);
     PA_ADD_OPTION(STOP_ON_RARE_ITEMS);
+    PA_ADD_OPTION(STOP_ON_REWARDS);
 }
 
 
@@ -146,6 +148,7 @@ TeraSelfFarmer::TeraSelfFarmer()
         &NOTIFICATION_ERROR_RECOVERABLE,
         &NOTIFICATION_ERROR_FATAL,
     })
+    , m_rewards(STOP_CONDITIONS.STOP_ON_REWARDS)
 {
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(FILTER);
@@ -161,6 +164,17 @@ void TeraSelfFarmer::on_config_value_changed(void* object){
     STOP_CONDITIONS.STOP_ON_SHINY.set_visibility(
         CATCH_ON_WIN.enabled() ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
     );
+}
+
+std::string TeraSelfFarmer::check_validity() const{
+    std::string error = SingleSwitchProgramInstance::check_validity();
+    if (!error.empty()){
+        return error;
+    }
+    if (STOP_CONDITIONS.STOP_ON_REWARDS.current_rows() > 0 && !TeraRewardNameReader::languages()[LANGUAGE]){
+        return "\"Stop at Rewards\" needs the game language.";
+    }
+    return "";
 }
 
 
@@ -179,8 +193,36 @@ bool TeraSelfFarmer::run_raid(SingleSwitchProgramEnvironment& env, ProController
         return false;
     }
 
+    //  AIPlaysAll: the table and the language can change while the program is running.
+    const Language language = LANGUAGE;
+    if (STOP_CONDITIONS.STOP_ON_REWARDS.current_rows() > 0 && !TeraRewardNameReader::languages()[language]){
+        throw UserSetupError(env.console, "\"Stop at Rewards\" needs the game language.");
+    }
+    m_rewards.start_raid(language);
+    auto finish_rewards = [&]{
+        size_t unread_raids = m_rewards.end_raid();
+        if (unread_raids == 0){
+            return;
+        }
+        env.log("Unable to read the rewards of this raid, which is needed for \"Stop at Rewards\".", COLOR_RED);
+        stats.m_errors++;
+        env.update_stats();
+        if (unread_raids >= 3){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "Unable to read any reward in 3 raids in a row. Check the game language, or empty the table \"Stop at Rewards\".",
+                env.console
+            );
+        }
+    };
+
     if (!CATCH_ON_WIN.enabled()){
-        exit_tera_win_without_catching(env.program_info(), env.console, context, STOP_CONDITIONS.STOP_ON_RARE_ITEMS);
+        exit_tera_win_without_catching(
+            env.program_info(), env.console, context,
+            STOP_CONDITIONS.STOP_ON_RARE_ITEMS,
+            &m_rewards
+        );
+        finish_rewards();
         return true;
     }
 
@@ -199,7 +241,7 @@ bool TeraSelfFarmer::run_raid(SingleSwitchProgramEnvironment& env, ProController
     m_number_caught++;
     stats.m_caught++;
 
-    exit_tera_win_by_catching(
+    TeraResult result = exit_tera_win_by_catching(
         env, env.console, context,
         LANGUAGE,
         CATCH_ON_WIN.BALL_SELECT.slug(),
@@ -207,8 +249,15 @@ bool TeraSelfFarmer::run_raid(SingleSwitchProgramEnvironment& env, ProController
         NOTIFICATION_SHINY,
         STOP_CONDITIONS.STOP_ON_SHINY,
         STOP_CONDITIONS.STOP_ON_RARE_ITEMS,
-        &stats.m_shinies
+        &stats.m_shinies,
+        &m_rewards
     );
+    if (result == TeraResult::NOT_CATCHABLE){
+        m_number_caught--;
+        stats.m_caught--;
+        env.update_stats();
+    }
+    finish_rewards();
     return true;
 }
 
@@ -230,6 +279,7 @@ void TeraSelfFarmer::program(SingleSwitchProgramEnvironment& env, ProControllerC
     }
 
     m_number_caught = 0;
+    m_rewards.start_run();
 
     //  Connect the controller.
     pbf_press_button(context, BUTTON_L, 80ms, 80ms);

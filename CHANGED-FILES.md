@@ -659,6 +659,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlaceList.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRefusedMove.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h`
@@ -1441,6 +1442,23 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`, `PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/synchro-machine-farmer.json`; M `lang/de.json`, `es.json`, `fr.json` (the names of BP and the Terarium in the game)
 
+## Scarlet and Violet: the programs that players asked for (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Boxes/PokemonSV_BoxInfoReader.cpp`, `PokemonSV_BoxInfoReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Map/PokemonSV_OutbreakReader.cpp`, `PokemonSV_OutbreakReader.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_TeraRewardTable.cpp`, `PokemonSV_TeraRewardTable.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Boxes/PokemonSV_BoxSortPlan.cpp`, `PokemonSV_BoxSortPlan.h`, `PokemonSV_BoxSorter.cpp`, `PokemonSV_BoxSorter.h`, `PokemonSV_CandyRoutines.cpp`, `PokemonSV_CandyRoutines.h`, `PokemonSV_MassEvolve.cpp`, `PokemonSV_MassEvolve.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BlueberryQuestPlan.cpp`, `PokemonSV_BlueberryQuestPlan.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/FormHunting/PokemonSV_RememberMove.cpp`, `PokemonSV_RememberMove.h`; M `PokemonSV_ThreeSegmentDudunsparceFinder.cpp`, `PokemonSV_ThreeSegmentDudunsparceFinder.h` (written anew)
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/General/PokemonSV_MarkWalker.cpp`, `PokemonSV_MarkWalker.h`, `PokemonSV_StatsResetStarter.cpp`, `PokemonSV_StatsResetStarter.h`; M `PokemonSV_SizeChecker.cpp`, `PokemonSV_SizeChecker.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/ShinyHunting/PokemonSV_OutbreakFinder.cpp`, `PokemonSV_OutbreakFinder.h`, `PokemonSV_ShinyHunt-MassOutbreak.cpp`, `PokemonSV_ShinyHunt-MassOutbreak.h`; M `PokemonSV_AreaZeroPlatform.cpp`, `PokemonSV_AreaZeroPlatform.h`, `PokemonSV_ShinyHunt-AreaZeroPlatform.cpp`, `PokemonSV_ShinyHunt-AreaZeroPlatform.h`
+- A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_AutoHostMultiGame.cpp`, `PokemonSV_AutoHostMultiGame.h`, `PokemonSV_TeraHostRoll.cpp`, `PokemonSV_TeraHostRoll.h`; M `PokemonSV_TeraMultiFarmer.cpp`, `PokemonSV_TeraMultiFarmer.h`, `PokemonSV_TeraRoutines.cpp`, `PokemonSV_TeraRoutines.h`, `PokemonSV_TeraSelfFarmer.cpp`, `PokemonSV_TeraSelfFarmer.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Inference/Tera/PokemonSV_TeraRewardsReader.cpp`, `PokemonSV_TeraRewardsReader.h`; `SerialPrograms/Source/VideoGames/PokemonSV/Options/PokemonSV_EggPowerSandwichOption.cpp`, `PokemonSV_EggPowerSandwichOption.h`, `PokemonSV_TeraRollFilter.cpp`, `PokemonSV_TeraRollFilter.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_Battles.cpp`, `PokemonSV_Battles.h`; `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`, `PokemonSV_EggAutonomous.h`, `PokemonSV_EggFetcher.cpp`; `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Farming/PokemonSV_BBQSoloFarmer.cpp`, `PokemonSV_BBQSoloFarmer.h`, `PokemonSV_BlueberryQuests.cpp`, `PokemonSV_BlueberryQuests.h`; `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Glitches/PokemonSV_WildItemFarmer.cpp`; `SerialPrograms/Source/VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.cpp`, `PokemonSV_GameEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Panels.cpp`, `PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `SerialPrograms/Source/CommonTools/Options/StringSelectTableOption.h`; `SerialPrograms/Source/Pokemon/Options/Pokemon_BoxSortingTable.cpp`, `Pokemon_BoxSortingTable.h`; `SerialPrograms/Source/Pokemon/Pokemon_CollectedPokemonInfo.cpp`, `Pokemon_CollectedPokemonInfo.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/sv-*.json` (`area-zero-faint`, `attack-check`, `auto-host-multi`, `bbq-order`, `box-sorter`, `egg-options`, `mark-walker`, `mass-evolve`, `multi-farmer-roll`, `outbreaks`, `raid-filter`, `size-checker-stop`, `starter-reset`)
+
 ## A Trainer ID that is not sure gives no SIDs (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Inference/PokemonFRLG_DigitReader.cpp`, `PokemonFRLG_DigitReader.h`, `PokemonFRLG_TrainerIdReader.cpp`, `PokemonFRLG_TrainerIdReader.h`
@@ -1608,6 +1626,21 @@ AIPlaysAll's own:
 ## Scarlet/Violet Egg Autonomous saves before it stops (24 December 2026)
 
 - M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/Eggs/PokemonSV_EggAutonomous.cpp`
+
+## AI Plays: Game Boy games, challenge rules, reading aloud, Suika Game, Balatro and Nintendo DS (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_Balatro.cpp`, `ClaudePlays_BalatroCards.cpp`, `ClaudePlays_BalatroScore.*`, `ClaudePlays_BattleBrain.*`, `ClaudePlays_BattleBrainData.cpp`, `ClaudePlays_Challenge.*`, `ClaudePlays_DualScreen.*`, `ClaudePlays_DualScreenButtons.cpp`, `ClaudePlays_EasyStart.*`, `ClaudePlays_EasyStartWidget.*`, `ClaudePlays_Emulator.*`, `ClaudePlays_Expert.*`, `ClaudePlays_Orders.*`, `ClaudePlays_OrdersWidget.*`, `ClaudePlays_ScreenExperts.h`, `ClaudePlays_Suika.*`, `ClaudePlays_SuikaSees.cpp`, `ClaudePlays_TilePath.*`, and the tests `ClaudePlays_*_Tests.cpp` of these and of the Engine
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/GameBoy/`: `ClaudePlays_ExactPad.*`, `ClaudePlays_GoldSilverCrystal*`, `ClaudePlays_LinksAwakening*`, `ClaudePlays_MarioLand*`, `ClaudePlays_Metroid2*`, `ClaudePlays_RedBlueYellow*`, `ClaudePlays_TradingCardGame*`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Speaker.*`, `AIPlaysAll_WindowTouch.*`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeBattle.*`, `PokemonFRLG_ClaudeChallenge.*`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/`: `ai-plays-aloud.json`, `ai-plays-emulator.json`, `challenge-rules.json`, `game-boy-start.json`, `nintendo-ds.json`, `suika-balatro.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/`: `ClaudePlays_AnyGame.*`, `ClaudePlays_Consoles.cpp`, `ClaudePlays_Engine.*`, `ClaudePlays_GameCard.*`, `ClaudePlays_Games.*`, `ClaudePlays_KnownGames.cpp`, `ClaudePlays_Program.*`
+- M `SerialPrograms/Source/AIPlaysAll/`: `AIPlaysAll_3DS.*`, `AIPlaysAll_Android.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_Language.cpp`, `AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaCore.*`, `AIPlaysAll_SelfTest.cpp`, `AIPlaysAll_Setup.*`, `AIPlaysAll_Vita.cpp`, `AIPlaysAll_WiiU.cpp`, `AIPlaysAll_WindowVideo.*`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.*`, `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Tests.cpp`
+- M `SerialPrograms/Source/Controllers/MgbaLink/`: `MgbaLink_Connection.*`, `MgbaLink_KeySender.*`, `MgbaLink_KeySender_Tests.cpp`, `MgbaLink_Pacer.*`, `MgbaLink_Protocol.*`, `MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Controllers/MgbaLink/NintendoSwitch_MgbaLink_ProController.h`
+- M `SerialPrograms/Source/CommonFramework/GlobalSettingsPanel.*`, `SerialPrograms/Source/PanelLists.cpp`, `SerialPrograms/Source/StaticRegistrationQt.cpp`, `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+- M `mGBA/bridge.lua` (bridge-0.4), `mGBA/bridge_test.lua`, `mGBA/PROTOCOL.md`, `mGBA/README.md`
 
 ## AI Comparison: which AI plays best (26 December 2026)
 

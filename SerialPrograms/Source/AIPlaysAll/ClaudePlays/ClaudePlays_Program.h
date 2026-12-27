@@ -33,10 +33,12 @@
 #include "NintendoSwitch/Controllers/NintendoSwitch_ControllerButtons.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "ClaudePlays_EasyStart.h"
 #include "ClaudePlays_Engine.h"
 #include "ClaudePlays_External.h"
 #include "ClaudePlays_Games.h"
 #include "ClaudePlays_KeyboardTakeover.h"
+#include "ClaudePlays_Orders.h"
 
 namespace PokemonAutomation{
 namespace AIPlaysAll{
@@ -93,9 +95,12 @@ private:
 };
 
 
+//  (ClaudePlays_DualScreen.h)
+enum class ScreensLayout;
+
 class GameProgram : public NintendoSwitch::SingleSwitchProgramInstance{
 public:
-    explicit GameProgram(GameId game);
+    GameProgram(GameId game, GameConsole::ConsoleSystemSession& system);
 
     virtual void program(
         NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope
@@ -123,7 +128,14 @@ private:
     //  Only shown in the list of a console that has well-known games
     //  (ClaudePlays_KnownGames.h): which of them it is, if one. 0: another.
     IntegerEnumDropdownOption KNOWN_GAME;
+    //  Only for the games of the built-in emulator, at the top: the button that
+    //  asks for the file of the game (null for the others).
+    std::unique_ptr<EasyStartOption> EASY_START;
+    //  Only shown for the games of a Nintendo DS: how the emulator's window shows
+    //  the two screens.
+    EnumDropdownOption<ScreensLayout> SCREENS;
     //  Who plays: the program asks Claude, or another AI program does.
+
     WhoPlays WHO;
     TextEditOption GOAL;
     TextEditOption ABOUT;
@@ -136,7 +148,15 @@ private:
     EnumDropdownOption<Picture> PICTURE;
     BooleanCheckBoxOption ALLOW_SAVE;
     BooleanCheckBoxOption ALLOW_HOME;
+    //  Only shown for the games of the built-in mGBA: what an emulator can do
+    //  and a console cannot (ClaudePlays_Emulator.h).
+    BooleanCheckBoxOption STAND_STILL;
+    BooleanCheckBoxOption READ_MEMORY;
+    BooleanCheckBoxOption GO_BACK;
     BooleanCheckBoxOption OVERLAY_NOTES;
+    //  The player tells the AI something, a voice that reads it out, the vote of
+    //  the viewers (ClaudePlays_Orders.h).
+    PlayerOptions TELL;
     //  The user takes over with the keyboard (ClaudePlays_Takeover.h).
     TakeoverOptions TAKEOVER;
     //  The timing of the console (ClaudePlays_Consoles.h), measured first or

@@ -51,6 +51,7 @@
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
+#include "ClaudePlays/ClaudePlays_Orders.h"
 #include "AIPlaysAll_Commentary.h"
 #include "AIPlaysAll_3DSLink.h"
 #include "AIPlaysAll_3DS.h"
@@ -670,14 +671,40 @@ public:
             "buttons, the circle pad and the touch screen.",
             PanelQualityStanding::EXPERIMENTAL
         )
+        , m_ds(false)
+    {}
+    //  The same for a game of the DS, on the tile of those (make_ds_play()).
+    explicit PlayProgram_Descriptor(const std::string& ds_category)
+        : ComputerProgramDescriptor(
+            "AIPlaysAll:DSClaudePlays",
+            ds_category, "AI Plays on a Real DS",
+            "",
+            "An AI plays the game on a DS or 3DS with a control board and a capture board built in, with its touch screen.",
+            PanelQualityStanding::EXPERIMENTAL
+        )
+        , m_ds(true)
     {}
     virtual std::unique_ptr<ComputerProgramInstance> make_instance() const override;
+
+private:
+    const bool m_ds;
 };
+
+const char* const DS_PLAY_TEXT =
+    "<b>Experimental:</b> new, and not tried on a DS yet: tell us how it goes. <b>Many games save by themselves:</b> "
+    "what the AI does in the game can be final. Where that matters, make a save of your own first.<br>"
+    "<b>What it does:</b> an AI plays the game toward the goal below. It gets pictures of both screens and the text the "
+    "program reads from them, presses the buttons and touches the lower screen.<br>"
+    "<b>Who pays:</b> with \"The program's AI\", the AI of the panel \"AI Assistant\": the pictures go to its "
+    "service, which bills you for each request. Without a key: let another AI program of your own play, such as Claude "
+    "Code or Codex (see \"Who plays\").<br>"
+    "<b>In an emulator instead?</b> That is \"AI Plays\" of this list.";
 
 class PlayProgram : public ComputerProgramInstance{
 public:
-    PlayProgram()
-        : SETUP_TEXT(
+    explicit PlayProgram(bool ds)
+        : m_known_games(ds ? known_games(GameId::NINTENDO_DS) : known_games_on("3ds"))
+        , SETUP_TEXT(ds ? std::string(DS_PLAY_TEXT) :
             EXPERIMENTAL + "<b>Many games save by themselves:</b> what the AI does in the game can be final. Where "
             "that matters, make a save or a backup of your own first.<br>"
             "<b>What it does:</b> an AI plays the game toward the goal below. It gets "
@@ -687,8 +714,9 @@ public:
             "service, which bills you for each request (Anthropic, with your Claude API key). Without a key: let another AI program of "
             "your own play, such as Claude Code or Codex (see \"Who plays\").<br>Run \"Connect the 3DS\" once first."
         )
+        , LINK(ds)
         , KNOWN_GAME(
-            KNOWN_GAME_LABEL, known_games_database(known_games_on("3ds")), LockMode::LOCK_WHILE_RUNNING, 0
+            KNOWN_GAME_LABEL, known_games_database(m_known_games), LockMode::LOCK_WHILE_RUNNING, 0
         )
         , WHO()
         , GOAL(
@@ -756,10 +784,14 @@ public:
         , VIDEO_DELAY_MS(VIDEO_DELAY_MS_LABEL, LockMode::LOCK_WHILE_RUNNING, 0, 0, 1000)
     {
         PA_ADD_OPTION(SETUP_TEXT);
-        PA_ADD_STATIC(OVER_WIFI);
+        //  (The way over Wi-Fi is for games of the 3DS only. A DS has no HOME.)
+        if (!ds){
+            PA_ADD_STATIC(OVER_WIFI);
+        }
         PA_ADD_STATIC(OVER_BOARD);
         PA_ADD_OPTION(LINK);
         PA_ADD_OPTION(KNOWN_GAME);
+        add_option(TELL.ORDERS, "ORDERS");
         add_option(WHO.PLAYER, "PLAYER");
         add_option(WHO.PORT, "MCP_PORT");
         add_option(WHO.IDLE, "MCP_IDLE");
@@ -769,8 +801,12 @@ public:
         PA_ADD_OPTION(MODEL);
         PA_ADD_OPTION(MAX_ACTIONS);
         PA_ADD_OPTION(MAX_COST);
-        PA_ADD_OPTION(QUALITY);
-        PA_ADD_OPTION(ALLOW_HOME);
+        if (!ds){
+            PA_ADD_OPTION(QUALITY);
+            PA_ADD_OPTION(ALLOW_HOME);
+        }
+        add_option(TELL.ALOUD, "ALOUD");
+        add_option(TELL.VIEWERS, "VIEWERS");
         PA_ADD_OPTION(MEASURE_TIMING);
         PA_ADD_OPTION(PRESS_MS);
         PA_ADD_OPTION(VIDEO_DELAY_MS);
@@ -821,7 +857,7 @@ public:
         }
         facts.user_notes = trimmed(ABOUT);
         //  A well-known game that the user picked: its controls.
-        if (const KnownGame* known = chosen_known_game(known_games_on("3ds"), KNOWN_GAME.current_value())){
+        if (const KnownGame* known = chosen_known_game(m_known_games, KNOWN_GAME.current_value())){
             facts.name = known->name;
             facts.notes += " " + known->notes;
             if (!known->yes_no.empty()){
@@ -864,23 +900,31 @@ public:
             }
             ThreeDSGame game(console, facts, options);
             ThreeDSHost host_of_play(env, scope);
+            PlayerSession player(
+                env.logger(), scope, host_of_play, game, TELL,
+                (facts.name.empty() ? std::string("3DS") : facts.name) + ": AI Plays", external
+            );
             Ending ending;
             if (external){
-                ending = serve_claude_code(env.logger(), host_of_play, game, WHO, limits);
+                ending = serve_claude_code(env.logger(), player.host(), player.game(), WHO, limits);
             }else{
-                PlaySession claude(make_setup(game, model));
+                PlaySession::Setup setup = make_setup(player.game(), model);
+                setup.viewers = player.viewers();
+                PlaySession claude(std::move(setup));
                 env.log(
                     "AI Plays: " + PlaySession::who_answers(scope, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
                     " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
                     ". Goal: " + one_line(goal, 300),
                     COLOR_BLUE
                 );
-                ending = play(host_of_play, game, claude, goal, limits);
+                ending = play(player.host(), player.game(), claude, goal, limits);
                 if (ending.failed){
+                    player.ended(scope, ending);
                     throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
                 }
             }
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            player.ended(scope, ending);
             note_ending(ending);
         }catch (...){
             pad.release();
@@ -892,12 +936,15 @@ public:
     }
 
 private:
+    const std::vector<const KnownGame*> m_known_games;
     StaticTextOption SETUP_TEXT;
     StaticTextOption OVER_WIFI{WIFI_NEEDS};
     StaticTextOption OVER_BOARD{BOARD_NEEDS};
     LinkOption LINK;
     IntegerEnumDropdownOption KNOWN_GAME;
     WhoPlays WHO;
+    //  The player tells the AI something, and a voice reads it out; viewers vote.
+    PlayerOptions TELL;
     TextEditOption GOAL;
     TextEditOption ABOUT;
     OCR::LanguageOCROption TEXT_LANGUAGE;
@@ -912,7 +959,7 @@ private:
 };
 
 std::unique_ptr<ComputerProgramInstance> PlayProgram_Descriptor::make_instance() const{
-    return std::make_unique<PlayProgram>();
+    return std::make_unique<PlayProgram>(m_ds);
 }
 
 
@@ -1343,6 +1390,10 @@ std::vector<PanelEntry> ThreeDSList::make_panels() const{
 
 size_t program_count(){
     return 2;
+}
+
+std::unique_ptr<PanelDescriptor> make_ds_play(){
+    return std::make_unique<PlayProgram_Descriptor>(game_profile(GameId::NINTENDO_DS).category);
 }
 
 

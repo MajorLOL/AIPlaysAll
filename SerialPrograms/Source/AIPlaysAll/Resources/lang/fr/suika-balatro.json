@@ -1,0 +1,7 @@
+{
+ "@what": "AIPlaysAll : Suika Game et Balatro, dans cette langue.",
+ "Suika Game": "Suika Game",
+ "Balatro": "Balatro",
+ "An AI plays Suika Game toward a goal you write down. The program brings the cloud to the place that the AI picks, drops the fruit and tells it what lies in the box. Experimental: it was never tried with the game itself.": "Une IA joue à Suika Game vers un objectif que tu écris. Le programme amène le nuage à l'endroit choisi par l'IA, lâche le fruit et lui dit ce qu'il y a dans la boîte. Expérimental : jamais essayé avec le jeu lui-même.",
+ "An AI plays Balatro toward a goal you write down. The program works out for it what each hand scores with your jokers, and which cards are best to throw away. Experimental: it was never tried with the game itself.": "Une IA joue à Balatro vers un objectif que tu écris. Le programme calcule pour elle ce que rapporte chaque main avec tes jokers et quelles cartes il vaut mieux défausser. Expérimental : jamais essayé avec le jeu lui-même."
+}

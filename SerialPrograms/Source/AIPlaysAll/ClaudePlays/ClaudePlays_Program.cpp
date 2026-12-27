@@ -23,6 +23,7 @@
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
+#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Controllers/Joycon/NintendoSwitch_Joycon.h"
@@ -41,11 +42,15 @@
 #include "ClaudePlays_AnyGame.h"
 #include "ClaudePlays_Calibrate.h"
 #include "ClaudePlays_Consoles.h"
+#include "ClaudePlays_DualScreen.h"
+#include "ClaudePlays_Emulator.h"
 #include "ClaudePlays_Ending.h"
+#include "ClaudePlays_Expert.h"
 #include "ClaudePlays_External.h"
 #include "ClaudePlays_GameCard.h"
 #include "ClaudePlays_KnownGames.h"
 #include "ClaudePlays_Measure.h"
+#include "ClaudePlays_Orders.h"
 #include "ClaudePlays_Program.h"
 #include "ClaudePlays_Sees.h"
 #include "ClaudePlays_Takeover.h"
@@ -54,6 +59,7 @@
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
+#include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_BattleNetwork5.h"
@@ -85,6 +91,27 @@ std::unique_ptr<PanelDescriptor> make_claude_plays(GameId game){
 namespace{
 
 std::string description_of(const GameProfile& profile){
+    if (profile.built_in_mgba){
+        return
+            "An AI plays " + profile.title + " in the emulator that is built into this program, toward a goal you "
+            "write down. You only need the file of your own game: no console, no capture card and no board.";
+    }
+    if (profile.pad == PadKind::NINTENDO_DS){
+        return
+            "An AI plays your Nintendo DS game in your own emulator (melonDS, DeSmuME) toward a goal you write down: it "
+            "looks at the emulator's window, presses the buttons on a virtual controller and touches the lower screen.";
+    }
+    //  (With a tool of their own, ClaudePlays_ScreenExperts.h.)
+    if (profile.id == GameId::SUIKA_GAME){
+        return
+            "An AI plays Suika Game toward a goal you write down. The program brings the cloud to the place that the AI "
+            "picks, drops the fruit and tells it what lies in the box. Experimental: it was never tried with the game itself.";
+    }
+    if (profile.id == GameId::BALATRO){
+        return
+            "An AI plays Balatro toward a goal you write down. The program works out for it what each hand scores with your "
+            "jokers, and which cards are best to throw away. Experimental: it was never tried with the game itself.";
+    }
     return
         "An AI plays " + profile.title + " toward a goal you write down, through the AI Assistant or an AI program of your own (such as"
         " Claude Code or Codex): it looks at the screen, has the text on it read, and "
@@ -138,9 +165,9 @@ std::unique_ptr<StatsTracker> GameProgram_Descriptor::make_stats() const{
     return std::unique_ptr<StatsTracker>(new Stats());
 }
 std::unique_ptr<GameConsole::ConsoleProgramInstance> GameProgram_Descriptor::make_instance(
-    GameConsole::ConsoleSystemSession&
+    GameConsole::ConsoleSystemSession& system
 ) const{
-    return std::make_unique<GameProgram>(m_game);
+    return std::make_unique<GameProgram>(m_game, system);
 }
 
 
@@ -292,13 +319,16 @@ public:
     ProConsole(SingleSwitchProgramEnvironment& env, ProControllerContext& context, GameId game, Language language, Takeover* takeover)
         : m_env(env)
         , m_context(context, takeover)
+        , m_emulator(EmulatorSide::of(context.controller()))
+        , m_takeover(takeover)
         , m_game(game)
         , m_language(language)
     {}
 
     virtual const PadLayout& layout() const override{
-        //  (A Game Boy's, where the built-in mGBA takes this controller.)
-        return pad_layout(game_profile(m_game).pad);
+        //  (A Game Boy's or a Game Boy Advance's, where the built-in mGBA takes
+        //  this controller.)
+        return pad_layout(pad_that_runs(game_profile(m_game)));
     }
     virtual void hold(const PadInput& input, std::chrono::milliseconds duration) override{
         Button buttons = BUTTON_NONE;
@@ -338,7 +368,17 @@ public:
     }
     virtual bool screen(const std::function<void(const ImageViewRGB32&)>& use) override{
         m_context.now().wait_for_all_requests();
-        return show_picture(m_env.console.video(), use, m_new_picture);
+        const std::chrono::milliseconds picture_in =
+            m_emulator ? m_emulator->picture_in() : std::chrono::milliseconds(0);
+        if (picture_in.count() > 0){
+            m_context.now().wait_for(picture_in);
+        }
+        const bool shown = show_picture(m_env.console.video(), use, m_new_picture);
+        if (shown && m_emulator && m_emulator->is_standing_still()){
+            //  As old as the pause, and yet the game as it is now.
+            m_new_picture = true;
+        }
+        return shown;
     }
     virtual bool picture_is_new() const override{
         return m_new_picture;
@@ -360,6 +400,51 @@ public:
     }
     virtual std::string sees(const ImageViewRGB32& picture) override{
         return game_sees(m_game, picture);
+    }
+
+    //  What only an emulator can.
+    virtual GameBus* bus() override{
+        return m_emulator ? &m_emulator->bus() : nullptr;
+    }
+    virtual bool stand_still() override{
+        //  (Not under the hands of the player.)
+        if (!m_emulator || player_has_it()){
+            return false;
+        }
+        m_context.now().wait_for_all_requests();
+        if (!m_emulator->stand_still()){
+            return false;
+        }
+        if (player_has_it()){
+            m_emulator->run_on();
+            return false;
+        }
+        return true;
+    }
+    virtual void run_on() override{
+        if (m_emulator){
+            m_emulator->run_on();
+        }
+    }
+    virtual bool can_go_back() const override{
+        return m_emulator && m_emulator->can_go_back();
+    }
+    virtual bool keep_place(size_t slot) override{
+        if (!m_emulator){
+            return false;
+        }
+        m_context.now().wait_for_all_requests();
+        return m_emulator->keep_place(slot);
+    }
+    virtual bool go_back(size_t slot) override{
+        if (!m_emulator){
+            return false;
+        }
+        m_context.now().wait_for_all_requests();
+        return m_emulator->go_back(slot, [this]{
+            pbf_wait(m_context.now(), std::chrono::milliseconds(50));
+            m_context.now().wait_for_all_requests();
+        });
     }
 
     virtual bool can_save() const override{
@@ -422,8 +507,15 @@ public:
     }
 
 private:
+    bool player_has_it() const{
+        return m_takeover != nullptr && m_takeover->user_has_control();
+    }
+
     SingleSwitchProgramEnvironment& m_env;
     InterruptibleContext<ProControllerContext> m_context;
+    //  Null: the controller is one of a console.
+    const std::unique_ptr<EmulatorSide> m_emulator;
+    Takeover* const m_takeover;
     bool m_new_picture = true;
     const GameId m_game;
     const Language m_language;
@@ -993,6 +1085,33 @@ private:
 };
 
 
+//  The expert for the game of this session, or null. "read_memory": the user
+//  lets the program read it.
+std::shared_ptr<GameExpert> expert_for(
+    PlayConsole& console, GameId game, bool read_memory, const std::function<void(const std::string&)>& log
+){
+    if (read_memory && console.bus() != nullptr){
+        try{
+            const CartridgeHeader header = read_cartridge_header(*console.bus());
+            std::shared_ptr<GameExpert> expert = make_game_expert(*console.bus(), header);
+            log(expert
+                ? "AI Plays: the program knows this game: " + expert->name() + "."
+                : "AI Plays: the game is \"" + one_line(header.title, 20) + "\"" + (header.code.empty() ? "" : " (" + header.code + ")") +
+                  ": the program knows nothing of its memory, so the AI goes by the picture."
+            );
+            return expert;
+        }catch (ConnectionException&){
+            log("AI Plays: the memory of the game cannot be read, so the AI goes by the picture.");
+        }
+    }
+    std::shared_ptr<GameExpert> expert = make_screen_expert(game);
+    if (expert){
+        log("AI Plays: the program has tools of its own for this game: " + expert->name() + ".");
+    }
+    return expert;
+}
+
+
 std::string setup_text(const GameProfile& profile){
     const bool other = profile.id == GameId::OTHER_GAMES;
     const bool ps3 = profile.pad == PadKind::PS3_CONTROLLER;
@@ -1000,6 +1119,23 @@ std::string setup_text(const GameProfile& profile){
     const bool retro = profile.console == "retro";
     const std::string retro_console = profile.id == GameId::POKEMON_COLOSSEUM ? "GameCube" : profile.category;
     const std::string& console = profile.console;
+    if (profile.pad == PadKind::NINTENDO_DS){
+        return dual_screen_setup_text();
+    }
+    if (profile.built_in_mgba){
+        //  For who has never seen a video input or a controller here.
+        return
+            "<b>Three steps:</b> choose your game file with the button above, connect an AI in the panel \"AI "
+            "Assistant\" (along the top of the window, only once), and press Start.<br>"
+            "<b>What it does:</b> the game runs in the emulator mGBA, which is built into this program. The AI looks at "
+            "the picture, reads the text and presses the buttons, toward the goal below.<br>"
+            "<b>To keep what it reaches:</b> turn on \"The AI may save the game\" below, or save by hand: the game ends "
+            "when you close this program. Its save is a .sav file next to your game file. Keep a copy of a save that "
+            "matters to you.<br>"
+
+            "<b>Experimental:</b> no whole game has been played with it yet. The AI can get lost, and asking it costs "
+            "money: it stops at the limits below.";
+    }
     return
         "<b>Experimental:</b> this program is new. It has not been tested on a console, and not with a real "
         "API key either: the build machine has none. Watch it. <b>Many games save by themselves:</b> what "
@@ -1087,12 +1223,6 @@ std::string setup_text(const GameProfile& profile){
                 "as a Switch Pro Controller, and the adapter plays the console's own pad. Not tried on a " +
                 retro_console + " yet: first check that the d-pad moves in a menu and that the buttons are "
                 "where the program says"
-            : profile.built_in_mgba
-            ? std::string(
-                "no console, capture card or board: the emulator mGBA, which is built into this program, plays "
-                "the game. Under Video Input, pick Built-in mGBA (experimental) and choose the file of your own "
-                "game (.gb or .gbc); as the controller, TCP: mGBA Link with its default address. Not tried with a "
-                "whole game yet: first check that the d-pad moves")
             : std::string("the game on the screen, with the controller its other programs use") +
               (profile.pad == PadKind::RIGHT_JOYCON ? " (a right Joy-Con)" : "") +
               (profile.id == GameId::POKEMON_XD
@@ -1219,7 +1349,7 @@ GameRescueResult play_game_rescue(
 
 
 
-GameProgram::GameProgram(GameId game)
+GameProgram::GameProgram(GameId game, GameConsole::ConsoleSystemSession& system)
     : m_game(game)
     , SETUP_TEXT(setup_text(game_profile(game)))
     , GAME(
@@ -1235,14 +1365,40 @@ GameProgram::GameProgram(GameId game)
         LockMode::LOCK_WHILE_RUNNING,
         0
     )
+    , EASY_START(game_profile(game).built_in_mgba
+        ? std::make_unique<EasyStartOption>(game, system, &KNOWN_GAME)
+        : nullptr
+    )
+    , SCREENS(
+        "<b>Screens in the window:</b><br>How the emulator shows the two screens. \"Found by the program\" takes the one "
+        "above, or on the left, for the top screen.",
+        {
+            {ScreensLayout::AUTO,           "auto",         "Found by the program"},
+            {ScreensLayout::TOP_ABOVE,      "top-above",    "The touch screen under the top screen"},
+            {ScreensLayout::TOUCH_ABOVE,    "touch-above",  "The touch screen above the top screen (swapped)"},
+            {ScreensLayout::TOP_LEFT,       "top-left",     "The touch screen right of the top screen"},
+            {ScreensLayout::TOUCH_LEFT,     "touch-left",   "The touch screen left of the top screen (swapped)"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        ScreensLayout::AUTO
+    )
     , WHO()
     , GOAL(
         "<b>Goal:</b><br>What the AI should do, in your own words (any language). Say where the game is "
         "at, if that helps, and when the goal is reached. (Not used when another AI program plays: give the "
         "goal to that program.)",
         LockMode::LOCK_WHILE_RUNNING,
-        "Look at the screen and say which game it shows, where it is at and what could be done from here. "
-        "Do not press anything.",
+        //  In the emulator there is nothing to spoil on a console: play.
+        game_profile(game).id == GameId::GAME_BOY
+            ? "Start a new game or continue the saved one, and get as far in the game as you can."
+            : game_profile(game).built_in_mgba
+            ? "Start a new game or continue the saved one, and play the story to the next badge."
+            : game == GameId::SUIKA_GAME
+            ? "Go on with the game on the screen or begin one, and play until it is over. Get as many points as you can."
+            : game == GameId::BALATRO
+            ? "Go on with the run that is there, or begin one when there is none, and get as far as you can."
+            : "Look at the screen and say which game it shows, where it is at and what could be done from here. "
+              "Do not press anything.",
         "For example: Open the menu, look at the first Pokemon of the party and tell me its moves."
     )
     , ABOUT(
@@ -1283,7 +1439,8 @@ GameProgram::GameProgram(GameId game)
         "<b>Stop after actions:</b><br>An action is one thing the AI has the program do: a look, a reading, "
         "some button presses, a wait.",
         LockMode::LOCK_WHILE_RUNNING,
-        100, 1, 100000
+        //  (To play on: the cost below is the limit there.)
+        game_profile(game).built_in_mgba ? 1000 : 100, 1, 100000
     )
     , MAX_COST(
         "<b>Stop at a cost of (US dollars):</b><br>(Only when the program's AI plays.) Estimated from the public prices; the invoice is "
@@ -1319,6 +1476,26 @@ GameProgram::GameProgram(GameId game)
         LockMode::LOCK_WHILE_RUNNING,
         false
     )
+    , STAND_STILL(
+        "<b>The game stands still while the AI thinks:</b><br>On: nothing happens in the game between two actions of "
+        "the AI, so that a slow AI can play a quick game too. Off: the game goes on all the time, as on a console.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , READ_MEMORY(
+        "<b>The program reads the game's memory:</b><br>Of the games that it knows (such as Pokemon Red), the program "
+        "tells the AI where the player is and how the team or the enemies stand, and helps it on its way. It only "
+        "reads: nothing in the game is changed. Off: the AI has the picture and the text on it, and nothing else.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , GO_BACK(
+        "<b>The AI may go back:</b><br>On: the AI can undo its last few actions when something went wrong, such as a "
+        "jump that fell short. A save that the game made in that time is undone too. Off: what happened in the game "
+        "stays as it is.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
     , OVERLAY_NOTES(
         "<b>Show what the AI does on the video:</b><br>What the AI says and each action, in the log on the "
         "video (turn on \"Log\" above the video). The program's own log has all of it either way.",
@@ -1350,7 +1527,15 @@ GameProgram::GameProgram(GameId game)
         &NOTIFICATION_ERROR_FATAL,
     })
 {
+    if (EASY_START){
+        add_option(*EASY_START, "EASY_START");
+    }
+    add_option(TELL.ORDERS, "ORDERS");
     PA_ADD_STATIC(SETUP_TEXT);
+    const bool two_screens = game_profile(m_game).pad == PadKind::NINTENDO_DS;
+    if (two_screens){
+        PA_ADD_OPTION(SCREENS);
+    }
     if (m_game == GameId::OTHER_GAMES){
         PA_ADD_OPTION(GAME);
     }
@@ -1368,14 +1553,27 @@ GameProgram::GameProgram(GameId game)
     PA_ADD_OPTION(MAX_COST);
     PA_ADD_OPTION(PICTURE);
     PA_ADD_OPTION(ALLOW_SAVE);
-    PA_ADD_OPTION(ALLOW_HOME);
+    //  The emulator has no HOME, and its timing is known to the frame. (Nor has a
+    //  Nintendo DS.)
+    if (!EASY_START && !two_screens){
+        PA_ADD_OPTION(ALLOW_HOME);
+    }
+    if (EASY_START){
+        PA_ADD_OPTION(STAND_STILL);
+        PA_ADD_OPTION(READ_MEMORY);
+        PA_ADD_OPTION(GO_BACK);
+    }
     PA_ADD_OPTION(OVERLAY_NOTES);
+    add_option(TELL.ALOUD, "ALOUD");
+    add_option(TELL.VIEWERS, "VIEWERS");
     add_option(TAKEOVER.GIVE_BACK_SECONDS, "GIVE_BACK_SECONDS");
     add_option(TAKEOVER.GIVE_BACK, "GIVE_BACK");
-    PA_ADD_OPTION(MEASURE_TIMING);
-    PA_ADD_OPTION(STEADINESS_TEST);
-    PA_ADD_OPTION(PRESS_MS);
-    PA_ADD_OPTION(VIDEO_DELAY_MS);
+    if (!EASY_START){
+        PA_ADD_OPTION(MEASURE_TIMING);
+        PA_ADD_OPTION(STEADINESS_TEST);
+        PA_ADD_OPTION(PRESS_MS);
+        PA_ADD_OPTION(VIDEO_DELAY_MS);
+    }
     PA_ADD_OPTION(NOTIFICATIONS);
 }
 
@@ -1388,7 +1586,7 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
 
     env.log(
         PROGRAM_NAME + " build " + PROGRAM_BUILD + " (AI Plays: " +
-        (selected == GameId::OTHER_GAMES ? std::string(OTHER_GAMES_LIST) : profile.name) + ", experimental)",
+        (selected == GameId::OTHER_GAMES ? std::string(OTHER_GAMES_LIST) : profile.name.empty() ? profile.title : profile.name) + ", experimental)",
         COLOR_BLUE
     );
 
@@ -1406,6 +1604,11 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
     }
 
+    //  The emulator has only just been started, with the page.
+    if (EASY_START){
+        wait_for_the_game(scope, env.console.system_session());
+    }
+
     AnyGameOptions options;
     switch ((Picture)PICTURE){
     case Picture::SMALL:
@@ -1420,6 +1623,13 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         options.picture_width = 960;
         options.picture_height = 540;
         break;
+    }
+    if (profile.pad == PadKind::NINTENDO_DS){
+        //  Both screens, one above the other: as large as they are, half as much
+        //  more, or twice as large.
+        const int halves = (Picture)PICTURE == Picture::SMALL ? 2 : (Picture)PICTURE == Picture::NORMAL ? 3 : 4;
+        options.picture_width = DS_WIDTH * halves / 2;
+        options.picture_height = DS_HEIGHT * halves;
     }
     options.allow_save = ALLOW_SAVE;
     options.allow_home = ALLOW_HOME;
@@ -1463,6 +1673,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     if (known != nullptr){
         facts.name = known->name;
         facts.notes = trimmed(profile.notes) + " " + known->notes;
+    }else if (EASY_START && facts.name.empty()){
+        //  By its cartridge.
+        facts.name = EASY_START->game_file().name;
     }
     const Language text_language = TEXT_LANGUAGE;
     if (text_language != Language::English){
@@ -1485,6 +1698,9 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
     //  The user takes the controller with the keyboard: Claude waits.
     KeyboardTakeover keyboard(env.console, env.console.system_session(), TAKEOVER);
     Takeover& takeover = keyboard.takeover();
+
+    //  The expert that a console brings along (the touch screen of a Nintendo DS).
+    std::shared_ptr<GameExpert> consoles_expert;
 
     //  The session, on the game's controller.
     auto session = [&](PlayConsole& console, CancellableScope& controller){
@@ -1527,15 +1743,47 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
             });
             host.show(report, passed ? COLOR_GREEN : COLOR_ORANGE);
         }
-        AnyGame game(console, facts, session_options);
+        //  What an emulator can do besides. However the session ends, the game
+        //  goes on by itself afterwards.
+        struct RunOn{
+            PlayConsole& console;
+            ~RunOn(){
+                try{
+                    console.run_on();
+                }catch (...){}
+            }
+        } run_on{console};
+        const bool emulator = profile.built_in_mgba;
+        const std::shared_ptr<GameExpert> expert = consoles_expert ? consoles_expert :
+            expert_for(console, selected, emulator && READ_MEMORY, [&](const std::string& text){ env.log(text, COLOR_BLUE); });
+        session_options.stand_still = emulator && STAND_STILL && console.stand_still();
+        session_options.go_back = emulator && GO_BACK && console.can_go_back();
+        if (emulator){
+            env.log(
+                std::string("AI Plays: the game ") +
+                (session_options.stand_still ? "stands still while the AI thinks" : "goes on while the AI thinks") +
+                (session_options.go_back ? ", and the AI may undo its last actions." : "."),
+                COLOR_BLUE
+            );
+        }
+        AnyGame game(console, facts, session_options, expert);
+        //  What the player and the viewers say goes to the AI, what the AI says
+        //  goes to the player.
+        PlayerSession player(
+            env.console, controller, host, game, TELL,
+            (facts.name.empty() ? std::string("AI Plays") : facts.name + ": AI Plays"), external
+        );
         if (external){
-            const Ending ending = serve_claude_code(env.console, host, game, WHO, limits);
+            const Ending ending = serve_claude_code(env.console, player.host(), player.game(), WHO, limits);
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
             host.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
+            player.ended(controller, ending);
             send_ending(env, NOTIFICATION_PROGRAM_FINISH, ending);
             return;
         }
-        PlaySession claude(make_setup(game, model));
+        PlaySession::Setup setup = make_setup(player.game(), model);
+        setup.viewers = player.viewers();
+        PlaySession claude(std::move(setup));
         env.log(
             "AI Plays: " + PlaySession::who_answers(controller, model_id(model)) + ", at most " + std::to_string(limits.max_actions) +
             " actions" + (limits.max_cost > 0 ? ", at most about " + money(limits.max_cost) : std::string(", no cost limit")) +
@@ -1544,7 +1792,8 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         );
         host.show("The AI plays: " + goal, COLOR_GREEN);
 
-        const Ending ending = play(host, game, claude, goal, limits);
+        const Ending ending = play(player.host(), player.game(), claude, goal, limits);
+        player.ended(controller, ending);
         if (ending.failed){
             throw OperationFailedException(ErrorReportMode::NO_ERROR_REPORT, ending.summary);
         }
@@ -1560,6 +1809,62 @@ void GameProgram::program(SingleSwitchProgramEnvironment& env, CancellableScope&
         }
         KeyboardConsole console(env, context, text_language, &takeover);
         session(console, context);
+    }else if (profile.pad == PadKind::NINTENDO_DS){
+        //  The user's own emulator: it takes a controller of this computer.
+        ProController& controller = env.console.controller<ProController>();
+        if (dynamic_cast<ProController_VirtualPad*>(&controller) == nullptr && dynamic_cast<PABotBase2_WiredController*>(&controller) == nullptr){
+            throw UserSetupError(
+                env.console,
+                "The emulator takes a controller of this computer: pick PC: Virtual Controller as the controller. (Or "
+                "NS1: Wired Controller, with both cables of the board in this computer.)"
+            );
+        }
+        ProControllerContext context(scope, controller);
+        if (!context->is_ready()){
+            throw UserSetupError(context->logger(), "Controller is not ready.");
+        }
+        //  Its window, all of it: a point of the picture has to be found back in it.
+        const WholeWindow whole_window;
+        const std::shared_ptr<const VideoSourceDescriptor> video = env.console.system_session().video().descriptor();
+        const VideoSourceDescriptor_Window* window = dynamic_cast<const VideoSourceDescriptor_Window*>(video.get());
+        if (window == nullptr || window->title().empty()){
+            env.log(
+                "The video input is not a window of this computer, so the AI cannot touch the lower screen. Pick \"A window "
+                "on this computer\" under Video Input, and the window of the emulator.",
+                COLOR_ORANGE
+            );
+        }
+        WiredPadConsole pad(env, context, text_language, &takeover, pad_layout(profile.pad), &button_of);
+        //  A frame around each screen on the video, for the user to see whether they
+        //  were found.
+        std::vector<std::unique_ptr<OverlayBoxScope>> frames;
+        DualScreenConsole console(pad, window == nullptr ? std::string() : window->title(), SCREENS);
+        console.on_found([&](const ScreenPair& screens, int width, int height){
+            const auto text = [](const AIPlaysAll::PictureBox& box){
+                return std::to_string(box.width) + " x " + std::to_string(box.height) + " at (" + std::to_string(box.x) +
+                    ", " + std::to_string(box.y) + ")";
+            };
+            env.log(
+                "The two screens in the picture: the top screen is " + text(screens.top) + ", the touch screen " +
+                text(screens.touch) + ".",
+                COLOR_BLUE
+            );
+            const auto part = [&](const AIPlaysAll::PictureBox& box){
+                return ImageFloatBox(
+                    (double)box.x / width, (double)box.y / height, (double)box.width / width, (double)box.height / height
+                );
+            };
+            frames.clear();
+            frames.emplace_back(std::make_unique<OverlayBoxScope>(env.console.overlay(), COLOR_BLUE, part(screens.top), "Top screen"));
+            frames.emplace_back(std::make_unique<OverlayBoxScope>(env.console.overlay(), COLOR_GREEN, part(screens.touch), "Touch screen"));
+        });
+        const std::string why_no_touch = console.why_no_touch();
+        if (!why_no_touch.empty()){
+            env.log("AI Plays: no touches in this session. " + why_no_touch, COLOR_ORANGE);
+        }
+        consoles_expert = make_touch_expert(console, options);
+        session(console, context);
+        consoles_expert.reset();
     }else if (
         profile.pad == PadKind::XBOX360_CONTROLLER || profile.pad == PadKind::PS4_CONTROLLER ||
         profile.pad == PadKind::XBOXONE_CONTROLLER || profile.pad == PadKind::PSCLASSIC_CONTROLLER
@@ -1725,6 +2030,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x9a, 0x2c, 0x2c);
     case GameId::GOLD_SILVER_CRYSTAL:
         return qRgb(0x8a, 0x6a, 0x1c);
+    case GameId::GAME_BOY:
+        return qRgb(0x3f, 0x6b, 0x52);
+    case GameId::NINTENDO_DS:
+        return qRgb(0x33, 0x4e, 0x86);
     case GameId::OCTOPATH_TRAVELER_0:
         return qRgb(0x7a, 0x5c, 0x2e);
     case GameId::MEGA_MAN_BATTLE_NETWORK_5:
@@ -1759,6 +2068,10 @@ QRgb card_ground(GameId game){
         return qRgb(0x3a, 0x86, 0x58);
     case GameId::DRAGON_QUEST_MONSTERS_4:
         return qRgb(0x6e, 0x74, 0x30);
+    case GameId::SUIKA_GAME:
+        return qRgb(0x3f, 0x8a, 0x3c);
+    case GameId::BALATRO:
+        return qRgb(0x2e, 0x6b, 0x58);
     case GameId::PLAYSTATION_3:
         return qRgb(0x2a, 0x4f, 0x9a);
     case GameId::ORIGINAL_XBOX:
@@ -1808,6 +2121,8 @@ bool button_of_pad(PadKind pad, const std::string& name, Button& button){
     case PadKind::PRO_CONTROLLER:
     case PadKind::RIGHT_JOYCON:
     case PadKind::GAME_BOY:
+    case PadKind::GAME_BOY_ADVANCE:
+    case PadKind::NINTENDO_DS:
         return button_of(name, button);
     case PadKind::PS3_CONTROLLER:
     case PadKind::PS1_CONTROLLER:
@@ -1838,8 +2153,19 @@ GameOnlyList::GameOnlyList(GameId game)
     : PanelListDescriptor(game_profile(game).title)
     , m_game(game)
 {
-    m_icon = QImage_to_ImageRGB32(make_game_card(game_profile(game).title, card_ground(game)));
+    m_icon = QImage_to_ImageRGB32(
+        game == GameId::GAME_BOY
+            ? make_handheld_card(game_profile(game).title, card_ground(game))
+            : game == GameId::NINTENDO_DS
+            ? make_dual_screen_card(game_profile(game).title, card_ground(game))
+            : game == GameId::SUIKA_GAME
+            ? make_fruit_box_card(game_profile(game).title, card_ground(game))
+            : game == GameId::BALATRO
+            ? make_playing_cards_card(game_profile(game).title, card_ground(game))
+            : make_game_card(game_profile(game).title, card_ground(game))
+    );
 }
+
 
 std::vector<PanelEntry> GameOnlyList::make_panels() const{
     std::vector<PanelEntry> ret;
@@ -1905,6 +2231,10 @@ std::vector<PanelEntry> GameOnlyList::make_panels() const{
     //  right words, the Monster Marathons and training with Auto-Battle.
     if (m_game == GameId::DRAGON_QUEST_MONSTERS_4){
         add_dragon_quest_monsters_programs(ret);
+    }
+    //  A Nintendo DS: the buttons of its emulator, and AI Plays on a real one.
+    if (m_game == GameId::NINTENDO_DS){
+        add_dual_screen_programs(ret);
     }
     //  Forza Horizon on the PC: Drive on its own.
     if (m_game == GameId::FORZA_HORIZON){

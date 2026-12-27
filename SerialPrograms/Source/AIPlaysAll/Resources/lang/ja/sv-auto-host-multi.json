@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：Auto-Host Multi-Game（スカーレット・バイオレット）は、複数のゲームとユーザーのレイドを順番にホストします。",
+ "Auto-host the Tera raids of several games and users in turn. (experimental)<br>Every save must stand in front of its den, saved there, with autosave off. Every user needs their own Nintendo Switch Online membership to host online.": "複数のゲームとユーザーのテラレイドバトルを、順番に自動でホストします。（実験的）<br>どのデータも、レイドの前に立ってセーブし、「おまかせレポート（Autosave）」をオフにしておく必要があります。オンラインでホストするには、ユーザーごとにNintendo Switch Onlineへの加入が必要です。",
+ "<b>Games:</b><br>The program plays this list from top to bottom, again and again.<br>Game 1 is the first game on the HOME screen when the program starts, Game 2 the second. User 1 is the first user on the \"Select a user\" screen.": "<b>ゲーム：</b><br>この一覧を上から下まで、何度も繰り返します。<br>「Game 1」はプログラムの開始時にHOMEメニューの1番目にあるゲーム、「Game 2」は2番目のゲームです。「User 1」はユーザー選択画面の1番目のユーザーです。",
+ "Raids": "レイド",
+ "Description": "説明",
+ "<b>Failures before the Next Game:</b><br>Go on with the next line of the list if a raid fails this many times in a row.": "<b>次のゲームに移るまでの失敗回数：</b><br>レイドがこの回数続けて失敗したら、一覧の次の行に進みます。"
+}

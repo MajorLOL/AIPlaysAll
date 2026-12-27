@@ -1,0 +1,15 @@
+{
+ "Challenge rules": "縛りルール",
+ "<b>A Pokémon that fainted may not be used again</b> (Nuzlocke). Experimental, as all of these. In the emulator mGBA the program keeps this rule itself: it refuses the button press that breaks it. On a Switch it only sees the picture: there it refuses a REVIVE, and the rest is asked of the AI only. In a game that is not in English most rules are asked of the AI only: at the start the log says which.": "<b>ひんしになったポケモンは二度と使えない</b>（Nuzlocke）。ここにあるルールはすべて実験的です。エミュレーターmGBAではプログラム自身がこのルールを守らせ、ルールを破るボタン操作を拒否します。Switchでは映像しか見えないため、REVIVE（げんきのかけら）だけを拒否し、残りはAIに頼むだけです。英語版以外のゲームでは、ほとんどのルールはAIに頼むだけです。どのルールかは開始時にログに出ます。",
+ "<b>Only the first wild Pokémon of each area may be caught.</b> Counts from the first ball on. Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>各エリアで最初に出会った野生のポケモンだけを捕まえられる。</b>最初のボールを手に入れてから数えます。mGBAではプログラムが守らせます。Switchでは：AIに頼むだけです。",
+ "<b>With the rule above: a species you already have does not count as the first</b> (nor another one of its family).": "<b>上のルールで：すでに持っている種類は最初の1匹に数えない</b>（同じ進化系統の別の種類も同じ）。",
+ "<b>With the rule above: a shiny Pokémon may always be caught</b>": "<b>上のルールで：色違いのポケモンはいつでも捕まえられる</b>",
+ "<b>Every Pokémon gets a nickname.</b> The program refuses a NO to the question. The AI writes the name.": "<b>すべてのポケモンにニックネームを付ける。</b>この質問への「いいえ」はプログラムが拒否します。名前はAIが入力します。",
+ "<b>Solo run: only the starter fights.</b> Others may come along for the HM moves. Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>ソロ：最初のポケモンだけが戦う。</b>ほかのポケモンは、ひでんわざのために連れて行けます。mGBAではプログラムが守らせます。Switchでは：AIに頼むだけです。",
+ "<b>No items in battle</b>, except for a ball. Kept by the program.": "<b>バトル中にどうぐを使わない</b>（ボールを除く）。プログラムが守らせます。",
+ "<b>No healing items from a shop.</b> Kept by the program. (The AI only buys anything at all when \"No buying or selling\" is off.)": "<b>お店で回復のどうぐを買わない。</b>プログラムが守らせます。（「買い物も売却もしない」がオフのときだけ、AIは買い物をします。）",
+ "<b>Level limit: nobody above the next gym leader's highest level</b> (14, 21, 24, 29, 43, 43, 47, 50, and 63 for the Pokémon League). Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>レベル制限：次のジムリーダーの最高レベルを超えない</b>（14、21、24、29、43、43、47、50、ポケモンリーグは63）。mGBAではプログラムが守らせます。Switchでは：AIに頼むだけです。",
+ "<b>No free switch between a trainer's Pokémon</b> (as with the battle style SET). Kept by the program.": "<b>トレーナーのポケモンが入れ替わるときに無料で交代しない</b>（バトルスタイルSETと同じ）。プログラムが守らせます。",
+ "<b>End the run when all have fainted.</b> The session stops, and in mGBA the same game does not go on in the next one.": "<b>全員がひんしになったら終わりにする。</b>セッションが止まり、mGBAでは同じゲームは次のセッションでも続けられません。",
+ "<b>Start the challenge over</b> at each start: forget who fainted and which areas are used. Off: it goes on where it was, for each game (trainer) by itself. Only mGBA remembers it.": "<b>チャレンジを最初からやり直す</b>（スタートのたびに）：ひんしになったポケモンと使ったエリアの記録を忘れます。オフ：ゲーム（トレーナー）ごとに前回の続きから始まります。記憶できるのはmGBAだけです。"
+}

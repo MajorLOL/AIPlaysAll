@@ -32,6 +32,7 @@
 namespace PokemonAutomation{
 
 class CancellableScope;
+class UnitTestDatabase;
 
 namespace AIPlaysAll{
 namespace ClaudePlays{
@@ -104,7 +105,15 @@ public:
         (void)reached;
         return "";
     }
+    //  What somebody wants to tell the AI now: an order of the player, the vote
+    //  of the viewers. Asked before each result goes back to the AI, and added to
+    //  it as it is, so it has to say who says it ("The player says: ..."). Each
+    //  is given once: the session keeps the last ones for a conversation that
+    //  starts over (WORDS_KEPT). Empty: nothing.
+    virtual std::string word_for_ai(){ return ""; }
 };
+//  How many of them come along into a conversation that starts over.
+const size_t WORDS_KEPT = 5;
 
 
 //  What a game's program lets Claude do.
@@ -118,6 +127,9 @@ public:
     //  What the program finds on the screen by itself, in a sentence: what
     //  a conversation begins with.
     virtual std::string screen() = 0;
+    //  The AI begins to think: what came of its last action is on its way to
+    //  it. A game that can stand still does, until the next run().
+    virtual void ai_thinks(){}
     //  Runs a call on the console, and says what came of it. (Not "note"
     //  and "done".) A call that cannot be run as asked is an error result,
     //  not an exception: Claude is told, and decides what to do.
@@ -254,9 +266,25 @@ struct Ending{
     Timing timing;
 };
 
+//  The conversation of a session with its AI: a PlaySession, or in a test one
+//  that is written down beforehand.
+class Conversation{
+public:
+    virtual ~Conversation() = default;
+    virtual void start(const std::string& message) = 0;
+    virtual void say(const std::string& message) = 0;
+    virtual PlayEvent wait(CancellableScope& scope) = 0;
+    virtual void finish(const PlayCall& call, PlayResult result) = 0;
+    virtual PlayUsage usage() const = 0;
+};
+
 //  Plays toward "goal" until Claude calls done, a limit is reached, Claude
 //  no longer calls tools, or the API fails. Throws as the host's scope does
 //  once the program is stopped.
+Ending play(
+    Host& host, Game& game, Conversation& claude,
+    const std::string& goal, const Limits& limits
+);
 Ending play(
     Host& host, Game& game, PlaySession& claude,
     const std::string& goal, const Limits& limits
@@ -274,15 +302,32 @@ Ending play(
 //  The tools the client is told about: the game's, and "done".
 std::vector<PlayTool> external_tools(const Game& game);
 
+//  The calls of such a program: an McpSession, or in a test a list of them.
+class CallsFromOutside{
+public:
+    virtual ~CallsFromOutside() = default;
+    virtual uint64_t clients() const = 0;
+    virtual uint64_t given_up() const = 0;
+    virtual bool wait(CancellableScope& scope, std::chrono::milliseconds timeout, PlayCall& call) = 0;
+    virtual void finish(const PlayCall& call, PlayResult result) = 0;
+};
+
 //  Runs the calls that come in on "mcp" (already listening) until the client
 //  calls done, the limit on actions is reached ("max_cost" does not apply:
 //  the program pays for nothing), or no call comes for "idle" (counted from
 //  the start for the first call; 0: waits for ever). Throws as the host's
 //  scope does once the program is stopped.
 Ending serve_external(
+    Host& host, Game& game, CallsFromOutside& mcp,
+    const Limits& limits, std::chrono::seconds idle
+);
+Ending serve_external(
     Host& host, Game& game, McpSession& mcp,
     const Limits& limits, std::chrono::seconds idle
 );
+
+
+void add_tests_Engine(UnitTestDatabase& database);
 
 
 

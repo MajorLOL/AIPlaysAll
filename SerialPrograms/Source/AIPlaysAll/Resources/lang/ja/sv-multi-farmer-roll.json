@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll：Tera Multi-Farmer（スカーレット・バイオレット）で、ホストが新しいレイドを探せるようになりました。",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>毎回新しいレイドを探す（実験的）：</b><br>ホストは、同じレイドをもう一度遊ぶためのリセットをしません。絞り込みに合うレイドが出るまで日付を1日ずつ進め、その前でセーブしてからホストします。ホストの報酬はそのまま残ります。変更するのはホストの時計だけです。ホストの時刻は、インターネットと同期していない状態にしてください。"
+}

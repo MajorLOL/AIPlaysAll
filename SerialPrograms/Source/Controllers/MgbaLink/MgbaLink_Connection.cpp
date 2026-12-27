@@ -73,6 +73,7 @@ HelloReply Connection::open(){
     if (!hello){
         fail(std::format("Unexpected HELLO reply: {}", reply));
     }
+    m_reads_banks.store(version_reads_banks(hello->bridge_version), std::memory_order_relaxed);
     m_logger.log(std::format(
         "MgbaLink: connected to {}, game {}, {}, mode {}.",
         m_bridge ? m_host : std::format("{}:{}", m_host, m_port),

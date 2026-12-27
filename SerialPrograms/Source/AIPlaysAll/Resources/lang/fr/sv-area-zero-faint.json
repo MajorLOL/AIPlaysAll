@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll : la chasse aux shiny dans la Zone Zéro (Écarlate et Violet) continue si ton Pokémon est mis K.O.",
+ "<b>Go On if Your Pokémon Faints (experimental):</b><br>If it faints while running away from a battle, run away with the next Pokémon of your party and heal at the station before going on. Take at least 2 Pokémon that can fight. If this is off, the program stops.": "<b>Continuer si ton Pokémon est K.O. (expérimental) :</b><br>S'il est mis K.O. en fuyant un combat, fuit avec le Pokémon suivant de ton équipe et se soigne à la station avant de continuer. Prends au moins 2 Pokémon capables de se battre. Si c'est désactivé, le programme s'arrête.",
+ "Fainted": "K.O."
+}

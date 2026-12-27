@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Size Checker（スカーレット・バイオレット）は、あかしが決めた数だけ見つかったら停止できます。",
+ "<b>Stop after this many marks:</b><br>0 checks all the boxes.": "<b>この数のあかしが見つかったら停止：</b><br>0にすると、すべてのボックスを確認します。"
+}

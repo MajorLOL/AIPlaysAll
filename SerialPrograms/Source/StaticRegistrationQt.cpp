@@ -67,6 +67,10 @@
 #include "VideoGames/PokemonLA/Options/QtWidgets/PokemonLA_CustomPathTableWidget.h"
 //#include "NintendoSwitch/Framework/UI/NintendoSwitch_SingleSwitchProgramWidget.h"
 
+//  AIPlaysAll
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_EasyStartWidget.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_OrdersWidget.h"
+
 //  Pokemon LA
 #include "StaticRegistration.h"
 
@@ -156,6 +160,11 @@ void register_all_statics(){
 
     //  Pokemon LA
     RegisterUiStateQtWidget<NintendoSwitch::PokemonLA::CustomPathTableWidget>();
+
+    //  AIPlaysAll
+    RegisterUiStateQtWidget<AIPlaysAll::ClaudePlays::EasyStartWidget>();
+    RegisterUiStateQtWidget<AIPlaysAll::ClaudePlays::OrdersWidget>();
+
 }
 
 

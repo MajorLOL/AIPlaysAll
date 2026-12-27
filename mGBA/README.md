@@ -25,7 +25,8 @@ install, no script to load:
    **Device: GBA Emulator (mGBA, experimental)**.
 
 Pokémon Red, Blue and Yellow, and Gold, Silver and Crystal, each have a tile on the page with the
-games, with AI Plays and Macro. Any other game: AI Plays in Other Games.
+games, with AI Plays and Macro. Any other game: the tile *Game Boy games*. On these tiles the button
+*Choose your game file...* at the top of AI Plays does steps 1 and 2 for you.
 The tile of Gold, Silver and Crystal also has three shiny hunts (experimental): starters and gifts,
 wild Pokémon, and the egg of the Day Care. They run the game as fast as the computer can and read
 from its memory whether a Pokémon is shiny. Only the English games are known; another language is
@@ -117,12 +118,16 @@ the scripting window.
 - **Clock:** AIPlaysAll tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
   ahead. If AIPlaysAll is busy, the game waits instead of skipping frames. A press of 80 ms is 5
   frames (one GBA frame is 16.74 ms).
+- **Standing still:** in AI Plays of a Game Boy game the emulator waits while the AI thinks, for as
+  long as that takes, and goes on with the AI's next press (an option of the page, on by itself). The
+  separate mGBA may not react to its own window in that time. When the program stops, the game runs
+  on.
 - The protocol is in [PROTOCOL.md](PROTOCOL.md).
 - To hide the entries, start AIPlaysAll with the environment variable `PA_MGBA_LINK=0`.
 
 ## The game's memory (FireRed and LeafGreen)
 
-With `bridge.lua` 0.2 or newer (this build's is 0.3) the program can also read the GBA's memory, without changing it
+With `bridge.lua` 0.2 or newer (this build's is 0.4) the program can also read the GBA's memory, without changing it
 (the command `READ`). AI Plays of FireRed and LeafGreen uses that: after every action the AI gets,
 next to what is read from the picture, the team (species, level, HP, status, shiny), the other side of
 a battle (a shiny is known at once), the badges, the Pokédex and the money. On a Switch this part is

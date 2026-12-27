@@ -30,6 +30,24 @@
 #include "Common/Qt/QtThreadPool_Tests.h"
 #include "Kernels/Kernels_Tests.h"
 #include "Pokemon/AutoStory/Pokemon_AutoStory_Tests.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_BattleBrain.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Challenge.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_DualScreen.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Orders.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_GoldSilverCrystal.h"
+#include "AIPlaysAll/AIPlaysAll_WindowTouch.h"
+#include "AIPlaysAll/AIPlaysAll_Speaker.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_EasyStart.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Emulator.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Expert.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_ScreenExperts.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_TilePath.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_LinksAwakening.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_MarioLand.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_Metroid2.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_RedBlueYellow.h"
+#include "AIPlaysAll/ClaudePlays/GameBoy/ClaudePlays_TradingCardGame.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Trials.h"
@@ -221,6 +239,24 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     Kernels::add_tests(ret);
     Pokemon::add_tests_AutoStory(ret);
     add_tests_ScreenEvents(ret);
+    AIPlaysAll::ClaudePlays::BattleBrain::add_tests_BattleBrain(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Challenge(ret);
+    AIPlaysAll::ClaudePlays::add_tests_DualScreen(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Orders(ret);
+    AIPlaysAll::ClaudePlays::add_tests_GoldSilverCrystal(ret);
+    AIPlaysAll::add_tests_WindowTouch(ret);
+    AIPlaysAll::add_tests_Speaker(ret);
+    AIPlaysAll::ClaudePlays::add_tests_EasyStart(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Emulator(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Engine(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Expert(ret);
+    AIPlaysAll::ClaudePlays::add_tests_ScreenExperts(ret);
+    AIPlaysAll::ClaudePlays::add_tests_TilePath(ret);
+    AIPlaysAll::ClaudePlays::add_tests_LinksAwakening(ret);
+    AIPlaysAll::ClaudePlays::add_tests_MarioLand(ret);
+    AIPlaysAll::ClaudePlays::add_tests_Metroid2(ret);
+    AIPlaysAll::ClaudePlays::add_tests_RedBlueYellow(ret);
+    AIPlaysAll::ClaudePlays::add_tests_TradingCardGame(ret);
     AIPlaysAll::ClaudePlays::add_tests_Rounds(ret);
     AIPlaysAll::ClaudePlays::add_tests_Sees(ret);
     AIPlaysAll::ClaudePlays::add_tests_ClaudePlaysTrials(ret);

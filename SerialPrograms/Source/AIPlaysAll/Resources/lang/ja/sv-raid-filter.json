@@ -1,0 +1,10 @@
+{
+ "@what": "AIPlaysAll：ポケモンとテラスタイプでレイドを選び、報酬で停止する（スカーレット・バイオレット）。",
+ "<b>Wanted Pokémon:</b><br>Only take raids of these Pokémon. Leave the table empty to take all of them. All forms of a Pokémon count. The program compares the silhouette. If it doesn't recognize it, it skips the raid.<br>IVs are not visible before the catch, and resetting the game gives the same raid again. The program \"Box Sorter\" can sort what you caught by the number of \"Best\" IVs.": "<b>ほしいポケモン：</b><br>これらのポケモンのレイドだけに参加します。すべてに参加するには、表を空のままにしてください。ポケモンのすべてのすがたが対象です。プログラムはシルエットを比べます。シルエットを認識できない場合は、そのレイドをスキップします。<br>個体値は捕まえる前には見えません。ゲームをリセットしても、同じレイドがまた出ます。プログラム「Box Sorter」で、捕まえたポケモンを「さいこう」の個体値の数で並べ替えられます。",
+ "<b>Wanted Tera Types:</b><br>Only take raids of these Tera Types. Leave the table empty to take all of them.": "<b>ほしいテラスタイプ：</b><br>これらのテラスタイプのレイドだけに参加します。すべてに参加するには、表を空のままにしてください。",
+ "<b>Stop at Rewards:</b> (experimental)<br>Stop the program if the rewards contain this many of one of these items. Leave the table empty to turn this off.<br>The program stops while the rewards are on the screen. That is before the next save, so resetting the game then brings you back to the front of this raid.<br>This needs the game language. It was not tested with a real game yet. The program stops with an error if it cannot read any reward in 3 raids in a row.": "<b>報酬で停止：</b>（実験的）<br>報酬に、これらのどうぐのどれかがこの数だけ含まれていたら、プログラムを停止します。この機能を使わない場合は、表を空のままにしてください。<br>プログラムは、報酬が画面に出ている間に停止します。次のセーブの前なので、そこでゲームをリセットすると、このレイドの前に戻ります。<br>ゲームの言語の設定が必要です。実際のゲームではまだ試していません。3回続けてレイドの報酬を1つも読み取れない場合は、エラーで停止します。",
+ "Tera Type": "テラスタイプ",
+ "Item": "どうぐ",
+ "Amount": "数",
+ "Counted": "数え方"
+}

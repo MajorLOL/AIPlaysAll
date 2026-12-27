@@ -304,6 +304,43 @@ std::vector<BBQuests> process_quest_list(
     return quests_to_do;
 }
 
+void reroll_quest(
+    const ProgramInfo& info,
+    VideoStream& stream, ProControllerContext& context,
+    size_t position
+){
+    //  Same buttons as "BBQAction::reroll" above, but it does not press A if the
+    //  panel is not there.
+    WhiteButtonWatcher panel(COLOR_BLUE, WhiteButton::ButtonB, {0.484, 0.117, 0.022, 0.037});
+    int result = run_until<ProControllerContext>(
+        stream, context,
+        [&](ProControllerContext& context){
+            for (int i = 0; i < 6; i++){
+                pbf_press_dpad(context, DPAD_RIGHT, 400ms, 1760ms);
+                context.wait_for_all_requests();
+            }
+        },
+        {{ panel }}
+    );
+    if (result != 0){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::SEND_ERROR_REPORT,
+            "reroll_quest(): Unable to open the quest panel.",
+            stream
+        );
+    }
+    stream.log("Found quest panel. Rerolling quest " + std::to_string(position + 1) + ".");
+    context.wait_for_all_requests();
+
+    for (size_t i = 0; i < position; i++){
+        pbf_press_dpad(context, DPAD_DOWN, 160ms, 960ms);
+    }
+    pbf_press_button(context, BUTTON_A, 160ms, 400ms);
+    pbf_press_button(context, BUTTON_A, 160ms, 1200ms);
+    context.wait_for_all_requests();
+    press_Bs_to_back_to_overworld(info, stream, context);
+}
+
 bool process_and_do_quest(
     ProgramEnvironment& env,
     ConsoleHandle& console, ProControllerContext& context,

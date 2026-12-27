@@ -18,6 +18,7 @@
 #define PokemonAutomation_Controllers_MgbaLink_Connection_H
 
 #include <stdint.h>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -93,6 +94,13 @@ public:
     //  answers "ERR unknown READ".
     std::vector<uint8_t> read_memory(uint32_t address, size_t bytes);
 
+    //  AIPlaysAll: the bridge reads a bank of a Game Boy game by its number
+    //  (banked_address(); bridge-0.4, and the built-in mGBA). An older one
+    //  would read something else without a word.
+    bool reads_banks() const{
+        return m_reads_banks.load(std::memory_order_relaxed);
+    }
+
 private:
     virtual void on_connect_finished(const std::string& error_message) override;
     virtual void on_receive_data(const void* data, size_t bytes) override;
@@ -120,6 +128,7 @@ private:
     bool m_opened = false;
     bool m_aborted = false;
     bool m_said_bye = false;            //  To the local bridge.
+    std::atomic<bool> m_reads_banks = false;
     LineSplitter m_splitter;
     std::deque<std::string> m_replies;
 

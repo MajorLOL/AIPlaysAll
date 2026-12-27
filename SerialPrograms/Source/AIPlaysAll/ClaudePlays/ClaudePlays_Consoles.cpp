@@ -62,6 +62,14 @@ std::vector<ConsoleTraits> make_traits(){
     //  it at once. (A game on this same computer comes in from its window, a
     //  frame or two late; that is small next to Claude's own pace.)
     add("steam", direct, {}, "A USB pad of the Steam Deck or the PC: the usual timing.");
+    {
+        //  An emulator of a Nintendo DS on this computer: a virtual pad, and the
+        //  picture of its window, a few frames late. (The black in the window is
+        //  left out by ClaudePlays_DualScreen.h.)
+        InputTiming timing;
+        timing.video_delay_ms = 60;
+        add("ds", timing, {}, "The window of an emulator, a few frames late: the picture is looked at a little later.");
+    }
     //  The PlayStation Vita: vita-agent-bridge holds the buttons on the Vita
     //  itself for as long as asked, and takes the picture there when asked,
     //  so it is never late. (No capture card: the picture is the screen.)
@@ -168,7 +176,7 @@ const ConsoleTraits& console_traits(const std::string& code){
 }
 
 std::string traits_code(const GameProfile& profile){
-    return profile.built_in_mgba ? "mgba" : profile.console;
+    return profile.built_in_mgba ? "mgba" : profile.pad == PadKind::NINTENDO_DS ? "ds" : profile.console;
 }
 
 std::string japanese_yes_no(PadKind pad){

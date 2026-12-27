@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: Der Tera Multi-Farmer (Karmesin und Purpur) kann den Host einen neuen Raid suchen lassen.",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>Jedes Mal einen neuen Raid suchen (experimentell):</b><br>Der Host setzt das Spiel nicht zurück, um denselben Raid noch einmal zu spielen. Er stellt sein Datum jeweils einen Tag weiter, bis ein Raid durch den Filter kommt, speichert davor und hostet ihn. Der Host behält seine Belohnungen. Nur die Uhr des Hosts wird verstellt. Seine Zeit darf nicht synchronisiert sein."
+}

@@ -59,7 +59,8 @@ void inside_zero_gate_to_platform(
     const ProgramInfo& info,
     VideoStream& stream, ProControllerContext& context,
     bool flying_unlocked,
-    NavigatePlatformSettings& settings
+    NavigatePlatformSettings& settings,
+    bool must_heal = false      //  AIPlaysAll: Heal at the station, even if the settings say no.
 );
 
 

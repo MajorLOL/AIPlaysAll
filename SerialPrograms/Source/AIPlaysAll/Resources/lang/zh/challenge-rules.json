@@ -1,0 +1,15 @@
+{
+ "Challenge rules": "挑战规则",
+ "<b>A Pokémon that fainted may not be used again</b> (Nuzlocke). Experimental, as all of these. In the emulator mGBA the program keeps this rule itself: it refuses the button press that breaks it. On a Switch it only sees the picture: there it refuses a REVIVE, and the rest is asked of the AI only. In a game that is not in English most rules are asked of the AI only: at the start the log says which.": "<b>陷入濒死的宝可梦不能再使用</b>（Nuzlocke）。这里的规则全部是实验性的。在模拟器 mGBA 中，程序自己执行这条规则：会破坏规则的按键会被拒绝。在 Switch 上程序只能看到画面：它只拒绝使用 REVIVE（活力碎片），其余只是向 AI 提出要求。如果游戏不是英文版，大多数规则只是向 AI 提出要求：开始时日志会写明是哪些。",
+ "<b>Only the first wild Pokémon of each area may be caught.</b> Counts from the first ball on. Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>每个区域只能捕捉遇到的第一只野生宝可梦。</b>从得到第一个球开始计算。在 mGBA 中由程序执行。在 Switch 上：只是向 AI 提出要求。",
+ "<b>With the rule above: a species you already have does not count as the first</b> (nor another one of its family).": "<b>配合上面的规则：已经拥有的种类不算第一只</b>（同一进化家族的其他种类也不算）。",
+ "<b>With the rule above: a shiny Pokémon may always be caught</b>": "<b>配合上面的规则：异色宝可梦随时可以捕捉</b>",
+ "<b>Every Pokémon gets a nickname.</b> The program refuses a NO to the question. The AI writes the name.": "<b>每只宝可梦都要取昵称。</b>程序会拒绝对这个问题回答“否”。名字由 AI 输入。",
+ "<b>Solo run: only the starter fights.</b> Others may come along for the HM moves. Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>单人挑战：只有初始宝可梦参加对战。</b>其他宝可梦可以为了秘传招式同行。在 mGBA 中由程序执行。在 Switch 上：只是向 AI 提出要求。",
+ "<b>No items in battle</b>, except for a ball. Kept by the program.": "<b>对战中不使用道具</b>，球除外。由程序执行。",
+ "<b>No healing items from a shop.</b> Kept by the program. (The AI only buys anything at all when \"No buying or selling\" is off.)": "<b>不从商店购买回复道具。</b>由程序执行。（只有关闭“禁止购买或出售”时，AI 才会买东西。）",
+ "<b>Level limit: nobody above the next gym leader's highest level</b> (14, 21, 24, 29, 43, 43, 47, 50, and 63 for the Pokémon League). Kept by the program in mGBA. On a Switch: asked of the AI only.": "<b>等级上限：任何宝可梦都不能超过下一位道馆馆主的最高等级</b>（14、21、24、29、43、43、47、50，宝可梦联盟为 63）。在 mGBA 中由程序执行。在 Switch 上：只是向 AI 提出要求。",
+ "<b>No free switch between a trainer's Pokémon</b> (as with the battle style SET). Kept by the program.": "<b>训练家更换宝可梦时不能免费替换</b>（与对战方式 SET 相同）。由程序执行。",
+ "<b>End the run when all have fainted.</b> The session stops, and in mGBA the same game does not go on in the next one.": "<b>全部陷入濒死时结束挑战。</b>本次会话停止，在 mGBA 中同一个游戏在下一次会话中也不能继续。",
+ "<b>Start the challenge over</b> at each start: forget who fainted and which areas are used. Off: it goes on where it was, for each game (trainer) by itself. Only mGBA remembers it.": "<b>每次开始时重新开始挑战</b>：忘记哪些宝可梦陷入过濒死以及哪些区域已经用过。关闭：按每个游戏（训练家）分别从上次的地方继续。只有 mGBA 能记住。"
+}

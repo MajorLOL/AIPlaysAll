@@ -93,7 +93,9 @@ public:
     void copy_frame(uint32_t* pixels) const;
 
     //  Reads "bytes" bytes of the console's memory map from "address" without
-    //  side effects (no I/O register reads that change anything).
+    //  side effects (no I/O register reads that change anything). Of a Game Boy
+    //  game also of one bank (MgbaLink::banked_address()); the cartridge's
+    //  save RAM is 0xff while the game has it switched off.
     std::vector<uint8_t> read(uint32_t address, size_t bytes) const;
     //  The same of a Game Boy Color, whose memory from 0xD000 has seven banks:
     //  this one, whichever the game has switched to at this moment.

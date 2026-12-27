@@ -144,6 +144,19 @@ private:
 
 
 
+//  For as long as one of these is there, a window is shown whole: black next to
+//  its 16:9 middle is not cut off. For a program that plays what has another
+//  shape (the two screens of a Nintendo DS), and that has to know where a point of
+//  the picture is in the window.
+class WholeWindow{
+public:
+    WholeWindow();
+    ~WholeWindow();
+    WholeWindow(const WholeWindow&) = delete;
+    void operator=(const WholeWindow&) = delete;
+};
+
+
 //  The test of all of it together (CI and by hand), with a real window:
 //  "--window-test <folder>" starts the program again as a window with a known
 //  picture ("--window-test-window <title>"), shows that window with a

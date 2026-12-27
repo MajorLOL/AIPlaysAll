@@ -27,6 +27,17 @@ namespace ClaudePlays{
 //  is drawn.
 QImage make_game_card(const std::string& name, QRgb ground);
 
+//  The same for the list "Game Boy": a small handheld console, drawn here (a
+//  made-up one, with a made-up game on its screen), and the name next to it.
+QImage make_handheld_card(const std::string& name, QRgb ground);
+//  "Nintendo DS games": a console that opens, with two screens and a pen, and the
+//  name next to it.
+QImage make_dual_screen_card(const std::string& name, QRgb ground);
+//  "Suika Game": an open box with a few fruits, and one that falls into it.
+QImage make_fruit_box_card(const std::string& name, QRgb ground);
+//  "Balatro": three playing cards in a fan, one of them a joker's star.
+QImage make_playing_cards_card(const std::string& name, QRgb ground);
+
 
 
 }

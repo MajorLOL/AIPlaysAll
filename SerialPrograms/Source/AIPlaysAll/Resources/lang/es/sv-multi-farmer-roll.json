@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll: el Tera Multi-Farmer (Escarlata y Púrpura) puede hacer que el anfitrión busque una incursión nueva.",
+ "<b>Roll a New Raid Every Time (experimental):</b><br>The host does not reset the game to play the same raid again. It moves its date by one day until there is a raid that passes the filter, saves in front of it and hosts it. The host keeps its rewards. Only the clock of the host is changed. Its time must be unsynced.": "<b>Buscar una incursión nueva cada vez (experimental):</b><br>El anfitrión no reinicia el juego para repetir la misma incursión. Adelanta su fecha un día hasta que haya una incursión que pase el filtro, guarda delante de ella y la organiza. El anfitrión conserva sus recompensas. Solo se cambia el reloj del anfitrión. Su hora no debe estar sincronizada."
+}

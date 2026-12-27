@@ -91,6 +91,60 @@ void auto_heal_from_menu_or_overworld(
 
 
 
+//  AIPlaysAll: The same steps as in run_singles_battle().
+void send_out_next_pokemon(VideoStream& stream, ProControllerContext& context){
+    stream.log("Sending out the next " + STRING_POKEMON + "...");
+
+    //  The question, and at most 5 others in the party.
+    for (size_t c = 0; c < 10; c++){
+        OverworldWatcher overworld(stream.logger(), COLOR_RED);
+        NormalBattleMenuWatcher battle_menu(COLOR_YELLOW);
+        GradientArrowWatcher next_pokemon(COLOR_GREEN, GradientArrowType::RIGHT, {0.50, 0.51, 0.30, 0.10});
+        SwapMenuWatcher swap_menu(COLOR_BLUE);
+        context.wait_for_all_requests();
+        int ret = wait_until(
+            stream, context, std::chrono::seconds(60),
+            {
+                overworld,
+                battle_menu,
+                next_pokemon,
+                swap_menu,
+            }
+        );
+        context.wait_for(std::chrono::milliseconds(100));
+
+        switch (ret){
+        case 0:
+        case 1:
+            return;
+        case 2:
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            continue;
+        case 3:
+            stream.log("Detected switch " + STRING_POKEMON + " menu...");
+            pbf_press_dpad(context, DPAD_DOWN, 160ms, 840ms);
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            pbf_press_button(context, BUTTON_A, 160ms, 840ms);
+            pbf_mash_button(context, BUTTON_B, 2000ms);
+            pbf_wait(context, 400ms);
+            continue;
+        default:
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::SEND_ERROR_REPORT,
+                "send_out_next_pokemon(): No state detected after 60 seconds.",
+                stream
+            );
+        }
+    }
+
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "Unable to send out another " + STRING_POKEMON + ".",
+        stream
+    );
+}
+
+
 int run_from_battle(
     VideoStream& stream, ProControllerContext& context
 ){
@@ -149,7 +203,8 @@ int run_from_battle(
 
 int run_from_battle(
     VideoStream& stream, ProControllerContext& context,
-    OverworldBattleTracker& tracker
+    OverworldBattleTracker& tracker,
+    bool* own_fainted
 ){
     stream.log("Attempting to run away...");
 
@@ -191,6 +246,11 @@ int run_from_battle(
         case 2:
             stream.log("Detected own " + STRING_POKEMON + " fainted...");
             tracker.report_in_battle();
+            if (own_fainted != nullptr){
+                *own_fainted = true;
+                send_out_next_pokemon(stream, context);
+                continue;
+            }
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
                 "Your " + STRING_POKEMON + " fainted while attempting to run away.",
@@ -225,7 +285,8 @@ void process_battle(
     OverworldBattleTracker& tracker,
     EncounterFrequencies& encounter_frequencies,
     std::atomic<uint64_t>& shiny_counter,
-    Language language
+    Language language,
+    bool* own_fainted
 ){
     std::set<std::string> slugs;
     if (language != Language::None){
@@ -302,7 +363,7 @@ void process_battle(
     switch (action.action){
     case EncounterActionsAction::RUN_AWAY:
         try{
-            run_from_battle(stream, context, tracker);
+            run_from_battle(stream, context, tracker, own_fainted);
         }catch (OperationFailedExceptionWithScreenshot& e){
             throw FatalProgramException(e.error_report_mode(), e.message(), e.video_stream(), e.screenshot());
         }

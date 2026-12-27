@@ -280,6 +280,9 @@ const size_t JOURNAL_CHARACTERS = 240;
 //  Of the last one, which the AI has not seen yet: all that a tool returns (a
 //  whole conversation in the game).
 const size_t JOURNAL_LAST_CHARACTERS = 4000;
+//  Of something that the AI was told in between (Host::word_for_ai()), once the
+//  conversation starts over.
+const size_t WORD_CHARACTERS = 600;
 //  Claude ending its turn without a tool call this often in a row ends the
 //  session.
 const int MAX_NUDGES = 3;
@@ -366,8 +369,34 @@ PlayResult run_call(
 struct Kept{
     Notes notes;
     std::deque<std::string> journal;
+    //  What the AI was told in between (Host::word_for_ai()).
+    std::deque<std::string> words;
     uint64_t actions = 0;
 };
+
+//  What somebody wants to tell the AI now (Host::word_for_ai()), as the end of
+//  the text that goes to it. Empty: nothing.
+std::string word_for_ai(Host& host, std::deque<std::string>& words){
+    const std::string word = trimmed(host.word_for_ai());
+    if (word.empty()){
+        return "";
+    }
+    host.log("AI Plays: told to the AI: " + one_line(word, 500), COLOR_BLUE);
+    words.push_back(one_line(word, WORD_CHARACTERS));
+    while (words.size() > WORDS_KEPT){
+        words.pop_front();
+    }
+    return "\n" + word;
+}
+
+//  The AI begins to think. (Not while the player has the controller: that game
+//  goes on.)
+void let_it_think(Host& host, Game& game){
+    const Takeover* const takeover = host.takeover();
+    if (takeover == nullptr || !takeover->user_has_control()){
+        game.ai_thinks();
+    }
+}
 
 //  A few words on a call, for the log and the journal.
 std::string call_words(const PlayCall& call){
@@ -470,6 +499,12 @@ std::string first_message(
                 text += "- " + line + "\n";
             }
         }
+        if (!kept.words.empty()){
+            text += "What you were told while you played, the newest last:\n";
+            for (const std::string& word : kept.words){
+                text += "- " + word + "\n";
+            }
+        }
         if (!tried.empty()){
             text += "Tried on the screen as it is now, which was the same again afterwards: " + tried + ".\n";
         }
@@ -488,6 +523,23 @@ std::string first_message(
 
 Ending play(
     Host& host, Game& game, PlaySession& claude,
+    const std::string& goal, const Limits& limits
+){
+    struct WithSession : public Conversation{
+        PlaySession& session;
+
+        explicit WithSession(PlaySession& p_session) : session(p_session){}
+        virtual void start(const std::string& message) override{ session.start(message); }
+        virtual void say(const std::string& message) override{ session.say(message); }
+        virtual PlayEvent wait(CancellableScope& scope) override{ return session.wait(scope); }
+        virtual void finish(const PlayCall& call, PlayResult result) override{ session.finish(call, std::move(result)); }
+        virtual PlayUsage usage() const override{ return session.usage(); }
+    } conversation(claude);
+    return play(host, game, conversation, goal, limits);
+}
+
+Ending play(
+    Host& host, Game& game, Conversation& claude,
     const std::string& goal, const Limits& limits
 ){
     Kept kept;
@@ -537,6 +589,7 @@ Ending play(
     while (summary.empty()){
         //  The request went out just before (start, say or finish).
         const Clock::time_point asked = Clock::now();
+        let_it_think(host, game);
         const PlayEvent event = claude.wait(host.scope());
         thinking = since(asked);
         ending.timing.thought(thinking);
@@ -605,7 +658,7 @@ Ending play(
             }
             claude.say(
                 "The program: go on with the goal through the tools. If it is reached, or cannot be reached, "
-                "call done."
+                "call done." + word_for_ai(host, kept.words)
             );
             continue;
         }
@@ -634,7 +687,7 @@ Ending play(
                 }
                 PlayResult result;
                 result.is_error = true;
-                result.text = std::move(go_on);
+                result.text = std::move(go_on) + word_for_ai(host, kept.words);
                 claude.finish(call, std::move(result));
                 continue;
             }
@@ -643,6 +696,7 @@ Ending play(
                 host.log("AI Plays: the AI says that the goal is reached: asked to check it.", COLOR_BLUE);
                 PlayResult result = DoneChecks::question(game, goal);
                 host.log("AI Plays:   " + one_line(result.text, 500) + (result.image.empty() ? "" : " [with a picture]"));
+                result.text += word_for_ai(host, kept.words);
                 picture_bytes += result.image.size();
                 claude.finish(call, std::move(result));
                 continue;
@@ -670,6 +724,7 @@ Ending play(
                 //  Cut off, or another one went for it.
                 host.log("AI Plays:   " + one_line(result.text, 500));
             }
+            result.text += word_for_ai(host, kept.words);
             claude.finish(call, std::move(result));
             continue;
         }
@@ -725,6 +780,8 @@ Ending play(
         while (kept.journal.size() > JOURNAL_LINES){
             kept.journal.pop_front();
         }
+        //  (In a conversation that starts over it is in the first message.)
+        result.text += word_for_ai(host, kept.words);
 
         if (kept.actions >= limits.max_actions){
             //  It may have been the one that reached the goal: one more turn,
@@ -791,6 +848,24 @@ Ending serve_external(
     Host& host, Game& game, McpSession& mcp,
     const Limits& limits, std::chrono::seconds idle
 ){
+    struct WithServer : public CallsFromOutside{
+        McpSession& server;
+
+        explicit WithServer(McpSession& p_server) : server(p_server){}
+        virtual uint64_t clients() const override{ return server.clients(); }
+        virtual uint64_t given_up() const override{ return server.given_up(); }
+        virtual bool wait(CancellableScope& scope, std::chrono::milliseconds timeout, PlayCall& call) override{
+            return server.wait(scope, timeout, call);
+        }
+        virtual void finish(const PlayCall& call, PlayResult result) override{ server.finish(call, std::move(result)); }
+    } calls(mcp);
+    return serve_external(host, game, calls, limits, idle);
+}
+
+Ending serve_external(
+    Host& host, Game& game, CallsFromOutside& mcp,
+    const Limits& limits, std::chrono::seconds idle
+){
     using Clock = std::chrono::steady_clock;
     Ending ending;
     uint64_t actions = 0;
@@ -805,6 +880,9 @@ Ending serve_external(
     uint64_t takeovers_seen = host.takeover() == nullptr ? 0 : host.takeover()->takeovers();
     DoneChecks checks(game);
     ending.unknown = true;
+    //  (Only for the log: that AI keeps its own conversation.)
+    std::deque<std::string> words;
+    let_it_think(host, game);
 
     std::string summary;
     while (summary.empty()){
@@ -852,8 +930,9 @@ Ending serve_external(
                 host.log("AI Plays: done is not taken yet: " + one_line(go_on, 300), COLOR_ORANGE);
                 PlayResult result;
                 result.is_error = true;
-                result.text = std::move(go_on);
+                result.text = std::move(go_on) + word_for_ai(host, words);
                 mcp.finish(call, std::move(result));
+                let_it_think(host, game);
                 waiting_for_turn = true;
                 answered = Clock::now();
                 last = answered;
@@ -863,7 +942,9 @@ Ending serve_external(
                 host.log("AI Plays: the AI says that the goal is reached: asked to check it.", COLOR_BLUE);
                 PlayResult result = DoneChecks::question(game, "");
                 host.log("AI Plays:   " + one_line(result.text, 500) + (result.image.empty() ? "" : " [with a picture]"));
+                result.text += word_for_ai(host, words);
                 mcp.finish(call, std::move(result));
+                let_it_think(host, game);
                 waiting_for_turn = true;
                 answered = Clock::now();
                 last = answered;
@@ -905,6 +986,7 @@ Ending serve_external(
             );
         }
 
+        result.text += word_for_ai(host, words);
         if (actions >= limits.max_actions){
             summary = "Stopped after " + std::to_string(actions) + " actions, the most this session may take.";
             //  The client is told, so that it does not call into nothing.
@@ -912,6 +994,7 @@ Ending serve_external(
                 std::to_string(limits.max_actions) + ") is reached. Nothing more will be done.";
         }
         mcp.finish(call, std::move(result));
+        let_it_think(host, game);
         answered = Clock::now();
         //  A long call (a battle) is no silence.
         last = answered;

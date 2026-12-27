@@ -14,6 +14,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 
 namespace PokemonAutomation{
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonSV{
 
@@ -40,14 +41,23 @@ public:
 
 private:
     void enter_check_mode(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
-    void exit_check_mode(SingleSwitchProgramEnvironment& env, ProControllerContext& context, VideoSnapshot screen);
+    //  AIPlaysAll: "slot" says where the Pokemon is. Returns true if it was given
+    //  a mark or ribbon.
+    bool exit_check_mode(
+        SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+        VideoSnapshot screen, const std::string& slot
+    );
 
 private:
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
     SimpleIntegerOption<uint8_t> BOXES_TO_CHECK;
+    SimpleIntegerOption<uint16_t> STOP_AFTER_MARKS;  //  AIPlaysAll
     EventNotificationOption NOTIFICATION_MARK;
     EventNotificationsOption NOTIFICATIONS;
 };
+
+
+void add_tests_SizeChecker(UnitTestDatabase& database);
 
 
 
