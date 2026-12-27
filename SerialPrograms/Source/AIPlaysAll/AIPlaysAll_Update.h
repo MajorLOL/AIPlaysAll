@@ -140,16 +140,18 @@ QString package_sha256_of(const QJsonObject& release);
 //  False when the release lists its files and the package of this system
 //  (PACKAGE_FILE_NAME) is not among them: the Linux build is added to a
 //  release some time after the Windows build (aiplaysall-linux-release.yml),
-//  and now and then not at all. A release without a list of files counts.
+//  and now and then not at all, and the macOS build only to a beta or a
+//  stable build, once it is marked (aiplaysall-beta.yml). A release without a
+//  list of files counts.
 bool release_has_package(const QJsonObject& release);
 
 //  The newest build of the channel in the answer: the list of releases, or
 //  one release (GitHub's "latest", what the stable channel asks for).
 //  Drafts do not count; pre-releases do in the dev channel only (every build
 //  is published as a pre-release, a beta is one that was made a release).
-//  On Windows and Linux a release without this system's package does not
-//  count either (release_has_package()), so that Linux is not offered a build
-//  it cannot download (macOS: since 14 December 2026, the zip).
+//  A release without this system's package does not count either
+//  (release_has_package()), so that Linux and macOS are not offered a build
+//  they cannot download.
 //  False, with a reason, when the answer is not a list of releases.
 bool newest_build(const QByteArray& json, LatestBuild& latest, QString& error, UpdateChannel channel);
 

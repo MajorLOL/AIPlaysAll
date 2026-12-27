@@ -5100,8 +5100,16 @@ int check_updates(Logger& logger){
         check(got.state == UpdateState::NO_BUILDS, "an odd answer about the beta changes nothing");
         got = look(CHANNELS_JSON, releases_answer(500, "{}"), UpdateChannel::BETA, 1, "a beta in the list: one request");
         check(got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50), "the beta of the list");
-        got = look("[]", releases_answer(500, "{}"), UpdateChannel::DEV, 1, "the dev channel: one request");
-        check(got.state == UpdateState::NO_BUILDS, "the dev channel does not ask for a beta");
+        got = look(CHANNELS_JSON, releases_answer(500, "{}"), UpdateChannel::DEV, 1, "a build in the list for the dev channel: one request");
+        check(got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(88), "the dev build of the list");
+        //  Builds without this system's package: all the dev builds on macOS.
+        const char OTHER_SYSTEMS[] =
+            "[{\"tag_name\":\"v0.1.0.90\",\"draft\":false,\"prerelease\":true,\"assets\":[{\"name\":\"of-another-system.zip\"}]},"
+            "{\"tag_name\":\"v0.1.0.89\",\"draft\":false,\"prerelease\":true,\"assets\":[]}]";
+        got = look(OTHER_SYSTEMS, releases_answer(200, NEWEST_BETA), UpdateChannel::DEV, 2, "no build for this system in the list: two requests, one answer");
+        check(got.state == UpdateState::NEWER_AVAILABLE && got.latest.build == V(50), "the dev channel gets the beta then");
+        got = look("[]", releases_answer(404, "{}"), UpdateChannel::DEV, 2, "no build at all: two requests, one answer");
+        check(got.state == UpdateState::NO_BUILDS && got.channel == UpdateChannel::DEV, "no build at all: nothing to offer, and no error");
     }
     {
         //  Stopped by its end: nothing is called afterwards.
