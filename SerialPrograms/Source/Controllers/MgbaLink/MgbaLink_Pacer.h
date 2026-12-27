@@ -8,6 +8,9 @@
  *  at most two frames ahead of app time and stalls when the app does. The
  *  bridge ignores GRANT in free mode.
  *
+ *  AIPlaysAll: it can also hold the emulator on the frame it is on, for as
+ *  long as it lives (a program that thinks for a while, KeySender::stand_still()).
+ *
  *  Runs on a thread pool task; Qt-free.
  *
  */
@@ -35,6 +38,8 @@ namespace MgbaLink{
 class Pacer{
 public:
     static constexpr std::chrono::milliseconds DEFAULT_PERIOD{8};
+    //  The bridge drops its grant and runs free when nothing comes for 30 s.
+    static constexpr std::chrono::milliseconds HOLD_PERIOD{5000};
 
     //  Starts granting at once. "clock" is the anchor the controller
     //  schedules its KEYS against. The pacer does not keep "connection"
@@ -45,6 +50,18 @@ public:
         std::weak_ptr<Connection> connection,
         FrameClock clock,
         std::chrono::milliseconds period = DEFAULT_PERIOD
+    );
+
+    //  AIPlaysAll: keeps an emulator that stands still ("GRANT 0" was said)
+    //  that way: says it again every "period", so that the bridge knows that
+    //  somebody is still there.
+    struct HoldStill{};
+    Pacer(
+        Logger& logger,
+        ThreadPool& thread_pool,
+        std::weak_ptr<Connection> connection,
+        HoldStill,
+        std::chrono::milliseconds period = HOLD_PERIOD
     );
 
     //  Stops granting. The last grant stays with the bridge: the emulator
@@ -61,7 +78,8 @@ private:
 private:
     Logger& m_logger;
     const std::weak_ptr<Connection> m_connection;
-    const FrameClock m_clock;
+    //  None: it holds still.
+    const std::optional<FrameClock> m_clock;
     const std::chrono::milliseconds m_period;
 
     mutable Mutex m_lock;

@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll：内置模拟器的 AI Plays 选项（此语言）。",
+ "<b>The game stands still while the AI thinks:</b><br>On: nothing happens in the game between two actions of the AI, so that a slow AI can play a quick game too. Off: the game goes on all the time, as on a console.": "<b>AI 思考时游戏暂停：</b><br>开：在 AI 的两次操作之间，游戏里什么都不会发生，因此反应慢的 AI 也能玩节奏快的游戏。关：游戏一直进行，和在主机上一样。",
+ "<b>The program reads the game's memory:</b><br>Of the games that it knows (such as Pokemon Red), the program tells the AI where the player is and how the team or the enemies stand, and helps it on its way. It only reads: nothing in the game is changed. Off: the AI has the picture and the text on it, and nothing else.": "<b>程序读取游戏的内存：</b><br>对于它认识的游戏（例如 Pokemon Red），程序会告诉 AI 玩家在哪里、队伍或敌人的状况如何，并帮助它前进。程序只读取，不会更改游戏中的任何内容。关：AI 只有画面和画面上的文字，没有别的。",
+ "<b>The AI may go back:</b><br>On: the AI can undo its last few actions when something went wrong, such as a jump that fell short. A save that the game made in that time is undone too. Off: what happened in the game stays as it is.": "<b>AI 可以退回：</b><br>开：出现失误时（例如跳跃距离不够），AI 可以撤销最近的几次操作。这段时间内游戏所做的存档也会一并撤销。关：游戏中发生的事情保持不变。"
+}

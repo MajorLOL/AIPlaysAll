@@ -85,6 +85,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  the mGBA built into the program (AIPlaysAll_MgbaBuiltIn.h, experimental).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::RED_BLUE_YELLOW));
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::GOLD_SILVER_CRYSTAL));
+    //  AIPlaysAll: every other game of a Game Boy, a Game Boy Color or a Game Boy
+    //  Advance, in the same emulator, with the same button to begin on
+    //  (ClaudePlays_EasyStart.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::GAME_BOY));
 
     lists.emplace_back(std::make_unique<NintendoSwitch::ZeldaTotK::PanelListFactory>());
     //  AIPlaysAll: Mega Man Battle Network 5 and Mega Man Star Force, a tile
@@ -120,6 +124,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     //  AIPlaysAll: Dragon Quest Monsters 4, the same (Reload Until Found, Monster
     //  Marathons and Auto-Battle Training, AIPlaysAll_DragonQuestMonsters.h).
     lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::DRAGON_QUEST_MONSTERS_4));
+    //  AIPlaysAll: Suika Game and Balatro, a tile each: AI Plays has a tool of
+    //  its own for them there (ClaudePlays_ScreenExperts.h).
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::SUIKA_GAME));
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::BALATRO));
 
     //  AIPlaysAll: whatever game is on the screen, played by Claude. A game with
     //  no program of its own yet has no tile of its own: it is a choice of the
@@ -185,6 +193,10 @@ std::vector<std::unique_ptr<PanelListDescriptor>> make_all_lists(){
     lists.emplace_back(std::make_unique<AIPlaysAll::ThreeDS::UsumList>());
     //  And the Pokemon games of the DS, which the player can play themselves.
     lists.emplace_back(std::make_unique<AIPlaysAll::PokemonDS::PokemonDSList>());
+    //  AIPlaysAll: every game of a Nintendo DS, played by an AI: in the user's own
+    //  emulator, or on a real DS or 3DS (ClaudePlays_DualScreen.h). Shown for the
+    //  3DS and for "Steam Deck and PC".
+    lists.emplace_back(std::make_unique<AIPlaysAll::ClaudePlays::GameOnlyList>(AIPlaysAll::ClaudePlays::GameId::NINTENDO_DS));
 
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         lists.emplace_back(std::make_unique<ML::PanelListFactory>());
@@ -285,6 +297,9 @@ public:
         PERSISTENT_SETTINGS().panels[m_id] = JsonValue(std::move(merged));
         PERSISTENT_SETTINGS().write();
         m_kept = options_text();
+    }
+    virtual std::function<QImage(double& fps, int width, QSize& full)> game_picture() override{
+        return m_options == nullptr ? nullptr : AIPlaysAll::ClaudePlays::easy_start_picture(*m_options);
     }
 
 private:

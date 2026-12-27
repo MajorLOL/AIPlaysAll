@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <deque>
 #include <utility>
+#include <vector>
 #include <QByteArray>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -18,8 +19,10 @@
 #include <QJsonValue>
 #include <QString>
 #include <QStringList>
+#include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Globals.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "ClaudePlays_Expert.h"
 #include "ClaudePlays_Rounds.h"
 #include "ClaudePlays_Tries.h"
 #include "ClaudePlays_AnyGame.h"
@@ -257,10 +260,46 @@ const PadLayout& game_boy_layout(){
     };
     return layout;
 }
+const PadLayout& game_boy_advance_layout(){
+    static const PadLayout layout{
+        "the buttons of its Game Boy Advance",
+        {
+            "A", "B", "L", "R", "START", "SELECT",
+            "UP", "DOWN", "LEFT", "RIGHT",
+        },
+        {},
+        false,
+        "a Game Boy Advance in an emulator on the user's computer",
+        "On a Game Boy Advance, A is yes and B is no or back.",
+        false,
+        "sees the emulator's screen",
+    };
+    return layout;
+}
+const PadLayout& nintendo_ds_layout(){
+    static const PadLayout layout{
+        "the buttons of its Nintendo DS",
+        {
+            "A", "B", "X", "Y", "L", "R", "START", "SELECT",
+            "UP", "DOWN", "LEFT", "RIGHT",
+        },
+        {},
+        false,
+        "a Nintendo DS in an emulator on the user's computer",
+        "On a Nintendo DS, A is yes and B is no or back.",
+        false,
+        "sees the emulator's window",
+    };
+    return layout;
+}
 const PadLayout& pad_layout(PadKind pad){
     switch (pad){
+    case PadKind::NINTENDO_DS:
+        return nintendo_ds_layout();
     case PadKind::GAME_BOY:
         return game_boy_layout();
+    case PadKind::GAME_BOY_ADVANCE:
+        return game_boy_advance_layout();
     case PadKind::PSCLASSIC_CONTROLLER:
         return psclassic_controller_layout();
     case PadKind::XBOX360_CONTROLLER:
@@ -797,6 +836,13 @@ struct Outcome{
     //  Something was done on the console (the picture is compared with the
     //  one before).
     bool acted = true;
+    //  A game that stands still between two actions (AnyGameOptions::stand_still):
+    //  how long it still goes on after this one, with nothing pressed. The one
+    //  who runs the action lets it, and watches the end of it.
+    milliseconds rest{0};
+    //  The game had the time to show what the action does: when the screen is
+    //  the same, it did nothing.
+    bool shows = true;
 
     static Outcome error(std::string why){
         Outcome outcome;
@@ -811,6 +857,8 @@ struct Outcome{
 //  How the picture changes while nothing is pressed is looked at over this
 //  long.
 const milliseconds MOTION_WINDOW(200);
+//  A game that stood still shows what a button does within this time.
+const milliseconds SHOWS_AFTER(300);
 //  The part of the cells that differs, below which two pictures are taken
 //  for the same one.
 const double SAME_PICTURE = 0.01;
@@ -954,7 +1002,7 @@ std::string small_change(const ScreenThumb& before, const ScreenThumb& after, co
 }   //  namespace
 
 std::string screen_line(
-    const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted
+    const ScreenThumb& before, const ScreenThumb& after, const ScreenThumb& later, bool acted, bool stopped
 ){
     if (!later.valid()){
         return "Screen: no video comes in.";
@@ -975,6 +1023,13 @@ std::string screen_line(
         }
     }
     const double motion = after.valid() ? thumb_difference(after, later) : 0;
+    if (stopped){
+        line += motion < STILL_PICTURE
+            ? "the game stands still now."
+            : "the game stands still now, in the middle of something (" + percent(motion) + " of the picture changed in "
+              "its last 0.2 s).";
+        return line;
+    }
     line += motion < STILL_PICTURE
         ? "still now."
         : "still changing (" + percent(motion) + " of it within 0.2 s).";
@@ -1058,7 +1113,10 @@ Outcome press_buttons(PlayConsole& console, const AnyGameOptions& options, const
     const milliseconds hold_asked(integer_between(input, "hold_ms", 150, 60, 5000));
     const InputTiming& timing = options.timing;
     const milliseconds gap(integer_between(input, "gap_ms", timing.gap_ms, 100, 5000));
+    Outcome outcome;
+    size_t left = buttons.size();
     for (const std::string& button : buttons){
+        left--;
         PadInput pad;
         if (is_direction(button) && layout.directions_are_stick){
             direction_to_stick(button, pad);
@@ -1071,9 +1129,12 @@ Outcome press_buttons(PlayConsole& console, const AnyGameOptions& options, const
             ? hold_asked
             : milliseconds(is_direction(button) ? timing.direction_ms : timing.press_ms);
         console.hold(pad, hold);
-        console.wait(gap);
+        if (options.stand_still && left == 0){
+            outcome.rest = gap;
+        }else{
+            console.wait(gap);
+        }
     }
-    Outcome outcome;
     outcome.text = "Pressed " + spoken_list(buttons) + ".";
     return outcome;
 }
@@ -1159,10 +1220,16 @@ Outcome hold_inputs(PlayConsole& console, const AnyGameOptions& options, const Q
     if (held.empty()){
         return Outcome::error("Nothing to hold: give buttons, a stick's direction, or both.");
     }
-    const milliseconds duration(integer_between(input, "ms", 500, 50, 10000));
+    //  (A game that stands still: exactly that long, down to one frame, and
+    //  nothing after it.)
+    const milliseconds duration(integer_between(input, "ms", 500, options.stand_still ? 17 : 50, 10000));
     console.hold(pad, duration);
-    console.wait(milliseconds(options.timing.settle_ms));
     Outcome outcome;
+    if (options.stand_still){
+        outcome.shows = duration >= SHOWS_AFTER;
+    }else{
+        console.wait(milliseconds(options.timing.settle_ms));
+    }
     outcome.text = "Held " + held + " for " + std::to_string(duration.count()) + " ms.";
     return outcome;
 }
@@ -1181,18 +1248,26 @@ Outcome mash_button(PlayConsole& console, const AnyGameOptions& options, const Q
     }
     const int64_t seconds = integer_between(input, "seconds", 3, 1, 60);
     console.mash(buttons[0], milliseconds(seconds * 1000));
-    console.wait(milliseconds(options.timing.settle_ms + 50));
     Outcome outcome;
+    if (options.stand_still){
+        outcome.rest = milliseconds(options.timing.settle_ms + 50);
+    }else{
+        console.wait(milliseconds(options.timing.settle_ms + 50));
+    }
     outcome.text = "Mashed " + buttons[0] + " for " + std::to_string(seconds) + " s.";
     return outcome;
 }
 
-Outcome wait_for(PlayConsole& console, const QJsonObject& input){
+Outcome wait_for(PlayConsole& console, const AnyGameOptions& options, const QJsonObject& input){
     const std::string until = lower(string_of(input, "until"));
     if (until.empty()){
-        const milliseconds duration(integer_between(input, "ms", 1000, 100, 10000));
-        console.wait(duration);
+        const milliseconds duration(integer_between(input, "ms", 1000, options.stand_still ? 17 : 100, 10000));
         Outcome outcome;
+        if (options.stand_still){
+            outcome.rest = duration;
+        }else{
+            console.wait(duration);
+        }
         outcome.text = "Waited " + std::to_string(duration.count()) + " ms.";
         return outcome;
     }
@@ -1259,6 +1334,28 @@ Outcome wait_for(PlayConsole& console, const QJsonObject& input){
 
 
 
+namespace{
+
+//  In front of what the expert of a game says after each action.
+const std::string FROM_MEMORY = "The game, from its memory: ";
+
+//  The notes of a game without the sentences that say that it goes on while the
+//  AI thinks: this one stands still then.
+std::string without_haste(const std::string& notes){
+    std::string text = notes;
+    for (const char* words : {"goes on while the AI thinks", "goes on while you think"}){
+        for (size_t at = text.find(words); at != std::string::npos; at = text.find(words)){
+            const size_t before = text.rfind(". ", at);
+            const size_t start = before == std::string::npos ? 0 : before + 2;
+            const size_t stop = text.find(". ", at);
+            text.erase(start, stop == std::string::npos ? std::string::npos : stop + 2 - start);
+        }
+    }
+    return text;
+}
+
+}   //  namespace
+
 std::vector<PlayTool> any_game_tools(
     const PadLayout& layout, const AnyGameOptions& options, bool save_routine
 ){
@@ -1305,12 +1402,16 @@ std::vector<PlayTool> any_game_tools(
         }
         tools.push_back(PlayTool{
             "hold",
-            "Holds buttons and sticks together for a time, then lets go: walking and turning the camera in "
-            "a 3D game (the sticks), running or charging (a button held), two buttons at once.",
+            std::string("Holds buttons and sticks together for a time, then lets go: walking and turning the camera in "
+            "a 3D game (the sticks), running or charging (a button held), two buttons at once.") +
+            (options.stand_still
+                ? " The time is exact, in frames of 17 ms, and the game stands still again right after it: what was "
+                  "begun (a jump, a fall, a text) goes on with your next action, or with wait."
+                : ""),
             R"({"type":"object","properties":{"buttons":{"type":"array","items":{"type":"string","enum":)" +
             all_buttons + R"(},"description":"Held together. May be left out."},)" + sticks +
             R"("tilt":{"type":"number","description":"How far the sticks are pushed: 0.2 to 1. 1 if left out."},)"
-            R"("ms":{"type":"integer","description":"How long: 50 to 10000."},)" +
+            R"("ms":{"type":"integer","description":"How long: )" + (options.stand_still ? "17" : "50") + R"( to 10000."},)" +
             result_parameters + R"(},"required":["ms"]})"
         });
     }
@@ -1327,7 +1428,8 @@ std::vector<PlayTool> any_game_tools(
         "Waits without pressing anything. \"ms\": for that long. \"until\": \"still\" until the picture stops "
         "changing (a loading screen, an animation, a scene that plays by itself), \"change\" until it "
         "changes (something that is about to happen).",
-        R"({"type":"object","properties":{"ms":{"type":"integer","description":"100 to 10000."},)"
+        std::string(R"({"type":"object","properties":{"ms":{"type":"integer","description":")") +
+        (options.stand_still ? "17" : "100") + R"( to 10000."},)"
         R"("until":{"type":"string","enum":["still","change"]},)"
         R"("max_seconds":{"type":"integer","description":"With \"until\": give up after this long, 1 to 120. 20 if left out."},)" +
         result_parameters + "}}"
@@ -1338,6 +1440,18 @@ std::vector<PlayTool> any_game_tools(
             "Saves the game with the routine of this game's other programs, starting where the player can "
             "move freely. Only when the goal asks for it, or before something that could go wrong.",
             R"({"type":"object","properties":{)" + result_parameters + "}}"
+        });
+    }
+    if (options.go_back){
+        const std::string most = std::to_string(PlayConsole::PLACES - 1);
+        tools.push_back(PlayTool{
+            "go_back",
+            "Puts the game back to how it was before your last action, or before the last few: everything since then "
+            "is undone. For something that went wrong and can be learned from (a jump that fell short, a fight that "
+            "was lost): go back and do it another way. What works needs no going back, and doing the same again "
+            "gives the same.",
+            R"({"type":"object","properties":{"actions":{"type":"integer","description":"How many of your last actions )"
+            R"(are undone: 1 to )" + most + R"(. 1 if left out. Looking is no action."},)" + result_parameters + "}}"
         });
     }
     return tools;
@@ -1367,8 +1481,11 @@ std::string any_game_instructions(
     }else{
         text += "- The game is " + facts.name + ".\n";
     }
-    if (!trimmed(facts.notes).empty()){
-        text += "- " + trimmed(facts.notes) + "\n";
+    {
+        const std::string notes = trimmed(options.stand_still ? without_haste(facts.notes) : facts.notes);
+        if (!notes.empty()){
+            text += "- " + notes + "\n";
+        }
     }
     if (!trimmed(facts.user_notes).empty()){
         text += "- From the user, about the game: " + trimmed(facts.user_notes) + "\n";
@@ -1382,7 +1499,16 @@ std::string any_game_instructions(
     }
     text +=
         "- The buttons the game shows on its screen are the ones to go by. " +
-        (trimmed(facts.yes_no).empty() ? layout.yes_no : trimmed(facts.yes_no)) + "\n"
+        (trimmed(facts.yes_no).empty() ? layout.yes_no : trimmed(facts.yes_no)) + "\n";
+    if (!trimmed(facts.expert_notes).empty()){
+        text += "\nWhat the program knows of this game\n" + trimmed(facts.expert_notes) + "\n";
+        if (facts.expert_reads_memory){
+            text +=
+                "(A result ends with that: \"" + FROM_MEMORY + "...\". It is exact: believe it before a picture, and "
+                "ask for a picture only for what it does not say.)\n";
+        }
+    }
+    text +=
         "\n"
         "How to play\n"
         "- You act only through the tools. Each result ends with \"Screen:\": how much of the picture "
@@ -1391,6 +1517,15 @@ std::string any_game_instructions(
         "one line, or a number that went up: the press may well have worked, so do not just press again. Something "
         "that moves by itself (a blinking arrow, a flower, a person) looks the same: when it matters, read_text "
         "or look.\n"
+        + std::string(options.stand_still
+            ? "- The game stands still while you think: nothing moves and nobody acts until your next action, so take "
+              "the time you need, also in the middle of a jump or a fight. An action lasts exactly as long as you say, "
+              "in frames of 17 ms, and then the game stands still again. After press it goes on for \"gap_ms\", after "
+              "hold not at all.\n"
+            : "")
+        + std::string(options.go_back
+            ? "- go_back undoes your last actions. Use it to learn from one that went wrong, not for what worked.\n"
+            : "")
         + std::string(options.readers
             ? "- For this game the program's own picture readers may add \"The program sees: ...\" after "
               "that: a dialog box or a menu they recognize. It is a hint beside the picture, not the "
@@ -1470,13 +1605,21 @@ std::string done_words(const std::string& text){
 }
 }
 
-AnyGame::AnyGame(PlayConsole& console, GameFacts facts, AnyGameOptions options)
+AnyGame::AnyGame(
+    PlayConsole& console, GameFacts facts, AnyGameOptions options, std::shared_ptr<GameExpert> expert
+)
     : m_console(console)
     , m_facts(std::move(facts))
     , m_options(options)
     , m_tries(std::make_shared<Tries>())
     , m_rounds(std::make_shared<Rounds>(button_options(console.layout())))
-{}
+    , m_expert(std::move(expert))
+{
+    if (m_expert){
+        m_facts.expert_notes = m_expert->instructions();
+        m_facts.expert_reads_memory = console.bus() != nullptr;
+    }
+}
 
 std::string AnyGame::tried() const{
     if (m_tries->empty()){
@@ -1495,7 +1638,13 @@ void AnyGame::done(const PlayCall& call){
 }
 
 std::vector<PlayTool> AnyGame::tools() const{
-    return any_game_tools(m_console.layout(), m_options, m_console.can_save());
+    std::vector<PlayTool> tools = any_game_tools(m_console.layout(), m_options, m_console.can_save());
+    if (m_expert){
+        for (PlayTool& tool : m_expert->tools()){
+            tools.push_back(std::move(tool));
+        }
+    }
+    return tools;
 }
 std::string AnyGame::instructions() const{
     return any_game_instructions(m_console.layout(), m_options, m_facts, m_console.can_save());
@@ -1503,6 +1652,96 @@ std::string AnyGame::instructions() const{
 
 void AnyGame::player_played(){
     m_rounds->forget();
+    //  (What the player did is not undone.)
+    m_places.clear();
+    if (m_expert){
+        m_expert->player_played();
+    }
+}
+
+void AnyGame::ai_thinks(){
+    stand_still();
+}
+bool AnyGame::stand_still(){
+    return m_options.stand_still && m_console.stand_still();
+}
+
+std::string AnyGame::knows(){
+    if (!m_expert){
+        return "";
+    }
+    try{
+        const std::string line = trimmed(m_expert->sees());
+        m_told_no_memory = false;
+        return line.empty() ? std::string() : "\n" + FROM_MEMORY + line;
+    }catch (ConnectionException&){
+        if (m_told_no_memory){
+            return "";
+        }
+        m_told_no_memory = true;
+        return "\nThe program cannot read the game's memory now: go by the screen.";
+    }
+}
+std::string AnyGame::advice() const{
+    if (!m_expert){
+        return "";
+    }
+    try{
+        return trimmed(m_expert->advice());
+    }catch (ConnectionException&){
+        return "";
+    }
+}
+
+void AnyGame::keep_place(const std::string& action){
+    const size_t slot = m_next_place;
+    if (!m_places.empty() && m_places.front().slot == slot){
+        //  Its file is written over.
+        m_places.pop_front();
+    }
+    if (!m_console.keep_place(slot)){
+        //  Nobody can count past a place that is missing.
+        m_places.clear();
+        return;
+    }
+    m_places.push_back(Place{slot, action});
+    m_next_place = (slot + 1) % PlayConsole::PLACES;
+}
+void AnyGame::drop_place(){
+    if (!m_places.empty()){
+        m_next_place = m_places.back().slot;
+        m_places.pop_back();
+    }
+}
+bool AnyGame::go_back(size_t actions, std::string& text){
+    if (m_places.empty()){
+        text = "There is no action to undo: nothing was done since the session began, since the last go_back that went "
+            "all the way, or since the player had the controller.";
+        return false;
+    }
+    const size_t back = std::min(std::max<size_t>(actions, 1), m_places.size());
+    const size_t first = m_places.size() - back;
+    const size_t slot = m_places[first].slot;
+    if (!m_console.go_back(slot)){
+        m_places.clear();
+        text = "The game could not be put back: it goes on from where it is.";
+        return false;
+    }
+    std::string undone;
+    for (size_t index = first; index < m_places.size(); index++){
+        undone += (undone.empty() ? "" : ", ") + one_line(m_places[index].action, 100);
+    }
+    m_places.erase(m_places.begin() + (ptrdiff_t)first, m_places.end());
+    m_next_place = slot;
+    text = "The game is back to how it was before " +
+        (back == 1 ? std::string("your last action") : "your last " + std::to_string(back) + " actions") +
+        (back < actions ? " (as far back as it goes)" : "") + ". Undone: " + undone + ".";
+    m_rounds->forget();
+    m_tries->not_seen();
+    if (m_expert){
+        m_expert->player_played();
+    }
+    return true;
 }
 
 ScreenThumb AnyGame::look_at_screen(){
@@ -1515,17 +1754,24 @@ ScreenThumb AnyGame::look_at_screen(){
 }
 
 std::string AnyGame::screen(){
+    const bool still = stand_still();
     const ScreenThumb first = look_at_screen();
     if (!first.valid()){
-        return "no video comes in.";
+        return "no video comes in." + knows();
+    }
+    if (still){
+        return (thumb_is_black(first)
+            ? std::string("black (a fade, or a scene loading).")
+            : std::string("the game stands still until you act. The program has not looked at what the picture shows: look or "
+                "read_text first.")) + knows();
     }
     m_console.wait(MOTION_WINDOW);
     const ScreenThumb second = see(m_console, m_box);
     if (thumb_is_black(second)){
-        return "black (a fade, or a scene loading).";
+        return "black (a fade, or a scene loading)." + knows();
     }
     return std::string(thumb_difference(first, second) < STILL_PICTURE ? "a still picture" : "a picture that moves") +
-        ". The program has not looked at what it shows: look or read_text first.";
+        ". The program has not looked at what it shows: look or read_text first." + knows();
 }
 
 PlayResult AnyGame::run(const PlayCall& call){
@@ -1563,7 +1809,21 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     const Area* read_area = read_name.empty() ? nullptr : find_area(lower(read_name));
 
     PlayResult result;
-    if ((!look_name.empty() && look_area == nullptr) || (!read_name.empty() && read_area == nullptr)){
+    //  A tool of the expert's. (It can mean something else by "look".)
+    bool experts = false;
+    if (m_expert){
+        for (const PlayTool& tool : m_expert->tools()){
+            if (tool.name != call.name){
+                continue;
+            }
+            experts = true;
+            if (tool.only_looks){
+                stand_still();
+                return ask_expert(call);
+            }
+        }
+    }
+    if (!experts && ((!look_name.empty() && look_area == nullptr) || (!read_name.empty() && read_area == nullptr))){
         result.is_error = true;
         result.text =
             "There is no part of the screen called \"" +
@@ -1584,13 +1844,24 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
             m_console.wait(std::chrono::duration_cast<milliseconds>(shows_at - now) + milliseconds(1));
         }
     }
+    //  The game stands still in front of the action and after it, if it can.
+    //  (It does already, unless the player had it.)
+    const bool still = stand_still();
+    AnyGameOptions options = m_options;
+    options.stand_still = still;
+
     const Clock::time_point before_at = Clock::now();
     const ScreenSight before = see_well(m_console, m_box);
     bool sees_well = m_console.picture_is_new();
     if (!sees_well){
         m_tries->not_seen();
     }
-    std::string told = m_tries->before(before, !looks && !reads && call.name != "wait", before_at);
+    const bool goes_back = call.name == "go_back" && m_options.go_back;
+    std::string told = m_tries->before(before, !looks && !reads && !goes_back && call.name != "wait", before_at);
+    const bool keeps = m_options.go_back && !looks && !reads && !goes_back;
+    if (keeps){
+        keep_place(action_words(call));
+    }
 
     Outcome outcome;
     //  An action that is meant to change the screen. (Not a wait, and not
@@ -1599,16 +1870,30 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     if (looks || reads){
         outcome.acted = false;
     }else if (call.name == "press"){
-        outcome = press_buttons(m_console, m_options, input);
+        outcome = press_buttons(m_console, options, input);
         counts = true;
     }else if (call.name == "hold"){
-        outcome = hold_inputs(m_console, m_options, input);
+        outcome = hold_inputs(m_console, options, input);
         counts = true;
     }else if (call.name == "mash"){
-        outcome = mash_button(m_console, m_options, input);
+        outcome = mash_button(m_console, options, input);
         counts = true;
     }else if (call.name == "wait"){
-        outcome = wait_for(m_console, input);
+        outcome = wait_for(m_console, options, input);
+    }else if (goes_back){
+        std::string text;
+        const bool back = go_back((size_t)integer_between(input, "actions", 1, 1, (int64_t)PlayConsole::PLACES - 1), text);
+        if (back){
+            outcome.text = std::move(text);
+        }else{
+            outcome = Outcome::error(std::move(text));
+        }
+    }else if (experts){
+        PlayResult done = ask_expert(call);
+        outcome.text = std::move(done.text);
+        outcome.is_error = done.is_error;
+        result.image = std::move(done.image);
+        counts = true;
     }else if (call.name == "save_game" && m_options.allow_save && m_console.can_save()){
         const PlayResult saved = m_console.save_game();
         outcome.text = saved.text;
@@ -1617,6 +1902,10 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     }else{
         outcome = Outcome::error("There is no tool \"" + one_line(call.name, 40) + "\" in this session.");
     }
+    if (keeps && outcome.is_error && !outcome.acted){
+        //  (Nothing was done.)
+        drop_place();
+    }
     result.is_error = outcome.is_error;
     result.text = outcome.text;
 
@@ -1624,12 +1913,30 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
     //  the second one the picture and the text that were asked for.
     //  The picture of the console comes a little late on some (a stream):
     //  what an action did is looked for once it can be there.
-    if (outcome.acted && m_options.timing.video_delay_ms > 0){
-        m_console.wait(milliseconds(m_options.timing.video_delay_ms));
+    ScreenSight after;
+    if (still){
+        //  The game goes on for the rest of the action, and is watched at the
+        //  end of that. Then it stands still, also while its picture is looked
+        //  at.
+        if (outcome.rest > MOTION_WINDOW){
+            m_console.wait(outcome.rest - MOTION_WINDOW);
+        }
+        if (outcome.rest >= MOTION_WINDOW){
+            after = see_well(m_console, m_box);
+            sees_well = sees_well && m_console.picture_is_new();
+        }
+        if (outcome.rest > milliseconds(0)){
+            m_console.wait(std::min(outcome.rest, MOTION_WINDOW));
+        }
+        stand_still();
+    }else{
+        if (outcome.acted && m_options.timing.video_delay_ms > 0){
+            m_console.wait(milliseconds(m_options.timing.video_delay_ms));
+        }
+        after = see_well(m_console, m_box);
+        sees_well = sees_well && m_console.picture_is_new();
+        m_console.wait(MOTION_WINDOW);
     }
-    const ScreenSight after = see_well(m_console, m_box);
-    sees_well = sees_well && m_console.picture_is_new();
-    m_console.wait(MOTION_WINDOW);
     ScreenSight later;
     std::string words;
     std::string seen;
@@ -1641,14 +1948,19 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
         m_box = find_box(frame, m_options, m_box);
         const ImageViewRGB32 game = boxed(frame, m_box);
         seen = m_console.sees(frame);
-        if (look_area != nullptr){
+        if (look_area != nullptr && result.image.empty()){
             result.image = area_picture(game, *look_area, m_options);
         }
         if (read_area != nullptr){
             words = area_text(m_console, game, *read_area);
         }
     });
-    result.text += (result.text.empty() ? "" : " ") + screen_line(before.thumb, after.thumb, later.thumb, outcome.acted);
+    result.text += (result.text.empty() ? "" : " ") +
+        screen_line(before.thumb, after.thumb, later.thumb, outcome.acted, still);
+    if (!after.valid()){
+        //  Nobody watched the end of it: one picture for the two.
+        after = later;
+    }
     sees_well = sees_well && m_console.picture_is_new();
     if (!sees_well){
         m_tries->not_seen();
@@ -1664,7 +1976,10 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
             m_tries->take_back();
         }
         //  (Black before and after: a scene loads, and nothing can be said.)
-        if (counts && outcome.acted && !(thumb_is_black(before.thumb) && thumb_is_black(later.thumb))){
+        if (
+            counts && outcome.acted && (outcome.shows || !stayed) &&
+            !(thumb_is_black(before.thumb) && thumb_is_black(later.thumb))
+        ){
             const std::string more = m_tries->after(action_words(call), stayed, later_at);
             told = more.empty() ? told : more;
             //  It works every time, and is the same again and again.
@@ -1673,6 +1988,7 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
         }
     }
     if (!video){
+        result.text += knows();
         return result;
     }
     if (!seen.empty()){
@@ -1689,8 +2005,21 @@ PlayResult AnyGame::run_on_console(const PlayCall& call){
             ? "\nThe program reads no text " + where + "."
             : "\nText " + where + ", as the program reads it:\n" + words;
     }
+    result.text += knows();
     result.text += told;
     return result;
+}
+
+PlayResult AnyGame::ask_expert(const PlayCall& call){
+    try{
+        return m_expert->run(call, m_console);
+    }catch (ConnectionException&){
+        PlayResult result;
+        result.is_error = true;
+        result.text = "The program could not read the game's memory in the middle of this: see how the game stands before you "
+            "go on.";
+        return result;
+    }
 }
 
 

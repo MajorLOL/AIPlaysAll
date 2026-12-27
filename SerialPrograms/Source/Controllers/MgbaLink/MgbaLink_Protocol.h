@@ -61,6 +61,16 @@ constexpr size_t READ_MAX_BYTES = 1024;
 //  "OK <hex>": two hex digits a byte (at least one byte).
 std::optional<std::vector<uint8_t>> parse_read_reply(std::string_view reply);
 
+//  AIPlaysAll: the address of READ for a bank of a Game Boy game, whichever is
+//  in: the number of the bank and one in the high 16 bits (bridge-0.4 and
+//  later). Without it, a part with banks is read in the bank that is in.
+constexpr uint32_t banked_address(uint16_t bank, uint16_t address){
+    return (((uint32_t)bank + 1) << 16) | address;
+}
+//  Whether a bridge of this version (HelloReply::bridge_version) knows those:
+//  "bridge-0.4" and later, "builtin-...".
+bool version_reads_banks(std::string_view bridge_version);
+
 
 
 //  Splits a byte stream into lines: LF ends a line, a CR right before it is

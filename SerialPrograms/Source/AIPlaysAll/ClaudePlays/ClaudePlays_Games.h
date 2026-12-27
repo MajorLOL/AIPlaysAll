@@ -41,9 +41,9 @@ enum class GameId{
     LEGENDS_ZA,
     POKOPIA,
     RUBY_SAPPHIRE_EMERALD,
-    //  The Game Boy's Pokemon games, a tile each like every Pokemon game: no
-    //  console of the setup has them, the mGBA built into the program plays
-    //  them (AIPlaysAll_MgbaBuiltIn.h).
+    //  The Game Boy's Pokemon games, a tile each like every Pokemon game: the
+    //  mGBA built into the program plays them (AIPlaysAll_MgbaBuiltIn.h), on
+    //  the file that the user chooses (ClaudePlays_EasyStart.h).
     RED_BLUE_YELLOW,
     GOLD_SILVER_CRYSTAL,
     ZELDA_TOTK,
@@ -120,6 +120,17 @@ enum class GameId{
     //  their own (AIPlaysAll_MonsterHunter.h).
     MONSTER_HUNTER_RISE,
     MONSTER_HUNTER_XX,
+    //  Whatever other game of a Game Boy, a Game Boy Color or a Game Boy
+    //  Advance, in the emulator of Red/Blue/Yellow and Gold/Silver/Crystal.
+    GAME_BOY,
+    //  Suika Game and Balatro, a tile each on the Switch: AI Plays has a tool
+    //  of its own for each of them there (ClaudePlays_ScreenExperts.h).
+    SUIKA_GAME,
+    BALATRO,
+    //  Whatever game of a Nintendo DS (Pokemon Platinum, Black 2, ...): in the
+    //  user's own emulator, whose window is the video input, or on a real DS or
+    //  3DS with the boards built in (ClaudePlays_DualScreen.h).
+    NINTENDO_DS,
 };
 
 //  The controller the game's programs use.
@@ -156,6 +167,14 @@ enum class PadKind{
     //  The eight buttons of a Game Boy: the mGBA built into the program takes
     //  them from the Pro Controller (START is its PLUS, SELECT its MINUS).
     GAME_BOY,
+    //  Those of a Game Boy Advance: L and R as well. Which of the two a game
+    //  has goes by the cartridge that runs (pad_that_runs(),
+    //  ClaudePlays_EasyStart.h).
+    GAME_BOY_ADVANCE,
+    //  Those of a Nintendo DS, by the names of the Pro Controller (START is its
+    //  PLUS, SELECT its MINUS): the user assigns them in the emulator. The touch
+    //  screen is a tool of its own (ClaudePlays_DualScreen.h).
+    NINTENDO_DS,
 };
 
 struct GameProfile{
@@ -177,7 +196,8 @@ struct GameProfile{
     //  program wires it to the tool save_game).
     bool save_routine = false;
     //  The console the game is played on: the code of the setup's console
-    //  ("switch" stands for both Switches, see AIPlaysAll_Home.h).
+    //  ("switch" stands for both Switches, see AIPlaysAll_Home.h; "mgba" for
+    //  the emulator built into the program).
     std::string console = "switch";
     //  The mGBA built into the program plays it, with a Pro Controller.
     bool built_in_mgba = false;
@@ -201,7 +221,9 @@ bool is_other_games_choice(GameId id);
 //  game here that is not played on the Switch: {"ps3"}, {"xbox"}, {"retro"},
 //  {"xbox360"}, {"psremote"}, {"xboxremote"}, {"iphone"}, {"psclassic"},
 //  {"psdirect"}, {"xboxdirect"} or {"steam"}. Pokemon XD is on two:
-//  {"switch2", "retro"}. Empty: not one of them.
+//  {"switch2", "retro"}, and so are the DS games: {"3ds", "steam"}. The games of the built-in mGBA need no console: they
+//  are shown for the Switches too, {"switch", "switch2", "mgba"}. Empty: not
+//  one of them.
 std::vector<std::string> consoles_of_list(const std::string& list_name);
 
 //  The name of the list of games "Other Games".

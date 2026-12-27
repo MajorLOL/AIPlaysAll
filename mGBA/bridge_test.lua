@@ -144,7 +144,7 @@ local tests = {}
 
 function tests.hello_reports_game_code_and_mode()
     local w = new_world()
-    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.3 paced", cmd(w, "HELLO 1"))
+    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.4 paced", cmd(w, "HELLO 1"))
     assert(cmd(w, "HELLO 2") == "ERR version 1")
     assert(w.bound == "127.0.0.1:47801")
 end
@@ -234,6 +234,21 @@ function tests.stall_limit_releases_grant()
     step(w) -- -> 101, stalls until the clock passes 2 s
     assert(w.polls == 3, "polls " .. w.polls)
     assert(cmd(w, "STATUS"):match(" grant=%- "))
+    assert(w.last_warn:match("no GRANT"))
+end
+
+function tests.a_client_that_thinks_keeps_the_hold()
+    local w = new_world({ stall_limit_s = 2 })
+    cmd(w, "GRANT 0")
+    -- "GRANT 0" again every second for ten seconds, then nobody any more
+    w.on_poll = function(ww)
+        ww.t = ww.t + 1
+        if ww.t <= 10 then
+            ww.inbound[#ww.inbound + 1] = "GRANT 0\n"
+        end
+    end
+    step(w)
+    assert(w.t == 13, "held for " .. w.t .. " s")
     assert(w.last_warn:match("no GRANT"))
 end
 
@@ -458,6 +473,42 @@ function tests.read_uses_read_range_when_there()
     end
     assert(cmd(w, "READ 0x03005008 4") == "OK 01010101")
     assert(w.range == tostring(0x03005008) .. "+4", w.range)
+end
+
+function tests.read_of_a_bank_of_a_game_boy_game()
+    local w = new_world()
+    local function domain(name)
+        return { readRange = function(_, a, n)
+            w.asked = name .. " " .. a .. "+" .. n
+            return string.rep("\2", n)
+        end }
+    end
+    function emu:platform() return 1 end
+    emu.memory = { cart0 = domain("cart0"), wram = domain("wram") }
+    emu.readRange = function(_, a, n) w.asked = "bus " .. a .. "+" .. n; return string.rep("\3", n) end
+    -- bank 3 of the ROM (3 + 1 in the high bits)
+    assert(cmd(w, "READ 0x00044010 2") == "OK 0202")
+    assert(w.asked == "cart0 " .. (3 * 0x4000 + 0x10) .. "+2", w.asked)
+    -- bank 0 of the ROM and bank 5 of the work RAM
+    cmd(w, "READ 0x00014000 1")
+    assert(w.asked == "cart0 0+1", w.asked)
+    cmd(w, "READ 0x0006D123 4")
+    assert(w.asked == "wram " .. (5 * 0x1000 + 0x123) .. "+4", w.asked)
+    -- without a bank: what the game sees
+    cmd(w, "READ 0xD123 4")
+    assert(w.asked == "bus " .. 0xD123 .. "+4", w.asked)
+    -- a part that is not there, and one without banks
+    assert(cmd(w, "READ 0x0001A000 1") == "ERR no such bank")
+    assert(cmd(w, "READ 0x0001C000 1") == "ERR no such bank")
+    -- past the end of the bank
+    assert(cmd(w, "READ 0x00017FFF 2") == "ERR no such bank")
+end
+
+function tests.a_gba_address_is_no_bank()
+    local w = new_world()
+    function emu:platform() return 0 end
+    w.memory[0x02024284] = 0x0A
+    assert(cmd(w, "READ 0x02024284 1") == "OK 0A")
 end
 
 function tests.read_refuses_bad_lengths()
