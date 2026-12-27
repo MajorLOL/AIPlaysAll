@@ -26,6 +26,7 @@
 #include "VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h"
+#include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
 
 namespace PokemonAutomation{
@@ -56,6 +57,7 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_RaidBanList(database);
     NintendoSwitch::PokemonSwSh::add_tests_BasicRNG(database);
     NintendoSwitch::PokemonSwSh::add_tests_OverworldRNG(database);
+    NintendoSwitch::PokemonSwSh::add_tests_DenRNG(database);
 }
 
 

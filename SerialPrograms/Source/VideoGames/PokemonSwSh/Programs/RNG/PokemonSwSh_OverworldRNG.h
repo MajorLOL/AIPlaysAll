@@ -133,6 +133,31 @@ std::optional<FixedSpawnTarget> find_fixed_spawn(
 );
 
 
+//  AIPlaysAll: how often, per advance, another Pokemon starts (advances in a row often give the
+//  same one), and how often another shiny one. Measured by walking "advances" advances from a
+//  fixed state: they depend on the spawn, the charms, the NPCs and the weather.
+struct FixedSpawnRates{
+    double pokemon;
+    double shiny;
+};
+FixedSpawnRates measure_fixed_spawn_rates(const FixedSpawnSearch& search, size_t advances);
+
+//  About how many advances the first wanted Pokemon is away from a state, on average.
+//  "chance": the part of the Pokemon (or of the shiny ones) that is wanted.
+double average_advances_to_target(const FixedSpawnRates& rates, bool shiny_needed, double chance);
+
+//  The chance that the first wanted Pokemon is at most "max_advances" away.
+double chance_within_advances(double average, double max_advances);
+
+//  The Max Advances (at most "max_value") with which the target takes the least time on average,
+//  when every attempt also costs "overhead" advances (starting the game, reading the state). An
+//  attempt only advances when the target is close enough, so restarting is often quicker than
+//  advancing. Also gives the advances that it takes in all, on average, overhead included.
+size_t best_max_advances(double average, double overhead, double max_value, double& total);
+//  What that takes with a Max Advances of "value".
+double total_advances_to_target(double average, double overhead, double value);
+
+
 //  After the game was started only state[0] is unknown, so about 64 attack animations are enough.
 //  "animations" (true = special) are consecutive, and the first one was at most
 //  max_first_advance advances after the start of the game.

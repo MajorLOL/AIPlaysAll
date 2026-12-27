@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonSwSh_ShinyHuntAutonomousBerryTree_H
 #define PokemonAutomation_PokemonSwSh_ShinyHuntAutonomousBerryTree_H
 
+#include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/TimeDurationOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
@@ -39,8 +40,15 @@ public:
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
 
 private:
+    //  AIPlaysAll: how the date is moved, so that the tree gives something again.
+    enum class DateSkip{
+        FORWARD,
+        NEUTRAL,
+    };
+
     StartInGripOrGameOption START_LOCATION;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
+    EnumDropdownOption<DateSkip> DATE_SKIP;
 
     EncounterBotLanguage LANGUAGE;
     EncounterBotCommonOptions ENCOUNTER_BOT_OPTIONS;
