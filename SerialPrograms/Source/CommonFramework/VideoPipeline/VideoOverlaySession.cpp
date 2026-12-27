@@ -52,6 +52,7 @@ void VideoOverlaySession::save(VideoOverlayOption& option) const{
     option.images.store(images, std::memory_order_relaxed);
     option.log.store(log, std::memory_order_relaxed);
     option.stats.store(stats, std::memory_order_relaxed);
+    option.log_turned_off.store(log_turned_off(), std::memory_order_relaxed);
 }
 void VideoOverlaySession::load(const VideoOverlayOption& option){
     bool stats = option.stats.load(std::memory_order_relaxed);
@@ -59,6 +60,7 @@ void VideoOverlaySession::load(const VideoOverlayOption& option){
     bool text = option.text.load(std::memory_order_relaxed);
     bool images = option.images.load(std::memory_order_relaxed);
     bool log = option.log.load(std::memory_order_relaxed);
+    m_option.log_turned_off.store(option.log_turned_off.load(std::memory_order_relaxed), std::memory_order_relaxed);
     m_option.stats.store(stats, std::memory_order_relaxed);
     m_option.boxes.store(boxes, std::memory_order_relaxed);
     m_option.text.store(text, std::memory_order_relaxed);
@@ -110,6 +112,7 @@ void VideoOverlaySession::set_enabled_images(bool enabled){
 }
 void VideoOverlaySession::set_enabled_log(bool enabled){
     m_option.log.store(enabled, std::memory_order_relaxed);
+    m_option.log_turned_off.store(!enabled, std::memory_order_relaxed);
     m_content_listeners.run_method(&ContentListener::on_overlay_enabled_log, enabled);
 }
 
@@ -262,6 +265,11 @@ std::vector<OverlayImage> VideoOverlaySession::images() const{
 //
 
 void VideoOverlaySession::add_log(std::string message, Color color){
+    //  AIPlaysAll: no color is black, on a box that is nearly black
+    //  ("- Starting Program -").
+    if (!color){
+        color = COLOR_WHITE;
+    }
     std::shared_ptr<std::vector<OverlayLogLine>> ptr = std::make_shared<std::vector<OverlayLogLine>>();
     {
         WriteSpinLock lg(m_lock, PA_CURRENT_FUNCTION);

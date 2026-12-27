@@ -14,11 +14,13 @@
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_Catchability.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_AutoHostNotification.h"
 #include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h"
+#include "PokemonSwSh_RaidBanList.h"
 
 namespace PokemonAutomation{
     struct ProgramInfo;
     class ProgramEnvironment;
     class StatsTracker;
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonSwSh{
 
@@ -46,7 +48,7 @@ void run_autohost(
     ConsoleHandle& console, ProControllerContext& context,
     Catchability catchability, uint8_t skips,
     const RandomCodeOption* raid_code, Milliseconds lobby_wait_delay,
-    bool host_online, uint8_t accept_FR_slot,
+    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause, const RaidBanList& ban_list,
     uint8_t move_slot, bool dynamax, uint8_t troll_hosting,
     AutoHostNotificationOption& notifications,
     Milliseconds connect_to_internet_delay,
@@ -55,6 +57,8 @@ void run_autohost(
     Milliseconds raid_start_to_exit_delay,
     Milliseconds delay_to_select_move
 );
+
+void add_tests_AutoHost(UnitTestDatabase& database);     //  AIPlaysAll
 
 
 }

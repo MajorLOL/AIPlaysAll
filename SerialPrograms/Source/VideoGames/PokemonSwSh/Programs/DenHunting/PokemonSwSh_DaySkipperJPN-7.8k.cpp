@@ -69,6 +69,7 @@ DaySkipperJPN7p8k::DaySkipperJPN7p8k()
 {
     PA_ADD_OPTION(SKIPS);
     PA_ADD_OPTION(START_DATE);
+    PA_ADD_OPTION(OPEN_TOWN_MAP);
     PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
     PA_ADD_OPTION(CORRECTION_SKIPS);
@@ -213,6 +214,11 @@ void DaySkipperJPN7p8k::program(SingleSwitchProgramEnvironment& env, ProControll
     //  Prevent the Switch from sleeping and the time from advancing.
     context.wait_for_all_requests();
     send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH);
+
+    //  AIPlaysAll: back to the game, to see the dens.
+    if (OPEN_TOWN_MAP){
+        town_map_after_skips(env.console, context);
+    }
 
     pbf_wait(context, 15000ms);
     while (true){

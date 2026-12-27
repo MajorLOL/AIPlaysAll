@@ -4,6 +4,7 @@
  *
  */
 
+#include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
 //#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Device.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -57,6 +58,15 @@ AutoHostMultiGame::AutoHostMultiGame()
         LockMode::LOCK_WHILE_RUNNING,
         1
     )
+    , FRIEND_ACCEPT_PAUSE(
+        "<b>Wait Before Accepting Friend Requests:</b><br>"
+        "Stay in the lobby this long first, so that the raid code stays on the screen. "
+        "Then the program goes to the friend requests, which takes about 20 seconds. "
+        "Make the Lobby Wait Delay longer than both together. "
+        "The lobby closes after 3 minutes, so it waits about 2 minutes at most.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "0 s"
+    )
     , HOSTING_NOTIFICATIONS("Live-Hosting Announcements", false)
     , NOTIFICATIONS({
         &HOSTING_NOTIFICATIONS.NOTIFICATION,
@@ -99,6 +109,9 @@ AutoHostMultiGame::AutoHostMultiGame()
     PA_ADD_OPTION(LOBBY_WAIT_DELAY0);
     PA_ADD_OPTION(GAME_LIST);
     PA_ADD_OPTION(FR_FORWARD_ACCEPT);
+    PA_ADD_OPTION(FRIEND_ACCEPT_PAUSE);
+    PA_ADD_OPTION(CHAT_VOTE);
+    PA_ADD_OPTION(BAN_LIST);
     PA_ADD_OPTION(HOSTING_NOTIFICATIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -121,7 +134,20 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
         ? 0ms
         : LOBBY_WAIT_DELAY0.get() - start_raid_delay;
 
+    BAN_LIST.check_setup(env.console);
+
     std::vector<std::unique_ptr<MultiHostSlot>> list = GAME_LIST.copy_snapshot();
+    //  AIPlaysAll: without a game the loop below would run forever and not hear Stop.
+    if (list.empty()){
+        throw UserSetupError(env.console, "The game list is empty.");
+    }
+    //  AIPlaysAll: the chat of the host's Twitch channel may choose the line that is next.
+    std::unique_ptr<AIPlaysAll::Twitch::RaidVoteChat> chat;
+    if (CHAT_VOTE.enabled()){
+        chat = std::make_unique<AIPlaysAll::Twitch::RaidVoteChat>(
+            env.logger(), CHAT_VOTE, list.size(), FR_FORWARD_ACCEPT
+        );
+    }
 
     //  Scan den list for any rolling dens.
     bool enable_touch = true;
@@ -152,8 +178,15 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
     bool game_slot_flipped = false;
     while (true){
         env.log("Beginning from start of game list.");
-        for (uint8_t index = 0; index < list.size(); index++){
+        for (uint8_t turn = 0; turn < list.size(); turn++){
             env.update_stats();
+
+            size_t index = turn;
+            AIPlaysAll::Twitch::RaidOrder::Raid chosen;
+            if (chat){
+                chosen = chat->next();
+                index = chosen.line;
+            }
 
             const MultiHostSlot& game = *list[index];
 //            if (game.user_slot == 0){
@@ -201,6 +234,9 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
                     FR_index = 0;
                 }
             }
+            if (chat){
+                FR_index = chosen.planned;
+            }
 
             //  Run auto-host.
             const MultiHostSlot& fr_game = *list[FR_index];
@@ -211,7 +247,7 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
                     : Catchability::MAYBE_UNCATCHABLE,
                 (uint8_t)game.skips,
                 game.use_raid_code ? &RAID_CODE : nullptr, lobby_wait_delay,
-                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0,
+                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0, FRIEND_ACCEPT_PAUSE, BAN_LIST,
                 game.move_slot, game.dynamax, 0,
                 HOSTING_NOTIFICATIONS,
                 CONNECT_TO_INTERNET_DELAY0,

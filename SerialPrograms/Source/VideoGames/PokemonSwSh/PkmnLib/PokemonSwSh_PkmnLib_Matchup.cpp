@@ -64,7 +64,8 @@ double calc_average_damage(
 double calc_move_score(
     const Pokemon& attacker, Pokemon defender,
     const std::vector<const Pokemon*>& teammates,
-    size_t moveIdx, const Field& field
+    size_t moveIdx, const Field& field,
+    double extraDamage
 ){
     // this function is different than the one above
     // it will give a score for a single move based on several different factors
@@ -74,7 +75,7 @@ double calc_move_score(
     // first start by calculating damage based on the attacker
     // no on multiple targets since we're only hitting the boss
     // TODO: set defender to dynamax?
-    double damageScore = damage_score(attacker, defender, moveIdx, field, false) / 2.0;
+    double damageScore = std::max(damage_score(attacker, defender, moveIdx, field, false) + extraDamage, 0.0) / 2.0;
 
     // TODO: make sure the defender and attacker aren't in the teammates list
 

@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Auto-Host（剑／盾）：处理好友申请前的等待、黑名单，以及由 Twitch 聊天选择下一个巢穴。",
+ "<b>Wait Before Accepting Friend Requests:</b><br>Stay in the lobby this long first, so that the raid code stays on the screen. Then the program goes to the friend requests, which takes about 20 seconds. Make the Lobby Wait Delay longer than both together. The lobby closes after 3 minutes, so it waits about 2 minutes at most.": "<b>接受好友申请前的等待时间：</b><br>先在大厅停留这么久，让团体战密码一直显示在画面上。之后程序会去处理好友申请，大约需要 20 秒。请把“大厅等待延迟”设得比两者之和更长。大厅会在 3 分钟后关闭，因此最多等待约 2 分钟。",
+ "<b>Ban List (experimental):</b><br>Trainers you do not want in your raids. When one of them is in the lobby, the program closes the game and hosts again. The other players in that lobby have to join again too.<br>The names are read from the screen, so this needs a capture card. Another player with the same name, or nearly the same name, is refused as well. Choose the language that the name is written in. Empty: nobody is refused.": "<b>黑名单（实验性）：</b><br>你不希望加入团体战的训练家。当其中一人在大厅里时，程序会关闭游戏并重新开团。同一大厅里的其他玩家也需要重新加入。<br>名字是从画面上读取的，因此需要采集卡。名字相同或几乎相同的其他玩家也会被拒绝。请选择名字所用的语言。留空：不拒绝任何人。",
+ "Trainer Name": "训练家名字",
+ "Trainer name": "训练家名字",
+ "Let the Twitch Chat Choose the Next Den (experimental)": "让 Twitch 聊天选择下一个巢穴（实验性）",
+ "Viewers type <b>!den 2</b> to vote for line 2 of the game list above. The line with the most votes gets its turn. Without votes the program follows the list. Viewers can only choose a line of your list. They cannot press a button or change a setting, and they never get the raid code from the program.<br>The votes are for the first raid that is not planned yet. With a Forward Friend Accept of 1 that is the raid after the next one.<br>Fill in your channel in the panel Twitch first. To tell the chat which den is next, the program also needs the login and \"Answer in the chat\" there.": "观众输入 <b>!den 2</b>，为上面游戏列表的第 2 行投票。得票最多的一行就会轮到。没有投票时，程序按列表顺序进行。观众只能选择你列表中的一行，不能按按键，也不能更改设置，程序也绝不会把团体战密码告诉他们。<br>投票用于第一场尚未安排的团体战。提前 1 场接受好友申请时，就是下下场。<br>请先在 Twitch 面板中填写你的频道。要让程序告诉聊天下一个是哪个巢穴，还需要在那里登录并开启“在聊天中回复”。",
+ "<b>What !dens Answers:</b><br>Tell your viewers what each line of the game list is. Do not put a raid code here.": "<b>!dens 的回答：</b><br>告诉观众游戏列表的每一行是什么。请不要在这里填写团体战密码。",
+ "1 = Gengar, 2 = Snorlax, 3 = Ditto": "1 = 耿鬼，2 = 卡比兽，3 = 百变怪"
+}

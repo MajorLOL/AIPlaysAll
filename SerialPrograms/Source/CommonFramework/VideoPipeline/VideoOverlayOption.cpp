@@ -15,6 +15,7 @@ const std::string VideoOverlayOption::JSON_BOXES = "Boxes";
 const std::string VideoOverlayOption::JSON_TEXT = "Text";
 const std::string VideoOverlayOption::JSON_IMAGES = "Images";
 const std::string VideoOverlayOption::JSON_LOG = "Log";
+const std::string VideoOverlayOption::JSON_LOG_TURNED_OFF = "LogTurnedOff";
 const std::string VideoOverlayOption::JSON_STATS = "Stats";
 
 
@@ -23,6 +24,7 @@ VideoOverlayOption::VideoOverlayOption()
     , text(true)
     , log(false)
     , stats(true)
+    , log_turned_off(false)
 {}
 
 
@@ -47,6 +49,10 @@ void VideoOverlayOption::load_json(const JsonValue& json){
     if (obj->read_boolean(tmp, JSON_LOG)){
         log.store(tmp, std::memory_order_relaxed);
     }
+    log_turned_off.store(
+        obj->read_boolean(tmp, JSON_LOG_TURNED_OFF) && tmp,
+        std::memory_order_relaxed
+    );
     if (obj->read_boolean(tmp, JSON_STATS)){
         stats.store(tmp, std::memory_order_relaxed);
     }
@@ -58,6 +64,9 @@ JsonValue VideoOverlayOption::to_json() const{
     root[JSON_IMAGES] = images.load(std::memory_order_relaxed);
     root[JSON_LOG]    = log.load(std::memory_order_relaxed);
     root[JSON_STATS]  = stats.load(std::memory_order_relaxed);
+    if (log_turned_off.load(std::memory_order_relaxed)){
+        root[JSON_LOG_TURNED_OFF] = true;
+    }
     return root;
 }
 

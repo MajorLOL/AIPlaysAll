@@ -77,6 +77,7 @@
 
 #include "Programs/RNG/PokemonSwSh_CramomaticRNG.h"
 #include "Programs/RNG/PokemonSwSh_DailyHighlightRNG.h"
+#include "Programs/RNG/PokemonSwSh_DenSeedFinder.h"
 #include "Programs/RNG/PokemonSwSh_OverworldShinyRNG.h"
 #include "Programs/RNG/PokemonSwSh_SeedFinder.h"
 #include "Programs/RNG/PokemonSwSh_ShinyValueFinder.h"
@@ -161,6 +162,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<DaySkipperEU>());
     ret.emplace_back(make_SingleSwitchProgram<DaySkipperUS>());
     ret.emplace_back(make_SingleSwitchProgram<DaySkipperJPN7p8k>());
+    //  AIPlaysAll: the seed of a den from its raids (only a calculation).
+    ret.emplace_back(make_ComputerProgram<DenSeedFinder>());
 
     ret.emplace_back("---- Hosting ----");
     ret.emplace_back(make_SingleSwitchProgram<DenRoller>());

@@ -1,0 +1,50 @@
+name: SwitchPi tests
+
+# The program for a Raspberry Pi as the controller of a Nintendo Switch
+# (SwitchPi/, experimental): its own tests, with a made-up Switch and a made-up
+# NXBT, so nothing has to be installed. AIPlaysAll's side of the connection is
+# tested in the Windows build (AIPlaysAll_SwitchPi_Tests.cpp).
+#
+# On the oldest and the newest Python of a Raspberry Pi OS that it is for:
+# 3.11 (Raspberry Pi OS 12) and 3.13 (Raspberry Pi OS 13).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SwitchPi/**'
+      - '.github/workflows/switch-pi.yml'
+  pull_request:
+    paths:
+      - 'SwitchPi/**'
+      - '.github/workflows/switch-pi.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Python ${{ matrix.python }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Run the tests
+        working-directory: SwitchPi
+        run: python -m unittest
+
+      - name: Is install.sh a script that a shell can read?
+        run: sh -n SwitchPi/install.sh

@@ -16,6 +16,9 @@ namespace Typewriter{
 
 void add_tests_TypewriterTextMapping(UnitTestDatabase& database);
 
+//  Called by the one above.
+void add_tests_TypewriterJapanese(UnitTestDatabase& database);
+
 
 
 }

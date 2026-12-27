@@ -19,6 +19,7 @@ enum class ControllerInterface{
 //    UsbSysbotBase,
     MgbaLink,   //  AIPlaysAll: the emulator mGBA (experimental; from dayfine's fork, MIT).
     VirtualPad, //  AIPlaysAll: a controller of this computer, made by VIIPER (experimental).
+    RaspberryPi,    //  AIPlaysAll: a Raspberry Pi with NXBT, for a Switch (experimental).
 };
 
 enum class ControllerPerformanceClass{

@@ -6,7 +6,6 @@
  */
 
 #include <algorithm>
-#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -32,6 +31,7 @@
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_OldSettings.h"
 #include "AIPlaysAll_PhoneUsb.h"
+#include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_Firmware.h"
 
 #ifdef _WIN32
@@ -86,7 +86,7 @@ bool parse_firmware_name(const QString& file_name, QString& kind, QString& versi
 }
 
 QString firmware_folder(){
-    return QDir(QCoreApplication::applicationDirPath()).filePath("Firmware");
+    return QDir(this_program_folder()).filePath("Firmware");
 }
 
 namespace{
@@ -553,6 +553,19 @@ std::vector<MissingDriver> missing_drivers(const std::vector<UsbDevice>& devices
 }
 
 QString driver_url(const QString& driver){
+#ifdef Q_OS_MACOS
+    return driver_url(driver, true);
+#else
+    return driver_url(driver, false);
+#endif
+}
+QString driver_url(const QString& driver, bool mac){
+    if (mac){
+        //  One driver of WCH for all of its chips.
+        return driver == "CP210x"
+            ? "https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers"
+            : "https://github.com/WCHSoftGroup/ch34xser_macos";
+    }
     if (driver == "CP210x"){
         return "https://www.silabs.com/documents/public/software/CP210x_Windows_Drivers.zip";
     }
@@ -837,6 +850,12 @@ std::vector<PortInfo> find_ports(){
     std::vector<PortInfo> ports;
     const QList<QSerialPortInfo> list = QSerialPortInfo::availablePorts();
     for (const QSerialPortInfo& info : list){
+        //  macOS has every port twice: "cu.usbmodem101" to call out, and
+        //  "tty.usbmodem101" that waits for a call. The list of the controller
+        //  has only the first too.
+        if (info.systemLocation().startsWith("/dev/tty.")){
+            continue;
+        }
         PortInfo port;
 #ifdef Q_OS_WIN
         port.name = info.portName();
@@ -899,6 +918,21 @@ FlashTool find_flash_tool(const QString& app_folder){
             return tool;
         }
     }
+#ifdef Q_OS_MACOS
+    //  An app that was opened in the Finder does not have the PATH of Terminal,
+    //  so it does not see what Homebrew or pipx installed.
+    {
+        const QString path = QStandardPaths::findExecutable(
+            "esptool", {"/opt/homebrew/bin", "/usr/local/bin", QDir::homePath() + "/.local/bin"}
+        );
+        if (!path.isEmpty()){
+            tool.found = true;
+            tool.program = path;
+            tool.where = "esptool on this computer";
+            return tool;
+        }
+    }
+#endif
 
     //  Python with esptool installed (pip install esptool).
     for (const char* name : {"python3", "python", "py"}){
@@ -906,6 +940,13 @@ FlashTool find_flash_tool(const QString& app_folder){
         if (python.isEmpty()){
             continue;
         }
+#ifdef Q_OS_MACOS
+        //  The python3 of macOS itself is only a door to Apple's developer
+        //  tools: without them, starting it asks to install them.
+        if (python.startsWith("/usr/bin/") && !QFileInfo::exists("/Library/Developer/CommandLineTools/usr/bin/python3")){
+            continue;
+        }
+#endif
         QProcess probe;
         probe.setProcessChannelMode(QProcess::MergedChannels);
         probe.start(python, QStringList() << "-m" << "esptool" << "version");

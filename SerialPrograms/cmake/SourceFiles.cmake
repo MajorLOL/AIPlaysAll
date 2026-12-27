@@ -1495,8 +1495,12 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_DateChangeDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.h
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.cpp
@@ -1526,6 +1530,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h
     Source/NintendoSwitch/Options/TurboMacroTable.cpp
     Source/NintendoSwitch/Options/TurboMacroTable.h
+    Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.cpp
+    Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.h
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_DateSkippers.cpp
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.cpp
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.h
@@ -1556,10 +1562,20 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.cpp
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.h
+    Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.cpp
+    Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.h
     Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.h
     Source/NintendoSwitch/Programs/NintendoSwitch_MenuStabilityTester.cpp
@@ -1582,6 +1598,9 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter.h
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_Typewriter_Tests.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.cpp
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese.h
+    Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterJapanese_Tests.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.cpp
     Source/NintendoSwitch/Programs/Typewriter/NintendoSwitch_TypewriterTextMapping.h
     Source/PanelLists.cpp
@@ -1773,6 +1792,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.h
     Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroShare.h
     Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
@@ -1825,6 +1846,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.cpp
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.h
     Source/AIPlaysAll/AIPlaysAll_StarForce.cpp
     Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
@@ -2035,6 +2058,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
     Source/AIPlaysAll/AIPlaysAll_LetGo.h
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.h
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.h
     Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp
@@ -2086,6 +2111,9 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_VillagerHunter.h
     Source/AIPlaysAll/AIPlaysAll_VillagerNames.cpp
     Source/AIPlaysAll/AIPlaysAll_VillagerNames.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.cpp
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages.h
+    Source/AIPlaysAll/AIPlaysAll_VideoMessages_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
@@ -2102,6 +2130,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSPokemonTest.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp
@@ -2139,6 +2169,15 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_PreciseWait.h
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.cpp
     Source/AIPlaysAll/AIPlaysAll_StatePlayer.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiController.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSelector.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.cpp
+    Source/AIPlaysAll/AIPlaysAll_SwitchPiSetup.h
+    Source/AIPlaysAll/AIPlaysAll_SwitchPi_Tests.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.cpp
     Source/AIPlaysAll/AIPlaysAll_Viiper.h
     Source/AIPlaysAll/AIPlaysAll_VirtualPad.cpp
@@ -3061,6 +3100,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonHome/Programs/PokemonHome_BoxSorterLivingDex_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_GenerateNameOCR.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport.h
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReportFiles.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.cpp
+    Source/VideoGames/PokemonHome/Programs/PokemonHome_LivingDexReport_Tests.h
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.cpp
     Source/VideoGames/PokemonHome/Programs/PokemonHome_PageSwap.h
     Source/VideoGames/PokemonHome/Programs/TestPrograms/PokemonHome_ReadSummaryScreen.cpp
@@ -3512,6 +3556,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_OverworldWatcher.h
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.cpp
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.cpp
@@ -4046,6 +4094,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraSelfFarmer.h
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.cpp
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.cpp
@@ -4091,6 +4143,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_BeamSetter.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
@@ -4159,6 +4213,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/InferenceTraining/PokemonSwSh_GeneratePokedexSprites.h
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI.h
+    Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_MaxMoveEffect.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_MaxMoveEffect.h
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_PathMatchup.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_PathMatchup.h
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_RentalBossMatchup.cpp
@@ -4169,12 +4225,20 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_SelectStarter.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_SwapCatch.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_SwapProfessor.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_Tests.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_Tests.h
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_Tools.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/AI/PokemonSwSh_MaxLair_AI_Tools.h
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_CatchScreenTracker.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_CatchScreenTracker.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_FieldTracker.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_FieldTracker.h
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Notifications.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Notifications.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore_Tests.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore_Tests.h
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State.h
     Source/VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.cpp
@@ -4212,12 +4276,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_ProfessorSwap.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BallTable.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BossAction.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_BossAction.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Consoles.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Consoles.h
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Hosting.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Hosting.h
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Ore.cpp
+    Source/VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Ore.h
     Source/VideoGames/PokemonSwSh/MaxLair/PokemonSwSh_MaxLair_BossFinder.cpp
     Source/VideoGames/PokemonSwSh/MaxLair/PokemonSwSh_MaxLair_BossFinder.h
     Source/VideoGames/PokemonSwSh/MaxLair/PokemonSwSh_MaxLair_Standard.cpp
@@ -4290,6 +4358,7 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Stats.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.h
+    Source/VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Settings.cpp
@@ -4378,6 +4447,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperStats.h
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_EventBeamFinder.cpp
@@ -4431,6 +4502,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.cpp
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.h
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_LobbyWait.h
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp
@@ -4488,6 +4561,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenRNG_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenSeedFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DenSeedFinder.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNGOptions.cpp

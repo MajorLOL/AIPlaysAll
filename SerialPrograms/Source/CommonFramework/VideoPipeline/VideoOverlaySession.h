@@ -88,6 +88,9 @@ public:
     bool enabled_log   () const{ return m_option.log.load(std::memory_order_relaxed); }
     bool enabled_stats () const{ return m_option.stats.load(std::memory_order_relaxed); }
 
+    //  AIPlaysAll: the user turned the log off (it is off at first).
+    bool log_turned_off() const{ return m_option.log_turned_off.load(std::memory_order_relaxed); }
+
     void set_enabled_boxes (bool enabled);
     void set_enabled_text  (bool enabled);
     void set_enabled_images(bool enabled);

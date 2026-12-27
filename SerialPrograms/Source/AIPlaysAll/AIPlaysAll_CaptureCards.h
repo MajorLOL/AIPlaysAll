@@ -34,6 +34,7 @@
 #include "CommonFramework/VideoPipeline/VideoFormats.h"
 
 class QCameraDevice;
+class QImage;
 
 namespace PokemonAutomation{
 
@@ -264,6 +265,13 @@ struct MovedCard{
 MovedCard moved_capture_card(const std::string& saved_id, const std::string& shown_id = std::string());
 //  The user chose this card by hand: it is the right one where it is now.
 void capture_card_chosen(const std::string& id);
+
+//  The colour bars that many capture cards show when no HDMI signal comes in
+//  (the USB3 Video dongles: white, yellow, cyan, green, magenta, red, blue,
+//  black; the 7 bars of SMPTE without the black). Frames come, so the page
+//  said "Live"; but the console sends nothing (off, cable, or a dock without
+//  enough power).
+bool looks_like_color_bars(const QImage& image);
 
 //  While one of these lives, a program takes nothing of the setup page (no
 //  card, no sound, no board: setup_capture_card(), setup_card_audio_id() and

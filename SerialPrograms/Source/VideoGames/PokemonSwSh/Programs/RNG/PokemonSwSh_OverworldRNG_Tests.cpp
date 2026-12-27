@@ -4,6 +4,8 @@
  *
  */
 
+#include <chrono>
+#include <cmath>
 #include <format>
 #include "Common/Cpp/TestRunners/UnitTest.h"
 #include "PokemonSwSh_OverworldRNG.h"
@@ -530,6 +532,132 @@ public:
 };
 
 
+
+
+//  AIPlaysAll: the filters of Overworld Shiny RNG, against the Pokemon that the generator makes.
+class Test_OverworldRNG_Filters : public UnitTest{
+public:
+    Test_OverworldRNG_Filters()
+        : UnitTest("PokemonSwSh::OverworldRNG - filters and how far a target is")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        struct Case{
+            const char* name;
+            FixedSpawn spawn;
+            bool mark_charm;
+            OverworldWeather weather;
+            OverworldTargetFilter filter;
+        };
+        OverworldTargetFilter adamant;
+        adamant.shiny = false;
+        adamant.natures = 1u << 3;
+        OverworldTargetFilter hp_31 = adamant;
+        hp_31.natures = (1u << 25) - 1;
+        hp_31.ivs[0] = {31, 31};
+        OverworldTargetFilter good = hp_31;
+        good.ivs = {{{26, 31}, {0, 31}, {16, 25}, {0, 31}, {0, 0}, {30, 31}}};
+        OverworldTargetFilter any_mark = hp_31;
+        any_mark.ivs = OverworldTargetFilter().ivs;
+        any_mark.mark = OverworldMarkFilter::ANY_MARK;
+        OverworldTargetFilter rare = any_mark;
+        rare.mark = OverworldMarkFilter::RARE_MARK;
+        OverworldTargetFilter personality = any_mark;
+        personality.mark = OverworldMarkFilter::PERSONALITY_MARK;
+        OverworldTargetFilter weather = any_mark;
+        weather.mark = OverworldMarkFilter::WEATHER_MARK;
+        OverworldTargetFilter time = any_mark;
+        time.mark = OverworldMarkFilter::TIME_MARK;
+        const Case CASES[] = {
+            {"Adamant",                 {false, false, 0}, false, OverworldWeather::CLEAR,    adamant},
+            {"HP 31",                   {false, false, 0}, false, OverworldWeather::CLEAR,    hp_31},
+            {"HP 31, 3 guaranteed",     {false, false, 3}, false, OverworldWeather::CLEAR,    hp_31},
+            {"Judge, 3 guaranteed",     {false, false, 3}, false, OverworldWeather::CLEAR,    good},
+            {"Any mark",                {false, false, 0}, false, OverworldWeather::CLEAR,    any_mark},
+            {"Any mark, charm",         {false, false, 0}, true,  OverworldWeather::OVERCAST, any_mark},
+            {"Rare mark, charm",        {false, false, 0}, true,  OverworldWeather::CLEAR,    rare},
+            {"Personality mark",        {false, false, 0}, false, OverworldWeather::CLEAR,    personality},
+            {"Weather mark, clear",     {false, false, 0}, true,  OverworldWeather::CLEAR,    weather},
+            {"Weather mark, snow",      {false, false, 0}, true,  OverworldWeather::SNOW,     weather},
+            {"Time mark, sandstorm",    {false, false, 0}, false, OverworldWeather::SANDSTORM, time},
+        };
+        const size_t ADVANCES = (size_t)1 << 20;
+        for (const Case& item : CASES){
+            const TrainerLuck luck{12345, false, item.mark_charm};
+            Xoroshiro128Plus current(0x0123456789abcdef, XOROSHIRO_BOOT_S1);
+            size_t matches = 0;
+            for (size_t c = 0; c < ADVANCES; c++){
+                Xoroshiro128Plus rng(current);
+                if (target_filter_match(item.filter, generate_fixed_spawn(rng, item.spawn, luck, item.weather))){
+                    matches++;
+                }
+                current.next();
+            }
+            const double chance = target_filter_chance(item.filter, item.spawn, luck, item.weather);
+            const double expected = chance * (double)ADVANCES;
+            //  Advances in a row are not independent: a wide margin.
+            const double margin = 8 * std::sqrt(expected + 1) + 2;
+            logger.log(std::format("{}: {} matches, {:.1f} expected.", item.name, matches, expected));
+            if (std::abs((double)matches - expected) > margin){
+                return std::format("{}: {} matches, {:.1f} expected.", item.name, matches, expected);
+            }
+        }
+
+        OverworldTargetFilter six = OverworldTargetFilter();
+        six.shiny = false;
+        for (ObservedShiny::Range& range : six.ivs){
+            range = {31, 31};
+        }
+        if (target_filter_chance(six, {false, false, 0}, {0, false, false}, OverworldWeather::CLEAR) != 0){
+            return "Six IVs of 31 without guaranteed IVs";
+        }
+        const double six_of_ditto = target_filter_chance(six, {false, false, 3}, {0, false, false}, OverworldWeather::CLEAR);
+        if (std::abs(six_of_ditto * 32768 - 1) > 1e-9) return "Six IVs of 31 with 3 guaranteed";
+
+        //  A shiny is needed.
+        OverworldPokemon pokemon{};
+        pokemon.nature = 3;
+        if (target_filter_match(OverworldTargetFilter(), pokemon)) return "Not shiny";
+        pokemon.shiny = true;
+        if (!target_filter_match(OverworldTargetFilter(), pokemon)) return "Shiny";
+
+        //  How often another Pokemon and another shiny start. Consecutive advances often give the
+        //  same Pokemon, and with the Shiny Charm the same shiny about 3 times in a row.
+        for (bool charm : {false, true}){
+            const FixedSpawnSearch search{{false, false, 0}, {12345, charm, false}, OverworldWeather::CLEAR, 0, false, 0};
+            const auto start = std::chrono::steady_clock::now();
+            const FixedSpawnRates rates = measure_fixed_spawn_rates(search, (size_t)1 << 21);
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+            logger.log(std::format(
+                "Shiny Charm {}: a new Pokemon every {:.2f} advances, a new shiny every {:.0f}; 2^21 advances in {:.2f} s.",
+                charm, 1 / rates.pokemon, 1 / rates.shiny, seconds
+            ));
+            if (rates.pokemon < 0.55 || rates.pokemon > 0.7) return "Rate of Pokemon";
+            const double shiny = 1 / rates.shiny;
+            if (charm ? (shiny < 3600 || shiny > 4700) : (shiny < 4700 || shiny > 6200)) return "Rate of shinies";
+        }
+
+        //  The fastest Max Advances. Restarting is cheaper than advancing far: with 1,875 advances
+        //  per attempt, a target 60,000 away on average takes about 15,700 in all.
+        double total = 0;
+        const size_t best = best_max_advances(60000, 1875, 1e9, total);
+        logger.log(std::format("60,000 on average, 1,875 per attempt: Max Advances {}, {:.0f} in all.", best, total));
+        if (best < 10000 || best > 25000 || total < 14000 || total > 18000) return "Best Max Advances";
+        for (double value : {1000., 5000., 20000., 60000., 200000.}){
+            if (total_advances_to_target(60000, 1875, value) < total - 1) return "Not the best";
+        }
+        //  Without restarts it is the average itself.
+        if (std::abs(total_advances_to_target(60000, 0, 1e12) - 60000) > 1) return "No restarts";
+        for (double average : {52000., 65000., 4300. * 32768}){
+            best_max_advances(average, 1875, 60000, total);
+            logger.log(std::format("{:.0f} on average, at most 60,000: {:.0f} in all.", average, total));
+        }
+        if (std::abs(chance_within_advances(1000, 1000) - (1 - std::exp(-1.0))) > 1e-9) return "Chance within";
+        if (!std::isinf(average_advances_to_target({0.6, 0.0002}, true, 0))) return "Never";
+        return true;
+    }
+};
+
+
 }
 
 void add_tests_OverworldRNG(UnitTestDatabase& database){
@@ -541,6 +669,7 @@ void add_tests_OverworldRNG(UnitTestDatabase& database){
     database.add<Test_OverworldRNG_SinceBoot>();
     database.add<Test_OverworldRNG_ShinyValue>();
     database.add<Test_OverworldRNG_Input>();
+    database.add<Test_OverworldRNG_Filters>();
 }
 
 

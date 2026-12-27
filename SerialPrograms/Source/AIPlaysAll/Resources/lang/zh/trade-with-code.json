@@ -1,0 +1,17 @@
+{
+ "<b>Do Not Offer Shinies:</b><br>The program knows them by the symbol that the box shows.": "<b>不拿出异色宝可梦：</b><br>程序根据盒子中显示的标志来识别。",
+ "<b>First Box of the First Console:</b><br>The number in its name, such as Box 5. With 0 the trade begins in the box that opens.": "<b>第一台主机的起始盒子：</b><br>盒子名称中的编号，例如 Box 5。填 0 时，从打开的盒子开始交换。",
+ "<b>First Box of the Second Console:</b><br>The number in its name, such as Box 5. With 0 the trade begins in the box that opens.": "<b>第二台主机的起始盒子：</b><br>盒子名称中的编号，例如 Box 5。填 0 时，从打开的盒子开始交换。",
+ "<b>First Box:</b><br>The number in its name, such as Box 5. 0: not chosen yet. The program offers <b>every</b> Pokémon in the chosen boxes.": "<b>起始盒子：</b><br>盒子名称中的编号，例如 Box 5。0：尚未选择。程序会拿出所选盒子中的<b>每一只</b>宝可梦。",
+ "<b>Link Code:</b><br>The code you agreed on. Not one that others choose too, such as 1234 5678.": "<b>连接密码：</b><br>你们约定的密码。不要用别人也会选的密码，例如 1234 5678。",
+ "<b>Maximum Number of Trades:</b><br>Stop after this many. 0: only at the end of the boxes.": "<b>最大交换次数：</b><br>达到此次数后停止。0：到盒子的末尾才停止。",
+ "<b>Number of Boxes:</b>": "<b>盒子数量：</b>",
+ "<b>Own Link Code:</b><br>Only without a random code. Not one that others choose too, such as 1234 5678.": "<b>自定连接密码：</b><br>仅在不使用随机密码时有效。不要用别人也会选的密码，例如 1234 5678。",
+ "<b>Partner:</b><br>Over the Internet, the game needs Nintendo Switch Online.": "<b>交换对象：</b><br>通过互联网交换时，游戏需要 Nintendo Switch Online。",
+ "<b>Random Link Code:</b><br>The program makes a new code each time and types it on both consoles.": "<b>随机连接密码：</b><br>程序每次都会生成新的密码，并在两台主机上输入。",
+ "<b>Wait for the Connection (seconds):</b><br>How long the two consoles may look for each other.": "<b>等待连接的时间（秒）：</b><br>两台主机可以互相寻找的时长。",
+ "<b>Wait for the Partner (seconds):</b><br>How long the partner may take to connect, and to answer each offer.": "<b>等待交换对象的时间（秒）：</b><br>对方连接，以及回应每次提出的交换，最多可以用多久。",
+ "Connect With a Link Code First (experimental)": "先用连接密码连接（实验性）",
+ "Connect with a link code and trade the chosen boxes one by one, with one console. <b>Only with a partner you agreed this with:</b> your own second console, or a friend. What you trade away is gone. Start on the overworld. The game must be in English, and the boxes must have their own names (Box 1, Box 2...). <b>Experimental:</b> not tried in a real trade yet. Stay with it the first time, and begin with Pokémon that you can do without.": "用连接密码连接，并用一台主机逐只交换所选盒子中的宝可梦。<b>只能与事先约定好的对象使用：</b>你自己的第二台主机，或者朋友。换出去的宝可梦就没有了。请在地图画面开始。游戏必须是英文，盒子必须保留原来的名称（Box 1、Box 2……）。<b>实验性：</b>尚未在真正的交换中试过。第一次运行时请在旁边看着，并先用你舍得换掉的宝可梦。",
+ "Start with both consoles on the overworld, not in a trade. The program opens the Link Trade on both, types the same code and goes on once they are connected. Only between your own two consoles. Both games must be in English. Not tried on two consoles yet: stay with it the first time.": "开始时，两台主机都要在地图画面，并且不在交换中。程序会在两台主机上打开连接交换（Link Trade），输入相同的密码，连接后继续。只能在你自己的两台主机之间使用。两个游戏都必须是英文。尚未在两台主机上试过：第一次运行时请在旁边看着。"
+}

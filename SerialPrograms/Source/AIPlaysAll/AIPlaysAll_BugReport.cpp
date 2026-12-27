@@ -68,7 +68,7 @@ QStringList options_of(const QStringList& lines){
 }
 //  The choice of the form's "Console" for the console of the installation.
 QString console_option(const QString& code){
-    if (code == "switch" || code == "sysbot"){
+    if (code == "switch" || code == "sysbot" || code == "switchpi"){
         return "Nintendo Switch";
     }
     if (code == "switch2"){

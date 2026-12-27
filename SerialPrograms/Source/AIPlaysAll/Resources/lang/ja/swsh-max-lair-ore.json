@@ -1,0 +1,8 @@
+{
+ "@what": "AIPlaysAll：Max Lairのプログラム（ソード・シールド）のマックスこうせき：残す数と、また集めること。",
+ "Dynite Ore": "マックスこうせき",
+ "<b>Ore to Keep:</b><br>Stop the program before your Dynite Ore can get below this number. The game asks up to 10 ore when you keep leaving adventures early, so the program stops when you have less than this number plus 10.": "<b>残すマックスこうせき：</b><br>マックスこうせきがこの数より少なくなる前に、プログラムを停止します。アドベンチャーを途中でやめ続けると、ゲームは最大10個を求めます。そのため、この数に10を足した数より少なくなると停止します。",
+ "<b>Earn Ore Below:</b><br>With less ore than this, the program finishes its adventures instead of resetting the game, until it has enough ore again. This must be at least 20 more than \"Ore to Keep\". Set to zero to never do this.": "<b>これより少ないと集める：</b><br>マックスこうせきがこの数より少ないと、プログラムはゲームをリセットせず、また十分にたまるまでアドベンチャーを最後まで進めます。「残すマックスこうせき」より20以上大きくしてください。0にすると、これをしません。",
+ "<b>Earn Ore Until:</b><br>Reset the game again from this much ore.": "<b>この数まで集める：</b><br>この数になると、またゲームをリセットするようになります。",
+ "A finished adventure gives 1 ore for each Pokémon that you beat and 2 more for beating the boss. You get more if nobody faints or if you play with others. It also makes the next two resets free.<br>Finishing adventures uses up balls. The boss is never taken. While the host earns ore, it plays against any boss, so that the path of your Boss Slot stays saved.": "最後まで進めたアドベンチャーでは、倒したポケモン1匹につき1個、ボスを倒すとさらに2個もらえます。だれもひんしにならなかったときや、ほかの人と遊んだときは、もっともらえます。また、次の2回のリセットは無料になります。<br>最後まで進めるとボールが減ります。ボスを連れて帰ることはありません。ホストがマックスこうせきを集めている間は、どのボスとも戦います。そのため、「ボスの位置」のルートは保存されたままです。"
+}

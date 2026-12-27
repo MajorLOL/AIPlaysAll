@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Raid Item Farmer (OHKO) (Sword en Shield): per Switch een aanval en wel of niet vangen.",
+ "Switch 0 (Top Left)": "Switch 0 (linksboven)",
+ "Switch 1 (Top Right)": "Switch 1 (rechtsboven)",
+ "Switch 2 (Bottom Left)": "Switch 2 (linksonder)",
+ "Switch 3 (Bottom Right)": "Switch 3 (rechtsonder)",
+ "This Switch hosts the raids. It closes the game before the end of each raid to keep the den, so it can't catch anything.": "Deze Switch host de raids. Hij sluit het spel voor het einde van elke raid om het hol te houden, dus hij kan niets vangen.",
+ "<b>Move Slot:</b><br>Attack with this move. (1 is the top one)<br>For the other moves the battle menu must be open when the program attacks. If it picks the wrong thing, increase the \"Raid Start to Attack Delay\".": "<b>Plek van de aanval:</b><br>Val aan met deze aanval. (1 is de bovenste)<br>Voor de andere aanvallen moet het gevechtsmenu open zijn als het programma aanvalt. Kiest het iets verkeerds, maak dan \"Vertraging raidstart tot aanval\" groter.",
+ "<b>Catch:</b><br>Catch the Pokémon with the ball that the game shows first.<br>You need enough of that ball and room in your boxes. In the options of the game, set Send to Boxes to Automatic and Give Nicknames to Don't Give.": "<b>Vangen:</b><br>Vang de Pokémon met de bal die het spel als eerste laat zien.<br>Je hebt genoeg van die bal en ruimte in je boxen nodig. Zet in de opties van het spel Send to Boxes op Automatic en Give Nicknames op Don't Give.",
+ "<b>Catch to Overworld Delay:</b><br>Time from when you throw the ball to when you return to the overworld. This is only for a Switch that catches.": "<b>Vertraging vangen tot overworld:</b><br>Tijd van het gooien van de bal tot je terug bent in de overworld. Dit is alleen voor een Switch die vangt."
+}

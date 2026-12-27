@@ -12,6 +12,7 @@
 #include "CommonFramework/GlobalSettingsPanel.h"
 #include "CommonFramework/Recording/StreamHistoryOption.h"
 #include "CommonFramework/Panels/ConsoleSettingsStretch.h"
+#include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 #include "CommandRowWidget.h"
 
 namespace PokemonAutomation{
@@ -76,6 +77,8 @@ CommandRowWidget::CommandRowWidget(
         m_overlay_log = overlays->addItem("Log");
         m_overlay_log->setChecked(session.overlay().enabled_log());
     }
+    //  AIPlaysAll: which messages of the program come in that log.
+    AIPlaysAll::VideoMessages::add_levels(*overlays, session.overlay());
     m_layout->addWidget(overlays);
 
     m_load_profile_button = new QPushButton("Load Profile", this);

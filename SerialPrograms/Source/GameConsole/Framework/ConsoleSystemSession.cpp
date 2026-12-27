@@ -29,6 +29,13 @@ bool ConsoleSystemSession::try_shutdown() noexcept{
 
     global_input_remove_listener(*this);
 
+    //  AIPlaysAll: a key held while the page closes (or gets another number of
+    //  consoles) would stay pressed for up to 2 seconds.
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+        release_held_input();
+    }
+
     m_video.remove_state_listener(m_history);
     m_video.remove_state_listener(m_history);
     //  AIPlaysAll: the picture of the capture card for OBS.
@@ -233,28 +240,40 @@ void ConsoleSystemSession::on_focus_out(){
         if (!m_lock_controllers_reason.empty() && !allow_commands_while_locked()){
             return;
         }
+    }
 
-        global_input_clear_state();
-        global_input_remove_listener(*this);
+    //  AIPlaysAll: without the lock. This waits for input that is on its way
+    //  (run_controller_input()), and that needs the lock: a key held while the
+    //  focus went could make the whole window hang.
+    global_input_clear_state();
+    global_input_remove_listener(*this);
 
-        //  AIPlaysAll: only to let go of what the user still holds. Cancelling
-        //  also drops the commands of a program that runs with the keyboard on
-        //  (Macro, AI Plays): a click elsewhere made it lose steps.
-        if (m_input_held){
-            m_input_held = false;
-            for (ControllerEntry& controller : m_controllers){
-                std::string error = controller.session.try_run<AbstractController>([](AbstractController& controller){
-                    controller.cancel_all_commands();
-                });
-                if (!error.empty()){
-                    controller.session.logger().log(error, COLOR_RED);
-                }
-            }
-        }
+    {
+        std::lock_guard<Mutex> lg(m_lock);
+
+        release_held_input();
 
         status = update_status();
     }
     m_listeners.run_method(&Listener::on_input_status_change, status);
+}
+void ConsoleSystemSession::release_held_input(){
+    //  Must call under the lock.
+    //  AIPlaysAll: only to let go of what the user still holds. Cancelling
+    //  also drops the commands of a program that runs with the keyboard on
+    //  (Macro, AI Plays): a click elsewhere made it lose steps.
+    if (!m_input_held){
+        return;
+    }
+    m_input_held = false;
+    for (ControllerEntry& entry : m_controllers){
+        std::string error = entry.session.try_run<AbstractController>([](AbstractController& controller){
+            controller.cancel_all_commands();
+        });
+        if (!error.empty()){
+            entry.session.logger().log(error, COLOR_RED);
+        }
+    }
 }
 void ConsoleSystemSession::set_allow_commands_while_locked(bool allow){
     std::string status;

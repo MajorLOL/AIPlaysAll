@@ -12,6 +12,7 @@
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_Controller.h"
 #include "NintendoSwitch/Controllers/SysbotBase/SysbotBase3_ProController.h"
 #include "AIPlaysAll_ControllerRoute.h"
+#include "AIPlaysAll_SwitchPiController.h"
 #include "AIPlaysAll_VirtualPad.h"
 
 namespace PokemonAutomation{
@@ -40,6 +41,9 @@ std::string controller_route(AbstractController& controller){
     }
     if (dynamic_cast<ProController_VirtualPad*>(&controller) != nullptr){
         return "virtual";
+    }
+    if (dynamic_cast<ProController_SwitchPi*>(&controller) != nullptr){
+        return "raspberry-pi";
     }
     return std::string();
 }

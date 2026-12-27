@@ -13,6 +13,7 @@
 #include "Controllers/PABotBase2/SerialPABotBase2_Descriptor.h"
 #ifdef QT_CORE_LIB
 #include "AIPlaysAll/AIPlaysAll_Firmware.h"
+#include "AIPlaysAll/AIPlaysAll_SwitchPiSetup.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPadSetup.h"
 #endif
 #include "ControllerSession.h"
@@ -51,7 +52,8 @@ ControllerSession::~ControllerSession(){
 }
 //  AIPlaysAll: a program whose controller was never chosen (none, and no port
 //  in its saved settings, as on a new computer) takes the board that the
-//  setup page shows, or the virtual controller that was picked there instead.
+//  setup page shows, or the virtual controller or the Raspberry Pi that was
+//  picked there instead.
 //  Before, every new program started with no controller.
 //  (Only in the program with Qt: CoreLib, the core without Qt, has no setup page.)
 static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logger, const ControllerOption& option){
@@ -78,6 +80,10 @@ static std::shared_ptr<ControllerDescriptor> device_or_setup_board(Logger& logge
     if (std::shared_ptr<ControllerDescriptor> pad = AIPlaysAll::setup_virtual_pad()){
         logger.log("Controller: none was chosen for this program, so it takes the virtual one of the setup page: " + pad->display_name(), COLOR_BLUE);
         return pad;
+    }
+    if (std::shared_ptr<ControllerDescriptor> pi = AIPlaysAll::setup_switch_pi()){
+        logger.log("Controller: none was chosen for this program, so it takes the Raspberry Pi of the setup page: " + pi->display_name(), COLOR_BLUE);
+        return pi;
     }
     const std::string port = AIPlaysAll::setup_board_port().toStdString();
     if (port.empty()){
@@ -297,6 +303,12 @@ std::string ControllerSession::why_no_controller() const{
             "There is no virtual controller (" + descriptor->display_name() + "):\n\n" +
             without_markup(status_text) + "\n\n"
             "Press Start again when the line of the controller, below the picture, says that it is connected.";
+    }
+    if (descriptor->interface_type == ControllerInterface::RaspberryPi){
+        return
+            "The Raspberry Pi cannot play yet (" + descriptor->display_name() + "):\n\n" +
+            without_markup(status_text) + "\n\n"
+            "Press Start again when the line of the controller, below the picture, says that it is connected to the Switch.";
     }
     if (port_refused){
         //  The board was not asked anything: its reset button and its firmware

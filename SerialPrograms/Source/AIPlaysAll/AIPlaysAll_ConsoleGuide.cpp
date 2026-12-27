@@ -794,7 +794,7 @@ struct Quickest{
 const Quickest QUICKEST[] = {
     {"switch",
         "The ESP32-S3, wired in the dock, as NS1: Wired Pro Controller: the steadiest timing (it varies by less than 1 ms, a wireless board by 2 to 10 ms, says Pokemon Automation). Whether the game also reacts sooner was not measured yet.",
-        "New, being looked at: a Raspberry Pi as the wired pad (NS PC Control), or as a Bluetooth pad (NXBT)."},
+        "New, not tried on a console yet: a Raspberry Pi that you already have, as a Bluetooth pad (NXBT), under the boards of the setup. It is not expected to be quicker than a board. Being looked at: a Raspberry Pi as the wired pad (NS PC Control)."},
     {"switch2",
         "The ESP32-S3, wired in the dock. NS2: Wired Pro Controller could be the quickest: a Switch 2 asks its own controller for its buttons every 4 ms by cable. AIPlaysAll offers it without developer mode, as an experimental type not yet tested on a Switch 2, but it shows up only once the board's firmware offers it, and Pokemon Automation's firmware does not yet. Until then, pick NS1: Wired Pro Controller. Both are steadier than the wireless types; which reacts soonest was not measured yet.",
         "New, not tried on a console yet: an ESP32-S3 as a wireless pad of the Switch 2 itself, with the program Wireless Switch 2 Board in the list Nintendo Switch. Whether that reacts as soon as the cable was not measured yet."},

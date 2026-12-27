@@ -41,26 +41,7 @@ const size_t MAX_ADVANCES_BY_RESETTING = 10'000;
 
 const size_t MAX_VALUES_SHOWN = 50;
 
-
-ObservedShiny::Range judge_to_range(IvJudgeFilter judge){
-    switch (judge){
-    case IvJudgeFilter::Anything:
-        return {0, 31};
-    case IvJudgeFilter::NoGood:
-        return {0, 0};
-    case IvJudgeFilter::Decent:
-        return {1, 15};
-    case IvJudgeFilter::PrettyGood:
-        return {16, 25};
-    case IvJudgeFilter::VeryGood:
-        return {26, 29};
-    case IvJudgeFilter::Fantastic:
-        return {30, 30};
-    case IvJudgeFilter::Best:
-        return {31, 31};
-    }
-    return {0, 31};
-}
+//  AIPlaysAll: judge_to_range() is in PokemonSwSh_OverworldRNGOptions.h.
 
 }
 
