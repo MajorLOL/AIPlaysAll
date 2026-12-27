@@ -165,6 +165,8 @@ private:
         bool own_empty = false;
         bool opponent_empty = false;
         bool prize = false;
+        //  The text of the loser, in English.
+        bool lost = false;
         //  After the dark: a text box as people outside of a battle have it, or a question.
         bool talk = false;
         bool asked = false;

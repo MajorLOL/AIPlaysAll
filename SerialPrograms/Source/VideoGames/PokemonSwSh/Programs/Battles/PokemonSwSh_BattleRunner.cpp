@@ -232,18 +232,19 @@ bool BattleRunner::is_last_one() const{
 
 BattleEnd BattleRunner::who_won(bool next) const{
     const bool only_own_empty = m_signs.own_empty && !m_signs.opponent_empty;
-    if (only_own_empty && is_last_one()){
+    if (m_signs.lost || (only_own_empty && is_last_one())){
         return BattleEnd::LOST;
     }
     //  Who loses gets no prize, and is sent back to the desk.
     if (m_signs.prize || next || (m_signs.opponent_empty && !m_signs.own_empty)){
         return BattleEnd::WON;
     }
-    //  Not all of the own Pokemon can have fainted.
-    if (!m_blind && !is_last_one()){
-        return BattleEnd::WON;
+    //  Nobody came in after the faint: the party can be smaller than the player set.
+    if (only_own_empty){
+        return BattleEnd::LOST;
     }
-    return only_own_empty ? BattleEnd::LOST : BattleEnd::UNCLEAR;
+    //  Not all of the own Pokemon can have fainted.
+    return !m_blind && !is_last_one() ? BattleEnd::WON : BattleEnd::UNCLEAR;
 }
 
 void BattleRunner::end_battle(bool back, bool next){
@@ -273,7 +274,7 @@ bool BattleRunner::is_over() const{
     if (!m_signs.fade){
         return false;
     }
-    return m_signs.prize || m_signs.opponent_empty || (m_signs.own_empty && is_last_one());
+    return m_signs.prize || m_signs.lost || m_signs.opponent_empty || (m_signs.own_empty && is_last_one());
 }
 
 bool BattleRunner::can_ask_to_go_on() const{
@@ -300,7 +301,8 @@ bool BattleRunner::is_next_battle(const BattleView& view) const{
         return false;
     }
     const Milliseconds between = m_signs.opponent_empty ? BETWEEN_BATTLES : BETWEEN_BATTLES_UNSURE;
-    return (m_signs.asked && can_ask_to_go_on()) || m_driver.now() - m_move_time > between;
+    //  A guess at the next Pokemon takes that long too.
+    return (m_signs.asked && can_ask_to_go_on()) || (m_guesses == 0 && m_driver.now() - m_move_time > between);
 }
 
 
@@ -358,7 +360,7 @@ void BattleRunner::in_battle(const BattleView& view){
         }
         return;
     case BattleScene::PARTY:
-        if (is_over() && !(m_signs.own_empty && !is_last_one())){
+        if (is_over() && (m_signs.lost || !m_signs.own_empty || is_last_one())){
             end_battle(false, false);
             return;
         }
@@ -548,7 +550,12 @@ void BattleRunner::read_prize(){
     if (!m_plan.read_money){
         return;
     }
-    const std::optional<uint32_t> amount = parse_battle_money(read_text());
+    const std::string text = read_text();
+    if (says_battle_lost(text)){
+        m_signs.lost = true;
+        return;
+    }
+    const std::optional<uint32_t> amount = parse_battle_money(text);
     if (!amount || *amount < LEAST_PRIZE){
         return;
     }

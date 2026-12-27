@@ -224,6 +224,12 @@ std::string read_words(const ImageViewRGB32& image, OCR::PageSegMode mode, bool 
     return OCR::ocr_read(Language::English, processed, mode);
 }
 
+//  One letter in six can be read wrong.
+bool is_in(const std::u32string& words, const std::u32string& read){
+    return read.size() + 1 >= words.size() &&
+        OCR::levenshtein_distance_substring(words, read) <= words.size() / 6;
+}
+
 
 }   //  namespace
 
@@ -315,13 +321,22 @@ MoveEffect parse_move_effect(const std::string& text){
         {OCR::normalize_utf32("No effect"), MoveEffect::NO_EFFECT},
     };
     for (const auto& item : WORDS){
-        if (read.size() + 1 >= item.first.size() &&
-            OCR::levenshtein_distance_substring(item.first, read) <= item.first.size() / 6
-        ){
+        if (is_in(item.first, read)){
             return item.second;
         }
     }
     return MoveEffect::UNKNOWN;
+}
+
+bool says_battle_lost(const std::string& text){
+    const std::u32string read = OCR::normalize_utf32(text);
+    //  https://bulbapedia.bulbagarden.net/wiki/Black_out
+    static const std::vector<std::u32string> WORDS{
+        OCR::normalize_utf32("to the winner"),
+        OCR::normalize_utf32("You have no more"),
+        OCR::normalize_utf32("overwhelmed by your defeat"),
+    };
+    return std::any_of(WORDS.begin(), WORDS.end(), [&](const std::u32string& words){ return is_in(words, read); });
 }
 
 std::optional<uint32_t> parse_battle_money(const std::string& text){

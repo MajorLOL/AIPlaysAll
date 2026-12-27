@@ -1050,6 +1050,25 @@ UnitTestResult check_who_won(CancellableScope&){
         }
     }
     {
+        //  No HP bar reads: the text of the loser says it.
+        MadeUpGame game;
+        game.battles = {{.foes = 1, .damage = {0.1, 0.1, 0.1, 0.1}, .own_damage = 1}};
+        game.stretch = 1;
+        game.unknown_hp = true;
+        game.loss_text = "You gave 4,200 to the winner...";
+        game.start_in_battle();
+        Counter counter;
+        BattlePlan plan = plain_plan();
+        plan.read_money = true;
+        const UnitTestResult result = play(game, counter, plan, "L", "1a 2a 3a ");
+        if (result.result != UnitTestResult::PASSED){
+            return result;
+        }
+        if (!counter.money.empty()){
+            return std::string("the loser got money for a loss that no bar showed");
+        }
+    }
+    {
         //  A number in the battle is no prize.
         MadeUpGame game;
         game.battles = {{.foes = 2, .damage = {1, 1, 1, 1}, .flashes = true}};
@@ -1066,6 +1085,19 @@ UnitTestResult check_who_won(CancellableScope&){
         }
         if (counter.money != std::vector<uint32_t>{16800}){
             return std::format("{} amounts", counter.money.size());
+        }
+    }
+    {
+        //  Only one in the party, and nothing says that there are no more.
+        MadeUpGame game;
+        game.battles = {{.foes = 1, .damage = {0.1, 0.1, 0.1, 0.1}, .own_damage = 1}};
+        game.team = 1;
+        game.stretch = 1;
+        game.start_in_battle();
+        Counter counter;
+        const UnitTestResult result = play(game, counter, plain_plan(6), "L", "1a ");
+        if (result.result != UnitTestResult::PASSED){
+            return result;
         }
     }
     //  All fainted, and right on to a next battle: still lost.
@@ -1339,6 +1371,21 @@ UnitTestResult check_words(CancellableScope&){
         const std::optional<uint32_t> read = parse_battle_money(text);
         if ((read ? (int)*read : -1) != money){
             wrong += std::format("{}: {}\n", text, read ? (int)*read : -1);
+        }
+    }
+    for (const auto& [text, lost] : std::initializer_list<std::pair<const char*, bool>>{
+        {"You gave 4,200 to the winner...", true},
+        {"You gave P4,200 to the wlnner..", true},
+        {"You have no more Pok\xc3\xa9mon that can fight!", true},
+        {"You were overwhelmed by\nyour defeat!", true},
+        {"You got 16,800 for winning!", false},
+        {"You defeated Leon!", false},
+        {"I have no more Pok\xc3\xa9mon!", false},
+        {"The winner is decided!", false},
+        {"", false},
+    }){
+        if (says_battle_lost(text) != lost){
+            wrong += std::format("lost: {}\n", text);
         }
     }
     for (const auto& [text, price] : std::initializer_list<std::pair<const char*, bool>>{
