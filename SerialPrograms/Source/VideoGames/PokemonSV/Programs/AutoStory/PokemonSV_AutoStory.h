@@ -12,6 +12,7 @@
 #include "Common/Cpp/Options/FloatingPointOption.h"
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/StringOption.h"
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/StringSelectOption.h"
 #include "CommonTools/Options/LanguageOCROption.h"
@@ -57,6 +58,12 @@ public:
     size_t get_start_checkpoint_index();
     size_t get_end_checkpoint_index();
 
+    //  AIPlaysAll: the checkpoint to start at in the start segment, when the last save of the
+    //  program is in the middle of that segment. 0 = start at the beginning of the segment.
+    size_t get_start_checkpoint_in_segment();
+    //  Sets the start point to a save: the start of the checkpoint with this checkpoint_text().
+    void set_start_to_save(const std::string& checkpoint_text);
+
     void run_autostory(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
     bool is_main_story_start_point_indoors();
@@ -65,6 +72,8 @@ public:
 
 private:
     virtual void on_config_value_changed(void* object) override;
+
+    size_t last_save_in_start_segment();
 
     std::string start_segment_description();
     std::string end_segment_description();
@@ -92,6 +101,11 @@ private:
 
     StringSelectOption START_CHECKPOINT_MAINSTORY;
     StringSelectOption END_CHECKPOINT_MAINSTORY;
+
+    //  AIPlaysAll: LAST_SAVE is not shown. It is the checkpoint that starts where the program
+    //  last saved, or 0.
+    BooleanCheckBoxOption START_AT_LAST_SAVE;
+    SimpleIntegerOption<uint16_t> LAST_SAVE;
 
     StaticTextOption SETUP_NOTE;
     StaticTextOption MAINSTORY_NOTE;
@@ -174,6 +188,8 @@ private:
 };
 
 const std::vector<std::unique_ptr<AutoStory_Segment>>& ALL_AUTO_STORY_SEGMENT_LIST();
+
+void add_tests_AutoStoryStart(UnitTestDatabase& database);
 
 
 

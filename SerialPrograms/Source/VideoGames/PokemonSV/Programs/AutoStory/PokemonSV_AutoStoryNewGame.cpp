@@ -15,6 +15,7 @@
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h"
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
@@ -33,6 +34,9 @@ constexpr Milliseconds FIRST_SCREEN_LIMIT = 15000ms;
 constexpr Milliseconds RESTART_LIMIT = 90000ms;
 //  From one screen to the next: the longest is from "Ready!" to the form, about 8 seconds.
 constexpr Milliseconds NEXT_SCREEN_LIMIT = 30000ms;
+//  How long the console may take no buttons after the start. A board that let go
+//  of the console at the last Stop, and is its controller again, needed about 25 seconds.
+constexpr Milliseconds NO_BUTTONS_LIMIT = 60000ms;
 
 constexpr size_t LOOK_COLUMNS = 4;
 
@@ -142,6 +146,88 @@ bool move_cursor_to(
         mover.move(cursor, next_step(cursor));
     }
     return false;
+}
+
+
+//  Presses a direction on the first screen until its cursor moves, so that no
+//  choice is made with buttons that the console does not take yet. Returns
+//  false for a screen without a cursor.
+bool wait_for_buttons(ConsoleHandle& console, ProControllerContext& context, NewGameScreen screen){
+    CursorReader read_cursor;
+    Step there{0, 1};
+    Step back{0, -1};
+    bool stick = false;
+    switch (screen){
+    case NewGameScreen::LANGUAGE_LIST:
+        read_cursor = read_language_list_cursor;
+        break;
+    case NewGameScreen::READY_MENU:
+        read_cursor = read_ready_menu_cursor;
+        break;
+    case NewGameScreen::LOOK_PICKER:
+        read_cursor = read_look_picker_cursor;
+        there = Step{-1, 0};
+        back = Step{1, 0};
+        stick = true;
+        break;
+    case NewGameScreen::NAME_KEYBOARD:
+        read_cursor = [](const ImageViewRGB32& frame) -> std::optional<size_t>{
+            const auto key = read_system_keyboard_cursor(frame);
+            return key ? std::optional<size_t>(size_t(key->row) * 100 + size_t(key->col)) : std::nullopt;
+        };
+        there = Step{1, 0};
+        back = Step{-1, 0};
+        break;
+    default:
+        return false;
+    }
+
+    //  Where the cursor is, read twice in a row. The one of the keyboard pulses, and
+    //  there is none on the looks before the first press.
+    const auto look = [&]() -> std::optional<size_t>{
+        std::optional<size_t> last;
+        for (size_t c = 0; c < 10; c++){
+            const VideoSnapshot frame = snapshot(console, context);
+            const std::optional<size_t> cursor = frame ? read_cursor(frame) : std::nullopt;
+            if (cursor && cursor == last){
+                return cursor;
+            }
+            last = cursor;
+            context.wait_for(120ms);
+        }
+        return std::nullopt;
+    };
+
+    CursorMover mover(context, stick);
+    const std::optional<size_t> before = look();
+    const WallClock start = current_time();
+    for (bool told = false;;){
+        mover.move(before, there);
+        const std::optional<size_t> now = look();
+        if (now && now != before){
+            break;
+        }
+        if (current_time() - start >= NO_BUTTONS_LIMIT){
+            stop(
+                console,
+                "the console takes no buttons from the board. Is another controller on? Turn that one off. "
+                "Else take the cable between the board and the console out and put it in again. "
+                "Then start the program again: it goes on from the screen that shows."
+            );
+        }
+        if (!told && current_time() - start >= 5000ms){
+            told = true;
+            console.log(
+                "New game: the console does not take the buttons of the board yet. Waiting up to a minute. "
+                "If another controller is on, turn that one off.",
+                COLOR_ORANGE
+            );
+        }
+    }
+    CursorMover(context, stick).move(std::nullopt, back);
+    context.wait_for_all_requests();
+    console.log("New game: the console takes the buttons.", COLOR_BLUE);
+    return true;
 }
 
 
@@ -348,6 +434,9 @@ void play_new_game_screens(
     NewGameScreen last = NewGameScreen::NONE;
     size_t times = 0;
     bool typed = false;
+    //  The game did something after a button.
+    bool takes_buttons = progress.restarted;
+    WallClock first_shown = current_time();
     WallClock since = current_time();
     while (true){
         const NewGameScreen screen = current_screen(console, context);
@@ -383,8 +472,13 @@ void play_new_game_screens(
                 screen == NewGameScreen::READY_MENU ||
                 screen == NewGameScreen::ENROLLMENT_FORM;
         }
+        if (last == NewGameScreen::NONE){
+            first_shown = current_time();
+        }else if (screen != last){
+            takes_buttons = true;
+        }
         times = screen == last ? times + 1 : 1;
-        if (times > 4){
+        if (times > 4 && (takes_buttons || current_time() - first_shown >= NO_BUTTONS_LIMIT)){
             fail(console, std::string("the game stays on the ") + new_game_screen_name(screen) + ".");
         }
         last = screen;
@@ -399,6 +493,14 @@ void play_new_game_screens(
             if (problem){
                 throw UserSetupError(console.logger(), *problem);
             }
+        }
+
+        if (!takes_buttons && times == 1 && wait_for_buttons(console, context, screen)){
+            takes_buttons = true;
+            times = 0;
+            //  Someone can have gone on by hand in the meantime.
+            since = current_time();
+            continue;
         }
 
         switch (screen){

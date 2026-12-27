@@ -4,9 +4,12 @@
  *
  */
 
+#include <optional>
 #include "Common/Cpp/Exceptions.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
+#include "CommonFramework/Notifications/ProgramInfo.h"
+#include "CommonFramework/Tools/ErrorDumper.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
@@ -24,6 +27,7 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_CloseGameDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h"
 #include "NintendoSwitch_GameEntry.h"
 
@@ -568,6 +572,75 @@ void start_game_from_home_blind(
 
 
 //
+//  answer_game_update()
+//
+
+static void choose_last_button(ProControllerContext& context){
+    pbf_press_dpad(context, DPAD_DOWN, 160ms, 340ms);
+    pbf_press_dpad(context, DPAD_RIGHT, 160ms, 340ms);
+}
+static void choose_last_button(JoyconContext& context){
+    pbf_move_joystick(context, {0, -1}, 160ms, 340ms);
+    pbf_move_joystick(context, {+1, 0}, 160ms, 340ms);
+}
+
+template <typename ControllerContext>
+void answer_game_update(ConsoleHandle& console, ControllerContext& context, GameUpdateWindow window, size_t& times){
+    const size_t LIMIT = 8;
+    times++;
+    if (times == 1){
+        dump_image(console.logger(), ProgramInfo(), console.video(), "GameUpdateWindow");
+    }
+    if (times >= LIMIT){
+        throw UserSetupError(
+            console.logger(),
+            "The console does not start the game: it keeps showing a window about the game or its update.\n\n"
+            "The program never updates a game by itself, so it stopped. "
+            "Start the game by hand, and start the program again when the game runs."
+        );
+    }
+
+    const std::string count = " (window " + std::to_string(times) + " of at most " + std::to_string(LIMIT - 1) + ")";
+    switch (window){
+    case GameUpdateWindow::UPDATE_NEEDED:
+        console.log("The console wants to update the game before it starts it. Closing that window with B" + count + ".", COLOR_RED);
+        pbf_press_button(context, BUTTON_B, 160ms, 1840ms);
+        break;
+    case GameUpdateWindow::ONE_BUTTON:
+        console.log("The console shows a message with only the button OK, such as \"There is no internet connection\". Pressing A" + count + ".", COLOR_RED);
+        pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
+        break;
+    case GameUpdateWindow::DOWNLOADING:{
+        const VideoSnapshot screen = console.video().snapshot();
+        if (!screen || !DownloadingDataDetector().detect(screen)){
+            console.log("The window of the download of the game is gone.");
+            return;
+        }
+        if (DownloadingDataDetector::start_software_is_chosen(screen)){
+            console.log("An update of the game waits in the downloads. Starting the game without it" + count + ".", COLOR_RED);
+            pbf_press_button(context, BUTTON_A, 160ms, 1840ms);
+        }else if (DownloadingDataDetector::can_start_software(screen)){
+            console.log("An update of the game waits in the downloads. Going to the button that starts the game without it" + count + ".", COLOR_RED);
+            choose_last_button(context);
+        }else{
+            console.log("The console downloads data of the game and does not offer to start it. Closing that window with B" + count + ".", COLOR_RED);
+            pbf_press_button(context, BUTTON_B, 160ms, 1840ms);
+        }
+        break;
+    }
+    }
+    context.wait_for_all_requests();
+}
+void answer_game_update(ConsoleHandle& console, ProControllerContext& context, GameUpdateWindow window, size_t& times){
+    answer_game_update<ProControllerContext>(console, context, window, times);
+}
+void answer_game_update(ConsoleHandle& console, JoyconContext& context, GameUpdateWindow window, size_t& times){
+    answer_game_update<JoyconContext>(console, context, window, times);
+}
+
+
+
+//
 //  start_game_from_home_with_inference()
 //
 
@@ -628,6 +701,10 @@ void start_game_from_home_with_inference(
 
             WallClock last_online_check = current_time();
             WallClock master_deadline = current_time() + std::chrono::minutes(60 * 5);
+            //  AIPlaysAll: a check that does not end is cancelled, and tried again twice.
+            std::optional<WallClock> checking_since;
+            size_t endless_checks = 0;
+            size_t update_windows = 0;
             while (true){
                 WallClock online_check_deadline = last_online_check + std::chrono::minutes(2);
                 WallClock deadline = std::min(master_deadline, online_check_deadline);
@@ -640,6 +717,9 @@ void start_game_from_home_with_inference(
                 UpdateMenuWatcher update_menu(console, COLOR_PURPLE);
                 CheckOnlineWatcher check_online(COLOR_CYAN);
                 FailedToConnectWatcher failed_to_connect(COLOR_YELLOW);
+                UpdateNeededWatcher update_needed(COLOR_RED);
+                OneButtonNoticeWatcher one_button(COLOR_RED);
+                DownloadingDataWatcher downloading(COLOR_RED);
                 context.wait_for_all_requests();
                 int ret = wait_until(
                     console, context,
@@ -650,11 +730,18 @@ void start_game_from_home_with_inference(
                         update_menu,
                         check_online,
                         failed_to_connect,
+                        update_needed,
+                        one_button,
+                        downloading,
                     }
                 );
 
                 //  Wait for screen to stabilize.
                 context.wait_for(std::chrono::milliseconds(100));
+
+                if (ret != 3){
+                    checking_since.reset();
+                }
 
                 switch (ret){
                 case 0:
@@ -674,12 +761,45 @@ void start_game_from_home_with_inference(
                     break;
                 case 3:
                     console.log("Detected check online.", COLOR_BLUE);
+                    if (!checking_since){
+                        checking_since = current_time();
+                    }else if (current_time() - *checking_since >= std::chrono::minutes(2)){
+                        checking_since.reset();
+                        endless_checks++;
+                        console.log(
+                            "The console checks for more than 2 minutes whether the game can be played (" +
+                            std::to_string(endless_checks) + " of 3).",
+                            COLOR_RED
+                        );
+                        if (endless_checks >= 3){
+                            return;
+                        }
+                        dump_image(console.logger(), ProgramInfo(), console.video(), "EndlessOnlineCheck");
+                        //  A is "Cancel" too. If this is not the check but a message that is
+                        //  not known, it only goes on after its one button.
+                        const VideoSnapshot screen = console.video().snapshot();
+                        const bool two_buttons = !screen || notice_has_two_buttons(screen);
+                        pbf_press_button(context, two_buttons ? BUTTON_B : BUTTON_A, 160ms, 840ms);
+                        context.wait_for_all_requests();
+                    }
                     context.wait_for(std::chrono::seconds(1));
                     last_online_check = current_time();
                     break;
                 case 4:
                     console.log("Detected failed to connect.", COLOR_BLUE);
                     pbf_press_button(context, BUTTON_A, 160ms, 40ms);
+                    break;
+                case 5:
+                case 6:
+                case 7:
+                    answer_game_update(
+                        console, context,
+                        ret == 5 ? GameUpdateWindow::UPDATE_NEEDED :
+                        ret == 6 ? GameUpdateWindow::ONE_BUTTON : GameUpdateWindow::DOWNLOADING,
+                        update_windows
+                    );
+                    //  The loop ends 2 minutes after this.
+                    last_online_check = current_time();
                     break;
                 default:
                     console.log("start_game_from_home_with_inference(): No recognizable state after 30 seconds.", COLOR_RED);

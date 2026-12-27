@@ -13,6 +13,7 @@
 #include "NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.h"
+#include "NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.h"
 #include "NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
@@ -90,6 +91,7 @@ void rng_reset_and_return_home(
     close_game_from_home(console, context);
 
     bool update_popup = false;
+    size_t update_windows = 0;
     WallClock deadline = current_time() + std::chrono::minutes(5);
     while (true){
         if (current_time() > deadline){
@@ -104,6 +106,9 @@ void rng_reset_and_return_home(
         HomeMenuWatcher home(console, false, COLOR_RED, std::chrono::milliseconds(2000));
         UpdateMenuWatcher update_menu(console, COLOR_PURPLE);
         CheckOnlineWatcher check_online(COLOR_CYAN);
+        UpdateNeededWatcher update_needed(COLOR_RED);
+        OneButtonNoticeWatcher one_button(COLOR_RED);
+        DownloadingDataWatcher downloading(COLOR_RED);
         BlackScreenWatcher black_screen(COLOR_BLUE, {0.1, 0.15, 0.8, 0.7});
 
         // first, get to the user select screen
@@ -116,7 +121,10 @@ void rng_reset_and_return_home(
                 home,
                 update_menu,
                 check_online,
-                black_screen
+                black_screen,
+                update_needed,
+                one_button,
+                downloading
             }
         );
 
@@ -148,6 +156,16 @@ void rng_reset_and_return_home(
             go_home(console, context);
             close_game_from_home(console, context);
             break;
+        case 5:
+        case 6:
+        case 7:
+            answer_game_update(
+                console, context,
+                ret2 == 5 ? GameUpdateWindow::UPDATE_NEEDED :
+                ret2 == 6 ? GameUpdateWindow::ONE_BUTTON : GameUpdateWindow::DOWNLOADING,
+                update_windows
+            );
+            continue;
         default:
             console.log("rng_start_game_and_return_home(): No recognizable state after 30 seconds.", COLOR_RED);
             pbf_press_button(context, BUTTON_HOME, 160ms, 840ms);

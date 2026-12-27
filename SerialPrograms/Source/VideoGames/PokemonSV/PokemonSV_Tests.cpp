@@ -35,6 +35,7 @@
 #include "Inference/ItemPrinter/PokemonSV_ItemPrinterJobsDetector.h"
 #include "Options/PokemonSV_TeraRollFilter.h"
 #include "Options/PokemonSV_TeraRewardTable.h"
+#include "Programs/AutoStory/PokemonSV_AutoStory.h"
 #include "Programs/AutoStory/PokemonSV_AutoStoryNewGame.h"
 #include "Programs/AutoStory/PokemonSV_MenuOptionPath.h"
 #include "Programs/Boxes/PokemonSV_BoxSortPlan.h"
@@ -102,6 +103,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_MenuOptionPath(database);
     add_tests_NewGameScreens(database);
     add_tests_AutoStoryNewGame(database);
+    add_tests_AutoStoryStart(database);
     add_tests_BBQ(database);
     add_tests_BlueberryQuestPlan(database);
 }
