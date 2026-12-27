@@ -38,7 +38,11 @@ constexpr Milliseconds QUIET_BEFORE_GUESS = 25s;
 
 constexpr size_t MOST_DESK_TRIES = 10;
 constexpr size_t MOST_CHOICE_LOOKS = 40;
+//  From the desk to the battle. More of them: this is a shop, or something else that
+//  keeps asking, and the first answer can cost something there.
+constexpr size_t MOST_QUESTIONS = 15;
 constexpr size_t MOST_PARTY_LOOKS = 20;
+constexpr size_t MOST_REPLACEMENTS = 2 * BATTLE_PARTY;
 constexpr size_t MOST_DYNAMAX_TRIES = 2;
 constexpr size_t DYNAMAX_TURNS = 3;
 
@@ -178,6 +182,7 @@ void BattleRunner::fail(std::string message){
 
 void BattleRunner::start_battle(){
     m_in_battle = true;
+    m_had_battle = true;
     m_turns = 1;
     m_fighters.assign(m_plan.team.size(), Fighter());
     m_rows.clear();
@@ -187,6 +192,7 @@ void BattleRunner::start_battle(){
     m_replacements = 0;
     m_row_tried.fill(false);
     m_party_looks = 0;
+    m_sent_in.reset();
     m_blind = false;
     m_guesses = 0;
     m_opponent_hp_reads = false;
@@ -224,7 +230,8 @@ BattleEnd BattleRunner::who_won(bool next) const{
         return m_signs.opponent_empty ? BattleEnd::WON : BattleEnd::LOST;
     }
     //  Not all of the own Pokemon can have fainted.
-    if (!m_blind && m_replacements + 1 < m_plan.team.size()){
+    const size_t came_in = m_replacements + (m_sent_in ? 1 : 0);
+    if (!m_blind && came_in + 1 < m_plan.team.size()){
         return BattleEnd::WON;
     }
     return BattleEnd::UNCLEAR;
@@ -403,12 +410,21 @@ void BattleRunner::on_desk(){
 
 void BattleRunner::on_question(bool decline){
     m_signs.questions++;
+    if (!m_in_battle && m_signs.questions > MOST_QUESTIONS){
+        fail("Only questions and no battle. The player has to stand in front of the person who starts the battles.");
+        return;
+    }
+    //  After a battle it is the right person, who can say how many BP there are.
+    if (has_price_in_bp(read_text()) && !m_had_battle){
+        fail("This person sells things for BP. The player has to stand in front of the person who starts the battles.");
+        return;
+    }
     //  In a battle "No" to a question such as whether to forget a move, and "Yes"
     //  to the one after it, whether that is sure. Outside of it the first answer,
     //  and now and then the way out of a list that comes back.
     const bool no = decline
         ? m_signs.questions % 2 == 1
-        : m_signs.questions % 12 == 0;
+        : m_signs.questions % 8 == 0;
     m_driver.press(no ? BUTTON_B : BUTTON_A, 700ms);
 }
 
@@ -457,11 +473,26 @@ void BattleRunner::judge_guesses(){
     }
 }
 
+//  The texts are in the log too: what they say at the desk is not known yet.
+std::string BattleRunner::read_text(){
+    std::string text = m_driver.read_text();
+    for (char& ch : text){
+        if (ch == '\r' || ch == '\n'){
+            ch = ' ';
+        }
+    }
+    if (!text.empty() && text != m_last_text){
+        m_last_text = text;
+        m_driver.log("The game says: " + text);
+    }
+    return text;
+}
+
 void BattleRunner::read_prize(){
     if (!m_plan.read_money){
         return;
     }
-    const std::optional<uint32_t> amount = m_driver.read_money();
+    const std::optional<uint32_t> amount = parse_battle_money(read_text());
     if (!amount || amount == m_last_money){
         return;
     }
@@ -561,8 +592,17 @@ void BattleRunner::judge_last_move(const BattleView& view, Milliseconds refusal_
     }
 }
 
+bool BattleRunner::takes_too_long(){
+    if (m_turns <= m_plan.most_turns){
+        return false;
+    }
+    fail(std::format("The battle takes more than {} turns.", m_plan.most_turns));
+    return true;
+}
+
 void BattleRunner::on_menu(const BattleView& view){
     judge_guesses();
+    judge_replacement();
     judge_last_move(view, REFUSAL_BACK_TO_MENU);
     m_signs = Signs();
     m_party_looks = 0;
@@ -570,8 +610,7 @@ void BattleRunner::on_menu(const BattleView& view){
     m_opponent_hp_reads |= view.opponent_hp >= 0;
     m_menu_own_hp = view.own_hp;
     m_menu_opponent_hp = view.opponent_hp;
-    if (m_turns > m_plan.most_turns){
-        fail(std::format("The battle takes more than {} turns.", m_plan.most_turns));
+    if (takes_too_long()){
         return;
     }
 
@@ -632,9 +671,13 @@ bool BattleRunner::choose_dynamax(){
 }
 
 void BattleRunner::on_moves(const BattleView& view){
+    judge_replacement();
     judge_last_move(view, REFUSAL_BACK_TO_LIST);
     m_signs = Signs();
     m_opponent_hp_reads |= view.opponent_hp >= 0;
+    if (takes_too_long()){
+        return;
+    }
 
     if (wants_dynamax() && !choose_dynamax()){
         return;
@@ -676,10 +719,16 @@ void BattleRunner::on_moves(const BattleView& view){
 }
 
 void BattleRunner::on_replacement(const BattleView& view){
-    if (++m_party_looks > MOST_PARTY_LOOKS){
+    if (++m_party_looks > MOST_PARTY_LOOKS || m_replacements > MOST_REPLACEMENTS){
         fail("The next Pokemon could not be sent in.");
         return;
     }
+    if (m_sent_in && m_signs.own_empty){
+        //  It fainted before its first turn.
+        judge_replacement();
+        m_signs.own_empty = true;
+    }
+    m_sent_in.reset();
     //  The list was opened by mistake: the one who fights still has HP.
     if (view.party_hp[0] > 0 && !m_signs.own_empty && m_party_looks <= 2){
         m_driver.press(BUTTON_B, 900ms);
@@ -723,7 +772,19 @@ void BattleRunner::on_replacement(const BattleView& view){
         m_driver.press(BUTTON_B, 700ms);
         return;
     }
-    replace_active(*next);
+    //  The game can still refuse it, and show the list again.
+    m_sent_in = *next;
+    m_move_sent = false;
+    m_signs = Signs();
+}
+
+//  The battle goes on: whoever was sent in is there.
+void BattleRunner::judge_replacement(){
+    if (m_sent_in){
+        const size_t row = *m_sent_in;
+        m_sent_in.reset();
+        replace_active(row);
+    }
 }
 
 void BattleRunner::replace_active(size_t row){

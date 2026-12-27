@@ -107,7 +107,8 @@ public:
     //  What is on the screen, once all presses are done.
     virtual BattleView look() = 0;
     virtual BattleMoves read_moves() = 0;
-    virtual std::optional<uint32_t> read_money() = 0;
+    //  In the text box.
+    virtual std::string read_text() = 0;
 
     virtual void press(Button button, Milliseconds release) = 0;
     virtual void dpad(DpadPosition direction, Milliseconds release) = 0;
@@ -178,11 +179,14 @@ private:
     void on_moves(const BattleView& view);
     void on_replacement(const BattleView& view);
     void replace_active(size_t row);
+    void judge_replacement();
     void judge_guesses();
+    bool takes_too_long();
     void on_team_choice(const BattleView& view);
     void on_question(bool decline);
     void on_unknown(const BattleView& view);
     void on_desk();
+    std::string read_text();
     void read_prize();
 
     //  The next battle, instead of the next turn of this one.
@@ -224,6 +228,7 @@ private:
 
     //  The battle.
     bool m_in_battle = false;
+    bool m_had_battle = false;
     size_t m_turns = 0;
     std::vector<Fighter> m_fighters;
     //  Who of the team is on which row of the list. The one who fights is on the
@@ -232,6 +237,8 @@ private:
     size_t m_replacements = 0;
     std::array<bool, BATTLE_PARTY> m_row_tried{};
     size_t m_party_looks = 0;
+    //  The row that was sent in, until the battle goes on with it or the list comes back.
+    std::optional<size_t> m_sent_in;
     //  Buttons were pressed on a screen that is not known, which can have sent in
     //  the next Pokemon.
     bool m_blind = false;
@@ -261,6 +268,7 @@ private:
     size_t m_chosen = 0;
     size_t m_choice_looks = 0;
     std::optional<uint32_t> m_last_money;
+    std::string m_last_text;
 };
 
 

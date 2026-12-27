@@ -51,6 +51,8 @@ struct MadeUpBattle{
     //  What the opponent takes from the own Pokemon each turn.
     double own_damage = 0.1;
     std::set<size_t> refused = {};
+    //  A refused move closes the list too.
+    bool back_to_menu = false;
     bool offers_dynamax = true;
     //  The turn in which the screen goes dark for a moment, before the hit.
     size_t dark_turn = 0;
@@ -74,6 +76,7 @@ enum class MadeUpPlace{
     FORGET,
     FORGET_SURE,
     GO_ON,
+    SHOP,
     NOTHING,
 };
 
@@ -110,9 +113,13 @@ public:
     size_t steps_to_desk = 0;
     //  The desk never starts a battle.
     bool closed = false;
+    //  A shop instead of the desk, which asks again after each thing it sold.
+    bool shop = false;
+    std::string shop_text;
     //  The list of the Pokemon looks other than known, and the HP bars too.
     bool unknown_party = false;
     bool unknown_hp = false;
+    bool unknown_party_hp = false;
     bool reads_labels = true;
 
     MadeUpPlace place = MadeUpPlace::DESK;
@@ -120,6 +127,8 @@ public:
     size_t lost = 0;
     size_t gave_up = 0;
     size_t forgot = 0;
+    size_t bought = 0;
+    size_t refusals = 0;
     std::vector<UsedMove> moves;
     std::vector<size_t> chosen;
     std::vector<std::string> lines;
@@ -130,6 +139,9 @@ public:
         chosen.resize(team);
         begin_battle();
         m_shots.clear();
+    }
+    void faint(size_t pokemon){
+        m_own_hp[pokemon] = 0;
     }
     Milliseconds time() const{
         return m_now;
@@ -180,7 +192,7 @@ public:
                 break;
             }
             ret.scene = BattleScene::PARTY;
-            for (size_t c = 0; c < m_order.size(); c++){
+            for (size_t c = 0; !unknown_party_hp && c < m_order.size(); c++){
                 ret.party_hp[c] = m_own_hp[m_order[c]];
             }
             break;
@@ -188,6 +200,7 @@ public:
         case MadeUpPlace::FORGET:
         case MadeUpPlace::FORGET_SURE:
         case MadeUpPlace::GO_ON:
+        case MadeUpPlace::SHOP:
             ret.scene = BattleScene::QUESTION;
             break;
         }
@@ -203,8 +216,12 @@ public:
         }
         return ret;
     }
-    virtual std::optional<uint32_t> read_money() override{
-        return m_shots.empty() ? std::nullopt : m_shots.front().money;
+    virtual std::string read_text() override{
+        if (!m_shots.empty()){
+            const std::optional<uint32_t> money = m_shots.front().money;
+            return money ? std::format("You got {} for winning!", *money) : "";
+        }
+        return place == MadeUpPlace::SHOP ? shop_text : "";
     }
     virtual void press(Button button, Milliseconds release) override{
         pass(40ms);
@@ -313,6 +330,8 @@ private:
         show_text();
         (win ? won : lost)++;
         if (win && !prizes.empty()){
+            //  The first press shows the rest of the text.
+            show_talk(prizes[(won - 1) % prizes.size()]);
             show_talk(prizes[(won - 1) % prizes.size()]);
         }
         show_dark();
@@ -393,6 +412,10 @@ private:
             if (closed){
                 return;
             }
+            if (shop){
+                place = MadeUpPlace::SHOP;
+                return;
+            }
             show_talk();
             chosen.clear();
             m_row = 0;
@@ -426,7 +449,13 @@ private:
         case MadeUpPlace::MOVES:
             m_move_row = m_row;
             if (battle().refused.contains(m_row) || battle().info[m_row].pp == 0){
+                refusals++;
                 show_talk();
+                if (battle().back_to_menu){
+                    place = MadeUpPlace::MENU;
+                    m_dynamax_picked = false;
+                    m_row = 0;
+                }
                 return;
             }
             play_turn(m_row);
@@ -461,6 +490,10 @@ private:
             return;
         case MadeUpPlace::GO_ON:
             begin_battle();
+            return;
+        case MadeUpPlace::SHOP:
+            bought++;
+            show_talk();
             return;
         case MadeUpPlace::NOTHING:
             return;
@@ -503,6 +536,9 @@ private:
         case MadeUpPlace::GO_ON:
             place = MadeUpPlace::DESK;
             m_in_stretch = 0;
+            break;
+        case MadeUpPlace::SHOP:
+            place = MadeUpPlace::DESK;
             break;
         default:
             break;
@@ -702,6 +738,43 @@ UnitTestResult check_closed_desk(CancellableScope&){
     return result;
 }
 
+//  The first answer buys something in a shop: not for long.
+UnitTestResult check_shop(CancellableScope&){
+    for (const bool reads : {false, true}){
+        MadeUpGame game;
+        game.battles = {{}};
+        game.shop = true;
+        game.shop_text = reads ? "That will be 25 BP.\nIs that all right?" : "";
+        Counter counter;
+        const UnitTestResult result = play(
+            game, counter, plain_plan(), "", "",
+            reads ? "sells things for BP" : "Only questions and no battle"
+        );
+        if (result.result != UnitTestResult::PASSED){
+            return result;
+        }
+        if (game.bought > (reads ? 0 : 15)){
+            return std::format("it bought {} times", game.bought);
+        }
+    }
+    return true;
+}
+
+//  Two that cannot hurt each other.
+UnitTestResult check_endless(CancellableScope&){
+    MadeUpGame game;
+    game.battles = {{.damage = {0, 0, 0, 0}, .own_damage = 0}};
+    game.start_in_battle();
+    Counter counter;
+    BattlePlan plan = plain_plan();
+    plan.most_turns = 20;
+    const UnitTestResult result = play(game, counter, plan, "", "", "more than 20 turns");
+    if (result.result == UnitTestResult::PASSED && game.moves.size() != 20){
+        return std::format("{} moves", game.moves.size());
+    }
+    return result;
+}
+
 //  Nobody comes back from a battle that does not go on.
 UnitTestResult check_stuck(CancellableScope&){
     for (const bool battle : {false, true}){
@@ -740,11 +813,31 @@ UnitTestResult check_faints(CancellableScope&){
             return result;
         }
     }
+    {
+        //  Started late: the second one fainted before, and the list does not say so.
+        //  The game refuses it.
+        MadeUpGame game;
+        game.battles = {{.foes = 1, .damage = {0.3, 0.3, 0.3, 0.3}, .own_damage = 1}};
+        game.team = 4;
+        game.unknown_party_hp = true;
+        game.start_in_battle();
+        game.faint(1);
+        Counter counter;
+        BattlePlan plan = plain_plan(4);
+        plan.team[2].attacks = {2};
+        plan.team[3].attacks = {3};
+        const UnitTestResult result = play(game, counter, plan, "L", "1a 3c 4d ");
+        if (result.result != UnitTestResult::PASSED){
+            return result;
+        }
+    }
     MadeUpGame game;
     game.battles = {{.foes = 1, .damage = {0.1, 0.1, 0.1, 0.1}, .own_damage = 1}};
     game.stretch = 1;
     game.start_in_battle();
     Counter counter;
+    //  The HP in the list does not read either: the ones who came in are known.
+    game.unknown_party_hp = true;
     const UnitTestResult result = play(game, counter, plain_plan(), "L", "1a 2a 3a ");
     if (result.result != UnitTestResult::PASSED){
         return result;
@@ -794,11 +887,25 @@ UnitTestResult check_effects(CancellableScope&){
 UnitTestResult check_refused(CancellableScope&){
     //  Refused in each turn, and without PP.
     MadeUpGame game;
-    game.battles = {{.foes = 1, .info = {{{0}, {10}, {10}, {10}}}, .refused = {1}}};
+    game.battles = {{.foes = 1, .damage = {0.2, 0.2, 0.2, 0.2}, .info = {{{0}, {10}, {10}, {10}}}, .refused = {1}}};
     game.start_in_battle();
     game.reads_labels = false;
     Counter counter;
-    UnitTestResult result = play(game, counter, plain_plan(), "W", "1c 1c ");
+    UnitTestResult result = play(game, counter, plain_plan(), "W", "1c 1c 1c 1c 1c ");
+    if (result.result != UnitTestResult::PASSED){
+        return result;
+    }
+    if (game.refusals > 4){
+        return std::format("{} times refused", game.refusals);
+    }
+    //  Out of the list again, and the Dynamax with it.
+    MadeUpGame menu;
+    menu.battles = {{.foes = 1, .refused = {0}, .back_to_menu = true}};
+    menu.start_in_battle();
+    Counter menu_counter;
+    BattlePlan plan = plain_plan();
+    plan.team[0].dynamax = BattleDynamax::AT_ONCE;
+    result = play(menu, menu_counter, plan, "W", "1b! 1b! ");
     if (result.result != UnitTestResult::PASSED){
         return result;
     }
@@ -896,7 +1003,10 @@ UnitTestResult check_unknown_party(CancellableScope&){
     game.unknown_party = true;
     game.start_in_battle();
     Counter counter;
-    return play(game, counter, plain_plan(), "W", "1a 1a 2a ");
+    //  Each one with its own attack.
+    BattlePlan plan = plain_plan();
+    plan.team[1].attacks = {1};
+    return play(game, counter, plan, "W", "1a 1a 2b ");
 }
 
 //  No HP bar reads. Who won is only known by what comes next.
@@ -1096,6 +1206,19 @@ UnitTestResult check_words(CancellableScope&){
             wrong += std::format("{}: {}\n", text, read ? (int)*read : -1);
         }
     }
+    for (const auto& [text, price] : std::initializer_list<std::pair<const char*, bool>>{
+        {"That will be 25 BP. Is that all right?", true},
+        {"50BP", true},
+        {"You received 2 BP!", true},
+        {"Battle Points (BP) are for the winners.", false},
+        {"BP", false},
+        {"Would you like to take part in a Single Battle?", false},
+        {"", false},
+    }){
+        if (has_price_in_bp(text) != price){
+            wrong += std::format("BP: {}\n", text);
+        }
+    }
     return wrong.empty() ? UnitTestResult(true) : UnitTestResult(wrong);
 }
 
@@ -1223,10 +1346,13 @@ UnitTestResult check_drawn(CancellableScope&){
 class Test : public UnitTest{
 public:
     using Check = std::function<UnitTestResult(CancellableScope& scope)>;
-    Test(const std::string& name, Check check)
+    //  "memory": of its pictures, and of the OCR.
+    Test(const std::string& name, Check check, uint64_t memory = 0)
         : UnitTest("PokemonSwSh::Battles - " + name)
         , m_check(std::move(check))
-    {}
+    {
+        m_memory = memory;
+    }
     //  Its pictures also in the colors of other capture cards.
     virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
         return run_with_test_image_distortions(logger, scope, name(), [&]{ return m_check(scope); });
@@ -1246,6 +1372,8 @@ void add_tests_Battles(UnitTestDatabase& database){
     database.add<Test>("the choice of the team", check_team_choice);
     database.add<Test>("some steps from the desk", check_steps);
     database.add<Test>("a desk that starts nothing", check_closed_desk);
+    database.add<Test>("a shop instead of the desk", check_shop);
+    database.add<Test>("a battle without an end", check_endless);
     database.add<Test>("nothing goes on", check_stuck);
     database.add<Test>("faints", check_faints);
     database.add<Test>("in again after a loss", check_after_loss);
@@ -1264,7 +1392,10 @@ void add_tests_Battles(UnitTestDatabase& database){
         const std::string& path, BattleScene scene, size_t row = 0, size_t rows = 0,
         std::function<bool(const BattleView&)> more = nullptr
     ){
-        database.add<Test>(path, [=](CancellableScope&){ return check_picture(path, scene, row, rows, more); });
+        database.add<Test>(
+            path, [=](CancellableScope&){ return check_picture(path, scene, row, rows, more); },
+            MAX_TEST_IMAGE_RGB32_BYTES
+        );
     };
     add_picture("PokemonSwSh/MaxLair_BattleMenuDetector/MyPin_Q6g_BattleMenuDA_True.jpg", BattleScene::MENU, 0, 3);
     add_picture(
@@ -1273,6 +1404,11 @@ void add_tests_Battles(UnitTestDatabase& database){
     );
     add_picture("PokemonSwSh/RetrieveEggArrowFinder/macOS_bright/Take_Egg_True.png", BattleScene::QUESTION);
     add_picture("PokemonSwSh/BlackDialogBoxDetector2/black-dialog-2-1.png", BattleScene::TEXT);
+    database.add<Test>("the words of a text box", [](CancellableScope&) -> UnitTestResult{
+        const ImageRGB32 image = load_test_image("PokemonSwSh/BlackDialogBoxDetector2/black-dialog-2-3.jpg");
+        const std::string text = image ? read_battle_text(image) : "no picture";
+        return text.find("save your adventure") != std::string::npos ? UnitTestResult(true) : UnitTestResult(text);
+    }, MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_MULTILINE_MEMORY_ESTIMATE);
 
     //  GamePilot's frames of a Switch (MIT), which only the CI has.
     for (const auto& [file, scene] : {
@@ -1289,7 +1425,7 @@ void add_tests_Battles(UnitTestDatabase& database){
             return check_picture(*folder + file, scene, 0, menu ? 4 : 0, [menu](const BattleView& view){
                 return !menu || (view.own_hp > 0.98 && view.opponent_hp > 0.98);
             });
-        });
+        }, MAX_TEST_IMAGE_RGB32_BYTES);
     }
 }
 

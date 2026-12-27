@@ -200,12 +200,13 @@ std::string read_words(const ImageViewRGB32& image, OCR::PageSegMode mode, bool 
     size_t text_pixels = 0;
     const ImageRGB32 processed = to_blackwhite_rgb32_range(
         text_pixels, image,
-        false,
+        true,
         white_text ? 0xff909090 : 0xff000000,
         white_text ? 0xffffffff : 0xff606060
     );
-    const double background = (double)text_pixels / (double)(image.width() * image.height());
-    if (background < 0.40 || background > 0.99){
+    //  Nothing written, or another background.
+    const double part_of_text = (double)text_pixels / (double)(image.width() * image.height());
+    if (part_of_text < 0.01 || part_of_text > 0.60){
         return "";
     }
     return OCR::ocr_read(Language::English, processed, mode);
@@ -346,6 +347,19 @@ std::optional<uint32_t> parse_battle_money(const std::string& text){
     }
     finish();
     return ret;
+}
+
+bool has_price_in_bp(const std::string& text){
+    for (size_t bp = text.find("BP"); bp != std::string::npos; bp = text.find("BP", bp + 1)){
+        size_t end = bp;
+        while (end > 0 && text[end - 1] == ' '){
+            end--;
+        }
+        if (end > 0 && '0' <= text[end - 1] && text[end - 1] <= '9'){
+            return true;
+        }
+    }
+    return false;
 }
 
 

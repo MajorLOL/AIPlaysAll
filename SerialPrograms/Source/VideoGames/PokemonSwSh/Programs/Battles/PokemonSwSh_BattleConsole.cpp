@@ -60,8 +60,8 @@ BattleMoves BattleConsole::read_moves(){
     return m_frame ? read_battle_moves(m_console.logger(), m_frame) : BattleMoves{};
 }
 
-std::optional<uint32_t> BattleConsole::read_money(){
-    return m_frame ? parse_battle_money(read_battle_text(m_frame)) : std::nullopt;
+std::string BattleConsole::read_text(){
+    return m_frame ? read_battle_text(m_frame) : "";
 }
 
 void BattleConsole::press(Button button, Milliseconds release){

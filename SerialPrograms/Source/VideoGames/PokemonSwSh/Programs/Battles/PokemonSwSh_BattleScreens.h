@@ -102,6 +102,9 @@ MoveEffect parse_move_effect(const std::string& text);
 //  number of at least three digits, with or without marks between the thousands.
 std::optional<uint32_t> parse_battle_money(const std::string& text);
 
+//  A price in BP, such as "That will be 25 BP": the desk where they are spent.
+bool has_price_in_bp(const std::string& text);
+
 
 
 }

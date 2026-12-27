@@ -27,7 +27,7 @@ public:
     //  would go to the console then.
     virtual BattleView look() override;
     virtual BattleMoves read_moves() override;
-    virtual std::optional<uint32_t> read_money() override;
+    virtual std::string read_text() override;
 
     virtual void press(Button button, Milliseconds release) override;
     virtual void dpad(DpadPosition direction, Milliseconds release) override;
@@ -44,7 +44,7 @@ private:
     ConsoleHandle& m_console;
     ProControllerContext& m_context;
     HomeMenuDetector m_home;
-    //  What look() saw last: read_moves() and read_money() read the same picture.
+    //  What look() saw last: read_moves() and read_text() read the same picture.
     VideoSnapshot m_frame;
 };
 
