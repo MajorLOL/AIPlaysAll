@@ -1,0 +1,59 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.02",
+    "title": "Route 3 north to the Galar Mine",
+    "metadata": {
+      "notes": "Starts on Route 3 just past Sonia, where 04.01 saves. The rope fence ahead blocks the way to the headframe; the route goes west instead, through the grass to a camper's tent, a little south of it and on west past a schoolboy to the clearing below the Galar Mine's entrance, then north in.",
+      "source": "GamePilot 04.02-route-3-to-mine"
+    },
+    "events": [
+      {
+        "id": "west_to_tent",
+        "action": "walk_clearing_battles",
+        "why": "West along the rope fence and through the grass to the clearing with a camper's tent.",
+        "args": {
+          "legs": [[270, 11000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "south_of_tent",
+        "action": "walk_clearing_battles",
+        "why": "A step south out of the tent's pocket. It ends on time: the pocket's edge stalls the step, which a wall end would take for arrival.",
+        "args": {
+          "legs": [[180, 1500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "west_below_mine",
+        "action": "walk_clearing_battles",
+        "why": "West past the schoolboy (his battle is cleared) into the grass below the mine's entrance, where a rock stops the player.",
+        "args": {
+          "legs": [[270, 12000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "into_mine",
+        "action": "walk_clearing_battles",
+        "why": "North up the path to the entrance's arch, a step west in line with it, then north through it to the black fade. It clears battles: a wild Pokémon in the grass can start one right after the rock's stall.",
+        "args": {
+          "legs": [[0, 4500], [270, 1200], [0, 6000]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_mine",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade into the mine.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

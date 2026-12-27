@@ -1,0 +1,83 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "03.05",
+    "title": "Sonia at Motostoke's Pokémon Center, then Leon at the lift",
+    "metadata": {
+      "notes": "Starts at the top of Motostoke's stairs, facing north up the main road, where 03.04 saves with the level 65 team back in the party. Sonia calls from the Pokémon Center's plaza and shows the player in; outside again she talks about the gym challenge; then north up the main road to the lift, where Leon's Charizard roars and Leon gives a Mystic Water. Ends standing on the lift.",
+      "source": "GamePilot 03.05-motostoke-sonia"
+    },
+    "events": [
+      {
+        "id": "walk_to_sonia",
+        "action": "walk",
+        "why": "North up the main road to the Pokémon Center's plaza, then west toward the Center until Sonia's \"Hey! Over here!\".",
+        "args": {
+          "legs": [[0, 6000], [270, 4000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "pokemon_center_scene",
+        "action": "mash_until_overworld",
+        "why": "A through Sonia's scene, which walks the player into the Pokémon Center and leaves them inside, facing the door.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "leave_pokemon_center",
+        "action": "walk",
+        "why": "Out of the Pokémon Center's door, to its black fade.",
+        "args": {
+          "legs": [[180, 2500]],
+          "end": "fade_black"
+        }
+      },
+      {
+        "id": "settle_outside",
+        "action": "mash_until_overworld",
+        "why": "Wait out the fade back to the plaza.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_sonia_outside",
+        "action": "walk",
+        "why": "A step off the door, then east to Sonia, who waits right of it, until her talk.",
+        "args": {
+          "legs": [[180, 400], [90, 3000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "sonia_outside_scene",
+        "action": "mash_until_overworld",
+        "why": "A through Sonia's talk about the gym challenge, which leaves the player on the main road facing north.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "walk_to_lift",
+        "action": "walk",
+        "why": "North up the main road, under the bridge, to the lift at its end, where Charizard's \"Graaawrrr!\" starts Leon's scene.",
+        "args": {
+          "legs": [[0, 17000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "leon_scene",
+        "action": "mash_until_overworld",
+        "why": "A through Leon's scene and the Mystic Water, which leave the player on the lift.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

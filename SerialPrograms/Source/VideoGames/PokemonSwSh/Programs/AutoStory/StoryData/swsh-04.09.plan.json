@@ -1,0 +1,76 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.09",
+    "title": "Beat Gym Trainer Leah, then herd the third pen's Wooloo up its east side onto the mat",
+    "metadata": {
+      "notes": "Starts just south of the second pen's mat, where 04.08 saves after the bales fell and Gym Trainer Mark's battle. North over the mat into the third pen, past the flock's east side and between the hedges to Gym Trainer Leah, who challenges from the pen's north half; after her battle her two Yamper stay beside her. Back to the pen's south-east corner, then herd all 20 Wooloo up its east side until the bales fall.",
+      "source": "GamePilot 04.09-turffield-pen-3"
+    },
+    "events": [
+      {
+        "id": "into_pen_3",
+        "action": "walk",
+        "why": "North over the second pen's mat to the third pen's south edge, the flock ahead.",
+        "args": {
+          "legs": [[0, 1500]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "to_leah",
+        "action": "walk",
+        "why": "East of the flock, north between the middle hedge and the east hedge, then west to Gym Trainer Leah until she challenges.",
+        "args": {
+          "legs": [[90, 900], [0, 7700], [270, 2500]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "beat_leah",
+        "action": "mash_until_overworld",
+        "why": "A through Leah's challenge and battle until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_east_wall",
+        "action": "walk",
+        "why": "East to the pen's east wall.",
+        "args": {
+          "legs": [[90, 4000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_start",
+        "action": "walk",
+        "why": "South along the east wall to the pen's south wall: the herd's start, the south-east corner.",
+        "args": {
+          "legs": [[180, 12000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "herd_pen_3",
+        "action": "herd_wooloo",
+        "why": "Herd the Wooloo up the pen's east side until the last one lands and the bales fall.",
+        "args": {
+          "east_side": true
+        }
+      },
+      {
+        "id": "bales_fall",
+        "action": "mash_until_overworld",
+        "why": "A through the bales' fall until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

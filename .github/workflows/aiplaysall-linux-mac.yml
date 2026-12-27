@@ -488,7 +488,12 @@ jobs:
           ref: '6ce8851cf4c96e8e42a79bb2501589a3afc71541'  # the same as the Windows build
           path: 'dayfine-GamePilot'
           sparse-checkout: |
+            src/games/pokemon/swsh/readers/test/images/board
+            src/games/pokemon/swsh/readers/test/scenes/area_banner
+            src/games/pokemon/swsh/readers/test/scenes/cup_lane
             src/games/pokemon/swsh/readers/test/scenes/menus
+            src/games/pokemon/swsh/readers/test/scenes/pens
+            src/games/pokemon/swsh/readers/test/scenes/wooloo
             src/games/pokemon/swsh/readers/test/scenes/y_comm
             src/games/pokemon/plza/readers/test/images/mystery-gift
           sparse-checkout-cone-mode: true
@@ -503,7 +508,7 @@ jobs:
             if [ -e "$to" ]; then echo "$to is already there"; exit 1; fi
             mkdir -p "$to"
           done
-          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/scenes/{menus,y_comm} "$screens/"
+          mv dayfine-GamePilot/src/games/pokemon/swsh/readers/test/{images/board,scenes/{area_banner,cup_lane,menus,pens,wooloo,y_comm}} "$screens/"
           mv dayfine-GamePilot/src/games/pokemon/plza/readers/test/images/mystery-gift/* "$gifts/"
 
       - name: Pokemon Automation's tests

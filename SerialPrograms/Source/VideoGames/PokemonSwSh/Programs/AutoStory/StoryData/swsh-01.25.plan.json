@@ -1,0 +1,29 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "01.25",
+    "title": "Hear the Dynamax Adventure explanation and let Peony leave",
+    "metadata": {
+      "notes": "Starts in front of the Scientist after the Max Lair arrival scene. Hear her explanation and save when Peony has left and the objective is Try a Dynamax Adventure.",
+      "source": "GamePilot 01.25-max-lair-explanation"
+    },
+    "events": [
+      {
+        "id": "face_scientist",
+        "action": "walk",
+        "why": "Step northeast to face the Scientist from the previous scene's ending position.",
+        "args": {
+          "legs": [[45, 225]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "talk_to_scientist",
+        "action": "hear_max_lair_explanation",
+        "why": "Ask the Scientist about Dynamax Adventures, answer Yes to her offer to explain them, and hear her out until Peony has left."
+      }
+    ]
+  },
+  "execution": {}
+}

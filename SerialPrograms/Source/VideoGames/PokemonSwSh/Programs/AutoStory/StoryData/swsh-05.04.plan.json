@@ -1,0 +1,66 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.04",
+    "title": "Route 5 into Hulbury and Oleana's greeting",
+    "metadata": {
+      "notes": "Starts on Route 5's long bridge after Hop's battle, where 05.03 saves. East off the bridge until a trainer by a rock stops the player for a battle; north past her and east-north-east along the road between the grass and the rock, then east past a talkative man by a sign and under the railway arch into Hulbury, where the map shows the goal again. On east until Chairman Rose's secretary Oleana greets the player beside the Pokémon Center and passes on his dinner invitation. Ends in control there, before Nessa's Gym mission.",
+      "source": "GamePilot 05.04-hulbury-oleana"
+    },
+    "events": [
+      {
+        "id": "to_rock_trainer",
+        "action": "walk",
+        "why": "East along the rest of the bridge until the trainer by the rock past its east end stops the player. The bridge has no grass, so the walk ends on her dialog.",
+        "args": {
+          "legs": [[90, 22000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "rock_trainer_battle",
+        "action": "mash_until_overworld",
+        "why": "A through the trainer's battle.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_railway_arch",
+        "action": "walk_clearing_battles",
+        "why": "North past the trainer's side, east-north-east along the road between the grass and her rock, then east past the sign and under the railway arch into Hulbury. Wild Pokémon that charge out of the grass, the man by the sign who may call out, and the map shown under the arch are cleared on the way. It ends on time just inside Hulbury.",
+        "args": {
+          "legs": [[0, 1800], [63, 3000], [90, 5000]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "close_map",
+        "action": "mash_until_overworld",
+        "why": "A through the map that shows the goal, if it is still on screen, until control returns under the arch.",
+        "args": {
+          "b_after_a": false
+        }
+      },
+      {
+        "id": "to_oleana",
+        "action": "walk",
+        "why": "East along Hulbury's street until Oleana's scene starts.",
+        "args": {
+          "legs": [[90, 9000]],
+          "end": "dialog"
+        }
+      },
+      {
+        "id": "oleana",
+        "action": "mash_until_overworld",
+        "why": "A through Oleana's greeting and Rose's invitation, until control returns beside the Pokémon Center.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -43,6 +43,43 @@ StoryResult close_story_menu(SwShStoryBackend& backend){
     return StoryFailure{.code = "menu_not_closed", .detail = "B did not close the menu"};
 }
 
+StoryResult go_to_story_menu_tile(SwShStoryBackend& backend, size_t tile){
+    if (StoryResult failure = open_story_menu(backend)){
+        return failure;
+    }
+    //  Two of these for every press that is needed at most.
+    constexpr size_t MAX_PRESSES = 10;
+    std::optional<size_t> before;
+    for (size_t presses = 0;; presses++){
+        //  The one before still shows for a moment after a press.
+        std::optional<size_t> now;
+        backend.wait_for_screen(1500ms, [&](const StoryScreen& screen){
+            now = screen.menu_tile;
+            return now && now != before;
+        });
+        if (!now){
+            return StoryFailure{.code = "menu_cursor_not_seen", .detail = "the cursor of the menu is not seen"};
+        }
+        if (*now == tile){
+            return std::nullopt;
+        }
+        if (presses >= MAX_PRESSES){
+            return StoryFailure{
+                .code = "menu_tile_not_reached",
+                .detail = std::format("the cursor of the menu is on tile {} instead of {}", *now + 1, tile + 1)
+            };
+        }
+        const size_t row = *now / X_MENU_COLUMNS;
+        const size_t column = *now % X_MENU_COLUMNS;
+        if (row != tile / X_MENU_COLUMNS){
+            backend.tap(row < tile / X_MENU_COLUMNS ? DPAD_DOWN : DPAD_UP, 400ms);
+        }else{
+            backend.tap(column < tile % X_MENU_COLUMNS ? DPAD_RIGHT : DPAD_LEFT, 400ms);
+        }
+        before = now;
+    }
+}
+
 StoryResult confirm_story_control(SwShStoryBackend& backend){
     if (backend.read_screen().y_comm){
         return std::nullopt;
@@ -53,7 +90,10 @@ StoryResult confirm_story_control(SwShStoryBackend& backend){
     return close_story_menu(backend);
 }
 
-StoryResult save_story(SwShStoryBackend& backend){
+namespace{
+
+//  "saves": the game took the A that starts a save.
+StoryResult try_to_save(SwShStoryBackend& backend, bool& saves){
     if (StoryResult failure = open_story_menu(backend)){
         return failure;
     }
@@ -64,14 +104,51 @@ StoryResult save_story(SwShStoryBackend& backend){
     if (!shows(StorySaveScreen::PROMPT, 5s)){
         return StoryFailure{.code = "save_no_prompt", .detail = "R did not open the save screen"};
     }
-    backend.tap(BUTTON_A, 500ms);
+    const bool saved_before = saves;
+    backend.tap(BUTTON_A, 0ms);
+    //  Until the console has it.
+    backend.wait(0ms);
+    saves = true;
+    backend.wait(500ms);
     if (!shows(StorySaveScreen::SAVING_OR_DONE, 12s)){
+        saves = saved_before;
         return StoryFailure{.code = "save_not_started", .detail = "A did not start the save"};
     }
     if (!shows(StorySaveScreen::NOT_SHOWN, 12s)){
         return StoryFailure{.code = "save_not_finished", .detail = "the save screen did not close"};
     }
     return std::nullopt;
+}
+
+} // namespace
+
+StoryResult save_story(SwShStoryBackend& backend, const std::function<void()>& note){
+    bool saves = false;
+    StoryResult failure;
+    try{
+        failure = try_to_save(backend, saves);
+        if (failure){
+            backend.log_detail(std::format("The save failed: {}. Trying once more.", *failure));
+            //  Out of whatever menu it is in.
+            if (!mash_story(backend, StoryMash{.with_b = true, .timeout = 30s})){
+                failure = try_to_save(backend, saves);
+            }
+        }
+    }catch (...){
+        //  The Stop button, or a board that is gone.
+        if (saves){
+            try{
+                backend.log("Stopped while the game saved: the save is noted all the same.");
+                note();
+            }catch (...){}
+        }
+        throw;
+    }
+    if (saves){
+        note();
+        return std::nullopt;
+    }
+    return failure;
 }
 
 StoryResult enter_story_save(SwShStoryBackend& backend){
@@ -94,12 +171,9 @@ StoryResult enter_story_save(SwShStoryBackend& backend){
 
 
 StoryResult use_story_potion(SwShStoryBackend& backend){
-    if (StoryResult failure = open_story_menu(backend)){
+    if (StoryResult failure = go_to_story_menu_tile(backend, X_MENU_BAG)){
         return failure;
     }
-    //  The bag, two tiles to the right of where the cursor is kept.
-    backend.tap(DPAD_RIGHT, 400ms);
-    backend.tap(DPAD_RIGHT, 400ms);
     backend.tap(BUTTON_A, 1400ms);
     //  The first item, "Use this item", the first of the party, the text.
     backend.tap(BUTTON_A, 700ms);
@@ -113,8 +187,6 @@ StoryResult use_story_potion(SwShStoryBackend& backend){
         backend.tap(BUTTON_B, 700ms);
         backend.wait_for_screen(700ms, [](const StoryScreen& screen){ return screen.main_menu; });
     }
-    backend.tap(DPAD_LEFT, 400ms);
-    backend.tap(DPAD_LEFT, 400ms);
     return close_story_menu(backend);
 }
 
@@ -218,6 +290,20 @@ StoryResult set_story_options(SwShStoryBackend& backend){
 namespace{
 
 constexpr Milliseconds MASH_RELEASE = 250ms;
+//  Turns in a row with the same move before the next one is tried.
+constexpr size_t SAME_MOVE_TURNS = 4;
+
+//  X in the overworld opens the menu. Right after a scene that can take a
+//  moment longer, and an A then would open the Pokedex in it.
+StoryScreen press_x_to_look(SwShStoryBackend& backend, bool or_battle){
+    backend.tap(BUTTON_X, 550ms);
+    const StoryScreen screen = backend.read_screen();
+    if (screen.main_menu || (or_battle && screen.battle_slot)){
+        return screen;
+    }
+    backend.wait(400ms);
+    return backend.read_screen();
+}
 
 class StoryMasher{
 public:
@@ -255,7 +341,7 @@ public:
                 m_quiet++;
             }else{
                 //  Nothing known on the screen: can the player walk?
-                const StoryScreen after = press_x();
+                const StoryScreen after = press_x_to_look(m_backend, m_mash.until_battle);
                 if (after.main_menu){
                     return in_control();
                 }
@@ -276,18 +362,6 @@ private:
             return StoryFailure{.code = "battle_not_started", .detail = "the player could walk again before a battle menu showed"};
         }
         return failure;
-    }
-
-    StoryScreen press_x(){
-        m_backend.tap(BUTTON_X, 550ms);
-        const StoryScreen screen = m_backend.read_screen();
-        if (screen.main_menu || (m_mash.until_battle && screen.battle_slot)){
-            return screen;
-        }
-        //  Right after a scene the menu can take longer to show. An A then
-        //  would open the Pokedex in it.
-        m_backend.wait(400ms);
-        return m_backend.read_screen();
     }
 
     void on_battle_menu(size_t slot){
@@ -311,20 +385,35 @@ private:
             m_backend.tap(slot == BATTLE_SLOT_RUN ? DPAD_DOWN : DPAD_UP, MASH_RELEASE);
             return;
         }
+        const bool change_move = m_backend.battle_plan.change_move && m_turns >= SAME_MOVE_TURNS;
         m_backend.tap(BUTTON_A, MASH_RELEASE);
-        if (m_picked_move){
+        if (m_picked_move && !change_move){
+            m_turns++;
             return;
         }
-        //  The starter's Water, Fire or Grass move. The list keeps its cursor
-        //  for the next turns.
         if (!m_backend.wait_for_screen(1500ms, [](const StoryScreen& screen){ return !screen.battle_slot; })){
             return;
         }
         m_backend.wait(300ms);
-        m_backend.tap(DPAD_DOWN, 300ms);
-        m_backend.tap(DPAD_DOWN, 300ms);
+        if (change_move){
+            m_backend.log("Battle: still not over with this move: on to the next one.");
+            m_backend.tap(DPAD_DOWN, 300ms);
+        }else{
+            pick_move();
+        }
         m_backend.tap(BUTTON_A, MASH_RELEASE);
         m_picked_move = true;
+        m_turns = 1;
+    }
+
+    //  The list keeps its cursor for the next turns, and for the next battles.
+    void pick_move(){
+        constexpr size_t MOVES = 4;
+        const size_t slot = m_backend.read_move_slot().value_or(0);
+        const size_t down = (m_backend.battle_plan.move + MOVES - slot) % MOVES;
+        for (size_t c = 0; c < down; c++){
+            m_backend.tap(DPAD_DOWN, 300ms);
+        }
     }
 
     //  X did not open the menu: the list of moves, the party after a faint, or
@@ -361,6 +450,7 @@ private:
         if (m_refusals >= 2){
             m_backend.log("Battle: the move did nothing (no PP left?): on to the next one.");
             m_refusals = 0;
+            m_turns = 0;
             m_backend.tap(DPAD_DOWN, MASH_RELEASE);
         }
         m_backend.tap(BUTTON_A, MASH_RELEASE);
@@ -376,6 +466,8 @@ private:
     size_t m_nudges = 0;
     size_t m_flee_tries = 0;
     bool m_picked_move = false;
+    //  Turns in a row with the move that the cursor is on.
+    size_t m_turns = 0;
     //  Looks at a text or a fade since the last A on a move, and how many
     //  times in a row a move was refused.
     size_t m_text_reads = 0;
@@ -388,12 +480,44 @@ StoryResult mash_story(SwShStoryBackend& backend, const StoryMash& mash){
     return StoryMasher(backend, mash).run();
 }
 
-StoryResult talk_story(SwShStoryBackend& backend, bool until_battle){
-    backend.tap(BUTTON_A, 400ms);
-    if (!backend.wait_for_screen(2500ms, [](const StoryScreen& screen){ return screen.dialog_or_fade(); })){
-        return StoryFailure{.code = "talk_no_text", .detail = "A did not start a text or a scene"};
+bool story_control_is_free(SwShStoryBackend& backend, StoryResult& failure){
+    if (!press_x_to_look(backend, false).main_menu){
+        return false;
     }
-    return mash_story(backend, StoryMash{.until_battle = until_battle});
+    failure = close_story_menu(backend);
+    return !failure;
+}
+
+
+namespace{
+
+//  A text or a scene started within the time.
+bool talk_starts(SwShStoryBackend& backend, const StoryTalk& talk){
+    if (!talk.wait_for_them){
+        backend.tap(BUTTON_A, 400ms);
+    }
+    return backend.wait_for_screen(talk.start_timeout, [](const StoryScreen& screen){ return screen.dialog_or_fade(); });
+}
+
+}   //  namespace
+
+StoryResult talk_story(SwShStoryBackend& backend, const StoryTalk& talk){
+    if (talk.faces.empty()){
+        if (talk_starts(backend, talk)){
+            return mash_story(backend, talk.mash);
+        }
+        if (talk.wait_for_them){
+            return StoryFailure{.code = "scene_no_text", .detail = "no text or scene started"};
+        }
+    }
+    for (double degrees : talk.faces){
+        backend.stick(degrees, 150ms, 300ms, Pokemon::StoryPace::WALK);
+        if (talk_starts(backend, talk)){
+            return mash_story(backend, talk.mash);
+        }
+        backend.log_detail(std::format("Talk: nobody at {:.0f} degrees.", degrees));
+    }
+    return StoryFailure{.code = "talk_no_text", .detail = "A did not start a text or a scene"};
 }
 
 

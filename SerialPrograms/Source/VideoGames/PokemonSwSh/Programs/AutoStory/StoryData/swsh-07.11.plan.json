@@ -1,0 +1,35 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.11",
+    "title": "Stow-on-Side: through the market to the stadium stairs and Hop's battle",
+    "metadata": {
+      "notes": "Starts on Stow-on-Side's street outside the Pokémon Center. West through the market square to the foot of the stadium stairs, where Hop stops the player, then his battle.",
+      "source": "GamePilot 07.11-stow-on-side-hop"
+    },
+    "events": [
+      {
+        "id": "to_hop",
+        "action": "walk",
+        "why": "South to the town wall, then back north off the lane two townsfolk walk along it, west into the market square, and north up the stadium stairs until Hop's dialog opens. The chatter bubbles of the Pokémon in the square are not it.",
+        "args": {
+          "legs": [[180, 1500], [0, 500], [270, 4000], [90, 450], [0, 6000]],
+          "end": "dialog",
+          "stall_check": false,
+          "earliest_end_ms": 2500
+        }
+      },
+      {
+        "id": "beat_hop",
+        "action": "mash_until_overworld",
+        "why": "A through Hop's scene and battle until control returns at the stairs. The battle gets fifteen minutes.",
+        "args": {
+          "b_after_a": false,
+          "timeout_ms": 900000
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

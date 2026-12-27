@@ -11,11 +11,15 @@
 #ifndef PokemonAutomation_PokemonSwSh_AutoStoryBackend_H
 #define PokemonAutomation_PokemonSwSh_AutoStoryBackend_H
 
+#include <stddef.h>
 #include <functional>
 #include <optional>
 #include "Common/Cpp/Time.h"
+#include "CommonFramework/ImageTypes/ImageViewRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Pokemon/AutoStory/Engine/Pokemon_StoryBackend.h"
 #include "Pokemon/AutoStory/Pokemon_StoryFailure.h"
+#include "PokemonSwSh_AutoStoryAreaBanner.h"
 #include "PokemonSwSh_AutoStoryMotion.h"
 #include "PokemonSwSh_AutoStoryScreens.h"
 
@@ -35,6 +39,19 @@ struct StoryWalkFrame{
     std::optional<GroundMotion> motion = std::nullopt;
     //  A battle menu, a fade or a dialog.
     bool left_overworld = false;
+    std::optional<StoryAreaBanner> area = std::nullopt;
+};
+
+
+//  How a battle is fought.
+struct StoryBattlePlan{
+    //  The move of the first turn, 0 to 3 down the list. The next turns use it
+    //  too.
+    size_t move = 2;
+    //  On to the next move after a few turns with the same one: it can be a
+    //  move that does nothing to this opponent. For a lead whose moves are not
+    //  known.
+    bool change_move = false;
 };
 
 
@@ -42,7 +59,15 @@ class SwShStoryBackend : public Pokemon::StoryBackend{
 public:
     virtual void dpad(DpadPosition direction, Milliseconds hold, Milliseconds release) = 0;
 
-    //  The screen once every input sent so far has been done.
+    //  The picture once every input sent so far has been done. Can be empty.
+    virtual VideoSnapshot read_frame() = 0;
+    //  What a reader says of it.
+    template <typename Type>
+    Type look(Type (*reader)(const ImageViewRGB32& frame)){
+        const VideoSnapshot frame = read_frame();
+        return frame ? reader(frame) : Type{};
+    }
+
     virtual StoryScreen read_screen() = 0;
     virtual StoryNewGameScreen read_new_game_screen() = 0;
 
@@ -52,6 +77,20 @@ public:
         double degrees, Milliseconds duration,
         const std::function<bool(const StoryWalkFrame& frame)>& stop
     ) = 0;
+
+    //  Turns the camera: the right stick held to the right (1) or the left (-1).
+    virtual void turn_camera(double x, Milliseconds hold, Milliseconds release) = 0;
+
+    //  The move that the cursor is on in the list of moves of a battle, 0 to 3.
+    virtual std::optional<size_t> read_move_slot() = 0;
+    virtual std::optional<StoryAreaBanner> read_area_banner(){
+        return look(read_story_area_banner);
+    }
+    //  Whether area_on_banner() can tell the names of this game: only in
+    //  English.
+    virtual bool knows_area_names() const{
+        return true;
+    }
 
     virtual WallClock now() = 0;
     //  A timeout fitted to the hardware (AIPlaysAll_WaitTimes.h).
@@ -81,6 +120,9 @@ public:
         }
         return true;
     }
+
+    //  For the battles from here on. Each checkpoint starts with its own.
+    StoryBattlePlan battle_plan = {};
 };
 
 

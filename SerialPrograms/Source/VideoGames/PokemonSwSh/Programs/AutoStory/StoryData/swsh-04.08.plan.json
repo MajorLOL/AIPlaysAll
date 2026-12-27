@@ -1,0 +1,37 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "04.08",
+    "title": "Herd the second pen's Wooloo onto the mat",
+    "metadata": {
+      "notes": "Starts on the first pen's mat, where 04.07 saves after the bales fell and the gym trainer's battle. North into the second pen, where a Yamper runs about and scatters the Wooloo; herds all 20 onto its mat until the bales fall.",
+      "source": "GamePilot 04.08-turffield-pen-2"
+    },
+    "events": [
+      {
+        "id": "into_pen_2",
+        "action": "walk",
+        "why": "North off the first pen's mat into the second pen, the flock ahead.",
+        "args": {
+          "legs": [[0, 1200]],
+          "end": "done"
+        }
+      },
+      {
+        "id": "herd_pen_2",
+        "action": "herd_wooloo",
+        "why": "Herd the Wooloo north onto the mat, sweeping the pen's lanes for any the Yamper scattered out of view, until the last one lands and the bales fall."
+      },
+      {
+        "id": "bales_fall",
+        "action": "mash_until_overworld",
+        "why": "A through the bales' fall, and any gym trainer's battle, until control returns.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

@@ -1,0 +1,77 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "07.12",
+    "title": "Stow-on-Side Stadium: up the stairs, in and registered for the Gym mission",
+    "metadata": {
+      "notes": "Starts at the foot of Stow-on-Side's stadium stairs after Hop's battle, where 07.11 saves. Up the stairs to the stadium's terrace, east past its doors to the railing, back along the glass to the door bay's west corner and in and into the lobby, north along the carpet to the gym's doors, where A starts the registration for the Gym mission and the change into the gym uniform. Ends in control at the mission's start.",
+      "source": "GamePilot 07.12-stow-on-side-gym-entry"
+    },
+    "events": [
+      {
+        "id": "up_stairs",
+        "action": "walk",
+        "why": "North up the long stairs onto the stadium's terrace, west of its doors.",
+        "args": {
+          "legs": [[0, 8000]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_railing",
+        "action": "walk",
+        "why": "East along the terrace past the doors to the railing beyond them, where the walk stops: a fixed point to step back from.",
+        "args": {
+          "legs": [[90, 3000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_door_corner",
+        "action": "walk",
+        "why": "North off the railing, then north-west along the glass front until the walk stops in the west corner of the door bay. The terrace curves, so a timed step west from the railing landed on either fixed pane beside the doors; the corner is a fixed point.",
+        "args": {
+          "legs": [[0, 800], [323, 4000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "into_stadium",
+        "action": "walk",
+        "why": "East from the corner to the middle of the doors, then north through them into the lobby.",
+        "args": {
+          "legs": [[90, 600], [0, 3000]],
+          "end": "fade_black",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_gym_doors",
+        "action": "walk",
+        "why": "North along the lobby's carpet to the gym's doors, after the area banner.",
+        "args": {
+          "legs": [[0, 5000]],
+          "end": "done",
+          "stall_check": false,
+          "wait_first_ms": 3000
+        }
+      },
+      {
+        "id": "talk_receptionist",
+        "action": "talk",
+        "why": "A at the gym's doors to start the registration."
+      },
+      {
+        "id": "register",
+        "action": "mash_until_overworld",
+        "why": "Through the registration, the change into the uniform and the mission's rules until control returns at its start.",
+        "args": {
+          "b_after_a": false
+        }
+      }
+    ]
+  },
+  "execution": {}
+}

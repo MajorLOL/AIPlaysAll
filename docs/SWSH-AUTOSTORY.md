@@ -1,8 +1,9 @@
 # Sword and Shield AutoStory
 
-*Experimental.* Plays the start of the story of Pokémon Sword or Shield, from a new game to the Wild Area, in the game's own tile under **Story**. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield. Here they are written anew in C++, and this version has not run on a console yet: [item 2.24 of the test list](HARDWARE-TESTS.md) says what to try.
+*Experimental.* Plays the story of Pokémon Sword or Shield, from a new game through the fifth badge, in the game's own tile under **Story**. Twice it stops for [a part that you play yourself](#what-you-play-yourself), and after the first trip to the Wild Area it needs the expansion The Crown Tundra. The checkpoints and the way they are played come from [GamePilot](https://github.com/dayfine/GamePilot) by [dayfine](https://github.com/dayfine) (MIT), who played them on a Switch with an English Shield, at 1080p. Here they are written anew in C++, and this version has not run on a console yet: [items 2.24 and 2.24a of the test list](HARDWARE-TESTS.md) say what to try.
 
 - [Before you start](#before-you-start)
+- [What you play yourself](#what-you-play-yourself)
 - [When something goes wrong](#when-something-goes-wrong)
 - [The AI rescues when stuck](#the-ai-rescues-when-stuck)
 - [The checkpoints](#the-checkpoints)
@@ -12,12 +13,24 @@
 
 1. A new game needs a user of the console **without a save of this game**. The program never deletes a save: a second user on the Switch is the safe way to try it.
 2. Put the game on the **first tile** of the HOME screen and stay on HOME. A game that is running gets closed without saving. The program takes the user that the console offers first, which is the one who played last: start the game once with the empty user and close it again before the first run.
-3. Set *Game Language* (English, Spanish, French, German, Italian, Japanese with or without kanji, or Simplified or Traditional Chinese), *Player Look* and *Player Name*. A name has at most 12 characters, and at most 6 in Japanese and Chinese; it is typed in plain letters. English is the only language it was played in.
+3. Set *Game Language* (English, Spanish, French, German, Italian, Japanese with or without kanji, or Simplified or Traditional Chinese), *Player Look* and *Player Name*. A name has at most 12 characters, and at most 6 in Japanese and Chinese; it is typed in plain letters. English is the only language it was played in. Also for a game that you started yourself, *Game Language* has to be the language of that game: the names of the areas in the Wild Area are only read when it says English.
 4. *Checkpoints* is the part of the story to play. Start with `00.00` for a new game. The starter is always Sobble.
 
 The program saves after every checkpoint and sets the start checkpoint to the next one. To go on after a stop, press Start again.
 
 `01.01` changes the options of the game: fast text, no battle effects, battle style set, automatic boxes, no nicknames, movies skipped, and **autosave off**. It does that in whichever save it is in, so start at a checkpoint after `00.00` only with the save of this story. The save that the program goes back to is then always its own.
+
+## What you play yourself
+
+The story is won with three Pokémon of level 65 that are caught in the Crown Tundra, right after the first trip to the Wild Area. That is why:
+
+- **From `01.20` on** the game needs the expansion **The Crown Tundra**. Without it the story ends at `01.19`.
+- **After `01.25`** you play **Dynamax Adventures** in the Max Lair until you have caught **three strong Pokémon** (they are level 65). Nobody has a route for that yet. They have to be the first, third and fifth of the party, with Slowpoke second and Sobble fourth: when they came in behind Sobble and Slowpoke, swap the first and the fourth. Take no sixth one along: these five have to be the whole party, because the next checkpoints put all but Slowpoke in Box 1. Keep Box 1 empty. The first of the party fights all battles, so make that one with four strong attacks. Then walk out of the Max Lair and save right there, with the cave behind you.
+- **After `07.09`** you go up the stairs through Hammerlocke's gate, play what the story asks for in Hammerlocke, and go over Route 6 to Stow-on-Side. Heal in its Pokémon Center and save right there, at the counter.
+
+The program stops at both places, says this in the log and in its message, and has set the start checkpoint to the next one. When your part is done, press Start again: it loads your save and goes on.
+
+In **Sword** some people are others: Klara instead of Avery, and Bea instead of Allister in Stow-on-Side. Their scenes were not played by anyone with this route. The names of the areas in the Wild Area are only read in English; in another language any new name counts.
 
 ## When something goes wrong
 
@@ -36,6 +49,8 @@ It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 - **a local model** (Ollama, LM Studio or llama.cpp), which must do the same. It costs nothing. On a slow computer, raise *Rescue: minutes at most*.
 
 ## The checkpoints
+
+### Postwick to the Crown Tundra
 
 | Checkpoint | What it does |
 |---|---|
@@ -56,13 +71,138 @@ It plays with what is set in the *AI Assistant*, *Settings*, *AI services*:
 | `01.14` | Route 2 to Professor Magnolia's house |
 | `01.15` | Battle with Hop, the Dynamax Band |
 | `01.16` | Back to Wedgehurst Station, the train to the Wild Area |
+| `01.17` | Exit Wild Area Station to the Meetup Spot, get the Box Link from Sonia, and save |
+| `01.18` | Return to Wedgehurst Station and clear Avery's Slowpoke cutscene |
+| `01.19` | Catch the Galarian Slowpoke in Wedgehurst Station |
+| `01.20` | Board train to Crown Tundra Station |
+| `01.21` | Exit Crown Tundra Station into Slippery Slope |
+| `01.22` | Clear Peony intro cutscene and battle in Slippery Slope |
+| `01.23` | Walk down Slippery Slope to the Max Lair entrance |
+| `01.24` | Enter the Max Lair and clear the Dynamax Adventure intro |
+| `01.25` | Hear the Dynamax Adventure explanation and let Peony leave |
+| | **You play:** Dynamax Adventures, see [What you play yourself](#what-you-play-yourself) |
 
-Each one starts from the save at the end of the one before it. After `01.16` there is nothing more to play yet: pressing Start again would play `01.16` from the wrong place. The program cannot see from a save which checkpoint it is: when you choose the start yourself, choose the one where your save really is.
+### Back from the Crown Tundra
+
+| Checkpoint | What it does |
+|---|---|
+| `02.01` | Walk from the Max Lair to Crown Tundra Station |
+| `02.02` | Take the train from Crown Tundra Station to the Wild Area Station |
+
+### Motostoke, the Gym Challenge
+
+| Checkpoint | What it does |
+|---|---|
+| `03.01` | Put the strong team in Box 1 inside the Wild Area Station |
+| `03.02` | Box Sobble and walk to the note by the Meetup Spot fence |
+| `03.03` | Lose to the Onix, take the escort and climb into Motostoke |
+| `03.04` | Take the strong team back out of Box 1 in Motostoke |
+| `03.05` | Sonia at Motostoke's Pokémon Center, then Leon at the lift |
+| `03.06` | Sign up for the Gym Challenge at Motostoke Stadium |
+| `03.07` | Walk west along the stadium's tier into the Budew Drop Inn |
+| `03.08` | Clear Team Yell from the Budew Drop Inn's desk and check in |
+| `03.09` | Escorted to Motostoke Stadium for the opening ceremony |
+| `03.10` | The Flying Taxi to Motostoke's west Pokémon Center, then Hop's battle |
+
+### Turffield, the first badge (Grass)
+
+| Checkpoint | What it does |
+|---|---|
+| `04.01` | Route 3 to Sonia |
+| `04.02` | Route 3 north to the Galar Mine |
+| `04.03` | Galar Mine to Bede |
+| `04.04` | Route 4 to Turffield |
+| `04.05` | Turffield's geoglyph, Sonia and Hop, into the stadium |
+| `04.06` | Register for Turffield's Gym mission and enter its field |
+| `04.07` | Herd the first pen's Wooloo onto the mat |
+| `04.08` | Herd the second pen's Wooloo onto the mat |
+| `04.09` | Beat Gym Trainer Leah, then herd the third pen's Wooloo up its east side onto the mat |
+| `04.10` | Climb out of Turffield's Gym mission into the tunnel before Milo's pitch |
+| `04.11` | Beat Gym Leader Milo for the Grass Badge |
+
+### Hulbury, the second badge (Water)
+
+| Checkpoint | What it does |
+|---|---|
+| `05.01` | Leave Turffield for Route 5 and battle the interviewer |
+| `05.02` | Chase Team Yell off the Rotom Bike on Route 5 |
+| `05.03` | Battle Hop on Route 5's long bridge |
+| `05.04` | Route 5 into Hulbury and Oleana's greeting |
+| `05.05` | Find Nessa by Hulbury's lighthouse |
+| `05.06` | Register for Hulbury's Gym mission and enter it |
+| `05.07` | Beat Julia on the Hulbury Gym mission's first platform |
+| `05.08` | Press the Hulbury Gym mission's first switches |
+| `05.09` | Beat Heather on the Hulbury Gym mission's second platform |
+| `05.10` | Press the Hulbury Gym mission's second switches |
+| `05.11` | Beat Lynn on the Hulbury Gym mission's third platform |
+| `05.12` | Press the Hulbury Gym mission's third switches |
+| `05.13` | Leave the Hulbury Gym mission for the tunnel before Nessa's pitch |
+| `05.14` | Beat Gym Leader Nessa for the Water Badge |
+| `05.15` | Leave Hulbury Stadium and get Rose's League Card from Oleana |
+| `05.16` | Dinner with Chairman Rose at Hulbury's seafood restaurant |
+
+### Motostoke, the third badge (Fire)
+
+| Checkpoint | What it does |
+|---|---|
+| `06.01` | From the Captain's Table to Galar Mine No. 2 |
+| `06.02` | Galar Mine No. 2: Bede's battle |
+| `06.03` | Galar Mine No. 2: Worker Francis |
+| `06.04` | Galar Mine No. 2: Team Yell and Hop's double battle |
+| `06.05` | Galar Mine No. 2: Rail Staff Vincent |
+| `06.06` | Galar Mine No. 2: Kabu, out to the Motostoke Outskirts |
+| `06.07` | Motostoke Outskirts: Flying Taxi to Motostoke, a heal, up the lift |
+| `06.08` | Budew Drop Inn: Marnie's battle, the night, Kabu's League Card |
+| `06.09` | Motostoke Stadium: Hop at the door |
+| `06.10` | Motostoke Stadium: register for Kabu's gym mission |
+| `06.11` | Motostoke Stadium: catch the east patch's Sizzlipede in Kabu's gym mission |
+| `06.12` | Motostoke Stadium: catch the west patch's Vulpix in Kabu's gym mission |
+| `06.13` | Motostoke Stadium: catch the north patch's Litwick and clear Kabu's gym mission |
+| `06.14` | Beat Gym Leader Kabu for the Fire Badge |
+| `06.15` | Out of Motostoke Stadium: Hop and Bede at the foot of Motostoke's stairs |
+
+### Hammerlocke and Stow-on-Side, the fourth badge (Ghost in Shield, Fighting in Sword)
+
+| Checkpoint | What it does |
+|---|---|
+| `07.01` | Wild Area: east along Motostoke's wall and across the canal bridge into Motostoke Riverbank |
+| `07.02` | Wild Area: north up Motostoke Riverbank under the road into Bridge Field |
+| `07.03` | Wild Area: Bridge Field from the giant tree up to the plateau's brick walls |
+| `07.04` | Wild Area: from Bridge Field's plateau between the bridge pillars into Stony Wilderness |
+| `07.05` | Wild Area: Stony Wilderness from the bridge pillars to the wide low rock |
+| `07.06` | Wild Area: from Stony Wilderness's wide low rock into Dusty Bowl |
+| `07.07` | Wild Area: across Dusty Bowl and up its slope to a big rock |
+| `07.08` | Wild Area: by Rotom Bike from Dusty Bowl's big rock past den 1 to the rock in front of den 2 |
+| `07.09` | Wild Area: by Rotom Bike from Dusty Bowl's den 2 to the grass short of Hammerlocke's gate |
+| | **You play:** through Hammerlocke to Stow-on-Side, see [What you play yourself](#what-you-play-yourself) |
+| `07.10` | Stow-on-Side: out of the Pokémon Center onto the street |
+| `07.11` | Stow-on-Side: through the market to the stadium stairs and Hop's battle |
+| `07.12` | Stow-on-Side Stadium: up the stairs, in and registered for the Gym mission |
+| `07.13` | Stow-on-Side Gym mission: the first teacup course and its trainer |
+| `07.14` | Stow-on-Side Gym mission: the second teacup course and its trainer |
+| `07.15` | Stow-on-Side Gym mission: the third teacup course and its trainer |
+| `07.16` | Climb to the Stow-on-Side Gym mission's goal |
+| `07.17` | Beat Gym Leader Allister for the Ghost Badge |
+| `07.18` | Climb to Stow-on-Side's mural and beat Bede |
+| `07.19` | Leave Stow-on-Side for Glimwood Tangle |
+
+### Ballonlea, the fifth badge (Fairy)
+
+| Checkpoint | What it does |
+|---|---|
+| `08.01` | Through Glimwood Tangle to Ballonlea |
+| `08.02` | Ballonlea's stadium and the gym's registration |
+| `08.03` | Opal's auditions |
+| `08.04` | Opal's gym battle |
+
+Each one starts from the save at the end of the one before it. After `08.04` there is nothing more to play yet: pressing Start again would play `08.04` from the wrong place. The program cannot see from a save which checkpoint it is: when you choose the start yourself, choose the one where your save really is.
 
 ## How it plays
 
-- **Walks** are a list of directions and times. The program watches how the ground moves on the screen: a player who stands still is seen within half a second, and it walks around what is in the way. The time of a leg only counts while the player really walks.
+- **Walks** are a list of directions and times. The program watches how the ground moves on the screen: a player who stands still is seen within half a second, and it walks around what is in the way. The time of a leg only counts while the player really walks. 103 of the 303 walks, all of them from `04.06` on, only go by the clock, as in GamePilot: there the game turns the camera or holds it still, or a scene comes in between, so the ground does not show whether the player walks.
 - **Texts** are read on with A (or B where A would start the talk again) until the player can walk: then X opens the menu.
-- **Battles** use the third move, and the others when that one has no PP. Wild battles on the way are run from.
+- **Battles** use Sobble's third move up to `01.25`. After that your own strong Pokémon leads: its first move, the next one after four turns, and the next one too when a move has no PP. Wild battles on the way are run from.
+- **The Wild Area** is walked by the names of its areas, which slide in at the bottom right, and with the camera turned back after each battle.
+- **The Gym missions**: in Turffield it sees how the Wooloo stand in the pen and how many are on the mat, and in Stow-on-Side in which lane the teacup is. In Hulbury it walks to each water switch and presses A until the switch answers, and in Motostoke it catches one Pokémon in each patch of grass. In Ballonlea it only walks and presses A, so Opal's questions get the first answer, right or wrong.
 
 The checkpoints are JSON files in [StoryData](../SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/AutoStory/StoryData), built into the program.

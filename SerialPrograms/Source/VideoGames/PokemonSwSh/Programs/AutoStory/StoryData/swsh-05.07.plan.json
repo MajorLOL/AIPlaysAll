@@ -1,0 +1,52 @@
+{
+  "format": "pokesim-authored-checkpoint/1",
+  "game": "swsh",
+  "checkpoint": {
+    "id": "05.07",
+    "title": "Beat Julia on the Hulbury Gym mission's first platform",
+    "metadata": {
+      "notes": "Starts on the first platform of Nessa's Gym mission, where 05.06 saves. North up the stairs to the waterfall that closes them, back down to their foot, then east to Julia, who stops the player and battles (Tympole). Ends beside Julia after the battle, before any switch.",
+      "source": "GamePilot 05.07-hulbury-gym-julia"
+    },
+    "events": [
+      {
+        "id": "to_stairs_waterfall",
+        "action": "walk",
+        "why": "North up the stairs ahead until the waterfall at their top stops the player: a fixed point to measure the way to Julia from.",
+        "args": {
+          "legs": [[0, 3000]],
+          "end": "wall"
+        }
+      },
+      {
+        "id": "to_stairs_foot",
+        "action": "walk",
+        "why": "Back down to the foot of the stairs.",
+        "args": {
+          "legs": [[180, 1300]],
+          "end": "done",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "to_julia",
+        "action": "walk",
+        "why": "East to Julia on the next platform, who stops the player and speaks.",
+        "args": {
+          "legs": [[90, 4000]],
+          "end": "dialog",
+          "stall_check": false
+        }
+      },
+      {
+        "id": "julia_battle",
+        "action": "mash_until_overworld",
+        "why": "Through Julia's battle (Tympole) until control returns. B, not A, after the battle: the player still faces Julia, and A would talk to her again.",
+        "args": {
+          "b_after_a": true
+        }
+      }
+    ]
+  },
+  "execution": {}
+}
