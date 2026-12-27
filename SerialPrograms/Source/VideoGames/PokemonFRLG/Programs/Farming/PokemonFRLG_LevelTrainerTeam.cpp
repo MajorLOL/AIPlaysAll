@@ -179,28 +179,36 @@ double read_party_menu_hp(const ImageViewRGB32& frame, int place){
     const double top = bar_top(place);
 
     //  The bar has a white edge on all sides. Without it there is no bar.
+    //  How bright white is depends on the capture card: 208 to 255 on the test
+    //  pictures in the colors of all of Pokemon Automation's measured cards.
+    //  Next to nobody the edge is 105 or less, or the text of a box.
+    int white = 255;
     const Rgb edges[] = {
         average(game, left - 0.75, left - 0.25, top + 0.4, top + 2.6),
         average(game, left + HP_BAR_WIDTH + 0.25, left + HP_BAR_WIDTH + 0.75, top + 0.4, top + 2.6),
         average(game, left, left + HP_BAR_WIDTH, top - 0.75, top - 0.25),
     };
     for (const Rgb& edge : edges){
-        if (edge.low() < 215){
+        if (edge.low() < 180 || edge.high() - edge.low() > 40){
             return -1;
         }
+        white = std::min(white, edge.low());
     }
 
-    //  Green, yellow or red as far as the HP go, then grey.
+    //  Green, yellow or red as far as the HP go, then grey. Measured against the
+    //  white of the edge, for the same reason.
+    const int bright = white * 55 / 100;
+    const int grey = white * 75 / 100;
     int filled = 0;
     int empty = 0;
     int unknown = 0;
     int out_of_order = 0;
     for (int c = 0; c < HP_BAR_WIDTH; c++){
         const Rgb color = average(game, left + c + 0.25, left + c + 0.75, top + 0.4, top + 2.6);
-        if (color.high() - color.low() > 50 && color.high() > 140 && color.b < color.high()){
+        if (color.high() - color.low() > 50 && color.high() > bright && color.b < color.high()){
             filled++;
             out_of_order += empty > 0 ? 1 : 0;
-        }else if (color.high() < 190 && color.high() - color.low() <= 50){
+        }else if (color.high() < grey && color.high() - color.low() <= 50){
             empty++;
         }else{
             unknown++;
