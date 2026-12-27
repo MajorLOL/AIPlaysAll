@@ -74,6 +74,8 @@ public:
     virtual bool type_in(const QString& text, int erase){ (void)text; (void)erase; return false; }
     //  The time of the run is up: no new battle.
     virtual bool no_more(){ return false; }
+    //  The parties that this app fought with, as they were read on the party screen: the same three CPs are the same three Pokémon (battle_run()).
+    std::vector<std::vector<Battle::Mon>> parties;
     //  One battle (fight_battle); the checks give a story of their own.
     virtual Loop::Result fight(const std::vector<Battle::Mon>& team, const std::vector<Point>& use_spots);
 };
@@ -117,6 +119,7 @@ struct Info{
     bool fight = false;                 //  a fight is on the screen (seen with `stay` only): nothing was pressed in it
     std::vector<std::pair<QString, int>> leagues;
     std::vector<std::pair<QString, int>> seen;      //  the party on the screen: name and CP (Nav::party_names())
+    std::vector<Battle::PartyTile> tiles;           //  ... its three tiles, with what was read of each (empty when no CP was read)
 };
 
 //  Leave the battle screens: look at what is on the screen and go back, never blindly.  With leaving_setup (only the league

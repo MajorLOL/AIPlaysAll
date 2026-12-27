@@ -79,6 +79,7 @@ struct Mon{
     bool max_hp_float = false;          //  ... as does its maximum, which hp goes back to when it is full
     int energy = 0;
     int shields = 2;
+    bool sure = true;                   //  it is this one for certain: what its buttons say is kept only then (see party_on_screen())
 
     QString label() const;
     double hp_frac() const;
@@ -104,6 +105,9 @@ bool make_mon(const MonSpec& spec, Mon& out);
 bool move_by_id(const QString& id, Move& out);
 QStringList species_fast(const QString& species);
 QStringList species_charged(const QString& species);
+//  Can this species have this charged attack?  True for a species that the data does not know, and for Return and Frustration (the purified and the
+//  shadow ones have those, the data leaves them out).
+bool can_have(const QString& species, const QString& move);
 
 
 //  ---- types and names
@@ -124,6 +128,8 @@ bool close_match(const QString& word, const QStringList& possibilities, double c
 
 double cpm(double level);
 int calc_cp(const int base[3], const int ivs[3], double level);
+//  Can a Pokémon of this species have this CP (any level, any IVs)?
+bool cp_fits(const QString& species, int cp);
 int damage(const Move& move, const Mon& attacker, const Mon& defender);
 
 //  The moveset the rankings recommend (false when they have none), a guess, or the first and else the second.
@@ -156,6 +162,25 @@ std::vector<Mon> build_team(const std::vector<TeamEntry>& entries);
 //  gives that CP with the usual IVs, PvPoke's moves).  Nothing when a name is not known or nothing was seen (battle_engine.team_from_party).
 constexpr double PARTY_CUTOFF = 0.7;     //  battle_engine.PARTY_CUTOFF: how close a name of the party screen has to be
 std::optional<std::vector<Mon>> team_from_party(const std::vector<std::pair<QString, int>>& seen, const std::vector<Mon>& team);
+
+//  A tile of the party screen: the name and the CP as they were read ("" and 0: not read).
+struct PartyTile{
+    QString name;
+    int cp = 0;
+};
+//  The team that really fights, a Pokémon for every tile, whatever could not be read (27 December 2026).  The button USE THIS PARTY lies over the lower
+//  part of the names: 'TASEDEMARIT' for Togedemaru, and until then one such name made the bot fight four battles with the attacks of a Raichu, a
+//  Stunfisk and a Lapras in mind while three others stood there; a tile that was not read at all moved the others up.  A name that is not known is:
+//  that of the party of `before` with the same three CPs, or else the name that looks most like it with the lower part gone, of a species that can
+//  have this CP.  Else it is a stand_in() and only that tile is not known.  What was not read plainly is not `sure`; `notes`: one line for each of those.
+std::vector<Mon> party_on_screen(
+    const std::vector<PartyTile>& tiles, const std::vector<Mon>& team, const std::vector<std::vector<Mon>>& before, QStringList& notes
+);
+//  A Pokémon of which only the CP is known (0: not even that): no species, no types, the stats of one that is as strong everywhere, and an attack of
+//  no type on each button.
+Mon stand_in(int pos, int cp);
+//  A Pokémon of this species with this CP (the level that gives it with the usual IVs, PvPoke's moves).
+bool mon_of_cp(const QString& species, int cp, Mon& out);
 
 //  The team to fight with, as battle_engine.load_team() has it: battle_team.json (team_file(): in the home folder, or the
 //  file that is given) when it is there and can be read, else the preset (default_team(): Noctowl, Shadow Lapras, Lanturn).

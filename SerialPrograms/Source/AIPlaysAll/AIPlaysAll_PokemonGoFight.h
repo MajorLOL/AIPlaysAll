@@ -114,6 +114,9 @@ public:
     bool set_foe(const QString& name, std::optional<int> cp = {});
     std::optional<Battle::Move> foe_used(const QString& text);
     void set_active(std::optional<int> cp);
+    //  Our name box: the name and the CP of the one on the field, whole, where the party screen showed only the upper part of the name.  One that was
+    //  not known for certain is known from here on (Battle::Mon::sure); the others are left as they are.
+    void name_mine(const QString& name, std::optional<int> cp);
     void buttons_swapped(int mon_pos);
     void set_buttons(const QString& left, const QString& right);
     const Battle::Move* move_of(int button) const;

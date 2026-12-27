@@ -698,6 +698,15 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                     if (info.seen.size() < cps.size()){
                         info.seen = party_tiles(host, shot, cps, info.seen, y);
                     }
+                    info.tiles.resize(3);
+                    size_t next = 0;                //  (info.seen has the order of the CPs, without those that have no name)
+                    for (size_t i = 0; i < std::min<size_t>(cps.size(), 3); i++){
+                        Battle::PartyTile& tile = info.tiles[cps.size() < 3 ? (size_t)Party::column_of(cps[i], shot.cols) : i];
+                        tile.cp = cps[i].cp;
+                        if (next < info.seen.size() && info.seen[next].second == tile.cp){
+                            tile.name = info.seen[next++].first;
+                        }
+                    }
                 }
                 host.save_picture("g_battle_party.png", shot);
                 const bool off = may_change && Party::use_off(shot);
@@ -1040,6 +1049,15 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
 
 //  ---- the battles
 
+//  The party that is fought with is the last one with these three CPs.
+static void keep_party(std::vector<std::vector<Battle::Mon>>& parties, const std::vector<Battle::Mon>& party){
+    const auto same_cps = [&](const std::vector<Battle::Mon>& other){
+        return std::equal(other.begin(), other.end(), party.begin(), party.end(), [](const Battle::Mon& a, const Battle::Mon& b){ return a.cp == b.cp; });
+    };
+    parties.erase(std::remove_if(parties.begin(), parties.end(), same_cps), parties.end());
+    parties.push_back(party);
+}
+
 Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     Run res;
     int failures = 0;
@@ -1051,7 +1069,22 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     LastFight last = LastFight::NONE;               //  ... for the walk to the party screen
     int battle = 1;                                 //  the number of the battle (for the log)
     int again = 0;                                  //  how often this fight was taken up again
-    std::vector<Battle::Mon> fighting = team;       //  the party of the last fight, as it was read on the party screen
+    //  The party when none was read on the party screen: that of the last battle, else the team in mind.  It is not certain that those three are
+    //  fighting (on 24 and 25 December 2026 the attacks of three others were kept as theirs), and their CPs are not taken for those of the fight.
+    auto guess = [&](QString& who){
+        std::vector<Battle::Mon> out = host.parties.empty() ? team : host.parties.back();
+        QStringList names;
+        for (Battle::Mon& m : out){
+            names << QString("%1 (CP %2)").arg(m.label()).arg(m.cp);
+            m.sure = false;
+            m.cp = 0;
+        }
+        who = names.join(", ");
+        return out;
+    };
+    QString guessed;
+    std::vector<Battle::Mon> fighting = guess(guessed);     //  the party of the last fight
+    bool party_read = false;                        //  ... was read on the party screen
 
     auto done_text = [&](const Loop::Result& fought) -> QString{
         if (fought.result == "win" || fought.result == "loss"){
@@ -1072,7 +1105,8 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
     //  lead anywhere from here.  True when it has a result now.
     auto fight_on = [&]() -> bool{
         again++;
-        host.log("battle: a fight is on the screen - fighting it");
+        host.log("battle: a fight is on the screen - fighting it" + (party_read || guessed.isEmpty() ? QString()
+            : ", its party was not seen: it is taken to be " + guessed + ", and may be another one"));
         const Loop::Result fought = host.fight(fighting, {});
         ended(fought);
         if (unfinished){
@@ -1207,33 +1241,34 @@ Run battle_run(Host& host, const std::vector<Battle::Mon>& team, int count){
             if (!title_ok){
                 break;
             }
-            fighting = team;
-            if (!info.seen.empty()){
-                QStringList said;
-                for (const std::pair<QString, int>& one : info.seen){
-                    said << QString("%1 (CP %2)").arg(one.first).arg(one.second);
+            party_read = !info.tiles.empty();
+            if (!party_read){
+                fighting = guess(guessed);
+                if (!guessed.isEmpty()){
+                    host.log("battle: the party on the screen was not read - it is taken to be " + guessed + ", and may be another one");
                 }
-                const std::optional<std::vector<Battle::Mon>> party = Battle::team_from_party(info.seen, team);
-                if (!party.has_value()){
-                    host.log("battle: the party on the screen is " + said.join(", ") + " - a name is not known, fighting with the team in mind");
-                }else{
-                    bool same = party->size() == team.size();
-                    for (size_t i = 0; same && i < team.size(); i++){
-                        same = (*party)[i].species == team[i].species && (*party)[i].cp == team[i].cp;
-                    }
-                    if (!same){
-                        QStringList now, mind;
-                        for (const Battle::Mon& m : *party){
-                            now << QString("%1 (CP %2)").arg(m.label()).arg(m.cp);
-                        }
-                        for (const Battle::Mon& m : team){
-                            mind << m.label();
-                        }
-                        host.log("battle: the party on the screen is " + now.join(", ") + " - fighting with it"
-                                 + (mind.isEmpty() ? QString() : " (not " + mind.join(", ") + ")"));
-                    }
-                    fighting = *party;
+            }else{
+                QStringList notes;
+                fighting = Battle::party_on_screen(info.tiles, team, host.parties, notes);
+                for (const QString& note : notes){
+                    host.log("battle: " + note);
                 }
+                bool same = fighting.size() == team.size();
+                for (size_t i = 0; same && i < team.size(); i++){
+                    same = fighting[i].species == team[i].species && fighting[i].cp == team[i].cp;
+                }
+                if (!same){
+                    QStringList now, not_these;
+                    for (const Battle::Mon& m : fighting){
+                        now << QString("%1 (CP %2)").arg(m.label(), m.cp > 0 ? QString::number(m.cp) : QString("?"));
+                    }
+                    for (const Battle::Mon& m : team){
+                        not_these << m.label();
+                    }
+                    host.log("battle: the party on the screen is " + now.join(", ") + " - fighting with it"
+                             + (not_these.isEmpty() ? QString() : " (not " + not_these.join(", ") + ")"));
+                }
+                keep_party(host.parties, fighting);
             }
             const Spot use = info.use_spots.at(0);
             host.log(QString("battle: battle %1 of %2 - tapping USE THIS PARTY at (%3, %4)").arg(n).arg(count).arg(use.first).arg(use.second));

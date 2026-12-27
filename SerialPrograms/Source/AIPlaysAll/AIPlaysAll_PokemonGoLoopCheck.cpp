@@ -22,7 +22,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTemporaryDir>
 #include "AIPlaysAll_PokemonGoLoop.h"
+#include "AIPlaysAll_PokemonGoPhone.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 #include "AIPlaysAll_PokemonGoRocketFight.h"
 
@@ -726,6 +728,119 @@ int check_ready_attack(QStringList& report){
     return 0;
 }
 
+//  battle_mine.json (24 December 2026): the buttons of a Kecleon, a Zangoose and a Zeraora were kept as those of a Raichu, a Stunfisk and a Lapras.  What a
+//  species cannot have is left out when the file is read; what it can have stays, and so does a species that the data does not know.
+int check_kept_moves(QStringList& report){
+    QTemporaryDir folder;
+    QFile file(folder.path() + "/battle_mine.json");
+    if (!folder.isValid() || !file.open(QIODevice::WriteOnly)){
+        report << "FAILED: no file of the moves of ours can be made here";
+        return 1;
+    }
+    file.write(R"({"raichu|1484": ["ICE_BEAM"], "raichu|1490": ["THUNDER_PUNCH", "ICE_BEAM"], "stunfisk|1471": ["POWER_UP_PUNCH"], "lapras|1489": ["HURRICANE"],
+        "|1468": ["GYRO_BALL"], "raichu|1500": ["THUNDER_PUNCH", "WILD_CHARGE"], "dubwool|1389": ["PAYBACK"], "lapras|1400": ["SURF", "FRUSTRATION"],
+        "a new one|1000": ["DIG"]})");
+    file.close();
+    Phone::Options options;
+    options.folder = folder.path();
+    options.video = false;
+    Phone::AgentHost phone("127.0.0.1", 1, "", options, [](const QString&){});
+    const std::map<QString, QStringList> kept = phone.load_mine();
+    QStringList keys;
+    for (const auto& item : kept){
+        keys << item.first;
+    }
+    int wrong = 0;
+    if (keys != QStringList({"a new one|1000", "dubwool|1389", "lapras|1400", "raichu|1500"})){
+        wrong++;
+        report << "FAILED: of the moves of ours that were kept these are believed: " + keys.join(", ");
+    }
+    phone.save_mine({{"raichu|1484", {"WILD_CHARGE"}}});
+    if (phone.load_mine()["raichu|1484"] != QStringList{"WILD_CHARGE"} || phone.load_mine().size() != 5){
+        wrong++;
+        report << "FAILED: the moves of a Raichu that were read again are not kept";
+    }
+    //  The last parties are those of the app that is played.
+    phone.parties = {{Battle::stand_in(0, 1468)}};
+    phone.set_package(phone.package());
+    const size_t same_app = phone.parties.size();
+    phone.set_package(phone.package() + ".ares");
+    if (same_app != 1 || !phone.parties.empty()){
+        wrong++;
+        report << "FAILED: the parties of one app are taken for those of the other";
+    }
+    return wrong;
+}
+
+//  A whole fight with a lead that is not known (27 December 2026): its buttons are read and thrown for what they say, its little game is swiped for that
+//  type, and what is learned is kept only when the name box says who it is.
+class Unknown : public Endless{
+public:
+    explicit Unknown(const QString& box) : Endless(cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(120, 170, 90)), 40){
+        m_mine = box;
+        seen = [](double after){
+            Vision::Seen out;
+            out.hud = true;
+            out.ready = {false, after > 6};
+            out.hp.me = 0.8;
+            out.hp.foe = 0.9;
+            return out;
+        };
+    }
+    std::map<QString, QStringList> saved;
+    void save_mine(const std::map<QString, QStringList>& mine) override{ saved = mine; }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int>, double) override{
+        if (img.rows == REF_H){                 //  (the names under the buttons)
+            return y0 > 1900 ? Nav::Lines{words({{"FELL", 400}, {"STINGER", 520}, {"WILD", 1150}, {"CHARGE", 1290}})} : Nav::Lines();
+        }
+        const bool mine = img.cols < 685;       //  (the name boxes: ours is the smaller one, 636 pixels and its border)
+        const QString box = mine ? m_mine : QString("CP 1463 Azumarill");
+        std::vector<std::pair<QString, int>> parts;
+        for (const QString& word : box.split(' ', Qt::SkipEmptyParts)){
+            parts.emplace_back(word, 60 + 120 * (int)parts.size());
+        }
+        return parts.empty() ? Nav::Lines() : Nav::Lines{words(parts)};
+    }
+
+private:
+    static Nav::Line words(const std::vector<std::pair<QString, int>>& parts){
+        Nav::Line line;
+        QStringList text;
+        for (const std::pair<QString, int>& part : parts){
+            line.words.push_back(Nav::Word{part.first, part.second, 40});
+            text << part.first;
+        }
+        line.text = text.join(' ');
+        line.x = parts[0].second;
+        line.y = 40;
+        return line;
+    }
+    QString m_mine;
+};
+
+int check_unknown_lead(QStringList& report){
+    int wrong = 0;
+    for (const char* box : {"", "Togedemaru CP 1468"}){
+        QStringList notes;
+        const std::vector<Battle::Mon> party = Battle::party_on_screen({{"NYY", 1468}, {"TOXTRICITY", 1498}, {"", 0}}, {}, {}, notes);
+        Unknown game(QString::fromLatin1(box));
+        const Result end = fight_battle(game, party);
+        const QString told = game.told.join(" | ");
+        const bool named = *box != 0;
+        const std::map<QString, QStringList> want = named ? std::map<QString, QStringList>{{"togedemaru|1468", {"FELL_STINGER", "WILD_CHARGE"}}}
+                                                          : std::map<QString, QStringList>();
+        //  (only the right button is ever lit: of one that is not known that attack is thrown, of Togedemaru the cheaper one, which is ready too)
+        if (end.why != "stopped" || !told.contains(named ? "throwing Fell Stinger" : "throwing Wild Charge")
+            || !told.contains(named ? "little game of Fell Stinger (bug)" : "little game of Wild Charge (electric)") || game.saved != want
+            || told.contains("our name box says Togedemaru (CP 1468)") != named){
+            wrong++;
+            report << QString("FAILED: a fight with a lead that is not known (name box '%1') ended with '%2', %3 kept: %4").arg(QString::fromLatin1(box), end.why)
+                .arg(game.saved.size()).arg(told);
+        }
+    }
+    return wrong;
+}
+
 //  A touch that the loop asks for has a pause before it and after it (see OWN_TOUCH_PAUSE_MS), also in the middle of the fast attacks.
 int check_touches_apart(QStringList& report){
     typedef std::chrono::steady_clock Clock;
@@ -852,6 +967,8 @@ int run_loop_checks(const QString& golden, const QString& fixtures, const QStrin
     wrong += check_map_or_fight(report);
     wrong += check_not_let_go(fixtures, team, report);
     wrong += check_ready_attack(report);
+    wrong += check_kept_moves(report);
+    wrong += check_unknown_lead(report);
     wrong += check_touches_apart(report);
 
     int events = 0;

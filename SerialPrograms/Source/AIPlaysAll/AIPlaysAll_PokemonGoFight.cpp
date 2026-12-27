@@ -634,6 +634,69 @@ std::optional<Move> Fight::foe_used(const QString& text){
     return move;
 }
 
+void Fight::name_mine(const QString& name, std::optional<int> cp){
+    const bool all_sure = std::all_of(team.begin(), team.end(), [](const Mon& m){ return m.sure; });
+    if (all_sure || name.isEmpty() || !cp.has_value() || *cp == 0){
+        return;
+    }
+    const QString species = Battle::find_species(name);
+    if (species.isEmpty() || !Battle::cp_fits(species, *cp)){
+        return;
+    }
+    //  Which of ours is it?  The one with this CP (two of ours can be one CP apart); when no one has it, one whose CP is not known.
+    int which = -1;
+    int most = -1;
+    for (const Mon& m : team){
+        const bool same_cp = m.cp > 0 && std::abs(m.cp - *cp) <= 1;
+        if (!same_cp && (m.cp > 0 || dead.count(m.pos) != 0)){
+            continue;
+        }
+        const int fits = 8 * (int)same_cp + 4 * (int)(m.species == species) + 2 * (int)(m.cp == *cp) + (int)(m.pos == me);
+        if (fits > most){
+            most = fits;
+            which = m.pos;
+        }
+    }
+    if (which < 0 || team[(size_t)which].sure){
+        return;
+    }
+    Mon& mon = team[(size_t)which];
+    if (mon.species != species || mon.cp == 0){
+        Mon now;
+        if (!Battle::mon_of_cp(species, *cp, now)){
+            return;
+        }
+        log("fight: our name box says " + now.label() + QString(" (CP %1)").arg(*cp)
+            + (mon.species.isEmpty() ? " - that is " + mon.label() : mon.species == species ? QString() : ", not " + mon.label()));
+        now.pos = mon.pos;
+        now.energy = mon.energy;
+        now.shields = mon.shields;
+        now.hp = round_half_even(mon.hp_frac() * now.max_hp);
+        //  (the attacks of one that was not known are those that its buttons said, when this species can have them)
+        const bool read = mon.species.isEmpty() && std::all_of(mon.charged.begin(), mon.charged.end(), [&](const Move& m){ return Battle::can_have(species, m.id); });
+        if (read){
+            now.charged = mon.charged;
+        }
+        mon = now;
+        own_moves.erase(which);                     //  (those were the moves of another one)
+        moves_before.erase(which);
+        m_aim_has_key = false;
+        if (which == me && !read){
+            button_slots[0].reset();
+            button_slots[1].reset();
+            labels_ok = false;
+            need_labels = true;
+            label_tries = 0;
+        }
+    }else{
+        log("fight: our name box says " + mon.label() + " too");
+        mon.sure = true;
+    }
+    if (which == me && labels_ok){
+        remember_own_moves();
+    }
+}
+
 //  The CP in my name box: correct who is on the field when it is somebody else than expected.
 void Fight::set_active(std::optional<int> cp_in){
     if (!cp_in.has_value() || *cp_in == 0){
@@ -808,6 +871,30 @@ void Fight::set_buttons(const QString& left, const QString& right){
         }
         return;
     }
+    if (me_mon().species.isEmpty()){                //  who it is is not known: the names under the buttons are its attacks, whatever they are
+        std::vector<Move>& mine = me_mon().charged;
+        if (mine.size() != 2){                      //  (it was taken for one with one attack)
+            mine = Battle::stand_in(me, 0).charged;
+        }
+        QStringList names;
+        const QString texts[2] = {left, right};
+        for (size_t i = 0; i < 2; i++){
+            const std::optional<QString> any = find_any_move(texts[i]);
+            if (any.has_value() && *any != mine[1 - i].id){
+                Battle::move_by_id(*any, mine[i]);
+                button_slots[i] = *any;
+            }
+            if (button_slots[i].has_value()){
+                names << mine[i].name;
+            }
+        }
+        labels_ok = names.size() == 2;
+        need_labels = !labels_ok && label_tries < LABEL_TRIES;
+        if (!need_labels){
+            log("fight: the attacks of " + me_mon().label() + " are " + (names.isEmpty() ? QString("not read") : names.join(" / ")));
+        }
+        return;
+    }
     QStringList ids;
     for (const Move& m : me_mon().charged){
         ids << m.id;
@@ -864,6 +951,12 @@ void Fight::set_buttons(const QString& left, const QString& right){
 #pragma GCC diagnostic pop
 #endif
 
+//  A move as the button names it: it says Weather Ball, the data has Weather Ball (Water) (27 December 2026: that of a Pelipper was taken for the
+//  one of ice, the nearest name of all moves).
+static QString button_name(const Move& move){
+    return Battle::norm(move.name.section(" (", 0, 0));
+}
+
 //  Which of our charged moves is named in a text (a hint like 'Super effective' may stand next to the
 //  name, and a letter may be misread).
 std::optional<QString> Fight::find_mine(const QString& text) const{
@@ -871,7 +964,7 @@ std::optional<QString> Fight::find_mine(const QString& text) const{
     double best = 0.0;
     QString found;
     for (const Move& m : me_mon().charged){
-        const QString target = Battle::norm(m.name);
+        const QString target = button_name(m);
         const int n = (int)target.split(' ', Qt::SkipEmptyParts).size();
         const int last = std::max((int)words.size() - n + 1, 0);
         for (int i = 0; i < last; i++){
@@ -896,7 +989,7 @@ std::optional<QString> Fight::find_species_move(const QString& text) const{
     for (const QString& id : Battle::species_charged(me_mon().species)){
         Move m;
         Battle::move_by_id(id, m);
-        const QString target = Battle::norm(m.name);
+        const QString target = button_name(m);
         const int n = (int)target.split(' ', Qt::SkipEmptyParts).size();
         const int last = std::max((int)words.size() - n + 1, 0);
         for (int i = 0; i < last; i++){
@@ -955,7 +1048,7 @@ const Move* Fight::move_of(int button) const{
 
 //  Without labels: when only one button is lit it is the cheaper move.
 void Fight::calibrate(){
-    if (labels_ok || one || (int)lit[0] + (int)lit[1] != 1 || me_mon().charged.size() != 2){
+    if (labels_ok || one || (int)lit[0] + (int)lit[1] != 1 || me_mon().charged.size() != 2 || me_mon().species.isEmpty()){
         return;                                     //  (one button in the middle: its name tells, not which side is lit)
     }
     const Move& a = me_mon().charged[0];
@@ -1011,6 +1104,10 @@ std::optional<Thrown> Fight::throw_now(){
     if (one && need_labels){                        //  one button in the middle and its name not read yet: PvPoke's guess may be another move
         held_back = "the name under its button is not read yet";
         return {};                                  //  (Night Slash thrown, Dig it was: its little game swiped for the wrong type, build 0.3.0.25)
+    }
+    if (me_mon().species.isEmpty() && need_labels){ //  (who it is is not known: only the names under its buttons say what is thrown)
+        held_back = "the names under its buttons are not read yet";
+        return {};
     }
     std::vector<std::pair<int, Move>> lit_moves;
     for (int i = 0; i < 2; i++){
@@ -1215,6 +1312,9 @@ std::pair<bool, QString> Fight::doomed_inner(){
     if (alive().size() != 1){
         return {false, QString("%1 of ours can still fight by our count").arg(alive().size())};
     }
+    if (!me_mon().sure){                            //  (no fight is given up on the stats of a Pokémon that may be another one)
+        return {false, "it is not certain that " + me_mon().label() + " is on the field"};
+    }
     if (!hp_sure()){
         return {false, QString("the HP of %1 is not sure (read from its bar %2 time(s), last %3, taken to be %4)")
             .arg(me_mon().label()).arg(my_reads).arg(percent(my_read), percent(my_hp))};
@@ -1248,7 +1348,7 @@ bool Fight::hp_sure() const{
 //  The plain fight, our last Pokémon against `foes` of theirs that can still fight. (true, why) when
 //  there are two or more of them and ours loses the duel it is in.
 std::pair<bool, QString> Fight::hopeless(int foes){
-    if (foes < 2 || !foe.has_value() || alive().size() != 1 || !hp_sure()){
+    if (foes < 2 || !foe.has_value() || alive().size() != 1 || !hp_sure() || !me_mon().sure){
         return {false, QString()};
     }
     Mon mine = me_mon();
@@ -1293,7 +1393,7 @@ std::optional<LeadSwitch> Fight::lead_switch(){
         return {};
     }
     lead_checked = true;
-    if (!dead.empty() || team.size() < 2){
+    if (!dead.empty() || team.size() < 2 || me_mon().species.isEmpty()){       //  (no duel is played out with one that is not known)
         return {};
     }
     std::vector<int> others;                        //  the tiles on the right: the others in party order
@@ -1313,6 +1413,9 @@ std::optional<LeadSwitch> Fight::lead_switch(){
     const double mine = score(me_mon());
     std::pair<int, double> picked = {-1, 0.0};
     for (size_t c = 0; c < others.size(); c++){
+        if (team[(size_t)others[c]].species.isEmpty()){
+            continue;
+        }
         const double s = score(team[(size_t)others[c]]);
         if (picked.first < 0 || s > picked.second){
             picked = {(int)c, s};
@@ -1643,6 +1746,9 @@ void Fight::remember_own_moves(){
     }
     if (ids.isEmpty() || (ids.size() == 1) != one){
         return;
+    }
+    if (!me_mon().sure || !std::all_of(ids.begin(), ids.end(), [&](const QString& id){ return Battle::can_have(me_mon().species, id); })){
+        return;                                     //  (27 December 2026: the buttons of a Kecleon were kept as those of the Raichu in mind)
     }
     const auto it = own_moves.find(me);
     if (it == own_moves.end() || it->second != ids){
@@ -1994,6 +2100,182 @@ QJsonValue answer(Fight& fight, const QString& call, const QJsonArray& args, con
 
 }   //  namespace
 
+//  27 December 2026: one of ours whose name could not be read on the party screen.  The fight goes on with it - it attacks with what its buttons say,
+//  the others are chosen as before - and what is learned of it is kept only when it is certain who it is.
+static int check_unknown(QStringList& report){
+    int wrong = 0;
+    const auto check = [&](bool fine, const QString& what){
+        if (!fine){
+            wrong++;
+            report << "FAILED: one of ours is not known: " + what;
+        }
+    };
+    const auto team_of = [&](const std::vector<Battle::PartyTile>& tiles){
+        QStringList notes;
+        return Battle::party_on_screen(tiles, {}, {}, notes);
+    };
+    const auto picture = [](Fight& f, bool left, bool right, bool one = false, double hp = 0.8){
+        Features feat;
+        feat.hud = true;
+        feat.hp_me = hp;
+        feat.hp_foe = 0.9;
+        feat.lit[0] = left;
+        feat.lit[1] = right;
+        feat.one = one;
+        f.see(feat);
+    };
+    const std::vector<Battle::PartyTile> middle = {{"TOXTRICITY", 1498}, {"NYY", 1468}, {"ORICORIO", 1497}};     //  (two of them one CP apart, as that day)
+    const std::vector<Battle::PartyTile> first = {{"NYY", 1468}, {"TOXTRICITY", 1498}, {"ORICORIO", 1497}};
+    {
+        Fight f(team_of(first));
+        check(f.team.size() == 3 && f.team[0].species.isEmpty() && f.team[0].cp == 1468 && !f.team[0].sure && f.team[0].hp > 50 && f.team[1].sure,
+              "the party is not made with a stand-in for the one tile");
+        check(f.set_foe("Azumarill"), "the foe is not in the data");
+        check(!f.lead_switch().has_value(), "a duel is played out with a lead that is not known");
+        for (int i = 0; i < 4; i++){
+            picture(f, true, true);
+            check(!f.throw_now().has_value() && !f.held_back.isEmpty(), "an attack is thrown before the names under the buttons were read");
+        }
+        f.set_buttons("GYRO BALL", "WILD CHARGE");
+        picture(f, false, true);
+        const std::optional<Thrown> t = f.throw_now();
+        check(t.has_value() && t->button == 1 && t->move.id == "WILD_CHARGE" && t->move.type == "electric",
+              "the attack that its button names is not thrown: " + (t.has_value() ? t->move.name : f.held_back));
+        check(!f.own_learned && f.own_moves.empty(), "its buttons are kept, and nobody knows whose they are");
+        const std::pair<bool, QString> use = f.shield(3, false);
+        check(!use.second.isEmpty(), "the shield question gets no answer");
+        //  The name box tells: it is known from here on, and what its buttons say is kept.
+        f.name_mine("Togedemaru", 1468);
+        check(f.me_mon().species == "togedemaru" && f.me_mon().sure && f.me_mon().pos == 0 && f.labels_ok && f.my_hp > 0.7
+              && std::abs(f.me_mon().hp_frac() - f.my_hp) < 0.02, "the name box says Togedemaru, and it is " + f.me_mon().label());
+        check(f.own_moves.count(0) == 1 && f.own_moves[0] == QStringList({"GYRO_BALL", "WILD_CHARGE"}), "the buttons of Togedemaru are not kept");
+        f.name_mine("Seismitoad", 1498);
+        check(f.team[1].species == "toxtricity" && f.me == 0, "a name box that says something else changes one that is certain");
+    }
+    {                                               //  the names under the buttons are never read: what is lit is thrown, after a while
+        for (const bool one : {false, true}){
+            Fight f(team_of(first));
+            f.set_foe("Altaria");
+            for (int i = 0; i < 2 * LABEL_TRIES && f.need_labels; i++){
+                picture(f, !one, one, one);
+                f.set_buttons(QString(), "NOT VERY EFFECTIVE");
+            }
+            picture(f, true, one, one);
+            const std::optional<Thrown> t = f.throw_now();
+            check(!f.need_labels && t.has_value() && !t->move.name.isEmpty(), QString("with %1 whose name is not read its attack is never thrown: ")
+                .arg(one ? "one button" : "two buttons") + f.held_back);
+        }
+        Fight f(team_of(first));
+        f.set_foe("Altaria");
+        for (int i = 0; i < 2 * LABEL_TRIES && f.need_labels; i++){
+            f.set_buttons("GYRO BALL", QString());
+        }
+        picture(f, false, true);
+        const std::optional<Thrown> t = f.throw_now();
+        check(t.has_value() && t->button == 1 && t->move.id != "GYRO_BALL" && f.move_of(0) != nullptr && f.move_of(0)->id == "GYRO_BALL",
+              "with one of two names read the other button is not its own");
+        f.name_mine("Togedemaru", 1468);            //  (with one name read its buttons are read again)
+        check(f.me_mon().species == "togedemaru" && f.need_labels && f.me_mon().charged.size() == 2 && f.own_moves.empty(), "the attacks of Togedemaru are not read again");
+        Fight g(team_of(first));                    //  one attack: its button is in the middle, its name read as two halves
+        g.set_foe("Altaria");
+        picture(g, true, false, true);
+        g.set_buttons("POWER-UP", "PUNCH");
+        const std::optional<Thrown> p = g.throw_now();
+        check(p.has_value() && p->move.id == "POWER_UP_PUNCH" && g.own_moves.empty(), "the button in the middle is not thrown for what it says");
+        picture(g, true, true);                     //  (two buttons after all)
+        g.need_labels = true;
+        g.set_buttons("GYRO BALL", "WILD CHARGE");
+        check(g.move_of(0) != nullptr && g.move_of(1) != nullptr && g.move_of(0)->id == "GYRO_BALL" && g.move_of(1)->id == "WILD_CHARGE",
+              "two buttons after one are not read");
+    }
+    {                                               //  it comes in, and another one comes in after it
+        Fight f(team_of(middle));
+        f.set_foe("Seismitoad");
+        const std::optional<LeadSwitch> sw = f.lead_switch();
+        check(sw.has_value() && sw->mon == 2 && sw->tile == 1, "Toxtricity does not make place for Oricorio when the third one is not known");
+        f.set_foe("Lanturn");
+        const Switched in = f.switch_in({{1468, 600}, {1497, 1100}}, 2);
+        check(in.mon.has_value() && in.tile.has_value(), "nobody is chosen when one of the two that are left is not known");
+        f.set_active(1468);
+        check(f.me == 1, "the name box shows the CP of the one that is not known: it is taken for " + f.me_mon().label());
+        picture(f, true, true);
+        const Switched next = f.switch_in({{1497, 850}}, 1);
+        check(next.mon == 2 && f.alive() == std::vector<int>{2}, "after it Oricorio does not come in");
+        //  The last one, no shields: no fight is given up on the stats of a stand-in.
+        Fight last(team_of(first));
+        last.set_foe("Lanturn");
+        last.dead = {1, 2};
+        last.team[1].hp = last.team[2].hp = 0;
+        last.my_shields = 0;
+        for (int i = 0; i < 6; i++){
+            picture(last, false, false, false, 0.05);
+        }
+        check(last.my_hp < 0.1 && !last.doomed().first && !last.hopeless(3).first, "the fight is given up without knowing who is on the field");
+    }
+    {                                               //  a name that is only like it: its attacks are kept when the name box says the same
+        Fight f(team_of({{"TASEDEMARIT", 1468}, {"TOXTRICITY", 1498}, {"ORICORIO", 1497}}));
+        check(f.me_mon().species == "togedemaru" && !f.me_mon().sure, "TASEDEMARIT (CP 1468) is not Togedemaru");
+        f.set_buttons("GYRO BALL", "WILD CHARGE");
+        check(f.labels_ok && f.own_moves.empty(), "the buttons of a Pokémon that is not certain are kept");
+        f.name_mine("Togedemaru", 1468);
+        check(f.me_mon().sure && f.labels_ok && f.own_learned && f.own_moves[0].size() == 2, "the name box says Togedemaru too, and its buttons are not kept");
+        Fight g(team_of({{"TASEDEMARIT", 1468}, {"TOXTRICITY", 1498}, {"ORICORIO", 1497}}));
+        g.know_moves({{0, {"GYRO_BALL", "WILD_CHARGE"}}});
+        g.name_mine("Heliolisk", 1468);
+        check(g.me_mon().species == "heliolisk" && !g.labels_ok && g.need_labels && g.own_moves.empty(), "it was another one, and it keeps the attacks of Togedemaru");
+    }
+    {                                               //  the CP of a tile was not read
+        Fight f(team_of({{"TOXTRICITY", 1498}, {"", 0}, {"ORICORIO", 1497}}));
+        f.set_foe("Lanturn");
+        f.name_mine("Toxtricity", 1498);
+        check(f.team[1].species.isEmpty(), "the name box of Toxtricity is taken for the one without a CP");
+        f.name_mine("Togedemaru", 1468);
+        f.set_active(1468);
+        check(f.team[1].species == "togedemaru" && f.team[1].cp == 1468 && f.me == 1, "the name box shows one that is none of the others: it is not taken for the "
+              "tile without a CP");
+    }
+    {                                               //  the team in mind may be another one (its CPs are not taken for those of the party): the name box tells
+        std::vector<Mon> mind = *Battle::team_from_party({{"Raichu", 1484}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {});
+        for (Mon& m : mind){
+            m.sure = false;
+            m.cp = 0;
+        }
+        Fight f(mind);
+        f.set_foe("Altaria");
+        f.one = true;
+        f.set_buttons("THUNDER", "PUNCH");
+        check(f.own_moves.empty(), "what its button says is kept for the Raichu in mind");
+        f.name_mine("Kecleon", 1495);
+        f.set_active(1495);
+        f.set_buttons("THUNDER", "PUNCH");
+        check(f.me == 0 && f.me_mon().species == "kecleon" && f.me_mon().cp == 1495 && f.own_moves.size() == 1 && f.own_moves[0] == QStringList{"THUNDER_PUNCH"},
+              "the name box says Kecleon, and it is " + f.me_mon().label());
+        f.name_mine("Lapras", 1489);                //  (and this one is there, with its own CP)
+        f.set_active(1489);
+        check(f.me == 2 && f.me_mon().sure && f.team[1].species == "stunfisk" && !f.team[1].sure, "the name box says Lapras, and on the field is " + f.me_mon().label());
+    }
+    {                                               //  a move that the species cannot have is that of another one: thrown, and not kept
+        Fight f(*Battle::team_from_party({{"Raichu", 1484}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {}));
+        f.one = true;
+        f.set_buttons("ICE", "BEAM");
+        check(f.labels_ok && f.me_mon().charged[0].id == "ICE_BEAM" && !f.own_learned && f.own_moves.empty(), "Ice Beam is kept as the attack of a Raichu");
+    }
+    {                                               //  the button says WEATHER BALL: that of the species, not the one of ice
+        Fight f(*Battle::team_from_party({{"Pelipper", 1490}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {}));
+        f.one = true;
+        f.set_buttons("WEATHER", "BALL");
+        check(f.me_mon().charged[0].id == "WEATHER_BALL_WATER" && f.own_learned, "WEATHER BALL of a Pelipper is " + f.me_mon().charged[0].name);
+    }
+    {                                               //  the duels with a stand-in come to an end
+        const Battle::Mon some = Battle::stand_in(0, 1468);
+        Battle::Mon foe;
+        check(Battle::foe_from_text("Lanturn", false, foe), "Lanturn is not in the data");
+        const double score = Battle::matchup(some, foe);
+        check(score > -1.01 && score < 1.01, QString("a stand-in scores %1").arg(score));
+    }
+    return wrong;
+}
+
 int run_fight_checks(const QString& golden, const QString& data, QStringList& report){
     QString error;
     if (!Battle::load_data(data, error)){
@@ -2191,6 +2473,7 @@ int run_fight_checks(const QString& golden, const QString& data, QStringList& re
         own(h.me == 1 && h.dead == std::set<int>{0} && h.team[1].hp > 0.7 * h.team[1].max_hp && h.team[2].hp > 0,
             "the name box shows Weezing and one ball is grey: it is still taken for fainted");
     }
+    wrong += check_unknown(report);
     report << QString("%1 fights of battle_fight.py (%2 calls): %3 differ").arg(fights.size()).arg(steps_done).arg(wrong);
     return wrong;
 }
