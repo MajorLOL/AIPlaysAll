@@ -14,7 +14,8 @@ local CONFIG = {
     port = 47801,       -- first port tried; the next CONFIG.port_tries - 1 ports are tried after it
     port_tries = 10,
     mode = "paced",     -- "paced": stall in the frame callback at the GRANT frame; "free": ignore GRANT
-    frame_path = nil,   -- FRAME screenshot file; nil = <TMPDIR>/mgba-bridge-<port>.png
+    frame_path = nil,   -- FRAME screenshot file; nil = the one the program asks for, or else
+                        -- mgba-bridge-<port>.png in the folder of TMPDIR, TEMP or TMP
     stall_limit_s = 30, -- a stall longer than this drops the grant and runs free (0 = no limit)
     clock = nil,        -- seconds clock for the stall limit; nil = os.time
 }
@@ -26,7 +27,7 @@ if type(MGBA_BRIDGE_CONFIG) == "table" then
 end
 
 local PROTOCOL_VERSION = "1"
-local BRIDGE_VERSION = "bridge-0.2"  -- 0.2: READ (AIPlaysAll)
+local BRIDGE_VERSION = "bridge-0.3"  -- 0.2: READ; 0.3: FRAME <path> (AIPlaysAll)
 local STATE_FLAGS = 31          -- C.SAVESTATE.ALL; includes SAVEDATA (the load default 29 does not)
 local KEY_MASK_MAX = 0x3FF      -- 10 GBA keys
 local MAX_LINE = 4096
@@ -43,6 +44,7 @@ local pending = {}      -- queued KEYS, sorted by frame: { frame = F, mask = M }
 local held = nil        -- mask the bridge holds; nil = leave the keys to mGBA's own input
 local applied_frame, applied_mask = nil, nil -- last time the held mask changed
 local read_frame, read_keys = nil, nil       -- frame and getKeys() at the last keysRead
+local picture = nil     -- the file of the last FRAME
 
 local function log(msg)
     console:log("[mgba-link] " .. msg)
@@ -62,13 +64,42 @@ local function now_s()
     return nil
 end
 
-local function frame_path()
+-- AIPlaysAll: Windows has no TMPDIR and normally no /tmp, but TEMP and TMP.
+local function temp_folder()
+    for _, name in ipairs({ "TMPDIR", "TEMP", "TMP" }) do
+        local dir = os and os.getenv and os.getenv(name)
+        if dir and dir ~= "" then
+            return (dir:gsub("[/\\]+$", ""))
+        end
+    end
+    return "/tmp"
+end
+
+-- "asked": the file the program sent with FRAME; nil or "" when it sent none (older programs).
+-- Only a .png: FRAME writes over the file, and other programs on this computer can connect too.
+local function frame_path(asked)
     if CONFIG.frame_path then
         return CONFIG.frame_path
     end
-    local dir = (os and os.getenv and os.getenv("TMPDIR")) or "/tmp"
-    dir = dir:gsub("/+$", "")
-    return dir .. "/mgba-bridge-" .. tostring(port) .. ".png"
+    if asked and asked:lower():find("%.png$") then
+        return asked
+    end
+    return temp_folder() .. "/mgba-bridge-" .. tostring(port) .. ".png"
+end
+
+-- AIPlaysAll: emu:screenshot() does not say that it could not write the file. A name with other
+-- letters than ASCII counts as there: on Windows mGBA takes it as UTF-8 and io.open does not, so
+-- only the program can tell.
+local function picture_is_there(path)
+    if not (io and io.open) or path:find("[\128-\255]") then
+        return true
+    end
+    local file = io.open(path, "rb")
+    if file == nil then
+        return false
+    end
+    file:close()
+    return true
 end
 
 local function close_socket(sock)
@@ -195,9 +226,19 @@ function handlers.KEYS(args)
     return "OK"
 end
 
-function handlers.FRAME(_)
-    local path = frame_path()
+function handlers.FRAME(_, line)
+    local path = frame_path(line:match("^%u+%s+(.-)%s*$"))
+    if path ~= picture then
+        -- An old file there must not pass for this picture.
+        if os and os.remove then
+            os.remove(path)
+        end
+        picture = path
+    end
     emu:screenshot(path)
+    if not picture_is_there(path) then
+        return "ERR cannot write the picture to " .. path
+    end
     return "FRAME " .. emu:currentFrame() .. " " .. SCREEN_W .. " " .. SCREEN_H .. " " .. path
 end
 

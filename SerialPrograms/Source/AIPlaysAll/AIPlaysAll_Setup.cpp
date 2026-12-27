@@ -19914,6 +19914,130 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(services.contains("the task-force, risk-free, disk-0123 and task-or-network-error"),
             "a word that only looks a little like a key stays");
 
+        //  The Trainer ID and the Secret ID of a save, in each form that the
+        //  programs of FireRed and LeafGreen write.
+        {
+            const QString line = "I2026-12-27 10:11:12.123456 - [Program]: ";
+            const QString ids = scrub_private_text(
+                line + "TID: 12321\r\n" +
+                line + "TID 12321, 8 possible SIDs.\r\n" +
+                line + "Trainer ID 12321, pidgey, level 5, 135 experience\r\n" +
+                line + "Trainer ID 12321: 678 away from 45654.\r\n" +
+                line + "Looking for Trainer ID 45654. New games that taught the timing before: 71.\r\n" +
+                "None of the possible SIDs is right for Trainer ID 12321. Compare the Trainer ID with the Trainer Card first.\n" +
+                line + "TrainerIdReader: read \"1232\", but a Trainer ID has five digits.\r\n" +
+                line + "SummaryNumberReader: read \"78987\", but a Trainer ID has five digits and is at most 65535.\r\n" +
+                line + "7337 Advances: 64646\r\n" +
+                line + "7341 Advances (97%): 646\r\n" +
+                "7343 Advances (<1%): 64646\n" +
+                line + "Found a target among 71: seed 0x1a2b, 7345 advances, shiny for SID 64646, 646 (57% of the SIDs left).\r\n" +
+                line + "Not shiny, so the SID is none of those the target was shiny for. SIDs left: 64646, 646, 6\r\n" +
+                line + "The SID is 64646, or one of the 7 others that give the same shinies.\r\n" +
+                "  TID: 12321\n  SIDS: \"7337 Advances: 64646\\n7339 Advances: 646\"\n  EARLIER_SIDS: \"64646, 646\"\n  TRAINER_IDS: \"45654\"\n"
+            );
+            checker.check(!ids.contains("1232") && !ids.contains("45654") && !ids.contains("78987") && ids.count("<trainer id>") == 11,
+                "a Trainer ID is taken out of what leaves the program");
+            checker.check(!ids.contains("646") && ids.count("<secret id>") == 8 && ids.contains("SIDs left: <secret id>\r\n"),
+                "a Secret ID too");
+            checker.check(
+                ids.contains("<trainer id>, 8 possible SIDs.") && ids.contains(", pidgey, level 5, 135 experience") && ids.contains(": 678 away from ") &&
+                ids.contains("before: 71.") && ids.contains("at most 65535.") && ids.contains("7341 Advances (97%): ") &&
+                ids.contains("seed 0x1a2b, 7345 advances, ") && ids.contains(" (57% of the SIDs left).") && ids.contains("or one of the 7 others"),
+                "and the numbers next to them stay"
+            );
+
+            //  A SID that was typed with something else around it or with a digit
+            //  too many, also in the Report.json of an error; and the options as
+            //  JSON, with a quote in what was typed.
+            const QString typed = scrub_private_text(
+                line + "Possible SIDs: \"SID 64646\" is not a SID: give numbers from 0 to 65535.\r\n" +
+                line + "SIDs from an earlier shiny: \"\"64646\", 646\" is not a SID: give numbers from 0 to 65535.\r\n" +
+                line + "Possible SIDs: 646466 is not a SID: a SID is a number from 0 to 65535.\r\n"
+                "[\"Message\", \"Possible SIDs: \\\"SID 64646 (97%)\\\" is not a SID: give numbers\"]\n"
+                "  \"TID\": 12321,\n  \"SIDS\": \"7337 Advances: 64646\\n7339 Advances: 646\",\n  \"TRAINER_IDS\": \"12321\"\n"
+                "  SIDS: \"\\\"64646\\\", 646\"\n"
+            );
+            checker.check(
+                typed ==
+                    line + "Possible SIDs: \"<secret id>\" is not a SID: give numbers from 0 to 65535.\r\n" +
+                    line + "SIDs from an earlier shiny: \"<secret id>\" is not a SID: give numbers from 0 to 65535.\r\n" +
+                    line + "Possible SIDs: <secret id> is not a SID: a SID is a number from 0 to 65535.\r\n"
+                    "[\"Message\", \"Possible SIDs: \\\"<secret id>\\\" is not a SID: give numbers\"]\n"
+                    "  \"TID\": <trainer id>,\n  \"SIDS\": \"<secret id>\",\n  \"TRAINER_IDS\": \"<trainer id>\"\n"
+                    "  SIDS: \"<secret id>\"\n",
+                "also what was typed wrong, and the options as JSON"
+            );
+
+            //  The programs of other games: SID Finder of Brilliant Diamond and
+            //  Shining Pearl, the shiny Eevee of XD and the boxes of HOME.
+            const QString bdsp = scrub_private_text(
+                line + "Numbers of six digits on the screen: 1. Text: ID No.|438358|Money 1 234\r\n" +
+                line + "ID No. 438358: TID 45142, SID 23456 (in PKHeX: TID 438358, SID 0234), 123 advances after the seeds.\r\n" +
+                line + "This ID No. does not belong to these seeds: 012345, 438358. If that is not your ID No., type the right one.\r\n" +
+                line + "The SID is 23456. Chance of a coincidence: 0.02%.\r\n"
+                "  ID_NO: 438358\n  \"ID_NO\": 438358,\n  TRAINER_ID: 438358\n  \"SECRET_ID\": 646,\n"
+            );
+            checker.check(
+                bdsp ==
+                    line + "Numbers of six digits on the screen: 1. Text: ID No.|######|Money # ###\r\n" +
+                    line + "ID No. <trainer id>: TID <trainer id>, SID <secret id> (in PKHeX: TID <trainer id>, SID <secret id>), "
+                        "<hidden> advances after the seeds.\r\n" +
+                    line + "This ID No. does not belong to these seeds: <trainer id>. If that is not your ID No., type the right one.\r\n" +
+                    line + "The SID is <secret id>. Chance of a coincidence: 0.02%.\r\n"
+                    "  ID_NO: <trainer id>\n  \"ID_NO\": <trainer id>,\n  TRAINER_ID: <trainer id>\n  \"SECRET_ID\": <secret id>,\n",
+                "the numbers of SID Finder for Brilliant Diamond and Shining Pearl are taken out, and the options of Shiny Value Finder"
+            );
+            const QString xd = scrub_private_text(
+                line + "Try 3: YES after 2 minutes, for a shiny one with ID 12321 (Quiet, male)\r\n" +
+                line + "The Eevee: ID 12321, nature ?, gender ?, stats ?/18/17/17/18/16\r\n" +
+                line + "Shiny: Quiet, male, ID 12321, IVs 31/18/17/17/18/16. The game waits on its summary. It is not saved yet. "
+                    "One thing on the summary was read differently (ID 12321, Quiet, male, stats 31/18/17/17/18/16): look at it.\r\n"
+            );
+            checker.check(
+                xd ==
+                    line + "Try 3: YES after 2 minutes, for a shiny one with ID <trainer id> (Quiet, male)\r\n" +
+                    line + "The Eevee: ID <trainer id>, nature ?, gender ?, stats ?/18/17/17/18/16\r\n" +
+                    line + "Shiny: Quiet, male, ID <trainer id>, IVs 31/18/17/17/18/16. The game waits on its summary. It is not saved yet. "
+                        "One thing on the summary was read differently (ID <trainer id>, Quiet, male, stats 31/18/17/17/18/16): look at it.\r\n",
+                "the Trainer ID of the shiny Eevee of XD is taken out"
+            );
+            const QString home = scrub_private_text(
+                line + "Original trainer ID: OCR Text: \"438358\" -> \"438358\" -> 438358\r\n" +
+                line + "(dex: 133 eevee level:50 gender:male ot_id:438358 ot_name:red nature:quiet )\r\n" +
+                line + "OCR Text: \"438358\" -> \"438358\" -> 438358\r\n"
+            );
+            checker.check(
+                home ==
+                    line + "Original trainer ID: OCR Text: \"######\" -> \"######\" -> ######\r\n" +
+                    line + "(dex: 133 eevee level:50 gender:male ot_id:<trainer id> ot_name:red nature:quiet )\r\n" +
+                    line + "OCR Text: \"438358\" -> \"438358\" -> 438358\r\n",
+                "and that of a Pokemon in HOME, but no other number that is read"
+            );
+
+            //  The digits, one a line: a stat gives its whole number after them.
+            const QString digit = line + "DigitReader: blob at x=12 -> digit 7 (RMSD=22.5)\r\n";
+            const QString hidden = line + "DigitReader: blob at x=12 -> digit <hidden> (RMSD=22.5)\r\n";
+            const QString skipped = line + "DigitReader: blob at x=9 skipped (best RMSD=95.1, threshold=80).\r\n";
+            const QString stat = line + "DigitReader: \"77\" -> 77\r\n";
+            checker.check(
+                scrub_private_text(digit + digit + skipped + digit + line + "Reading TID...\r\n") ==
+                    hidden + hidden + skipped + hidden + line + "Reading TID...\r\n" &&
+                scrub_private_text(digit).count("<hidden>") == 1,
+                "the digits of a Trainer ID are taken out"
+            );
+            checker.check(scrub_private_text(digit + skipped + digit + stat) == digit + skipped + digit + stat, "the digits of a stat stay");
+
+            const QString others =
+                line + "Target Advances: 12321\r\n" +
+                line + "In-game Advances: 12321 advances\r\n" +
+                line + "SIDs that fit: 12\r\n" +
+                line + "12 SIDs fit, the likeliest one is first. More Rare Candies or a second shiny leave fewer.\r\n" +
+                line + "Resets: 12321 - SIDs Ruled Out: 12 - SIDs Left: 12\r\n" +
+                "Trainer IDs: No Trainer ID fits 7????: the highest is 65535.\n"
+                "  SIDS: \"\"\n  ID_NO: 0\n  TRAINER_ID: 0\n  SECRET_ID: 0\n  ot_id:0\n";
+            checker.check(scrub_private_text(others) == others, "and no other number is");
+        }
+
         //  A key of any form that the program keeps, as the log could have it.
         const QString own_key = "Winter/Garden+42=";
         const QString line = "GET /v1/models?key=" + QString::fromLatin1(QUrl::toPercentEncoding(own_key)) + " as " + own_key + ".";

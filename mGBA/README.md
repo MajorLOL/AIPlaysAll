@@ -104,7 +104,10 @@ the scripting window.
 
 - **Picture:** the GBA picture (240x160) is scaled 6.5 times, without smoothing, into a 1920x1080
   frame at the place where the Switch version shows it. The readers of FRLG and of Ruby, Sapphire and
-  Emerald then see the same picture as on a console.
+  Emerald then see the same picture as on a console. It goes from mGBA to AIPlaysAll as a PNG in
+  the temporary folder of your computer. When it cannot be written or read, the log says so once,
+  with the file; `frame_path` at the top of the script names another file. On Windows the
+  `bridge.lua` of version 0.2 gives no picture: load the one of this version.
 - **Buttons:** the Pro Controller's A, B, L, R, Plus (Start), Minus (Select) and D-pad, and the left
   stick as D-pad past half way. The other buttons do nothing.
 - **Clock:** AIPlaysAll tells the emulator how far it may run (`GRANT`) about every 8 ms, two frames
@@ -115,7 +118,7 @@ the scripting window.
 
 ## The game's memory (FireRed and LeafGreen)
 
-With `bridge.lua` 0.2 (this build's) the program can also read the GBA's memory, without changing it
+With `bridge.lua` 0.2 or newer (this build's is 0.3) the program can also read the GBA's memory, without changing it
 (the command `READ`). AI Plays of FireRed and LeafGreen uses that: after every action the AI gets,
 next to what is read from the picture, the team (species, level, HP, status, shiny), the other side of
 a battle (a shiny is known at once), the badges, the Pokédex and the money. On a Switch this part is

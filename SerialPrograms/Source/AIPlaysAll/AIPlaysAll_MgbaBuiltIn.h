@@ -86,8 +86,9 @@ public:
         //  free (as bridge.lua's stall limit). 0 = no limit.
         std::chrono::seconds stall_limit = std::chrono::seconds(30);
 
-        //  FRAME writes the picture here as a PNG; empty = the temporary
-        //  folder, aiplaysall-mgba-<port>.png.
+        //  FRAME writes the picture here as a PNG; empty = the file the
+        //  client names, or else aiplaysall-mgba-<port>.png in the temporary
+        //  folder.
         std::string frame_path;
     };
 
@@ -174,7 +175,9 @@ private:
     void drop_client_locked(const std::string& reason);
     void take_place_locked(std::unique_ptr<MgbaCore>& core);
     void apply_due_locked(uint64_t frame);
-    std::string frame_path() const;
+    //  "asked": the file the client named with FRAME, or empty. Only a .png:
+    //  other programs on this computer can connect too.
+    std::string frame_path(const std::string& asked) const;
 
 private:
     Logger& m_logger;

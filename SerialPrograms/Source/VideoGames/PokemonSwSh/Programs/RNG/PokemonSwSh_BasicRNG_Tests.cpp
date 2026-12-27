@@ -55,7 +55,7 @@ public:
     {}
     virtual UnitTestResult run(Logger&, CancellableScope&) const override{
         Xoroshiro128Plus seeds(0x0123456789abcdef, 0xfedcba9876543210);
-        for (size_t range : {(size_t)0, (size_t)1, (size_t)2, (size_t)100, (size_t)300, (size_t)10000}){
+        for (size_t range : {(size_t)0, (size_t)1, (size_t)2, (size_t)100, (size_t)300, (size_t)10000, (size_t)50000}){
             for (size_t advances : {(size_t)0, (size_t)1, range / 2, range - range / 100, range}){
                 if (advances > range){
                     continue;

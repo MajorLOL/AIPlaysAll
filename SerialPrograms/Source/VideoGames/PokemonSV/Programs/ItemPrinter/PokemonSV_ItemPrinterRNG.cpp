@@ -47,7 +47,7 @@ ItemPrinterRNG_Descriptor::ItemPrinterRNG_Descriptor()
         "PokemonSV:ItemPrinterRNG",
         Pokemon::STRING_POKEMON + " SV", "Item Printer RNG",
         "Programs/PokemonSV/ItemPrinterRNG.html",
-        "Farm the Item Printer using RNG Manipulation.",
+        "Farm the Item Printer using RNG Manipulation. The Item Printer has to be fully upgraded first.",
         PanelQualityStanding::OFFICIAL,
         ProgramControllerClass::StandardController_PerformanceClassSensitive,
         FeedbackType::VIDEO_AUDIO,
@@ -125,13 +125,15 @@ ItemPrinterRNG::ItemPrinterRNG()
     )
     , DESIRED_ITEM_TABLE(
         "<b>Item Table:</b><br>"
-        "Input your desired item and desired quantity to the table.<br>"
+        "Input your desired item and desired quantity to the table. "
+        "The Item Printer has to be fully upgraded: before that, the same date gives other items.<br>"
         "Ensure you have enough BP and are maxed out on the following sandwich ingredients: Chorizo, Bananas, Mayonnaise, Whipped Cream. "
         "Also, ensure you have a strong lead pokemon for auto-battling, for farming materials.<br>"
         "If there are duplicate items in the table, only the higher quantity will be considered."
     )
     , DATE_SEED_TABLE(
         "<b>Rounds Table:</b><br>Run the following prints in order and repeat. "
+        "The Item Printer has to be fully upgraded: before that, the same date gives other items. "
         "Changes to this table take effect the next time the table starts from the beginning."
     )
     , DELAY_MILLIS(

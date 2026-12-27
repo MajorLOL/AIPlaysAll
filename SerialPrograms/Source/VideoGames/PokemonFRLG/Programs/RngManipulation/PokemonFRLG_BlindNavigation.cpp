@@ -61,6 +61,14 @@ static const Milliseconds FISHING_QUEUE_AHEAD = 1500ms;
 static const int64_t DEFAULT_ADVANCES_OFFSET = 160;
 static const int64_t SWEET_SCENT_ADVANCES_OFFSET = -352;
 
+// AIPlaysAll: with these legendary Pokemon a scene plays between the last button press and the moment the game makes the
+// Pokemon. Each frame of it is worth 2 advances. The birds take 2 frames there, so the offset is
+// DEFAULT_ADVANCES_OFFSET - 2 * (frames of the scene - 2). SWEET_SCENT_ADVANCES_OFFSET fits that too: 256 frames more.
+// The frames are calculated from the scripts, movements and sounds of the game (pret/pokefirered), not measured.
+static const int64_t LUGIA_ADVANCES_OFFSET  = -382;     // 273 frames: its waits, and its cry of 102 frames
+static const int64_t HOOH_ADVANCES_OFFSET   = -588;     // 376 frames: the step up of 16, its flight, and its cry of 61
+static const int64_t DEOXYS_ADVANCES_OFFSET = -832;     // 498 frames: the rock of 207, 7 slow steps of 31, and its cry of 56
+
 static uint64_t magikarp_fixed_duration(Language language){
     uint64_t duration = 7200; // 4000ms + 3000ms + 200ms
     if (language == Language::French){
@@ -621,17 +629,19 @@ IngameSequence get_ingame_sequence(PokemonFRLG_RngTarget target, Language langua
     case PokemonFRLG_RngTarget::articuno:
     case PokemonFRLG_RngTarget::zapdos:
     case PokemonFRLG_RngTarget::moltres:
-    case PokemonFRLG_RngTarget::lugia:
-    case PokemonFRLG_RngTarget::deoxys_attack:
-    case PokemonFRLG_RngTarget::deoxys_defense:
     case PokemonFRLG_RngTarget::staticencounter:
         return {"Static Encounter", STATIC_FIXED_DURATION, 0, DEFAULT_ADVANCES_OFFSET};
+    case PokemonFRLG_RngTarget::lugia:
+        return {"Lugia", STATIC_FIXED_DURATION, 0, LUGIA_ADVANCES_OFFSET};
+    case PokemonFRLG_RngTarget::deoxys_attack:
+    case PokemonFRLG_RngTarget::deoxys_defense:
+        return {"Deoxys", STATIC_FIXED_DURATION, 0, DEOXYS_ADVANCES_OFFSET};
     case PokemonFRLG_RngTarget::snorlax:
         return {"Snorlax", SNORLAX_FIXED_DURATION, MIN_PRESS_GAP, DEFAULT_ADVANCES_OFFSET};
     case PokemonFRLG_RngTarget::mewtwo:
         return {"Mewtwo", MEWTWO_FIXED_DURATION, MIN_PRESS_GAP, DEFAULT_ADVANCES_OFFSET};
     case PokemonFRLG_RngTarget::hooh:
-        return {"Ho-oh", HOOH_FIXED_DURATION, 0, DEFAULT_ADVANCES_OFFSET};
+        return {"Ho-oh", HOOH_FIXED_DURATION, 0, HOOH_ADVANCES_OFFSET};
     case PokemonFRLG_RngTarget::hypno:
         return {"Hypno", HYPNO_FIXED_DURATION, MIN_PRESS_GAP, DEFAULT_ADVANCES_OFFSET};
     case PokemonFRLG_RngTarget::sweetscent:
@@ -663,6 +673,14 @@ IngameSequence get_ingame_sequence(PokemonFRLG_RngTarget target, Language langua
 
 int64_t fixed_advances_offset(PokemonFRLG_RngTarget target){
     return get_ingame_sequence(target, Language::None).advances_offset;
+}
+
+uint64_t min_ingame_advances(PokemonFRLG_RngTarget target, Language language, double ingame_calibration){
+    const IngameSequence sequence = get_ingame_sequence(target, language);
+    // Each frame of in-game delay is worth 2 advances. Round up to the nearest 10 advances.
+    const double min_delay = double(sequence.fixed_duration + sequence.min_wait);
+    const double advances = min_delay * 2 / FRLG_FRAME_DURATION - ingame_calibration - double(sequence.advances_offset);
+    return advances <= 0 ? 0 : uint64_t(std::ceil(advances / 10)) * 10;
 }
 
 void check_timings(
@@ -714,9 +732,9 @@ void check_timings(
     }else{
         // each frame of in-game delay is worth 2 advances. Round up to the nearest 10 advances.
         uint64_t missing_advances = uint64_t(std::ceil((min_delay - timings.ingame_delay) * 2 / FRLG_FRAME_DURATION));
-        uint64_t min_ingame_advances = (ingame_advances + missing_advances + 9) / 10 * 10;
-        message += "With your current calibration, this target needs at least " + std::to_string(min_ingame_advances)
-            + " in-game advances (" + std::to_string(min_ingame_advances + continue_screen_frames)
+        uint64_t needed_advances = (ingame_advances + missing_advances + 9) / 10 * 10;
+        message += "With your current calibration, this target needs at least " + std::to_string(needed_advances)
+            + " in-game advances (" + std::to_string(needed_advances + continue_screen_frames)
             + " total). Check your advances and calibration or pick a new target.";
     }
     OperationFailedExceptionWithScreenshot::fire(

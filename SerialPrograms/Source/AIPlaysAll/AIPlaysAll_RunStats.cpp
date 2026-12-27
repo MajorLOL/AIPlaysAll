@@ -31,6 +31,7 @@
 #include "AIPlaysAll_Instances.h"
 #include "AIPlaysAll_Language.h"
 #include "AIPlaysAll_Panel.h"
+#include "AIPlaysAll_Scrub.h"
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_RunStats.h"
 
@@ -736,7 +737,7 @@ QWidget* make_runs_panel(QWidget* parent){
         show();
     });
     QObject::connect(copy, &QPushButton::clicked, page, [state, since_of, period](bool){
-        QApplication::clipboard()->setText(runs_as_text(state->runs, since_of(), period->currentText()));
+        QApplication::clipboard()->setText(scrub_private_text(runs_as_text(state->runs, since_of(), period->currentText())));
     });
     QObject::connect(clear, &QPushButton::clicked, page, [page, reload](bool){
         confirm_in_panel(page, tr_ui("Clear the list"),

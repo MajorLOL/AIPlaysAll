@@ -13,6 +13,25 @@ namespace PokemonFRLG{
 using namespace Pokemon;
 
 
+std::string english_seed_list_message(Language language){
+    switch (language){
+    case Language::Spanish:
+    case Language::French:
+    case Language::German:
+    case Language::Italian:
+        break;
+    default:
+        return "";
+    }
+    const std::string name = language_data(language).name;
+    return "There is no list of seeds for the " + name + " game yet, so this program uses the one that was measured on "
+        "the English game. It is not known whether the " + name + " game has the same seeds. "
+        "If the program keeps finding no matches although your settings are right, the seeds may be other ones. "
+        "What you can do then: if you have a seed that was measured on a " + name + " game, use RNG Helper and type the "
+        "delay of that seed yourself. Or hunt with a program that needs no seeds, such as Gift Reset (the starters too) "
+        "or Legendary Reset.";
+}
+
 std::string nonshiny_hit_message(){
     return "The target was hit, but it is not shiny for this save. "
         "If you picked a target that is not shiny on purpose, you have it now. "
@@ -84,6 +103,22 @@ std::string no_sid_left_message(uint16_t tid){
     return "None of the possible SIDs is right for Trainer ID " + std::to_string(tid) + ". "
         "Compare the Trainer ID with the Trainer Card first: with a mistyped one, every SID looks wrong. "
         "If it is right, give more SIDs, or run SID Helper again (that starts a new game, with a new Trainer ID).";
+}
+
+static std::string roamer_name(const std::string& slug){
+    return slug == "raikou" ? "Raikou" : slug == "entei" ? "Entei" : slug == "suicune" ? "Suicune" : "";
+}
+
+std::string other_roamer_message(const std::string& target, const std::string& caught){
+    const std::string wanted = roamer_name(target);
+    const std::string roams = roamer_name(caught);
+    if (wanted.empty() || roams.empty() || wanted == roams){
+        return "";
+    }
+    return "Target is set to " + wanted + ", but " + roams + " is the one that roams in this save. "
+        "The starter decides that: Entei for Bulbasaur, Suicune for Charmander, Raikou for Squirtle. "
+        "Set Target to " + roams + " and start again. The Target Seed and the Advances can stay: "
+        "they give each of the three the same nature and IVs.";
 }
 
 bool parent_ivs_not_set(const AdvIVs& parent_a, const AdvIVs& parent_b){

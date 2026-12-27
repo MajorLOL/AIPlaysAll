@@ -3,19 +3,23 @@
  *  From: https://github.com/PokemonAutomation/
  *
  *  What the RNG programs decide before and between two resets: the seed delay after a longer launch delay,
- *  whether a target can be reached at all, which method made an egg, how far a search looks, and what to say
- *  of a wild Pokemon that the game takes long to find.
+ *  whether a target can be reached at all, which method made an egg, whether a target gives an egg at all, how
+ *  far a search looks, what to say of a wild Pokemon that the game takes long to find or of a roaming one that is
+ *  not the target, whether the Pokemon that was caught is the target, the scenes of the legendary Pokemon, and the
+ *  games without a seed list of their own.
  *
  */
 
 #include <algorithm>
 #include <string>
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
+#include "PokemonFRLG_EggRngChecks.h"
 #include "PokemonFRLG_HardReset.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngTargetSearch.h"
+#include "PokemonFRLG_SeedsDatabase.h"
 #include "PokemonFRLG_WildPid.h"
 #include "PokemonFRLG_RngLoop_Tests.h"
 
@@ -256,6 +260,188 @@ public:
 };
 
 
+//  Eggs from outside this program: two that a player got on a real Sapphire cartridge (with an empty battery, so
+//  the seed is always 05A0), with the advances that were worked out for them, method Normal. FireRed and
+//  LeafGreen make an egg in the same way.
+class Test_RngCartridgeEggs : public UnitTest{
+public:
+    Test_RngCartridgeEggs()
+        : UnitTest("PokemonFRLG::RngLoop - Cartridge Eggs")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint16_t SEED = 0x05A0;
+        //  HP, Attack, Defense, Sp.Attack, Sp.Defense, Speed. The zeros are not known, and not in these eggs.
+        AdvIVs parent_a{0, 0, 4, 0, 31, 0};
+        AdvIVs parent_b{31, 31, 0, 31, 0, 31};
+        struct Known{
+            uint64_t held;
+            uint64_t pickup;
+            uint32_t pid;
+            AdvNature nature;
+            AdvIVs ivs;
+        };
+        for (const Known& known : {
+            Known{1219, 7290, 0x0C6F2AD9, AdvNature::Relaxed, {21, 31, 4, 31, 14, 3}},
+            Known{1211, 7281, 0xB8E52A64, AdvNature::Modest, {31, 25, 26, 31, 31, 31}},
+        }){
+            const std::string name = "The egg of held advance " + std::to_string(known.held) + ": ";
+            AdvRngEggSearcher searcher(SEED, known.held, SEED, known.pickup, AdvRngMethod::Method1);
+            const AdvPokemonResult egg = searcher.generate_pokemon(parent_a, parent_b);
+            if (egg.pid != known.pid){
+                return name + "PID " + to_hex_string(egg.pid);
+            }
+            if (egg.nature != known.nature){
+                return name + nature_to_string(egg.nature);
+            }
+            if (egg.ivs.hp != known.ivs.hp || egg.ivs.attack != known.ivs.attack || egg.ivs.defense != known.ivs.defense
+                || egg.ivs.spatk != known.ivs.spatk || egg.ivs.spdef != known.ivs.spdef || egg.ivs.speed != known.ivs.speed
+            ){
+                return name + "other IVs";
+            }
+            if (!no_egg_on_target_message(SEED, known.held, AdvEggCompatibility::medium, false).empty()){
+                return name + "it should not exist";
+            }
+        }
+        return true;
+    }
+};
+
+
+class Test_RngEggTarget : public UnitTest{
+public:
+    Test_RngEggTarget()
+        : UnitTest("PokemonFRLG::RngLoop - Egg Target")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint16_t SEED = 0x70FE;
+        using Compatibility = AdvEggCompatibility;
+
+        //  "roll": the number that the game draws there, which has to be below 20, 50 or 70.
+        struct Known{
+            uint64_t advances;
+            uint32_t roll;
+        };
+        for (const Known& known : {
+            Known{10000, 80}, Known{9999, 32}, Known{10001, 52}, Known{10003, 36}, Known{DEFAULT_HELD_ADVANCES, 0},
+        }){
+            const std::string name = "Held Advances " + std::to_string(known.advances) + ": ";
+            const uint32_t roll = (AdvRngSearcher(SEED, known.advances).state.s0 >> 16) * 100 / 0xffff;
+            if (roll != known.roll){
+                return name + "roll " + std::to_string(roll);
+            }
+            for (const auto& [compatibility, limit] : {
+                std::pair{Compatibility::low, 20u}, std::pair{Compatibility::medium, 50u}, std::pair{Compatibility::high, 70u}
+            }){
+                for (bool egg_waits : {false, true}){
+                    if (no_egg_on_target_message(SEED, known.advances, compatibility, egg_waits).empty() != (roll < limit)){
+                        return name + "wrong for a limit of " + std::to_string(limit);
+                    }
+                }
+            }
+        }
+
+        const std::vector<uint64_t> low = nearest_egg_advances(SEED, 10000, Compatibility::low, 3);
+        const std::vector<uint64_t> high = nearest_egg_advances(SEED, 10000, Compatibility::high, 3);
+        if (low != std::vector<uint64_t>{9993, 9995, 10009} || high != std::vector<uint64_t>{9998, 9999, 10001}){
+            return "Not the nearest advances";
+        }
+        for (uint64_t advances : nearest_egg_advances(SEED, MIN_HELD_ADVANCES, Compatibility::low, 3)){
+            if (advances < MIN_HELD_ADVANCES){
+                return "An advance that Held Advances does not take: " + std::to_string(advances);
+            }
+        }
+
+        struct Text{
+            uint64_t advances;
+            Compatibility compatibility;
+            bool egg_waits;
+            std::vector<std::string> wanted;
+            std::vector<std::string> unwanted;
+        };
+        const std::string none = "No Parent Compatibility gives an egg on this advance";
+        const std::string there = "on this very advance";
+        const std::string very_well = "\"The two seem to get along very well\" there is an egg on this very advance";
+        const std::string both = "With \"The two seem to get along\" or " + very_well;
+        const std::string ask = "ask the Day-Care Man";
+        const std::string wrong = "or the wrong Parent Compatibility";
+        for (const Text& text : {
+            Text{10000, Compatibility::low,     false, {"Held Seed 70FE", none, "9993, 9995 and 10009, but"}, {there, wrong}},
+            Text{10000, Compatibility::high,    false, {none, "9998, 9999 and 10001, but", "frames instead of advances"}, {there, wrong}},
+            Text{9999,  Compatibility::low,     false, {"can never give an egg", both, ask, "typing error", wrong}, {none}},
+            Text{10001, Compatibility::low,     false, {"With " + very_well, ask, wrong}, {none}},
+            //  While an egg waits the Day-Care Man says nothing of the parents.
+            Text{10001, Compatibility::medium,  true,  {"The egg that waits in the save", "With " + very_well}, {"can never give an egg", ask}},
+        }){
+            const std::string message =
+                no_egg_on_target_message(SEED, text.advances, text.compatibility, text.egg_waits);
+            for (const std::string& wanted : text.wanted){
+                if (message.find(wanted) == std::string::npos){
+                    return "\"" + wanted + "\" is not in: " + message;
+                }
+            }
+            for (const std::string& unwanted : text.unwanted){
+                if (message.find(unwanted) != std::string::npos){
+                    return "\"" + unwanted + "\" is in: " + message;
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
+class Test_RngEggMethodCounts : public UnitTest{
+public:
+    Test_RngEggMethodCounts()
+        : UnitTest("PokemonFRLG::RngLoop - Egg Method Counts")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const AdvRngMethod NORMAL = AdvRngMethod::Method1;
+        const AdvRngMethod SPLIT = AdvRngMethod::Method2;
+        const AdvRngMethod MIXED = AdvRngMethod::Method4;
+        EggMethodCounts counts;
+        //  The methods of the matches of each egg, and the line in the log after it.
+        struct Egg{
+            std::vector<AdvRngMethod> hits;
+            std::string message;
+        };
+        for (const Egg& egg : {
+            Egg{{NORMAL, MIXED}, ""},
+            Egg{{}, ""},
+            Egg{{NORMAL}, "Egg methods so far: Normal 1"},
+            Egg{{MIXED, MIXED}, "Egg methods so far: Normal 1, Mixed 1"},
+            Egg{{MIXED}, "Egg methods so far: Mixed 2, Normal 1"},
+            Egg{{MIXED, SPLIT}, "Egg methods so far: Mixed 2, Normal 1"},
+            Egg{{MIXED}, "Egg methods so far: Mixed 3, Normal 1"},
+        }){
+            std::vector<std::pair<AdvRngState, AdvRngState>> hits;
+            for (AdvRngMethod method : egg.hits){
+                //  The held state has the method of the target, not the one of the egg.
+                AdvRngState held{};
+                held.method = SPLIT;
+                AdvRngState pickup{};
+                pickup.method = method;
+                hits.emplace_back(held, pickup);
+            }
+            counts.add(hits);
+            if (counts.message() != egg.message){
+                return "\"" + counts.message() + "\" instead of \"" + egg.message + "\"";
+            }
+        }
+
+        EggMethodCounts first;
+        first.add(std::vector<std::pair<AdvRngState, AdvRngState>>(1));
+        if (!first.message().empty()){
+            return "One egg is not enough to say something";
+        }
+        return true;
+    }
+};
+
+
 class Test_RngWiderSearch : public UnitTest{
 public:
     Test_RngWiderSearch()
@@ -434,6 +620,242 @@ public:
     }
 };
 
+
+//  Several advances of one seed give the very same wild Pokemon.
+class Test_RngSamePokemon : public UnitTest{
+public:
+    Test_RngSamePokemon()
+        : UnitTest("PokemonFRLG::RngLoop - Same Pokemon on more advances")
+    {}
+
+    //  What the program searches with. "spread": how far each IV that was read can be off.
+    static AdvRngFilters filters_of(const AdvWildPokemonResult& pokemon, int spread){
+        auto range = [=](uint8_t iv){
+            return IvRange{int8_t(std::max(iv - spread, 0)), int8_t(std::min(iv + spread, 31))};
+        };
+        AdvRngFilters filters{};
+        filters.species = pokemon.species;
+        filters.level = pokemon.level;
+        filters.gender = AdvGender::Any;
+        filters.nature = pokemon.nature;
+        filters.ability = pokemon.ability;
+        filters.shiny = AdvShinyType::Any;
+        filters.method = AdvRngMethod::Any;
+        filters.ivs = {
+            range(pokemon.ivs.hp), range(pokemon.ivs.attack), range(pokemon.ivs.defense),
+            range(pokemon.ivs.spatk), range(pokemon.ivs.spdef), range(pokemon.ivs.speed),
+        };
+        return filters;
+    }
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const uint16_t SEED = 0x70FE;
+        const uint64_t ADVANCES = 10002;
+        const uint64_t RADIUS = 1024;
+
+        const std::vector<AdvEncounterSlot> route_1{
+            {"pidgey", 3, 3}, {"rattata", 3, 3}, {"pidgey", 3, 3}, {"rattata", 3, 3},
+            {"pidgey", 2, 2}, {"rattata", 2, 2}, {"pidgey", 3, 3}, {"rattata", 3, 3},
+            {"pidgey", 4, 4}, {"rattata", 4, 4}, {"pidgey", 5, 5}, {"rattata", 4, 4},
+        };
+        std::vector<AdvEncounterSlot> monean_chamber(12, AdvEncounterSlot{"unown-a", 25, 25});
+        monean_chamber[11].species = "unown-?";
+
+        struct Place{
+            std::string name;
+            const std::vector<AdvEncounterSlot>& slots;
+            std::vector<uint64_t> same;     //  The advances that give the target.
+        };
+        std::vector<uint64_t> chamber_advances{9980, 9982};
+        for (uint64_t c = 9986; c <= 10022; c += 2){
+            chamber_advances.emplace_back(c);
+        }
+        for (const Place& place : {
+            Place{"Route 1", route_1, {9990, 10002, 10122}},
+            Place{"Monean Chamber", monean_chamber, chamber_advances},
+        }){
+            const std::string name = place.name + ": ";
+            AdvRngWildSearcher searcher(SEED, ADVANCES, place.slots, AdvRngMethod::Method1);
+            const AdvWildPokemonResult target = searcher.generate_pokemon();
+            auto search = [&](const AdvWildPokemonResult& caught, int spread){
+                AdvRngFilters filters = filters_of(caught, spread);
+                return searcher.search(filters, {SEED}, ADVANCES - RADIUS, ADVANCES + RADIUS);
+            };
+            auto only_target = [&](const std::vector<AdvRngState>& hits){
+                return only_target_hits(hits, searcher, SEED, ADVANCES, target, false);
+            };
+
+            //  The target was caught.
+            const std::vector<AdvRngState> hits = search(target, 0);
+            std::vector<uint64_t> advances;
+            for (const AdvRngState& hit : hits){
+                advances.emplace_back(hit.advance);
+            }
+            if (advances != place.same){
+                return name + std::to_string(hits.size()) + " advances give the target";
+            }
+            std::vector<AdvRngState> left = only_target(hits);
+            if (left.size() != 1 || !have_hit_target(SEED, ADVANCES, left[0])){
+                return name + "the target is not known as the target";
+            }
+            if (methods_on_target(SEED, ADVANCES, left) != std::vector<AdvRngMethod>{AdvRngMethod::Method1}){
+                return name + "wrong method of the target";
+            }
+
+            //  The game used another method: the same PID and other IVs.
+            searcher.set_seed(SEED);
+            searcher.set_state_advances(ADVANCES);
+            searcher.state.method = AdvRngMethod::Method2;
+            left = only_target(search(searcher.generate_pokemon(), 0));
+            if (left.size() != 1 || methods_on_target(SEED, ADVANCES, left) != std::vector<AdvRngMethod>{AdvRngMethod::Method2}){
+                return name + "the other method is not seen";
+            }
+
+            //  The IVs are hardly known, so other Pokemon fit too: no hit.
+            const std::vector<AdvRngState> vague = search(target, 31);
+            left = only_target(vague);
+            if (vague.size() <= hits.size() || left != vague || all_equal(left)){
+                return name + "a hit although other Pokemon fit too";
+            }
+
+            //  One other Pokemon next to the target, on the same seed or on another one.
+            for (uint16_t seed : {SEED, uint16_t(SEED + 1)}){
+                std::vector<AdvRngState> two = hits;
+                AdvRngWildSearcher other(seed, ADVANCES + 1, place.slots, AdvRngMethod::Method1);
+                two.emplace_back(other.state);
+                if (only_target(two) != two){
+                    return name + "a hit although one other Pokemon fits too";
+                }
+            }
+
+            //  Another Pokemon was caught.
+            searcher.set_seed(SEED);
+            searcher.set_state_advances(ADVANCES + 1);
+            searcher.state.method = AdvRngMethod::Method1;
+            const std::vector<AdvRngState> missed = search(searcher.generate_pokemon(), 0);
+            left = only_target(missed);
+            if (missed.empty() || left != missed || std::any_of(left.begin(), left.end(), [&](const AdvRngState& hit){
+                return have_hit_target(SEED, ADVANCES, hit);
+            })){
+                return name + "a miss counts as a hit";
+            }
+        }
+        AdvRngWildSearcher searcher(SEED, ADVANCES, route_1);
+        if (!only_target_hits({}, searcher, SEED, ADVANCES, searcher.generate_pokemon(), false).empty()){
+            return "A search without matches gives a hit";
+        }
+        return true;
+    }
+};
+
+
+class Test_RngLegendaryScenes : public UnitTest{
+public:
+    Test_RngLegendaryScenes()
+        : UnitTest("PokemonFRLG::RngLoop - Scenes of the legendary Pokemon")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        struct Scene{
+            PokemonFRLG_RngTarget target;
+            int64_t frames;     //  From the last button press to the moment the game makes the Pokemon.
+            uint64_t duration;  //  What check_timings() asks for in ms.
+            uint64_t fewest;    //  In-game advances without a calibration.
+        };
+        for (const Scene& scene : {
+            Scene{PokemonFRLG_RngTarget::articuno,       2,   5000, 440},
+            Scene{PokemonFRLG_RngTarget::lugia,          273, 5000, 990},
+            Scene{PokemonFRLG_RngTarget::hooh,           376, 4000, 1070},
+            Scene{PokemonFRLG_RngTarget::deoxys_attack,  498, 5000, 1440},
+            Scene{PokemonFRLG_RngTarget::deoxys_defense, 498, 5000, 1440},
+        }){
+            const std::string name = "Scene of " + std::to_string(scene.frames) + " frames: ";
+            const int64_t offset = fixed_advances_offset(scene.target);
+            if (offset != 160 - 2 * (scene.frames - 2)){
+                return name + "an offset of " + std::to_string(offset);
+            }
+            for (double calibration : {0., -30., 50.5, -542., 5000.}){
+                //  As prepare_timings() works the delay out.
+                auto delay = [&](uint64_t advances){
+                    return (double(advances) + calibration + double(offset)) * FRLG_FRAME_DURATION / 2;
+                };
+                const uint64_t fewest = min_ingame_advances(scene.target, Language::English, calibration);
+                if (delay(fewest) < double(scene.duration)){
+                    return name + std::to_string(fewest) + " in-game advances are too few";
+                }
+                if (fewest > 0 && delay(fewest - 10) >= double(scene.duration)){
+                    return name + std::to_string(fewest) + " in-game advances are more than it needs";
+                }
+            }
+            const uint64_t uncalibrated = min_ingame_advances(scene.target, Language::English, 0);
+            if (uncalibrated != scene.fewest){
+                return name + "at least " + std::to_string(uncalibrated) + " in-game advances without a calibration";
+            }
+            //  "Fewest advances" of "Find the target myself" starts at 3000, with the 200 of the Continue screen.
+            if (200 + uncalibrated > 3000){
+                return name + "the default of Fewest advances is too low";
+            }
+        }
+        return true;
+    }
+};
+
+
+class Test_RngSeedListLanguage : public UnitTest{
+public:
+    Test_RngSeedListLanguage()
+        : UnitTest("PokemonFRLG::RngLoop - Language of the seed list")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        for (Language language : {
+            Language::English, Language::Japanese, Language::Spanish, Language::French, Language::German, Language::Italian,
+        }){
+            const std::string name = language_data(language).name;
+            const std::string message = english_seed_list_message(language);
+            const bool english_list = seeds_json_path(true, language) == seeds_json_path(true, Language::English);
+            if (message.empty() == (english_list && language != Language::English)){
+                return name + (message.empty() ? ": no message" : ": a message that is not needed");
+            }
+            if (!message.empty() && message.find("for the " + name + " game") == std::string::npos){
+                return name + ": the message does not name the game";
+            }
+        }
+        return true;
+    }
+};
+
+
+class Test_RngOtherRoamer : public UnitTest{
+public:
+    Test_RngOtherRoamer()
+        : UnitTest("PokemonFRLG::RngLoop - Other Roamer")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::string roamers[3][2] = {{"raikou", "Raikou"}, {"entei", "Entei"}, {"suicune", "Suicune"}};
+        for (const auto& target : roamers){
+            for (const auto& caught : roamers){
+                const std::string message = other_roamer_message(target[0], caught[0]);
+                const std::string start = "Target is set to " + target[1] + ", but " + caught[1] + " is the one that roams";
+                const bool right = target[0] == caught[0]
+                    ? message.empty()
+                    : message.find(start) == 0 && message.find("Set Target to " + caught[1]) != std::string::npos;
+                if (!right){
+                    return caught[1] + " with the target " + target[1] + ": \"" + message + "\"";
+                }
+            }
+            //  Not read, or another one of the same grass.
+            for (const char* caught : {"", "rattata", "pidgey"}){
+                if (!other_roamer_message(target[0], caught).empty()){
+                    return "Stops for \"" + std::string(caught) + "\"";
+                }
+            }
+        }
+        return true;
+    }
+};
+
 }
 
 
@@ -441,8 +863,15 @@ void add_tests_RngLoop(UnitTestDatabase& database){
     database.add<Test_RngLaunchDelay>();
     database.add<Test_RngParity>();
     database.add<Test_RngEggMethod>();
+    database.add<Test_RngCartridgeEggs>();
+    database.add<Test_RngEggTarget>();
+    database.add<Test_RngEggMethodCounts>();
     database.add<Test_RngWiderSearch>();
     database.add<Test_RngWildPid>();
+    database.add<Test_RngSamePokemon>();
+    database.add<Test_RngLegendaryScenes>();
+    database.add<Test_RngSeedListLanguage>();
+    database.add<Test_RngOtherRoamer>();
 }
 
 

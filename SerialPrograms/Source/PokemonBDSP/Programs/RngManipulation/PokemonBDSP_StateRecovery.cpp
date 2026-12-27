@@ -64,7 +64,10 @@ StateRecovery::StateRecovery()
         "<b>Characters that blink:</b><br>"
         "How many people at this location roll for blinks, including the player and ones "
         "off screen. Zero finds the number from the blinks (up to "
-        + std::to_string(MAX_AUTO_HUMANOIDS) + ").",
+        + std::to_string(MAX_AUTO_HUMANOIDS) + ").<br>"
+        "A " + STRING_POKEMON + " in the same room, walking behind you or standing there, also uses the "
+        "random numbers: then no state is found, even when every blink is read right. Let none walk "
+        "with you, and go one room back from one that stands there.",
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, MAX_AUTO_HUMANOIDS
     )
@@ -126,7 +129,9 @@ void StateRecovery::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     if (!recovery.success){
         throw UserSetupError(env.logger(),
             "Gave up: " + recovery.failure_reason + ". Check the overlay box is on the "
-            "player's eye, and that the log shows blinks arriving every few seconds."
+            "player's eye, and that the log shows blinks arriving every few seconds. If it does, there "
+            "may be a Pokemon in the room, walking behind you or standing there: it uses the random "
+            "numbers too. Let none walk with you, go one room back, and start again."
         );
     }
 

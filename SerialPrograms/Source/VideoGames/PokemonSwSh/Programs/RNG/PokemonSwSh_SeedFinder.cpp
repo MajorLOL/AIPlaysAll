@@ -62,7 +62,7 @@ SeedFinder::SeedFinder()
     , MAX_ADVANCES(
         "<b>Max Advances:</b>",
         LockMode::LOCK_WHILE_RUNNING,
-        10000
+        50000
     )
     , m_advanced_options(
         "<font size=4><b>Advanced Options:</b> You should not need to touch anything below here.</font>"
