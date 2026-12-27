@@ -8,6 +8,8 @@
 #define PokemonAutomation_PokemonSV_AutoStoryTools_H
 
 #include <functional>
+#include <optional>
+#include <string>
 #include "CommonFramework/Language.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
@@ -86,11 +88,20 @@ enum class NavigationStopCondition{
 // };
 
 
+//  AIPlaysAll: the choices of a new game, besides its language.
+struct NewGameCharacter{
+    size_t look = 0;        //  0 to 7, see PokemonSV_AutoStoryNewGame.h.
+    std::string name;
+};
+
 struct AutoStoryOptions{
     Language language;
     StarterChoice starter_choice;
     EventNotificationOption& notif_status_update;
     EventNotificationOption& notif_error_recoverable;
+    //  AIPlaysAll: nothing if the program does not make the choices of a new game:
+    //  then the first checkpoint starts in the intro cutscene.
+    std::optional<NewGameCharacter> new_game = std::nullopt;
 };
 
 class AutoStory_Segment {

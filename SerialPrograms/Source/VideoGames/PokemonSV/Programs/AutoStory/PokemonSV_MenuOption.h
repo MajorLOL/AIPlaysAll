@@ -14,6 +14,7 @@
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
 #include "VideoGames/PokemonSV/Inference/Dialogs/PokemonSV_GradientArrowDetector.h"
 #include "PokemonSV_MenuOptionDatabase.h"
+#include "PokemonSV_MenuOptionPath.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -30,10 +31,16 @@ public:
     );
 
     // change all settings as per options
+    // AIPlaysAll: the settings of the camera are left out when the game does not have them (before version 2.0.1).
     void set_options(
         const std::vector<std::pair<MenuOptionItemEnum, std::vector<MenuOptionToggleEnum>>>& options) const;
 
     std::string read_option(const ImageViewRGB32& cropped) const;
+
+    //  AIPlaysAll: for setting the options without reading them. Call it with
+    //  the cursor on the item below Horizontal Camera Controls. False when that
+    //  is Autosave: a game before version 2.0.1. True when it cannot be read.
+    bool has_camera_settings() const;
 
 private:
 
@@ -46,8 +53,10 @@ private:
     ) const;
 
     //  Move to the target_option. 
-    //  Returns empty string if not found.
-    void move_to_option(const MenuOptionItemEnum target_option) const;
+    //  AIPlaysAll: Returns false if this game does not have it.
+    bool move_to_option(const MenuOptionItemEnum target_option, MenuOptionPath& path) const;
+
+    void log_no_camera_settings() const;
 
     int16_t read_number(Logger& logger, const ImageViewRGB32& cropped) const;
 

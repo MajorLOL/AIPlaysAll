@@ -61,6 +61,8 @@ public:
 
     bool is_main_story_start_point_indoors();
 
+    AutoStoryOptions story_options();
+
 private:
     virtual void on_config_value_changed(void* object) override;
 
@@ -100,6 +102,20 @@ private:
     StaticTextOption START_CHECKPOINT_DESCRIPTION;
     StaticTextOption END_CHECKPOINT_DESCRIPTION;
 
+
+    //  AIPlaysAll: the choices of a new game. 0 to 7, as in NewGameCharacter.
+    enum class PlayerLook{
+        LOOK_1,
+        LOOK_2,
+        LOOK_3,
+        LOOK_4,
+        LOOK_5,
+        LOOK_6,
+        LOOK_7,
+        LOOK_8,
+    };
+    EnumDropdownOption<PlayerLook> PLAYER_LOOK;
+    StringOption PLAYER_NAME;
 
     EnumDropdownOption<StarterChoice> STARTERCHOICE;
 

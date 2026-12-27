@@ -45,10 +45,41 @@ MenuOption::MenuOption(
 void MenuOption::set_options(
     const std::vector<std::pair<MenuOptionItemEnum, std::vector<MenuOptionToggleEnum>>>& options
 ) const{
+    MenuOptionPath path;
+    bool logged_no_camera_settings = false;
     for (std::pair<MenuOptionItemEnum, std::vector<MenuOptionToggleEnum>> option : options){
-        move_to_option(option.first);
-        set_target_option(option.second);
+        if (move_to_option(option.first, path)){
+            set_target_option(option.second);
+        }else if (!logged_no_camera_settings){
+            log_no_camera_settings();
+            logged_no_camera_settings = true;
+        }
     }
+}
+
+void MenuOption::log_no_camera_settings() const{
+    m_stream.log_warning(
+        "The Options of this game do not have Camera Support, Camera Interpolation and Camera Distance: "
+        "they came with version 2.0.1 of Scarlet and Violet. They are skipped, the other options are set. "
+        "Updating the game is recommended: this program was made with a newer version.",
+        COLOR_ORANGE
+    );
+    m_stream.overlay().add_log("Old version of the game: please update it.", COLOR_ORANGE);
+}
+
+bool MenuOption::has_camera_settings() const{
+    m_context.wait_for_all_requests();
+    m_context.wait_for(400ms);
+    try{
+        if (read_option_item() != menu_option_item_lookup_by_enum(MenuOptionItemEnum::AUTOSAVE).slug){
+            return true;
+        }
+    }catch (OperationFailedException&){
+        m_stream.log("MenuOption::has_camera_settings(): Unable to read the item. Assuming that the game has them.");
+        return true;
+    }
+    log_no_camera_settings();
+    return false;
 }
 
 void MenuOption::set_target_option(const std::vector<MenuOptionToggleEnum>& target_option_toggle_list) const{
@@ -180,17 +211,20 @@ std::string MenuOption::read_option_toggle() const{
 }
 
 
-void MenuOption::move_to_option(const MenuOptionItemEnum target_option_enum) const{
-    std::string current_option_slug = read_option_item();
-    MenuOptionItem current_option = menu_option_item_lookup_by_slug(current_option_slug);
+bool MenuOption::move_to_option(const MenuOptionItemEnum target_option_enum, MenuOptionPath& path) const{
+    for (size_t attempt = 0; attempt < 10; attempt++){
+        if (!path.has_item(target_option_enum)){
+            return false;
+        }
 
-    const MenuOptionItem& target_option = menu_option_item_lookup_by_enum(target_option_enum);
-    std::string target_option_slug = target_option.slug;
-    int diff = target_option.index - current_option.index;
-    // cout << "target_option diff: " << std::to_string(target_option.index) << endl;
-    // cout << "current_option diff: " << std::to_string(current_option.index) << endl;
-    // cout << "diff: " << std::to_string(diff) << endl;
-    while (diff != 0){
+        std::string current_option_slug = read_option_item();
+        MenuOptionItemEnum current_option_enum = menu_option_item_lookup_by_slug(current_option_slug).enum_value;
+        int diff = path.next_presses(current_option_enum, target_option_enum);
+        // cout << "diff: " << std::to_string(diff) << endl;
+        if (current_option_enum == target_option_enum){
+            return true;
+        }
+
         // move cursor in direction of target_option
         if (diff > 0){
             for (size_t i = 0; i < (size_t)diff; i++){
@@ -202,11 +236,14 @@ void MenuOption::move_to_option(const MenuOptionItemEnum target_option_enum) con
                 pbf_press_dpad(m_context, DPAD_UP, 80ms, 400ms);
             }
         }
-        current_option_slug = read_option_item();
-        current_option = menu_option_item_lookup_by_slug(current_option_slug);
-        diff = target_option.index - current_option.index;
-        // cout << "diff: " << std::to_string(diff) << endl;
     }
+
+    OperationFailedExceptionWithScreenshot::fire(
+        ErrorReportMode::SEND_ERROR_REPORT,
+        "MenuOption::move_to_option(): Unable to move to \"" +
+        menu_option_item_lookup_by_enum(target_option_enum).slug + "\" after 10 attempts.",
+        m_stream
+    );
 }
 
 

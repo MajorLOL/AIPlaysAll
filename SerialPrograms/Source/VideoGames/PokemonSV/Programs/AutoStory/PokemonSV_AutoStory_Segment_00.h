@@ -39,6 +39,15 @@ public:
 // end: stood up from chair. Walked to left side of room.
 void checkpoint_00(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
+// AIPlaysAll: the same, from any of the screens before the cutscene: the title, the choice of the language,
+// the look or the name, "Ready!", the enrollment form.
+// It saves at the end. Until then there is no save to go back to, so when something fails it opens the game again
+// and makes the choices again.
+void checkpoint_00_new_game(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    const AutoStoryOptions& options, AutoStoryStats& stats
+);
+
 
 }
 }
