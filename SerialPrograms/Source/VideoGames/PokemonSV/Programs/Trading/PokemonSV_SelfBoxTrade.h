@@ -10,6 +10,7 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_MultiSwitchProgram.h"
+#include "NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -35,6 +36,8 @@ private:
 
     SimpleIntegerOption<uint8_t> START_ROW;
     SimpleIntegerOption<uint8_t> START_COL;
+
+    ConnectWithCodeOption CONNECT_WITH_CODE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;

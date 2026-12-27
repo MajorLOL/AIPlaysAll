@@ -1495,6 +1495,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_DateChangeDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_NumberPadReader.h
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.cpp
@@ -1556,6 +1558,14 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.cpp
     Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_SystemKeyboardTyping.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeFlow.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradePrograms.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTradeWords.h
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.cpp
+    Source/NintendoSwitch/Programs/LinkTrade/NintendoSwitch_LinkTrade_Tests.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp
@@ -3363,6 +3373,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_OverworldWatcher.h
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.cpp
     Source/VideoGames/PokemonLZA/Programs/TestPrograms/PokemonLZA_TestBoxCellInfo.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_BoxTradeWithCode.h
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.cpp
+    Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_LinkTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.cpp
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_SelfBoxTrade.h
     Source/VideoGames/PokemonLZA/Programs/Trading/PokemonLZA_TradeRoutines.cpp
@@ -3895,6 +3909,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/TeraRaids/PokemonSV_TeraSelfFarmer.h
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.cpp
     Source/VideoGames/PokemonSV/Programs/TestPrograms/PokemonSV_SoundListener.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_BoxTradeWithCode.h
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.cpp
+    Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_LinkTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.cpp
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_SelfBoxTrade.h
     Source/VideoGames/PokemonSV/Programs/Trading/PokemonSV_TradeRoutines.cpp
