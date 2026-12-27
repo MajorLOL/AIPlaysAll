@@ -68,7 +68,9 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         "start" starts it without waiting for the game to be up (monkey can take half a
                                         minute), "state" says how that start is going ({running, code, error}), "end" lets
                                         go of the start command that still runs, "list" (no package) says which Pokemon GO
-                                        apps are installed ({packages}: the Play Store one first)
+                                        apps are installed ({packages}: the Play Store one first), "games" (no package)
+                                        which of all the apps it may start are. The other games that AIPlaysAll has
+                                        programs for (OTHER_GAMES) are closed and started the same way
 
 Only the standard library is used. Part of AIPlaysAll
 (https://github.com/MajorLOL/AIPlaysAll); MIT license like the rest of this folder.
@@ -94,7 +96,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = "0.7.0"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
-FEATURES = ("tap_kind", "app", "touch", "app_list", "heat", "power", "display", "audio", "screen_jpeg", "finger", "video_h264", "scrcpy_touch", "tls")
+FEATURES = ("tap_kind", "app", "touch", "app_list", "heat", "power", "display", "audio", "screen_jpeg", "finger", "video_h264", "scrcpy_touch", "tls",
+            "app_games")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
 DISPLAY_WAS = re.compile(r"[0-9]{1,5}x[0-9]{1,5}\Z")
 DISPLAY_RECORD_BYTES = 64 * 1024
@@ -162,8 +165,19 @@ AUDIO_FIRST_SOUND_SECONDS = 12
 
 #  The apps that /v1/app may close and start: the Pokemon GO of the Play Store and the other stores.
 APP_PACKAGE = re.compile(r"^com\.nianticlabs\.pokemongo[A-Za-z0-9._]{0,60}\Z")
-APP_ACTIONS = ("stop", "start", "state", "end", "list")
+#  The other games that AIPlaysAll has programs for: Arknights and Azur Lane (the English ones, whose words the programs read) and
+#  Fate/Grand Order (each region is an app of its own). The same list is in AIPlaysAll_PhoneUsb.cpp.
+OTHER_GAMES = re.compile(r"^com\.(YoStarEN\.(Arknights|AzurLane)"
+                         r"|(aniplex\.fategrandorder|bilibili\.fatego|komoe\.fgomycard|netmarble\.fgok)[A-Za-z0-9._]{0,40})\Z")
+APP_ACTIONS = ("stop", "start", "state", "end", "list", "games")
 APP_MAIN = "com.nianticlabs.pokemongo"      #  the Play Store version: always first in the list
+
+
+def app_allowed(package):
+    """May /v1/app close and start this app?"""
+    return bool(APP_PACKAGE.match(package) or OTHER_GAMES.match(package))
+
+
 APP_ERROR_BYTES = 2000      #  how much of what the start command wrote as an error is told
 #  The keys a program may press (Android's key events). Others by their number, 0 to 300.
 KEYS = {
@@ -1647,7 +1661,7 @@ class Phone:
         self.adb.quick("input", "keyevent", KEYS["WAKEUP"])
 
     def app(self, body):
-        """Close or start the Pokemon GO app; what it says goes in the answer."""
+        """Close or start the app of a game; what it says goes in the answer."""
         action = body.get("action")
         package = body.get("package")
         if action not in APP_ACTIONS:
@@ -1657,8 +1671,12 @@ class Phone:
             out = self.adb.run("shell", "pm", "list", "packages", "pokemongo")
             found = {line.split(":", 1)[1].strip() for line in out.splitlines() if line.startswith("package:")}
             return {"packages": sorted((p for p in found if APP_PACKAGE.match(p)), key=lambda p: (p != APP_MAIN, p))}
-        if not isinstance(package, str) or not APP_PACKAGE.match(package):
-            raise AgentError(400, "package is the name of a Pokemon GO app (com.nianticlabs.pokemongo...)")
+        if action == "games":
+            out = self.adb.run("shell", "pm", "list", "packages")
+            found = {line.split(":", 1)[1].strip() for line in out.splitlines() if line.startswith("package:")}
+            return {"packages": sorted((p for p in found if app_allowed(p)), key=lambda p: (p != APP_MAIN, p))}
+        if not isinstance(package, str) or not app_allowed(package):
+            raise AgentError(400, "package is the name of a Pokemon GO app (com.nianticlabs.pokemongo...) or of another game that has a program")
         with self._launch_lock:
             if action == "stop":
                 self.adb.run("shell", "am", "force-stop", package)
