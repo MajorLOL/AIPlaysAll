@@ -13,6 +13,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 
@@ -50,6 +51,7 @@ private:
 
     BooleanCheckBoxOption TAKE_VIDEO;
 
+    AIPlaysAll::HuntPaceOption PACE;
     AIPlaysAll::ResetPicturesOption RESET_PICTURES;
     ResetWaitOption RESET_WAIT{true};
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;

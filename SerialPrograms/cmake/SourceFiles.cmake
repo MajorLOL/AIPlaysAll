@@ -2037,6 +2037,14 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Packages.h
     Source/AIPlaysAll/AIPlaysAll_ShinyClip.cpp
     Source/AIPlaysAll/AIPlaysAll_ShinyClip.h
+    Source/AIPlaysAll/AIPlaysAll_ShinyFilter.cpp
+    Source/AIPlaysAll/AIPlaysAll_ShinyFilter.h
+    Source/AIPlaysAll/AIPlaysAll_HuntLog.cpp
+    Source/AIPlaysAll/AIPlaysAll_HuntLog.h
+    Source/AIPlaysAll/AIPlaysAll_HuntOverview.cpp
+    Source/AIPlaysAll/AIPlaysAll_HuntOverview.h
+    Source/AIPlaysAll/AIPlaysAll_HuntPace.cpp
+    Source/AIPlaysAll/AIPlaysAll_HuntPace.h
     Source/AIPlaysAll/AIPlaysAll_Setup.cpp
     Source/AIPlaysAll/AIPlaysAll_Setup.h
     Source/AIPlaysAll/AIPlaysAll_Logo.cpp
@@ -2082,6 +2090,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_FrameReplay.h
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.cpp
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.h
+    Source/AIPlaysAll/AIPlaysAll_Gen3Wild.cpp
+    Source/AIPlaysAll/AIPlaysAll_Gen3Wild.h
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.h
     Source/AIPlaysAll/AIPlaysAll_MgbaCore.cpp
@@ -2908,6 +2918,10 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan_Tests.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StarterRng.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_StaticRng.cpp
@@ -2924,6 +2938,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryReset.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryRunAway.cpp
@@ -2942,6 +2958,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.h
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.h
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.cpp
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.h
     Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_ReadBattleLevelUp.cpp

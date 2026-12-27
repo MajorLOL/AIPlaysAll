@@ -136,6 +136,7 @@ LegendaryRunAwayEmerald::LegendaryRunAwayEmerald()
     PA_ADD_STATIC(SHINY_REQUIRES_AUDIO);
     PA_ADD_OPTION(TARGET);
     PA_ADD_OPTION(TAKE_VIDEO);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
     PA_ADD_STATIC(m_advanced_options);
@@ -582,8 +583,10 @@ void LegendaryRunAwayEmerald::reset_lugia(SingleSwitchProgramEnvironment& env, P
 void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
     LegendaryRunAwayEmerald_Descriptor::Stats& stats = env.current_stats<LegendaryRunAwayEmerald_Descriptor::Stats>();
 
-    shiny_sound_check(env.console);
+    shiny_sound_check(env.console, context);
     home_black_border_check(env.console, context);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     /*
     * Text speed fast, battle animations off
@@ -641,6 +644,7 @@ void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProCo
         context.wait_for_all_requests();
         
         bool legendary_shiny = handle_encounter(env.console, context, true);
+        pace.looked(legendary_shiny);
         if (legendary_shiny){
             stats.shinies++;
             env.update_stats();
@@ -654,7 +658,7 @@ void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProCo
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon it is.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );
@@ -695,6 +699,8 @@ void LegendaryRunAwayEmerald::program(SingleSwitchProgramEnvironment& env, ProCo
 
         stats.resets++;
         env.update_stats();
+        //  AIPlaysAll: this program had the option for it, and sent none.
+        send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE);
     }
     if (GO_HOME_WHEN_DONE){
         pbf_press_button(context, BUTTON_HOME, 200ms, 1000ms);

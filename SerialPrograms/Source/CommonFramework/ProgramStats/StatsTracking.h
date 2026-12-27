@@ -10,6 +10,7 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <mutex>
 #include <atomic>
 
 namespace PokemonAutomation{
@@ -36,6 +37,16 @@ public:
 
     void parse_and_append_line(const std::string& line);
 
+    // AIPlaysAll: a remark of the program behind the stats on the UI, such as
+    // the pace of a shiny hunt. Not in the logs and not saved to the stats file.
+    // Leave ": <number>" out of it: that is read as a stat.
+    void set_note(std::string note);
+    std::string note() const;
+
+
+private:
+    mutable std::mutex m_note_lock;
+    std::string m_note;
 
 protected:
 //    static constexpr bool HIDDEN_IF_ZERO = true;

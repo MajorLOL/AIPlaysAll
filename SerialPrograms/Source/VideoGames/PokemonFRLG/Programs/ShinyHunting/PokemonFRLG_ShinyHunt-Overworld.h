@@ -13,7 +13,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
-#include "PokemonFRLG_SpeciesTally.h"
+#include "PokemonFRLG_WildHunt.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
 
 
@@ -59,6 +59,7 @@ private:
 
     BooleanCheckBoxOption TAKE_VIDEO;
     SpeciesTallyOption SPECIES_TALLY;
+    AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_SHINY;

@@ -310,6 +310,19 @@ bool is_friend_list(Loop::Host& host, const cv::Mat& img){
     return top.contains("FRIENDS") && (top.contains("SOCIAL") || (top + " ").contains("ME ") || top.contains("PARTY"));
 }
 
+bool shows_friend_list(const Nav::Lines& lines){
+    static const std::set<QString> TABS{"ME", "FRIENDS", "SOCIAL", "PARTY"};
+    std::set<QString> read;
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            if (w.y < 420 && TABS.count(w.text) != 0){
+                read.insert(w.text);
+            }
+        }
+    }
+    return read.size() >= 2;
+}
+
 bool same_list(const cv::Mat& a, const cv::Mat& b){
     const auto texts = [](const cv::Mat& img){
         const cv::Mat region = img.empty() ? cv::Mat() : part(img, 380, 1750, 480, 1640);
@@ -360,6 +373,9 @@ QJsonObject state_json(const State& state){
     if (state.scrolled > 0){
         o.insert("scrolled", state.scrolled);
     }
+    if (!state.failed.isEmpty()){
+        o.insert("failed", QJsonArray::fromStringList(state.failed));
+    }
     return o;
 }
 
@@ -381,6 +397,7 @@ State load_gift_state(Host& host){
         if (o.value("day").isString() && o.value("day").toString() == st.day){
             st.sent = list_of(o.value("sent"));
             st.opened = list_of(o.value("opened"));
+            st.failed = list_of(o.value("failed"));     //  (forgotten the next day)
             st.open_blocked = o.value("open_blocked").toBool();
             st.send_blocked = o.value("send_blocked").toBool();
         }
@@ -457,6 +474,23 @@ bool is_profile_top(const Nav::Lines& lines, const QString& name){
     return named && level;
 }
 
+bool is_profile(const Nav::Lines& lines, const QString& name){
+    if (is_friendship_screen(lines)){
+        return false;
+    }
+    if (is_profile_top(lines, name) || any_text(lines, {"SEND", "GIFT"})){
+        return true;
+    }
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            if (w.text == "FRIENDSHIP" || (w.text == "LEVEL" && w.x > FRIENDSHIP_LEVEL_X)){
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 int profile_swipe_y(const Nav::Lines& lines, int y){
     std::optional<int> fy;
     for (const Nav::Line& line : lines){
@@ -495,6 +529,20 @@ bool profile_name_ok(Host& host, const cv::Mat& img, const QString& name){
     return !any;
 }
 
+namespace{
+
+//  Is the gift of a friend on the screen?  The green button of a gift says so, or a lot of pink: but not when the text is that of the profile, because an
+//  outfit or a buddy can be pink too.
+bool gift_shown(Host& host, const cv::Mat& img, const Friend& f){
+    const bool pink = is_gift_screen(img);
+    if (!pink && !f.gift){
+        return false;
+    }
+    return pill_button(img).has_value() || (pink && !is_profile(host.ocr_lines(img), f.name));
+}
+
+}
+
 bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, State& state){
     const QString& name = f.name;
     if (f.y > FRIEND_LAST_Y){                           //  (the last row: its name can stand right next to the X button)
@@ -504,11 +552,15 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     }
     host.sleep(3.5);
     cv::Mat img = host.screenshot();
-    bool gift = is_gift_screen(img) || (f.gift && pill_button(img).has_value());    //  tapping a friend with a gift opens the gift
+    bool gift = gift_shown(host, img, f);               //  tapping a friend with a gift opens the gift
     if (f.gift && !gift){                               //  not (yet): a slow phone gets a second look
         host.sleep(GIFT_LOOK_AGAIN);
         img = host.screenshot();
-        gift = is_gift_screen(img) || pill_button(img).has_value();
+        gift = gift_shown(host, img, f);
+    }
+    if (!gift && is_gift_screen(img)){
+        host.save_picture("g_gift_pink.png", img);
+        host.log("gifts: the profile of " + name + " is as pink as a gift, but it is the profile");
     }
     if (!gift && !profile_name_ok(host, img, name)){
         host.save_picture("g_friend_wrong.png", img);
@@ -528,6 +580,13 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     }
 
     bool message_closed = false;                        //  a message over the gift (the bag is full, the limit of the day) was closed
+    bool tapped = false;                                //  the last thing that was done is a tap in the middle of the screen
+    cv::Mat closed;                                     //  the gift that was closed with BACK, as it was on the screen
+    const auto went_wrong = [&]{
+        if (!state.failed.contains(name)){
+            state.failed << name;
+        }
+    };
     if (gift){
         std::optional<Button> btn = pill_button(img);
         if (!btn.has_value() && is_gift_screen(img)){
@@ -538,9 +597,12 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
             host.sleep(6);
             img = host.screenshot();
             host.save_picture("g_gift_opened.png", img);
-            const Nav::Lines lines = host.ocr_lines(img);
-            if (is_gift_screen(img) && !any_text(lines, {"LIMIT"})){
+            Nav::Lines lines = host.ocr_lines(img);
+            if (is_gift_screen(img) && !any_text(lines, {"LIMIT"}) && !any_text(lines, {"BAG", "FULL"}) && (pill_button(img).has_value() || !is_profile(lines, name))){
+                host.save_picture("g_gift_not_opened.png", img);   //  (a name of its own: the next gift writes g_gift_opened.png again)
                 host.log(QString("gifts: tapped OPEN for %1 but the gift screen is still open").arg(name));
+                went_wrong();
+                closed = img;
                 host.back();
                 host.sleep(2);
             }else if (any_text(lines, {"BAG", "FULL"})){  //  (build 0.3.0.32: this blocked the whole day, also after the bag had room)
@@ -560,12 +622,22 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 host.log(QString::fromUtf8("gift from %1 opened ✔").arg(name));
                 //  Skip the item overview when it is still there, and leave the profile alone.  (10 to 23 December 2026: the profile was back
                 //  already, and after these taps the page of the friendship level was open, whenever there was a gift to send as well.)
-                for (int k = 0; k < 2 && !is_profile_top(lines, name); k++){
+                //  So look again before every tap.  (To 27 December the two taps came one after the other when the name or the level of the friend
+                //  could not be read on that one picture, and opened that page in 12 of 55 visits.)
+                for (int k = 0; k < OVERVIEW_TAPS && !is_profile(lines, name); k++){
+                    img = host.screenshot();
+                    lines = host.ocr_lines(img);
+                    if (is_profile(lines, name) || is_friendship_screen(lines)){
+                        break;
+                    }
+                    host.save_picture("g_gift_overview.png", img);
                     host.tap(CENTER.x, CENTER.y);
                     host.sleep(2);
+                    tapped = true;
                 }
             }
         }else{
+            closed = img;
             host.back();                                //  do not open: close the gift screen
             host.sleep(2.5);
         }
@@ -586,13 +658,25 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 continue;
             }
             lines = host.ocr_lines(img, 0, 2208);
-            if (is_friendship_screen(lines)){           //  a scroll opened the friendship level: close it, scroll again
+            if (shows_friend_list(lines)){              //  nothing is in front of the list (any more): no BACK, that closes it
+                host.log(QString("gifts: the friend list is there already - no gift sent to %1").arg(name));
+                if (!closed.empty()){
+                    host.save_picture("g_gift_closed.png", closed);
+                    went_wrong();
+                }
+                save_gift_state(host, state);
+                return as_listed;
+            }
+            if (is_friendship_screen(lines)){           //  a scroll (or a tap) opened the friendship level: close it, scroll again
                 host.save_picture("g_friendship_level.png", img);
-                host.log(QString("gifts: the friendship level of %1 opened instead of scrolling - closing it").arg(name));
+                host.log(QString(tapped ? "gifts: the tap to skip what was in the gift opened the friendship level of %1 - closing it"
+                    : "gifts: the friendship level of %1 opened instead of scrolling - closing it").arg(name));
+                tapped = false;
                 host.back();
                 host.sleep(2);
                 continue;
             }
+            tapped = false;
             const std::optional<int> by = label_y(lines);
             if (by.has_value() && *by < 450){           //  buttons too high (icon cut off): scroll back up
                 const int y = profile_swipe_y(lines, 900);
@@ -714,7 +798,9 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
         }
     }
     save_gift_state(host, state);
-    back_to_list(host);
+    if (want_send || closed.empty() || !is_friend_list(host, host.screenshot())){      //  (it is there already when it was no gift that was closed)
+        back_to_list(host);
+    }
     return as_listed;
 }
 
@@ -773,7 +859,7 @@ int next_start(int start, int scrolled, bool ended, const std::optional<int>& fu
     return ended ? 0 : scrolled;
 }
 
-Round gifts_round(Host& host){
+Round gifts_round(Host& host, bool stop_when_full){
     Round out;
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
@@ -816,6 +902,7 @@ Round gifts_round(Host& host){
     cv::Mat no_name;                                    //  the list after a scroll that gave no new name (nothing: no such list, or it is kept already)
     bool no_name_kept = false;
     QString last = "opening it";                        //  what was done last, for the log
+    QString visited;                                    //  the friend who was visited just now (nobody: something else came after it)
     bool opened_again = false;
     bool at_map = false;                                //  the list closed, and the map is on the screen: no BACK there
     for (int look = 0; look < ROUND_LOOKS; look++){
@@ -824,6 +911,10 @@ Round gifts_round(Host& host){
             if (host.on_map(img) || !back_to_list(host)){
                 host.save_picture("g_gifts_lost.png", img);
                 host.log(QString("gifts: the friend list is gone after %1 - on the screen: %2 (see debug/g_gifts_lost.png)").arg(last, seen_on_screen(host, img)));
+                if (!visited.isEmpty() && !state.failed.contains(visited)){
+                    state.failed << visited;
+                    save_gift_state(host, state);
+                }
                 bool back = false;
                 at_map = host.on_map(host.screenshot());
                 if (at_map && !opened_again){           //  open it once more, for the friends that are left
@@ -862,6 +953,10 @@ Round gifts_round(Host& host){
             if (want_send && f.arrow && !o){
                 host.log(QString("gifts: %1 already has a gift from you (arrow) - not visiting").arg(f.name));
             }
+            if ((o || snd) && state.failed.contains(f.name)){
+                host.log(QString("gifts: it went wrong with %1 today already - not visiting").arg(f.name));
+                continue;
+            }
             if (o || snd){
                 todo = f;
                 todo_open = o;
@@ -876,10 +971,17 @@ Round gifts_round(Host& host){
             if (!visit_friend(host, *todo, todo_open, todo_send, state)){
                 host.save_picture("g_gift_none.png", list);     //  (the list that showed a gift: which icon or line was it?)
             }
-            last = "the visit to " + todo->name;
+            visited = todo->name;
+            last = "the visit to " + visited;
             before.release();                           //  (the next look is at the same friends: that it gives no new name says nothing)
-            if (state.bag_full_round && !full_at.has_value()){
-                full_at = scrolled;
+            if (state.bag_full_round){
+                if (!full_at.has_value()){
+                    full_at = scrolled;
+                }
+                //  The next round does all of what is left from here on; or nothing is left to do at all, because no gifts are sent.
+                if (stop_when_full || !want_send || state.send_blocked){
+                    break;
+                }
             }
             continue;
         }
@@ -908,6 +1010,7 @@ Round gifts_round(Host& host){
         host.sleep(2);
         scrolled++;
         last = "a scroll";
+        visited.clear();
     }
     if (seen.empty() && !out.failed){                   //  the list opened, but not one friend was read on it: 5 of the 92 rounds in the logs
         host.log("gifts: not one friend was read on the list (see debug/g_gifts_start.png)");  //  until 24 December 2026, and other rounds of those days read plenty
@@ -941,12 +1044,16 @@ Round gifts_round(Host& host){
     return out;
 }
 
-bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag){
-    Round last = round();
-    for (int cleaned = 0; last.bag_full && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){
-        last = round();
+bool rounds(const std::function<Round(bool stop_when_full)>& round, const std::function<int()>& clean_bag, bool cleaning){
+    int left = cleaning ? CLEANED_ROUNDS : 0;           //  so many clean-ups may come yet
+    while (true){
+        const bool stop_when_full = left > 0;
+        const Round last = round(stop_when_full);
+        if (!(last.bag_full && stop_when_full)){
+            return !last.failed;
+        }
+        left = clean_bag() > 0 ? left - 1 : 0;
     }
-    return !last.failed;
 }
 
 

@@ -73,7 +73,26 @@ std::string StatsTracker::to_str(PrintMode mode) const{
         str += ": ";
         str += tostr_u_commas(count);
     }
+
+    if (mode == DISPLAY_ON_SCREEN){
+        const std::string remark = note();
+        if (!remark.empty()){
+            if (!str.empty()){
+                str += " - ";
+            }
+            str += remark;
+        }
+    }
     return str;
+}
+
+void StatsTracker::set_note(std::string note){
+    std::lock_guard<std::mutex> lg(m_note_lock);
+    m_note = std::move(note);
+}
+std::string StatsTracker::note() const{
+    std::lock_guard<std::mutex> lg(m_note_lock);
+    return m_note;
 }
 
 

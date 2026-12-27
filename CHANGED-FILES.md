@@ -228,6 +228,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/CommonFramework/PersistentSettings.cpp`
 - M `SerialPrograms/Source/CommonFramework/ProgramSession.cpp`
 - M `SerialPrograms/Source/CommonFramework/PersistentSettings.h`
+- M `SerialPrograms/Source/CommonFramework/ProgramStats/StatsTracking.cpp`
+- M `SerialPrograms/Source/CommonFramework/ProgramStats/StatsTracking.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.cpp`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryOption.h`
 - M `SerialPrograms/Source/CommonFramework/Recording/StreamHistoryTracker_SaveFrames.cpp`
@@ -413,8 +415,16 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Checkup.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Firmware.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Firmware.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Gen3Wild.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Gen3Wild.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Home.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntLog.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntLog.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntOverview.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntOverview.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntPace.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_HuntPace.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InstancePaths.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_InstancePaths.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Instances.cpp`
@@ -477,6 +487,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Setup.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyClip.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyClip.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyFilter.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_ShinyFilter.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_SwitchBoxes.cpp`
@@ -737,8 +749,12 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_LegendaryRunAway.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_PrizeCornerReset.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_RepelSpots.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.cpp`
@@ -747,6 +763,8 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_SpeciesTally.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_WildHunt.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/TestPrograms/PokemonFRLG_InputTimingTest.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/PokemonFRLG_BattleFaintCheck.cpp`
@@ -809,8 +827,11 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryReset.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_LegendaryRunAway-Emerald.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Deoxys.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Mew.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_ShinyHunt-Wild.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/ShinyHunting/PokemonRSE_StarterReset.cpp`
@@ -1320,6 +1341,9 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## FRLG Egg RNG checks its target first (27 December 2026)
 
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_ShinyEggPlan.cpp`, `PokemonFRLG_ShinyEggPlan.h`, `PokemonFRLG_ShinyEggPlan_Tests.cpp`, `PokemonFRLG_ShinyEggPlan_Tests.h` (which pickup makes the egg that waits shiny)
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRng.h`, `PokemonFRLG_RngTargetSearch.cpp`, `PokemonFRLG_RngTargetSearch.h`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/frlg-shiny-egg.json`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRngChecks.cpp`, `PokemonFRLG_EggRngChecks.h`
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_EggRng.cpp`, `PokemonFRLG_RngLoopRoutines.cpp`, `PokemonFRLG_RngLoopRoutines.h`, `PokemonFRLG_RngLoop_Tests.cpp`
 - M `SerialPrograms/Source/Pokemon/Pokemon_AdvRng.h`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`

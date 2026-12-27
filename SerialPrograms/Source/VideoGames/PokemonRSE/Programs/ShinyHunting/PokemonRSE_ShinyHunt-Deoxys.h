@@ -11,6 +11,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "VideoGames/PokemonLA/Options/PokemonLA_ShinyDetectedAction.h"
 
 namespace PokemonAutomation{
@@ -46,6 +47,7 @@ private:
     EnumDropdownOption<StartPos> STARTPOS;
 
     BooleanCheckBoxOption TAKE_VIDEO;
+    AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     MillisecondsOption WALK_UP_DOWN_TIME0;

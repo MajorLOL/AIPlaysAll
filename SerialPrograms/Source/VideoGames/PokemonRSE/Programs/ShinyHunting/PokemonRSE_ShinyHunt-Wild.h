@@ -30,6 +30,7 @@
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -70,6 +71,7 @@ private:
 
     StaticTextOption HOW_TO;
     EnumDropdownOption<Method> METHOD;
+    AIPlaysAll::HuntPaceOption PACE;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;

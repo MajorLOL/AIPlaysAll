@@ -90,6 +90,7 @@ ShinyHuntWild::ShinyHuntWild()
 {
     PA_ADD_STATIC(HOW_TO);
     PA_ADD_OPTION(METHOD);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -181,8 +182,10 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
     //  AIPlaysAll: enough pictures a second for the clip of a shiny.
     AIPlaysAll::ShinyClipScope shiny_clip(env.console);
 
-    shiny_sound_check(env.console);
+    shiny_sound_check(env.console, context);
     home_black_border_check(env.console, context);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     const Method method = METHOD;
     //  Swapped after every battle: the first turn must not be where the player faces.
@@ -222,6 +225,7 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
         misses = 0;
 
+        pace.looked(result == 1);
         if (result == 1){
             stats.shinies++;
             env.update_stats();
@@ -230,7 +234,7 @@ void ShinyHuntWild::program(SingleSwitchProgramEnvironment& env, ProControllerCo
                 NOTIFICATION_SHINY,
                 COLOR_YELLOW,
                 "Shiny found!",
-                {}, "",
+                {{"Hunt:", pace.result()}}, "",
                 env.console.video().snapshot(),
                 true
             );

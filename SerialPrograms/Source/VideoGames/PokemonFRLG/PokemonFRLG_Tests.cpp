@@ -46,9 +46,11 @@
 #include "Programs/RngManipulation/PokemonFRLG_RngLoop_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngPlanTracker_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_RngTargetSearch_Tests.h"
+#include "Programs/RngManipulation/PokemonFRLG_ShinyEggPlan_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_SidSearch_Tests.h"
 #include "Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h"
 #include "Programs/ShinyHunting/PokemonFRLG_RepelSpots.h"
+#include "Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
 #include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 //  AIPlaysAll: readers taken from dayfine's fork (MIT), with their tests.
@@ -103,6 +105,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_PrizeSelectDetector(database);
     add_tests_RepelSpots(database);
     add_tests_ShinyHuntRepel(database);
+    add_tests_GoalsAndCatches(database);
     AIPlaysAll::add_tests_TurnInPlace(database);
     add_tests_RngPlanTracker(database);
     add_tests_RngFishing(database);
@@ -114,6 +117,7 @@ void add_tests(UnitTestDatabase& database){
     add_tests_SummaryNumberReader(database);
     add_tests_SelectionDialogDetector(database);
     add_tests_ShinyColorReader(database);
+    add_tests_ShinyEggPlan(database);
     add_tests_ShinySymbolDetector(database);
     add_tests_SlotMachine(database);
     add_tests_SummaryDetector(database);

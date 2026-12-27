@@ -70,6 +70,8 @@ public:
     Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{
         return img.channels() == 1 ? Nav::Lines() : Story::Host::ocr_lines(img, y0, y1, scale);
     }
+    //  ... and so is the reading of the words of one orange bar.
+    QString ocr_line(const cv::Mat&, int) override{ return QString(); }
 };
 
 
@@ -147,6 +149,7 @@ const int H = CANVAS_H;
 const cv::Scalar ORANGE(62, 155, 240);                      //  (blue, green, red)
 const cv::Scalar GREEN(146, 205, 100);
 const cv::Scalar TEAL(125, 135, 35);
+const cv::Scalar LIGHT(190, 245, 150);                      //  the ring and the cross of the round X
 const cv::Scalar WHITE(255, 255, 255);
 const cv::Scalar NIGHT(36, 30, 19);                         //  behind the research
 const cv::Scalar GOLD(48, 106, 138);                        //  behind a pass
@@ -222,6 +225,13 @@ private:
             }
             cv::circle(img, cv::Point(b.x + r, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
             cv::circle(img, cv::Point(b.x + b.width - r - 1, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
+            if (thing.is == "X"){                           //  (its ring and its cross, as Cards::round_x() looks for them)
+                const cv::Point middle(b.x + r, b.y + r);
+                const cv::Point arm((int)(0.26 * r), (int)(0.26 * r));
+                cv::circle(img, middle, (int)(0.80 * r), LIGHT, 5, cv::LINE_AA);
+                cv::line(img, middle - arm, middle + arm, LIGHT, 5, cv::LINE_AA);
+                cv::line(img, middle + cv::Point(-arm.x, arm.y), middle + cv::Point(arm.x, -arm.y), LIGHT, 5, cv::LINE_AA);
+            }
         }else{
             cv::rectangle(img, b, thing.colour, cv::FILLED);
         }
@@ -284,7 +294,9 @@ struct Pass{
 
 class Season : public Painted{
 public:
-    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG};
+    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG, FULL, GOT};
+    //  What lies over the list of rewards after CLAIM ALL.  (Nobody has seen it yet: the log only says that one X is not enough.)
+    enum class After{NOTHING, SCREEN, ANY_TAP, LOST_TAP, MOVING, MOVING_TO_MAP, POKEMON_LATER};
 
     //  What the game holds.
     std::vector<Pass> passes{{"DECEMBER", 884, 0}};
@@ -292,12 +304,18 @@ public:
     bool new_things = false;                                //  the quest button is gold until the quests have been opened
     bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
     bool bag_full = false;
+    bool box_full = false;                                  //  the Pokémon storage is full, and one of the rewards of the first pass is a Pokémon
+    After after = After::NOTHING;
     bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
     bool dots = false;                                      //  a pass with something to claim has a dot beside its name, as the tabs of the research do
     int list_down = 0;                                      //  how far the list of rewards has been scrolled
     int view_at = 3560;                                     //  where VIEW REWARDS is on the page of a pass
+    int first_task = 1485;                                  //  where the first task of a tab of the research is
+    enum class Refuses{NOTHING, POPUP, SILENT, APPEARED};
+    Refuses refuses = Refuses::NOTHING;                     //  the storage is full, and the reward of the first task is a Pokémon: what a tap on it does
 
     int claimed = 0;                                        //  what happened
+    int refused = 0;
 
     Season(){ map = true; }
 
@@ -315,10 +333,20 @@ public:
     cv::Mat map_picture() override{
         cv::Mat img = Game::map_picture();
         cv::circle(img, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, gold() ? ORANGE : WHITE, cv::FILLED);
+        if (box_full || refuses != Refuses::NOTHING){
+            cv::circle(img, cv::Point(884, 1985), 30, cv::Scalar(60, 190, 240), cv::FILLED);
+        }
         return img;
     }
     cv::Mat picture() override{
         return paint(m_screen == Screen::RESEARCH ? NIGHT : m_screen == Screen::PASS ? GOLD : WHITE);
+    }
+    void sleep(double seconds) override{
+        Painted::sleep(seconds);
+        if (m_screen == Screen::GOT && after != After::SCREEN && after != After::ANY_TAP && t >= m_until){
+            m_screen = Screen::LIST;
+            map = after == After::MOVING_TO_MAP;
+        }
     }
 
     void touch(int x, int y) override{
@@ -328,6 +356,8 @@ public:
                 new_things = false;
                 show(Screen::RESEARCH);
                 m_tab = 0;
+            }else{
+                wrong << "the map";
             }
             return;
         }
@@ -346,12 +376,35 @@ public:
         if (img.channels() == 3 && y1.has_value() && *y1 < H / 2 && (m_screen == Screen::RESEARCH || m_screen == Screen::PASS)){
             out.erase(std::remove_if(out.begin(), out.end(), [&](const Nav::Line& line){ return line.y == row; }), out.end());
         }
+        //  (26 December, 20:32: of an orange bar at the bottom edge of the screen the reader of a part of the page gives '|')
+        for (Nav::Line& line : out){
+            if (img.channels() == 1 && line.text == "CLAIM REWARD" && line.y + 227 > H){
+                line.text = "|";
+                line.words = {Nav::Word{"|", line.x, line.y}};
+            }
+        }
         return out;
+    }
+    //  The reader of one line of black letters on white: CLAIM REWARD, when nearly every letter of it is whole.
+    QString ocr_line(const cv::Mat& img, int) override{
+        cv::Mat words(200, 1000, CV_8UC1, cv::Scalar(255));
+        cv::putText(words, "CLAIM REWARD", cv::Point(50, 100), cv::FONT_HERSHEY_SIMPLEX, 1.5, cv::Scalar(0), 7, cv::LINE_AA);
+        words = words(cv::boundingRect(words < 128)) < 128;
+        const cv::Mat ink = img < 128;
+        const cv::Rect box = cv::boundingRect(ink);
+        if (img.type() != CV_8UC1 || std::abs(box.width - words.cols) > 12 || std::abs(box.height - words.rows) > 6){
+            return "|";
+        }
+        cv::Mat seen;
+        cv::resize(ink(box), seen, words.size(), 0, 0, cv::INTER_NEAREST);
+        return cv::countNonZero(seen & words) >= 0.85 * cv::countNonZero(words) ? "CLAIM REWARD" : "CLAIh VARD";
     }
 
 private:
     Screen m_screen = Screen::RESEARCH;
-    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag
+    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag or storage
+    double m_until = 0;                                     //  the screen after CLAIM ALL goes by itself then
+    bool m_lost = false;                                    //  the next tap does nothing
     size_t m_tab = 0;
     size_t m_pass = 0;
     int m_down = 0;                                         //  how far the page has been scrolled
@@ -362,7 +415,7 @@ private:
     }
     //  The height of the page.
     int page() const{
-        return m_screen == Screen::PASS ? 5000 : std::max(H, 1485 + 479 * (int)research[m_tab].size() + 300);
+        return m_screen == Screen::PASS ? 5000 : std::max(H, first_task + 479 * (int)research[m_tab].size() + 300);
     }
 
     std::vector<Thing> things() override{
@@ -371,7 +424,7 @@ private:
         const auto letters = [&](const QString& text, int x, int y){ out.push_back(Thing{cv::Rect(), WHITE, false, text, x, y, false, QString()}); };
         if (m_screen == Screen::RESEARCH){
             for (size_t i = 0; i < research[m_tab].size(); i++){
-                const int top = 1485 + 479 * (int)i - down;
+                const int top = first_task + 479 * (int)i - down;
                 const bool done = research[m_tab][i];
                 out.push_back(Thing{cv::Rect(46, top, 1667, 447), done ? ORANGE : WHITE, false, done ? "CLAIM REWARD" : "CATCH A POKEMON", done ? 700 : 300,
                     top + 220, done, done ? QString("CLAIM %1").arg(i) : QString("TASK")});
@@ -382,6 +435,10 @@ private:
         }else if (m_screen == Screen::PASS){
             out.push_back(Thing{cv::Rect(840, 1050 - down, 420, 140), cv::Scalar(70, 200, 240), true, "GET DELUXE", 980, 1120 - down, false, "DELUXE"});
             out.push_back(Thing{cv::Rect(62, 1340 - down, 1645, 3500), WHITE, false, "GO PASS: " + passes[m_pass].name, 180, 1475 - down, false, QString()});
+            //  (the words and their places on a screenshot of the phone, 7 December: the list of rewards has the same, but for the capitals of ENDS IN)
+            letters("Ends in 2 days and 6 hours", 190, 1712 - down);
+            letters("Next rank: 65/100", 420, 1859 - down);
+            letters("Bonuses:", 440, 1984 - down);
             if (passes[m_pass].rewards > 0){
                 letters(QString("CLAIMABLE REWARDS: %1").arg(passes[m_pass].rewards), 700, view_at - 237 - down);
             }
@@ -389,8 +446,9 @@ private:
             letters("DAILY TASKS", 800, view_at + 500 - down);
         }else if (m_screen == Screen::LIST){
             out.push_back(Thing{cv::Rect(0, 0, 47, H), cv::Scalar(60, 178, 232), false, QString(), 0, 0, false, QString()});
-            letters("ENDS IN 2 DAYS", 600, 550);
-            letters("NEXT RANK: 0/100", 420, 700);
+            letters("ENDS IN 2 DAYS AND 6 HOURS", 500, 550);
+            letters("Next rank: 65/100", 420, 700);
+            letters("Bonuses:", 400, 825);
             out.push_back(Thing{cv::Rect(1000, 760, 620, 140), GREEN, true, "UPGRADE", 1310, 830, true, "UPGRADE"});
             for (int top = 1010 - list_down; top < H; top += 404){
                 out.push_back(Thing{cv::Rect(303, top, 635, 325), passes[m_pass].rewards > 0 ? ORANGE : cv::Scalar(250, 235, 215), false, QString(), 0, 0, false, "CARD"});
@@ -404,6 +462,20 @@ private:
             letters("YOU HAVE 5 POKÉMON LEFT TO CATCH.", 340, 1375);
             out.push_back(Thing{cv::Rect(418, 1519, 932, 236), GREEN, true, "START ENCOUNTER", 660, 1637, true, "START"});
             out.push_back(Thing{cv::Rect(700, 1880, 370, 110), WHITE, false, "LATER", 884, 1934, false, "LATER"});
+            return out;
+        }else if (m_screen == Screen::GOT){
+            letters("THANK YOU", 750, 900);
+            if (after == After::SCREEN){
+                out.push_back(round_x());
+            }else if (after == After::ANY_TAP){
+                out.push_back(Thing{cv::Rect(0, 0, W, H), WHITE, false, QString(), 0, 0, false, "X"});
+            }
+            return out;
+        }else if (m_screen == Screen::FULL){
+            letters("YOUR POKÉMON STORAGE IS FULL.", 400, 620);
+            out.push_back(Thing{cv::Rect(388, 1176, 992, 240), GREEN, true, "MANAGE POKÉMON", 660, 1298, true, "MANAGE"});
+            out.push_back(Thing{cv::Rect(530, 1540, 710, 110), WHITE, false, "GO TO UPGRADES", 560, 1594, false, "UPGRADE"});
+            out.push_back(Thing{cv::Rect(780, 1909, 208, 208), TEAL, true, QString(), 0, 0, false, "X"});
             return out;
         }else{
             letters("YOUR ITEM BAG IS FULL!", 500, 700);
@@ -446,7 +518,9 @@ private:
     }
 
     void act(const QString& what) override{
-        if (what == "PASS"){
+        if (m_lost){
+            m_lost = false;
+        }else if (what == "PASS"){
             show(Screen::PASS);
         }else if (what == "RESEARCH"){
             show(Screen::RESEARCH);
@@ -463,20 +537,31 @@ private:
             if (bag_full){
                 m_under = m_screen;
                 m_screen = Screen::BAG;
+            }else if (what == "CLAIM 0" && m_tab == 0 && refuses != Refuses::NOTHING){
+                refused++;
+                m_under = m_screen;
+                m_screen = refuses == Refuses::POPUP ? Screen::FULL : refuses == Refuses::APPEARED ? Screen::APPEARED : m_screen;
+            }else if (what == "CLAIM ALL" && box_full && m_pass == 0){
+                m_under = m_screen;
+                m_screen = Screen::FULL;
             }else if (what == "CLAIM ALL"){
                 claimed += passes[m_pass].rewards;
                 passes[m_pass].rewards = 0;
-                m_screen = pokemon ? Screen::APPEARED : m_screen;
+                m_until = t + 6;
+                m_lost = after == After::LOST_TAP;
+                m_screen = pokemon ? Screen::APPEARED : after == After::NOTHING || m_lost || after == After::POKEMON_LATER ? m_screen : Screen::GOT;
             }else{
                 claimed++;
                 research[m_tab].erase(research[m_tab].begin() + what.mid(6).toInt());
                 m_down = std::clamp(m_down, 0, page() - H);
             }
         }else if (what == "X"){
-            if (m_screen == Screen::BAG){
+            if (m_screen == Screen::BAG || m_screen == Screen::FULL){
                 m_screen = m_under;
+            }else if (m_screen == Screen::GOT){
+                m_screen = Screen::LIST;
             }else if (m_screen == Screen::LIST){
-                m_screen = Screen::PASS;                    //  (as far down as it was)
+                m_screen = after == After::POKEMON_LATER ? Screen::APPEARED : Screen::PASS;     //  (as far down as it was)
             }else{
                 map = true;
             }
@@ -584,6 +669,75 @@ int run_season_checks(QStringList& report){
         end(game, "claimed", got, "two passes with rewards");
         check(game.claimed == 5 && game.taps.count("CLAIM ALL") == 2, "both are claimed in one visit: " + game.taps.join(", "));
     }
+    //  (26 December 2026, 00:45, 13:30 and 13:48: one X after CLAIM ALL, and the row with the passes was not there)
+    for (const bool along : {false, true}){
+        const std::vector<std::pair<Season::After, QString>> ways{
+            {Season::After::SCREEN, "a screen of its own over the list"}, {Season::After::ANY_TAP, "a screen without an X, that goes at a tap"},
+            {Season::After::LOST_TAP, "a tap that is lost"},
+            {Season::After::MOVING, "something that moves, without an X"},
+        };
+        for (const auto& [after, what] : ways){
+            Season game;
+            game.row_goes_along = along;
+            game.after = after;
+            game.passes = TWO_PASSES;
+            game.passes[0].rewards = 2;
+            game.passes[1].rewards = 3;
+            State state;
+            const QString got = claim_quests(game, state);
+            end(game, "claimed", got, "after CLAIM ALL there is " + what);
+            check(game.claimed == 5 && !game.gold() && !told(game, "is not in the row") && told(game, "quests: back at the passes"),
+                "after CLAIM ALL there is " + what + (along ? " (the tabs scroll along)" : "") + ", and the second pass is claimed too: " + game.taps.join(", "));
+        }
+    }
+    {
+        Season game;
+        game.after = Season::After::MOVING_TO_MAP;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "the map comes back after CLAIM ALL");
+        check(game.claimed == 2 && told(game, "quests: the map is back"), "nothing is tapped on the map: " + game.taps.join(", "));
+    }
+    for (const bool full : {false, true}){
+        Season game;
+        game.after = Season::After::POKEMON_LATER;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        State state;
+        state.box_full = full;
+        const QString got = claim_quests(game, state);
+        end(game, "catch", got, "a Pokémon that appears after the X");
+        check(game.taps.last() == "START" && std::abs(state.t - (game.t - EVERY + (full ? FULL : 60))) < 1,
+            QString("its encounter is opened, and the next look is %1 later").arg(full ? "two hours (a full storage)" : "a minute"));
+    }
+    {
+        //  A full storage, and a Pokémon among the rewards of the first pass.
+        Season game;
+        game.box_full = true;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "the rewards of the first pass do not fit");
+        check(game.claimed == 3 && game.taps.count("CLAIM ALL") == 2 && told(game, "Your Pokémon storage is full."), "those of the second are claimed: " + game.taps.join(", "));
+        const QString again = claim_quests(game, state);
+        end(game, "full", again, "... and at the next look nothing is left that fits");
+        check(std::abs(state.t - (game.t + FULL - EVERY)) < 1, "then the quests wait two hours");
+    }
+    {
+        Season game;
+        State state;
+        cv::Mat map = game.map_picture();
+        cv::circle(map, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, ORANGE, cv::FILLED);
+        cv::Mat gold_ball = map.clone();
+        cv::circle(gold_ball, cv::Point(884, 1985), 30, cv::Scalar(60, 190, 240), cv::FILLED);
+        check(quests_due(game, state, gold_ball) && state.box_full, "a gold ball on the map: the storage is full");
+        check(quests_due(game, state, map) && !state.box_full, "... and there is room again");
+    }
     {
         Season game;
         game.research[0] = {true, false, true};
@@ -591,6 +745,64 @@ int run_season_checks(QStringList& report){
         const QString got = claim_quests(game, state);
         end(game, "claimed", got, "a task of TODAY that is done");
         check(game.claimed >= 1 && told(game, "quests: CLAIM REWARD of the research"), "CLAIM REWARD, read in the darkest colours: " + game.taps.join(", "));
+    }
+    //  (26 December 2026, 20:32: a task that was done, its orange bar cut off by the bottom edge of the screen, was not claimed)
+    for (const bool along : {false, true}){
+        for (int top = along ? 1600 : 1400; top <= 2110; top += along ? 170 : 100){
+            Season game;
+            game.row_goes_along = along;
+            game.first_task = top;
+            game.research[0] = {true, false, false};
+            game.passes = TWO_PASSES;
+            game.passes[1].rewards = 3;
+            State state;
+            const QString got = claim_quests(game, state);
+            end(game, "claimed", got, QString("a task that is done at %1").arg(top));
+            check(game.claimed == 4 && !game.gold() && told(game, "quests: CLAIM REWARD of the research"),
+                QString("the task at %1%2 and the pass are claimed: ").arg(top).arg(along ? " (the tabs scroll along)" : "") + game.taps.join(", "));
+        }
+    }
+    {
+        Season game;
+        game.first_task = 1954;
+        game.research[0] = {true, true, false, true};
+        State state;
+        QString got = claim_quests(game, state);
+        end(game, "claimed", got, "three tasks that are done, the first at the bottom edge");
+        check(game.claimed == 3 && !game.gold(), "all three are claimed: " + game.taps.join(", "));
+    }
+    //  A full storage, and a Pokémon as the reward of a task: six hours of looks at the map.  What the game does with such a reward has not been seen, but
+    //  for the pop-up: the other rewards are claimed, and it is tried again every two hours, not every fifteen minutes.
+    struct Refusal{ Season::Refuses refuses; int top; QString what; };
+    for (const Refusal& refusal : {Refusal{Season::Refuses::POPUP, 1485, "a pop-up"}, Refusal{Season::Refuses::SILENT, 1954, "nothing at all"},
+        Refusal{Season::Refuses::APPEARED, 1485, "a Pokémon that has appeared"}}){
+        Season game;
+        game.refuses = refusal.refuses;
+        game.first_task = refusal.top;
+        game.research[0] = {true, false};
+        game.passes = TWO_PASSES;
+        game.passes[1].rewards = 3;
+        State state;
+        int visits = 0;
+        for (const double until = game.t + 6 * 3600; game.t < until; game.sleep(300)){
+            if (quests_due(game, state, game.map_picture())){
+                visits++;
+                if (claim_quests(game, state) == "nothing"){
+                    claim_rest(game, state);
+                }
+                game.map = true;                            //  (the encounter is not a part of this check)
+            }
+        }
+        check(game.wrong.isEmpty() && visits <= 5 && 1 <= game.refused && game.refused <= 4 && state.box_full, QString("a full storage, and CLAIM REWARD at %1 "
+            "gives %2: %3 visits, tapped %4 times %5; the log: ").arg(refusal.top).arg(refusal.what).arg(visits).arg(game.refused).arg(game.wrong.join(", "))
+            + game.told.join(" / "));
+        check(refusal.refuses == Season::Refuses::APPEARED || game.claimed == 3, "the rewards of the pass are claimed all the same: " + game.taps.join(", "));
+        game.refuses = Season::Refuses::NOTHING;
+        game.sleep(FULL);
+        if (quests_due(game, state, game.map_picture())){
+            claim_quests(game, state);
+        }
+        check(!game.gold(), "and with room in the storage it is claimed: " + game.taps.join(", "));
     }
     {
         Season game;

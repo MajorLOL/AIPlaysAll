@@ -10,6 +10,7 @@
 //#include "Common/Cpp/Options/TimeDurationOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
 #include "AIPlaysAll/AIPlaysAll_ResetPictures.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 
@@ -45,6 +46,7 @@ private:
 
 //    MillisecondsOption STARTER_WAIT0;
 
+    AIPlaysAll::HuntPaceOption PACE;
     AIPlaysAll::ResetPicturesOption RESET_PICTURES;
     ResetWaitOption RESET_WAIT{false};
 

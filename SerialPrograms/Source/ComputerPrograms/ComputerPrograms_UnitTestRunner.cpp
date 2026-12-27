@@ -37,6 +37,11 @@
 #include "AIPlaysAll/AIPlaysAll_TestImageColors.h"
 #include "AIPlaysAll/AIPlaysAll_TesterPictures.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
+#include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
+#include "AIPlaysAll/AIPlaysAll_HuntLog.h"
+#include "AIPlaysAll/AIPlaysAll_HuntOverview.h"
+#include "AIPlaysAll/AIPlaysAll_HuntPace.h"
+#include "AIPlaysAll/AIPlaysAll_ShinyFilter.h"
 #include "AIPlaysAll/AIPlaysAll_LASeedFinder.h"
 #include "AIPlaysAll/AIPlaysAll_SwitchBoxes.h"
 #include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
@@ -199,6 +204,11 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::ClaudePlays::add_tests_ClaudePlaysTrials(ret);
     AIPlaysAll::add_tests_Macro(ret);
     AIPlaysAll::FrlgMemory::add_tests_FrlgMemory(ret);
+    AIPlaysAll::add_tests_Gen3Wild(ret);
+    AIPlaysAll::add_tests_HuntLog(ret);
+    AIPlaysAll::add_tests_HuntPace(ret);
+    AIPlaysAll::add_tests_ShinyFilter(ret);
+    AIPlaysAll::add_tests_HuntOverview(ret);
     AIPlaysAll::add_tests_MgbaBuiltIn(ret);
     AIPlaysAll::add_tests_StoryRun(ret);
     AIPlaysAll::LegendsArceus::add_tests_LASeedFinder(ret);

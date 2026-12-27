@@ -26,6 +26,7 @@
 #include "VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
+#include "AIPlaysAll/AIPlaysAll_Gen3Wild.h"
 #include "PokemonRSE_Navigation.h"
 
 namespace PokemonAutomation{
@@ -102,6 +103,14 @@ void shiny_sound_check(ConsoleHandle& console){
         "This program listens for the shiny sound, and the built-in mGBA gives no sound.\n\n"
         "Please use a console, or a separate mGBA whose sound comes in under Audio Input."
     );
+}
+
+void shiny_sound_check(ConsoleHandle& console, ProControllerContext& context){
+    if (AIPlaysAll::gen3_memory_is_known(console.logger(), context.controller())){
+        console.log_info("On mGBA, a shiny is known by the game's memory.");
+        return;
+    }
+    shiny_sound_check(console);
 }
 
 
@@ -351,7 +360,22 @@ bool handle_encounter(ConsoleHandle& console, ProControllerContext& context, boo
         },
         {{shiny_detector}}
     );
-    shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
+    //  AIPlaysAll: on mGBA the game's memory knows it for certain. The one that
+    //  is built in has no sound to listen to.
+    const std::optional<AIPlaysAll::FrlgMemory::PartyMon> wild =
+        AIPlaysAll::read_gen3_opponent(console.logger(), context.controller());
+    if (wild){
+        console.log_info(
+            "In the game's memory: " + AIPlaysAll::FrlgMemory::species_slug(wild->national) + ", " +
+            AIPlaysAll::gen3_details(*wild) + "."
+        );
+        if (wild->is_shiny()){
+            console.log_info("Shiny detected in the game's memory!");
+            return true;
+        }
+    }else{
+        shiny_detector.throw_if_no_sound(std::chrono::milliseconds(1000));
+    }
     if (res == 0){
         console.log_info("Shiny detected!");
         return true;

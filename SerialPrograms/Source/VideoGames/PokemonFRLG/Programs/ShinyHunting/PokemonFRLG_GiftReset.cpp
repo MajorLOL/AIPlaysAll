@@ -92,6 +92,7 @@ GiftReset::GiftReset()
     PA_ADD_STATIC(PARTY_SETUP);
     PA_ADD_OPTION(TAKE_VIDEO);
     PA_ADD_OPTION(RESET_PICTURES);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -469,6 +470,8 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
     //  AIPlaysAll: a picture of every look for a shiny, in Screenshots/ResetPictures.
     AIPlaysAll::ResetPictures pictures(env.console, "FRLG-GiftReset", RESET_PICTURES);
+    //  AIPlaysAll: the pace and the odds, on the page and in the messages.
+    AIPlaysAll::HuntPace pace(env, PACE, NOTIFICATION_STATUS_UPDATE);
 
     while (!shiny_starter){
         if (TARGET != Target::lapras && TARGET != Target::fossils){
@@ -483,6 +486,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 
         ShinySymbolDetector shiny_checker(COLOR_YELLOW);
         shiny_starter = shiny_checker.read(env.console.logger(), screen);
+        pace.looked(shiny_starter, TARGET == Target::eevee ? "eevee" : TARGET == Target::lapras ? "lapras" : "");
 
         if (shiny_starter){
             env.log("Shiny found!");
@@ -493,7 +497,7 @@ void GiftReset::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 COLOR_YELLOW,
                 "Shiny found!",
                 //  AIPlaysAll: which Pokemon the program resets for.
-                {{"Target:", TARGET.database().find(TARGET.current_value())->display}}, "",
+                {{"Target:", TARGET.database().find(TARGET.current_value())->display}, {"Hunt:", pace.result()}}, "",
                 screen,
                 true
             );

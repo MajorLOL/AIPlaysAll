@@ -219,17 +219,6 @@ int read_party_level(
 }
 
 
-//  Names that differ in one letter or sign, which the text reading can take
-//  for each other. Empty: none.
-std::string look_alike(const std::string& species){
-    static const std::map<std::string, std::string> PAIRS{
-        {"nidorina", "nidorino"}, {"nidorino", "nidorina"},
-        {"nidoran-f", "nidoran-m"}, {"nidoran-m", "nidoran-f"},
-    };
-    const auto iter = PAIRS.find(species);
-    return iter == PAIRS.end() ? "" : iter->second;
-}
-
 //  Whether the names that are read say that the Repel works.
 class RepelCheck{
 public:
@@ -237,7 +226,7 @@ public:
         const std::vector<std::string> left = repel_species_left(place, lead_level);
         const std::set<std::string> still_here(left.begin(), left.end());
         for (const RepelSlot& slot : place.wild){
-            if (!still_here.contains(slot.species) && !still_here.contains(look_alike(slot.species))){
+            if (!still_here.contains(slot.species) && !still_here.contains(AIPlaysAll::species_look_alike(slot.species))){
                 m_kept_away.insert(species_name(slot.species));
             }
         }
@@ -352,6 +341,7 @@ ShinyHuntRepel::ShinyHuntRepel()
     PA_ADD_OPTION(REPEL);
     PA_ADD_OPTION(LEAD_PLACE);
     PA_ADD_OPTION(SPECIES_TALLY);
+    PA_ADD_OPTION(PACE);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -473,7 +463,7 @@ void ShinyHuntRepel::program(SingleSwitchProgramEnvironment& env, ProControllerC
         : StartMenuContext::STANDARD;
 
     home_black_border_check(env.console, context);
-    SPECIES_TALLY.reset();
+    WildHunt session(env, context, "ShinyHunt-Repel", SPECIES_TALLY, PACE, NOTIFICATION_STATUS_UPDATE, NOTIFICATION_SHINY);
 
     env.log(
         "Hunting " + wanted + " at " + place.slug() + ", best with a Lv. " + std::to_string(hunt->lead_level) + " lead.",
@@ -609,18 +599,20 @@ void ShinyHuntRepel::program(SingleSwitchProgramEnvironment& env, ProControllerC
         }
         without_battle = 0;
 
-        const std::string name = SPECIES_TALLY.count(env.console, shiny);
-        if (name == wanted){
-            stats.wanted++;
-        }
         if (shiny){
             stats.shinies++;
+        }else{
+            stats.encounters++;
+        }
+        const bool done = session.met(shiny);
+        const std::string& name = session.seen().name;
+        if (name == wanted){
+            stats.wanted++;
             env.update_stats();
-            AIPlaysAll::send_shiny_found(env, env.console, NOTIFICATION_SHINY, "ShinyHunt-Repel", name);
+        }
+        if (done){
             break;
         }
-        stats.encounters++;
-        env.update_stats();
 
         flee_battle(env.console, context);
         context.wait_for_all_requests();

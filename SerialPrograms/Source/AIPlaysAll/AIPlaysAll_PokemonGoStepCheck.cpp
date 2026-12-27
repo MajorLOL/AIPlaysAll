@@ -596,7 +596,7 @@ public:
     std::optional<QString> tray_table(const cv::Mat&) override{ return std::nullopt; }
     double step() override{ return 1; }
 
-private:
+protected:
     void show(const char* screen){
         map = false;
         m_screen = screen;
@@ -612,6 +612,173 @@ private:
     Brain::Eyes m_eyes;
     Map::State m_map;
 };
+
+//  25 December 2026, 23:12: the ball caught the Pokémon, and the screen classifier took the "TOTAL 250 XP" screen for a menu (0.62).  BACK does nothing on
+//  that screen, its OK does.
+class CaughtOne : public RocketStop{
+public:
+    //  `usual`: the OK has the colours that were measured then; otherwise only the detector of buttons knows it.  `menu`: it is a menu, and BACK closes it.
+    CaughtOne(bool usual, bool menu) : RocketStop(false, false), m_usual(usual), m_menu(menu){
+        show("menusScreen");
+        m_map.enc.start = t - 20;
+        m_map.enc.throws = 1;
+        m_map.enc.t_throw = t - 7;
+    }
+
+    int caught = 0;
+    int fled = 0;
+    int others = 0;                                 //  touches beside the OK
+
+    //  One look after the other until the map is there.
+    double leave(){
+        State state;
+        const double from = t;
+        while (!map && t < from + 200){
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }
+        return t - from;
+    }
+
+    cv::Mat picture() override{
+        cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(180, 63, 17));
+        for (int x = 0; x < 932 && !m_menu; x++){
+            const double at = x / 931.0;
+            img(cv::Rect(418 + x, 1803, 1, 236)).setTo(
+                m_usual ? cv::Scalar(150 + 19 * at, 220 - 16 * at, 159 - 119 * at) : cv::Scalar(40, 150, 250));
+        }
+        return img;
+    }
+    std::vector<Detection> buttons(const cv::Mat&) override{
+        Detection ok;
+        ok.label = "clickable";
+        ok.score = 0.63;
+        ok.cx = 887;
+        ok.cy = 1929;
+        ok.w = 902;
+        ok.h = 278;
+        return m_menu ? std::vector<Detection>() : std::vector<Detection>{ok};
+    }
+    void touch(int x, int y) override{
+        const bool ok = !m_menu && 418 <= x && x < 1350 && 1803 <= y && y < 2039;
+        map = map || ok;
+        others += ok ? 0 : 1;
+    }
+    void go_back() override{ map = map || m_menu; }
+    void restart_game() override{
+        told << "RESTARTED";
+        map = true;
+    }
+    QString count(const QString& key) override{
+        caught += key == "caught" ? 1 : 0;
+        fled += key == "fled" ? 1 : 0;
+        return QString();
+    }
+
+private:
+    bool m_usual;
+    bool m_menu;
+};
+
+//  25 December 2026, 22:46: the quests were due on the first look at the map after a catch, and one of them gave a Pokémon (START ENCOUNTER).
+class QuestReward : public CaughtOne{
+public:
+    //  The Pokémon before it was caught, or it fled after its two balls.
+    explicit QuestReward(bool caught_before) : CaughtOne(true, false){
+        map = true;
+        m_map.enc.throws = 2;
+        m_map.enc.caught = caught_before;
+        m_map.enc.t_result = caught_before ? t - 1 : 0;
+    }
+
+    int balls_before = -1;                          //  the balls that were counted when its catch screen opened
+
+    //  The menu with the quests, the catch, and the first look at the map after it.
+    void reward(){
+        State state;
+        const double end = t + 200;
+        do{
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }while (t < end && !(map && balls_before >= 0));
+        Map::reset_encounter(*this, m_map);
+    }
+
+    bool quests_due(const cv::Mat&) override{ return balls_before < 0; }
+    QString claim_quests() override{
+        t += 55;
+        show("encounterScreen");
+        return "catch";
+    }
+    double do_encounter(const cv::Mat&) override{   //  (one ball, and the "TOTAL XP" screen comes)
+        balls_before = m_map.enc.throws;
+        m_map.enc.start = m_map.enc.start == 0 ? t : m_map.enc.start;
+        m_map.enc.throws++;
+        m_map.enc.t_throw = t;
+        show("menusScreen");
+        return 6;
+    }
+};
+
+//  The same look at the map, with the eggs due: whatever that round leaves on the screen, it is no result of the ball before it.
+class EggsLeft : public CaughtOne{
+public:
+    EggsLeft() : CaughtOne(true, false){
+        map = true;
+        m_map.enc.caught = true;
+        m_map.enc.t_result = t - 1;
+    }
+
+    void one_look(){
+        State state;
+        Pretend::Game::sleep(Step::step(*this, m_map, state));
+    }
+    int balls() const{ return m_map.enc.throws; }
+
+    bool eggs_due(const cv::Mat&) override{ return true; }
+    QString incubate_eggs() override{
+        show("menusScreen");
+        return "nothing";
+    }
+};
+
+int check_caught(QStringList& report){
+    int failed = 0;
+    {
+        EggsLeft game;
+        game.one_look();
+        const int balls = game.balls();
+        game.one_look();
+        if (balls != 0 || game.told.filter("catch result screen").size() != 0){
+            report << QString("FAILED: the balls of a caught Pokémon still count after the map was seen and the eggs were due: %1 (%2)")
+                .arg(balls).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
+    for (const bool before : {true, false}){
+        QuestReward game(before);
+        game.reward();
+        const int timelines = (int)game.told.filter("catch timeline: ").size();
+        if (game.balls_before != 0 || game.caught != 1 || game.fled != (before ? 0 : 1) || timelines != (before ? 2 : 1)){
+            report << QString("FAILED: the Pokémon of a quest is counted on in the %1 one before it: %2 balls, %3 caught, %4 fled (%5)")
+                .arg(before ? "caught" : "fled").arg(game.balls_before).arg(game.caught).arg(game.fled).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
+    auto check = [&](CaughtOne& game, int caught, double most, const char* what){
+        const double took = game.leave();
+        if (game.caught != caught || game.others != 0 || took > most || game.told.contains("RESTARTED")){
+            report << QString("FAILED: %1: %2 s, %3 caught, %4 other taps (%5)").arg(QString::fromUtf8(what)).arg(took, 0, 'f', 0).arg(game.caught)
+                .arg(game.others).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    };
+    CaughtOne usual(true, false);
+    check(usual, 1, 5, "a result screen that is taken for a menu gets its OK, and the catch counts");
+    CaughtOne strange(false, false);
+    check(strange, 1, 15, "the same when only the detector of buttons knows its OK");
+    CaughtOne menu(true, true);
+    check(menu, 0, 5, "a menu after a throw is closed with BACK");
+    return failed;
+}
 
 int check_full_storage(QStringList& report){
     int failed = 0;
@@ -681,7 +848,7 @@ int run_step_checks(const QString& golden, QStringList& report, bool stop_at_fir
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = check_full_storage(report);
+    int failed = check_full_storage(report) + check_caught(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

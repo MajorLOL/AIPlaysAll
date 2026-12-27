@@ -219,6 +219,48 @@ Detection detection_of(const QJsonArray& box){
     return d;
 }
 
+
+//  ---- the OK of the result screen
+
+//  A screen with only that button (made up, with the colours that were measured on 25 December 2026): 932 x 236 with round ends, its colour runs from `left`
+//  to `right`, and `shown` of it is there (it fades in over the background).
+cv::Mat button_screen(int cy, const cv::Scalar& left, const cv::Scalar& right, double shown, const cv::Scalar& behind, int width = 932, int radius = 118){
+    cv::Mat plain(H, W, CV_8UC3, behind);
+    cv::Mat with = plain.clone();
+    for (int x = 0; x < width; x++){
+        const double from_end = std::max(radius - std::min(x, width - 1 - x), 0);
+        const int half = (int)std::sqrt((double)radius * radius - from_end * from_end);
+        with(cv::Rect(884 - width / 2 + x, cy - half, 1, 2 * half + 1)).setTo(left + (right - left) * (x / (width - 1.0)));
+    }
+    cv::Mat out;
+    cv::addWeighted(with, shown, plain, 1.0 - shown, 0.0, out);
+    return out;
+}
+
+int check_result_button(QStringList& report){
+    const cv::Scalar BLUE(180, 63, 17);
+    const cv::Scalar LIGHT_GREEN(150, 220, 159);
+    const cv::Scalar TEAL(169, 204, 40);
+    int failed = 0;
+    auto check = [&](const cv::Mat& img, bool there, const QString& what){
+        const std::optional<Point> ok = result_ok_button(img);
+        if (ok.has_value() != there || (there && (std::abs(ok->x - 884) > 60 || std::abs(ok->y - 1921) > 5))){
+            report << QString("FAILED: the OK of the result screen, %1: %2").arg(what, ok.has_value() ? QString("found at (%1, %2)").arg(ok->x).arg(ok->y) : QString("not found"));
+            failed++;
+        }
+    };
+    //  25 December 2026: from 0.85 on it was not found, so only a look at the right moment saw it.
+    for (const int shown : {50, 60, 70, 85, 90, 95, 100}){
+        check(button_screen(1921, LIGHT_GREEN, TEAL, shown / 100.0, BLUE), true, QString("%1 percent there").arg(shown));
+    }
+    check(button_screen(1921, TEAL, LIGHT_GREEN, 1.0, BLUE), false, "with its colours the other way round");
+    check(button_screen(1921, cv::Scalar(120, 200, 110), cv::Scalar(120, 200, 110), 1.0, BLUE), false, "a green shape of one colour");
+    check(button_screen(1625, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248)), false, "the START ENCOUNTER of a reward, higher up on a white card");
+    check(button_screen(1910, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248), 654, 83), false, "the USE THIS PARTY of a battle, which is smaller");
+    check(button_screen(2020, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248), 655, 83), false, "the LET'S GO of the GO Battle League");
+    return failed;
+}
+
 }
 
 
@@ -337,6 +379,9 @@ int run_throw_checks(const QString& golden, QStringList& report){
             wrong(c.value("id").toString(), what);
         }
     }
+
+    //  the OK of the result screen while it fades in and when it is there
+    failed += check_result_button(report);
 
     //  the speed of the ring
     const QJsonArray speeds = root.value("speeds").toArray();

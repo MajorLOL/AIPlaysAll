@@ -75,8 +75,12 @@ jobs:
   cpp:
     name: scan (${{ matrix.part }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    #  (Ubuntu 26.04 since December 2026, with Qt 6.10.2, the version that
+    #  AIPlaysAll is built with. Names of the packages below can change with
+    #  the next Ubuntu.)
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    #  Reading the C++ files takes over an hour on four cores.
+    timeout-minutes: 300
     permissions:
       contents: read
       security-events: write
@@ -117,7 +121,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             qt6-base-dev qt6-declarative-dev qt6-multimedia-dev qt6-svg-dev \
-            libqt6serialport6-dev libopencv-dev libtesseract-dev
+            qt6-serialport-dev libopencv-dev libtesseract-dev
 
       - name: The version of C++
         if: matrix.frontend != ''

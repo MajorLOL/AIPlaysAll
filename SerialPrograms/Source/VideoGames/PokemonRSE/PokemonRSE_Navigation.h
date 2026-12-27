@@ -60,6 +60,11 @@ void home_black_border_check(ConsoleHandle& console, ProControllerContext& conte
 // game runs in the built-in mGBA, which gives no sound.
 void shiny_sound_check(ConsoleHandle& console);
 
+// AIPlaysAll: the same for the hunts that look with handle_encounter() only. It
+// reads the game's memory on mGBA, so these run there without a sound, in the
+// games whose memory is known (gen3_memory_is_known()).
+void shiny_sound_check(ConsoleHandle& console, ProControllerContext& context);
+
 
 }
 }
