@@ -32,11 +32,6 @@ const uint32_t LCRNG_ADD = 0x6073;
 const uint32_t LCRNG_MULT_INVERSE = 0xeeb9eb65;
 const uint32_t LCRNG_ADD_INVERSE = 0x0a3561a1;
 
-//  The GBA frame rate, as Ten Lines uses it (SYSTEM_TIMING_DATA in src/tenLines/index.ts).
-const double GBA_FRAMES_PER_SECOND = 16777216.0 / 280896.0;
-//  In game, FRLG advances the RNG twice a frame (prepare_timings()).
-const double ADVANCES_PER_SECOND = 2 * GBA_FRAMES_PER_SECOND;
-
 }
 
 

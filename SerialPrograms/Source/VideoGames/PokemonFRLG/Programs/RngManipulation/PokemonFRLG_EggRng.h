@@ -7,9 +7,12 @@
 #ifndef PokemonAutomation_PokemonFRLG_EggRng_H
 #define PokemonAutomation_PokemonFRLG_EggRng_H
 
+#include <memory>
+#include <optional>
 #include "Common/Cpp/Options/StaticTextOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "Common/Cpp/Options/BooleanCheckBoxOption.h"
+#include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/TextEditOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonFramework/Options/LabelCellOption.h"
@@ -24,6 +27,7 @@
 #include "PokemonFRLG_RngDisplays.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_SeedsDatabase.h"
+#include "PokemonFRLG_ShinyEggPlan.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -84,6 +88,53 @@ private:
 
     void prep_held_resets(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
+    //  AIPlaysAll: "Make the egg shiny". The program aims at a pickup of ShinyEggPlan instead of the Pickup Seed and
+    //  Pickup Advances, and saves any egg that it knows well enough. The functions below that take one get a null
+    //  when it is off.
+    struct ShinyEggHunt;
+
+    //  Reads the TID and the SIDs. Throws if they are wrong.
+    std::unique_ptr<ShinyEggHunt> start_shiny_egg(
+        SingleSwitchProgramEnvironment& env, const SeedsDatabase& seeds_db, const RngStats& EGG_STATS,
+        const AdvIVs& PARENT_A, const AdvIVs& PARENT_B
+    );
+    ShinyEggFilters shiny_egg_filters(const ShinyEggHunt& hunt) const;
+    //  Finds a pickup for the egg that waits, one of "held_eggs". Returns why there is none, or an empty text. So do the
+    //  others that return a text.
+    std::string plan_shiny_egg(
+        SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+        EggFrameTargets& frame_targets, bool egg_in_save, std::vector<HeldEgg> held_eggs
+    );
+    double least_probability(const ShinyEggHunt& hunt) const;
+    std::string aim_at_shiny_egg(
+        SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+        EggFrameTargets& frame_targets, const std::optional<ShinyEggTarget>& target
+    );
+    RngCalibrations shiny_egg_calibrations(
+        SingleSwitchProgramEnvironment& env, const ShinyEggHunt& hunt,
+        const EggCalibrationHistories& hist, const EggFrameTarget& target, bool pickup_frame, uint16_t times_not_held
+    );
+    //  Held part: the advance on which this egg was made, if it is worth saving.
+    std::optional<uint64_t> shiny_egg_to_save(
+        SingleSwitchProgramEnvironment& env, const ShinyEggHunt& hunt, const RngCalibrations& calibrations,
+        const EggFrameTarget& target, uint16_t current_seed
+    );
+    void remember_held_egg(Logger& logger, uint16_t seed, uint64_t advances);
+    //  Pickup part: after an egg that was not shiny. It can change the pickup target.
+    std::string learn_from_egg(
+        SingleSwitchProgramEnvironment& env, EggRng_Descriptor::Stats& stats, ShinyEggHunt& hunt,
+        EggCalibrationHistories& hist, EggFrameTargets& frame_targets
+    );
+    void set_pickup_history(const ShinyEggHunt& hunt, EggCalibrationHistories& hist, const EggFrameTarget& target);
+    std::string go_to_shiny_egg(
+        SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+        EggCalibrationHistories& hist, EggFrameTargets& frame_targets, const std::optional<ShinyEggTarget>& target
+    );
+    std::string aim_at_other_parity(
+        SingleSwitchProgramEnvironment& env, ShinyEggHunt& hunt,
+        EggCalibrationHistories& hist, EggFrameTargets& frame_targets
+    );
+
     bool reset_and_check_seed(
         SingleSwitchProgramEnvironment& env,
         ProControllerContext& context,
@@ -101,7 +152,8 @@ private:
         const bool& previously_hit_held_frame,
         Milliseconds& launch_delay,
         const std::set<std::string>& SPECIES_LIST,
-        bool pickup_frame
+        bool pickup_frame,
+        ShinyEggHunt* hunt
     );
     
     bool held_frame_check(
@@ -116,10 +168,11 @@ private:
         uint16_t& failed_searches,
         bool& shiny_found,
         bool& previously_hit_held_frame,
-        const uint16_t& TARGET_HELD_SEED,
+        const EggFrameTarget& TARGET,
         const RngStats& EGG_STATS,
         AdvIVs& PARENT_A,
-        AdvIVs& PARENT_B
+        AdvIVs& PARENT_B,
+        ShinyEggHunt* hunt
     );
 
     bool pickup_frame_check(
@@ -131,12 +184,12 @@ private:
         uint64_t& candies_left,
         uint16_t& failed_searches,
         bool& shiny_found,
-        const uint16_t& TARGET_HELD_SEED,
-        const uint16_t& TARGET_PICKUP_SEED,
+        const EggFrameTargets& TARGETS,
         const RngStats& EGG_STATS,
         AdvIVs& PARENT_A,
         AdvIVs& PARENT_B,
-        std::vector<AdvRngMethod>& methods_hit
+        std::vector<AdvRngMethod>& methods_hit,
+        ShinyEggHunt* hunt
     );
 
 
@@ -166,6 +219,16 @@ private:
     StringOption PICKUP_SEED;
     SimpleIntegerOption<uint64_t>PICKUP_ADVANCES;
     EnumDropdownOption<AdvRngMethod> EGG_METHOD;
+
+    //  AIPlaysAll
+    SectionDividerOption m_shiny_egg_settings;
+    BooleanCheckBoxOption SHINY_EGG;
+    SimpleIntegerOption<uint16_t> TID;
+    TextEditOption SIDS;
+    IntegerEnumDropdownOption SHINY_EGG_NATURE;
+    SimpleIntegerOption<uint16_t> SHINY_EGG_MIN_IVS;
+    SimpleIntegerOption<uint64_t> SHINY_EGG_MIN_ADVANCES;
+    SimpleIntegerOption<uint64_t> SHINY_EGG_MAX_ADVANCES;
 
     SectionDividerOption m_program_settings;
     SimpleIntegerOption<uint16_t> SEED_RADIUS;
