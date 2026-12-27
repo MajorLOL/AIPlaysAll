@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Den Roller (Sword en Shield): stoppen bij een aantal sterren.",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>Gewenste sterren:</b><br>Stop automatisch bij een raid met zoveel sterren. Videobeeld is nodig. Heb je hierboven een Pokémon gekozen, dan moeten ze allebei kloppen.<br>De den laat nooit zien of de Pokémon shiny is, dus daar kan het programma niet naar zoeken.",
+ "Any number of stars": "Elk aantal sterren",
+ "2 stars or more": "2 sterren of meer",
+ "3 stars or more": "3 sterren of meer",
+ "4 stars or more": "4 sterren of meer",
+ "Exactly 1 star": "Precies 1 ster",
+ "Exactly 2 stars": "Precies 2 sterren",
+ "Exactly 3 stars": "Precies 3 sterren",
+ "Exactly 4 stars": "Precies 4 sterren",
+ "Exactly 5 stars": "Precies 5 sterren"
+}

@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Den Roller（剑／盾）：按星数停止。",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>想要的星数：</b><br>遇到这个星数的团体战时自动停止。需要视频输出。如果上面选择了宝可梦，则两者都必须符合。<br>巢穴画面不会显示宝可梦是否为异色，因此程序无法寻找异色。",
+ "Any number of stars": "任意星数",
+ "2 stars or more": "2 星或以上",
+ "3 stars or more": "3 星或以上",
+ "4 stars or more": "4 星或以上",
+ "Exactly 1 star": "正好 1 星",
+ "Exactly 2 stars": "正好 2 星",
+ "Exactly 3 stars": "正好 3 星",
+ "Exactly 4 stars": "正好 4 星",
+ "Exactly 5 stars": "正好 5 星"
+}

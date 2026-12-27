@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll: Friend Delete（Nintendo Switch）：フレンド申請を断る。",
+ "<b>What to Do:</b>": "<b>すること：</b>",
+ "Delete friends": "フレンドを削除する",
+ "Decline friend requests": "フレンド申請を断る",
+ "<b>What you need:</b><br>Open the friend requests that you received: your user page on the HOME menu, then Add Friend. Put the cursor on the first request and start. The program declines them from there, one after the other: it can't choose who. Video output is required.<br>It reads the buttons on the screen and stops at a page that it doesn't know.<br>Not tested on a console yet.": "<b>必要なもの：</b><br>受け取ったフレンド申請を開いてください。HOMEメニューの自分のユーザーページから、フレンド追加へ進みます。最初の申請にカーソルを合わせて開始してください。プログラムはそこから順番に断っていきます。相手を選ぶことはできません。映像出力が必要です。<br>画面のボタンを読み取り、知らないページでは止まります。<br>ゲーム機での動作はまだ確認していません。",
+ "<b>Number of Friend Requests to Decline:</b><br>It also stops when there are no more.": "<b>断るフレンド申請の数：</b><br>申請がなくなったときも止まります。",
+ "<b>Console Language:</b><br>The language of the menus of the Switch itself.": "<b>本体の言語：</b><br>Switch本体のメニューの言語です。",
+ "<b>Button to Accept:</b><br>Open a friend request and look at its buttons. Type the words of the button to become friends, as your Switch shows them. The program stays away from it.": "<b>承認するボタン：</b><br>フレンド申請を1つ開いて、ボタンを確認してください。フレンドになるボタンの文字を、Switchに表示されているとおりに入力します。プログラムはこのボタンを押しません。",
+ "<b>Button to Decline:</b><br>The words of the button to decline the request, as your Switch shows them.": "<b>断るボタン：</b><br>申請を断るボタンの文字を、Switchに表示されているとおりに入力します。"
+}

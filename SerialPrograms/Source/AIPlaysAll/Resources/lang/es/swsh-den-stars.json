@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Den Roller (Espada y Escudo): parar en un número de estrellas.",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>Estrellas deseadas:</b><br>Se detiene automáticamente en una incursión con este número de estrellas. Requiere salida de vídeo. Si has elegido un Pokémon arriba, deben cumplirse las dos cosas.<br>El nido nunca muestra si el Pokémon es variocolor, así que el programa no puede buscarlo.",
+ "Any number of stars": "Cualquier número de estrellas",
+ "2 stars or more": "2 estrellas o más",
+ "3 stars or more": "3 estrellas o más",
+ "4 stars or more": "4 estrellas o más",
+ "Exactly 1 star": "Exactamente 1 estrella",
+ "Exactly 2 stars": "Exactamente 2 estrellas",
+ "Exactly 3 stars": "Exactamente 3 estrellas",
+ "Exactly 4 stars": "Exactamente 4 estrellas",
+ "Exactly 5 stars": "Exactamente 5 estrellas"
+}

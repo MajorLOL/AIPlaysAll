@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Day Skipper（ソード・シールド）：最後の日のあとにタウンマップを開く、Switch 2のワイヤレスコントローラー。",
+ "<b>Open the Town Map at the End:</b><br>After the last skip, go back to the game and open the Town Map, so that you see the dens right away. Off: stay in the settings of the Switch.<br>Without a capture card, open the Town Map once yourself before you start: the program can't see the menu, and its cursor must be on the Town Map.<br>The clock runs on in the game: at midnight of the new date the dens change again.": "<b>最後にタウンマップを開く：</b><br>最後の日のあとにゲームへ戻ってタウンマップを開くので、巣穴をすぐに確認できます。オフ：Switchの設定画面に残ります。<br>キャプチャーボードがない場合は、始める前に一度自分でタウンマップを開いてください。プログラムはメニューを見ることができないため、カーソルがタウンマップの上にある必要があります。<br>ゲームの中でも時計は進みます。新しい日付の午前0時になると、巣穴はまた変わります。",
+ "<b>Switch 2 with a wireless controller:</b><br>Needs video. The program reads the date on the screen at each skip, so it is slower than with a cable, but it doesn't lose count. Not tested on a Switch 2 yet.": "<b>Switch 2とワイヤレスコントローラー：</b><br>映像が必要です。プログラムは1日進めるたびに画面の日付を読み取るため、ケーブル接続より遅くなりますが、日数を数え間違えません。Switch 2での動作はまだ確認していません。"
+}

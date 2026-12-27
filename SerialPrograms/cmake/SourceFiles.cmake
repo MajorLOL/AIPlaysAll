@@ -1497,6 +1497,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_FailedToConnectDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_HomeMenuDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_SelectedButtonDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_SelectedSettingDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.cpp
@@ -1526,6 +1528,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h
     Source/NintendoSwitch/Options/TurboMacroTable.cpp
     Source/NintendoSwitch/Options/TurboMacroTable.h
+    Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.cpp
+    Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.h
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch2_DateSkippers.cpp
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.cpp
     Source/NintendoSwitch/Programs/DateManip/NintendoSwitch_DateManip.h
@@ -1560,6 +1564,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendCodeAdder.h
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_FriendDelete.h
+    Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.cpp
+    Source/NintendoSwitch/Programs/NintendoSwitch_FriendRequestDecline.h
     Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp
     Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.h
     Source/NintendoSwitch/Programs/NintendoSwitch_MenuStabilityTester.cpp
@@ -1825,6 +1831,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.cpp
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.h
     Source/AIPlaysAll/AIPlaysAll_StarForce.cpp
     Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
@@ -3924,6 +3932,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_BeamSetter.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
@@ -4123,6 +4133,7 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Stats.h
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.cpp
     Source/VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Types.h
+    Source/VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.cpp
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Panels.h
     Source/VideoGames/PokemonSwSh/PokemonSwSh_Settings.cpp
@@ -4197,6 +4208,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperJPN.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperStats.h
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.cpp
+    Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperTownMap.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.cpp
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_DaySkipperUS.h
     Source/VideoGames/PokemonSwSh/Programs/DenHunting/PokemonSwSh_EventBeamFinder.cpp
@@ -4244,6 +4257,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.cpp
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.h
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_LobbyWait.h
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp
