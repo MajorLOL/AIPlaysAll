@@ -48,13 +48,16 @@ uint64_t grant_frame(const FrameClock& clock, WallClock now, uint64_t lead_frame
 
 
 
-std::optional<KeysCommand> KeySchedule::push(WallClock now, uint16_t mask, WallDuration duration){
+std::optional<KeysCommand> KeySchedule::push(
+    WallClock now, uint16_t mask, WallDuration duration,
+    std::optional<uint64_t> not_run_yet
+){
     if (duration <= WallDuration::zero()){
         return std::nullopt;
     }
     uint64_t start_frame = m_end_frame;
     WallClock start_time = m_end_time;
-    uint64_t earliest = frame_at(m_clock, now) + LEAD_FRAMES;
+    uint64_t earliest = not_run_yet.value_or(frame_at(m_clock, now) + LEAD_FRAMES);
     if (start_frame < earliest){
         start_frame = earliest;
         start_time = m_clock.timestamp(start_frame);

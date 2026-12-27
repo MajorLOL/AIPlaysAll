@@ -1465,8 +1465,9 @@ public:
         options.rom_bytes = make_test_rom_gb(true, true);
         options.listen = false;
         //  (Shorter than the time between two "GRANT 0" would let go of it: here
-        //  only a client that says nothing at all is let go of.)
-        options.stall_limit = std::chrono::seconds(1);
+        //  only a client that says nothing at all is let go of. Not too short: somebody thinks
+        //  for 700 ms below, which takes longer on a busy computer.)
+        options.stall_limit = std::chrono::seconds(3);
         MgbaBuiltIn emulator(logger, thread_pool, std::move(options));
         if (!emulator.ok() || !emulator.attach_local_client()){
             return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
@@ -1516,11 +1517,11 @@ public:
             check(frame_now() == held, std::format("no frame ran: {}, now {}", held, frame_now()));
             check(connection->read_memory(0xC008, 2) == counter, "the game's counter stands still");
 
-            //  5 frames and a bit: exactly 5, and they begin two frames on (a
-            //  computer that is very busy may be later, never earlier).
+            //  5 frames and a bit: exactly 5, and they begin two frames on,
+            //  however busy the computer is.
             const auto [begins, lasts] = press(std::chrono::milliseconds(90));
-            check(begins >= 2 && begins <= 8, std::format("the press begins {} frames on", begins));
-            check(lasts >= 5 && lasts <= 6, std::format("the press lasts {} frames", lasts));
+            check(begins == 2, std::format("the press begins {} frames on", begins));
+            check(lasts == 5, std::format("the press lasts {} frames", lasts));
             check(!sender.is_standing_still(), "it goes on with the keys");
 
             //  Again, from the same place: a save state.
