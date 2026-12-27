@@ -325,6 +325,16 @@ Screen exit_screen(){
     out.yes = around(0.53, 0.60, 0.33, 0.73);
     return out;
 }
+//  The Pokémon of a reward, as the reader gave it on 27 December (the white letters on the button are not read).  Its button opens the catch screen.
+Screen reward_screen(){
+    Screen out{"the Pokémon of a reward", page(cv::Scalar(248, 251, 247)), {line_at("A MYSTERIOUS POKÉMON HAS", 884, 144), line_at("APPEARED!", 881, 249),
+        line_at("LATER", 886, 1891)}, "START ENCOUNTER", {}};
+    draw_button(out.picture, 0.683, 0.791, 0.236, 0.764);
+    write(out.picture, "LATER", 0.855, 2.5, cv::Scalar(150, 195, 75));
+    out.closes = around(0.83, 0.88, 0.38, 0.62);
+    out.yes = around(0.683, 0.791, 0.236, 0.764);
+    return out;
+}
 Screen forever_screen(){
     Screen out{"the new friendship level", page(cv::Scalar(225, 200, 240)), {line_at("YOU AND TRAINER ARE NOW FOREVER FRIENDS!", 884, 1300),
         line_at("3 NEW BONUSES UNLOCKED!", 884, 1420), line_at("SEE DETAILS", 884, 1520), line_at("225.000 XP", 884, 1700)}, {}, {}};
@@ -477,6 +487,7 @@ int run_cards_checks(QStringList& report){
         {"without a card", {loading_screen(), map_screen()}},
         {"with the notice and an invitation", {loading_screen(), notice_screen(), invitation_screen(), map_screen()}},
         {"with a finished Weekly Challenge", {loading_screen(), notice_screen(), finished_screen(), friends_screen(), map_screen()}},
+        {"with a finished Weekly Challenge and its Pokémon", {loading_screen(), notice_screen(), finished_screen(), friends_screen(), reward_screen(), map_screen()}},
         {"with the question about an update", {loading_screen(), update_screen(), map_screen()}},
         {"on a Monday", {loading_screen(), notice_screen(), walked_screen(), map_screen()}},
         {"with an egg", {loading_screen(), egg_screen(), new_pokemon_screen(), map_screen()}},

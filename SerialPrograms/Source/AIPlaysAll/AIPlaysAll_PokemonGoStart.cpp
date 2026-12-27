@@ -12,6 +12,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QRegularExpression>
 #include <opencv2/imgproc.hpp>
 #include "AIPlaysAll_PokemonGoStart.h"
@@ -257,6 +261,15 @@ bool close_unknown_card(Flow::Host& host, const cv::Mat& img){
         host.tap(cancel->x, cancel->y);
         return true;
     }
+    //  'A mysterious Pokémon has appeared!' (START ENCOUNTER, LATER), after CONTINUE of a finished Weekly Challenge: the start waited its whole 100 seconds in
+    //  front of it (27 December 2026, 01:31).  LATER, also with room in the storage: whoever starts the game goes on from the map (the bag, the battle
+    //  parties, the battles), and nobody would catch that Pokémon.
+    const Nav::Word* later = word("LATER");
+    if (later != nullptr && word("APPEARED") != nullptr){
+        host.log("the Pokémon of a reward at start-up - tapping LATER");
+        host.tap(later->x, later->y);
+        return true;
+    }
     return Cards::close_card(host, img, lines, true);
 }
 
@@ -390,6 +403,19 @@ void restart_game(Host& host){
     if (on_map_frames >= 2){
         host.log(QString("Pokémon GO is on the map (%1 s after starting; closing the old game took %2 s, first screenshot after %3 s)")
             .arg(fixed(host.wall() - t_begin, 0), fixed(t_stopped, 1), fixed(first_shot.value_or(0.0), 0)));
+    }
+}
+
+
+void keep_older(const QString& folder, const QString& name, int most){
+    const QFileInfo old(folder + "/" + name);
+    if (!old.exists()){
+        return;
+    }
+    QFile::rename(old.filePath(), folder + "/" + old.completeBaseName() + old.lastModified().toString("-yyyyMMdd-HHmmss") + "." + old.suffix());
+    const QStringList kept = QDir(folder).entryList({old.completeBaseName() + "-20*." + old.suffix()}, QDir::Files, QDir::Name);
+    for (qsizetype i = 0; i + most < kept.size(); i++){
+        QFile::remove(folder + "/" + kept[i]);
     }
 }
 
