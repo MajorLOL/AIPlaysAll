@@ -13,7 +13,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `.github` | 24 | 2 | 8 |
 | `3rdParty-Core` | 2 | 0 | 2 |
 | `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
-| `3rdParty/Monocypher-4.0.2` | 5 | 0 | 0 |
+| `3rdParty/Monocypher-4.0.3` | 5 | 0 | 0 |
 | `3rdParty/OpenH264-2.6` | 6 | 0 | 0 |
 | `3rdParty/qdarkstyle` | 0 | 1 | 0 |
 | `3rdPartyBinaries` | 2 | 0 | 12 |
@@ -1219,7 +1219,15 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 
 ## Signed updates (15 December 2026)
 
-- M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.2/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.2, unmodified)
+- M `SerialPrograms/CMakeLists.txt` (Monocypher's two C files with warnings off), M `SerialPrograms/cmake/SourceFiles.cmake`, A `3rdParty/Monocypher-4.0.3/` (`monocypher.c/.h`, `monocypher-ed25519.c/.h` and `LICENCE.md` of Monocypher 4.0.3, unmodified)
+
+## Newer versions of SDL and Monocypher, and no zlib1.dll (28 December 2026)
+
+Not counted in the table above.
+
+- M `3rdPartyBinaries/SDL3.dll`, `SDL3.lib` and eight headers of `3rdParty/SDL3/` (SDL 3.4.22, unmodified, from its release)
+- D `3rdPartyBinaries/zlib1.dll` (fetched by `SerialPrograms/cmake/FetchDiscordBinaries.cmake` for a build with D++)
+- M `SerialPrograms/CMakeLists.txt`, `.gitignore`
 
 ## The stream's picture made with own code (23 December 2026)
 

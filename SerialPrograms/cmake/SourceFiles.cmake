@@ -429,10 +429,10 @@ file(GLOB CORE_LIBRARY_SOURCES
 )
 
 file(GLOB LIBRARY_SOURCES
-    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.c
-    ../3rdParty/Monocypher-4.0.2/monocypher-ed25519.h
-    ../3rdParty/Monocypher-4.0.2/monocypher.c
-    ../3rdParty/Monocypher-4.0.2/monocypher.h
+    ../3rdParty/Monocypher-4.0.3/monocypher-ed25519.c
+    ../3rdParty/Monocypher-4.0.3/monocypher-ed25519.h
+    ../3rdParty/Monocypher-4.0.3/monocypher.c
+    ../3rdParty/Monocypher-4.0.3/monocypher.h
     ../3rdParty/ONNX/OnnxToolsPA.h
     ../3rdParty/QtWavFile/WavFile.cpp
     ../3rdParty/QtWavFile/WavFile.h
