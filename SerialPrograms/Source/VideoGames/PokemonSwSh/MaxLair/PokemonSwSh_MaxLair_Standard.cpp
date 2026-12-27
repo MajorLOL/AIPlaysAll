@@ -92,6 +92,7 @@ MaxLairStandard::MaxLairStandard()
     : MultiSwitchProgramInstance({"Notifs", "LiveHost"})
     , GO_HOME_WHEN_DONE(false)
     , CONSOLES(MaxLairStandard_ConsoleFactory())
+    , ORE(true)
     , NOTIFICATION_STATUS("Status Update", true, false)
     , NOTIFICATION_SHINY("Shiny Catch", true, true, ImageAttachmentMode::JPG, {"Notifs", "Showcase"})
     , NOTIFICATIONS({
@@ -108,7 +109,9 @@ MaxLairStandard::MaxLairStandard()
     PA_ADD_OPTION(BOSS_SLOT);
 
     PA_ADD_OPTION(CONSOLES);
+    PA_ADD_OPTION(POKEMON_BALLS);
     PA_ADD_OPTION(HOSTING);
+    PA_ADD_OPTION(ORE);
 
     PA_ADD_OPTION(TOUCH_DATE_INTERVAL);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -129,6 +132,16 @@ std::string MaxLairStandard::check_validity() const{
     if (!error.empty()){
         return error;
     }
+    const CaughtScreenActionsOption& host_actions =
+        static_cast<const MaxLairStandard_ConsoleOptions&>(CONSOLES[CONSOLES.HOST.current_value()]).actions;
+    error = ORE.check_validity(
+        BOSS_SLOT.current_value(),
+        host_actions.no_shinies == CaughtScreenAction::RESET ||
+        host_actions.shiny_nonboss == CaughtScreenAction::RESET
+    );
+    if (!error.empty()){
+        return error;
+    }
     return std::string();
 }
 void MaxLairStandard::update_active_consoles(size_t switch_count){
@@ -141,13 +154,17 @@ void MaxLairStandard::update_active_consoles(size_t switch_count){
 
 class EndBattleDecider_Standard : public EndBattleDecider{
 public:
-    EndBattleDecider_Standard(const Consoles& consoles)
+    EndBattleDecider_Standard(const Consoles& consoles, const PokemonBallTable& pokemon_balls)
         : m_consoles(consoles)
+        , m_pokemon_balls(pokemon_balls)
     {}
     virtual std::string normal_ball(
         size_t console_index
     ) const override{
         return console(console_index).normal_ball.slug();
+    }
+    virtual std::string pokemon_ball(const std::set<std::string>& opponent) const override{
+        return m_pokemon_balls.find_ball(opponent);
     }
     virtual std::string boss_ball(
         size_t console_index, const std::string& boss_slug
@@ -175,6 +192,7 @@ private:
     }
 
     const Consoles& m_consoles;
+    const PokemonBallTable& m_pokemon_balls;
 };
 
 
@@ -197,13 +215,14 @@ void MaxLairStandard::program(MultiSwitchProgramEnvironment& env, CancellableSco
         }
     });
 
-    EndBattleDecider_Standard decider(CONSOLES);
+    EndBattleDecider_Standard decider(CONSOLES, POKEMON_BALLS);
 
     loop_adventures(
         env, scope, CONSOLES,
         host_index, BOSS_SLOT.current_value(),
         decider,
         GO_HOME_WHEN_DONE,
+        ORE.limits(),
         HOSTING,
         TOUCH_DATE_INTERVAL,
         NOTIFICATION_STATUS,

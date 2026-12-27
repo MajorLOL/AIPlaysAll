@@ -241,6 +241,13 @@ bool is_boss(const std::string& slug){
     auto iter = database.m_bosses.find(slug);
     return iter != database.m_bosses.end();
 }
+std::vector<std::string> all_rental_slugs(){
+    std::vector<std::string> ret;
+    for (const auto& item : MaxLairDatabase::instance().m_rentals){
+        ret.emplace_back(item.first);
+    }
+    return ret;
+}
 const MaxLairMon& get_maxlair_mon(const std::string& slug){
     const MaxLairDatabase& database = MaxLairDatabase::instance();
     auto iter0 = database.m_rentals.find(slug);

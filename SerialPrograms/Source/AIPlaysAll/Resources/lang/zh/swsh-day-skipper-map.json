@@ -1,0 +1,5 @@
+{
+ "@what": "AIPlaysAll: Day Skipper（剑／盾）：最后一天之后打开城镇地图，以及使用无线手柄的 Switch 2。",
+ "<b>Open the Town Map at the End:</b><br>After the last skip, go back to the game and open the Town Map, so that you see the dens right away. Off: stay in the settings of the Switch.<br>Without a capture card, open the Town Map once yourself before you start: the program can't see the menu, and its cursor must be on the Town Map.<br>The clock runs on in the game: at midnight of the new date the dens change again.": "<b>最后打开城镇地图：</b><br>最后一天之后回到游戏并打开城镇地图，让你马上看到巢穴。关闭：停留在 Switch 的设置中。<br>没有采集卡时，请在开始前自己打开一次城镇地图：程序看不到菜单，光标必须在城镇地图上。<br>游戏中的时钟会继续走：到了新日期的午夜，巢穴会再次变化。",
+ "<b>Switch 2 with a wireless controller:</b><br>Needs video. The program reads the date on the screen at each skip, so it is slower than with a cable, but it doesn't lose count. Not tested on a Switch 2 yet.": "<b>Switch 2 使用无线手柄：</b><br>需要画面。程序每跳过一天都会读取屏幕上的日期，因此比使用线连接慢，但不会数错天数。尚未在 Switch 2 上测试。"
+}

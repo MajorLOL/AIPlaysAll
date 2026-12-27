@@ -11,6 +11,8 @@
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
+#include "NintendoSwitch/Programs/DateManip/NintendoSwitch2_CheckedDaySkipper.h"
+#include "PokemonSwSh_DaySkipperTownMap.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -39,6 +41,8 @@ private:
 private:
     SimpleIntegerOption<uint32_t> SKIPS;
     SimpleIntegerOption<uint16_t> REAL_LIFE_YEAR;
+    OpenTownMapOption OPEN_TOWN_MAP;    //  AIPlaysAll
+    DateSkippers::Switch2::CheckedDaySkipperText WIRELESS_TEXT;
 
     EventNotificationOption NOTIFICATION_PROGRESS_UPDATE;
     EventNotificationsOption NOTIFICATIONS;

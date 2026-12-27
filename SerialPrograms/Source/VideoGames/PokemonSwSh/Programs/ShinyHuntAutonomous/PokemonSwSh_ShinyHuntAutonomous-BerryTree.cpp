@@ -4,6 +4,7 @@
  *
  */
 
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
@@ -11,8 +12,10 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "NintendoSwitch/Programs/DateSpam/NintendoSwitch_HomeToDateTime.h"
+#include "NintendoSwitch/Programs/DateSpam/NintendoSwitch_NeutralDateSkip.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/ShinyDetection/PokemonSwSh_ShinyEncounterDetector.h"
@@ -49,6 +52,21 @@ std::unique_ptr<StatsTracker> ShinyHuntAutonomousBerryTree_Descriptor::make_stat
 
 ShinyHuntAutonomousBerryTree::ShinyHuntAutonomousBerryTree()
     : GO_HOME_WHEN_DONE(false)
+    , DATE_SKIP(
+        "<b>Date Skip:</b><br>The tree gives something again on a new day, so the program moves the date before every "
+        "encounter.<br>"
+        "<b>Forward</b> is how this program always did it: the date runs through the years 2000 to 2060, and a "
+        + STRING_POKEMON + " that you catch gets such a date.<br>"
+        "<b>Forward and back</b> puts the date back each time, so the clock and the date of a catch stay right. It "
+        "takes about a second longer per encounter. Set the clock to today before you start. Not tested on a "
+        "console yet.",
+        {
+            {DateSkip::FORWARD, "forward",  "Forward"},
+            {DateSkip::NEUTRAL, "neutral",  "Forward and back"},
+        },
+        LockMode::LOCK_WHILE_RUNNING,
+        DateSkip::FORWARD
+    )
     , ENCOUNTER_BOT_OPTIONS(false, true)
     , NOTIFICATIONS({
         &ENCOUNTER_BOT_OPTIONS.NOTIFICATION_NONSHINY,
@@ -69,6 +87,7 @@ ShinyHuntAutonomousBerryTree::ShinyHuntAutonomousBerryTree()
 {
     PA_ADD_OPTION(START_LOCATION);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
+    PA_ADD_OPTION(DATE_SKIP);
 
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(ENCOUNTER_BOT_OPTIONS);
@@ -79,6 +98,45 @@ ShinyHuntAutonomousBerryTree::ShinyHuntAutonomousBerryTree()
 }
 
 
+
+namespace{
+
+//  AIPlaysAll: with "Forward and back", of so many skips in a row at least one should give a battle.
+const size_t MAX_NEUTRAL_TIMEOUTS = 3;
+
+//  AIPlaysAll: a day forward counts as a new day for the game, and a day back does nothing (with
+//  the Y-Comm glitch it sees every change of the date at once). The Dex Rec Finder does the same.
+//  With a date format that starts with the year or the day it is a month instead of a day.
+void date_forward_and_back(ConsoleHandle& console, ProControllerContext& context){
+    if (!is_switch1(console.state().console_type())){
+        neutral_date_skip(console, context);
+        return;
+    }
+    //  On a Switch 1 neutral_date_skip() leaves the menu with HOME instead of OK the second time, to save time.
+    //  Here the date has to be right again, so press OK both times.
+    for (DpadPosition direction : {SSF_SCROLL_UP, SSF_SCROLL_DOWN}){
+        ssf_press_button_ptv(context, BUTTON_A, 160ms, 80ms);
+        //  The cursor can still be on OK from the last time.
+        for (size_t c = 0; c < 7; c++){
+            ssf_issue_scroll_ptv(context, SSF_SCROLL_LEFT);
+        }
+        ssf_issue_scroll_ptv(context, SSF_SCROLL_RIGHT);
+        ssf_issue_scroll_ptv(context, direction);
+        //  OK is 5 further. It stays there.
+        for (size_t c = 0; c < 6; c++){
+            ssf_issue_scroll_ptv(context, SSF_SCROLL_RIGHT);
+        }
+        ssf_press_button_ptv(context, BUTTON_A, 160ms, 80ms);
+    }
+}
+void home_neutral_date_skip_enter_game(ConsoleHandle& console, ProControllerContext& context){
+    home_to_date_time(console, context, true);
+    date_forward_and_back(console, context);
+    settings_to_enter_game(context, true);
+    resume_game_from_home(console, context, true);
+}
+
+}
 
 
 void ShinyHuntAutonomousBerryTree::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -101,12 +159,14 @@ void ShinyHuntAutonomousBerryTree::program(SingleSwitchProgramEnvironment& env, 
     );
 
     uint8_t year = MAX_YEAR;
+    size_t neutral_timeouts = 0;
     while (true){
         ssf_press_button(context, BUTTON_HOME, GameSettings::instance().GAME_TO_HOME_DELAY_FAST0, 160ms);
-        home_roll_date_enter_game_autorollback(env.console, context, year);
-//        home_to_date_time(context, true, true);
-//        neutral_date_skip(context);
-//        settings_to_enter_game(context, true);
+        if (DATE_SKIP == DateSkip::NEUTRAL){
+            home_neutral_date_skip_enter_game(env.console, context);
+        }else{
+            home_roll_date_enter_game_autorollback(env.console, context, year);
+        }
         pbf_mash_button(context, BUTTON_B, 720ms);
         context.wait_for_all_requests();
 
@@ -130,16 +190,28 @@ void ShinyHuntAutonomousBerryTree::program(SingleSwitchProgramEnvironment& env, 
                 env.log("Unexpected battle menu.", COLOR_RED);
                 stats.add_error();
                 env.update_stats();
+                neutral_timeouts = 0;
                 pbf_mash_button(context, BUTTON_B, 1000ms);
                 run_away(env.console, context, EXIT_BATTLE_TIMEOUT0);
                 continue;
             case 1:
                 env.log("Battle started!");
+                neutral_timeouts = 0;
                 break;
             default:
                 stats.add_error();
                 env.update_stats();
                 env.log("Timed out.");
+                //  AIPlaysAll: without the Y-Comm glitch the game never sees a new day this way.
+                if (DATE_SKIP == DateSkip::NEUTRAL && ++neutral_timeouts >= MAX_NEUTRAL_TIMEOUTS){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::NO_ERROR_REPORT,
+                        "The tree gave no battle " + std::to_string(neutral_timeouts) + " times in a row with \"Date Skip\" "
+                        "on \"Forward and back\". Check that you stand in front of the tree and that the Y-Comm glitch is "
+                        "active, or set \"Date Skip\" to \"Forward\".",
+                        env.console
+                    );
+                }
                 continue;
             }
         }

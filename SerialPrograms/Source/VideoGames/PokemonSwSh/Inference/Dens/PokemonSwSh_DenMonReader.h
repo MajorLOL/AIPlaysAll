@@ -30,9 +30,9 @@ struct DenMonReadResults{
         MAX_LAIR,
     };
 
-    //  TODO: Star count.
     //  TODO: Types
     DenType type = NOT_DETECTED;
+    int stars = 0;      //  AIPlaysAll: 1 to 5. 0 if not read.
     ImageMatch::ImageMatchResult slugs;
 
 };

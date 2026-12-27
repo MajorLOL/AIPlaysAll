@@ -19,6 +19,7 @@
 #include "VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Consoles.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Options/PokemonSwSh_MaxLair_Options_Hosting.h"
+#include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Ore.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_Stats.h"
 #include "PokemonSwSh_MaxLair_StateTracker.h"
 
@@ -50,7 +51,7 @@ enum class StateMachineAction{
 
 
 struct ConsoleRuntime{
-    ReadableQuantity999 ore;
+    OreKeeper ore;
     ReadableQuantity999 normal_balls;
     ReadableQuantity999 boss_balls;
 };
@@ -63,6 +64,7 @@ struct AdventureRuntime{
         const Consoles& p_console_settings,
         const EndBattleDecider& p_actions,
         const bool p_go_home_when_done,
+        const OreLimits& p_ore_limits,
         HostingSettings& p_hosting_settings,
         EventNotificationOption& p_notification_status,
         EventNotificationOption& p_notification_shiny,

@@ -15,8 +15,10 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_Catchability.h"
 #include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h"
+#include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenStarsReader.h"
 
 namespace PokemonAutomation{
+    class UnitTestDatabase;
 namespace NintendoSwitch{
 namespace PokemonSwSh{
 
@@ -31,6 +33,22 @@ public:
 
 
 
+//  AIPlaysAll: what the den of a roll is, compared with what the player wants.
+enum class DenRollResult{
+    NOT_WANTED,
+    FOUND,
+    CANT_READ,
+};
+//  "desired_slug" is empty for any Pokemon. "stars" is 0 if they can't be read:
+//  the right Pokemon is then reason enough to stop, so that it isn't lost.
+DenRollResult check_den_roll(
+    const ImageMatch::ImageMatchResult& slugs, int stars,
+    const std::string& desired_slug, DenStarsFilter desired_stars
+);
+
+void add_tests_DenRoller(UnitTestDatabase& database);
+
+
 class DenRoller : public SingleSwitchProgramInstance{
 public:
     using Descriptor = DenRoller_Descriptor;
@@ -43,6 +61,7 @@ private:
     StartInGripOrGameOption START_LOCATION;
     SimpleIntegerOption<uint8_t> SKIPS;
     DenMonSelectOption FILTER;
+    DenStarsFilterOption STARS;     //  AIPlaysAll
 
     CatchabilitySelectorOption CATCHABILITY;
     MillisecondsOption VIEW_TIME0;

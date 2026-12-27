@@ -218,6 +218,13 @@ StateMachineAction run_caught_screen(
             !shinies.empty(), boss_is_shiny
         );
 
+    //  AIPlaysAll: Finishing the adventure gives ore. Resetting costs ore.
+    OreKeeper& ore = runtime.consoles[console_index].ore;
+    if (action == CaughtScreenAction::RESET && ore.earning()){
+        console.log("Low on ore. Finishing the adventure instead of resetting...", COLOR_PURPLE);
+        action = CaughtScreenAction::TAKE_NON_BOSS_SHINY_AND_CONTINUE;
+    }
+
     switch (action){
     case CaughtScreenAction::STOP_PROGRAM:
         console.log("Stopping program...", COLOR_PURPLE);
@@ -235,7 +242,11 @@ StateMachineAction run_caught_screen(
             pbf_press_dpad(context, DPAD_DOWN, 80ms, 400ms);
             pbf_press_button(context, BUTTON_B, 80ms, 1000ms);
             pbf_press_button(context, BUTTON_A, 80ms, 920ms);
-            return process_entrance(runtime, console, context, entrance);
+            StateMachineAction state = process_entrance(runtime, console, context, entrance);
+            if (state != StateMachineAction::RESET_RECOVER){
+                ore.on_adventure_finished(tracker.total());
+            }
+            return state;
         }else{
             console.log("Taking non-boss shiny and returning to entrance...", COLOR_BLUE);
             tracker.scroll_to(shinies[0]);
@@ -251,6 +262,7 @@ StateMachineAction run_caught_screen(
                     console
                );
             }
+            ore.on_adventure_finished(tracker.total());
             return state;
         }
 

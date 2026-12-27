@@ -20,6 +20,7 @@ public:
 
     void add_raid(size_t raiders);
     void add_timeout();
+    void add_refused();     //  AIPlaysAll: closed for a player on the ban list.
 
 private:
     std::atomic<uint64_t>& m_raids;
@@ -27,6 +28,7 @@ private:
     std::atomic<uint64_t>& m_empty;
     std::atomic<uint64_t>& m_full;
     std::atomic<uint64_t>& m_total;
+    std::atomic<uint64_t>& m_refused;
 };
 
 

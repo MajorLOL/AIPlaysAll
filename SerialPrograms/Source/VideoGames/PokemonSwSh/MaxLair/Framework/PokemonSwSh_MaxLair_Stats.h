@@ -75,6 +75,11 @@ public:
         m_wins.store(0, std::memory_order_release);
         m_runs.store(0, std::memory_order_release);
     }
+    //  AIPlaysAll: Go back to what an earlier copy of runs() and wins() had.
+    void restore(uint64_t runs, uint64_t wins){
+        m_wins.store(wins, std::memory_order_release);
+        m_runs.store(runs, std::memory_order_release);
+    }
     void add_run(bool win){
 //        cout << "PathStats::add_run(): " << win << endl;
         m_runs++;

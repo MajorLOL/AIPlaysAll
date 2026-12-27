@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Den Roller（ソード・シールド）：星の数で止まる。",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>目当ての星の数：</b><br>この星の数のレイドが出たら自動で止まります。映像出力が必要です。上でポケモンを選んでいる場合は、両方が合ったときだけ止まります。<br>巣穴の画面では色違いかどうかはわからないため、プログラムで色違いを探すことはできません。",
+ "Any number of stars": "星の数は問わない",
+ "2 stars or more": "星2つ以上",
+ "3 stars or more": "星3つ以上",
+ "4 stars or more": "星4つ以上",
+ "Exactly 1 star": "星1つだけ",
+ "Exactly 2 stars": "星2つだけ",
+ "Exactly 3 stars": "星3つだけ",
+ "Exactly 4 stars": "星4つだけ",
+ "Exactly 5 stars": "星5つだけ"
+}
