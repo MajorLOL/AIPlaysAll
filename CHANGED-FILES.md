@@ -1408,3 +1408,16 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/swsh-shiny-rng.json`
 - A `docs/SWSH-SHINY-RNG.md`
+
+## The Emerald AutoStory up to Norman (26 December 2026)
+
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStory.cpp`, `PokemonRSE_AutoStory.h`, `PokemonRSE_AutoStoryData.h` (generated)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryBattle.cpp`, `PokemonRSE_AutoStoryBattle.h`, `PokemonRSE_AutoStoryBattle_Tests.cpp`, `PokemonRSE_AutoStoryBattle_Tests.h`, `PokemonRSE_AutoStoryFight.h` (which move, also used by the simulation)
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/Programs/AutoStory/PokemonRSE_AutoStoryMapsData.h` (generated), `PokemonRSE_AutoStoryMenus.cpp`, `PokemonRSE_AutoStoryMenus.h`, `PokemonRSE_AutoStoryRuntime.cpp`, `PokemonRSE_AutoStoryRuntime.h`, `PokemonRSE_AutoStoryScenes.cpp`, `PokemonRSE_AutoStoryScenes.h`, `PokemonRSE_AutoStoryWalk.cpp`, `PokemonRSE_AutoStoryWalk.h`
+- M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMaps.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryPlace.cpp`, `PokemonFRLG_AutoStoryPlace.h`, `PokemonFRLG_AutoStoryMapsData.h` (generated; the place on the map, for both games)
+- A `SerialPrograms/Tools/FRLGStoryGen/Source/EmeraldScript.*`, `EmeraldWorld*.*`, `Replay.*` (the game's scripts played), `Sim_Rse*.*` (its battles), `SpecEmeraldHelpers.h`, `Spec_EmeraldHelpers.cpp`, `Spec_EmeraldChapter2.cpp` to `Spec_EmeraldChapter5.cpp`
+- M `SerialPrograms/Tools/FRLGStoryGen/Source/Engine.*`, `MapShades.cpp`, `Render.*`, `Sim.*`, `Spec_Emerald.cpp`, `Story.*`, `Story_Steps.cpp`, `main.cpp`, `CMakeLists.txt`, `README.md`
+- M `SerialPrograms/cmake/SourceFiles.cmake`, `.github/workflows/frlg-storygen.yml`
+- M `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/rse-autostory.json`

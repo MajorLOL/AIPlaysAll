@@ -20,10 +20,6 @@ namespace FRLGStoryGen{
 
 namespace{
 
-constexpr int NUM_METATILES_IN_PRIMARY = 640;
-constexpr int NUM_TILES_IN_PRIMARY = 640;
-constexpr int NUM_PALS_IN_PRIMARY = 7;
-
 bool word_char(char c){
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
 }
@@ -154,6 +150,10 @@ const Image& Renderer::metatile_image(const Layout& layout, int metatile){
     auto key = std::make_tuple(layout.primary, layout.secondary, metatile);
     auto it = m_metatiles.find(key);
     if (it != m_metatiles.end()) return it->second;
+    //  include/fieldmap.h of each game.
+    const int NUM_METATILES_IN_PRIMARY = d.emerald() ? 512 : 640;
+    const int NUM_TILES_IN_PRIMARY = d.emerald() ? 512 : 640;
+    const int NUM_PALS_IN_PRIMARY = d.emerald() ? 6 : 7;
     const Tileset& prim = d.tileset(layout.primary);
     const Tileset& sec = d.tileset(layout.secondary);
     const Gfx& gprim = gfx(layout.primary);

@@ -17,6 +17,7 @@
 #include <vector>
 #include "Decomp.h"
 #include "Generate.h"
+#include "Json.h"
 #include "Image.h"
 #include "Render.h"
 
@@ -59,13 +60,54 @@ void add_items(std::string& out, const std::vector<std::string>& items, size_t p
 
 }
 
-std::string maps_header(const std::string& decomp_root, std::string& summary){
-    const Decomp d(decomp_root);
+namespace{
+
+//  The maps with a leg of the story (story.json) and the ones that join on
+//  to them: what the screen can show on the way.
+std::set<std::string> maps_of_story(const Decomp& d, const std::string& story_json){
+    std::set<std::string> walked;
+    const Json story = Json::parse(read_file(story_json));
+    for (const auto& variant : story.members()){
+        const Json* legs = variant.second.get("legs");
+        if (legs == nullptr){
+            throw std::runtime_error("No legs of " + variant.first + " in " + story_json);
+        }
+        for (const Json& leg : legs->items()){
+            walked.insert(leg.get("start")->items().at(0).as_string());
+            const Json* to = leg.get("warp_to");
+            if (to != nullptr && to->is_string()){
+                walked.insert(to->as_string());
+            }
+        }
+    }
+    std::set<std::string> out = walked;
+    for (const std::string& id : walked){
+        for (const Connection& c : d.map(id).connections){
+            out.insert(c.map);
+        }
+    }
+    return out;
+}
+
+}
+
+std::string maps_header(const std::string& decomp_root, std::string& summary, Game game, const std::string& story_json){
+    const Decomp d(decomp_root, game);
     Renderer renderer(d);
+
+    std::vector<const MapData*> all;
+    {
+        const std::set<std::string> wanted = story_json.empty() ? std::set<std::string>() : maps_of_story(d, story_json);
+        for (const auto& m : d.maps()){
+            if (story_json.empty() || wanted.count(m->id)){
+                all.push_back(m.get());
+            }
+        }
+    }
 
     std::map<std::string, size_t> index;
     std::set<std::string> names;
-    for (const auto& m : d.maps()){
+    for (const MapData* m : all){
         const size_t next = index.size();
         index[m->id] = next;
         if (!names.insert(readable_map_name(m->name)).second){
@@ -78,7 +120,7 @@ std::string maps_header(const std::string& decomp_root, std::string& summary){
     std::vector<std::string> tiles;
     std::vector<std::string> neighbors;
     std::vector<std::string> maps;
-    for (const auto& m : d.maps()){
+    for (const MapData* m : all){
         const size_t first_tile = tiles.size();
         const size_t first_neighbor = neighbors.size();
         for (size_t i = 0; i < (size_t)m->width * (size_t)m->height; i++){
@@ -93,6 +135,9 @@ std::string maps_header(const std::string& decomp_root, std::string& summary){
             tiles.push_back(std::to_string(it.first->second));
         }
         for (const Connection& c : m->connections){
+            if (index.count(c.map) == 0){
+                continue;
+            }
             const MapData& to = d.map(c.map);
             int x = c.offset;
             int y = c.offset;
@@ -135,27 +180,16 @@ std::string maps_header(const std::string& decomp_root, std::string& summary){
         "#define PokemonAutomation_PokemonFRLG_AutoStoryMapsData_H",
         "",
         "#include <stdint.h>",
+        "#include \"PokemonFRLG_AutoStoryMaps.h\"",
         "",
         "namespace PokemonAutomation{",
         "namespace NintendoSwitch{",
         "namespace PokemonFRLG{",
         "namespace AutoStoryMapsData{",
         "",
-        "struct Map{",
-        "    const char* name;",
-        "    uint16_t width;",
-        "    uint16_t height;",
-        "    uint32_t first_tile;        //  in TILES, row by row",
-        "    uint16_t first_neighbor;    //  in NEIGHBORS",
-        "    uint16_t neighbors;",
-        "};",
-        "",
-        "//  A map that joins on, with its top left corner at (x, y) of the map.",
-        "struct Neighbor{",
-        "    uint16_t map;               //  in MAPS",
-        "    int16_t x;",
-        "    int16_t y;",
-        "};",
+        "using AutoStoryMaps::Map;",
+        "using AutoStoryMaps::Neighbor;",
+        "using AutoStoryMaps::MapSet;",
         "",
         "//  The brightness (0 - 255) of a tile's quarters: top left, top right,",
         "//  bottom left, bottom right.",
@@ -175,7 +209,26 @@ std::string maps_header(const std::string& decomp_root, std::string& summary){
     for (const std::string& line : maps){
         out += line;
     }
-    out += "};\r\n\r\n}\r\n}\r\n}\r\n}\r\n#endif\r\n";
+    out += "};\r\n\r\n"
+        "inline constexpr MapSet MAP_SET{MAPS, " + std::to_string(maps.size()) + ", NEIGHBORS, TILES, SHADES};\r\n"
+        "\r\n}\r\n}\r\n}\r\n}\r\n#endif\r\n";
+    if (d.emerald()){
+        for (const auto& change : {
+            std::pair<const char*, const char*>("Pokemon FRLG Autostory Maps", "Pokemon RSE Autostory Maps (Emerald)"),
+            {"frlg_storygen gen-maps (SerialPrograms", "frlg_storygen gen-maps --game emerald (SerialPrograms"},
+            {"from the pret/pokefirered map data.", "from the pret/pokeemerald map data (the story's maps)."},
+            {"PokemonAutomation_PokemonFRLG_AutoStoryMapsData_H", "PokemonAutomation_PokemonRSE_AutoStoryMapsData_H"},
+            {"\"PokemonFRLG_AutoStoryMaps.h\"", "\"VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMaps.h\""},
+            {"namespace PokemonFRLG{", "namespace PokemonRSE{"},
+            {"using AutoStoryMaps::", "using PokemonFRLG::AutoStoryMaps::"},
+        }){
+            const std::string from = change.first;
+            const std::string to = change.second;
+            for (size_t p = out.find(from); p != std::string::npos; p = out.find(from, p + to.size())){
+                out.replace(p, from.size(), to);
+            }
+        }
+    }
     summary = std::to_string(maps.size()) + " maps, " + std::to_string(tiles.size()) + " tiles, " +
         std::to_string(shades.size()) + " different ones, " + std::to_string(neighbors.size()) + " joins";
     return out;

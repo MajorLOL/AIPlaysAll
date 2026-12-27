@@ -183,6 +183,10 @@ struct MapObject{
     int rx;
     int ry;
     bool trainer;
+    //  A trainer who hides under ash or a hole (TRAINER_TYPE_BURIED, only in
+    //  Emerald): sees in all four directions, whichever way it faces
+    //  (src/trainer_see.c, GetTrainerApproachDistance()).
+    bool buried;
     int sight;
     std::string script;
     const Json* raw;
@@ -367,6 +371,7 @@ public:
     std::map<int, int> stair_warps;
     std::map<int, int> spin;
     std::vector<int> blocked_dirs[4];
+    std::vector<int> no_walking;        //  Emerald: needs a bike
 
     bool is_blocked_dir(int behavior, int d) const;
 

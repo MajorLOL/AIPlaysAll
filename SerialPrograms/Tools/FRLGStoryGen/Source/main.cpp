@@ -24,6 +24,7 @@
 #include "Engine.h"
 #include "Generate.h"
 #include "Render.h"
+#include "Replay.h"
 #include "Sim.h"
 #include "Spec.h"
 #include "SpecEmerald.h"
@@ -47,6 +48,12 @@ int usage(){
         "  frlg_storygen check-story --decomp <pokefirered> --expect <story.json> [--variants A,B] [--show N]\n"
         "      Builds the story for each starter and compares every segment and\n"
         "      every leg with a story.json written before (by generate).\n"
+        "  frlg_storygen replay --game emerald --decomp <pokeemerald> --story <story.json> [--variants A,B]\n"
+        "      [--from C2_01] [--trace]\n"
+        "      Plays a story of Emerald, written by generate, in a model of the game\n"
+        "      (map, people, trainers, event scripts) and lists where the game would do\n"
+        "      something else. --from: report from this segment on; --trace: every\n"
+        "      step, and the flags and variables each segment changes.\n"
         "  frlg_storygen gen-dex --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryDex.h: moves, species and the type chart\n"
         "      for the AutoStory's battles.\n"
@@ -57,6 +64,9 @@ int usage(){
         "  frlg_storygen gen-maps --decomp <pokefirered> --out <file>\n"
         "      Writes PokemonFRLG_AutoStoryMapsData.h: how bright each quarter of each\n"
         "      tile of the maps is, to find where the player stands from the picture.\n"
+        "  frlg_storygen gen-maps --game emerald --decomp <pokeemerald> --story <story.json> --out <file>\n"
+        "      The same for Emerald (PokemonRSE_AutoStoryMapsData.h): only the maps that\n"
+        "      story goes over, and the ones that join on to them.\n"
         "  frlg_storygen chapter-guide --repo <repository> [--out <file>] [--check]\n"
         "      Writes docs/FRLG-AUTOSTORY.md, the guide to the chapters;\n"
         "      --check writes nothing and fails when the guide in the repository is not it.\n"
@@ -66,6 +76,9 @@ int usage(){
         "  frlg_storygen league-again-sim --decomp <pokefirered> [--runs 150] [--lead 78] [--level 62] [--money 15000]\n"
         "  frlg_storygen sim-check --decomp <pokefirered>\n"
         "      The rules of these battles against known results.\n"
+        "  frlg_storygen rse-sim --decomp <pokeemerald> --story <story.json> [--runs 200] [--variants MUDKIP] [--levels]\n"
+        "      The battles of the Emerald story with the starter alone: how often each is\n"
+        "      won and at what level; --levels: the level each big one needs.\n"
         "  frlg_storygen move-audit --decomp <pokefirered>\n"
         "  frlg_storygen nugget-bridge-walk <pokefirered> [--laps 20000]\n"
         "  frlg_storygen log-video-check SerialPrograms.log [more logs ...]\n"
@@ -245,6 +258,7 @@ int main(int argc, char* argv[]){
             cmd == "x-items-sim" ? x_items_sim_main :
             cmd == "league-again-sim" ? league_again_sim_main :
             cmd == "sim-check" ? sim_check_main :
+            cmd == "rse-sim" ? rse_sim_main :
             cmd == "move-audit" ? move_audit_main :
             cmd == "nugget-bridge-walk" ? nugget_bridge_walk_main :
             cmd == "log-video-check" ? log_video_check_main :
@@ -259,9 +273,11 @@ int main(int argc, char* argv[]){
             }
         }
     }
-    std::string decomp, expect, out, md, json, repo;
+    std::string decomp, expect, out, md, json, repo, story;
     bool check = false;
     std::string variants;
+    std::string from;
+    bool trace = false;
     Game game = Game::FRLG;
     int show = 5;
     bool images = true;
@@ -275,6 +291,8 @@ int main(int argc, char* argv[]){
             out = argv[++i];
         }else if (a == "--repo" && i + 1 < argc){
             repo = argv[++i];
+        }else if (a == "--story" && i + 1 < argc){
+            story = argv[++i];
         }else if (a == "--check"){
             check = true;
         }else if (a == "--md" && i + 1 < argc){
@@ -290,6 +308,10 @@ int main(int argc, char* argv[]){
             }else if (g != "frlg"){
                 return usage();
             }
+        }else if (a == "--from" && i + 1 < argc){
+            from = argv[++i];
+        }else if (a == "--trace"){
+            trace = true;
         }else if (a == "--no-images"){
             images = false;
         }else if (a == "--show" && i + 1 < argc){
@@ -307,7 +329,7 @@ int main(int argc, char* argv[]){
         }
         if ((cmd == "gen-dex" || cmd == "gen-maps") && !decomp.empty() && !out.empty()){
             std::string summary;
-            std::string text = cmd == "gen-dex" ? dex_header(decomp, summary) : maps_header(decomp, summary);
+            std::string text = cmd == "gen-dex" ? dex_header(decomp, summary) : maps_header(decomp, summary, game, story);
             std::ofstream f(out, std::ios::binary);
             f << text;
             if (!f){
@@ -322,6 +344,15 @@ int main(int argc, char* argv[]){
         }
         if (cmd == "chapter-guide" && !repo.empty()){
             return write_chapter_guide(repo, out, check);
+        }
+        if (cmd == "replay" && game == Game::EMERALD && !decomp.empty() && !story.empty()){
+            ReplayOptions options;
+            options.decomp = decomp;
+            options.story = story;
+            options.variants = variants;
+            options.from = from;
+            options.trace = trace;
+            return replay_emerald(options);
         }
         if (cmd == "check-story" && !decomp.empty() && !expect.empty()){
             return check_story(decomp, expect, variants, show, game);

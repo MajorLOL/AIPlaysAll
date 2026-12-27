@@ -3,8 +3,8 @@
  *  Part of AIPlaysAll, which is based on Pokemon Automation
  *  (https://github.com/PokemonAutomation/).
  *
- *  Plays the Emerald story from the moving truck to the first gym (Roxanne,
- *  the Stone Badge), on routes generated from the pret/pokeemerald map data
+ *  Plays the Emerald story from the moving truck to the fifth gym (Norman,
+ *  the Balance Badge), on routes generated from the pret/pokeemerald map data
  *  by SerialPrograms/Tools/FRLGStoryGen (generate --game emerald), with the
  *  route engine of the FireRed/LeafGreen AutoStory. The story is split in
  *  segments that end with a save: the program notes each save as a
@@ -67,6 +67,7 @@ private:
     SimpleIntegerOption<uint8_t> STARTER_LEVEL;
     SimpleIntegerOption<uint8_t> EXTRA_LEVELS;
     SimpleIntegerOption<uint8_t> RETRIES;
+    SimpleIntegerOption<uint8_t> BATTLE_TRIES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
     EventNotificationOption NOTIFICATION_STATUS_UPDATE;
