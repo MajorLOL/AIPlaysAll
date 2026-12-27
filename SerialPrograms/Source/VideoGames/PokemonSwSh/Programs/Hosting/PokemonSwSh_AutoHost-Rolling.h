@@ -51,6 +51,7 @@ private:
     MillisecondsOption LOBBY_WAIT_DELAY0;
     CatchabilitySelectorOption CATCHABILITY;
     SimpleIntegerOption<uint8_t> FRIEND_ACCEPT_USER_SLOT;
+    MillisecondsOption FRIEND_ACCEPT_PAUSE;     //  AIPlaysAll
     MillisecondsOption EXTRA_DELAY_BETWEEN_RAIDS0;
 
     SimpleIntegerOption<uint8_t> MOVE_SLOT;

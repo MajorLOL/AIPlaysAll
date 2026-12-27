@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonSwSh_LobbyWait_H
 #define PokemonAutomation_PokemonSwSh_LobbyWait_H
 
+#include <algorithm>
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/Tools/VideoStream.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
@@ -24,10 +25,23 @@ namespace NintendoSwitch{
 namespace PokemonSwSh{
 
 
+//  AIPlaysAll: the wait before the program goes to the friend requests. The lobby
+//  closes 3 minutes after it opened ("full_lobby_timer"), so this leaves the time
+//  that the requests take ("accept_duration" and the way there and back).
+inline Milliseconds pause_before_accept_FRs(
+    Milliseconds pause,
+    Milliseconds full_lobby_timer,
+    Milliseconds accept_duration
+){
+    const Milliseconds latest = full_lobby_timer - accept_duration - 30000ms;
+    return std::max<Milliseconds>(0ms, std::min(pause, latest));
+}
+
 static RaidLobbyState raid_lobby_wait(
     ConsoleHandle& console, ProControllerContext& context,
     bool HOST_ONLINE,
     uint8_t accept_FR_slot,
+    Milliseconds accept_FR_pause,
     Milliseconds lobby_wait_delay
 ){
     Milliseconds GAME_TO_HOME_DELAY_SAFE = GameSettings::instance().GAME_TO_HOME_DELAY_SAFE0;
@@ -42,7 +56,35 @@ static RaidLobbyState raid_lobby_wait(
     RaidLobbyReader inference(console.logger(), console.overlay());
     RaidLobbyState state;
 
+    auto read_lobby = [&]{
+        return inference.read(console.video().snapshot());
+    };
+    auto done_waiting = [&]{
+        return state.valid && state.raid_is_full() && state.raiders_are_ready();
+    };
+
     if (HOST_ONLINE && accept_FR_slot > 0){
+        //  AIPlaysAll: leave the lobby with the raid code on the screen first.
+        const Milliseconds pause = pause_before_accept_FRs(
+            accept_FR_pause, FULL_LOBBY_TIMER,
+            GAME_TO_HOME_DELAY_SAFE + AUTO_FR_DURATION
+        );
+        const WallClock pause_end = start + pause;
+        while (pause > 0ms){
+            state = read_lobby();
+            if (done_waiting()){
+                return state;
+            }
+            const WallClock now = current_time();
+            if (now >= pause_end){
+                break;
+            }
+            context.wait_for(std::min<Milliseconds>(
+                1000ms, std::chrono::duration_cast<Milliseconds>(pause_end - now) + 1ms
+            ));
+        }
+
+        const WallClock accept_start = current_time();
         accept_FRs(
             console, context,
             accept_FR_slot - 1, true,
@@ -52,11 +94,11 @@ static RaidLobbyState raid_lobby_wait(
         );
         context.wait_for_all_requests();
         WallDuration time_elapsed = current_time() - start;
-        WallDuration delay = time_elapsed;
+        WallDuration delay = current_time() - accept_start;
 
         while (true){
-            state = inference.read(console.video().snapshot());
-            if (state.valid && state.raid_is_full() && state.raiders_are_ready()){
+            state = read_lobby();
+            if (done_waiting()){
                 return state;
             }
             time_elapsed = current_time() - start;
@@ -75,8 +117,8 @@ static RaidLobbyState raid_lobby_wait(
     }
 
     while (true){
-        state = inference.read(console.video().snapshot());
-        if (state.valid && state.raid_is_full() && state.raiders_are_ready()){
+        state = read_lobby();
+        if (done_waiting()){
             return state;
         }
         if (current_time() > deadline_start_time){
@@ -95,7 +137,7 @@ static RaidLobbyState raid_lobby_wait(
             return state;
         }
         context.wait_for(std::chrono::milliseconds(1000));
-        state = inference.read(console.video().snapshot());
+        state = read_lobby();
     }
 }
 

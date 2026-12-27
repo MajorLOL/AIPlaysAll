@@ -63,6 +63,15 @@ AutoHostRolling::AutoHostRolling()
         LockMode::LOCK_WHILE_RUNNING,
         0, 0, 8
     )
+    , FRIEND_ACCEPT_PAUSE(
+        "<b>Wait Before Accepting Friend Requests:</b><br>"
+        "Stay in the lobby this long first, so that the raid code stays on the screen. "
+        "Then the program goes to the friend requests, which takes about 20 seconds. "
+        "Make the Lobby Wait Delay longer than both together. "
+        "The lobby closes after 3 minutes, so it waits about 2 minutes at most.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "0 s"
+    )
     , EXTRA_DELAY_BETWEEN_RAIDS0(
         "<b>Extra Delay Between Raids:</b><br>May aid in farming.",
         LockMode::LOCK_WHILE_RUNNING,
@@ -132,6 +141,7 @@ AutoHostRolling::AutoHostRolling()
     PA_ADD_OPTION(LOBBY_WAIT_DELAY0);
     PA_ADD_OPTION(CATCHABILITY);
     PA_ADD_OPTION(FRIEND_ACCEPT_USER_SLOT);
+    PA_ADD_OPTION(FRIEND_ACCEPT_PAUSE);
     PA_ADD_OPTION(EXTRA_DELAY_BETWEEN_RAIDS0);
     PA_ADD_OPTION(MOVE_SLOT);
     PA_ADD_OPTION(DYNAMAX);
@@ -184,7 +194,7 @@ void AutoHostRolling::program(SingleSwitchProgramEnvironment& env, ProController
             env, env.console, context,
             CATCHABILITY, SKIPS,
             &RAID_CODE, lobby_wait_delay,
-            HOST_ONLINE, FRIEND_ACCEPT_USER_SLOT,
+            HOST_ONLINE, FRIEND_ACCEPT_USER_SLOT, FRIEND_ACCEPT_PAUSE,
             MOVE_SLOT, DYNAMAX, TROLL_HOSTING,
             HOSTING_NOTIFICATIONS,
             CONNECT_TO_INTERNET_DELAY0,

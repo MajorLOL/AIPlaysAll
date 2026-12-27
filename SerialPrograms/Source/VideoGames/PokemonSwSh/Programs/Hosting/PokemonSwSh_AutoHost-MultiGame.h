@@ -48,6 +48,7 @@ private:
     MillisecondsOption LOBBY_WAIT_DELAY0;
     MultiHostTable GAME_LIST;
     SimpleIntegerOption<uint8_t> FR_FORWARD_ACCEPT;
+    MillisecondsOption FRIEND_ACCEPT_PAUSE;     //  AIPlaysAll
 
     AutoHostNotificationOption HOSTING_NOTIFICATIONS;
     EventNotificationsOption NOTIFICATIONS;

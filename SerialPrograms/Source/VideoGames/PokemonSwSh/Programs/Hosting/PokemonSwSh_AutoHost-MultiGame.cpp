@@ -4,6 +4,7 @@
  *
  */
 
+#include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/PrettyPrint.h"
 //#include "NintendoSwitch/Commands/NintendoSwitch_Commands_Device.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
@@ -57,6 +58,15 @@ AutoHostMultiGame::AutoHostMultiGame()
         LockMode::LOCK_WHILE_RUNNING,
         1
     )
+    , FRIEND_ACCEPT_PAUSE(
+        "<b>Wait Before Accepting Friend Requests:</b><br>"
+        "Stay in the lobby this long first, so that the raid code stays on the screen. "
+        "Then the program goes to the friend requests, which takes about 20 seconds. "
+        "Make the Lobby Wait Delay longer than both together. "
+        "The lobby closes after 3 minutes, so it waits about 2 minutes at most.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "0 s"
+    )
     , HOSTING_NOTIFICATIONS("Live-Hosting Announcements", false)
     , NOTIFICATIONS({
         &HOSTING_NOTIFICATIONS.NOTIFICATION,
@@ -99,6 +109,7 @@ AutoHostMultiGame::AutoHostMultiGame()
     PA_ADD_OPTION(LOBBY_WAIT_DELAY0);
     PA_ADD_OPTION(GAME_LIST);
     PA_ADD_OPTION(FR_FORWARD_ACCEPT);
+    PA_ADD_OPTION(FRIEND_ACCEPT_PAUSE);
     PA_ADD_OPTION(HOSTING_NOTIFICATIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -122,6 +133,10 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
         : LOBBY_WAIT_DELAY0.get() - start_raid_delay;
 
     std::vector<std::unique_ptr<MultiHostSlot>> list = GAME_LIST.copy_snapshot();
+    //  AIPlaysAll: without a game the loop below would run forever and not hear Stop.
+    if (list.empty()){
+        throw UserSetupError(env.console, "The game list is empty.");
+    }
 
     //  Scan den list for any rolling dens.
     bool enable_touch = true;
@@ -211,7 +226,7 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
                     : Catchability::MAYBE_UNCATCHABLE,
                 (uint8_t)game.skips,
                 game.use_raid_code ? &RAID_CODE : nullptr, lobby_wait_delay,
-                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0,
+                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0, FRIEND_ACCEPT_PAUSE,
                 game.move_slot, game.dynamax, 0,
                 HOSTING_NOTIFICATIONS,
                 CONNECT_TO_INTERNET_DELAY0,

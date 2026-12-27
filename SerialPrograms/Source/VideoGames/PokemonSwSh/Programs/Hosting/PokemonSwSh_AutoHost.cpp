@@ -4,12 +4,14 @@
  *
  */
 
+#include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/Tools/ProgramEnvironment.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h"
+#include "VideoGames/PokemonSwSh/PokemonSwSh_CheckUnitTest.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_Internet.h"
@@ -114,7 +116,7 @@ void run_autohost(
     ConsoleHandle& console, ProControllerContext& context,
     Catchability catchability, uint8_t skips,
     const RandomCodeOption* raid_code, Milliseconds lobby_wait_delay,
-    bool host_online, uint8_t accept_FR_slot,
+    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause,
     uint8_t move_slot, bool dynamax, uint8_t troll_hosting,
     AutoHostNotificationOption& notifications,
     Milliseconds connect_to_internet_delay,
@@ -194,6 +196,7 @@ void run_autohost(
         console, context,
         host_online,
         accept_FR_slot,
+        accept_FR_pause,
         lobby_wait_delay
     );
 
@@ -244,6 +247,36 @@ void run_autohost(
 
         pbf_press_button(context, BUTTON_A, 160ms, 7840ms);
     }
+}
+
+
+//  AIPlaysAll: the wait before the friend requests always leaves time to accept them.
+static UnitTestResult test_pause_before_accept_FRs(Logger& logger, CancellableScope& scope){
+    struct Case{
+        Milliseconds pause;
+        Milliseconds lobby;
+        Milliseconds accept;
+        Milliseconds expected;
+    };
+    const Case CASES[] = {
+        {0ms,       180000ms,   13000ms,    0ms},
+        {30000ms,   180000ms,   13000ms,    30000ms},
+        {137000ms,  180000ms,   13000ms,    137000ms},
+        {150000ms,  180000ms,   13000ms,    137000ms},
+        {3600000ms, 180000ms,   13000ms,    137000ms},
+        {30000ms,   40000ms,    13000ms,    0ms},
+        {30000ms,   0ms,        13000ms,    0ms},
+    };
+    for (const Case& item : CASES){
+        const Milliseconds pause = pause_before_accept_FRs(item.pause, item.lobby, item.accept);
+        if (pause != item.expected){
+            return std::to_string(item.pause.count()) + " ms became " + std::to_string(pause.count()) + " ms";
+        }
+    }
+    return true;
+}
+void add_tests_AutoHost(UnitTestDatabase& database){
+    database.add<CheckUnitTest>("PokemonSwSh::AutoHost - Wait before accepting friend requests", test_pause_before_accept_FRs);
 }
 
 
