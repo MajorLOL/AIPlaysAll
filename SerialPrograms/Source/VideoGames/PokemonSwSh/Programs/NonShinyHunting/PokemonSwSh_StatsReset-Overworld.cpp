@@ -606,12 +606,13 @@ bool StatsResetOverworld::catch_pokemon(
         env.log("Out of balls.", COLOR_RED);
         return false;
     case CatchResult::POKEMON_FAINTED:
-        //  The battle is over, and the picture of a caught one was not seen. Nobody attacked it, so
-        //  don't throw it away without a look at the party.
-        env.log("The battle is over, but it was not seen that it was caught. Looking in the boxes.", COLOR_ORANGE);
+    case CatchResult::TIMED_OUT:
+        //  It was not seen that it was caught. That can be missed, and nobody attacked it: don't
+        //  throw it away without a look at the party.
+        env.log("It was not seen that it was caught. Looking in the boxes.", COLOR_ORANGE);
         open_boxes_on_last(env, context);
         if (!read_pokemon_name(env.console, context, LANGUAGE, BOX_POKEMON_KIND()).contains(target_slug())){
-            env.log("It was not caught.", COLOR_RED);
+            env.log("It is not in the last place of the party.", COLOR_RED);
             return false;
         }
         stats.caught++;

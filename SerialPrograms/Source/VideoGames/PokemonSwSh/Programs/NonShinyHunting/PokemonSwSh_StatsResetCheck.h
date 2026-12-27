@@ -50,8 +50,12 @@ StatsMatch match_stats(
 );
 
 
-//  The names of Pokemon that the text in this box can be. Tries it a few times. Empty if it
-//  can't be read.
+//  The names of Pokemon that the text in this box can be. Empty if it can't be read. The second
+//  tries it a few times.
+std::set<std::string> read_pokemon_name(
+    Logger& logger, Language language,
+    const ImageViewRGB32& screen, const ImageFloatBox& box
+);
 std::set<std::string> read_pokemon_name(
     VideoStream& stream, ProControllerContext& context,
     Language language, const ImageFloatBox& box

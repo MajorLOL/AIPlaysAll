@@ -12,6 +12,8 @@
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/OCR/OCR_Routines.h"
 #include "Pokemon/Inference/Pokemon_NameReader.h"
+#include "Tests/ImageUnitTest.h"
+#include "Tests/TestUtils.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
 #include "PokemonSwSh_StatsResetCheck.h"
@@ -61,6 +63,21 @@ StatsMatch match_stats(
 
 
 std::set<std::string> read_pokemon_name(
+    Logger& logger, Language language,
+    const ImageViewRGB32& screen, const ImageFloatBox& box
+){
+    const OCR::StringMatchResult result = PokemonNameReader::instance().read_substring(
+        logger, language, extract_box_reference(screen, box),
+        OCR::BLACK_TEXT_FILTERS()
+    );
+    std::set<std::string> slugs;
+    for (const auto& item : result.results){
+        slugs.insert(item.second.token);
+    }
+    return slugs;
+}
+
+std::set<std::string> read_pokemon_name(
     VideoStream& stream, ProControllerContext& context,
     Language language, const ImageFloatBox& box
 ){
@@ -70,13 +87,7 @@ std::set<std::string> read_pokemon_name(
         context.wait_for_all_requests();
         context.wait_for(std::chrono::milliseconds(500));
         VideoSnapshot screen = stream.video().snapshot();
-        const OCR::StringMatchResult result = PokemonNameReader::instance().read_substring(
-            stream.logger(), language, extract_box_reference(screen, box),
-            OCR::BLACK_TEXT_FILTERS()
-        );
-        for (const auto& item : result.results){
-            slugs.insert(item.second.token);
-        }
+        slugs = read_pokemon_name(stream.logger(), language, screen, box);
     }
     return slugs;
 }
@@ -183,10 +194,75 @@ public:
     }
 };
 
+
+//  Pictures of the boxes that show the judge: which Pokemon, its stats and its nature.
+class Test_ReadBox : public ImageUnitTest{
+public:
+    Test_ReadBox(
+        const std::string& image,
+        Language name_language, std::string slug,
+        IvJudgeReader::Results ivs, NatureCheckerValue nature
+    )
+        : ImageUnitTest("PokemonSwSh::StatsReset_ReadBox - " + image, {image})
+        , m_name_language(name_language)
+        , m_slug(std::move(slug))
+        , m_ivs(ivs)
+        , m_nature(nature)
+    {}
+
+    virtual UnitTestResult run_on_images(
+        Logger& logger, CancellableScope& scope,
+        const std::vector<ImageRGB32>& images
+    ) const override{
+        const ImageRGB32& image = images[0];
+        const std::set<std::string> names = read_pokemon_name(logger, m_name_language, image, BOX_POKEMON_KIND());
+        if (!names.contains(m_slug)){
+            return "Name: \"" + names_to_string(names) + "\" instead of " + m_slug;
+        }
+        DummyVideoOverlay overlay;
+        const std::string ivs = IvJudgeReaderScope(overlay, Language::English).read(logger, image).to_string();
+        if (ivs != m_ivs.to_string()){
+            return ivs + " instead of " + m_ivs.to_string();
+        }
+        const NatureCheckerValue nature = BoxNatureDetector(overlay).read(logger, image).nature;
+        if (nature != m_nature){
+            return std::format("Nature: {} instead of {}", (int)nature, (int)m_nature);
+        }
+        return true;
+    }
+
+private:
+    Language m_name_language;
+    std::string m_slug;
+    IvJudgeReader::Results m_ivs;
+    NatureCheckerValue m_nature;
+};
+
 }
 
 void add_tests_StatsResetCheck(UnitTestDatabase& database){
+    using V = IvJudgeValue;
+    using N = NatureCheckerValue;
     database.add<Test_StatsMatch>();
+
+    const std::string BOXES = "PokemonSwSh/BoxGenderDetector/";
+    const auto add = [&](
+        const std::string& image, const std::string& slug,
+        const IvJudgeReader::Results& ivs, NatureCheckerValue nature
+    ){
+        database.add<Test_ReadBox>(image, Language::English, slug, ivs, nature);
+    };
+    add(BOXES + "Switch/Nuzleaf_1.jpg",             "nuzleaf",      {V::PrettyGood, V::Best, V::Best, V::PrettyGood, V::Decent, V::Decent}, N::Careful);
+    add(BOXES + "Switch/Centiskorch_2.jpg",         "centiskorch",  {V::Best, V::Best, V::Decent, V::Decent, V::Best, V::Best}, N::Jolly);
+    add(BOXES + "Switch/Claydol_3.jpg",             "claydol",      {V::Best, V::Best, V::PrettyGood, V::Best, V::Best, V::Best}, N::Brave);
+    add(BOXES + "WinMyPin/Gardevoir_2.png",         "gardevoir",    {V::Best, V::NoGood, V::Best, V::Best, V::HyperTrained, V::Best}, N::Bold);
+    add(BOXES + "WinNoNameBrand/Urshifu_1.png",     "urshifu",      {V::HyperTrained, V::Best, V::Best, V::Decent, V::HyperTrained, V::Best}, N::Adamant);
+    add(BOXES + "macOS_bright/Male_1.png",          "nuzleaf",      {V::PrettyGood, V::Best, V::Best, V::PrettyGood, V::Decent, V::Decent}, N::Careful);
+    add("PokemonSwSh/BoxShinySymbolDetector/WinMyPin/Lilligant_True.png",           "lilligant",    {V::HyperTrained, V::NoGood, V::HyperTrained, V::HyperTrained, V::Best, V::HyperTrained}, N::Modest);
+    add("PokemonSwSh/BoxShinySymbolDetector/macOS_bright/Drifblim_Jpn_False.jpg",   "drifblim",     {V::PrettyGood, V::PrettyGood, V::Decent, V::Best, V::PrettyGood, V::PrettyGood}, N::Quiet);
+
+    //  Boxes in Japanese that show the numbers and not the judge.
+    database.add<Test_ReadBox>(BOXES + "WinNoNameBrand/Thwackey_1.png", Language::Japanese, "thwackey", IvJudgeReader::Results(), N::Bold);
 }
 
 
