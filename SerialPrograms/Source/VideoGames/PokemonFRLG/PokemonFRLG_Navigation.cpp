@@ -40,6 +40,7 @@
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_SafariOptimalAction.h"
 #include "VideoGames/PokemonFRLG/Programs/PokemonFRLG_StartMenuNavigation.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryQuestion.h"
+#include "AIPlaysAll/AIPlaysAll_TurnInPlace.h"
 #include "PokemonFRLG_Navigation.h"
 
 namespace PokemonAutomation{
@@ -1839,23 +1840,12 @@ int grass_spin(ConsoleHandle& console, ProControllerContext& context, bool leftr
     context.wait_for_all_requests();
     console.log("Starting grass spin.");
 
-    const size_t spins = (size_t)(timeout / 366ms);
-
     int ret = run_until<ProControllerContext>(
         console, context,
-        [leftright, spins](ProControllerContext& context){
-            for (size_t c = 0; c < spins; c++){
-                if (leftright){
-                    pbf_move_left_joystick(context, {+1, 0}, 33ms, 150ms);
-                    pbf_move_left_joystick(context, {-1, 0}, 33ms, 150ms);
-                }else{
-                    pbf_move_left_joystick(context, {0, +1}, 33ms, 150ms);
-                    pbf_move_left_joystick(context, {0, -1}, 33ms, 150ms);
-                }
-            }
-            // AIPlaysAll: The black screen comes about 1.5 seconds after the turn that starts the battle.
-            // Without this wait, a battle from the last turns is reported as "no encounter".
-            pbf_wait(context, 2500ms);
+        [leftright, timeout](ProControllerContext& context){
+            // AIPlaysAll: Three directions in turn. With two, the player walks away after one missed press.
+            // It also waits for the black screen of a battle that the last turns started.
+            AIPlaysAll::turn_in_place(context, leftright, timeout);
         },
         { battle_triggered, battle_entered }
     );

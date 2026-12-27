@@ -520,13 +520,13 @@ int StarterRng::autolevel_on_route1(
     ProControllerContext& context, 
     AdvObservedPokemon& pokemon,
     AdvRngFilters& filters,
-    const BaseStats& BASE_STATS
+    const BaseStats& BASE_STATS,
+    bool& leftright
 ){
     Pokemon::EVs evyield = {0, 0, 0, 0, 0, 0};
     Pokemon::StatReads stats;
 
     env.log("Arrived at Route 1.");
-    bool leftright = true;
     context.wait_for_all_requests();
 
     while (true){
@@ -983,6 +983,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
         auto num_levels = pokemon.level.size();
         uint16_t MAX_LEVELS = 3;
+        bool leftright = true;  //  For grass_spin(): swapped after every battle, also the one of a level-up.
         while(true){
             if (num_levels > MAX_LEVELS){
                 env.log("RNG search not complete after 3 level-ups.");
@@ -996,7 +997,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             env.log("Level: " + std::to_string(4 + pokemon.level.size()));
             env.log("Speed EVs: " + std::to_string(pokemon.evs.back().speed));
 
-            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS);
+            int ret2 = autolevel_on_route1(env, context, pokemon, filters, BASE_STATS, leftright);
             if (ret2 < 0){
                 update_history(
                     env.console, uncertain_history, calibration_history, 
