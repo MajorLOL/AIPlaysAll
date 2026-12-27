@@ -471,13 +471,14 @@ struct NextPass{
 };
 
 //  From the list of rewards of one pass back to the page with the names of the passes, to the name `text` in their row.  26 December 2026, 00:45, 13:30 and
-//  13:48: after CLAIM ALL one X was not enough.  In the place of the row 'ENDS IN 2 DAYS AND 6 HOURS' was read once, and that stands at the top of the
-//  list of rewards.  What the game shows after CLAIM ALL has not been seen yet, so every picture is looked at first: nothing is tapped but an X that is
-//  seen there, and nothing at all on the map, on the page of the pass (its X closes the quests) or while no X is seen.
+//  13:48: after CLAIM ALL one X was not enough (closing the rest took 13 to 16 s then, from the page of a pass it takes 9 to 10).  What the game shows after
+//  CLAIM ALL has not been seen yet, so every picture is looked at first: nothing is tapped on the map or on the page of the pass (its X closes the quests),
+//  and elsewhere the X that is seen there.  When none is seen three times in a row its place is tapped, as close_quests() does: a screen that goes at a tap.
 NextPass next_pass(Map::Host& host, State& state, const QString& text, int down){
     NextPass out;
     QString read = all_names({});
     int taps = 0;
+    int without = 0;                                        //  so many looks in a row without an X
     bool up = false;                                        //  this screen has been scrolled up
     for (int look = 0; look < PASS_LOOKS; look++){
         const cv::Mat shot = host.screenshot();
@@ -503,17 +504,23 @@ NextPass next_pass(Map::Host& host, State& state, const QString& text, int down)
             return out;
         }
         const bool page = says(lines, {"RESEARCH"}, (int)(ROW_FROM * shot.rows)) || says(lines, {"CLAIMABLE", "VIEWREWARDS", "DAILYTASKS"});
-        const bool list = !page && says(lines, {"NEXTRANK", "BONUSES", "ENDSIN"});
+        //  ('Next rank' and 'Bonuses' stand on both.  'ENDS IN' is in capitals on the list and 'Ends in' on the page: taken for the list, a page that is
+        //  scrolled down got the X that closes the quests.)
+        const bool list = !page && std::any_of(lines.begin(), lines.end(), [](const Nav::Line& line){ return line.text.contains("ENDS IN"); });
         if (down > 0 && !list && !up){                      //  (the page of the pass comes back as far down as it was, and the row can be above it)
             scroll_up(host, down);
             up = true;
             continue;
         }
-        const std::optional<Vision::Spot> x = page || taps >= CLOSES ? std::nullopt : Cards::round_x(shot);
-        if (x.has_value()){
-            host.tap((int)(x->x * CANVAS_W), (int)(x->y * CANVAS_H));
-            taps++;
-            up = false;
+        if (!page && taps < CLOSES){
+            const std::optional<Vision::Spot> x = Cards::round_x(shot);
+            without = x.has_value() ? 0 : without + 1;
+            if (x.has_value() || without == 3){
+                tap_fraction(host, x.has_value() ? x->x : CLOSE_X, x.has_value() ? x->y : CLOSE_Y);
+                taps++;
+                without = 0;
+                up = false;
+            }
         }
         host.sleep(2.0);                                    //  (no X: something still moves)
     }

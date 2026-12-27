@@ -296,7 +296,7 @@ class Season : public Painted{
 public:
     enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG, FULL, GOT};
     //  What lies over the list of rewards after CLAIM ALL.  (Nobody has seen it yet: the log only says that one X is not enough.)
-    enum class After{NOTHING, SCREEN, LOST_TAP, MOVING, MOVING_TO_MAP, POKEMON_LATER};
+    enum class After{NOTHING, SCREEN, ANY_TAP, LOST_TAP, MOVING, MOVING_TO_MAP, POKEMON_LATER};
 
     //  What the game holds.
     std::vector<Pass> passes{{"DECEMBER", 884, 0}};
@@ -343,7 +343,7 @@ public:
     }
     void sleep(double seconds) override{
         Painted::sleep(seconds);
-        if (m_screen == Screen::GOT && after != After::SCREEN && t >= m_until){
+        if (m_screen == Screen::GOT && after != After::SCREEN && after != After::ANY_TAP && t >= m_until){
             m_screen = Screen::LIST;
             map = after == After::MOVING_TO_MAP;
         }
@@ -435,6 +435,10 @@ private:
         }else if (m_screen == Screen::PASS){
             out.push_back(Thing{cv::Rect(840, 1050 - down, 420, 140), cv::Scalar(70, 200, 240), true, "GET DELUXE", 980, 1120 - down, false, "DELUXE"});
             out.push_back(Thing{cv::Rect(62, 1340 - down, 1645, 3500), WHITE, false, "GO PASS: " + passes[m_pass].name, 180, 1475 - down, false, QString()});
+            //  (the words and their places on a screenshot of the phone, 7 December: the list of rewards has the same, but for the capitals of ENDS IN)
+            letters("Ends in 2 days and 6 hours", 190, 1712 - down);
+            letters("Next rank: 65/100", 420, 1859 - down);
+            letters("Bonuses:", 440, 1984 - down);
             if (passes[m_pass].rewards > 0){
                 letters(QString("CLAIMABLE REWARDS: %1").arg(passes[m_pass].rewards), 700, view_at - 237 - down);
             }
@@ -442,8 +446,9 @@ private:
             letters("DAILY TASKS", 800, view_at + 500 - down);
         }else if (m_screen == Screen::LIST){
             out.push_back(Thing{cv::Rect(0, 0, 47, H), cv::Scalar(60, 178, 232), false, QString(), 0, 0, false, QString()});
-            letters("ENDS IN 2 DAYS", 600, 550);
-            letters("NEXT RANK: 0/100", 420, 700);
+            letters("ENDS IN 2 DAYS AND 6 HOURS", 500, 550);
+            letters("Next rank: 65/100", 420, 700);
+            letters("Bonuses:", 400, 825);
             out.push_back(Thing{cv::Rect(1000, 760, 620, 140), GREEN, true, "UPGRADE", 1310, 830, true, "UPGRADE"});
             for (int top = 1010 - list_down; top < H; top += 404){
                 out.push_back(Thing{cv::Rect(303, top, 635, 325), passes[m_pass].rewards > 0 ? ORANGE : cv::Scalar(250, 235, 215), false, QString(), 0, 0, false, "CARD"});
@@ -462,6 +467,8 @@ private:
             letters("THANK YOU", 750, 900);
             if (after == After::SCREEN){
                 out.push_back(round_x());
+            }else if (after == After::ANY_TAP){
+                out.push_back(Thing{cv::Rect(0, 0, W, H), WHITE, false, QString(), 0, 0, false, "X"});
             }
             return out;
         }else if (m_screen == Screen::FULL){
@@ -665,7 +672,8 @@ int run_season_checks(QStringList& report){
     //  (26 December 2026, 00:45, 13:30 and 13:48: one X after CLAIM ALL, and the row with the passes was not there)
     for (const bool along : {false, true}){
         const std::vector<std::pair<Season::After, QString>> ways{
-            {Season::After::SCREEN, "a screen of its own over the list"}, {Season::After::LOST_TAP, "a tap that is lost"},
+            {Season::After::SCREEN, "a screen of its own over the list"}, {Season::After::ANY_TAP, "a screen without an X, that goes at a tap"},
+            {Season::After::LOST_TAP, "a tap that is lost"},
             {Season::After::MOVING, "something that moves, without an X"},
         };
         for (const auto& [after, what] : ways){
