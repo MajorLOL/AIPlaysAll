@@ -4199,6 +4199,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassRelease.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_SurpriseTrade.cpp

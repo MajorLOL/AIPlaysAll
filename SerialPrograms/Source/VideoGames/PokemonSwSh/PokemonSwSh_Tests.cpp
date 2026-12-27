@@ -24,6 +24,7 @@
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h"
+#include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
@@ -53,6 +54,7 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_BoxScreenReader(database);
     NintendoSwitch::PokemonSwSh::add_tests_BoxNavigation(database);
     NintendoSwitch::PokemonSwSh::add_tests_BoxShinyFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_MassAttachItems(database);
     NintendoSwitch::PokemonSwSh::add_tests_DialogMenuDetector(database);
     NintendoSwitch::PokemonSwSh::add_tests_MenuRowReader(database);
     NintendoSwitch::PokemonSwSh::add_tests_WattTraderItems(database);
