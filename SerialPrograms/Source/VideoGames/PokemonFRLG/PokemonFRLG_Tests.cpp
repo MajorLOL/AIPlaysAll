@@ -38,6 +38,7 @@
 #include "Programs/AutoStory/PokemonFRLG_AutoStoryReaders_Tests.h"
 #include "Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h"
+#include "Programs/ClaudePlays/PokemonFRLG_AiTrials.h"
 #include "Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h"
 #include "Programs/Farming/PokemonFRLG_EggBreeder_Tests.h"
 #include "Programs/Farming/PokemonFRLG_SlotMachine_Tests.h"
@@ -76,6 +77,7 @@ namespace PokemonFRLG{
 void add_tests(UnitTestDatabase& database){
     add_tests_AdvanceWhiteDialogDetector(database);
     add_tests_AdvanceBattleDialogDetector(database);
+    add_tests_AiTrials(database);
     add_tests_AutoStoryReaders(database);
     add_tests_AutoStorySceneText(database);
     add_tests_BagDetector(database);

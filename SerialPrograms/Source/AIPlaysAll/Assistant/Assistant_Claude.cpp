@@ -990,6 +990,9 @@ public:
                 count_try(m_openai ? broken_off_usage() : m_stream->usage_so_far());
             }
         }
+        if (m_events.broken_off){
+            m_events.broken_off(m_usage);
+        }
         release();
     }
 
@@ -1536,8 +1539,7 @@ OtherModel ClaudeClient::other_model(AiUse use) const{
 }
 
 QString ClaudeClient::answers(const QString& model, AiUse use) const{
-    const OtherModel other = other_model(use);
-    return other.active() ? refused_by(other) : model;
+    return answers(model, other_model(use));
 }
 
 QString ClaudeClient::refused_by(const OtherModel& other){

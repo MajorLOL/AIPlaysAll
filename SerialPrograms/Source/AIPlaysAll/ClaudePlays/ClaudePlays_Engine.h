@@ -96,6 +96,14 @@ public:
     //  first, with a picture beside it (DONE_CHECKS). False: the program sees
     //  by itself whether it is, or goes on from the place where the AI stops.
     virtual bool asks_to_check() const{ return true; }
+    //  Asked after each action: a host that sees by itself how it stands (the
+    //  comparison of AIs reads it from the game's memory) ends the session
+    //  with a text, and says whether the goal is reached. Empty: it goes on.
+    virtual std::string after_action(uint64_t actions, bool& reached){
+        (void)actions;
+        (void)reached;
+        return "";
+    }
 };
 
 
@@ -218,7 +226,8 @@ extern const std::string AI_SAYS;
 
 
 struct Ending{
-    //  Claude said that the goal is reached.
+    //  Claude said that the goal is reached, or the host saw it
+    //  (Host::after_action()).
     bool reached = false;
     //  Nobody knows whether it is: another AI program, whose goal the program
     //  does not have, left without a word on it.
@@ -226,8 +235,20 @@ struct Ending{
     //  The API could not be reached, or refused: "summary" says why. A
     //  program reports that as its error.
     bool failed = false;
+    //  What ended it (play() fills it in).
+    enum class Cause{
+        DONE,           //  The AI called done by itself.
+        HOST,           //  Host::after_action().
+        ACTIONS,        //  Limits::max_actions.
+        COST,           //  Limits::max_cost.
+        AI_STOPPED,     //  It no longer called tools, or declined to go on.
+        FAILED,
+    };
+    Cause cause = Cause::DONE;
     //  For the user, with what the session used.
     std::string summary;
+    //  The same without what it used.
+    std::string words;
     uint64_t actions = 0;
     PlayUsage usage;
     Timing timing;

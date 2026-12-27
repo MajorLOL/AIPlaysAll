@@ -31,6 +31,7 @@ size_t MgbaCore::height() const{ return GBA_HEIGHT; }
 std::string MgbaCore::game_code() const{ return "????"; }
 std::string MgbaCore::game_title() const{ return std::string(); }
 uint64_t MgbaCore::frame() const{ return 0; }
+void MgbaCore::count_from(uint64_t){}
 void MgbaCore::set_keys(uint16_t){}
 uint16_t MgbaCore::keys() const{ return 0; }
 void MgbaCore::run_frame(){}
@@ -116,6 +117,8 @@ struct MgbaCore::Data{
     size_t height = GBA_HEIGHT;
     //  A game loaded from memory: the core reads from it while it runs.
     std::vector<uint8_t> rom;
+    //  Added to the core's own count of frames.
+    uint64_t frame_base = 0;
 
     void close(){
         if (core == nullptr){
@@ -297,7 +300,12 @@ std::string MgbaCore::game_title() const{
 }
 
 uint64_t MgbaCore::frame() const{
-    return m_data->loaded ? m_data->core->frameCounter(m_data->core) : 0;
+    return m_data->loaded ? m_data->frame_base + m_data->core->frameCounter(m_data->core) : 0;
+}
+void MgbaCore::count_from(uint64_t frame){
+    if (m_data->loaded){
+        m_data->frame_base = frame - m_data->core->frameCounter(m_data->core);
+    }
 }
 
 void MgbaCore::set_keys(uint16_t mask){

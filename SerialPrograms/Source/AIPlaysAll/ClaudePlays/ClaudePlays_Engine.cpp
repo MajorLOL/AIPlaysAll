@@ -555,6 +555,7 @@ Ending play(
             "Stopped at a cost of about " + money(usage.cost_usd) + ", the most this session may cost.";
         if (turns > 2 * limits.max_actions + 20 && !says_done){
             summary = "Stopped: the AI took far more turns than the actions this session may take.";
+            ending.cause = Ending::Cause::ACTIONS;
             break;
         }
         if ((cost_used_up || last_turn) && !says_done){
@@ -574,6 +575,7 @@ Ending play(
                 continue;
             }
             summary = cost_used_up ? cost_words : actions_used_up();
+            ending.cause = cost_used_up ? Ending::Cause::COST : Ending::Cause::ACTIONS;
             if (!event.message.empty()){
                 //  (That last request failed: the actions stand all the same.
                 //  Its words are for the log, the summary may go to the chat.)
@@ -584,18 +586,21 @@ Ending play(
 
         if (event.kind == PlayEvent::Kind::FAILED){
             ending.failed = true;
+            ending.cause = Ending::Cause::FAILED;
             summary = "The AI could not be reached, after " + std::to_string(kept.actions) + " actions (" +
                 usage_line(usage) + "): " + event.message;
             break;
         }
         if (event.kind == PlayEvent::Kind::REFUSED){
             summary = "The AI declined to go on. " + event.message;
+            ending.cause = Ending::Cause::AI_STOPPED;
             break;
         }
         if (event.kind == PlayEvent::Kind::ANSWERED || event.kind == PlayEvent::Kind::CUT_OFF){
             //  A turn without a tool call: it has to call done to end.
             if (++nudges >= MAX_NUDGES){
                 summary = "The AI stopped calling tools without saying that it is done.";
+                ending.cause = Ending::Cause::AI_STOPPED;
                 break;
             }
             claude.say(
@@ -624,6 +629,7 @@ Ending play(
                     summary = (last_turn ? actions_used_up() : cost_words) + " The AI said that the goal is " +
                         (reached ? "reached, but the program does not see that: " : "not reached: ") +
                         one_line(reached ? go_on : input.value("summary").toString().toStdString(), 400);
+                    ending.cause = last_turn ? Ending::Cause::ACTIONS : Ending::Cause::COST;
                     break;
                 }
                 PlayResult result;
@@ -642,6 +648,10 @@ Ending play(
                 continue;
             }
             ending.reached = reached;
+            if (last_turn){
+                //  (It was told to: its actions are used up.)
+                ending.cause = Ending::Cause::ACTIONS;
+            }
             summary = std::string(ending.reached ? "The AI says the goal is reached. " : "The AI says the goal is not reached. ") +
                 said;
             break;
@@ -682,6 +692,17 @@ Ending play(
             " (the AI " + seconds_line(thinking) + ", the console " + seconds_line(acting) + ")",
             result.is_error ? COLOR_ORANGE : Color()
         );
+        if (ran){
+            bool reached = false;
+            summary = host.after_action(kept.actions, reached);
+            if (!summary.empty()){
+                ending.reached = reached;
+                ending.cause = Ending::Cause::HOST;
+                //  (The word of the AI no longer counts.)
+                checks.says_done();
+                break;
+            }
+        }
 
         //  The conversation has grown: it starts over, and what came of this
         //  call goes along in the journal instead of back into the long
@@ -752,6 +773,7 @@ Ending play(
     checks.settle(ending, summary);
     ending.usage = counted();
     ending.actions = kept.actions;
+    ending.words = summary;
     if (!ending.failed){
         summary += " " + std::to_string(kept.actions) + (kept.actions == 1 ? " action, " : " actions, ") +
             usage_line(ending.usage) + ".";

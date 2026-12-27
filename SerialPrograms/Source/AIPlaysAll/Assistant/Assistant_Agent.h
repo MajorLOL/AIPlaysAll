@@ -63,6 +63,8 @@ public:
         QString model;
         //  Which of the user's choices answers (Assistant_AiService.h).
         AiUse use = AiUse::CHAT;
+        //  This one instead (ClaudeRequest::ask).
+        std::shared_ptr<const OtherModel> ask;
         QString system;
         QString effort;
         int max_tokens = 24000;
@@ -163,6 +165,8 @@ private:
     QString m_answers;
 
     bool m_busy = false;
+    //  stop() breaks off the call that is under way.
+    bool m_stopping = false;
     int m_rounds = 0;
     //  The cost up to which the user said to go on, once past the point to
     //  ask at.

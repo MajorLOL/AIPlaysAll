@@ -203,7 +203,7 @@ private:
     };
 
     void poll_loop();
-    void run_connection(Logger& logger, const std::string& host, uint16_t port);
+    void run_connection(const std::shared_ptr<Logger>& logger, const std::string& host, uint16_t port);
     void poll_connected(Logger& logger, MgbaLink::Connection& connection);
     void poll_builtin(MgbaLink::Connection& connection);
     void publish_frame(ImageRGB32 frame, WallClock timestamp);

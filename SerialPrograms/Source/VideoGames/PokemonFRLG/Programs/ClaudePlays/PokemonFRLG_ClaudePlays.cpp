@@ -75,6 +75,7 @@
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
+#include "PokemonFRLG_AiTrials.h"
 #include "PokemonFRLG_ClaudeAdvice.h"
 #include "PokemonFRLG_ClaudeRoutines.h"
 #include "PokemonFRLG_ClaudeRules.h"
@@ -2205,6 +2206,178 @@ StoryRescueResult play_story_rescue(
     result.cost_known = usage.cost_known;
     result.for_budget = usage.for_budget(max_cost);
     context.wait_for_all_requests();
+    return result;
+}
+
+
+namespace{
+
+//  The host of a try of the AI comparison: the game's memory says how it stands.
+class TrialHost : public FrlgHost{
+public:
+    TrialHost(Session& session, const AiTrialSetup& setup)
+        : FrlgHost(session, nullptr)
+        , m_context(session.context)
+        , m_setup(setup)
+    {}
+    virtual void count(uint64_t actions, const PlayUsage& usage) override{
+        FrlgHost::count(actions, usage);
+        m_done = actions;
+    }
+    virtual std::string after_action(uint64_t, bool& reached) override{
+        if (m_setup.guard){
+            m_setup.guard();
+        }
+        switch (look(m_context)){
+        case TrialCheck::NOT_YET:
+            break;
+        case TrialCheck::SOLVED:
+            reached = true;
+            return "The game's memory says that it is done.";
+        case TrialCheck::LOST:
+            return "The game's memory says that it cannot be done any more.";
+        }
+        return std::string();
+    }
+    uint64_t actions() const{ return m_done; }
+
+    //  How it stands, and still a moment later: the game can be in the middle
+    //  of moving its data.
+    TrialCheck look(ProControllerContext& context) const{
+        if (!m_setup.look){
+            return TrialCheck::NOT_YET;
+        }
+        const TrialCheck first = m_setup.look(context);
+        if (first == TrialCheck::NOT_YET){
+            return first;
+        }
+        pbf_wait(context, 300ms);
+        context.wait_for_all_requests();
+        return m_setup.look(context) == first ? first : TrialCheck::NOT_YET;
+    }
+
+private:
+    ProControllerContext& m_context;
+    const AiTrialSetup& m_setup;
+    uint64_t m_done = 0;
+};
+
+//  No button press goes to another game than the one of the comparison.
+class TrialGame : public FrlgGame{
+public:
+    TrialGame(Session& session, ActionLayer& layer, const AiTrialSetup& setup)
+        : FrlgGame(session, &layer, nullptr)
+        , m_setup(setup)
+    {}
+    virtual PlayResult run(const PlayCall& call) override{
+        if (m_setup.guard){
+            m_setup.guard();
+        }
+        return FrlgGame::run(call);
+    }
+
+private:
+    const AiTrialSetup& m_setup;
+};
+
+}   //  namespace
+
+AiTrialResult play_ai_trial(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context, const AiTrialSetup& setup
+){
+    using Plays::TryEnd;
+    AiTrialResult result;
+
+    //  As a rescue: in a scope of its own, that the watch cancels at the end of
+    //  its time. Every try begins the same way, whatever was played before it.
+    ProControllerContext sub(context);
+    ActionLayer layer(sub);
+    StoryRuntime rt(env.console, layer.context());
+    rt.standalone = true;
+    rt.segment_id = "AI Comparison";
+    rt.has_dex = true;
+    rt.verify_walking = true;
+    rt.save_after_heal = false;
+    rt.catch_shinies = false;
+    rt.party_order_final = true;
+    rt.overlay_notes = true;
+    story_memory_reset();
+    story_set_language(setup.language);
+
+    Session session(env, layer.context(), rt);
+    session.allow_save = false;
+    session.rules = ClaudeRules::all();
+    session.language = setup.language;
+    session.overlay = true;
+    session.external = false;
+    //  (With all the help of AI Plays.)
+    session.users_goal = true;
+    session.enlarge = 2;
+
+    TrialGame game(session, layer, setup);
+    TrialHost host(session, setup);
+    //  (The model named here is not used: "ai" goes first.)
+    PlaySession::Setup play_setup = Plays::make_setup(game, Plays::Model::HAIKU);
+    play_setup.ai = setup.ai;
+    PlaySession ai(std::move(play_setup));
+    Plays::Limits limits;
+    limits.max_actions = setup.max_actions;
+    limits.max_cost = setup.max_cost;
+    session.show(setup.title, COLOR_GREEN);
+
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point started = Clock::now();
+    bool says_done = false;
+    {
+        AIPlaysAll::Twitch::DeviationWatch watch(sub, setup.limit_ms, setup.other_game, setup.limit_ms);
+        try{
+            const Plays::Ending ending = Plays::play(host, game, ai, setup.goal, limits);
+            env.log(setup.title + ": " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            result.note = one_line(ending.words, 600);
+            result.thinking_seconds = ending.timing.thinking_seconds;
+            result.turns = ending.timing.turns;
+            says_done = ending.reached;
+            switch (ending.cause){
+            case Plays::Ending::Cause::DONE:        result.end = ending.reached ? TryEnd::WRONG_DONE : TryEnd::GAVE_UP; break;
+            case Plays::Ending::Cause::HOST:        result.end = ending.reached ? TryEnd::SOLVED : TryEnd::LOST; break;
+            case Plays::Ending::Cause::ACTIONS:     result.end = TryEnd::ACTIONS; break;
+            case Plays::Ending::Cause::COST:        result.end = TryEnd::COST; break;
+            case Plays::Ending::Cause::AI_STOPPED:  result.end = ending.reached ? TryEnd::WRONG_DONE : TryEnd::GAVE_UP; break;
+            case Plays::Ending::Cause::FAILED:      result.end = TryEnd::NOT_PLAYED; break;
+            }
+        }catch (OperationCancelledException&){
+            if (context.cancelled()){
+                throw;
+            }
+            if (setup.guard){
+                setup.guard();
+            }
+            result.end = TryEnd::TIME;
+            result.note = "The time of this try is up.";
+            env.log(setup.title + ": " + result.note, COLOR_ORANGE);
+        }
+    }
+    result.seconds = std::chrono::duration<double>(Clock::now() - started).count();
+    result.actions = host.actions();
+    //  A request that is still under way costs money as well.
+    ai.stop(context);
+    result.usage = ai.usage();
+
+    //  The game gets to rest (a text that closes, a door), and has the last word.
+    context.wait_for_all_requests();
+    pbf_wait(context, 2000ms);
+    context.wait_for_all_requests();
+    if (!setup.look){
+        if (says_done){
+            result.end = TryEnd::SOLVED;
+        }
+    }else if (result.end != TryEnd::SOLVED && result.end != TryEnd::LOST){
+        switch (host.look(context)){
+        case TrialCheck::NOT_YET:   break;
+        case TrialCheck::SOLVED:    result.end = TryEnd::SOLVED; break;
+        case TrialCheck::LOST:      result.end = TryEnd::LOST; break;
+        }
+    }
     return result;
 }
 
