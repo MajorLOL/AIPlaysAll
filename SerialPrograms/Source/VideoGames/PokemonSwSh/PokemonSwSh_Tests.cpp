@@ -28,6 +28,7 @@
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DiggingDuo.h"
 #include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_MassAttachItems.h"
 #include "VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsResetCheck.h"
+#include "VideoGames/PokemonSwSh/Programs/Battles/PokemonSwSh_Battles_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
@@ -53,6 +54,7 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairEnterLobbyOrePrompt(database);
     NintendoSwitch::PokemonSwSh::MaxLairInternal::add_tests_MaxLairBossState(database);
     NintendoSwitch::PokemonSwSh::add_tests_AutoStory(database);
+    NintendoSwitch::PokemonSwSh::add_tests_Battles(database);
     NintendoSwitch::PokemonSwSh::add_tests_BasicRNG(database);
     NintendoSwitch::PokemonSwSh::add_tests_OverworldRNG(database);
     //  AIPlaysAll: the boxes, the Watt Trader and the Digging Duo.

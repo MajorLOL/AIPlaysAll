@@ -26,6 +26,9 @@
 #include "Programs/General/PokemonSwSh_DiggingDuo.h"
 #include "Programs/General/PokemonSwSh_MassAttachItems.h"
 
+#include "Programs/Battles/PokemonSwSh_BattleTower.h"
+#include "Programs/Battles/PokemonSwSh_ChampionCup.h"
+
 #include "Programs/DateSpamFarmers/PokemonSwSh_DateSpam-WattFarmer.h"
 #include "Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h"
 #include "Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer2.h"
@@ -134,6 +137,11 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<BoxShinyFinder>());
     ret.emplace_back(make_SingleSwitchProgram<MassAttachItems>());
     ret.emplace_back(make_SingleSwitchProgram<DiggingDuo>());
+
+    //  AIPlaysAll: battles against the computer, over and over.
+    ret.emplace_back("---- Battles ----");
+    ret.emplace_back(make_SingleSwitchProgram<BattleTower>());
+    ret.emplace_back(make_SingleSwitchProgram<ChampionCup>());
 
     ret.emplace_back("---- Date-Spam Farmers ----");
     ret.emplace_back(make_SingleSwitchProgram<WattFarmer>());
