@@ -28,6 +28,7 @@
 #include "VideoGames/PokemonLA/Programs/PokemonLA_GameEntry.h"
 #include "VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_BurmyFinder.h"
 #include "VideoGames/PokemonLA/Programs/PokemonLA_LeapPokemonActions.h"
+#include "AIPlaysAll/AIPlaysAll_LAMemory.h"
 
 #ifdef _MSC_VER
 #pragma warning(disable:4244)   //  double -> int precision loss
@@ -98,6 +99,12 @@ BurmyFinder::BurmyFinder()
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , LISTEN_ENROUTE(
+        "<b>Listen for Shinies Enroute:</b><br>"
+        "Needs sound. Turn it off for a setup without sound: what is in a tree is read from the picture of the battle.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , SHINY_DETECTED_ENROUTE(
         "Enroute Shiny Action",
         "This applies if a shiny is detected while traveling in the overworld.",
@@ -113,6 +120,21 @@ BurmyFinder::BurmyFinder()
         "Match Action",
         "What to do when a Burmy is found that matches the \"Stop On\" parameter.",
         "Found Shiny or Alpha"
+    )
+    , READ_SEED(
+        "<b>Modded Switch: Read the Seed of a Match (experimental):</b><br>"
+        "The game does not show the EC, PID and IVs that a seed follows from. With a modded Switch with sys-botbase 3 and "
+        "version 1.1.1 of the game, the program reads them during the battle, looks for the seed (about a minute) and keeps "
+        "them for the Seed Finder. Without one, this can't be done from the picture.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
+    , SYSBOT_ADDRESS(
+        false,
+        "<b>Address of sys-botbase:</b><br>The IP address of the modded Switch, with the port if it is not 6000. Empty: "
+        "the address that the setup asks for.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "", "192.168.1.90:6000"
     )
     , NOTIFICATION_STATUS("Status Update", true, false, std::chrono::seconds(3600))
     , NOTIFICATIONS({
@@ -133,8 +155,11 @@ BurmyFinder::BurmyFinder()
     PA_ADD_OPTION(LANGUAGE);
     PA_ADD_OPTION(STOP_ON);
     PA_ADD_OPTION(EXIT_METHOD);
+    PA_ADD_OPTION(LISTEN_ENROUTE);
     PA_ADD_OPTION(SHINY_DETECTED_ENROUTE);
     PA_ADD_OPTION(MATCH_DETECTED_OPTIONS);
+    PA_ADD_OPTION(READ_SEED);
+    PA_ADD_OPTION(SYSBOT_ADDRESS);
     PA_ADD_OPTION(NOTIFICATIONS);
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         PA_ADD_OPTION(SAVE_DEBUG_VIDEO);
@@ -231,6 +256,12 @@ bool BurmyFinder::handle_battle(SingleSwitchProgramEnvironment& env, ProControll
     }while (false);
 
     if (is_match){
+        if (READ_SEED){
+            //  AIPlaysAll: never throws for a Switch that can't be read.
+            AIPlaysAll::LegendsArceus::find_seed_of_battle(
+                env.console, context, SYSBOT_ADDRESS, "Address of sys-botbase", 412, "Burmy"
+            );
+        }
         on_battle_match_found(env, env.console, context, MATCH_DETECTED_OPTIONS, !notification_sent);
     }
 
@@ -769,7 +800,7 @@ void BurmyFinder::run_iteration(
 
     ShinySoundDetector shiny_detector(env.console, [&](float error_coefficient) -> bool{
         //  Warning: This callback will be run from a different thread than this function.
-        if (!m_enable_shiny_sound.load()){
+        if (!LISTEN_ENROUTE || !m_enable_shiny_sound.load()){
             return false;
         }
         stats.enroute_shinies++;
@@ -801,7 +832,9 @@ void BurmyFinder::run_iteration(
         },
         {{shiny_detector, black_out_detector}}
     );
-    shiny_detector.throw_if_no_sound();
+    if (LISTEN_ENROUTE){
+        shiny_detector.throw_if_no_sound();
+    }
     if (ret == 0){
         on_shiny_sound(env, env.console, context, SHINY_DETECTED_ENROUTE, shiny_coefficient);
     }else if (ret == 1){

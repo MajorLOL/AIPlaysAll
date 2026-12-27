@@ -82,6 +82,12 @@ RamanasCombeeFinder:: RamanasCombeeFinder()
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
+    , LISTEN_ENROUTE(
+        "<b>Listen for Shinies Enroute:</b><br>"
+        "Needs sound. Turn it off for a setup without sound: what is in a tree is read from the picture of the battle.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
     , SHINY_DETECTED_ENROUTE(
         "Enroute Shiny Action",
         "This applies if a shiny is detected while traveling in the overworld.",
@@ -102,6 +108,7 @@ RamanasCombeeFinder:: RamanasCombeeFinder()
     )
 {
     PA_ADD_OPTION(LANGUAGE);
+    PA_ADD_OPTION(LISTEN_ENROUTE);
     PA_ADD_OPTION(SHINY_DETECTED_ENROUTE);
     PA_ADD_OPTION(NOTIFICATIONS);
     if (STATIC_GLOBALS.DEVELOPER_MODE){
@@ -275,7 +282,7 @@ void RamanasCombeeFinder::run_iteration(
 
     ShinySoundDetector shiny_detector(env.console, [&](float error_coefficient) -> bool{
         //  Warning: This callback will be run from a different thread than this function.
-        if (!m_enable_shiny_sound.load()){
+        if (!LISTEN_ENROUTE || !m_enable_shiny_sound.load()){
             return false;
         }
         stats.enroute_shinies++;
@@ -301,7 +308,9 @@ void RamanasCombeeFinder::run_iteration(
         },
         {{shiny_detector, black_out_detector}}
     );
-    shiny_detector.throw_if_no_sound();
+    if (LISTEN_ENROUTE){
+        shiny_detector.throw_if_no_sound();
+    }
     if (ret == 0){
         on_shiny_sound(env, env.console, context, SHINY_DETECTED_ENROUTE, shiny_coefficient);
     }else if (ret == 1){

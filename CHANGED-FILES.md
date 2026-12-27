@@ -32,7 +32,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
 | `SerialPrograms/Scripts` | 84 | 5 | 0 |
 | `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 580 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 592 | 0 | 0 |
 | `SerialPrograms/Source/AIPlaysAll/Resources` | 1422 | 0 | 0 |
 | `SerialPrograms/Source/CommonFramework` | 38 | 150 | 6 |
 | `SerialPrograms/Source/CommonTools` | 9 | 39 | 0 |
@@ -51,7 +51,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonChampions` | 10 | 0 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonFRLG` | 193 | 85 | 4 |
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 8 | 26 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 29 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonLA` | 15 | 47 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 13 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLZA` | 150 | 61 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
@@ -389,6 +389,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
 - A `SerialPrograms/Source/AIPlaysAll/FIXES.md`
 - A `SerialPrograms/Source/AIPlaysAll/ISSUES.md`
+- A `SerialPrograms/Source/AIPlaysAll/Licenses/PokeAPI-BSD-3-Clause.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/README.txt`
 - A `SerialPrograms/Source/AIPlaysAll/OTHERS.md`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_About.cpp`
@@ -440,8 +441,19 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_IslandFinderScreen.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeyboardState.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_KeyboardState.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LAMemory.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LAMemory.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedCrack.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedCrack.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedCrackPanel.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedCrack_Tests.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedFinder.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASeedFinder.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASpawnSearch.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASpawnSearch.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASpawns.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASpawns.h`
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_LASpawnsTests.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Language.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Language.h`
 - A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Logo.cpp`
@@ -776,7 +788,42 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 
 ## `SerialPrograms/Source/VideoGames/PokemonLA`
 
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Options/PokemonLA_CustomPathTable.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Options/PokemonLA_CustomPathTable.h`
 - M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Panels.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/PokemonLA_Tests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/Farming/PokemonLA_DistortionFarmer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_AdvanceSpot.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_AdvanceSpot.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ArceusFight.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_ArceusFight.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_EnamorusReset.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_EnamorusReset.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_HisuiRibbon.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_HisuiRibbon.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_RamanasIslandCombee.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/General/PokemonLA_RamanasIslandCombee.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPicture.h`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/PokemonLA_ShinyByPictureTests.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AlphaSneaselHunter.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_AlphaSneaselHunter.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_BurmyFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_BurmyFinder.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_CrobatFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_CrobatFinder.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_FroslassFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_FroslassFinder.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_GalladeFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_GalladeFinder.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_PostMMOSpawnReset.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_PostMMOSpawnReset.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_ShinyHunt-CustomPath.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_ShinyHunt-FlagPin.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_ShinyHunt-FlagPin.h`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_UnownFinder.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonLA/Programs/ShinyHunting/PokemonLA_UnownFinder.h`
 
 ## `SerialPrograms/Source/VideoGames/PokemonLGPE`
 

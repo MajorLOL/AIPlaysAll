@@ -75,6 +75,10 @@ AIPlaysAll is a personal fork of [Pokémon Automation](https://github.com/Pokemo
 
   From [futo030/Poke-Controller-Modified-Extension](https://github.com/futo030/Poke-Controller-Modified-Extension), MIT, Copyright (c) 2018 progmem, 2019-2020 KawaSwitch, 2021-2025 Moi-poke, 2023-2025 Futo030 (`Poke-Controller-Modified-Extension-MIT.txt`), its senders for the "3DS Controller" and the "Qingpi". Written anew in C++ in `AIPlaysAll_3DSLink.*`.
 
+- **PokeAPI**: the average height and weight and the gender ratio of each Pokémon of Legends: Arceus, for Seed from Two Pokémon
+
+  From [PokeAPI/pokeapi](https://github.com/PokeAPI/pokeapi) (`data/v2/csv`), BSD 3-Clause, Copyright (c) 2013–2023 Paul Hallett and PokéAPI contributors (`PokeAPI-BSD-3-Clause.txt`); the numbers of 258 species and forms of Hisui are in the table of `AIPlaysAll_LASeedCrack.cpp`.
+
 ## Sources of facts about the games
 
 AIPlaysAll looked things up here, or checks its answers against them:
@@ -100,6 +104,9 @@ AIPlaysAll looked things up here, or checks its answers against them:
 | [InputRedirectionClient-Qt](https://github.com/TuxSH/InputRedirectionClient-Qt), Snickerstream and Chokistream | How a program on the computer talks to Luma3DS and NTR-HR on a Nintendo 3DS (no code taken) |
 | [Billo's guides](https://billo-guides.github.io/retail/swsh/overworld) | The steps of the overworld RNG of Sword and Shield on a Switch without changes |
 | [owoow](https://github.com/LegoFigure11/owoow) by LegoFigure11 and contributors (GPL-3.0) | In which order Sword and Shield draw their random numbers for a Pokémon in the overworld, and numbers to compare the calculation with; its code was not copied |
+| [pla-reverse-gui](https://github.com/Lincoln-LM/pla-reverse-gui) by Lincoln-LM (GPL-3.0), its wiki "Usage Guide" | Legends: Arceus: how the seed of a spawn spot follows from two Pokémon that came from it, and which of their details are needed; its code was not copied |
+| [PermuteMMO](https://github.com/kwsch/PermuteMMO) by kwsch, [PLA-Live-Map](https://github.com/Lincoln-LM/PLA-Live-Map) by Lincoln-LM and [ParLiAment](https://github.com/LegoFigure11/ParLiAment) by LegoFigure11 (all GPL-3.0) | Legends: Arceus: how the spawns follow from a seed, the format of PermuteMMO's files and the places in memory of version 1.1.1; their code was not copied |
+| [Billo's guide to legendaries in Legends: Arceus](https://billo-guides.github.io/retail/la/legendary) | Legends: Arceus: what saving, closing and Jubilife Village do to the seed of a spot, for Advance a Spot |
 | [ItemPrinterDeGacha](https://github.com/kwsch/ItemPrinterDeGacha) by kwsch | The Item Printer of Scarlet and Violet (in Pokémon Automation's code) |
 | Anubis: the [item printer seeds](https://gist.github.com/Lusamine/112d4230919fadd254f0e6dfca850471) (kept by Lusamine) and the [Daily Highlight findings](https://docs.google.com/spreadsheets/d/1pNYtCJKRh_efX9LvzjCiA-0n2lGSFnVmSWwmPzgSOMw) | Which seeds of the Item Printer give what, and the RNG of the Highlight Watt Trader of Sword and Shield (in Pokémon Automation's code) |
 | The tables of [yakkun.com](https://yakkun.com/sv/theory/n3337) and the guide of [mixer12](https://note.com/mixer12/n/n1d7d9c583bc9) (both Japanese) | Scarlet and Violet: how players read the Attack of a wild Pokémon from Strength Sap, and the Attack stats that the tests compare with |
