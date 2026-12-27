@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Copias de la partida guardada (mGBA integrado)",
+ "<b>Copies to keep of each game:</b><br>The oldest go first.": "<b>Copias que se guardan de cada juego:</b><br>Las más antiguas se van primero.",
+ "<b>Copy the save every so many hours:</b><br>Only of a game in the built-in mGBA, and only when the save changed; the list of your runs is copied with it. The copies are in the folder SaveBackups. 0: no copies.": "<b>Copiar la partida guardada cada tantas horas:</b><br>Solo de un juego en el mGBA integrado, y solo si la partida cambió; la lista de tus ejecuciones se copia también. Las copias están en la carpeta SaveBackups. 0: sin copias.",
+ "Copies of the Save (built-in mGBA)": "Copias de la partida guardada (mGBA integrado)"
+}

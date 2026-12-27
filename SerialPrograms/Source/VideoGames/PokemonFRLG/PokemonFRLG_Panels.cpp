@@ -25,6 +25,7 @@
 #include "Programs/Farming/PokemonFRLG_SlotMachineFarmer.h"
 #include "Programs/Farming/PokemonFRLG_EvTrainer.h"
 #include "Programs/Farming/PokemonFRLG_LevelTrainer.h"
+#include "Programs/Farming/PokemonFRLG_VsSeekerTrainer.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GiftReset.h"
 #include "Programs/ShinyHunting/PokemonFRLG_GoalsAndCatches.h"
 #include "Programs/ShinyHunting/PokemonFRLG_LegendaryReset.h"
@@ -33,6 +34,8 @@
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Fishing.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Overworld.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-Repel.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-RockSmash.h"
+#include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SafariZone.h"
 #include "Programs/ShinyHunting/PokemonFRLG_ShinyHunt-SweetScent.h"
 
 #include "Programs/RngManipulation/PokemonFRLG_RngHelper.h"
@@ -91,6 +94,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  yet (PanelQualityStanding::EXPERIMENTAL).
     ret.emplace_back("---- Experimental ----");
     ret.emplace_back(make_SingleSwitchProgram<LevelTrainer>());
+    //  AIPlaysAll: the same trainers again and again, for money and levels.
+    ret.emplace_back(make_SingleSwitchProgram<VsSeekerTrainer>());
     ret.emplace_back(make_SingleSwitchProgram<EggBreeder>());
     ret.emplace_back(make_SingleSwitchProgram<BoxNamer>());
     ret.emplace_back(make_SingleSwitchProgram<InputTimingTest>());
@@ -117,6 +122,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntSweetScent>());
     //  AIPlaysAll: one rare species, with a Repel that keeps the common ones away.
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntRepel>());
+    //  AIPlaysAll: the wild Pokemon in the rocks that Rock Smash breaks.
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntRockSmash>());
+    //  AIPlaysAll: joins the Safari Game itself, and hunts there without using up its steps.
+    ret.emplace_back(make_SingleSwitchProgram<ShinyHuntSafariZone>());
     ret.emplace_back(make_SingleSwitchProgram<PrizeCornerReset>());
     //  AIPlaysAll: what was met and caught, and the wish list of the hunts.
     ret.emplace_back(make_OptionsPanel<GoalsAndCatches>());

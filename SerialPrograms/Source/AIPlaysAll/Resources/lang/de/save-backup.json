@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Kopien des Spielstands (eingebautes mGBA)",
+ "<b>Copies to keep of each game:</b><br>The oldest go first.": "<b>Kopien, die von jedem Spiel bleiben:</b><br>Die ältesten gehen zuerst.",
+ "<b>Copy the save every so many hours:</b><br>Only of a game in the built-in mGBA, and only when the save changed; the list of your runs is copied with it. The copies are in the folder SaveBackups. 0: no copies.": "<b>Den Spielstand alle so viele Stunden kopieren:</b><br>Nur von einem Spiel im eingebauten mGBA, und nur wenn sich der Spielstand geändert hat; die Liste deiner Läufe wird mitkopiert. Die Kopien liegen im Ordner SaveBackups. 0: keine Kopien.",
+ "Copies of the Save (built-in mGBA)": "Kopien des Spielstands (eingebautes mGBA)"
+}

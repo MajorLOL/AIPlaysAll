@@ -1,0 +1,5 @@
+{
+ "<b>Copies to keep of each game:</b><br>The oldest go first.": "<b>ゲームごとに残すコピーの数：</b><br>古いものから消えます。",
+ "<b>Copy the save every so many hours:</b><br>Only of a game in the built-in mGBA, and only when the save changed; the list of your runs is copied with it. The copies are in the folder SaveBackups. 0: no copies.": "<b>この時間ごとにセーブデータをコピーする：</b><br>内蔵mGBAのゲームだけが対象で、セーブデータが変わったときだけコピーします。実行の一覧も一緒にコピーします。コピーはSaveBackupsフォルダーにあります。0：コピーしません。",
+ "Copies of the Save (built-in mGBA)": "セーブデータのコピー（内蔵mGBA）"
+}

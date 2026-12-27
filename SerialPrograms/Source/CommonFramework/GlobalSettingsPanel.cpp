@@ -36,6 +36,7 @@
 #include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
 #include "AIPlaysAll/AIPlaysAll_Language.h"
 #include "AIPlaysAll/AIPlaysAll_Resume.h"
+#include "AIPlaysAll/AIPlaysAll_SaveBackup.h"
 //#include "CommonFramework/Environment/Environment.h"
 #include "Integrations/DiscordSettingsOption.h"
 #include "CommonFramework/Options/DeviceDropdownAliases.h"
@@ -297,6 +298,7 @@ GlobalSettings::GlobalSettings()
         "UserSettings/PA-Stats.txt"
 #endif
     )
+    , SAVE_BACKUPS(CONSTRUCT_TOKEN)
     , TEMP_FOLDER(
         false,
         "<b>Temp Folder:</b><br>Place temporary files in this directory.",
@@ -468,6 +470,7 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(OPEN_BASE_FOLDER_BUTTON);
     PA_ADD_OPTION(CHECK_FOR_UPDATES);
     PA_ADD_OPTION(STATS_FILE);
+    PA_ADD_OPTION(SAVE_BACKUPS);
     PA_ADD_OPTION(TEMP_FOLDER);
     PA_ADD_OPTION(THEME);
     PA_ADD_OPTION(WALLPAPER);
