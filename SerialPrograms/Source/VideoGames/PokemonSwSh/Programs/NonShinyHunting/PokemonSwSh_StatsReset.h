@@ -44,8 +44,10 @@ public:
 private:
     virtual void on_config_value_changed(void* object) override;
 
-    //  AIPlaysAll: Kubfu. Returns false if the scene did not end.
+    //  AIPlaysAll: Kubfu. The first returns false if the scene did not end, the second if there is
+    //  nothing in the first place of the box.
     bool receive_kubfu(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    bool find_kubfu_in_box(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
 private:
     StartInGripOrGameOption START_LOCATION;

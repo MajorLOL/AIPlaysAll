@@ -85,6 +85,10 @@ bool box_nature_matches(
     }
     const NatureReader::Results nature = BoxNatureDetector(overlay).read(logger, frame);
     logger.log("Nature: " + nature.to_string());
+    if (nature.nature == NatureCheckerValue::UnableToDetect){
+        logger.log("The nature could not be read. It can be the right one.", COLOR_RED);
+        return true;
+    }
     return NatureChecker_filter_match(filter, nature.nature);
 }
 

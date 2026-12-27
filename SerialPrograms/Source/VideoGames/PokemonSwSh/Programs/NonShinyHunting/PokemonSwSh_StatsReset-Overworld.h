@@ -24,6 +24,7 @@
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_BallSelectOption.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_DateToucher.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_WalkDirection.h"
+#include "PokemonSwSh_StatsResetCheck.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -94,8 +95,13 @@ private:
     bool find_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     bool catch_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
-    //  The cursor of the boxes must be on the Pokemon. True if it is the one to keep.
-    bool check_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+    //  From the overworld to the last place of the party in the boxes.
+    void open_boxes_on_last(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
+    //  The same, and make sure that it is the right Pokemon and that the judge is shown.
+    void open_boxes_on_caught(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
+
+    //  The cursor of the boxes must be on the Pokemon. Is it the one to keep?
+    StatsMatch check_pokemon(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
 
 private:
     StaticTextOption m_about;

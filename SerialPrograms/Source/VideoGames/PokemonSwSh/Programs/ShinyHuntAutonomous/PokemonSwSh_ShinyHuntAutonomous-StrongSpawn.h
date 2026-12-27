@@ -42,8 +42,13 @@ public:
     virtual void program(SingleSwitchProgramEnvironment& env, ProControllerContext& context) override;
 
 private:
-    //  AIPlaysAll: returns true if a battle started.
-    bool walk_to_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
+    //  AIPlaysAll: walks until a battle starts.
+    enum class Walk{
+        NO_BATTLE,
+        BATTLE,
+        MISSED_START,   //  Its menu is there already: too late to see whether it is shiny.
+    };
+    Walk walk_to_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
 
 private:
     StartInGripOrGameOption START_LOCATION;

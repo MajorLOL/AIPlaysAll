@@ -94,7 +94,7 @@ ShinyHuntAutonomousStrongSpawn::ShinyHuntAutonomousStrongSpawn()
 
 
 
-bool ShinyHuntAutonomousStrongSpawn::walk_to_battle(
+ShinyHuntAutonomousStrongSpawn::Walk ShinyHuntAutonomousStrongSpawn::walk_to_battle(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context
 ) const{
     context.wait_for_all_requests();
@@ -114,7 +114,7 @@ bool ShinyHuntAutonomousStrongSpawn::walk_to_battle(
         },
         {battle_menu, battle_start}
     );
-    return ret >= 0;
+    return ret < 0 ? Walk::NO_BATTLE : ret == 0 ? Walk::MISSED_START : Walk::BATTLE;
 }
 
 
@@ -159,7 +159,15 @@ void ShinyHuntAutonomousStrongSpawn::program(SingleSwitchProgramEnvironment& env
         context.wait_for_all_requests();
 
         if (WALK_TIME.get() > 0ms){
-            if (!walk_to_battle(env, context)){
+            const Walk walk = walk_to_battle(env, context);
+            if (walk == Walk::MISSED_START){
+                OperationFailedExceptionWithScreenshot::fire(
+                    ErrorReportMode::NO_ERROR_REPORT,
+                    "A battle is there, but the program did not see how it started. It can't tell whether this one is shiny: look for yourself.",
+                    env.console
+                );
+            }
+            if (walk == Walk::NO_BATTLE){
                 env.log("No battle started.", COLOR_RED);
                 stats.add_error();
                 env.update_stats();

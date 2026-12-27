@@ -119,6 +119,7 @@ MarkResult check_mark_from_box(
 
     const std::vector<std::string> first = read_page(stream, context, language, "page 1");
     std::vector<std::string> last = first;
+    bool other_page = false;
     for (size_t page = 2; page <= MAX_PAGES; page++){
         pbf_press_dpad(context, DPAD_RIGHT, 160ms, 1200ms);
         std::vector<std::string> current = read_page(stream, context, language, "page " + std::to_string(page));
@@ -136,12 +137,17 @@ MarkResult check_mark_from_box(
             break;
         }
         last = std::move(current);
+        other_page = true;
     }
 
     //  The page can have only the icon. With A the game shows the name and the title.
     //  What is on every page, such as the name of the Pokemon, is no title.
     pbf_press_button(context, BUTTON_A, 160ms, 1200ms);
     std::vector<std::string> lines = read_page(stream, context, language, "last page after A");
+    if (!other_page || lines.empty()){
+        stream.log("Mark: The pages of the summary could not be read. Look for yourself.", COLOR_RED);
+        return {Mark::UNKNOWN, ""};
+    }
     std::erase_if(lines, [&](const std::string& line){
         return std::find(first.begin(), first.end(), line) != first.end();
     });

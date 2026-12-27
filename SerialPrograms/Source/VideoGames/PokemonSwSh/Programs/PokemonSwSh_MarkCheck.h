@@ -24,7 +24,8 @@ namespace PokemonSwSh{
 void prepare_mark_check(Language language);
 
 //  The cursor of the box system must be on the Pokemon. Opens its summary, reads the pages up to
-//  the last one, which has the ribbons and marks, and leaves the game there.
+//  the last one, which has the ribbons and marks, and leaves the game there. If these pages can't
+//  be read, the result is Mark::UNKNOWN: that is not the same as no mark.
 //  Throws OperationFailedException if the summary doesn't open: then the Pokemon is still
 //  there and the player can look.
 MarkResult check_mark_from_box(

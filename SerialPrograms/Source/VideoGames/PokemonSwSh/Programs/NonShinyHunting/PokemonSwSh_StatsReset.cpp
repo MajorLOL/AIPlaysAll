@@ -24,6 +24,7 @@
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_MenuNavigation.h"
 #include "PokemonSwSh_StatsReset.h"
+#include "PokemonSwSh_StatsResetCheck.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -167,6 +168,30 @@ bool StatsReset::receive_kubfu(SingleSwitchProgramEnvironment& env, ProControlle
     return false;
 }
 
+bool StatsReset::find_kubfu_in_box(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+    menus_to_boxsystem(env.console, context);
+    context.wait_for(1000ms);
+    for (size_t attempts = 0; attempts < 4; attempts++){
+        const std::set<std::string> names = read_pokemon_name(env.console, context, LANGUAGE, BOX_POKEMON_KIND());
+        if (names.contains("kubfu")){
+            change_view_to_judge(env.console, context, LANGUAGE);
+            context.wait_for(500ms);
+            return true;
+        }
+        if (!names.empty()){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT,
+                "The first place of the box does not have Kubfu, but: " + names_to_string(names) + ". "
+                "Save with 6 " + STRING_POKEMON + " in your party and nothing in the first place of that box.",
+                env.console
+            );
+        }
+        //  The boxes can show less than this.
+        pbf_press_button(context, BUTTON_PLUS, 160ms, 1840ms);
+    }
+    return false;
+}
+
 
 
 void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -187,18 +212,23 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
     const bool KUBFU = POKEMON == GiftPokemon::Kubfu;
     size_t kubfu_failures = 0;
+    bool sure = true;
 
     VideoSnapshot screen;
     while (true){
         env.update_stats();
 
         context.wait_for_all_requests();
+        bool has_kubfu = false;
         if (KUBFU){
             if (receive_kubfu(env, context)){
                 env.log("The scene with Kubfu is over.", COLOR_PURPLE);
+                pbf_mash_button(context, BUTTON_B, 1000ms);
+                has_kubfu = find_kubfu_in_box(env, context);
             }else{
                 env.log("The scene with Kubfu did not end.", COLOR_RED);
             }
+            stats.attempts++;
         }else{
             BlackScreenOverWatcher detector;
             int result = run_until<ProControllerContext>(
@@ -219,22 +249,42 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 env.log(STRING_POKEMON + " receive menu timed out.", COLOR_RED);
             }
         }
-        stats.attempts++;
-
-        pbf_mash_button(context, BUTTON_B, 1000ms);
 
         if (KUBFU){
-            menus_to_boxsystem(env.console, context);
-            context.wait_for(1000ms);
+            //  An error in the boxes stops the program: Kubfu is still there then.
+            if (has_kubfu){
+                kubfu_failures = 0;
+                const StatsMatch match = check_stats_in_box(
+                    env.console, context, LANGUAGE,
+                    {HP, ATTACK, DEFENSE, SPATK, SPDEF, SPEED, NATURE},
+                    stats.errors, screen
+                );
+                if (match != StatsMatch::NO){
+                    sure = match == StatsMatch::YES;
+                    break;
+                }
+            }else{
+                stats.errors++;
+                if (++kubfu_failures >= 3){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::NO_ERROR_REPORT,
+                        "No Kubfu, 3 times in a row. Did you save in front of Mustard when he has the secret armor for you, "
+                        "with 6 " + STRING_POKEMON + " in your party?",
+                        env.console
+                    );
+                }
+            }
         }else{
+            stats.attempts++;
+
+            pbf_mash_button(context, BUTTON_B, 1000ms);
+
             ssf_press_button(context, BUTTON_X, GameSettings::instance().OVERWORLD_TO_MENU_DELAY0, 160ms);
             box_scroll(context, DPAD_RIGHT);
             ssf_press_button(context, BUTTON_A, GameSettings::instance().MENU_TO_POKEMON_DELAY0, 160ms);
             ssf_press_button(context, BUTTON_R, GameSettings::instance().POKEMON_TO_BOX_DELAY0, 160ms);
-        }
-        context.wait_for_all_requests();
+            context.wait_for_all_requests();
 
-        {
             IvJudgeReaderScope reader(env.console, LANGUAGE);
             screen = env.console.video().snapshot();
             IvJudgeReader::Results results = reader.read(env.console, screen);
@@ -246,25 +296,6 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             ok &= SPDEF.matches(stats.errors, results.spdef);
             ok &= SPEED.matches(stats.errors, results.speed);
             ok &= box_nature_matches(env.console, env.console, screen, NATURE);
-
-            //  Nothing at all read: there is no Kubfu, or the boxes don't show the judge.
-            if (KUBFU &&
-                results.hp == IvJudgeValue::UnableToDetect && results.attack == IvJudgeValue::UnableToDetect &&
-                results.defense == IvJudgeValue::UnableToDetect && results.spatk == IvJudgeValue::UnableToDetect &&
-                results.spdef == IvJudgeValue::UnableToDetect && results.speed == IvJudgeValue::UnableToDetect
-            ){
-                ok = false;
-                if (++kubfu_failures >= 3){
-                    OperationFailedExceptionWithScreenshot::fire(
-                        ErrorReportMode::SEND_ERROR_REPORT,
-                        "Nothing to read in the first place of the box, 3 times in a row. "
-                        "Did you save in front of Mustard with 6 Pokemon in your party, and do the boxes show the judge?",
-                        env.console
-                    );
-                }
-            }else{
-                kubfu_failures = 0;
-            }
             if (ok){
                 break;
             }
@@ -288,7 +319,9 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
 
     send_program_finished_notification(
         env, NOTIFICATION_PROGRAM_FINISH,
-        "Found a match!",
+        sure
+            ? "Found a match!"
+            : "Maybe a match: not everything could be read. Look for yourself.",
         screen, false
     );
     GO_HOME_WHEN_DONE.run_end_of_program(context);

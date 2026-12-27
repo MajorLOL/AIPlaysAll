@@ -14,21 +14,17 @@
 #include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
-#include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/Async/InferenceRoutines.h"
-#include "CommonTools/OCR/OCR_Routines.h"
 #include "CommonTools/VisualDetectors/BlackScreenDetector.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
-#include "Pokemon/Inference/Pokemon_NameReader.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
-#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_IvJudgeReader.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
@@ -77,32 +73,8 @@ const JoystickPosition MAP_NUDGES[] = {
     {-0.25, -0.25},
 };
 
-//  In the boxes: which Pokemon it is, below the name that the player can give.
-const ImageFloatBox BOX_KIND(0.70, 0.100, 0.22, 0.040);
-
-std::string names_of(const std::set<std::string>& slugs){
-    std::string ret;
-    for (const std::string& slug : slugs){
-        ret += (ret.empty() ? "" : ", ") + slug;
-    }
-    return ret;
-}
-
-std::set<std::string> read_name(
-    VideoStream& stream, Language language, const ImageFloatBox& box
-){
-    OverlayBoxScope overlay(stream.overlay(), box);
-    VideoSnapshot screen = stream.video().snapshot();
-    const OCR::StringMatchResult result = PokemonNameReader::instance().read_substring(
-        stream.logger(), language, extract_box_reference(screen, box),
-        OCR::BLACK_TEXT_FILTERS()
-    );
-    std::set<std::string> slugs;
-    for (const auto& item : result.results){
-        slugs.insert(item.second.token);
-    }
-    return slugs;
-}
+//  In the menu of a battle: the name of the wild Pokemon.
+const ImageFloatBox BATTLE_NAME(0.76, 0.04, 0.15, 0.044);
 
 }
 
@@ -563,17 +535,12 @@ bool StatsResetOverworld::meet(SingleSwitchProgramEnvironment& env, ProControlle
 bool StatsResetOverworld::is_right_pokemon(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context
 ) const{
-    context.wait_for_all_requests();
-    for (size_t attempts = 0; attempts < 3; attempts++){
-        context.wait_for(500ms);
-        const std::set<std::string> names = read_name(env.console, LANGUAGE, {0.76, 0.04, 0.15, 0.044});
-        if (names.empty()){
-            continue;
-        }
-        if (names.contains(target_slug())){
-            return true;
-        }
-        env.log("Another " + STRING_POKEMON + ": " + names_of(names), COLOR_RED);
+    const std::set<std::string> names = read_pokemon_name(env.console, context, LANGUAGE, BATTLE_NAME);
+    if (names.contains(target_slug())){
+        return true;
+    }
+    if (!names.empty()){
+        env.log("Another " + STRING_POKEMON + ": " + names_to_string(names), COLOR_RED);
         return false;
     }
     //  Catching it does no harm, and the boxes show what it is.
@@ -638,70 +605,102 @@ bool StatsResetOverworld::catch_pokemon(
         }
         env.log("Out of balls.", COLOR_RED);
         return false;
+    case CatchResult::POKEMON_FAINTED:
+        //  The battle is over, and the picture of a caught one was not seen. Nobody attacked it, so
+        //  don't throw it away without a look at the party.
+        env.log("The battle is over, but it was not seen that it was caught. Looking in the boxes.", COLOR_ORANGE);
+        open_boxes_on_last(env, context);
+        if (!read_pokemon_name(env.console, context, LANGUAGE, BOX_POKEMON_KIND()).contains(target_slug())){
+            env.log("It was not caught.", COLOR_RED);
+            return false;
+        }
+        stats.caught++;
+        env.update_stats();
+        pbf_mash_button(context, BUTTON_B, 5000ms);
+        return true;
     default:
         env.log("It was not caught.", COLOR_RED);
         return false;
-    }
-
-    context.wait_for_all_requests();
-    env.log("Looking at it in the boxes.");
-    menus_to_boxsystem(env.console, context);
-    //  To the last place of the party.
-    pbf_wait(context, 500ms);
-    pbf_press_dpad(context, DPAD_LEFT, 80ms, 1000ms);
-    pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
-    pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
-    change_view_to_judge(env.console, context, LANGUAGE);
-    context.wait_for(500ms);
-
-    //  The kind, below the name that the player can give.
-    const std::set<std::string> names = read_name(env.console, LANGUAGE, BOX_KIND);
-    if (!names.empty() && !names.contains(target_slug())){
-        OperationFailedExceptionWithScreenshot::fire(
-            ErrorReportMode::SEND_ERROR_REPORT,
-            "The last " + STRING_POKEMON + " of the party is not the right one, but: " + names_of(names) + ". You need exactly 5 in your party when you save.",
-            env.console
-        );
     }
     return true;
 }
 
 
-bool StatsResetOverworld::check_pokemon(
+void StatsResetOverworld::open_boxes_on_last(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context
+) const{
+    context.wait_for_all_requests();
+    menus_to_boxsystem(env.console, context);
+    pbf_wait(context, 500ms);
+    pbf_press_dpad(context, DPAD_LEFT, 80ms, 1000ms);
+    pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
+    pbf_press_dpad(context, DPAD_UP, 80ms, 1000ms);
+    context.wait_for_all_requests();
+}
+
+void StatsResetOverworld::open_boxes_on_caught(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context
+) const{
+    env.log("Looking at it in the boxes.");
+    for (size_t attempts = 1;; attempts++){
+        try{
+            open_boxes_on_last(env, context);
+            change_view_to_judge(env.console, context, LANGUAGE);
+            context.wait_for(500ms);
+            break;
+        }catch (OperationFailedException& e){
+            if (attempts >= 3){
+                throw;
+            }
+            env.log("Trying again: " + e.message(), COLOR_RED);
+            pbf_mash_button(context, BUTTON_B, 5000ms);
+        }
+    }
+
+    const std::set<std::string> names = read_pokemon_name(env.console, context, LANGUAGE, BOX_POKEMON_KIND());
+    if (!names.empty() && !names.contains(target_slug())){
+        OperationFailedExceptionWithScreenshot::fire(
+            ErrorReportMode::NO_ERROR_REPORT,
+            "The last " + STRING_POKEMON + " of the party is not the right one, but: " + names_to_string(names) + ". "
+            "You need exactly 5 in your party when you save. The one that was caught is still there: look in the boxes before you go on.",
+            env.console
+        );
+    }
+}
+
+
+StatsMatch StatsResetOverworld::check_pokemon(
     SingleSwitchProgramEnvironment& env, ProControllerContext& context
 ){
     StatsResetOverworld_Descriptor::Stats& stats = env.current_stats<StatsResetOverworld_Descriptor::Stats>();
 
-    VideoSnapshot screen = env.console.video().snapshot();
-    IvJudgeReaderScope reader(env.console, LANGUAGE);
-    const IvJudgeReader::Results ivs = reader.read(env.console, screen);
-    env.log("Judge: " + ivs.to_string());
-
-    bool ok = true;
-    ok &= HP.matches(stats.errors, ivs.hp);
-    ok &= ATTACK.matches(stats.errors, ivs.attack);
-    ok &= DEFENSE.matches(stats.errors, ivs.defense);
-    ok &= SPATK.matches(stats.errors, ivs.spatk);
-    ok &= SPDEF.matches(stats.errors, ivs.spdef);
-    ok &= SPEED.matches(stats.errors, ivs.speed);
-    ok &= box_nature_matches(env.console, env.console, screen, NATURE);
+    VideoSnapshot screen;
+    StatsMatch match = check_stats_in_box(
+        env.console, context, LANGUAGE,
+        {HP, ATTACK, DEFENSE, SPATK, SPDEF, SPEED, NATURE},
+        stats.errors, screen
+    );
     env.update_stats();
 
     if (BoxShinySymbolDetector().detect(screen)){
         env.log("It is shiny!", COLOR_BLUE);
-        return true;
+        return StatsMatch::YES;
     }
 
-    const bool only_read = TARGET == Target::ONLY_READ;
-    if ((ok && MARK != MarkFilter::ANYTHING) || only_read){
+    if ((match != StatsMatch::NO && MARK != MarkFilter::ANYTHING) || TARGET == Target::ONLY_READ){
         const MarkResult mark = check_mark_from_box(env.console, context, LANGUAGE);
         if (mark.mark != Mark::NONE){
             stats.marks++;
             env.update_stats();
         }
-        ok &= mark_filter_match(MARK, mark.mark);
+        if (!mark_filter_match(MARK, mark.mark)){
+            return StatsMatch::NO;
+        }
+        if (mark.mark == Mark::UNKNOWN && match == StatsMatch::YES){
+            match = StatsMatch::UNSURE;
+        }
     }
-    return ok || only_read;
+    return match;
 }
 
 
@@ -734,7 +733,7 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
     if (only_read){
         change_view_to_judge(env.console, context, LANGUAGE);
         context.wait_for(500ms);
-        env.log("Read: " + names_of(read_name(env.console, LANGUAGE, BOX_KIND)));
+        env.log("Read: " + names_to_string(read_pokemon_name(env.console, context, LANGUAGE, BOX_POKEMON_KIND())));
         check_pokemon(env, context);
         send_program_finished_notification(
             env, NOTIFICATION_PROGRAM_FINISH,
@@ -752,6 +751,7 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
     const size_t max_failures = TARGET == Target::ZAPDOS ? MAX_FAILURES_ZAPDOS : MAX_FAILURES;
     size_t failures = 0;
     size_t failed_catches = 0;
+    bool sure = true;
     while (true){
         env.update_stats();
         if (TIME_ROLLBACK_HOURS > 0 && current_time() - last_touch >= PERIOD){
@@ -799,8 +799,11 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
             );
         }
         if (caught){
-            //  An error in here stops the program: the Pokemon may be the right one.
-            if (check_pokemon(env, context)){
+            //  An error from here on stops the program: the Pokemon may be the right one.
+            open_boxes_on_caught(env, context);
+            const StatsMatch match = check_pokemon(env, context);
+            if (match != StatsMatch::NO){
+                sure = match == StatsMatch::YES;
                 break;
             }
         }
@@ -819,7 +822,9 @@ void StatsResetOverworld::program(SingleSwitchProgramEnvironment& env, ProContro
     pbf_press_button(context, BUTTON_CAPTURE, 2000ms, 5000ms);
     send_program_finished_notification(
         env, NOTIFICATION_PROGRAM_FINISH,
-        "Found a match! Save the game to keep it.",
+        sure
+            ? "Found a match! Save the game to keep it."
+            : "Maybe a match: not everything could be read. Look for yourself, and save the game to keep it.",
         screen, false
     );
     GO_HOME_WHEN_DONE.run_end_of_program(context);
