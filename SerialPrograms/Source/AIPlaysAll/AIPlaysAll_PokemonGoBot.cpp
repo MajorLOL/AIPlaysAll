@@ -609,6 +609,7 @@ void PhoneBot::reset_for_game(){
     m_map.spin_fails = 0;
     m_map.stops_rest_until = 0.0;
     m_map.rocket_rest_until = 0.0;
+    Map::reset_encounter(*this, m_map);                 //  (the time of the last app can be up right after a throw)
     m_spin_at.reset();                                  //  (the pauses of the last game are over)
     m_catch_at.reset();
     m_app_held = 0;
@@ -680,6 +681,9 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
         ~Hooked(){ phone.set_hooks(Phone::Hooks()); }
     } hooked{m_phone};
     m_phone.set_hooks(hooks);
+    //  The battles begin on the map: the Pokémon that a set gave is caught or gone.  It was remembered through 20 minutes of battles (11 December 2026,
+    //  23:09 to 23:31), and after a throw the normal bot takes a green button of a screen that it does not know for the OK of the catch.
+    Map::reset_encounter(*this, m_map);
     //  Every app of the run fights its own battles (MajorLOL, 22 December 2026); 'battle_app' says which one goes first.
     Start::Settings settings = battle_settings();
     settings.app = package;

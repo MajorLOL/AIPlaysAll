@@ -4458,8 +4458,11 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     host.mark_battles_done();
                     check(daily.battle_wanted(), "an app that is done for today does not change the order, the other app still fights");
                     {
+                        daily.map_state().enc.throws = 2;
+                        daily.map_state().enc.caught = true;
                         const PokemonGo::Start::AutoBattle none = daily.auto_battle(host.package(), []{}, []{ return false; }, []{ return false; });
                         check(none.fought == 0 && !none.resume.has_value(), "and no battle is started in the app that is done");
+                        check(daily.map_state().enc.throws == 0 && !daily.map_state().enc.caught, "the Pokemon that a set of battles gave is forgotten when the battles go on");
                     }
                     QFile::remove(options.folder + "/battle_done.json");
                     {
@@ -4525,6 +4528,8 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                     bot.map_state().gift_fails = 3;
                     bot.map_state().rotation.steps = 7;
                     bot.map_state().cooldown.push_back(PokemonGo::Map::Cool());
+                    bot.map_state().enc.throws = 2;
+                    bot.map_state().enc.caught = true;
                     bot.run_done();
                     check(bot.daily_state().done, "the run is done with the app when the storage and the bag are full");
                     bot.reset_for_game();
@@ -4533,6 +4538,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
                           && bot.map_state().cooldown.empty() && !bot.daily_state().done, "a new game starts with spinning and catching on and nothing full");
                     bot.map_state().catching = false;                   //  (back to what this bot was asked for, for the checks below)
                     check(bot.map_state().rocket_rest_until == 0.0, "a new game may battle Team GO Rocket again");
+                    check(bot.map_state().enc.throws == 0 && !bot.map_state().enc.caught, "and the balls at the last Pokemon of the other app are forgotten");
                     //  The time of the day, in the local time (hours and minutes that are too big or too small go to the next or the last day).
                     const QDateTime noon(QDate(2026, 11, 22), QTime(12, 0), QTimeZone::systemTimeZone());
                     const double now = (double)noon.toSecsSinceEpoch();

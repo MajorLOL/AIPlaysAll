@@ -721,7 +721,8 @@ std::optional<Point> result_ok_button(const cv::Mat& img){
         //  Teal all over is only what the button is while it fades in over the blue of that screen.  Once it is there it runs from light green on the left
         //  (hue 57) to teal on the right (84), and a look that came later did not find it (25 December 2026, 23:12: a caught Pokémon was "stuck" for 90 s,
         //  the game was started again and the catch counted as fled).  With that much green allowed it has to be a real button (straight edges, low on the
-        //  screen, its left greener than its right): nothing of the grass may pass for one.
+        //  screen, its left greener than its right): nothing of the grass may pass for one.  It is 932 px wide; USE THIS PARTY and LET'S GO of the battles
+        //  have the same colours and are 654.
         box = ok_pill(hsv, 50, 0.85);
         if (box.has_value()){
             const int quarter = box->width / 4;
@@ -729,7 +730,7 @@ std::optional<Point> result_ok_button(const cv::Mat& img){
             const int h = box->height / 2;
             const double left = cv::mean(hsv(cv::Rect(box->x + quarter / 2, y, quarter / 2, h)))[0];
             const double right = cv::mean(hsv(cv::Rect(box->x + box->width - quarter, y, quarter / 2, h)))[0];
-            if (y0 + box->y + box->height / 2 <= 1700 || right - left < 8){
+            if (box->width < 800 || y0 + box->y + box->height / 2 <= 1700 || right - left < 8){
                 box.reset();
             }
         }

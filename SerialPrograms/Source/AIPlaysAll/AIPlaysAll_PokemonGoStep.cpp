@@ -483,10 +483,12 @@ double step(Host& host, Map::State& map, State& state){
             return 1.0;                             //  (the display changed, or is still being checked: look at the game again)
         }
     }
-    if (name == "mapScreen" && host.quests_due(img)){
+    if (name == "mapScreen"){
         //  The map is seen, so the last Pokémon is caught or gone.  Its balls were counted on for the Pokémon that a quest gives, which opens from the
         //  menu, without a look at the map in between: that catch was not counted (25 December 2026, 22:47: "ball 3" was its first one).
         Map::reset_encounter(host, map);
+    }
+    if (name == "mapScreen" && host.quests_due(img)){
         QString res;
         try{
             res = host.claim_quests();

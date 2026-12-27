@@ -718,8 +718,41 @@ public:
     }
 };
 
+//  The same look at the map, with the eggs due: whatever that round leaves on the screen, it is no result of the ball before it.
+class EggsLeft : public CaughtOne{
+public:
+    EggsLeft() : CaughtOne(true, false){
+        map = true;
+        m_map.enc.caught = true;
+        m_map.enc.t_result = t - 1;
+    }
+
+    void one_look(){
+        State state;
+        Pretend::Game::sleep(Step::step(*this, m_map, state));
+    }
+    int balls() const{ return m_map.enc.throws; }
+
+    bool eggs_due(const cv::Mat&) override{ return true; }
+    QString incubate_eggs() override{
+        show("menusScreen");
+        return "nothing";
+    }
+};
+
 int check_caught(QStringList& report){
     int failed = 0;
+    {
+        EggsLeft game;
+        game.one_look();
+        const int balls = game.balls();
+        game.one_look();
+        if (balls != 0 || game.told.filter("catch result screen").size() != 0){
+            report << QString("FAILED: the balls of a caught Pokémon still count after the map was seen and the eggs were due: %1 (%2)")
+                .arg(balls).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    }
     for (const bool before : {true, false}){
         QuestReward game(before);
         game.reward();

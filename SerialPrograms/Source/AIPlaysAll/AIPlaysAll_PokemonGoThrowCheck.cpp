@@ -224,13 +224,13 @@ Detection detection_of(const QJsonArray& box){
 
 //  A screen with only that button (made up, with the colours that were measured on 25 December 2026): 932 x 236 with round ends, its colour runs from `left`
 //  to `right`, and `shown` of it is there (it fades in over the background).
-cv::Mat button_screen(int cy, const cv::Scalar& left, const cv::Scalar& right, double shown, const cv::Scalar& behind){
+cv::Mat button_screen(int cy, const cv::Scalar& left, const cv::Scalar& right, double shown, const cv::Scalar& behind, int width = 932, int radius = 118){
     cv::Mat plain(H, W, CV_8UC3, behind);
     cv::Mat with = plain.clone();
-    for (int x = 0; x < 932; x++){
-        const double from_end = std::max(118 - std::min(x, 931 - x), 0);
-        const int half = (int)std::sqrt(118.0 * 118.0 - from_end * from_end);
-        with(cv::Rect(418 + x, cy - half, 1, 2 * half + 1)).setTo(left + (right - left) * (x / 931.0));
+    for (int x = 0; x < width; x++){
+        const double from_end = std::max(radius - std::min(x, width - 1 - x), 0);
+        const int half = (int)std::sqrt((double)radius * radius - from_end * from_end);
+        with(cv::Rect(884 - width / 2 + x, cy - half, 1, 2 * half + 1)).setTo(left + (right - left) * (x / (width - 1.0)));
     }
     cv::Mat out;
     cv::addWeighted(with, shown, plain, 1.0 - shown, 0.0, out);
@@ -256,6 +256,8 @@ int check_result_button(QStringList& report){
     check(button_screen(1921, TEAL, LIGHT_GREEN, 1.0, BLUE), false, "with its colours the other way round");
     check(button_screen(1921, cv::Scalar(120, 200, 110), cv::Scalar(120, 200, 110), 1.0, BLUE), false, "a green shape of one colour");
     check(button_screen(1625, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248)), false, "the START ENCOUNTER of a reward, higher up on a white card");
+    check(button_screen(1910, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248), 654, 83), false, "the USE THIS PARTY of a battle, which is smaller");
+    check(button_screen(2020, LIGHT_GREEN, TEAL, 1.0, cv::Scalar(247, 251, 248), 655, 83), false, "the LET'S GO of the GO Battle League");
     return failed;
 }
 
