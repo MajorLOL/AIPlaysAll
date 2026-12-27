@@ -53,6 +53,18 @@ uint8_t user_slot_to_use(ConsoleHandle& console, uint8_t user_slot);
 void move_to_user(ProControllerContext& context, uint8_t user_slot);
 void move_to_user(JoyconContext& context, uint8_t user_slot);
 
+//  AIPlaysAll: the windows of NintendoSwitch_UpdateNeededDetector.h, on the way from the
+//  home menu into a game. Each is answered without the update: "Cancel", "OK", or "Start
+//  Software". "times" counts them, from 0. Throws a UserSetupError when they keep coming
+//  back: the 8th time. One start of a game can show two of them.
+enum class GameUpdateWindow{
+    UPDATE_NEEDED,
+    ONE_BUTTON,
+    DOWNLOADING,
+};
+void answer_game_update(ConsoleHandle& console, ProControllerContext& context, GameUpdateWindow window, size_t& times);
+void answer_game_update(ConsoleHandle& console, JoyconContext& context, GameUpdateWindow window, size_t& times);
+
 void start_game_from_home(
     ConsoleHandle& console, ProControllerContext& context,
     bool tolerate_update_menu,

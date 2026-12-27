@@ -13,6 +13,12 @@
 #endif
 
 
+#include "Common/Cpp/Exceptions.h"
+#include "Common/Cpp/ScopeExit.h"
+#include "Common/Cpp/Json/JsonObject.h"
+#include "Common/Cpp/Json/JsonValue.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/PersistentSettings.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/StaticGlobals.h"
 #include "CommonFramework/GlobalAutoPaths.h"
@@ -324,6 +330,32 @@ const std::shared_ptr<const StringSelectDatabase>& MAINSTORY_CHECKPOINTS_SELECT_
     return database_ptr;
 }
 
+//  AIPlaysAll: the segment that a checkpoint is a part of. A checkpoint has the name of its
+//  segment, after its own number: "012 - 07: Go to Mesagoza South".
+static size_t segment_of_checkpoint(size_t checkpoint_index){
+    static const std::vector<size_t> segments = []{
+        std::vector<size_t> ret;
+        for (const std::unique_ptr<AutoStory_Checkpoint>& checkpoint : ALL_AUTO_STORY_CHECKPOINT_LIST()){
+            const std::string name = checkpoint->name();
+            const size_t separator = name.find(" - ");
+            const std::string segment_name = separator == std::string::npos ? "" : name.substr(separator + 3);
+            size_t index = 0;
+            for (const std::unique_ptr<AutoStory_Segment>& segment : ALL_AUTO_STORY_SEGMENT_LIST()){
+                if (segment->name() == segment_name){
+                    break;
+                }
+                index++;
+            }
+            if (index == ALL_AUTO_STORY_SEGMENT_LIST().size()){
+                throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "This checkpoint is in no segment: " + name);
+            }
+            ret.emplace_back(index);
+        }
+        return ret;
+    }();
+    return segments.at(checkpoint_index);
+}
+
 AutoStory_Descriptor::AutoStory_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonSV:AutoStory",
@@ -352,6 +384,8 @@ AutoStory::~AutoStory(){
     ENDPOINT_TUTORIAL.remove_listener(*this);
     STARTPOINT_MAINSTORY.remove_listener(*this);
     ENDPOINT_MAINSTORY.remove_listener(*this);    
+    START_AT_LAST_SAVE.remove_listener(*this);
+    LAST_SAVE.remove_listener(*this);
     ENABLE_TEST_CHECKPOINTS.remove_listener(*this);
     ENABLE_MISC_TEST.remove_listener(*this);
     TEST_PBF_LEFT_JOYSTICK.remove_listener(*this);
@@ -424,6 +458,19 @@ AutoStory::AutoStory()
         LockMode::UNLOCK_WHILE_RUNNING,
         std::to_string(ALL_CHECKPOINTS_SELECT_DATABASE()->case_list().size()-1)
     ) 
+    , START_AT_LAST_SAVE(
+        "<b>Go on from the Last Save:</b><br>"
+        "The program last saved in the middle of this start segment. "
+        "On: start at that save. Off: start at the beginning of the segment.<br>"
+        "If the game was played after that save, close it and open it again first.",
+        LockMode::LOCK_WHILE_RUNNING,
+        true
+    )
+    , LAST_SAVE(
+        "<b>Last Save:</b>",
+        LockMode::LOCK_WHILE_RUNNING,
+        0
+    )
     , SETUP_NOTE{
         "NOTE: Make sure you have selected the correct Start Point. "
         "Make sure your player character is in the exact correct start position for that Start Point, "
@@ -732,6 +779,8 @@ AutoStory::AutoStory()
     PA_ADD_OPTION(STARTPOINT_TUTORIAL);
     PA_ADD_OPTION(MAINSTORY_NOTE);
     PA_ADD_OPTION(STARTPOINT_MAINSTORY);
+    PA_ADD_OPTION(START_AT_LAST_SAVE);
+    PA_ADD_OPTION(LAST_SAVE);
     PA_ADD_OPTION(START_DESCRIPTION);
     PA_ADD_OPTION(ENDPOINT_TUTORIAL);
     PA_ADD_OPTION(ENDPOINT_MAINSTORY);
@@ -766,6 +815,9 @@ AutoStory::AutoStory()
     ENDPOINT_TUTORIAL.add_listener(*this);
     STARTPOINT_MAINSTORY.add_listener(*this);
     ENDPOINT_MAINSTORY.add_listener(*this);    
+
+    START_AT_LAST_SAVE.add_listener(*this);
+    LAST_SAVE.add_listener(*this);
 
     START_CHECKPOINT_TUTORIAL.add_listener(*this);
     END_CHECKPOINT_TUTORIAL.add_listener(*this);
@@ -809,6 +861,13 @@ void AutoStory::on_config_value_changed(void* object){
         (tutorial_checkpoints && get_start_checkpoint_index() == 0);
     PLAYER_LOOK.set_visibility(new_game ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
     PLAYER_NAME.set_visibility(new_game ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN);
+
+    //  AIPlaysAll
+    LAST_SAVE.set_visibility(ConfigOptionState::HIDDEN);
+    START_AT_LAST_SAVE.set_visibility(
+        !ENABLE_ADVANCED_MODE && last_save_in_start_segment() != 0
+            ? ConfigOptionState::ENABLED : ConfigOptionState::HIDDEN
+    );
 
     MAINSTORY_NOTE.set_visibility(STORY_SECTION == StorySection::TUTORIAL ? ConfigOptionState::HIDDEN : ConfigOptionState::ENABLED);
     START_DESCRIPTION.set_text(start_segment_description());
@@ -1059,6 +1118,9 @@ void AutoStory::test_checkpoints(
 }
 
 std::string AutoStory::start_segment_description(){
+    if (const size_t checkpoint_index = get_start_checkpoint_in_segment()){
+        return "    Start: " + ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->start_text();
+    }
     return "    " + ALL_AUTO_STORY_SEGMENT_LIST()[get_start_segment_index()]->start_text();
 }
 
@@ -1112,6 +1174,41 @@ size_t AutoStory::get_end_checkpoint_index(){
     );
 }
 
+size_t AutoStory::last_save_in_start_segment(){
+    const size_t last_save = LAST_SAVE;
+    if (last_save == 0 || last_save >= ALL_AUTO_STORY_CHECKPOINT_LIST().size()){
+        return 0;
+    }
+    const size_t segment = segment_of_checkpoint(last_save);
+    const bool in_the_middle = segment_of_checkpoint(last_save - 1) == segment;
+    return in_the_middle && segment == get_start_segment_index() ? last_save : 0;
+}
+
+size_t AutoStory::get_start_checkpoint_in_segment(){
+    return START_AT_LAST_SAVE ? last_save_in_start_segment() : 0;
+}
+
+void AutoStory::set_start_to_save(const std::string& checkpoint_text){
+    const std::vector<std::unique_ptr<AutoStory_Checkpoint>>& checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST();
+    for (size_t index = 1; index < checkpoints.size(); index++){
+        if (checkpoints[index]->checkpoint_text() != checkpoint_text){
+            continue;
+        }
+        const size_t segment = segment_of_checkpoint(index);
+        LAST_SAVE.set((uint16_t)index);
+        START_AT_LAST_SAVE = true;
+        if (index <= INDEX_OF_LAST_TUTORIAL_CHECKPOINT){
+            STARTPOINT_TUTORIAL.set_by_index(segment);
+            START_CHECKPOINT_TUTORIAL.set_by_index(index);
+        }else{
+            STARTPOINT_MAINSTORY.set_by_index(segment - (INDEX_OF_LAST_TUTORIAL_SEGMENT + 1));
+            START_CHECKPOINT_MAINSTORY.set_by_index(index - (INDEX_OF_LAST_TUTORIAL_CHECKPOINT + 1));
+        }
+        return;
+    }
+    throw InternalProgramError(nullptr, PA_CURRENT_FUNCTION, "There is no checkpoint with this text: " + checkpoint_text);
+}
+
 
 AutoStoryOptions AutoStory::story_options(){
     return AutoStoryOptions{
@@ -1129,6 +1226,28 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
     AutoStoryStats& stats = env.current_stats<AutoStoryStats>();
     context.wait_for_all_requests();
 
+    //  AIPlaysAll: the start point follows the saves, so that the next run goes on from the
+    //  last one.
+    const size_t start_segment = get_start_segment_index();
+    const size_t start_in_segment = get_start_checkpoint_in_segment();
+    std::string last_save;
+    stats.m_on_saved = [&](const std::string& checkpoint_text){
+        set_start_to_save(checkpoint_text);
+        last_save = checkpoint_text;
+        //  Also in the settings file, in case the program does not end by itself.
+        request_panel_settings_save();
+    };
+    ScopeExit report_last_save([&]{
+        stats.m_on_saved = nullptr;
+        if (!last_save.empty()){
+            env.log(
+                "The start point is set to the last save of this run. To go on from there: close the game, open it "
+                "again, and start the program. The last save: " + last_save,
+                COLOR_BLUE
+            );
+        }
+    });
+
     if (ENABLE_ADVANCED_MODE){
         for (size_t checkpoint_index = get_start_checkpoint_index(); checkpoint_index <= get_end_checkpoint_index(); checkpoint_index++){
             // env.console.log("Start Checkpoint " + ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->name(), COLOR_ORANGE);
@@ -1136,7 +1255,23 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
         }
 
     }else{
-        for (size_t segment_index = get_start_segment_index(); segment_index <= get_end_segment_index(); segment_index++){
+        size_t segment_index = start_segment;
+        if (start_in_segment != 0){
+            //  The rest of the segment that the last save is in.
+            stats.m_segment++;
+            env.update_stats();
+            for (
+                size_t checkpoint_index = start_in_segment;
+                checkpoint_index < ALL_AUTO_STORY_CHECKPOINT_LIST().size() && segment_of_checkpoint(checkpoint_index) == segment_index;
+                checkpoint_index++
+            ){
+                ALL_AUTO_STORY_CHECKPOINT_LIST()[checkpoint_index]->run_checkpoint(env, context, options, stats);
+            }
+            context.wait_for_all_requests();
+            env.console.log("End Segment " + ALL_AUTO_STORY_SEGMENT_LIST()[segment_index]->name(), COLOR_GREEN);
+            segment_index++;
+        }
+        for (; segment_index <= get_end_segment_index(); segment_index++){
             ALL_AUTO_STORY_SEGMENT_LIST()[segment_index]->run_segment(env, context, options, stats);
         }
 
@@ -1269,12 +1404,21 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
         env.console.log("Start Checkpoint " + ALL_AUTO_STORY_CHECKPOINT_LIST()[get_start_checkpoint_index()]->name(), COLOR_ORANGE);        
     }else{
         env.console.log("Start Segment " + ALL_AUTO_STORY_SEGMENT_LIST()[get_start_segment_index()]->name(), COLOR_ORANGE);
+        if (get_start_checkpoint_in_segment() != 0){
+            env.console.log(
+                "Going on from the last save, in the middle of this segment. " +
+                ALL_AUTO_STORY_CHECKPOINT_LIST()[get_start_checkpoint_in_segment()]->checkpoint_text(),
+                COLOR_ORANGE
+            );
+        }
     }
 
     // Set settings. to ensure autosave is off.
     if (CHANGE_SETTINGS){
         if (ENABLE_ADVANCED_MODE){
             change_settings_prior_to_autostory_checkpoint_mode(env, context, get_start_checkpoint_index(), LANGUAGE);
+        }else if (get_start_checkpoint_in_segment() != 0){
+            change_settings_prior_to_autostory_checkpoint_mode(env, context, get_start_checkpoint_in_segment(), LANGUAGE);
         }else{
             change_settings_prior_to_autostory_segment_mode(env, context, get_start_segment_index(), LANGUAGE);
         }
@@ -1326,8 +1470,9 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
 bool AutoStory::is_main_story_start_point_indoors(){
 
     bool start_indoors = false;
-    if (ENABLE_ADVANCED_MODE){  // checkpoint mode
-        size_t checkpoint_index = get_start_checkpoint_index();
+    const size_t start_in_segment = ENABLE_ADVANCED_MODE ? 0 : get_start_checkpoint_in_segment();
+    if (ENABLE_ADVANCED_MODE || start_in_segment != 0){  // checkpoint mode
+        size_t checkpoint_index = ENABLE_ADVANCED_MODE ? get_start_checkpoint_index() : start_in_segment;
 
         start_indoors = 
             checkpoint_index == 44 ||
@@ -1356,8 +1501,79 @@ bool AutoStory::is_main_story_start_point_indoors(){
 
 
 
+namespace{
+
+//  Every save sets the start point, in both modes, and the settings keep it.
+class Test_AutoStoryStart : public UnitTest{
+public:
+    Test_AutoStoryStart() : UnitTest("PokemonSV::AutoStory - the start point follows the saves") {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        const auto& checkpoints = ALL_AUTO_STORY_CHECKPOINT_LIST();
+        const auto& segments = ALL_AUTO_STORY_SEGMENT_LIST();
+        for (size_t index = 1; index < checkpoints.size(); index++){
+            const std::string name = checkpoints[index]->name();
+            const size_t segment = segment_of_checkpoint(index);
+            const size_t before = segment_of_checkpoint(index - 1);
+            if (segment != before && segment != before + 1){
+                return "Not in the order of the story: " + name;
+            }
+            const bool main_story = index > INDEX_OF_LAST_TUTORIAL_CHECKPOINT;
+            if (main_story != (segment > INDEX_OF_LAST_TUTORIAL_SEGMENT)){
+                return "In the wrong section: " + name;
+            }
+
+            JsonValue saved;
+            {
+                AutoStory program;
+                program.set_start_to_save(checkpoints[index]->checkpoint_text());
+                saved = program.to_json();
+            }
+            JsonObject& options = saved.to_object_throw();
+            options["STORY_SECTION"] = main_story ? "main-story" : "tutorial";
+
+            AutoStory program;
+            program.load_json(saved);
+            if (program.get_start_segment_index() != segment){
+                return "The start segment is wrong: " + name;
+            }
+            if (program.get_start_checkpoint_in_segment() != (segment == before ? index : 0)){
+                return "The start in the segment is wrong: " + name;
+            }
+            options["ENABLE_ADVANCED_MODE"] = true;
+            program.load_json(saved);
+            if (program.get_start_checkpoint_index() != index){
+                return "The start checkpoint is wrong: " + name;
+            }
+
+            //  Another start segment, or this one from its beginning.
+            options["ENABLE_ADVANCED_MODE"] = false;
+            options["START_AT_LAST_SAVE"] = false;
+            program.load_json(saved);
+            if (program.get_start_segment_index() != segment || program.get_start_checkpoint_in_segment() != 0){
+                return "It does not start at the beginning of the segment: " + name;
+            }
+            options["START_AT_LAST_SAVE"] = true;
+            options[main_story ? "STARTPOINT_MAINSTORY" : "STARTPOINT_TUTORIAL"] =
+                std::to_string(segment == INDEX_OF_LAST_TUTORIAL_SEGMENT || segment + 1 == segments.size() ? segment - 1 : segment + 1);
+            program.load_json(saved);
+            if (program.get_start_checkpoint_in_segment() != 0){
+                return "The last save is used for another segment: " + name;
+            }
+        }
+        AutoStory program;
+        return program.get_start_segment_index() == 0 && program.get_start_checkpoint_in_segment() == 0;
+    }
+};
+
+}
+
+void add_tests_AutoStoryStart(UnitTestDatabase& database){
+    database.add<Test_AutoStoryStart>();
+}
+
+
 
 }
 }
 }
-

@@ -1443,6 +1443,7 @@ void checkpoint_reattempt_loop(
     try{
         if (i==0){
             checkpoint_save(env, context, notif_status_update, stats);
+            stats.saved_at_start_of(checkpoint_text);
         }
 
         if (day_skip && (i > 0 || ENABLE_TEST)){
@@ -1507,6 +1508,7 @@ void checkpoint_reattempt_loop_tutorial(
     try{
         if(i==0){
             save_game_tutorial(env.program_info(), env.console, context);
+            stats.saved_at_start_of(checkpoint_text);
             stats.m_checkpoint++;
             env.update_stats();
             send_program_status_notification(env, notif_status_update, "Saved at checkpoint.");     

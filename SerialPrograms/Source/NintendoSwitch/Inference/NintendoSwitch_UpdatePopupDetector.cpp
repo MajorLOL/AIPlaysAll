@@ -12,6 +12,7 @@
 #include "CommonTools/Images/SolidColorTest.h"
 #include "Tests/ImageUnitTest.h"
 #include "GameConsole/Framework/ConsoleSystemSession.h"
+#include "NintendoSwitch_UpdateNeededDetector.h"
 #include "NintendoSwitch_UpdatePopupDetector.h"
 //#include <iostream>
 //using std::cout;
@@ -48,6 +49,13 @@ void UpdatePopupDetector::commit_state(){
     m_type_detector.commit_to_cache();
 }
 bool UpdatePopupDetector::detect_only(const ImageViewRGB32& screen){
+    //  AIPlaysAll: these windows have no "Start Software" above their buttons, so up
+    //  and A, which skips the update in the others, would download it or open the
+    //  options of the download.
+    if (UpdateNeededDetector().detect(screen) || DownloadingDataDetector().detect(screen)){
+        return false;
+    }
+
     ConsoleType type = m_type_detector.detect_only(screen);
 
     if (type == ConsoleType::Unknown){

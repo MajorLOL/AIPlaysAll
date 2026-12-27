@@ -1507,6 +1507,8 @@ file(GLOB LIBRARY_SOURCES
     Source/NintendoSwitch/Inference/NintendoSwitch_StartGameUserSelectDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_SystemKeyboardDetector.h
+    Source/NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.cpp
+    Source/NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.h
     Source/NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.cpp
     Source/NintendoSwitch/Inference/NintendoSwitch_UpdatePopupDetector.h
     Source/NintendoSwitch/NintendoSwitch_ConsoleHandle.cpp

@@ -39,6 +39,15 @@ struct AutoStoryStats : public StatsTracker{
     std::atomic<uint64_t>& m_checkpoint;
     std::atomic<uint64_t>& m_segment;
     std::atomic<uint64_t>& m_reset;
+
+    //  AIPlaysAll: called with the checkpoint_text() of a checkpoint, when the game was
+    //  saved where that one starts.
+    std::function<void(const std::string& checkpoint_text)> m_on_saved;
+    void saved_at_start_of(const std::string& checkpoint_text) const{
+        if (m_on_saved){
+            m_on_saved(checkpoint_text);
+        }
+    }
 };    
 
 

@@ -1630,6 +1630,17 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/AutoStory/Actions/PokemonLZA_AutoStoryNewGame.cpp`, `PokemonLZA_AutoStoryNewGame.h`
 - M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
 
+## An update of the game that waits, buttons that do nothing yet, and going on from the last save (27 December 2026)
+
+- A `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_UpdateNeededDetector.cpp`, `NintendoSwitch_UpdateNeededDetector.h` (with their tests)
+- M `SerialPrograms/Source/NintendoSwitch/Inference/NintendoSwitch_CheckOnlineDetector.cpp`, `NintendoSwitch_UpdatePopupDetector.cpp`
+- M `SerialPrograms/Source/NintendoSwitch/Programs/NintendoSwitch_GameEntry.cpp`, `NintendoSwitch_GameEntry.h`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_HardReset.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory.cpp`, `PokemonSV_AutoStory.h`, `PokemonSV_AutoStoryNewGame.cpp`, `PokemonSV_AutoStoryTools.cpp`, `PokemonSV_AutoStoryTools.h`, `PokemonSV_AutoStory_Segment_00.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonSV/PokemonSV_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/{nl,de,fr,es,ja,zh}/sv-last-save.json`
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## The Options of Scarlet/Violet before version 2.0.1, and dark scenes at the start of a program (27 December 2026)
 
 - A `SerialPrograms/Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.cpp`, `PokemonSV_MenuOptionPath.h` (with their test)

@@ -12,6 +12,7 @@
 #include "PokemonSV_AutoStoryNewGame.h"
 #include "PokemonSV_AutoStoryTools.h"
 #include "PokemonSV_AutoStory_Segment_00.h"
+#include "PokemonSV_AutoStory_Segment_01.h"
 
 //#include <iostream>
 //using std::cout;
@@ -101,6 +102,7 @@ void checkpoint_00_new_game(
             play_new_game_screens(env.console, context, choices, progress);
             checkpoint_00(env, context);
             save_game_tutorial(env.program_info(), env.console, context);
+            stats.saved_at_start_of(AutoStory_Checkpoint_01().checkpoint_text());
             return;
         }catch (OperationFailedException& e){
             env.console.log(

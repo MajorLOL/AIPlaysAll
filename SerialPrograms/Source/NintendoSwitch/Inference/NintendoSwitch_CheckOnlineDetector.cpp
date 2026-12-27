@@ -7,6 +7,7 @@
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "CommonTools/Images/SolidColorTest.h"
 #include "Tests/ImageUnitTest.h"
+#include "NintendoSwitch_UpdateNeededDetector.h"
 #include "NintendoSwitch_CheckOnlineDetector.h"
 
 //#include <iostream>
@@ -94,6 +95,11 @@ bool CheckOnlineDetector::detect(const ImageViewRGB32& screen){
     ImageStats stats_bottom_buttons = image_stats(extract_box_reference(screen, m_bottom_buttons));
 //    cout << stats_bottom_buttons.average << stats_bottom_buttons.stddev << endl;
     if (stats_bottom_buttons.stddev.sum() < 30){
+        return m_invert;
+    }
+
+    //  AIPlaysAll: these windows have the same size, and do not go away by themselves.
+    if (UpdateNeededDetector().detect(screen) || OneButtonNoticeDetector().detect(screen)){
         return m_invert;
     }
 
