@@ -644,11 +644,13 @@ void Fight::name_mine(const QString& name, std::optional<int> cp){
         return;
     }
     //  Which of ours is it?  The one with this CP (two of ours can be one CP apart); when no one has it, one whose CP is not known.
+    //  (Never two of a kind, the game does not take those: then the CP of the one that is known was misread, as the 1456 of a foe as 456 on 6 December.)
+    const bool known_one = std::any_of(team.begin(), team.end(), [&](const Mon& m){ return m.sure && m.species == species; });
     int which = -1;
     int most = -1;
     for (const Mon& m : team){
         const bool same_cp = m.cp > 0 && std::abs(m.cp - *cp) <= 1;
-        if (!same_cp && (m.cp > 0 || dead.count(m.pos) != 0)){
+        if (!same_cp && (m.cp > 0 || known_one || dead.count(m.pos) != 0)){
             continue;
         }
         const int fits = 8 * (int)same_cp + 4 * (int)(m.species == species) + 2 * (int)(m.cp == *cp) + (int)(m.pos == me);
@@ -676,6 +678,9 @@ void Fight::name_mine(const QString& name, std::optional<int> cp){
         const bool read = mon.species.isEmpty() && std::all_of(mon.charged.begin(), mon.charged.end(), [&](const Move& m){ return Battle::can_have(species, m.id); });
         if (read){
             now.charged = mon.charged;
+        }
+        if (m_came_mon == which){                   //  (the HP it came in with is counted in that of the new one too)
+            m_came_hp = round_half_even(m_came_hp / mon.max_hp * now.max_hp);
         }
         mon = now;
         own_moves.erase(which);                     //  (those were the moves of another one)
@@ -2229,10 +2234,21 @@ static int check_unknown(QStringList& report){
         f.set_foe("Lanturn");
         f.name_mine("Toxtricity", 1498);
         check(f.team[1].species.isEmpty(), "the name box of Toxtricity is taken for the one without a CP");
+        f.name_mine("Toxtricity", 498);             //  (its CP was misread)
+        f.set_active(498);
+        check(f.team[1].species.isEmpty() && f.me == 0, "the CP of Toxtricity is misread, and the one without a CP is taken for a second Toxtricity");
         f.name_mine("Togedemaru", 1468);
         f.set_active(1468);
         check(f.team[1].species == "togedemaru" && f.team[1].cp == 1468 && f.me == 1, "the name box shows one that is none of the others: it is not taken for the "
               "tile without a CP");
+    }
+    {                                               //  the tap on its tile did not count, the one before it is still there: it has its full HP when it does come in
+        Fight f(team_of({{"TOXTRICITY", 1498}, {"NYY", 1461}, {"ORICORIO", 1497}}));
+        f.switched_to(1);
+        f.name_mine("Snorlax", 1461);
+        f.set_active(1498);
+        check(f.me == 0 && f.team[1].species == "snorlax" && std::abs(f.team[1].hp_frac() - 1.0) < 0.01,
+              QString("a Snorlax that did not fight yet has %1 of its HP").arg(f.team[1].hp_frac()));
     }
     {                                               //  the team in mind may be another one (its CPs are not taken for those of the party): the name box tells
         std::vector<Mon> mind = *Battle::team_from_party({{"Raichu", 1484}, {"Stunfisk", 1471}, {"Lapras", 1489}}, {});

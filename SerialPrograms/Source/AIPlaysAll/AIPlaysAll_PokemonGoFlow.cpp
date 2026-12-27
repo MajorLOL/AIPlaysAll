@@ -300,42 +300,28 @@ bool party_cp_sure(Host& host, const std::vector<Nav::PartyCp>& cps, int slot){
     return sure;
 }
 
-//  gamebot._party_tiles(): the names of the party screen with the ones the band left out read again, each from its own tile
-//  (Nav::party_tile_name()): name and CP in the order of the CP, only those with a name.
-std::vector<std::pair<QString, int>> party_tiles(Host& host, const cv::Mat& shot, const std::vector<Nav::PartyCp>& cps,
-                                                 const std::vector<std::pair<QString, int>>& seen, int y){
+//  gamebot._party_tiles(): a name of the party screen that the band of the three left out, read again from its own tile (Nav::party_tile_name()).
+QString party_tile(Host& host, const cv::Mat& shot, const Nav::PartyCp& c, int y){
     const int h = shot.rows;
     const int w = shot.cols;
-    std::vector<std::pair<QString, int>> out;
-    size_t k = 0;
-    for (const Nav::PartyCp& c : cps){
-        if (k < seen.size() && seen[k].second == c.cp){
-            out.push_back(seen[k]);
-            k++;
-            continue;
-        }
-        const int x0 = std::max((int)(c.x - Nav::PARTY_NAME_X * w), 0);
-        const int x1 = std::min((int)(c.x + Nav::PARTY_NAME_X * w), w);
-        const int y0 = std::min(y + (int)(Nav::PARTY_TILE_NAME[0] * h), h);
-        const int y1 = std::min(y + (int)(Nav::PARTY_TILE_NAME[1] * h), h);
-        if (x1 - x0 < 2 || y1 - y0 < 2){
-            continue;
-        }
-        cv::Mat gray;
-        cv::cvtColor(shot(cv::Rect(x0, y0, x1 - x0, y1 - y0)), gray, cv::COLOR_BGR2GRAY);
-        cv::Mat dark;
-        cv::threshold(gray, dark, Nav::PARTY_TILE_DARK, 255, cv::THRESH_BINARY);
-        cv::Mat padded;
-        cv::copyMakeBorder(dark, padded, 20, 20, 20, 20, cv::BORDER_CONSTANT, cv::Scalar(255));
-        const QString text = host.ocr_line(padded, 2);
-        const QString name = Nav::party_tile_name(text);
-        host.log(QString("battle: the name under CP %1 was not read with the others - its own tile says ").arg(c.cp)
-                 + (name.isEmpty() ? "nothing ('" + text + "')" : "'" + name + "'"));
-        if (!name.isEmpty()){
-            out.emplace_back(name, c.cp);
-        }
+    const int x0 = std::max((int)(c.x - Nav::PARTY_NAME_X * w), 0);
+    const int x1 = std::min((int)(c.x + Nav::PARTY_NAME_X * w), w);
+    const int y0 = std::min(y + (int)(Nav::PARTY_TILE_NAME[0] * h), h);
+    const int y1 = std::min(y + (int)(Nav::PARTY_TILE_NAME[1] * h), h);
+    if (x1 - x0 < 2 || y1 - y0 < 2){
+        return QString();
     }
-    return out;
+    cv::Mat gray;
+    cv::cvtColor(shot(cv::Rect(x0, y0, x1 - x0, y1 - y0)), gray, cv::COLOR_BGR2GRAY);
+    cv::Mat dark;
+    cv::threshold(gray, dark, Nav::PARTY_TILE_DARK, 255, cv::THRESH_BINARY);
+    cv::Mat padded;
+    cv::copyMakeBorder(dark, padded, 20, 20, 20, 20, cv::BORDER_CONSTANT, cv::Scalar(255));
+    const QString text = host.ocr_line(padded, 2);
+    const QString name = Nav::party_tile_name(text);
+    host.log(QString("battle: the name under CP %1 was not read with the others - its own tile says ").arg(c.cp)
+             + (name.isEmpty() ? "nothing ('" + text + "')" : "'" + name + "'"));
+    return name;
 }
 
 }   //  namespace
@@ -687,24 +673,34 @@ Info open_menu(Host& host, bool restart, bool stay, bool leagues_only, const std
                 info.members = Nav::party_members(lines, names);
                 info.use_spots = Nav::party_use_spots(lines, k);
                 const std::vector<Nav::PartyCp> cps = party_missing_cps(host, shot, Nav::party_cps(lines, shot.rows));
+                info.seen.clear();                  //  (nothing stays of the look before one of them was changed)
+                info.tiles.assign(cps.empty() ? 0 : 3, Battle::PartyTile());
                 if (!cps.empty()){                  //  (the names under the CP: a band of their own, see there)
                     int y = cps[0].y;
                     for (const Nav::PartyCp& c : cps){
                         y = std::min(y, c.y);
                     }
                     const int h = shot.rows;
-                    info.seen = Nav::party_names(cps, host.ocr_lines(shot, y + (int)(Nav::PARTY_NAMES[0] * h), y + (int)(Nav::PARTY_NAMES[1] * h)),
-                                                 shot.cols);
-                    if (info.seen.size() < cps.size()){
-                        info.seen = party_tiles(host, shot, cps, info.seen, y);
+                    //  (by their place, not by their CP: two of a party can have the same one, Oricorio and Doublade both 1497)
+                    std::vector<Nav::PartyCp> places = cps;
+                    for (size_t i = 0; i < places.size(); i++){
+                        places[i].cp = (int)i;
                     }
-                    info.tiles.resize(3);
-                    size_t next = 0;                //  (info.seen has the order of the CPs, without those that have no name)
+                    const std::vector<std::pair<QString, int>> named = Nav::party_names(places,
+                        host.ocr_lines(shot, y + (int)(Nav::PARTY_NAMES[0] * h), y + (int)(Nav::PARTY_NAMES[1] * h)), shot.cols);
                     for (size_t i = 0; i < std::min<size_t>(cps.size(), 3); i++){
                         Battle::PartyTile& tile = info.tiles[cps.size() < 3 ? (size_t)Party::column_of(cps[i], shot.cols) : i];
-                        tile.cp = cps[i].cp;
-                        if (next < info.seen.size() && info.seen[next].second == tile.cp){
-                            tile.name = info.seen[next++].first;
+                        tile = Battle::PartyTile{QString(), cps[i].cp};
+                        for (const std::pair<QString, int>& one : named){
+                            if (one.second == (int)i){
+                                tile.name = one.first;
+                            }
+                        }
+                        if (tile.name.isEmpty()){
+                            tile.name = party_tile(host, shot, cps[i], y);
+                        }
+                        if (!tile.name.isEmpty()){
+                            info.seen.emplace_back(tile.name, tile.cp);
                         }
                     }
                 }

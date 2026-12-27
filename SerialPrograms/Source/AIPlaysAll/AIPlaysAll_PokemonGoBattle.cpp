@@ -1039,6 +1039,13 @@ QString near_species(const QString& text, int cp){
     return !usual.isEmpty() && (cp == 0 || cp_fits(usual, cp)) ? usual : best;
 }
 
+//  Is this the whole name of the species, and not one word of it?  (Of a name of two words the party screen gives one: find_species() takes 'TAPU' for
+//  the first Tapu of the data.)
+bool whole_name(const QString& species, const QString& text){
+    const MonRow* row = mon_row(species);
+    return row != nullptr && norm(row->name.section(" (", 0, 0)) == norm(text);
+}
+
 }   //  namespace
 
 Mon stand_in(int pos, int cp){
@@ -1092,7 +1099,7 @@ std::vector<Mon> party_on_screen(
             .arg(tile.name.isEmpty() ? QString("its name was not read") : "read as '" + tile.name + "'",
                  tile.cp > 0 ? QString("CP %1").arg(tile.cp) : QString("its CP was not read"));
         QString species = find_species(tile.name, 1.0);
-        const bool plain = !species.isEmpty() && cp_fits(species, tile.cp);
+        const bool plain = whole_name(species, tile.name) && cp_fits(species, tile.cp);
         const Mon* kept = last != nullptr && !(*last)[i].species.isEmpty() ? &(*last)[i] : nullptr;
         if (species.isEmpty() && tile.cp > 0 && !(kept != nullptr && kept->sure)){
             species = near_species(tile.name, tile.cp);

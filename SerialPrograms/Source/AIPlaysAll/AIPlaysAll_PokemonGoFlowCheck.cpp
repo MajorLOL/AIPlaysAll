@@ -599,6 +599,8 @@ public:
     QStringList certain;                        //  ... and which of the three were certain ("yyn")
     std::vector<std::pair<QString, QString>> parties{{"1498 1499 1497", "TOXTRICITY WEEZING NOCTOWL"}};      //  the CPs and the names on the party
                                                 //  screen of each battle, as they are read there ("-": nothing); the last one stays
+    QString cup;                                //  the name of a cup in front of the league
+    std::pair<QString, QString> changed;        //  the CPs and the names from the moment that one of the party was tapped, to change it for another one
     bool stopped = false;                       //  the person pressed Stop during the fight
 
     cv::Mat picture() override{ return m_screen == FIGHT ? m_fight : cv::Mat(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255)); }
@@ -631,7 +633,7 @@ public:
         }
         if (m_screen == PARTY){
             const std::pair<QString, QString>& party = parties.at(std::min((size_t)fights, parties.size() - 1));
-            for (const auto& [text, y] : {std::pair<QString, int>("GREAT LEAGUE", 300), std::pair<QString, int>("MAX CP PER POKEMON: 1500", 380),
+            for (const auto& [text, y] : {std::pair<QString, int>(cup + "GREAT LEAGUE", 300), std::pair<QString, int>("MAX CP PER POKEMON: 1500", 380),
                                           std::pair<QString, int>("CHOOSE YOUR PARTY", 1100), std::pair<QString, int>(party.first, 1488),
                                           std::pair<QString, int>(party.second, 1815), std::pair<QString, int>("USE THIS PARTY", 1930)}){
                 Nav::Line line;
@@ -653,6 +655,9 @@ public:
         if (m_screen == MAP && (size_t)fights < m_script.size()){       //  (the menus between the map and the party screen are not played here)
             show(PARTY);
             return;
+        }
+        if (m_screen == PARTY && y < 1900 && !changed.first.isEmpty()){
+            parties = {changed};
         }
         if (m_screen == HOME && y > 2050){
             show(LIST);
@@ -736,6 +741,9 @@ int check_party_names(QStringList& report){
         {"no party that is read", {{"- - -", "- - -"}}, {"raichu/stunfisk/lapras"}, {"nnn"}, "was not read - it is taken to be Raichu (CP 1484), Stunfisk"},
         {"no party that is read, after one that was", {{cps, whole}, {"- - -", "- - -"}}, {all, all}, {"yyy", "nnn"}, "was not read - it is taken to be Toxtricity (CP 1498)"},
         {"a name like one that cannot have this CP", {{"1498 1498 1497", "TOXTRICITY PANSAGF ORICORIO"}}, {"toxtricity/? 1498/oricorio_baile"}, {"yny"}, "is not known"},
+        {"two with the same CP, and only the name of the second one is read", {{"1497 1497 1498", "- ORICORIO TOXTRICITY"}},
+            {"? 1497/oricorio_baile/toxtricity"}, {"nyy"}, "its name was not read, CP 1497) is not known"},
+        {"one word of a name of two", {{"1498 1495 1497", "TOXTRICITY TAPU ORICORIO"}}, {"toxtricity/tapu_koko/oricorio_baile"}, {"yny"}, "is taken for Tapu"},
         {"a party that is the team in mind, with a name that is cut off", {{"1484 1471 1489", "RAICHU STLINFICK LAPRAS"}}, {"raichu/stunfisk/lapras"}, {"yyy"},
             "is Stunfisk, as in the last party"},
     };
@@ -754,6 +762,17 @@ int check_party_names(QStringList& report){
             report << QString("FAILED: %1: fought with %2 (certain: %3), not with %4 (%5) - %6").arg(one.name, game.teams.join(", "), game.certain.join(", "),
                 one.fought.join(", "), one.certain.join(", "), game.told.join(" / "));
         }
+    }
+    //  A cup, and one of the party is far under its limit: it is changed for another one, whose name is not read.  Nothing stays of the Snover.
+    LetGo cup(cv::Mat(), LetGo::PARTY, {{"win", LetGo::PARTY}});
+    cup.cup = "HOLIDAY CUP: ";
+    cup.parties = {{"1498 507 1497", "TOXTRICITY SNOVER ORICORIO"}};
+    cup.changed = {cps, "TOXTRICITY - ORICORIO"};
+    (void)battle_run(cup, *team, 1);
+    if (cup.teams != QStringList{"toxtricity/? 1468/oricorio_baile"} || cup.certain != QStringList{"yny"}){
+        wrong++;
+        report << QString("FAILED: one of the party was changed and its name was not read: fought with %1 (certain: %2) - %3")
+            .arg(cup.teams.join(", "), cup.certain.join(", "), cup.told.join(" / "));
     }
     return wrong;
 }
