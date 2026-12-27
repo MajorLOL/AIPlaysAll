@@ -137,11 +137,16 @@ bool white_strip(const ImageViewRGB32& frame, const Box& box){
     return all_at_least(strip.average, 200) && strip.stddev.sum() <= 40;
 }
 
+//  On the other side of the bar, where some capture cards mix in its color.
+bool light_strip(const ImageViewRGB32& frame, const Box& box){
+    return all_at_least(stats(frame, box).average, 180);
+}
+
 void read_hp_bars(const ImageViewRGB32& frame, BattleView& view){
-    if (white_strip(frame, {30, 975, 300, 3})){
+    if (white_strip(frame, {30, 975, 300, 3}) && light_strip(frame, {30, 996, 300, 2})){
         view.own_hp = read_bar(frame, {30, 985, 385, 8});
     }
-    if (white_strip(frame, {1476, 113, 380, 6})){
+    if (white_strip(frame, {1476, 113, 380, 6}) && light_strip(frame, {1476, 89, 380, 2})){
         view.opponent_hp = read_bar(frame, {1476, 98, 385, 8});
     }
 }

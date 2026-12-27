@@ -221,6 +221,7 @@ void BattleRunner::start_battle(){
     m_money.clear();
 
     m_progress = m_driver.now();
+    m_move_time = m_progress;
     m_driver.log("A battle starts.");
     m_listener.on_battle_start();
 }

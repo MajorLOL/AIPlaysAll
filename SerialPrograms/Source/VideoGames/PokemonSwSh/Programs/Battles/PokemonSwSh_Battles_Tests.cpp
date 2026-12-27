@@ -1558,19 +1558,25 @@ void add_tests_Battles(UnitTestDatabase& database){
     }, MAX_TEST_IMAGE_RGB32_BYTES + PADDLE_OCR_MULTILINE_MEMORY_ESTIMATE);
 
     //  GamePilot's frames of a Switch (MIT), which only the CI has.
-    for (const auto& [file, scene] : {
-        std::pair<const char*, BattleScene>{"battle-menu.jpg", BattleScene::MENU},
-        {"white-dialog.jpg", BattleScene::TEXT},
-        {"living-room.jpg", BattleScene::LOBBY},
+    struct Frame{
+        const char* folder;
+        const char* file;
+        BattleScene scene;
+    };
+    for (const Frame& frame : {
+        Frame{"menus", "battle-menu.jpg", BattleScene::MENU},
+        Frame{"menus", "white-dialog.jpg", BattleScene::TEXT},
+        Frame{"menus", "living-room.jpg", BattleScene::OTHER},
+        Frame{"y_comm", "free-turffield-gym-lobby.jpg", BattleScene::LOBBY},
     }){
-        database.add<Test>(std::string("GamePilot's ") + file, [file, scene](CancellableScope&) -> UnitTestResult{
-            const std::optional<std::string> folder = StoryTests::frames_folder("menus");
+        database.add<Test>(std::string("GamePilot's ") + frame.file, [theme = frame.folder, file = frame.file, scene = frame.scene](CancellableScope&) -> UnitTestResult{
+            const std::optional<std::string> folder = StoryTests::frames_folder(theme);
             if (!folder){
                 return UnitTestResult(UnitTestResult::SKIPPED, "dayfine's frames are not in CommandLineTests");
             }
             const bool menu = scene == BattleScene::MENU;
             return check_picture(*folder + file, scene, 0, menu ? 4 : 0, [menu](const BattleView& view){
-                return !menu || (view.own_hp > 0.98 && view.opponent_hp > 0.98);
+                return menu ? view.own_hp > 0.98 && view.opponent_hp > 0.98 : view.own_hp < 0 && view.opponent_hp < 0;
             });
         }, MAX_TEST_IMAGE_RGB32_BYTES);
     }
