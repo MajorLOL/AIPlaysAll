@@ -50,10 +50,12 @@ namespace PokemonFRLG{
 std::vector<AIPlaysAll::Assistant::PlayTool> claude_plays_tools(bool allow_save);
 //  "rules": what Claude may not do (PokemonFRLG_ClaudeRules.h). "language":
 //  the game's (English, Spanish, French, German, Italian or Japanese).
+//  "emulator": the game runs in mGBA, not on a Switch.
 std::string claude_plays_instructions(
     bool allow_save, bool external = false,
     const ClaudeRules& rules = ClaudeRules::all(),
-    Language language = Language::English
+    Language language = Language::English,
+    bool emulator = false
 );
 //  What Claude is told about the game itself (part of the instructions
 //  above): the moves to get past things, the menus, what comes back when

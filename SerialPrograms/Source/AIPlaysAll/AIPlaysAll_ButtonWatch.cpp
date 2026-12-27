@@ -36,6 +36,7 @@ using ButtonProgress = ControllerConnection::ButtonProgress;
 
 const char* const BOARD_LOST_TEXT = "does not answer this computer any more";
 const char* const NO_BUTTONS_TEXT = "does not take its buttons";
+const char* const NOT_TAKEN_TEXT = "does not take it as a controller";
 
 static std::atomic<bool> NO_BUTTONS(false);
 
@@ -85,6 +86,16 @@ std::string no_buttons_error(const std::string& board, bool wireless){
           "If that does not help, unplug both cables of the board, and plug in the one to this computer first. "
           "On a Switch, Pro Controller Wired Communication has to be on (System Settings > Controllers and Sensors)."
     );
+}
+std::string not_taken_error(ControllerType type, const std::string& reason){
+    return std::string("The console sees the board, but ") + NOT_TAKEN_TEXT + ".\n\n" + (is_wireless(type)
+        ? "Check that the board is paired with the console (Controllers > Change Grip/Order), "
+          "disconnect all other controllers and press Start again."
+        : "On the Switch, turn on Pro Controller Wired Communication (System Settings > Controllers and Sensors). "
+          "Then unplug the USB cable between the board and the console (or its dock), wait 10 seconds, "
+          "plug it in again and press Start.\n\n"
+          "If it is on already, disconnect all other controllers."
+    ) + (reason.empty() ? "" : "\n\nThe controller says: " + reason);
 }
 static std::string seconds_text(WallDuration duration){
     return std::to_string(std::chrono::duration_cast<std::chrono::seconds>(duration).count()) + " seconds";

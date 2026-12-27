@@ -12,6 +12,7 @@
 #include "Inference/Overworld/PokemonSV_OverworldDetector.h"
 #include "Inference/Picnics/PokemonSV_PicnicDetector.h"
 #include "Inference/Battles/PokemonSV_NormalBattleMenus.h"
+#include "Inference/Battles/PokemonSV_OwnHpReader.h"
 #include "Inference/Tera/PokemonSV_TeraCardDetector.h"
 #include "Inference/Tera/PokemonSV_TeraSilhouetteReader.h"
 #include "Inference/Tera/PokemonSV_TeraTypeReader.h"
@@ -30,6 +31,7 @@
 #include "Inference/ItemPrinter/PokemonSV_ItemPrinterJobsDetector.h"
 #include "Options/PokemonSV_TeraRollFilter.h"
 #include "Programs/Farming/PokemonSV_BBQTests.h"
+#include "Programs/General/PokemonSV_AttackCheck.h"
 #include "PokemonSV_Tests.h"
 
 namespace PokemonAutomation{
@@ -60,6 +62,8 @@ void add_tests(UnitTestDatabase& database){
     add_tests_TeraRollFilter(database);
     add_tests_ItemPrinterJobsDetector(database);
     add_tests_NormalBattleMenus(database);
+    add_tests_OwnHpReader(database);
+    add_tests_AttackCheck(database);
     add_tests_LetsGoKillDetector(database);
     add_tests_BBQ(database);
 }

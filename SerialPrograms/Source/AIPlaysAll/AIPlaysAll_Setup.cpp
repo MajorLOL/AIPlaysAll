@@ -7143,6 +7143,11 @@ void lane_icon(QPainter& painter, Lane lane, const QPointF& c, const QColor& col
 //  What to do when a program stopped because the console does not take the
 //  buttons of its board (AIPlaysAll_ButtonWatch.h). Empty: another error.
 QString no_buttons_advice(const QString& error){
+    if (error.contains(NOT_TAKEN_TEXT)){
+        return error.contains("paired")
+            ? T("The Switch sees the board, but does not take it as a controller. Open Controllers, then Change Grip/Order on the Switch, and wait until the board shows up. Slide the Joy-Cons off the console, turn off the other controllers and press Start again.")
+            : T("The Switch sees the board, but does not take it as a controller. On the Switch, open System Settings, then Controllers and Sensors, and turn on Pro Controller Wired Communication. Then unplug the USB cable between the board and the Switch, wait 10 seconds, plug it in again and press Start. If it is on already, another controller is probably player 1: slide the Joy-Cons off the console and turn off the other controllers.");
+    }
     if (!error.contains(NO_BUTTONS_TEXT)){
         return QString();
     }
@@ -7852,7 +7857,7 @@ public:
             ";source=" + (m_input.phone() ? "phone" : "card") + ";touches=" + QString::number(m_touches_sent) + ";badge=" + QString::number((int)std::lround(m_badge_right)) +
             ";run=" + run_state_name() + ";running=" + m_run_program +
             ";keys=" + (m_keys_on ? "console" : "page") + ";keys_sent=" + QString::number(m_keys_sent) +
-            ";refused=" + (m_refused ? "yes" : "no") +
+            ";refused=" + (m_refused ? "yes" : "no") + ";card=" + (m_card_whole ? "whole" : "cut") +
             ";saved=" + m_saved_path;   //  Last: the tests read everything after "saved=".
     }
 
@@ -11314,12 +11319,26 @@ private:
             : m_restart_at_msec != 0 && !board_lost_advice(m_error_card).isEmpty()
             ? board_lost_advice(m_error_card, true)
             : error_advice(m_error_card);
-        for (const QString& line : wrap_text(text, advice, w)){
+        //  Smaller letters for an advice that does not fit: the card of the
+        //  classic layout is small, and what to do was cut off without a sign.
+        QFont advice_font = text;
+        QStringList advice_lines;
+        double line_height = 30;
+        for (int size : {22, 19, 17, 15}){
+            advice_font = ui_font(size, 500);
+            advice_lines = wrap_text(advice_font, advice, w);
+            line_height = std::round(size * 1.36);
+            m_card_whole = y + (double)(advice_lines.size() - 1) * line_height <= card.bottom() - 90;
+            if (m_card_whole){
+                break;
+            }
+        }
+        for (const QString& line : advice_lines){
             if (y > card.bottom() - 90){
                 break;
             }
-            draw_text(painter, line, x, y, text, white(0.92 * a));
-            y += 30;
+            draw_text(painter, line, x, y, advice_font, white(0.92 * a));
+            y += line_height;
         }
         const double by = card.bottom() - 74;
         const QString copy = T("Copy for AI");
@@ -11421,6 +11440,7 @@ private:
     //  The wait above is a start again after a crash or a restart of the
     //  computer (AIPlaysAll_Resume.h), not after an error.
     bool m_resume_card = false;
+    bool m_card_whole = true;       //  All of the advice is on the error card.
     double m_run_wait = 0;
     //  When it ran (start and end on the clock of the page; end -1: it runs).
     std::vector<std::pair<double, double>> m_run_spans;
@@ -23368,6 +23388,16 @@ int run_setup_test(QApplication& application, const QString& folder){
             checker.check(!no_buttons_advice(wired).isEmpty() && !no_buttons_advice(wireless).isEmpty() &&
                 no_buttons_advice(wired) != no_buttons_advice(wireless) && no_buttons_advice("The board (COM4) does not answer.").isEmpty(),
                 "a console that takes no buttons has an advice of its own, with and without a cable");
+            const QString refused = QString::fromStdString(not_taken_error(ControllerType::NintendoSwitch_WiredProController, ""));
+            const QString unpaired = QString::fromStdString(not_taken_error(ControllerType::NintendoSwitch_WirelessProController, "Rejected by console."));
+            //  In English, whatever language the pictures are made in.
+            const QString before = current_language_code();
+            preview_language("en");
+            checker.check(no_buttons_advice(refused).contains("Pro Controller Wired Communication") && no_buttons_advice(refused).contains("other controllers") &&
+                no_buttons_advice(unpaired).contains("Change Grip/Order") && no_buttons_advice(unpaired).contains("other controllers") &&
+                no_buttons_advice(refused) != no_buttons_advice(wired),
+                "and so has a Switch that refuses the board");
+            preview_language(before);
             window_screen.click("start");
             window_screen.wait(1.0);
             window_screen.set_state(true, "Running Push Joy Sticks 0:15");
@@ -23377,6 +23407,28 @@ int run_setup_test(QApplication& application, const QString& folder){
             window_screen.wait(0.6);
             checker.check(window_screen.has_hit("errcard:close"), "and it is on the card");
             save(window_screen, folder, "setup-64f-programs-error-no-buttons");
+            window_screen.set_error(QString());
+            window_screen.click("errcard:close");
+            window_screen.wait(0.3);
+
+            //  The longest advice, in every language, with the error on one
+            //  line like the main window gives it.
+            window_screen.click("start");
+            window_screen.wait(1.0);
+            window_screen.set_state(true, "Running Push Joy Sticks 0:02");
+            window_screen.wait(0.3);
+            window_screen.set_error(refused.simplified());
+            window_screen.set_state(false, "Ready");
+            window_screen.wait(0.6);
+            for (const char* code : {"en", "nl", "de", "fr", "es", "ja", "zh"}){
+                preview_language(code);
+                window_screen.wait(0.2);
+                (void)window_screen.picture();
+                checker.check(window_screen.page_state().contains(";card=whole;"), QString("the card says all that has to be done in \"") + code + "\"");
+            }
+            preview_language(before);
+            window_screen.wait(0.2);
+            save(window_screen, folder, "setup-64g-programs-error-refused");
             window_screen.set_error(QString());
             window_screen.click("errcard:close");
             window_screen.wait(0.3);
@@ -23506,7 +23558,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             };
             window_screen.click("start");
             loses_its_board();
-            save(window_screen, folder, "setup-64f-programs-waits-for-board");
+            save(window_screen, folder, "setup-64h-programs-waits-for-board");
             g_test_ahead_ms += 60 * 60 * 1000;
             window_screen.wait(0.6);
             checker.check(record.started == started + 1 && window_screen.has_hit("errcard:close"), "without its board it waits, as long as it takes");
@@ -23523,7 +23575,7 @@ int run_setup_test(QApplication& application, const QString& folder){
             g_test_lost_board.clear();
             window_screen.wait(0.6);
             checker.check(record.started == started + 1, "not at once when the board is back");
-            save(window_screen, folder, "setup-64g-programs-board-is-back");
+            save(window_screen, folder, "setup-64i-programs-board-is-back");
             g_test_ahead_ms += 16 * 1000;
             window_screen.wait(0.3);
             checker.check(record.started == started + 2, "but fifteen seconds later it goes on from the last save");

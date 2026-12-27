@@ -31,6 +31,9 @@ namespace PokemonSV{
 
 using namespace Pokemon;
  
+//After this many checks in a row that say nothing, go on without Strength Sap.
+const size_t MAX_FAILED_ATTACK_CHECKS = 3;
+
 StatsReset_Descriptor::StatsReset_Descriptor()
     : SingleSwitchProgramDescriptor(
         "PokemonSV:StatsReset",
@@ -49,18 +52,24 @@ struct StatsReset_Descriptor::Stats : public StatsTracker{
         , balls(m_stats["Balls Thrown"])
         , catches(m_stats["Catches"])
         , matches(m_stats["Matches"])
+        , wrong_attack(m_stats["Wrong Attack"])
+        , attack_unknown(m_stats["Attack Unknown"])
         , errors(m_stats["Errors"])
     {
         m_display_order.emplace_back("Resets");
         m_display_order.emplace_back("Balls Thrown");
         m_display_order.emplace_back("Catches");
         m_display_order.emplace_back("Matches");
+        m_display_order.emplace_back("Wrong Attack", HIDDEN_IF_ZERO);
+        m_display_order.emplace_back("Attack Unknown", HIDDEN_IF_ZERO);
         m_display_order.emplace_back("Errors", HIDDEN_IF_ZERO);
     }
     std::atomic<uint64_t>& resets;
     std::atomic<uint64_t>& balls;
     std::atomic<uint64_t>& catches;
     std::atomic<uint64_t>& matches;
+    std::atomic<uint64_t>& wrong_attack;
+    std::atomic<uint64_t>& attack_unknown;
     std::atomic<uint64_t>& errors;
 };
 std::unique_ptr<StatsTracker> StatsReset_Descriptor::make_stats() const{
@@ -113,6 +122,7 @@ StatsReset::StatsReset()
     , NOTIFICATIONS({
         &NOTIFICATION_STATUS_UPDATE,
         & NOTIFICATION_PROGRAM_FINISH,
+        & NOTIFICATION_ERROR_RECOVERABLE,
         & NOTIFICATION_ERROR_FATAL,
     })
 {
@@ -136,6 +146,7 @@ StatsReset::StatsReset()
     PA_ADD_OPTION(QUICKBALL);
     PA_ADD_OPTION(BATTLE_MOVES);
     PA_ADD_OPTION(FILTERS); //Note: None of these can be shiny, and the quartet will have some perfect IVs.
+    PA_ADD_OPTION(STRENGTH_SAP);
     PA_ADD_OPTION(GO_HOME_WHEN_DONE);
     PA_ADD_OPTION(NOTIFICATIONS);
 }
@@ -233,9 +244,61 @@ void StatsReset::open_ball_menu(SingleSwitchProgramEnvironment& env, ProControll
     }
 }
 
+//First turn: check the Attack of the target with Strength Sap.
+//Returns true only if the target can't match the stop conditions.
+//turn_used is false if the battle is still in its first turn after this.
+bool StatsReset::attack_is_wrong(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    size_t& failed_attack_checks, bool& turn_used
+){
+    StatsReset_Descriptor::Stats& stats = env.current_stats<StatsReset_Descriptor::Stats>();
+    turn_used = false;
+
+    //The table can change while the program runs.
+    const AttackCheck check = STRENGTH_SAP.make_check(FILTERS);
+    if (!check.can_rule_out()){
+        env.log("The stop conditions take any Attack now. Not using Strength Sap.", COLOR_ORANGE);
+        return false;
+    }
+
+    const StrengthSapResult result = use_strength_sap(env.console, context, check, STRENGTH_SAP.move_slot());
+    const std::optional<AttackCheck::Verdict>& verdict = result.verdict;
+    turn_used = result.turn_used;
+
+    if (verdict == AttackCheck::Verdict::DOES_NOT_FIT){
+        failed_attack_checks = 0;
+        stats.wrong_attack++;
+        env.update_stats();
+        return true;
+    }
+    if (verdict == AttackCheck::Verdict::FITS){
+        failed_attack_checks = 0;
+        return false;
+    }
+
+    //Not sure, so catch it and look at its stats.
+    stats.attack_unknown++;
+    env.update_stats();
+    if (verdict == AttackCheck::Verdict::UNSURE){
+        return false;
+    }
+    failed_attack_checks++;
+    if (failed_attack_checks >= MAX_FAILED_ATTACK_CHECKS){
+        const std::string message =
+            "The check with Strength Sap failed " + std::to_string(failed_attack_checks) + " times in a row, so it is off now. "
+            "The program goes on without it. Check which move it is, and which Pokemon you chose.";
+        env.log(message, COLOR_RED);
+        send_program_recoverable_error_notification(env, NOTIFICATION_ERROR_RECOVERABLE, message);
+    }
+    return false;
+}
+
 //Returns target_fainted. If overworld is detected then the target fainted.
 //Otherwise if AdvanceDialog is detected the Pokemon was caught or the player lost.
-bool StatsReset::run_battle(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
+bool StatsReset::run_battle(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context,
+    size_t& failed_attack_checks
+){
     StatsReset_Descriptor::Stats& stats = env.current_stats<StatsReset_Descriptor::Stats>();
 
     AdvanceDialogWatcher advance_dialog(COLOR_MAGENTA);
@@ -249,6 +312,9 @@ bool StatsReset::run_battle(SingleSwitchProgramEnvironment& env, ProControllerCo
     bool target_fainted = false;
     bool out_of_balls = false;
     bool quickball_thrown = false;
+
+    bool check_attack = STRENGTH_SAP.enabled() && failed_attack_checks < MAX_FAILED_ATTACK_CHECKS;
+    bool wrong_attack = false;
 
     int ret = run_until<ProControllerContext>(
         env.console, context,
@@ -272,6 +338,14 @@ bool StatsReset::run_battle(SingleSwitchProgramEnvironment& env, ProControllerCo
                     );
                 }
 
+                if (check_attack){
+                    //If Strength Sap took the first turn, the Quick Ball is of no use anymore.
+                    check_attack = false;
+                    wrong_attack = attack_is_wrong(env, context, failed_attack_checks, quickball_thrown);
+                    if (wrong_attack){
+                        break;
+                    }
+                }else
                 //Quick ball occurs before anything else in battle, so we can throw the ball without worrying about bounce/fainted/etc.
                 if (QUICKBALL && !quickball_thrown){
                     env.log("Quick Ball option checked. Throwing Quick Ball.");
@@ -488,6 +562,11 @@ bool StatsReset::run_battle(SingleSwitchProgramEnvironment& env, ProControllerCo
         }
         break;
     default:
+        if (wrong_attack){
+            target_fainted = true; //Resets game.
+            env.log("The target has the wrong Attack. Resetting.");
+            break;
+        }
         if (out_of_balls){
             target_fainted = true; //Resets game.
             env.log("Ran out of selected Pokeball. Resetting.");
@@ -575,6 +654,9 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     assert_16_9_720p_min(env.logger(), env.console);
     StatsReset_Descriptor::Stats& stats = env.current_stats<StatsReset_Descriptor::Stats>();
 
+    STRENGTH_SAP.check_settings(env.logger(), FILTERS);
+    size_t failed_attack_checks = 0;
+
     //  Connect the controller.
     require_player(env.console, context, BUTTON_L);
 
@@ -604,7 +686,7 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
             }
         }
         
-        bool target_fainted = run_battle(env, context);
+        bool target_fainted = run_battle(env, context, failed_attack_checks);
 
         if (!target_fainted){
             //  Close all the dex entry and caught menus

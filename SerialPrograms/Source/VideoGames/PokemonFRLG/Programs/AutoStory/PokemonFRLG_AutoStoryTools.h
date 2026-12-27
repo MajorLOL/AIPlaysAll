@@ -44,6 +44,8 @@ using ProControllerContext = ControllerContext<ProController>;
 
 namespace PokemonFRLG{
 
+class StorySceneText;
+
 
 //  Laps for the POKeDEX (StepType::DEX with p2 & 8) under way: the steps of
 //  a lap (walks over water, rocks smashed) are played again and again by the
@@ -603,6 +605,11 @@ struct StoryRuntime{
     //  its species (a slug, empty when not read) and whether it was caught.
     //  Set by story_shiny_messages().
     std::function<void(const std::string& species, bool caught)> on_shiny_result;
+    //  AI Plays: what a scene says is written down here, page by page, while
+    //  story_cutscene() gets through it (PokemonFRLG_AutoStorySceneText.h).
+    //  Then a page is only pressed away once it is whole. Null, as in the
+    //  AutoStory: nobody reads it, and the text is pressed away at once.
+    StorySceneText* scene_text = nullptr;
 
     //  Memory use of the program, logged now and then.
     WallClock last_memory_log = WallClock::min();
@@ -866,6 +873,23 @@ std::string story_read_dialog(StoryRuntime& rt);
 //  The same for what someone says there (blue or red text, which
 //  story_read_dialog() does not see). For the log.
 std::string story_read_people(StoryRuntime& rt);
+
+//  What the text box says, in whatever color it says it.
+std::string story_read_page(StoryRuntime& rt);
+
+//  A text box is on the screen: waits until its page is printed (its arrow is
+//  there, or nothing changes in it any more), "longest" at most.
+//  "speed_up": a page that prints slowly gets one long press of B, which makes
+//  the game print faster. (Only with StoryRuntime::scene_text: what is there
+//  of the page is written down before it.)
+enum class StoryPage{
+    WHOLE,
+    //  The time was up: more is coming.
+    PRINTING,
+    //  A YES/NO box is up beside it.
+    QUESTION,
+};
+StoryPage story_wait_for_page(StoryRuntime& rt, Milliseconds longest, bool speed_up);
 
 //  A text box on the way that is "REPEL's effect wore off...": closed, and
 //  true (the walk goes on). False for anything else (a trainer...).

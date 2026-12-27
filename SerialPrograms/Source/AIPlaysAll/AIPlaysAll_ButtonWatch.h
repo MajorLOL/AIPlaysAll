@@ -160,6 +160,13 @@ extern const char* const NO_BUTTONS_TEXT;
 std::string board_lost_error(const std::string& board);
 extern const char* const BOARD_LOST_TEXT;
 
+//  The same for a console that greets the board, and then gives it no player
+//  number (require_player). The board says that it did every button, so
+//  ButtonWatch sees nothing wrong. "reason": what the controller says of it,
+//  if it knows (PABotBase2_Controller::error_string()).
+std::string not_taken_error(ControllerType type, const std::string& reason);
+extern const char* const NOT_TAKEN_TEXT;
+
 
 void add_tests_ButtonWatch(UnitTestDatabase& database);
 

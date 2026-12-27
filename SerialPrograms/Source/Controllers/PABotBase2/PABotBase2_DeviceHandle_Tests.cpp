@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 #include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/Exceptions.h"
 #include "Common/Cpp/Concurrency/ConditionVariable.h"
 #include "Common/Cpp/Concurrency/Mutex.h"
 #include "Common/Cpp/PrettyPrint.h"
@@ -30,6 +31,7 @@
 #include "Common/PABotBase2/PABotBase2_MessageProtocol.h"
 #include "Common/PABotBase2/ReliableConnectionLayer/PABotBase2CC_ReliableStreamConnection.h"
 #include "Common/SerialPABotBase/SerialPABotBase_Protocol_IDs.h"
+#include "AIPlaysAll/AIPlaysAll_ButtonWatch.h"
 #include "CommonFramework/StaticGlobals.h"
 #include "CommonFramework/Tools/GlobalThreadPools.h"
 #include "Controllers/ControllerSession.h"
@@ -40,6 +42,7 @@
 #include "Controllers/SerialPort/SerialPABotBase.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch2_PABotBase2_ProController.h"
 #include "NintendoSwitch/Controllers/PABotBase2/NintendoSwitch_PABotBase2_ProController.h"
+#include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "PABotBase2_DeviceHandle_Tests.h"
 
 namespace PokemonAutomation{
@@ -103,6 +106,12 @@ public:
     void set_message_before_ready(std::string message){
         std::lock_guard<Mutex> lg(m_lock);
         m_message_before_ready = std::move(message);
+    }
+    //  The console makes the controller Player 1 after this many commands. (The
+    //  board says of each that it is done, also while the console takes none.)
+    void set_player_after(size_t commands){
+        std::lock_guard<Mutex> lg(m_lock);
+        m_player_after = commands;
     }
 
     size_t listeners() const{
@@ -168,6 +177,15 @@ private:
                     std::string(sizeof(PABB_NintendoSwitch_ControllerColors), 0x20),
                     header.id
                 ));
+            }else if (
+                header.opcode == PABB2_MESSAGE_CMD_NS1_OEM_CONTROLLER_BUTTONS ||
+                header.opcode == PABB2_MESSAGE_CMD_NS1_OEM_CONTROLLER_FULL_STATE
+            ){
+                m_commands++;
+                if (m_player_after && m_commands >= *m_player_after){
+                    m_player_lights = 1;
+                }
+                m_say.emplace_back(make_message_u32(PABB2_MESSAGE_OPCODE_CQ_COMMAND_FINISHED, 0, "", header.id));
             }
         }
         m_cv.notify_all();
@@ -216,6 +234,8 @@ private:
     bool m_ready = false;
     uint8_t m_player_lights = 0;
     std::string m_message_before_ready;
+    std::optional<size_t> m_player_after;
+    size_t m_commands = 0;
     std::deque<std::string> m_say;
     std::vector<uint8_t> m_sent;
     std::atomic<bool> m_confirms{true};
@@ -600,6 +620,74 @@ public:
 
 
 
+//  26 December 2026: "Pro Controller Wired Communication" was off. The console
+//  says so once, the board says of every button that it is done, and the
+//  program said "Please disconnect all other controllers."
+class Test_RequirePlayer_NotTaken : public UnitTest{
+public:
+    Test_RequirePlayer_NotTaken()
+        : UnitTest("PABotBase2: a console that does not take the controller says what to do")
+    {}
+
+    virtual UnitTestResult run(Logger& logger, CancellableScope& scope) const override{
+        auto error_of = [&](
+            ControllerType type, uint32_t controller_id,
+            const std::string& said, std::optional<size_t> player_after
+        ){
+            FakeBoard board;
+            board.set_status(controller_id, true, 0);
+            if (player_after){
+                board.set_player_after(*player_after);
+            }
+            FakeConnection connection(logger, board, type);
+            NintendoSwitch::PABotBase2_ProController controller(logger, connection, type);
+            if (!said.empty()){
+                board.say(said);
+                wait_until_true([&]{ return !controller.error_string().empty(); });
+            }
+            NintendoSwitch::ProControllerContext context(scope, controller);
+            try{
+                NintendoSwitch::require_player(logger, context, NintendoSwitch::BUTTON_L);
+            }catch (UserSetupError& e){
+                return e.message();
+            }
+            return std::string();
+        };
+        auto has = [](const std::string& text, const std::string& what){
+            return text.find(what) != std::string::npos;
+        };
+        const ControllerType wired = ControllerType::NintendoSwitch_WiredProController;
+        const std::string setting = "turn on Pro Controller Wired Communication";
+        const std::string reason = "The controller says:";
+
+        std::string error = error_of(wired, PABB_CID_NintendoSwitch_WiredProController, "", {});
+        if (!has(error, AIPlaysAll::NOT_TAKEN_TEXT) || !has(error, setting) || has(error, reason)){
+            return "Wired, on a page that opened later: " + error;
+        }
+        error = error_of(
+            wired, PABB_CID_NintendoSwitch_WiredProController,
+            make_message(PABB2_MESSAGE_INFO_NS1_OEM_CONTROLLER_USB_DISALLOWED), {}
+        );
+        if (!has(error, setting) || !has(error, reason)){
+            return "Wired, and the console refused it just now: " + error;
+        }
+        error = error_of(
+            ControllerType::NintendoSwitch_WirelessProController, PABB_CID_NintendoSwitch_WirelessProController,
+            "", {}
+        );
+        if (!has(error, AIPlaysAll::NOT_TAKEN_TEXT) || !has(error, "paired") || has(error, setting)){
+            return "Wireless: " + error;
+        }
+        error = error_of(wired, PABB_CID_NintendoSwitch_WiredProController, "", 5);
+        if (!error.empty()){
+            return "An error for a controller that is Player 1 after some presses: " + error;
+        }
+        return true;
+    }
+};
+
+
+
 class Test_OemController_Rumble : public UnitTest{
 public:
     Test_OemController_Rumble()
@@ -752,6 +840,7 @@ void add_tests_DeviceHandle(UnitTestDatabase& database){
     database.add<Test_DeviceHandle_Closing>();
     database.add<Test_Connection_LostBoard>();
     database.add<Test_OemController_ErrorLine>();
+    database.add<Test_RequirePlayer_NotTaken>();
     database.add<Test_OemController_Rumble>();
     database.add<Test_OfferedControllers>();
 }

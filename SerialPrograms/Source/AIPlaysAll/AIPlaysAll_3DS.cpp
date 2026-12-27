@@ -53,6 +53,7 @@
 #include "ClaudePlays/ClaudePlays_AnyGame.h"
 #include "ClaudePlays/ClaudePlays_Consoles.h"
 #include "ClaudePlays/ClaudePlays_Measure.h"
+#include "ClaudePlays/ClaudePlays_Ending.h"
 #include "ClaudePlays/ClaudePlays_Engine.h"
 #include "ClaudePlays/ClaudePlays_External.h"
 #include "ClaudePlays/ClaudePlays_GameCard.h"
@@ -1135,6 +1136,7 @@ public:
                 }
             }
             env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
+            note_ending(ending);
         }catch (...){
             pad.release();
             stream.stop();

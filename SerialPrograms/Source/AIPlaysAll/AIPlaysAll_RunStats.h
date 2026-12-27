@@ -38,6 +38,7 @@ enum class End{
     FINISHED,   //  done (also "finished early")
     STOPPED,    //  Stop was pressed
     FAILED,     //  stopped by an error
+    MISSED,     //  ended by itself, without reaching its goal (AI Plays)
 };
 
 struct Run{
@@ -46,7 +47,7 @@ struct Run{
     std::string program;        //  "Pokemon FRLG: AutoStory"
     std::string installation;   //  empty: installation 1
     End end = End::FINISHED;
-    std::string reason;         //  the error, or why it finished early
+    std::string reason;         //  the error, why it finished early, or why the goal was not reached
     std::string counters;       //  "Encounters: 120 - Shinies: 1"
     uint64_t shinies = 0;
     int64_t resets = -1;        //  -1: the program has none
@@ -70,6 +71,7 @@ struct Totals{
     size_t finished = 0;
     size_t stopped = 0;
     size_t failed = 0;
+    size_t missed = 0;
     int64_t ran_ms = 0;
     int badges = 0;
     uint64_t shinies = 0;
@@ -99,6 +101,14 @@ QString runs_path();
 std::vector<Run> read_runs(const QString& path);
 //  Adds the run (the list keeps the last 1000).
 bool append_run(const QString& path, const Run& run);
+
+//  A program that ends by itself without having reached what it was started for
+//  (AI Plays: the goal) says so just before, from its own thread, with the
+//  reason. Its run is then listed as that and not as done.
+void goal_was_missed(const std::string& why);
+//  For ProgramSession, on that same thread: the reason, once. Empty: nobody
+//  said so since the last time.
+std::string take_goal_missed();
 
 //  A program ended (ProgramSession::run_program(), from the program's
 //  thread). Not in a run of the tests.
