@@ -1546,7 +1546,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           repository: 'PokemonAutomation/CommandLineTests'
-          ref: 'a1f612ff365de45547f84841ad3b52994f10e66b'  # main on 25 December 2026 (#86 to #92: which capture card took which picture, for the Linux build's --augment-color-distortions); move it on purpose
+          ref: '3a9f1dcef2e45a2e334f611f15fd17c31b2ef4d7'  # main on 26 December 2026 (#86 to #94: which capture card took which picture, for the Linux build's --augment-color-distortions); move it on purpose
           path: 'CommandLineTests'
 
       #  The pictures of the FRLG readers taken from dayfine's fork of Pokemon
