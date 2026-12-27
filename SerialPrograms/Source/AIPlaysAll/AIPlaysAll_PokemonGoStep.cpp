@@ -560,6 +560,16 @@ double step(Host& host, Map::State& map, State& state){
     }
     if (name == "menusScreen"){                     //  only click away "you are going too fast", otherwise go back
         if (!Catch::tap_button(host, img, true)){
+            if (map.enc.throws > 0){                //  after a throw it is the "TOTAL XP" screen, where BACK does nothing (12 times BACK, "stuck", 25 December 2026)
+                std::optional<Point> btn = Catch::catch_result_button(host, map, img);
+                if (!btn.has_value() && state.same_screen.count > 2){       //  (its OK looks different: the detector, once BACK did nothing twice)
+                    btn = Catch::result_button_seen(host, img);
+                }
+                if (btn.has_value()){
+                    Catch::tap_catch_result(host, map, *btn, name);
+                    return 1.5;
+                }
+            }
             host.back();
         }
         return 3;

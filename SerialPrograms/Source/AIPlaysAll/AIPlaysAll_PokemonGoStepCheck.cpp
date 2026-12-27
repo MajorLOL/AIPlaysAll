@@ -596,7 +596,7 @@ public:
     std::optional<QString> tray_table(const cv::Mat&) override{ return std::nullopt; }
     double step() override{ return 1; }
 
-private:
+protected:
     void show(const char* screen){
         map = false;
         m_screen = screen;
@@ -612,6 +612,91 @@ private:
     Brain::Eyes m_eyes;
     Map::State m_map;
 };
+
+//  25 December 2026, 23:12: the ball caught the Pokémon, and the screen classifier took the "TOTAL 250 XP" screen for a menu (0.62).  BACK does nothing on
+//  that screen, its OK does.
+class CaughtOne : public RocketStop{
+public:
+    //  `usual`: the OK has the colours that were measured then; otherwise only the detector of buttons knows it.  `menu`: it is a menu, and BACK closes it.
+    CaughtOne(bool usual, bool menu) : RocketStop(false, false), m_usual(usual), m_menu(menu){
+        show("menusScreen");
+        m_map.enc.start = t - 20;
+        m_map.enc.throws = 1;
+        m_map.enc.t_throw = t - 7;
+    }
+
+    int caught = 0;
+    int fled = 0;
+    int others = 0;                                 //  touches beside the OK
+
+    //  One look after the other until the map is there.
+    double leave(){
+        State state;
+        const double from = t;
+        while (!map && t < from + 200){
+            Pretend::Game::sleep(Step::step(*this, m_map, state));
+        }
+        return t - from;
+    }
+
+    cv::Mat picture() override{
+        cv::Mat img(Loop::REF_H, Loop::REF_W, CV_8UC3, cv::Scalar(180, 63, 17));
+        for (int x = 0; x < 932 && !m_menu; x++){
+            const double at = x / 931.0;
+            img(cv::Rect(418 + x, 1803, 1, 236)).setTo(
+                m_usual ? cv::Scalar(150 + 19 * at, 220 - 16 * at, 159 - 119 * at) : cv::Scalar(40, 150, 250));
+        }
+        return img;
+    }
+    std::vector<Detection> buttons(const cv::Mat&) override{
+        Detection ok;
+        ok.label = "clickable";
+        ok.score = 0.63;
+        ok.cx = 887;
+        ok.cy = 1929;
+        ok.w = 902;
+        ok.h = 278;
+        return m_menu ? std::vector<Detection>() : std::vector<Detection>{ok};
+    }
+    void touch(int x, int y) override{
+        const bool ok = !m_menu && 418 <= x && x < 1350 && 1803 <= y && y < 2039;
+        map = map || ok;
+        others += ok ? 0 : 1;
+    }
+    void go_back() override{ map = map || m_menu; }
+    void restart_game() override{
+        told << "RESTARTED";
+        map = true;
+    }
+    QString count(const QString& key) override{
+        caught += key == "caught" ? 1 : 0;
+        fled += key == "fled" ? 1 : 0;
+        return QString();
+    }
+
+private:
+    bool m_usual;
+    bool m_menu;
+};
+
+int check_caught(QStringList& report){
+    int failed = 0;
+    auto check = [&](CaughtOne& game, int caught, double most, const char* what){
+        const double took = game.leave();
+        if (game.caught != caught || game.others != 0 || took > most || game.told.contains("RESTARTED")){
+            report << QString("FAILED: %1: %2 s, %3 caught, %4 other taps (%5)").arg(QString::fromUtf8(what)).arg(took, 0, 'f', 0).arg(game.caught)
+                .arg(game.others).arg(game.told.mid(0, 8).join(" / "));
+            failed++;
+        }
+    };
+    CaughtOne usual(true, false);
+    check(usual, 1, 5, "a result screen that is taken for a menu gets its OK, and the catch counts");
+    CaughtOne strange(false, false);
+    check(strange, 1, 15, "the same when only the detector of buttons knows its OK");
+    CaughtOne menu(true, true);
+    check(menu, 0, 5, "a menu after a throw is closed with BACK");
+    return failed;
+}
 
 int check_full_storage(QStringList& report){
     int failed = 0;
@@ -681,7 +766,7 @@ int run_step_checks(const QString& golden, QStringList& report, bool stop_at_fir
     const QJsonObject root = QJsonDocument::fromJson(qUncompress(file.readAll())).object();
     const QJsonArray cases = root.value("cases").toArray();
     const double start = root.value("start").toDouble(1000.0);
-    int failed = check_full_storage(report);
+    int failed = check_full_storage(report) + check_caught(report);
     std::vector<Story::Scene> cache;
     for (const QJsonValue& v : cases){
         const QJsonObject test_case = v.toObject();

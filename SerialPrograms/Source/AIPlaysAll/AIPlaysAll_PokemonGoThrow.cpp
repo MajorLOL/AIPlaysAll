@@ -681,29 +681,20 @@ bool ball_ready(const cv::Mat& img){
     return in_encounter(img) || enc_buttons(img);
 }
 
-std::optional<Point> result_ok_button(const cv::Mat& img){
-    const int y0 = 1500;
-    cv::Mat hsv;
-    cv::cvtColor(img.rowRange(y0, 2150), hsv, cv::COLOR_BGR2HSV);
-    cv::Mat m(hsv.rows, hsv.cols, CV_8U);
-    for (int y = 0; y < hsv.rows; y++){
-        const cv::Vec3b* row = hsv.ptr<cv::Vec3b>(y);
-        uchar* o = m.ptr<uchar>(y);
-        for (int x = 0; x < hsv.cols; x++){
-            const int h = row[x][0];
-            const int s = row[x][1];
-            const int v = row[x][2];
-            o[x] = (h >= 80 && h <= 100 && s >= 70 && s <= 210 && v >= 110 && v <= 235) ? 1 : 0;
-        }
-    }
+namespace{
+
+//  The biggest wide button in the middle among the pixels with a hue from `hue` to 100 that fills more than `fill` of its box (`hsv`: the rows of the
+//  screen where the OK can be).
+std::optional<cv::Rect> ok_pill(const cv::Mat& hsv, int hue, double fill){
+    cv::Mat m;
+    cv::inRange(hsv, cv::Scalar(hue, 70, 110), cv::Scalar(100, 210, 235), m);
     cv::Mat opened, closed;
     cv::morphologyEx(m, opened, cv::MORPH_OPEN, cv::Mat::ones(7, 7, CV_8U));
     cv::morphologyEx(opened, closed, cv::MORPH_CLOSE, cv::Mat::ones(25, 25, CV_8U));
     cv::Mat labels, stats, centroids;
     const int n = cv::connectedComponentsWithStats(closed, labels, stats, centroids);
-    bool have = false;
     int best_area = 0;
-    Point best;
+    std::optional<cv::Rect> best;
     for (int i = 1; i < n; i++){
         const int x = stats.at<int>(i, cv::CC_STAT_LEFT);
         const int y = stats.at<int>(i, cv::CC_STAT_TOP);
@@ -711,16 +702,42 @@ std::optional<Point> result_ok_button(const cv::Mat& img){
         const int h = stats.at<int>(i, cv::CC_STAT_HEIGHT);
         const int a = stats.at<int>(i, cv::CC_STAT_AREA);
         if (600 < w && w < 1200 && 110 < h && h < 330 && w > 2.5 * h && std::abs(x + w / 2 - 884) < 160
-            && a > 0.6 * w * h && (!have || a > best_area)){
-            have = true;
+            && a > fill * w * h && (!best.has_value() || a > best_area)){
             best_area = a;
-            best = Point{x + w / 2, y + h / 2 + y0};
+            best = cv::Rect(x, y, w, h);
         }
     }
-    if (!have){
+    return best;
+}
+
+}
+
+std::optional<Point> result_ok_button(const cv::Mat& img){
+    const int y0 = 1500;
+    cv::Mat hsv;
+    cv::cvtColor(img.rowRange(y0, 2150), hsv, cv::COLOR_BGR2HSV);
+    std::optional<cv::Rect> box = ok_pill(hsv, 80, 0.6);
+    if (!box.has_value()){
+        //  Teal all over is only what the button is while it fades in over the blue of that screen.  Once it is there it runs from light green on the left
+        //  (hue 57) to teal on the right (84), and a look that came later did not find it (25 December 2026, 23:12: a caught Pokémon was "stuck" for 90 s,
+        //  the game was started again and the catch counted as fled).  With that much green allowed it has to be a real button (straight edges, low on the
+        //  screen, its left greener than its right): nothing of the grass may pass for one.
+        box = ok_pill(hsv, 50, 0.85);
+        if (box.has_value()){
+            const int quarter = box->width / 4;
+            const int y = box->y + box->height / 4;
+            const int h = box->height / 2;
+            const double left = cv::mean(hsv(cv::Rect(box->x + quarter / 2, y, quarter / 2, h)))[0];
+            const double right = cv::mean(hsv(cv::Rect(box->x + box->width - quarter, y, quarter / 2, h)))[0];
+            if (y0 + box->y + box->height / 2 <= 1700 || right - left < 8){
+                box.reset();
+            }
+        }
+    }
+    if (!box.has_value()){
         return std::nullopt;
     }
-    return best;
+    return Point{box->x + box->width / 2, box->y + box->height / 2 + y0};
 }
 
 
