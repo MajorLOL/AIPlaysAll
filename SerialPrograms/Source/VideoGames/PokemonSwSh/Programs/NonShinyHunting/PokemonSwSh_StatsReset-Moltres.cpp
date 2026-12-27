@@ -78,7 +78,7 @@ StatsResetMoltres::StatsResetMoltres()
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
     , NATURE(
-        "<b>Nature:</b><br>Only stop at this nature.",
+        "<b>Nature:</b><br>Only stop at this nature. The five natures that change no stat look the same to the program.",
         NatureCheckerFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         NatureCheckerFilter::Any

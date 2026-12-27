@@ -86,7 +86,7 @@ StatsReset::StatsReset()
         "<b>Kubfu:</b><br>"
         "Save in front of Mustard when he has the secret armor for you, after his three trials: talking to him then starts the scene with Kubfu.<br>"
         "Have 6 " + STRING_POKEMON + " in your party and nothing in the first place of the box that opens. The boxes must show the judge.<br>"
-        "In the options of the game: Text Speed on Fast, Give Nicknames on Don't give, Autosave off.<br>"
+        "In the options of the game: Text Speed on Fast, Give Nicknames on Don't give, Send to Boxes on Automatic, Autosave off: the game would save a wrong one.<br>"
         "Kubfu can't be shiny. Not tested on a console yet."
     )
     , HP("<b>HP:</b>")
@@ -96,7 +96,7 @@ StatsReset::StatsReset()
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
     , NATURE(
-        "<b>Nature:</b><br>Only stop at this nature.",
+        "<b>Nature:</b><br>Only stop at this nature. The five natures that change no stat look the same to the program.",
         NatureCheckerFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         NatureCheckerFilter::Any
@@ -219,8 +219,8 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
         env.update_stats();
 
         context.wait_for_all_requests();
-        bool has_kubfu = false;
         if (KUBFU){
+            bool has_kubfu = false;
             if (receive_kubfu(env, context)){
                 env.log("The scene with Kubfu is over.", COLOR_PURPLE);
                 pbf_mash_button(context, BUTTON_B, 1000ms);
@@ -229,28 +229,7 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 env.log("The scene with Kubfu did not end.", COLOR_RED);
             }
             stats.attempts++;
-        }else{
-            BlackScreenOverWatcher detector;
-            int result = run_until<ProControllerContext>(
-                env.console, context,
-                [this](ProControllerContext& context){
-                    if (POKEMON == GiftPokemon::TypeNull){
-                        pbf_mash_button(context, BUTTON_A, 10s);
-                    }else{
-                        pbf_mash_button(context, BUTTON_A, 5s);
-                    }
-                    pbf_mash_button(context, BUTTON_B, 20s);
-                },
-                {{detector}}
-            );
-            if (result == 0){
-                env.log(STRING_POKEMON + " receive menu detected.", COLOR_PURPLE);
-            }else{
-                env.log(STRING_POKEMON + " receive menu timed out.", COLOR_RED);
-            }
-        }
 
-        if (KUBFU){
             //  An error in the boxes stops the program: Kubfu is still there then.
             if (has_kubfu){
                 kubfu_failures = 0;
@@ -275,6 +254,24 @@ void StatsReset::program(SingleSwitchProgramEnvironment& env, ProControllerConte
                 }
             }
         }else{
+            BlackScreenOverWatcher detector;
+            int result = run_until<ProControllerContext>(
+                env.console, context,
+                [this](ProControllerContext& context){
+                    if (POKEMON == GiftPokemon::TypeNull){
+                        pbf_mash_button(context, BUTTON_A, 10s);
+                    }else{
+                        pbf_mash_button(context, BUTTON_A, 5s);
+                    }
+                    pbf_mash_button(context, BUTTON_B, 20s);
+                },
+                {{detector}}
+            );
+            if (result == 0){
+                env.log(STRING_POKEMON + " receive menu detected.", COLOR_PURPLE);
+            }else{
+                env.log(STRING_POKEMON + " receive menu timed out.", COLOR_RED);
+            }
             stats.attempts++;
 
             pbf_mash_button(context, BUTTON_B, 1000ms);

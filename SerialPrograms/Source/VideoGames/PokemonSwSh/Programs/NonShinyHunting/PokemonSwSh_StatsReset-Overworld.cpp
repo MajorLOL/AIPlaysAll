@@ -127,9 +127,9 @@ StatsResetOverworld::StatsResetOverworld()
         "<b>What you need:</b><br>"
         "Exactly 5 " + STRING_POKEMON + " in your party, so that the one that is caught gets the last place. The boxes must show the judge.<br>"
         "The ball that you choose below. The program throws only that ball and does not attack, so the Master Ball is best: it comes back with every reset.<br>"
-        "In the options of the game: Text Speed on Fast, Give Nicknames on Don't give, Autosave off. The icons of the menu in their first order. Turn off the internet clock of the Switch, or set Time Rollback to 0.<br>"
+        "In the options of the game: Text Speed on Fast, Give Nicknames on Don't give, Autosave off: the game would save a wrong one. The icons of the menu in their first order. Turn off the internet clock of the Switch, or set Time Rollback to 0.<br>"
         "Save in the place that is described below. The program closes the game and starts it again for every try: what you did after saving is lost.<br>"
-        "It never saves by itself. When it stops, the right one is in your party: save the game to keep it. It also stops at every shiny.<br>"
+        "It never saves by itself. When it stops, the right one is in your party: save the game to keep it. It also stops at every shiny that it catches, and when something that matters can't be read: then look for yourself.<br>"
         "Not tested on a console yet."
     )
     , GO_HOME_WHEN_DONE(false)
@@ -227,7 +227,7 @@ StatsResetOverworld::StatsResetOverworld()
     , SPDEF("<b>Sp. Def:</b>")
     , SPEED("<b>Speed:</b>")
     , NATURE(
-        "<b>Nature:</b><br>Only stop at this nature.",
+        "<b>Nature:</b><br>Only stop at this nature. The five natures that change no stat look the same to the program.",
         NatureCheckerFilter_Database(),
         LockMode::LOCK_WHILE_RUNNING,
         NatureCheckerFilter::Any
