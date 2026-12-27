@@ -50,6 +50,9 @@ public:
     //  "game": as in HuntLog ("PokemonFRLG").
     HuntOverviewPanel(std::string game, std::map<std::string, CaughtSpecies> caught);
 
+    //  Nothing on this page has a default, and the wish list is not a setting.
+    virtual void restore_defaults() override{}
+
 private:
     //  The wish list changed: kept at once, a hunt may start next.
     virtual void on_config_value_changed(void* object) override;
