@@ -1,41 +1,69 @@
 # AIPlaysAll: the files that differ from Pokémon Automation
 
-Every file that was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code; as of build 102. 278 added, 140 changed, 0 removed, 418 in all. The reasons are in [CHANGES.md](CHANGES.md). The lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD`.
+What was added (A), changed (M) or removed (D) compared with Pokémon Automation's Arduino-Source at commit `743ac0d225d1d7a756d4b861e901c0fc4217eaee` ("run distortion augmentation on test UI (#1949)", `main` of 21 November 2026), the base of this code. The reasons are in [CHANGES.md](CHANGES.md).
+
+The table counts every file on 27 December 2026: 3248 added, 896 changed and 66 removed, 4210 in all. The changed ones include what was taken from Pokémon Automation since (CHANGES.md, section 1), and nearly half of the added ones are translations, pictures and other files of `Resources`. The lists after it have the files by name: first those of build 102 that are still there, by folder, then a list for each later change that touches Pokémon Automation's files.
+
+The whole list of today, and the lines of each change: `git remote add upstream https://github.com/PokemonAutomation/Arduino-Source.git`, `git fetch upstream`, then `git diff --stat 743ac0d225d1d7a756d4b861e901c0fc4217eaee HEAD` (without `--stat` for the lines).
 
 | Where | Added | Changed | Removed |
 |---|---|---|---|
-| `(top folder)` | 4 | 2 | 0 |
-| `.github/workflows` | 2 | 0 | 8 |
+| `(top folder)` | 9 | 6 | 0 |
+| `.azure-pipelines` | 0 | 2 | 0 |
+| `.github` | 23 | 2 | 8 |
+| `3rdParty-Core` | 2 | 0 | 2 |
 | `3rdParty/FFmpeg-7.1` | 41 | 0 | 0 |
-| `Common/Cpp` | 2 | 11 | 0 |
-| `Common/Qt` | 0 | 2 | 0 |
+| `3rdParty/Monocypher-4.0.2` | 5 | 0 | 0 |
+| `3rdParty/OpenH264-2.6` | 6 | 0 | 0 |
+| `3rdParty/qdarkstyle` | 0 | 1 | 0 |
+| `3rdPartyBinaries` | 2 | 0 | 12 |
+| `CodingAgentContext` | 0 | 2 | 0 |
+| `Common` | 0 | 1 | 0 |
+| `Common/Cpp` | 31 | 76 | 2 |
+| `Common/PABotBase2` | 0 | 1 | 0 |
+| `Common/Qt` | 2 | 7 | 0 |
+| `docs` | 57 | 0 | 0 |
 | `IconResource` | 3 | 6 | 0 |
-| `SerialPrograms (build files)` | 0 | 1 | 0 |
-| `SerialPrograms/Scripts` | 76 | 0 | 0 |
-| `SerialPrograms/Source/CommonFramework` | 2 | 46 | 2 |
-| `SerialPrograms/Source/CommonTools` | 0 | 3 | 0 |
+| `mGBA` | 4 | 0 | 0 |
+| `Mobile` | 109 | 0 | 0 |
+| `SerialPrograms (build files)` | 0 | 2 | 0 |
+| `SerialPrograms/BuildInstructions` | 0 | 5 | 0 |
+| `SerialPrograms/cmake` | 4 | 3 | 0 |
+| `SerialPrograms/FrameReplay` | 5 | 0 | 0 |
+| `SerialPrograms/Scripts` | 84 | 5 | 0 |
+| `SerialPrograms/Source (its own files)` | 0 | 3 | 0 |
+| `SerialPrograms/Source/AIPlaysAll` | 578 | 0 | 0 |
+| `SerialPrograms/Source/AIPlaysAll/Resources` | 1398 | 0 | 0 |
+| `SerialPrograms/Source/CommonFramework` | 38 | 150 | 6 |
+| `SerialPrograms/Source/CommonTools` | 9 | 39 | 0 |
 | `SerialPrograms/Source/ComputerPrograms` | 0 | 2 | 0 |
-| `SerialPrograms/Source/Controllers` | 0 | 2 | 0 |
-| `SerialPrograms/Source/GameConsole` | 0 | 8 | 0 |
-| `SerialPrograms/Source/Integrations` | 0 | 2 | 0 |
-| `SerialPrograms/Source/ML` | 0 | 2 | 0 |
-| `SerialPrograms/Source/NintendoSwitch` | 2 | 3 | 0 |
-| `SerialPrograms/Source/PanelLists.cpp` | 0 | 1 | 0 |
-| `SerialPrograms/Source/PanelLists.h` | 0 | 1 | 0 |
-| `SerialPrograms/Source/AIPlaysAll` | 131 | 0 | 0 |
-| `SerialPrograms/Source/PokemonBDSP` | 0 | 3 | 0 |
-| `SerialPrograms/Source/Tests` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 111 | 28 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonHome` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 3 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLZA` | 0 | 2 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 1 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonRSE` | 11 | 17 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSV` | 0 | 6 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 2 | 9 | 0 |
-| `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 1 | 0 |
-| `SerialPrograms/cmake` | 0 | 1 | 0 |
+| `SerialPrograms/Source/ControllerInput` | 2 | 5 | 0 |
+| `SerialPrograms/Source/Controllers` | 24 | 29 | 0 |
+| `SerialPrograms/Source/GameConsole` | 0 | 17 | 0 |
+| `SerialPrograms/Source/Integrations` | 4 | 11 | 0 |
+| `SerialPrograms/Source/Kernels` | 20 | 62 | 0 |
+| `SerialPrograms/Source/ML` | 15 | 14 | 4 |
+| `SerialPrograms/Source/NintendoSwitch` | 27 | 27 | 2 |
+| `SerialPrograms/Source/Pokemon` | 41 | 11 | 0 |
+| `SerialPrograms/Source/PokemonBDSP` | 40 | 26 | 22 |
+| `SerialPrograms/Source/PythonBindings` | 0 | 2 | 0 |
+| `SerialPrograms/Source/Tests` | 0 | 5 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonChampions` | 10 | 0 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonFRLG` | 193 | 85 | 4 |
+| `SerialPrograms/Source/VideoGames/PokemonHome` | 8 | 26 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonLA` | 0 | 29 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 13 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonLZA` | 150 | 61 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonRSE` | 29 | 18 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSV` | 10 | 92 | 0 |
+| `SerialPrograms/Source/VideoGames/PokemonSwSh` | 160 | 43 | 0 |
+| `SerialPrograms/Source/VideoGames/ZeldaTotK` | 0 | 3 | 0 |
+| `SerialPrograms/TesterPictures` | 10 | 0 | 0 |
+| `SerialPrograms/Tools` | 71 | 0 | 0 |
+| `Switch2Wireless` | 10 | 0 | 0 |
+| `SwitchWake` | 9 | 0 | 0 |
+| `WiiU` | 5 | 0 | 0 |
 
 ## `(top folder)`
 
@@ -105,15 +133,7 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 
 ## `SerialPrograms/Scripts`
 
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/.gitignore`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/README.md`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/battle_sim.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_availability.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/dex_report.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/engine.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/frlg_data.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/gen_dex.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/generate.py`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/START-POSITIONS.md`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_48_12_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/CeladonCity_Gym_6_5_up.png`
@@ -154,7 +174,6 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/PowerPlant_5_10_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route10_13_21_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route10_PokemonCenter_1F_7_4_up.png`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route16_House_4_3_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route23_5_35_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route4_12_6_down.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/Route4_PokemonCenter_1F_7_4_up.png`
@@ -172,21 +191,6 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/ViridianCity_Gym_2_3_up.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/ViridianCity_Mart_4_3_left.png`
 - A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/guide/images/ViridianCity_PokemonCenter_1F_7_4_up.png`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/league_again_sim.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/log_video_check.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/move_audit.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/nugget_bridge_walk.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/render.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/start_positions.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/story_spec.py`
-- A `SerialPrograms/Scripts/PokemonFRLG/AutoStory/team_sim.py`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/.gitignore`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/README.md`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/generate.py`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_data.py`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/rse_engine.py`
-- A `SerialPrograms/Scripts/PokemonRSE/AutoStory/story_spec_emerald.py`
 
 ## `SerialPrograms/Source/CommonFramework`
 

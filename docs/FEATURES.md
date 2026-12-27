@@ -71,6 +71,7 @@ Every game has a tile of its own, with **AI Plays**, **Macro** and the programs 
 | Game | Programs |
 |---|---|
 | **FireRed / LeafGreen** | **Shiny Hunt - Repel** (one rare species, with a Repel that keeps the common ones away) and **Shiny Hunt - Sweet Scent**; **Egg Breeder** (eggs from the Day Care on Four Island, to keep, or until a shiny or the right nature); **Trainer ID Finder** (new games until one has the Trainer ID you want) and **SID Finder** (the Secret ID of a save you already have, from one shiny caught in it); **Trade Between Two Switches** (the Pokémon that evolve by trading, there and back); **Slot Machine Farmer** (LeafGreen, by [RidoKilos](https://github.com/RidoKilos/Arduino-Source/tree/frlg-slot-machine-farmer), who ran it on a Switch 2); **Level Trainer**, **Box Namer** and **Input Timing Test**; **AI Comparison** ([below](#which-ai)). The hunts know a shiny by its colors too, next to its sound. |
+| **Ruby / Sapphire / Emerald** | The reset hunts try a new moment every time, also on a cartridge with a dry battery and on Emerald, where every reset otherwise repeats the same tries. |
 | **Brilliant Diamond / Shining Pearl** | **SID Finder**: the Secret ID of a new game, from what Intro Seed Finder found and the ID No. in the game. |
 | **Sword / Shield** | **Shiny Value Finder** and **Overworld Shiny RNG** calculate a shiny instead of waiting for one, on a Switch without changes: [SWSH-SHINY-RNG.md](SWSH-SHINY-RNG.md). |
 | **Legends: Arceus** | A seed finder: the shiny rolls and the seed of a Pokémon from its numbers. |
