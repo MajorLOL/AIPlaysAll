@@ -516,6 +516,11 @@ inline std::string story_rescue_task(
 //  "plans": how many steps the AI can be given.
 std::vector<std::string> test_story_rescue(size_t& plans);
 
+//  For the test: AutoStoryPlace on every run of more than 4 tiles of the three
+//  stories, with the player at the other end of it than the count says. What
+//  is wrong, a line each; "runs": how many there are.
+std::vector<std::string> test_places_on_runs(size_t& runs);
+
 
 }
 }

@@ -77,6 +77,17 @@ Place find_place(
     int reach = DEFAULT_REACH
 );
 
+//  The same for a player who may be anywhere on a straight run of the route:
+//  from "back" tiles before (x, y) to "ahead" tiles after it, going
+//  (dir_x, dir_y), one of (1,0) (-1,0) (0,1) (0,-1). The tiles within "reach"
+//  of that line are looked at too.
+Place find_place_on_run(
+    const AutoStoryScroll::Screen& screen,
+    const std::string& map, int x, int y,
+    int dir_x, int dir_y, int back, int ahead,
+    int reach = DEFAULT_REACH
+);
+
 //  Where the game puts the player after a battle that was lost: in front of
 //  the nurse of the Pokemon Center where the team was healed last (pokefirered,
 //  src/heal_location.c), or at home, before the first of them.

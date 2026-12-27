@@ -47,13 +47,16 @@
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "Tests/ImageUnitTest.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_DialogDetector.h"
 #include "VideoGames/PokemonFRLG/Inference/Menus/PokemonFRLG_BagDetector.h"
 #include "PokemonFRLG_AutoStoryBattle.h"
 #include "PokemonFRLG_AutoStoryQuestion.h"
+#include "PokemonFRLG_AutoStoryRescue.h"
 #include "PokemonFRLG_AutoStoryTools.h"
+#include "PokemonFRLG_AutoStoryWalkTracker.h"
 #include "PokemonFRLG_AutoStoryReaders_Tests.h"
 
 namespace PokemonAutomation{
@@ -683,6 +686,78 @@ public:
 
 
 
+//  Where the player stands when the video missed a whole run (the computer
+//  stood still for a moment): the map tells, on every long run of the story.
+class Test_PlacesOnRuns : public UnitTest{
+public:
+    Test_PlacesOnRuns()
+        : UnitTest("PokemonFRLG::AutoStory the player is found anywhere on a run")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        size_t runs = 0;
+        std::string failures;
+        for (const std::string& line : test_places_on_runs(runs)){
+            failures += line + "; ";
+        }
+        if (runs < 1000){
+            failures += "only " + std::to_string(runs) + " runs";
+        }
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
+
+//  A video that stood still while the player walked on: the longest time
+//  between two pictures, and how old the last one is.
+class Test_VideoGap : public UnitTest{
+public:
+    Test_VideoGap()
+        : UnitTest("PokemonFRLG::AutoStory a video that stood still during a walk is noticed")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const WallClock now = current_time();
+        //  A walk with pictures at these times, in ms from now: its longest
+        //  gap, and how old its last picture is.
+        struct Seen{
+            int64_t gap;
+            int64_t age;
+        };
+        const auto walk = [&](const std::vector<int>& times){
+            WalkTracker tracker(DPAD_DOWN, 16, ImageFloatBox(0, 0, 1, 1));
+            for (int time : times){
+                ImageRGB32 picture(240, 160);
+                picture.fill(0xff808080);
+                tracker.process_frame(VideoSnapshot(std::move(picture), now + Milliseconds(time)));
+            }
+            return Seen{tracker.longest_gap().count(), tracker.last_picture_age().count()};
+        };
+        std::string failures;
+        const auto check = [&](bool fine, const char* what){
+            if (!fine){
+                failures += std::string(what) + "; ";
+            }
+        };
+        check(walk({}).gap == 0 && walk({}).age == 0, "no picture yet");
+        check(walk({0, 50, 100, 150}).gap == 50, "a picture every 50 ms");
+        check(walk({0, 50, 100, 1200, 1250}).gap == 1100, "1.1 seconds without one");
+        check(walk({0, 50, 50, 50, 700}).gap == 650, "the same picture is no new one");
+        //  The first look of a walk can get a picture that is much older: the
+        //  walk was not under way then.
+        check(walk({-5000, 40, 90}).gap <= 50, "an old picture at the start");
+        check(walk({-2000, -1900}).age >= 1900, "how old the last picture is");
+        if (!failures.empty()){
+            return failures;
+        }
+        return true;
+    }
+};
+
+
+
 //  The YES/NO box of the nurse's question, painted at the places of the game's
 //  script: the floor of a Pokemon Center with the lines of its tiles, the
 //  text box, and the box from x = "left" to "right" with the two words in it.
@@ -900,6 +975,8 @@ void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_SaveNotedAtStop>();
     database.add<Test_FixedDamageWeakening>();
     database.add<Test_FewestTurns>();
+    database.add<Test_PlacesOnRuns>();
+    database.add<Test_VideoGap>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();

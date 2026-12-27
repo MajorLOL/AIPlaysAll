@@ -7,6 +7,7 @@
 
 #include <map>
 #include <set>
+#include <tuple>
 #include "PokemonFRLG_AutoStoryData.h"
 #include "PokemonFRLG_AutoStoryRescue.h"
 
@@ -185,6 +186,94 @@ std::vector<std::string> test_story_rescue(size_t& plans){
         {"MAP_INDIGO_PLATEAU_EXTERIOR", "Indigo Plateau"},
     }){
         expect(story_fly_words(map) == name, "fly to \"" + story_fly_words(map) + "\", expected \"" + name + "\"");
+    }
+    return failed;
+}
+
+
+std::vector<std::string> test_places_on_runs(size_t& runs){
+    using AutoStoryPlace::Place;
+    std::vector<std::string> failed;
+    runs = 0;
+    size_t looks = 0;
+    size_t clear = 0;
+    std::set<std::tuple<std::string, int, int, int, int, int>> seen;
+    const StoryScript* const stories[] = {
+        &AutoStoryData::story_BULBASAUR(), &AutoStoryData::story_SQUIRTLE(), &AutoStoryData::story_CHARMANDER(),
+    };
+    for (const StoryScript* story : stories){
+        const StoryScript& script = *story;
+        for (size_t l = 0; l < script.leg_count; l++){
+            const StoryLeg& leg = script.legs[l];
+            if (leg.dark || leg.start_map >= script.map_name_count){
+                continue;
+            }
+            StoryTile at;
+            at.map = script.map_names[leg.start_map];
+            at.x = leg.start_x;
+            at.y = leg.start_y;
+            for (size_t r = 0; r < leg.run_count; r++){
+                const StoryRun& run = script.leg_runs(leg)[r];
+                //  (From there on the tiles are not counted.)
+                if (run.kind == RunKind::SPIN || run.kind == RunKind::SURF_BUMP){
+                    break;
+                }
+                const int count = run.count;
+                const int dx = run.direction == DPAD_LEFT ? -1 : (run.direction == DPAD_RIGHT ? 1 : 0);
+                const int dy = run.direction == DPAD_UP ? -1 : (run.direction == DPAD_DOWN ? 1 : 0);
+                const int tiles = run.kind == RunKind::JUMP ? 2 * count : count;
+                StoryTile end = at;
+                end.x += dx * tiles;
+                end.y += dy * tiles;
+                if ((run.kind == RunKind::WALK || run.kind == RunKind::CHECKED) && count > AutoStoryPlace::DEFAULT_REACH &&
+                    seen.emplace(at.map, at.x, at.y, dx, dy, count).second
+                ){
+                    runs++;
+                    //  At its end and counted as not started, and the other way
+                    //  around.
+                    for (const bool at_end : {true, false}){
+                        const StoryTile& stands = at_end ? end : at;
+                        const StoryTile& counted = at_end ? at : end;
+                        AutoStoryScroll::Screen screen;
+                        if (!screen_from(screen, stands)){
+                            continue;
+                        }
+                        looks++;
+                        const Place place = AutoStoryPlace::find_place_on_run(
+                            screen, counted.map, counted.x, counted.y, dx, dy, at_end ? 0 : count, at_end ? count : 0
+                        );
+                        clear += place.clear ? 1 : 0;
+                        if (place.clear && (counted.x + place.x != stands.x || counted.y + place.y != stands.y) && failed.size() < 20){
+                            failed.push_back(
+                                stands.words() + " taken for (" + std::to_string(counted.x + place.x) + ", " +
+                                std::to_string(counted.y + place.y) + "): " + place.summary()
+                            );
+                        }
+                    }
+                }
+                at = end;
+            }
+        }
+    }
+    if (looks == 0 || clear * 100 < looks * 97){
+        failed.push_back("only " + std::to_string(clear) + " of " + std::to_string(looks) + " places are clear");
+    }
+
+    //  The pillars of the Indigo Plateau, 27 December 2026: too far from the
+    //  tile that was counted for a look around that one.
+    StoryTile stands;
+    stands.map = "Indigo Plateau Exterior";
+    stands.x = 15;
+    stands.y = 31;
+    AutoStoryScroll::Screen screen;
+    if (!screen_from(screen, stands)){
+        failed.push_back("no map of the Indigo Plateau");
+        return failed;
+    }
+    const Place around = AutoStoryPlace::find_place(screen, stands.map, 15, 22);
+    const Place on_run = AutoStoryPlace::find_place_on_run(screen, stands.map, 15, 22, 0, 1, 0, 9);
+    if (around.clear || !on_run.clear || on_run.x != 0 || on_run.y != 9){
+        failed.push_back("the Indigo Plateau: around the tile " + around.summary() + ", on the run " + on_run.summary());
     }
     return failed;
 }

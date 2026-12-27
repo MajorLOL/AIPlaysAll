@@ -171,10 +171,22 @@ Place find_place(
 ){
     return find_place(MAP_SET, screen, map, x, y, reach);
 }
-Place find_place(
+
+
+namespace{
+
+//  The tiles to compare the screen with, counted from the expected one.
+struct Tiles{
+    int left;
+    int top;
+    int right;
+    int bottom;
+};
+
+Place find_place_in(
     const MapSet& maps,
     const AutoStoryScroll::Screen& screen,
-    const std::string& map, int x, int y, int reach
+    const std::string& map, int x, int y, const Tiles& tiles
 ){
     Place place;
     const int index = find_map(maps, map);
@@ -196,11 +208,11 @@ Place find_place(
     }
 
     const Window window(
-        maps, index, x - LEFT_TILES - reach, y - UP_TILES - reach,
-        2 * (LEFT_TILES + reach) + 1, 2 * (UP_TILES + reach) + 1
+        maps, index, x + tiles.left - LEFT_TILES, y + tiles.top - UP_TILES,
+        tiles.right - tiles.left + 2 * LEFT_TILES + 1, tiles.bottom - tiles.top + 2 * UP_TILES + 1
     );
-    for (int dy = -reach; dy <= reach; dy++){
-        for (int dx = -reach; dx <= reach; dx++){
+    for (int dy = tiles.top; dy <= tiles.bottom; dy++){
+        for (int dx = tiles.left; dx <= tiles.right; dx++){
             const double value = fit(seen, window, x + dx, y + dy);
             if (value > place.best){
                 place.next = place.best;
@@ -216,6 +228,31 @@ Place find_place(
     place.clear = place.best >= MIN_FIT && place.best - place.next >= MIN_GAP &&
         1 - place.next >= MIN_GAP_RATIO * (1 - place.best);
     return place;
+}
+
+}
+
+
+Place find_place(
+    const MapSet& maps,
+    const AutoStoryScroll::Screen& screen,
+    const std::string& map, int x, int y, int reach
+){
+    return find_place_in(maps, screen, map, x, y, Tiles{-reach, -reach, reach, reach});
+}
+
+Place find_place_on_run(
+    const AutoStoryScroll::Screen& screen,
+    const std::string& map, int x, int y,
+    int dir_x, int dir_y, int back, int ahead, int reach
+){
+    return find_place_in(
+        MAP_SET, screen, map, x, y,
+        Tiles{
+            std::min(-dir_x * back, dir_x * ahead) - reach, std::min(-dir_y * back, dir_y * ahead) - reach,
+            std::max(-dir_x * back, dir_x * ahead) + reach, std::max(-dir_y * back, dir_y * ahead) + reach
+        }
+    );
 }
 
 Nurse nurse_after_loss(const AutoStoryScroll::Screen& screen, Place* place){

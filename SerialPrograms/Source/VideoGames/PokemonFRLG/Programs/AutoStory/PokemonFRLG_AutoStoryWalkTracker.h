@@ -45,6 +45,11 @@ public:
     //  When the picture changed completely, in ms after the first frame
     //  (negative: not lost).
     double lost_at_ms() const{ return m_lost_at_ms; }
+    //  The longest time between two pictures. (A computer that stands still
+    //  for a moment gives no new ones, and the player walks on.)
+    Milliseconds longest_gap() const;
+    //  How long the last picture is ago.
+    Milliseconds last_picture_age() const;
 
     using VisualInferenceCallback::process_frame;
     virtual void make_overlays(VideoOverlaySet& items) const override;
@@ -62,6 +67,8 @@ private:
     AutoStoryScroll::Screen m_screen;
     WallClock m_start;
     WallClock m_last;
+    WallClock m_gap_since;      //  the last picture, or when the first one was looked at
+    WallDuration m_longest_gap = WallDuration::zero();
     double m_stop_when_still_ms = 0;
     bool m_stop_when_lost = false;
     double m_lost_at_ms = -1;
