@@ -4,7 +4,7 @@
 
 This project uses models and data from **RegiBot** (https://github.com/Juancavr6/RegiBot), which is released under the MIT License:
 
-- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite` and `model_detector_encounter.tflite` are **not** part of this repository. The workflow `.github/workflows/aiplaysall-go-models.yml` downloads them from the RegiBot repository (and checks their SHA-256) to make the ONNX copies that AIPlaysAll runs, and publishes those copies with this notice on the release `go-models-1` of AIPlaysAll; the program downloads them from there.
+- `model_classifier_screen_v5.tflite`, `model_detector_map_v2.tflite`, `model_detector_clickable_v2.tflite`, `model_detector_encounter.tflite` and `predictor.tflite` are **not** part of this repository. The workflow `.github/workflows/aiplaysall-go-models.yml` downloads them from the RegiBot repository (and checks their SHA-256) to make the ONNX copies that AIPlaysAll runs, and publishes those copies with this notice on the release `go-models-1` of AIPlaysAll; the program downloads them from there.
 - `models/anchors.npz` (detector anchors) is derived from RegiBot's model files and are included here under the same MIT License.
 
 ```
@@ -33,7 +33,7 @@ SOFTWARE.
 
 ## PvPoke
 
-The battle engine (`battle_engine.py`) uses game data from **PvPoke** (https://github.com/pvpoke/pvpoke), which is released under the MIT License: species base stats, moves, the CP multiplier table, the type effectiveness chart and the recommended Great League movesets from its rankings (`rankings-1500.json`). `tools/build_battle_data.py` boils these down to `models/battle_data.json`, which is included here under the same MIT License. The damage formula follows PvPoke's `DamageCalculator.js`. The choice of charged attack (the plan for the quickest knockout, building up to the best move, baiting a shield) and the shield decision (`wouldShield`: shield when the Pokémon could not survive the opponent's next round of fast attacks, or when the opponent has a charged move that must not connect) follow PvPoke's `ActionLogic.js`.
+The battle engine (`SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonGoBattle*`) uses game data from **PvPoke** (https://github.com/pvpoke/pvpoke), which is released under the MIT License: species base stats, moves, the CP multiplier table, the type effectiveness chart and the recommended Great League movesets from its rankings (`rankings-1500.json`). `tools/build_battle_data.py` boils these down to `models/battle_data.json`, which is included here under the same MIT License. For the teams the program also downloads PvPoke's list of Pokémon, formats and rankings itself, at most once a day. The damage formula follows PvPoke's `DamageCalculator.js`. The choice of charged attack (the plan for the quickest knockout, building up to the best move, baiting a shield) and the shield decision (`wouldShield`: shield when the Pokémon could not survive the opponent's next round of fast attacks, or when the opponent has a charged move that must not connect) follow PvPoke's `ActionLogic.js`.
 
 ```
 MIT License

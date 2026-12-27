@@ -25,6 +25,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include "AIPlaysAll_PokemonGoBot.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPretend.h"
 
@@ -762,6 +763,156 @@ int check_let_go(const QString& fixtures, QStringList& report){
     return wrong;
 }
 
+
+//  ---- a reward that does not fit in the full Pokémon storage (27 December 2026, 10:05 and 11:23)
+
+//  The Battle screen with a grey BATTLE button and a reward to COLLECT, and the pop-up of the full storage after it.
+class Reward : public Pretend::Game{
+public:
+    Reward(){ m_league = "Great League"; }
+    int collects = 0;
+    int closed = 0;
+    int wrong = 0;                              //  taps on the pop-up that are not on its X (MANAGE POKÉMON, GO TO UPGRADES)
+    cv::Mat picture() override{
+        cv::Mat img(REF_H, REF_W, CV_8UC3, cv::Scalar(255, 255, 255));
+        if (!m_popup){
+            cv::rectangle(img, cv::Rect(500, 2090, 768, 118), cv::Scalar(213, 220, 181), cv::FILLED);
+        }
+        return img;
+    }
+    Nav::Lines lines() override{
+        if (m_popup){
+            return {line_at("YOUR POKÉMON STORAGE IS FULL.", 560, 900), line_at("YOU CAN TRANSFER TO PROFESSOR WILLOW, OR UPGRADE", 420, 1000),
+                    line_at("MANAGE POKÉMON", 700, 1300), line_at("GO TO UPGRADES", 700, 1450)};
+        }
+        return {line_at("BATTLE PARTY", 525, 150), line_at("LONGEST STREAK: 10", 874, 590), line_at("COLLECT", 836, 1922), line_at("BATTLE", 728, 2166)};
+    }
+    void touch(int x, int y) override{
+        if (map){                               //  (the main menu is not played here)
+            map = false;
+        }else if (m_popup){
+            const bool x_button = std::abs(x - 884) < 60 && std::abs(y - 2013) < 60;
+            closed += x_button ? 1 : 0;
+            wrong += x_button ? 0 : 1;
+            m_popup = !x_button;
+        }else if (y > 1700 && y < 1960){
+            collects++;
+            m_popup = true;
+        }
+    }
+    void drag(int, int, int, int) override{}
+    void go_back() override{ map = !m_popup; }
+
+private:
+    bool m_popup = false;
+};
+
+int check_reward(QStringList& report){
+    int wrong = 0;
+    for (const bool look : {true, false}){      //  the look before the battle parties are made, and the battles themselves
+        Reward game;
+        bool full = false;
+        if (look){
+            const Info info = open_menu(game, true);
+            full = info.storage_full && !info.ok && !info.leave && !info.done_today;
+        }else{
+            const Run run = battle_run(game, {}, 5);
+            full = run.storage_full && run.fought == 0 && !run.done_today;
+        }
+        if (!full || game.collects != 1 || game.closed != 1 || game.wrong != 0 || !game.map || game.told.contains("RESTARTED")){
+            wrong++;
+            report << QString("FAILED: a reward that does not fit in the full storage (%1): %2, COLLECT %3 times, closed %4 times, other taps %5, %6 - %7")
+                .arg(look ? "the look" : "the battles", full ? "said" : "not said").arg(game.collects).arg(game.closed).arg(game.wrong)
+                .arg(game.map ? "on the map" : "not on the map", game.told.join(" / "));
+        }
+    }
+    return wrong;
+}
+
+//  The same screens on a phone, for the bot itself: what it remembers of such a reward, and what the person is told of the full storage.
+class RewardPhone : public Phone::AgentHost{
+public:
+    explicit RewardPhone(Reward& game)
+        : Phone::AgentHost("127.0.0.1", 1, "", options(), [&game](const QString& line){ game.told << line; })
+        , m_game(game)
+    {}
+    double monotonic() override{ return m_game.monotonic(); }
+    double wall() override{ return m_game.wall(); }
+    void sleep(double seconds) override{ m_game.sleep(seconds); }
+    cv::Mat screenshot() override{ return m_game.screenshot(); }
+    bool on_map(const cv::Mat& img) override{ return m_game.on_map(img); }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double scale) override{ return m_game.ocr_lines(img, y0, y1, scale); }
+    QString button_label(const cv::Mat&, const Vision::Button&) override{ return QString(); }
+    std::pair<QString, double> screen_class(const cv::Mat& img) override{ return m_game.screen_class(img); }
+    void tap(int x, int y) override{ m_game.tap(x, y); }
+    void swipe(int x1, int y1, int x2, int y2, int ms) override{ m_game.swipe(x1, y1, x2, y2, ms); }
+    void back() override{ m_game.back(); }
+    void restart_game() override{ m_game.restart_game(); }
+    void save_picture(const QString&, const cv::Mat&) override{}
+    bool stop() override{ return false; }
+    void beat() override{}
+
+private:
+    static Phone::Options options(){
+        Phone::Options out;
+        out.video = false;
+        out.league = "Great League";
+        return out;
+    }
+    Reward& m_game;
+};
+
+int check_reward_bot(QStringList& report){
+    int wrong = 0;
+    Reward game;
+    const auto check = [&](bool ok, const QString& what){
+        if (!ok){
+            wrong++;
+            report << "FAILED: a full storage: " + what + QString(" (COLLECT %1 times) - ").arg(game.collects) + game.told.join(" / ");
+        }
+    };
+    const QString first = "com.nianticlabs.pokemongo";
+    const QString menu = QString::fromUtf8("menu check: Pokémon storage FULL, bag ok");
+    game.map = true;
+    game.t = 100000;
+    RewardPhone phone(game);
+    Bot::PhoneBot bot(phone, Bot::Switches{{"daily_cycle", true}, {"battle", true}}, {});
+    QStringList news;
+    bot.set_storage_report([&](const QString& package, const Storage::News& one){
+        news << (package == first ? "" : "second app: ") + QString(one.full ? "full" : "few") + (one.again ? ", again" : "");
+    });
+    const auto battles = [&]{ return bot.auto_battle(phone.package(), []{}, []{ return false; }, []{ return false; }); };
+
+    check(!bot.battles_wait() && game.collects == 0, "with room in the storage nothing is looked at before the battle parties");
+    bot.log(menu);                                  //  (what the look at the main menu says)
+    bot.map_state().storage_full = true;
+    check(bot.battles_wait() && game.collects == 1 && game.map, "the reward that does not fit is not seen before the battle parties");
+    check(bot.battles_wait() && battles().fought == 0 && game.collects == 1 && game.told.last().contains("waits for room"), "the reward is tried again in the same run");
+    bot.log(menu);
+    check(news == QStringList{"full"}, "the person is told of a storage that is full from the start: " + news.join("; "));
+    //  The other app is an account of its own, with a bag of its own: that one was not cleaned up yet.
+    bot.map_state().bag_cleaned = bot.wall();
+    check(!Map::may_clean_bag(bot, bot.map_state()), "the bag is cleaned up twice within 20 minutes with nothing that may go");
+    phone.set_package(first + ".ares");
+    bot.reset_for_game();
+    check(Map::may_clean_bag(bot, bot.map_state()), "the bag of the other app waits for the clean-up of this one");
+    bot.log(menu);
+    bot.map_state().storage_full = true;
+    check(bot.battles_wait() && game.collects == 2, "the other app is not looked at by itself");
+    //  The first app once more that day: told in the log only, once.
+    phone.set_package(first);
+    bot.reset_for_game();
+    bot.log(menu);
+    bot.log(menu);
+    bot.map_state().storage_full = true;
+    check(news == QStringList({"full", "second app: full", "full, again"}), "the person is told: " + news.join("; "));
+    check(bot.battles_wait() && game.collects == 2, "the reward is tried again after the other app was played");
+    //  A catch: there was room, so the reward can be collected.
+    bot.log(QString::fromUtf8("Pokémon CAUGHT ✔ after 1 ball(s)"));
+    check(bot.battles_wait() && game.collects == 3, "after a catch the reward is not looked at again");
+    return wrong;
+}
+
 }
 
 
@@ -805,6 +956,8 @@ int run_flow_checks(const QString& golden, const QString& fixtures, QStringList&
 
     wrong += check_leagues(report);
     wrong += check_let_go(fixtures, report);
+    wrong += check_reward(report);
+    wrong += check_reward_bot(report);
 
     const double start = root.value("start").toDouble();
     int events = 0;

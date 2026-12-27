@@ -18,8 +18,9 @@ What is here:
 | `tests/fixtures/` | The golden answers (`*_golden.json*`, recordings of fights and screens), frozen: `--mobile-test` of AIPlaysAll holds the C++ to them. |
 | `tests/test_autoplay_guide.py` | Checks that the guide is what `autoplay_guide.py` makes now. |
 
-Tests: `python3 -m unittest discover -s agent/tests` and `python3 -m unittest discover -s tests`, run by
-[mobile-python.yml](../.github/workflows/mobile-python.yml); the C++ is checked by `--mobile-test` in the Windows build.
+Tests: `python3 -m unittest discover -s agent/tests` (run in the Windows and Linux builds) and `python3 -m unittest
+discover -s tests` (run by [mobile-python.yml](../.github/workflows/mobile-python.yml)); the C++ is checked by
+`--mobile-test` in the Windows and Linux builds.
 
 ## Credits and license
 

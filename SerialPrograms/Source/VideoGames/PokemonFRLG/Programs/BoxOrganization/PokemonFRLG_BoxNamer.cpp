@@ -727,7 +727,8 @@ BoxNamer::BoxNamer()
         "<b>Where to start:</b> in the PC (\"MOVE POK\u00E9MON\"), in the first box to name, with nothing in the hand. "
         "For the English games: the keyboards of the other languages differ.<br>"
         "<b>For an ACE code:</b> the program types names and knows nothing of the code. Compare the names with "
-        "the code yourself before you use it; a code can damage the save."
+        "the code yourself before you use it; a code can damage the save. Save the game before you use such a "
+        "code. Save again after it only when the result is right: until then, a reset takes it back."
     )
     , NAMES(
         "<b>Box names:</b><br>"

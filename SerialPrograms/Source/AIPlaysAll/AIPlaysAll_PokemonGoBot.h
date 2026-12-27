@@ -361,6 +361,9 @@ public:
     //  The battle parties (Teams::make_battle_parties()): due when "battle_parties" is not off and a team has no party that holds it.
     bool parties_due(const QString& package) override;
     void make_parties(const QString& package, const Daily::Beat& beat, const Daily::Ask& stop) override;
+    //  With a full Pokémon storage: a look at the Battle screen first.  A reward of the last set that does not fit is remembered for the rest of this
+    //  run, as long as the storage stays full (without such a reward the battles go on as usual, also with a full storage).
+    bool battles_wait() override;
     //  There is no watchdog: the program is stopped by the person, and every call to the phone has a time limit.
     //  (What does hang on it: while a game is played the phone has to be there.)
     void watchdog(const QString&, bool on) override{ if (on){ m_phone.needed(true); } }
@@ -496,6 +499,9 @@ private:
     bool m_told_packages = false;
     bool m_told_teams = false;
     QHash<QString, double> m_parties_tried;             //  the start of the daily run in which the battle parties of an app were made, or tried
+    QHash<QString, double> m_reward_waits;              //  the same: a reward of the battles of the app does not fit in its full storage
+    bool reward_waits();
+    std::optional<bool> m_look_left;                    //  battles_wait() left its screen as it is; true: a Pokémon to catch is on it
     std::mt19937_64 m_random;
     std::optional<double> m_spin_at;
     std::optional<double> m_catch_at;
@@ -543,6 +549,7 @@ private:
     //  Empty: the game is in front again; else why it has to be started again.  `aside`: s of a call and of a lock screen.
     QString wait_for_game(Front now, QString name, double& aside);
     std::optional<double> m_full_since;                 //  the Pokémon storage is full since then
+    std::string m_room_part = Storage::PART;            //  that part, with the app that the last line about the storage was of
     int m_caught_before = 0;                            //  the catches of this run before this app
     std::function<void(const QString&)> m_on_count;
     int m_shiny_checked = -1;                           //  m_caught at the last look at the shinies (gamebot.SHINY_STATE)

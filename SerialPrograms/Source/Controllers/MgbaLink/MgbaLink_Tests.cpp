@@ -260,6 +260,7 @@ private:
 //  How the fake bridge treats its client.
 enum class BridgeMode{
     ANSWERS,    //  Answers each command line from a script.
+    OLD,        //  The same, but it does not know that FRAME can name a file.
     BUSY,       //  Refuses the client with "ERR busy", as a bridge that has one.
     HANGS,      //  Answers HELLO, then never answers again.
 };
@@ -310,7 +311,7 @@ private:
         connection.send(text.data(), text.size());
     }
 
-    static std::string reply_for(std::string_view line);
+    std::string reply_for(std::string_view line) const;
 
 private:
     FakeServerSocket m_server;
@@ -369,13 +370,16 @@ void FakeBridge::on_receive_data(AbstractServerSocket::ConnectionPtr connection,
     }
 }
 
-std::string FakeBridge::reply_for(std::string_view line){
+std::string FakeBridge::reply_for(std::string_view line) const{
     //  The emulator is about to run frame 120.
     if (line == "HELLO 1"){
         return "OK 1 BPRE bridge-0.1 paced\r\n";
     }
-    if (line == "FRAME"){
+    if (line == "FRAME" || (line.starts_with("FRAME ") && m_mode == BridgeMode::OLD)){
         return "FRAME 120 240 160 /tmp/mgba bridge.png\n";
+    }
+    if (line.starts_with("FRAME ")){
+        return std::format("FRAME 120 240 160 {}\n", line.substr(6));
     }
     if (line == "KEYS 100 1"){
         return "LATE 20\n";
@@ -398,6 +402,8 @@ struct SessionInput{
     bool open_twice = false;
     //  Abort from another thread once the bridge has seen FRAME.
     bool abort_after_frame = false;
+    //  Where FRAME asks the bridge to write the picture.
+    std::string frame_path;
 };
 struct SessionExpectation{
     std::vector<std::string> results;
@@ -419,8 +425,8 @@ std::string join_lines(const std::vector<std::string>& lines){
     return text;
 }
 
-void run_commands(Connection& connection, std::vector<std::string>& results){
-    FrameReply frame = connection.frame();
+void run_commands(Connection& connection, const std::string& frame_path, std::vector<std::string>& results){
+    FrameReply frame = connection.frame(frame_path);
     results.emplace_back(std::format("frame {} {}", frame.frame, frame.path));
     results.emplace_back(std::format("late {}", connection.keys(100, 1)));
     results.emplace_back(std::format("late {}", connection.keys(130, 1)));
@@ -451,7 +457,7 @@ std::vector<std::string> run_session(
                 connection.abort();
             });
         }
-        run_commands(connection, results);
+        run_commands(connection, input.frame_path, results);
     }catch (ConnectionException& e){
         bool busy = e.message().find("ERR busy") != std::string::npos;
         results.emplace_back(busy ? "failed: ERR busy" : std::format("failed: {}", e.message()));
@@ -576,6 +582,23 @@ void add_session_tests(UnitTestDatabase& database){
             .expectation = {
                 {"hello BPRE paced", "frame 120 /tmp/mgba bridge.png", "late 20", "late 0", "failed: MgbaLink: FLY -> ERR unknown FLY"},
                 {"HELLO 1", "FRAME", "KEYS 100 1", "KEYS 130 1", "FLY", "BYE"},
+            },
+        },
+        {
+            .name = "the program says where the picture goes",
+            .input = {.frame_path = "C:\\Users\\Ann Lee\\Temp\\mgba-bridge-1.png"},
+            .expectation = {
+                {"hello BPRE paced", "frame 120 C:\\Users\\Ann Lee\\Temp\\mgba-bridge-1.png", "late 20", "late 0", "failed: MgbaLink: FLY -> ERR unknown FLY"},
+                {"HELLO 1", "FRAME C:\\Users\\Ann Lee\\Temp\\mgba-bridge-1.png", "KEYS 100 1", "KEYS 130 1", "FLY", "BYE"},
+            },
+        },
+        {
+            //  bridge-0.2 and before ignore the path and say their own.
+            .name = "an older bridge picks its own place for the picture",
+            .input = {.bridge_mode = BridgeMode::OLD, .frame_path = "/home/ann/pictures/mgba-bridge-1.png"},
+            .expectation = {
+                {"hello BPRE paced", "frame 120 /tmp/mgba bridge.png", "late 20", "late 0", "failed: MgbaLink: FLY -> ERR unknown FLY"},
+                {"HELLO 1", "FRAME /home/ann/pictures/mgba-bridge-1.png", "KEYS 100 1", "KEYS 130 1", "FLY", "BYE"},
             },
         },
         {

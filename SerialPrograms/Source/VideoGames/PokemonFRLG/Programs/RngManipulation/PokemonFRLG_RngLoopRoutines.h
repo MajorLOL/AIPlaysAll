@@ -18,6 +18,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Pokemon_AdvRng.h"
 #include "PokemonFRLG_BlindNavigation.h"
+#include "PokemonFRLG_EggRngChecks.h"
 #include "PokemonFRLG_RngCalibration.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
 
@@ -36,6 +37,8 @@ struct EggCalibrationHistories{
     RngCalibrationHistory wild;
     RngCalibrationHistory held;
     RngCalibrationHistory pickup;
+    // AIPlaysAll: of the eggs of both frames
+    EggMethodCounts methods;
 
     EggCalibrationHistories(RngCalibrations calibrations)
     : initial_calibrations(calibrations)
@@ -74,6 +77,13 @@ enum class WildCatchOutcome{
     caught
 };
 
+
+// AIPlaysAll: says once, at the start of a program, that the seed list is that of the English game (english_seed_list_message()).
+void warn_of_english_seed_list(
+    SingleSwitchProgramEnvironment& env,
+    EventNotificationOption& status_notification,
+    Language language
+);
 
 // Adjust the calibrations for the upcoming reset for Egg RNG
 void select_calibrations_for_frame(

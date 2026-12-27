@@ -1,4 +1,3 @@
 {
- "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "此程序按真实 Switch 的时间计算，因此无法在模拟器中使用。请在模拟器中选择其他程序。如果游戏确实在 Switch 上运行：请在 Game Settings 中把“设备”设为 Nintendo Switch 1 and 2。",
- "<b>Egg Method:</b><br>The method of your target in the RNG search tool. It decides the IVs of the egg, not its nature or whether it is shiny.<br>All methods are checked during calibration regardless of this setting.": "<b>蛋的方法（Method）：</b><br>你在乱数搜索工具中所选目标的方法。它决定蛋的个体值，不影响性格，也不影响是否异色。<br>无论如何设置，校准时都会检查所有方法。"
+ "This program counts in the times of a real Switch, so it cannot play in an emulator. Choose another program there. Does the game run on a Switch? Then set Device in the Game Settings to Nintendo Switch 1 and 2.": "此程序按真实 Switch 的时间计算，因此无法在模拟器中使用。请在模拟器中选择其他程序。如果游戏确实在 Switch 上运行：请在 Game Settings 中把“设备”设为 Nintendo Switch 1 and 2。"
 }

@@ -4,6 +4,7 @@
  *
  */
 
+#include <algorithm>
 #include <optional>
 #include "Common/Cpp/Strings/StringTools.h"
 #include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
@@ -297,6 +298,9 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     RNG_CALIBRATION.reset_hits();
 
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
+
+    static const uint64_t CONTINUE_SCREEN_FRAMES = 200;
 
     //  "Find the target myself": the SIDs that are still possible, and the target they gave.
     //  The same steps as in Starter RNG.
@@ -306,10 +310,15 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     auto find_target = [&](){
         RngTargetFilters target_filters;
         target_filters.shiny_required = true;
-        target_filters.min_advances = FIND_MIN_ADVANCES;
+        //  prepare_timings() refuses a target that comes before the program can be there. 100 more, because the
+        //  calibration still moves a little.
+        target_filters.min_advances = std::max<uint64_t>(
+            FIND_MIN_ADVANCES,
+            CONTINUE_SCREEN_FRAMES + min_ingame_advances(TARGET, LANGUAGE, RNG_CALIBRATION.advances_calibration) + 100
+        );
         target_filters.max_advances = FIND_MAX_ADVANCES;
         target_filters.parity = target_parity;
-        //  prepare_timings() refuses the earliest seeds of the list.
+        //  It refuses the earliest seeds of the list too.
         target_filters.min_seed_time_ms = find_target_min_seed_time_ms(RNG_CALIBRATION.seed_calibration);
         //  Only the "Help" button mode has seed lists (SeedsDatabase::find_seed()).
         std::vector<RngTarget> targets = search_rng_targets(
@@ -434,8 +443,6 @@ void StaticRng::program(SingleSwitchProgramEnvironment& env, ProControllerContex
     const BaseStats BASE_STATS = FORM_BASE_STATS.value_or(STATS.base_stats);
 
     static const int64_t FIXED_SEED_OFFSET = -845; // milliseconds, approximate
-    
-    static const uint64_t CONTINUE_SCREEN_FRAMES = 200;
 
     const uint8_t MAX_HISTORY_LENGTH = USE_TEACHY_TV ? 2 : 10;
 

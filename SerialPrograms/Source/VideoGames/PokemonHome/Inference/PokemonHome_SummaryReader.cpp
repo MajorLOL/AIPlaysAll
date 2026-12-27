@@ -12,6 +12,7 @@
 #include "Common/Cpp/Color.h"
 #include "Common/Cpp/Json/JsonObject.h"
 #include "Common/Cpp/Json/JsonValue.h"
+#include "Common/Cpp/Logging/AbstractLogger.h"
 #include "Common/Cpp/Strings/Unicode.h"
 #include "CommonFramework/GlobalAutoPaths.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
@@ -122,6 +123,23 @@ int read_number(
     );
 }
 
+//  Names the lines that the number reader logs. Without it nothing in the log says that
+//  the number is a Trainer ID, which does not belong in what is shared (AIPlaysAll_Scrub.cpp).
+class TrainerIdLogger final : public Logger{
+public:
+    TrainerIdLogger(Logger& logger)
+        : m_logger(logger)
+    {}
+
+    using Logger::log;
+    virtual void log(const std::string& msg, Color color, LogLevel level) override{
+        m_logger.log("Original trainer ID: " + msg, color, level);
+    }
+
+private:
+    Logger& m_logger;
+};
+
 } //namespace
 
 SummaryReader::SummaryReader(Color color)
@@ -150,7 +168,8 @@ int SummaryReader::read_national_dex(Logger& logger, const ImageViewRGB32& scree
 }
 
 int SummaryReader::read_original_trainer_id(Logger& logger, const ImageViewRGB32& screen) const{
-    return read_number(logger, screen, m_original_trainer_id_box, white_number_filters());
+    TrainerIdLogger id_logger(logger);
+    return read_number(id_logger, screen, m_original_trainer_id_box, white_number_filters());
 }
 
 std::string SummaryReader::read_original_trainer_name(Language language, const ImageViewRGB32& screen) const{

@@ -49,6 +49,7 @@ private:
     };
 
     RngGameOptionsText GAME_OPTIONS;
+    StaticTextOption SAVE_SETUP;
 
     SectionDividerOption m_calibration_displays;
     RngTargetDisplay RNG_TARGET;

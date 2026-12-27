@@ -13,6 +13,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Navigation.h"
 #include "PokemonFRLG_RngNavigation.h"
+#include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngLoopRoutines.h"
 
 namespace PokemonAutomation{
@@ -35,6 +36,21 @@ namespace {
         return states;
     }
 } // namespace
+
+
+void warn_of_english_seed_list(
+    SingleSwitchProgramEnvironment& env,
+    EventNotificationOption& status_notification,
+    Language language
+){
+    const std::string message = english_seed_list_message(language);
+    if (message.empty()){
+        return;
+    }
+    env.log(message, COLOR_ORANGE);
+    status_notification.reset_rate_limit();
+    send_program_status_notification(env, status_notification, message);
+}
 
 
 void select_calibrations_for_frame(

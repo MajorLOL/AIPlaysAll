@@ -192,10 +192,17 @@ void PhoneBot::watch_storage(const QString& text){
             memory[package()] = app;
             write_json(Storage::MEMORY_FILE, memory);
         }
+        m_room_part = part_name(Storage::PART, PartCounts::Kind::NORMAL);       //  (each app has a storage of its own)
         if (app.contains("full") && !m_full_since.has_value()){
             m_full_since = monotonic();
+            if (!news.has_value()){
+                news = Storage::still_full(app);        //  (told less than a day ago: only in the log, once each time that the app is played)
+            }
         }else if (!app.contains("full") && m_full_since.has_value()){
             storage_done();                             //  (there is room again)
+        }
+        if (!app.contains("full")){
+            m_reward_waits.remove(package());
         }
     }catch (const std::exception&){
         //  (the file cannot be written: it is told again the next time)
@@ -207,11 +214,11 @@ void PhoneBot::watch_storage(const QString& text){
 
 void PhoneBot::storage_done(){
     if (m_full_since.has_value()){
-        PartCounts::note(Storage::PART, PartCounts::Outcome::FAILED, Storage::PART_WHY,
+        PartCounts::note(m_room_part, PartCounts::Outcome::FAILED, Storage::PART_WHY,
             (int64_t)((monotonic() - *m_full_since) * 1000), PartCounts::Kind::LUCK);
         m_full_since.reset();
     }else if (m_caught > m_caught_before){
-        PartCounts::note(Storage::PART, PartCounts::Outcome::WORKED, "", 0, PartCounts::Kind::LUCK);
+        PartCounts::note(m_room_part, PartCounts::Outcome::WORKED, "", 0, PartCounts::Kind::LUCK);
     }
     m_caught_before = m_caught;
 }
@@ -595,6 +602,7 @@ void PhoneBot::reset_for_game(){
     //  reset_for_game() of gamebot.py: the game is played from the start.
     m_eggs.full = false;                                //  (the other app has a storage of its own: said again when that one is full)
     storage_done();
+    m_look_left.reset();
     m_map.spin = true;
     m_map.catching = true;
     m_map.storage_full = false;
@@ -603,6 +611,8 @@ void PhoneBot::reset_for_game(){
     m_map.gift_last = 0.0;                              //  (the gifts round straight away)
     m_map.gift_fails = 0;
     m_map.bag_start.reset();                            //  (and before it, the bag: is there room?)
+    m_map.bag_cleaned.reset();                          //  (this bag was not cleaned up yet: without it a full one closed the app at once, up to 20 minutes after the other app's)
+    m_map.bag_gave = false;
     m_map.rotation.steps = 0;
     m_map.cooldown.clear();
     m_map.misses.clear();
@@ -661,7 +671,47 @@ std::vector<std::pair<QString, int>> PhoneBot::shiny_check(){
     return fresh;
 }
 
+bool PhoneBot::reward_waits(){
+    return m_map.storage_full && m_reward_waits.value(package(), -1) == daily_start();
+}
+
+bool PhoneBot::battles_wait(){
+    m_look_left.reset();
+    if (!m_map.storage_full || !battle_wanted() || m_phone.battles_done_today()){
+        return false;
+    }
+    if (reward_waits()){
+        return true;
+    }
+    log("battle: the Pokémon storage is full - first a look whether a battle can start, then the battle parties");
+    const Flow::Info info = counted(Parts::BATTLES, PartCounts::Kind::NORMAL, [&]{ return Flow::open_menu(m_phone, true); },
+        [](const Flow::Info& look, const QStringList&){
+            return look.storage_full ? std::optional<Parts::Result>(Parts::Result{PartCounts::Outcome::NOTHING, ""}) : std::nullopt;
+        }
+    );
+    if (info.done_today){
+        m_phone.mark_battles_done();
+    }
+    if (info.storage_full){
+        m_reward_waits[package()] = daily_start();
+    }
+    if (info.leave){
+        m_look_left = info.catch_reward;                //  (no parties from here, and no battles before the normal bot is done with that screen)
+    }
+    return info.storage_full || info.leave;
+}
+
 Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Beat& beat, const Daily::Ask&, const Daily::Ask& time_up){
+    if (m_look_left.has_value()){
+        Start::AutoBattle later;
+        later.resume = *m_look_left;
+        m_look_left.reset();
+        return later;
+    }
+    if (reward_waits()){
+        log("battle: the reward of the last set waits for room in the Pokémon storage - no battles and no battle parties until you make room in the game");
+        return Start::AutoBattle();
+    }
     //  What the battles are asked for and told while they go on (see Phone::Hooks): the run's beat() and time_up(), the names of the team, the count.
     Phone::Hooks hooks;
     hooks.beat = beat;
@@ -684,7 +734,11 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
     Start::Settings settings = battle_settings();
     settings.app = package;
     const Start::Runner battles = [this](Flow::Host& host, const std::vector<Battle::Mon>& team, int count){
-        return counted(Parts::BATTLES, PartCounts::Kind::NORMAL, [&]{ return Flow::battle_run(host, team, count); }, Parts::battles_result);
+        const Flow::Run res = counted(Parts::BATTLES, PartCounts::Kind::NORMAL, [&]{ return Flow::battle_run(host, team, count); }, Parts::battles_result);
+        if (res.storage_full){
+            m_reward_waits[this->package()] = daily_start();
+        }
+        return res;
     };
     return Start::auto_battle(m_phone, package, settings, m_phone.battles_done_today(), [&]{
         const std::vector<Battle::Mon> team = battle_team();

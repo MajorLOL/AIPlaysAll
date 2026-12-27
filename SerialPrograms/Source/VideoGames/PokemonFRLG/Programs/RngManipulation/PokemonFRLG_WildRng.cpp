@@ -333,6 +333,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
 
     const uint16_t TARGET_SEED = parse_seed(env.console, SEED);
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
     const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!seed_match.found){
         throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
@@ -634,7 +635,13 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Any, safari_zone,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                return get_wild_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
+                const std::vector<AdvRngState> all_hits = get_wild_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
+                //  Several advances can give the target itself. That is a hit, whichever of them it was.
+                const std::vector<AdvRngState> hits = only_target_hits(all_hits, searcher, TARGET_SEED, ADVANCES, target_result, SUPER_ROD);
+                if (hits.size() < all_hits.size()){
+                    env.log("Only the target itself fits. More than one advance gives it: counted as a hit on " + std::to_string(ADVANCES) + ".");
+                }
+                return hits;
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [](const AdvRngFilters&){}, // WildRng intentionally does not refresh the filter display mid-loop

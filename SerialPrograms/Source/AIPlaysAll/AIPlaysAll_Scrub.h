@@ -14,6 +14,9 @@
  *      GitHub token, a token of a sign-in with ChatGPT and the like (a JWT);
  *    - the value after "token", "password", "secret", "api key" or
  *      "authorization" (and a "Bearer" token);
+ *    - the Trainer ID and the Secret ID of a save, where the programs write
+ *      them (FireRed and LeafGreen, Brilliant Diamond and Shining Pearl, XD,
+ *      HOME);
  *    - every key that the program itself keeps for the user, whatever its form.
  *
  *  It goes by the form of the text, not by where it came from: a line of a

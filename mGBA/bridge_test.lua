@@ -3,6 +3,20 @@
 
 local here = arg[0]:match("^(.*)/[^/]*$") or "."
 
+-- Pictures go in a file of our own; its name has spaces.
+local picture_name = os.tmpname()
+os.remove(picture_name)
+local picture_path = picture_name .. " test frame.png"
+
+local function exists(path)
+    local file = io.open(path, "rb")
+    if file == nil then
+        return false
+    end
+    file:close()
+    return true
+end
+
 local function new_world(config, busy_ports)
     local w = { busy_ports = busy_ports, frame = 100, keys = 0, sent = {}, inbound = {}, cbs = {}, states = {},
                 shots = 0, resets = 0, t = 0, polls = 0 }
@@ -73,7 +87,15 @@ local function new_world(config, busy_ports)
     function emu:getKeys() return w.keys end
     function emu:setKeys(k) w.keys = k end
     function emu:getGameCode() return "AGB-BPRE" end
-    function emu:screenshot(_) w.shots = w.shots + 1 end
+    function emu:screenshot(path) -- as mGBA's: says nothing when it cannot write
+        w.shots = w.shots + 1
+        w.shot_path = path
+        local file = not w.disk_full and io.open(path, "wb")
+        if file then
+            file:write("PNG")
+            file:close()
+        end
+    end
     function emu:saveStateFile(path, flags)
         w.save_flags = flags
         w.states[path] = w.frame
@@ -93,7 +115,9 @@ local function new_world(config, busy_ports)
 
     config = config or {}
     config.clock = config.clock or function() return w.t end
-    config.frame_path = config.frame_path or "/tmp/test-frame.png"
+    if config.frame_path == nil then
+        config.frame_path = picture_path
+    end
     MGBA_BRIDGE_CONFIG = config
     dofile(here .. "/bridge.lua")
     w.accept()
@@ -120,7 +144,7 @@ local tests = {}
 
 function tests.hello_reports_game_code_and_mode()
     local w = new_world()
-    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.2 paced", cmd(w, "HELLO 1"))
+    assert(cmd(w, "HELLO 1") == "OK 1 BPRE bridge-0.3 paced", cmd(w, "HELLO 1"))
     assert(cmd(w, "HELLO 2") == "ERR version 1")
     assert(w.bound == "127.0.0.1:47801")
 end
@@ -128,7 +152,7 @@ end
 function tests.next_port_when_busy()
     local w = new_world({ port = 5000 }, { [5000] = true, [5001] = true })
     assert(w.bound == "127.0.0.1:5002", w.bound)
-    assert(cmd(w, "FRAME") == "FRAME 100 240 160 /tmp/test-frame.png")
+    assert(cmd(w, "FRAME") == "FRAME 100 240 160 " .. picture_path)
 end
 
 function tests.framing_partial_and_crlf()
@@ -240,8 +264,69 @@ end
 
 function tests.frame_reports_number_size_and_path()
     local w = new_world()
-    assert(cmd(w, "FRAME") == "FRAME 100 240 160 /tmp/test-frame.png")
+    assert(cmd(w, "FRAME") == "FRAME 100 240 160 " .. picture_path)
     assert(w.shots == 1)
+end
+
+function tests.frame_goes_where_the_program_asks()
+    local w = new_world({ frame_path = false })
+    local asked = picture_path .. " asked.png"
+    assert(cmd(w, "FRAME " .. asked) == "FRAME 100 240 160 " .. asked)
+    assert(w.shot_path == asked and exists(asked))
+    os.remove(asked)
+    -- Only a picture: no other file is written over.
+    local other = picture_path .. " notes.txt"
+    local reply = cmd(w, "FRAME " .. other)
+    assert(reply:match("mgba%-bridge%-%d+%.png$") and w.shot_path ~= other and not exists(other), reply)
+    os.remove(w.shot_path)
+    -- A path set in the script itself goes before it.
+    w = new_world()
+    assert(cmd(w, "FRAME " .. asked) == "FRAME 100 240 160 " .. picture_path)
+    assert(not exists(asked))
+end
+
+function tests.frame_without_a_path_goes_to_the_temporary_folder()
+    local getenv = os.getenv
+    local env = {}
+    os.getenv = function(name) return env[name] end
+    local ok, err = pcall(function()
+        local w = new_world({ frame_path = false, port = 5000 })
+        w.disk_full = true -- only the name matters here
+        local function asked_for(line)
+            cmd(w, line)
+            return w.shot_path
+        end
+        assert(asked_for("FRAME") == "/tmp/mgba-bridge-5000.png", w.shot_path)
+        env.TMP = "C:\\tmp files\\"
+        assert(asked_for("FRAME ") == "C:\\tmp files/mgba-bridge-5000.png", w.shot_path)
+        env.TEMP = "C:\\Users\\me\\AppData\\Local\\Temp"
+        assert(asked_for("FRAME") == "C:\\Users\\me\\AppData\\Local\\Temp/mgba-bridge-5000.png", w.shot_path)
+        env.TMPDIR = ""
+        assert(asked_for("FRAME") == "C:\\Users\\me\\AppData\\Local\\Temp/mgba-bridge-5000.png", w.shot_path)
+        env.TMPDIR = "/var/tmp/"
+        assert(asked_for("FRAME") == "/var/tmp/mgba-bridge-5000.png", w.shot_path)
+    end)
+    os.getenv = getenv
+    assert(ok, err)
+end
+
+function tests.frame_that_is_not_written_gets_an_error()
+    local w = new_world({ frame_path = false })
+    local nowhere = picture_path .. " no such folder/a b.png"
+    assert(cmd(w, "FRAME " .. nowhere) == "ERR cannot write the picture to " .. nowhere)
+    -- An older picture that is still there does not count.
+    local old = io.open(picture_path, "wb")
+    old:write("old")
+    old:close()
+    w.disk_full = true
+    assert(cmd(w, "FRAME " .. picture_path) == "ERR cannot write the picture to " .. picture_path)
+    assert(not exists(picture_path))
+    w.disk_full = false
+    assert(cmd(w, "FRAME " .. picture_path) == "FRAME 100 240 160 " .. picture_path)
+    -- io.open does not find such a name on Windows: the program looks for itself.
+    w.disk_full = true
+    local accent = picture_path .. " Pok\u{E9}mon.png"
+    assert(cmd(w, "FRAME " .. accent) == "FRAME 100 240 160 " .. accent)
 end
 
 function tests.disconnect_releases_keys_and_grant()
@@ -397,6 +482,7 @@ for _, name in ipairs(names) do
         print("FAIL " .. name .. ": " .. tostring(err))
     end
 end
+os.remove(picture_path)
 if failed > 0 then
     print(failed .. " of " .. #names .. " failed")
     os.exit(1)

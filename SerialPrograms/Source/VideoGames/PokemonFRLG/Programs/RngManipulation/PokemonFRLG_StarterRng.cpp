@@ -24,6 +24,7 @@
 #include "PokemonFRLG_SeedsDatabase.h"
 #include "PokemonFRLG_RngTargetSearch.h"
 #include "PokemonFRLG_RngPlan.h"
+#include "PokemonFRLG_RngLoopRoutines.h"
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_StarterRng.h"
@@ -620,6 +621,7 @@ void StarterRng::program(SingleSwitchProgramEnvironment& env, ProControllerConte
     RNG_CALIBRATION.reset_hits();
 
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
+    warn_of_english_seed_list(env, NOTIFICATION_STATUS_UPDATE, LANGUAGE);
 
     //  "Find the target myself": the SIDs that are still possible, and the target they gave.
     std::vector<SidCandidate> sid_candidates;

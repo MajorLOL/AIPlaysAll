@@ -1,6 +1,6 @@
 # Pokémon GO Auto play
 
-Auto play plays Pokémon GO on an Android phone by itself: it spins PokéStops, catches Pokémon, opens and sends gifts, battles Team GO Rocket, claims the GO Pass rewards (and catches a reward Pokémon), puts an egg in a free incubator and keeps the bag from filling up, and with *Every Pokémon GO app* it does all that for each Pokémon GO app on the phone, one after the other, every day. It is **experimental**: it has run on one phone (a Galaxy Z Fold3) so far.
+Auto play plays Pokémon GO on an Android phone by itself: it spins PokéStops, catches Pokémon, opens and sends gifts, battles Team GO Rocket, claims the GO Pass rewards (and catches a reward Pokémon), puts an egg in a free incubator and keeps the bag from filling up, and with *Every Pokémon GO app* it does all that for each Pokémon GO app on the phone, one after the other, every day. It is **experimental**: it has only run on a Galaxy Z Fold3 for long.
 
 Use a spare account. Automating Pokémon GO is against Niantic's Terms of Service, and an account can be banned for it. GO Battle League is played against real people: never show it on a stream.
 
@@ -28,8 +28,8 @@ Press **Stop** to stop. Pokémon GO is closed on the phone too; a catch or a fig
 1. **The teams, then the battles.** With *Keep the teams up to date* on, the weekly round comes first when it is due (the leagues, a scan of your Pokémon, the best team of each league). The best three of each league that can fight now, without a power-up, are then saved in the game as a battle party named AIPlaysAll, so the battles fight with it. When the league does not take a Pokémon of the party (a cup with only some types), the bot chooses another one from the list. Then **the battles** (only with *GO Battle League* on). Each app fights its own GO Battle League battles at the start of its turn, as many as *Battles*, with the team made from its own Pokémon; the app under *Pokémon GO app* is played first. When the BATTLE button is grey, today's battles of that app are done.
 2. **Starting the app.** Pokémon GO is closed and started again. News cards, the safety notice and the Weekly Challenge screen are closed until the map is there.
 3. **On the first map of the app**, before anything else:
-   1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later). A reward that is a Pokémon is met with START ENCOUNTER and caught.
-   2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away).
+   1. **GO Pass rewards**, when *GO Pass* is on and the quest button is gold (this can also come later); the research of the day is claimed then too. A reward that is a Pokémon is met with START ENCOUNTER and caught.
+   2. **The bag.** The main menu shows whether the bag is full. A full bag is cleaned up first, down to the numbers you set (it never throws everything away). With the battles on, this comes before the battles.
    3. **The gifts.** The friend list: gifts are opened and sent.
 4. **The map**, until the time is up:
    - **Team GO Rocket** at a stop in view comes first (with that option on). See [the best three against Team GO Rocket](#the-best-three-against-team-go-rocket).

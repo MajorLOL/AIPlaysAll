@@ -18,13 +18,13 @@ Qt versions newer than 6.8.3 have a thread bug on Windows that the code works ar
 
 ### Ubuntu Linux:
 
-This doesn't actually work. (flickering video display) But here are the instructions for setting it up anyway.
+AIPlaysAll's workflow builds a Linux version with every change (experimental: [docs/LINUX-MAC.md](../docs/LINUX-MAC.md)); its steps are in [aiplaysall-linux-mac.yml](../.github/workflows/aiplaysall-linux-mac.yml). Pokémon Automation's own instructions, with its remark that the video display flickers:
 
 - [How to Build (Qt 6.8.2) - Ubuntu](BuildInstructions/Build-Ubuntu-Qt6.8.2.md)
 
 ### Mac:
 
-- [Compiling for Mac](BuildInstructions/CompilingForMac.md)
+- [Compiling for Mac](BuildInstructions/CompilingForMac.md). AIPlaysAll's own Mac build comes from the same workflow, for each beta and stable build.
 
 ## Developer guide
 

@@ -65,7 +65,7 @@ shows what the change did to the routes.
 
 ## What to read
 
-The story itself is `Source/Spec_*.cpp` (about 4,800 lines): each segment as
+The story itself is `Source/Spec_*.cpp` (about 6,300 lines, those of Emerald included): each segment as
 a list of steps such as `talk(...)`, `heal(...)`, `grind(...)`,
 `catch_(...)`, `teach(...)` and `buy(...)`, with map names and tile
 positions from the decompilation. Comments name the event script behind
@@ -75,7 +75,7 @@ One trap: in a braced list of one element that is already a JSON value,
 `{save()}` is a copy of that value for one compiler and a list for another;
 `L(save())` is the list.
 
-The 14,000 lines of `PokemonFRLG_AutoStoryData.h` are what the story turns
+The more than 100,000 lines of `PokemonFRLG_AutoStoryData.h` are what the story turns
 into once every walk is worked out tile by tile:
 
 | Files | Role |
@@ -88,6 +88,9 @@ into once every walk is worked out tile by tile:
 | `Source/Render.*`, `Source/Image.*` | The pictures: the maps with the game's graphics (for `generate`), the plans of the start positions, and PNG files (with an inflate and deflate of their own). |
 | `Source/Dex.cpp`, `Source/DexAvailability.cpp`, `Source/DexReport.cpp` | The battle data and the Pokedex collection table. |
 | `Source/ChapterGuide.*` | `docs/FRLG-AUTOSTORY.md`. |
+| `Source/MapShades.cpp` | The brightness tables of the maps (`gen-maps`). |
+| `Source/Spec_Emerald*.cpp`, `Source/SpecEmerald*.h` | The Emerald story and its helpers. |
+| `Source/Replay.*`, `Source/EmeraldWorld*`, `Source/EmeraldScript.*` | `replay`: the model of Emerald's overworld and its event scripts. |
 | `Source/Sim*.cpp` | The battle simulations and tools below. |
 | `Source/Json.*` | A small JSON reader and writer (keys in their own order). |
 
@@ -184,8 +187,8 @@ build-storygen/frlg_storygen league-again-sim --decomp pokefirered [--runs 150] 
 build-storygen/frlg_storygen rse-sim --decomp pokeemerald --story story.json [--runs 200] [--variants MUDKIP] [--levels]
 build-storygen/frlg_storygen move-audit --decomp pokefirered
 build-storygen/frlg_storygen nugget-bridge-walk pokefirered [--laps 20000]
-build-storygen/frlg_storygen log-video-check SerialPrograms.log [more logs ...]
-build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 25]
+build-storygen/frlg_storygen log-video-check AIPlaysAll.log [more logs ...]
+build-storygen/frlg_storygen log-time AIPlaysAll.log [more logs ...] [--top 25]
 ```
 
 - `battle-sim`, `team-sim`: simulate the big fights with the
@@ -194,6 +197,8 @@ build-storygen/frlg_storygen log-time SerialPrograms.log [more logs ...] [--top 
   `battle-sim` is the starter alone, without items and without a switch, so
   its percentages are lower than those of the story, where the team is there
   from Erika on.
+- `check-story` (`--expect story.json`): builds the story again and compares
+  every segment and leg with a `story.json` written before.
 - `sim-check`: the rules below, in small battles whose result is known.
   Fails when one is wrong.
 - `x-items-sim`: training against X items for each fight (the option "X
