@@ -219,6 +219,61 @@ std::map<GameId, GameProfile> make_profiles(){
         PadKind::PRO_CONTROLLER,
         false,
     });
+    //  (These three from guides, December 2026: not seen on a Switch here.)
+    add(GameProfile{
+        GameId::MONSTER_HUNTER_STORIES_2,
+        "MonsterHunterStories2:ClaudePlays",
+        "MH Stories 2",
+        "Monster Hunter Stories 2: Wings of Ruin",
+        "Monster Hunter Stories 2",
+        "A role-playing game about a Rider and the monsters that fight at their side, the Monsties. Battles go in "
+        "turns: the game waits for your choice, so take the time to look. A confirms, B cancels. Every attack "
+        "is of one of three types: Power (red) beats Technical (green), Technical beats Speed (blue), Speed beats "
+        "Power. When you and an enemy attack each other it is a Head-to-Head, and the better type wins it. A monster "
+        "mostly keeps to a type, and changes it when it is enraged: remember what it used. Before your attack you "
+        "may change the Monstie once (Y) and the weapon once (X): for a part of a monster, a blade, a blunt weapon "
+        "and a ranged one do not work equally well. The Monstie picks its attacks by itself. When both of you win, "
+        "the attack of the enemy is cancelled. Won Head-to-Heads fill the Kinship Gauge; with a full one you can "
+        "ride the Monstie and then use its strongest attack. A Power Clash asks for A many times, an Air "
+        "Showdown for L and R in turn, a Breath Blast for circles with the right stick. PLUS makes a battle go "
+        "faster, and ZL and ZR together end one with a much weaker enemy at once, when the screen offers it.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::NEW_POKEMON_SNAP,
+        "NewPokemonSnap:ClaudePlays",
+        "New " + POKEMON + " Snap",
+        "New Pokemon Snap",
+        "New " + POKEMON + " Snap",
+        "A game of taking photos of Pokemon from a vehicle that drives by itself. With the first set of buttons: "
+        "the left stick moves the pointer, the right stick the camera, and the d-pad turns to a side quickly. A "
+        "takes a photo, ZL or L held zooms in, B throws a fluffruit, X scans, Y throws an Illumina Orb, R plays the "
+        "melody, ZR goes faster (once the game has given them), PLUS pauses. The camera holds 72 photos, and the "
+        "course ends when it is full. In the menus A picks and B goes back. After a course you choose one photo of "
+        "each Pokemon for Professor Mirror (MINUS lets the game choose), who gives points for them. The ride goes "
+        "on while you think: turn to a Pokemon and take a photo in the same step.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
+    add(GameProfile{
+        GameId::PAPER_MARIO_TTYD,
+        "PaperMarioTTYD:ClaudePlays",
+        "Paper Mario: TTYD",
+        "Paper Mario: The Thousand-Year Door (on the Switch)",
+        "Paper Mario: TTYD",
+        "A role-playing game with battles in turns. Outside a battle: the left stick walks, A jumps, talks and "
+        "examines, B swings the hammer, X uses the ability of the partner, Y or ZR a paper ability, L picks the "
+        "partner, ZL asks the partner for a hint, PLUS or MINUS opens the menu, and the d-pad its pages. In a battle: "
+        "the left stick or the d-pad moves the cursor, A picks, B goes back, Y lets the partner go first. An "
+        "attack does more with its action command, which the game explains at the first use: for a jump, A just "
+        "before Mario lands; for the hammer, the left stick held to the left and let go when the star lights up. A at the "
+        "moment an enemy hits is a guard. You cannot react in time to what you see: press such a button in the "
+        "same step as the attack, after a wait. A win gives Star Points, and a hundred of them a level. The game "
+        "saves at the save blocks only.",
+        PadKind::PRO_CONTROLLER,
+        false,
+    });
     add(GameProfile{
         GameId::OCTOPATH_TRAVELER_0,
         "OctopathTraveler0:ClaudePlays",
@@ -596,13 +651,14 @@ bool has_only_claude_plays(GameId id){
     switch (id){
     case GameId::OCTOPATH_TRAVELER_0:
     case GameId::MARIO_KART_8_DELUXE:
+    case GameId::MONSTER_HUNTER_STORIES_2:
     //  (Splatoon 3 has a program of its own, Draw a post: it has a tile of
     //  its own, GameOnlyList, with AI Plays, that program and Macro.
     //  Animal Crossing: New Horizons the same, with Wish on stars and Craft in
-    //  bulk, Dragon Quest Monsters 4 with Reload Until Found, and Pokemon XD
-    //  and Pokemon Colosseum with Colosseum Rounds.)
+    //  bulk, Dragon Quest Monsters 4 with Reload Until Found, Pokemon XD and
+    //  Pokemon Colosseum with Colosseum Rounds, and Gold, Silver and Crystal
+    //  with their shiny hunts.)
     case GameId::RED_BLUE_YELLOW:
-    case GameId::GOLD_SILVER_CRYSTAL:
     case GameId::PLAYSTATION_3:
     case GameId::ORIGINAL_XBOX:
     case GameId::PLAYSTATION_1:
@@ -626,6 +682,10 @@ bool has_only_claude_plays(GameId id){
 }
 
 bool is_other_games_choice(GameId id){
+    //  Next to the other games of its series, with a tile like theirs.
+    if (id == GameId::MONSTER_HUNTER_STORIES_2){
+        return false;
+    }
     const GameProfile& profile = game_profile(id);
     return has_only_claude_plays(id) && profile.console == "switch" && !profile.built_in_mgba;
 }
@@ -668,6 +728,9 @@ const std::vector<GameId>& all_games(){
         GameId::ZELDA_BOTW,
         GameId::MONSTER_HUNTER_RISE,
         GameId::MONSTER_HUNTER_XX,
+        GameId::MONSTER_HUNTER_STORIES_2,
+        GameId::NEW_POKEMON_SNAP,
+        GameId::PAPER_MARIO_TTYD,
         GameId::OCTOPATH_TRAVELER_0,
         GameId::MARIO_KART_8_DELUXE,
         GameId::INAZUMA_ELEVEN_VICTORY_ROAD,

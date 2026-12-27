@@ -83,6 +83,10 @@ public:
 
     //  Runs one frame.
     void run_frame();
+    //  Draws the picture of one frame only, and not of the "frames" after it:
+    //  for a game that runs much faster than it is looked at. The game itself
+    //  notices nothing. 0: every frame, as at the start.
+    void skip_pictures(int frames);
 
     //  The last finished frame, width() x height(), 0xAARRGGBB (alpha 0xff), row
     //  by row.
@@ -91,11 +95,18 @@ public:
     //  Reads "bytes" bytes of the console's memory map from "address" without
     //  side effects (no I/O register reads that change anything).
     std::vector<uint8_t> read(uint32_t address, size_t bytes) const;
+    //  The same of a Game Boy Color, whose memory from 0xD000 has seven banks:
+    //  this one, whichever the game has switched to at this moment.
+    std::vector<uint8_t> read_bank(uint32_t address, size_t bytes, int bank) const;
 
     //  Save states (everything, including the cartridge save), as mGBA's
     //  own (flag 31). Empty string on success.
     std::string save_state(const std::string& file);
     std::string load_state(const std::string& file);
+    //  The same in memory, without the cartridge's save: for a program that goes
+    //  back to one moment again and again. Empty, or false: it cannot be done.
+    std::vector<uint8_t> save_state_bytes();
+    bool load_state_bytes(const std::vector<uint8_t>& state);
 
     //  The cartridge's save as it is now (what is, or will be, in the file).
     //  Empty: none (yet).

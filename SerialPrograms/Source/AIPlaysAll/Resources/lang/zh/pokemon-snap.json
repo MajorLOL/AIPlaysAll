@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: New Pokémon Snap, Photo rounds.",
+ "@quality": "machine translation",
+ "Courses": "路线",
+ "<b>Before you start:</b> play the course once by hand, with the photos and the visit to the professor. Then start that course again, and start this program when the ride begins. The buttons of the game have to be the first set of its settings (A takes a photo).<br><br>On the course the program looks to a side, takes some photos and looks to the next side. The camera holds 72 photos and a course ends when it is full, so at the end the program fills it up. Then it presses MINUS (the game picks the photos by itself), hands them in and goes on with A until the next course.<br><br>A photo that is better than the one you have takes its place, and the game may ask for a choice on the way: A takes what the cursor is on.<br><br>Experimental: made from guides, not tried on a Switch yet. Watch the first two rounds: the times and the button below may have to be changed.": "<b>开始之前：</b>先自己完整玩一次路线，包括拍照和去见博士。然后再次开始同一条路线，并在行驶开始时启动此程序。游戏的按键必须使用设置中的第一套（按 A 拍照）。<br><br>在路线上，程序会看向一侧、拍几张照片，再看向下一侧。相机能存 72 张照片，存满时路线就会结束，所以程序最后会把它拍满。接着它按 MINUS（游戏自动挑选照片），交出照片，并一直按 A 直到下一条路线。<br><br>比你现有照片更好的照片会取而代之，游戏中途也可能要你选择：A 会选中光标所在的项目。<br><br>实验性：根据攻略制作，尚未在 Switch 上试过。前两轮请留意它的运行：下面的时间和按键可能需要调整。",
+ "<b>Courses:</b><br>How many to ride. 0 goes on until you stop it.": "<b>路线次数：</b><br>要跑多少次。0 表示一直继续，直到你停止它。",
+ "<b>Seconds of the course:</b><br>From the start of the ride to its end: time it once, they are not the same. The photos are spread over it. Rather a little too short than too long: the last photos end the course.": "<b>路线的秒数：</b><br>从行驶开始到结束：请计时一次，各条路线并不相同。照片会平均分布在这段时间里。宁可稍短也不要太长：最后的照片会结束路线。",
+ "<b>Photos on the way:</b><br>Of the 72 that fit. The rest is taken quickly at the end.": "<b>途中的照片：</b><br>在能存的 72 张之中。其余的会在最后快速拍完。",
+ "<b>Where to look:</b>": "<b>看向哪里：</b>",
+ "<b>Photos before it looks to the next side:</b>": "<b>看向下一侧之前拍几张：</b>",
+ "<b>Throw something at each side:</b><br>Before the photos, to where the camera points.": "<b>每一侧都投掷东西：</b><br>在拍照之前，投向相机对准的地方。",
+ "<b>Scan at each side:</b><br>X, before the photos.": "<b>每一侧都扫描：</b><br>在拍照之前按 X。",
+ "<b>Button that hands in the photos:</b><br>After MINUS picked them. The game shows it at the bottom of the screen: look once which one it is.": "<b>交出照片的按键：</b><br>在 MINUS 挑选照片之后。游戏会在画面底部显示它：请看一次是哪个键。",
+ "<b>Seconds with A after that:</b><br>Through what the professor says, back to the camp and into the next course. Rather a little too long than too short: an A too many only takes a photo on that course.": "<b>之后按 A 的秒数：</b><br>跳过博士说的话，回到营地并进入下一条路线。宁可稍长也不要太短：多按的 A 只会在那条路线上拍一张照片。",
+ "<b>Macro to start the course:</b><br>Empty: A goes on from the camp to the same course. If that does not work on your screen: the name of a macro that you recorded with Macro, from the first screen of the camp to the start of the ride. The program goes back to that screen with B first.": "<b>开始路线的宏：</b><br>留空：按 A 从营地进入同一条路线。如果在你的画面上行不通：填写你用 Macro 录制的宏的名称，从营地的第一个画面到行驶开始为止。程序会先按 B 回到那个画面。",
+ "<b>Stop when it is not a course:</b><br>With a picture of the console: stop when hardly anything moved while the program took its photos.": "<b>不是路线时停止：</b><br>有主机画面时：如果程序拍照期间画面几乎没有变化，就会停止。"
+}

@@ -1,0 +1,17 @@
+{
+ "@what": "AIPlaysAll: New Pokémon Snap, Photo rounds.",
+ "@quality": "machine translation",
+ "Courses": "コース",
+ "<b>Before you start:</b> play the course once by hand, with the photos and the visit to the professor. Then start that course again, and start this program when the ride begins. The buttons of the game have to be the first set of its settings (A takes a photo).<br><br>On the course the program looks to a side, takes some photos and looks to the next side. The camera holds 72 photos and a course ends when it is full, so at the end the program fills it up. Then it presses MINUS (the game picks the photos by itself), hands them in and goes on with A until the next course.<br><br>A photo that is better than the one you have takes its place, and the game may ask for a choice on the way: A takes what the cursor is on.<br><br>Experimental: made from guides, not tried on a Switch yet. Watch the first two rounds: the times and the button below may have to be changed.": "<b>開始する前に：</b>写真撮影と博士への提出まで、コースを一度自分で遊んでください。そのあと同じコースをもう一度始め、乗り物が動き出したらこのプログラムを開始します。ゲームのボタン設定は、設定の1つ目のセット（Aで撮影）にしてください。<br><br>コースでは、プログラムは一方を向いて何枚か撮り、次の方向を向きます。カメラに入るのは72枚で、いっぱいになるとコースが終わるため、最後にプログラムがいっぱいにします。次にMINUSを押し（ゲームが写真を自動で選びます）、写真を提出して、次のコースまでAで進めます。<br><br>今ある写真より良い写真はそれと入れ替わり、途中でゲームが選択を求めることもあります。Aはカーソルのある項目を選びます。<br><br>実験的：攻略記事をもとに作ったもので、Switchではまだ試していません。最初の2回は様子を見守ってください。下の時間やボタンを変える必要があるかもしれません。",
+ "<b>Courses:</b><br>How many to ride. 0 goes on until you stop it.": "<b>コースの回数：</b><br>何回走るかです。0なら停止するまで続けます。",
+ "<b>Seconds of the course:</b><br>From the start of the ride to its end: time it once, they are not the same. The photos are spread over it. Rather a little too short than too long: the last photos end the course.": "<b>コースの秒数：</b><br>走り始めから終わりまでです。コースごとに違うので、一度計ってください。写真はこの時間に均等に撮ります。長すぎるより少し短めのほうが安全です。最後の写真でコースが終わります。",
+ "<b>Photos on the way:</b><br>Of the 72 that fit. The rest is taken quickly at the end.": "<b>途中で撮る写真：</b><br>入る72枚のうちの枚数です。残りは最後にすばやく撮ります。",
+ "<b>Where to look:</b>": "<b>見る方向：</b>",
+ "<b>Photos before it looks to the next side:</b>": "<b>次の方向を向くまでに撮る枚数：</b>",
+ "<b>Throw something at each side:</b><br>Before the photos, to where the camera points.": "<b>方向ごとに何かを投げる：</b><br>撮影の前に、カメラの向いているところへ投げます。",
+ "<b>Scan at each side:</b><br>X, before the photos.": "<b>方向ごとにスキャンする：</b><br>撮影の前にXを押します。",
+ "<b>Button that hands in the photos:</b><br>After MINUS picked them. The game shows it at the bottom of the screen: look once which one it is.": "<b>写真を提出するボタン：</b><br>MINUSで選んだあとに押します。ゲームの画面の下に表示されるので、どのボタンか一度確認してください。",
+ "<b>Seconds with A after that:</b><br>Through what the professor says, back to the camp and into the next course. Rather a little too long than too short: an A too many only takes a photo on that course.": "<b>そのあとAを押す秒数：</b><br>博士の話を進め、キャンプに戻って次のコースに入るまでです。短すぎるより少し長めのほうが安全です。余分なAは、そのコースで写真を1枚撮るだけです。",
+ "<b>Macro to start the course:</b><br>Empty: A goes on from the camp to the same course. If that does not work on your screen: the name of a macro that you recorded with Macro, from the first screen of the camp to the start of the ride. The program goes back to that screen with B first.": "<b>コースを始めるマクロ：</b><br>空の場合は、キャンプからAで同じコースに進みます。それでうまくいかない場合は、「Macro」で記録したマクロの名前を入力してください。キャンプの最初の画面から走り始めまでのマクロです。プログラムは先にBでその画面に戻ります。",
+ "<b>Stop when it is not a course:</b><br>With a picture of the console: stop when hardly anything moved while the program took its photos.": "<b>コースでなければ停止する：</b><br>ゲーム機の映像がある場合、撮影中に映像がほとんど動かなければ停止します。"
+}

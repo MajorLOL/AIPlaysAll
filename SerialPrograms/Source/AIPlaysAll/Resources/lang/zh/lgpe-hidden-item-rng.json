@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Let's Go！皮卡丘／伊布，Hidden Item RNG。",
+ "Calculate when a hidden item in Cerulean Cave is a Master Ball, and pick it up then.": "计算华蓝洞窟的隐藏道具何时会是大师球，并在那时捡起它。",
+ "<b>How it works:</b><br>Only a partner that is asleep shows the numbers of the game. Teach it Rest, let it use Rest in a battle against a trainer, and win while it still sleeps.<br>1. Save on the upper floor of your home, where nobody walks around, and run the step \"Find the numbers\". It restarts the game and reads some 90 times how the partner sleeps, which takes about ten minutes.<br>2. Walk to Cerulean Cave without closing the game and without waking up the partner. Use a Max Repel, stand right in front of a hidden item (the tail of the partner wags near one), and run the step \"Pick up the item\".<br>Hold one Joy-Con (right) in the game. Not tested on a console yet.": "<b>工作原理：</b><br>只有睡着的伙伴才能让程序看出游戏的随机数。让伙伴学会“睡觉”，在训练家对战中使用“睡觉”，并在它还睡着时获胜。<br>1. 在自己家楼上（没有人走动的地方）存档，然后运行步骤“Find the numbers”。它会重新启动游戏，读取大约 90 次伙伴的睡觉状态，约需十分钟。<br>2. 不要关闭游戏，也不要弄醒伙伴，走到华蓝洞窟。使用黄金喷雾，站在隐藏道具的正前方（附近有隐藏道具时伙伴会摇尾巴），然后运行步骤“Pick up the item”。<br>在游戏中只使用一个 Joy-Con（右）。尚未在主机上测试过。",
+ "<b>Step:</b>": "<b>步骤：</b>",
+ "<b>Numbers of the Game:</b><br>The program fills this in. It holds until the game is closed.": "<b>游戏的随机数状态：</b><br>由程序填写。在关闭游戏之前一直有效。",
+ "<b>Text for \"Sleeping Peacefully\":</b><br>The program fills this in: of the two texts about the sleep the one that is not the deep sleep.": "<b>“睡得很香”的文字：</b><br>由程序填写：两种睡觉文字中，不是“沉睡”的那一种。",
+ "<b>Search Range:</b><br>How many numbers the game may have used on the way to the item. More takes a few texts more.": "<b>搜索范围：</b><br>走到道具那里的途中，游戏可能用掉的推进数。数值越大，需要多读几次文字。",
+ "<b>Skip Days:</b><br>Set the date of the console ahead when the Master Ball is far away. One day uses about 130 numbers, one text only two.": "<b>跳过日期：</b><br>离大师球还很远时，把主机的日期往后调。一天约推进 130，一次文字只推进 2。",
+ "<b>Numbers until the Item:</b><br>How many numbers the game uses from the last text until it chooses the item. If you got another item, look in the log: it lists what each value would have given.": "<b>到道具为止的推进数：</b><br>从最后一次文字到游戏决定道具，会用掉多少推进数。如果得到的是别的道具，请查看日志：上面列出了每个数值会得到什么。",
+ "Numbers Found": "已找到随机数状态",
+ "Item Picked Up": "已捡起道具"
+}

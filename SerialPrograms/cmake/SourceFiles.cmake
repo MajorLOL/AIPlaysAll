@@ -1994,6 +1994,12 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_ImageShrink.h
     Source/AIPlaysAll/AIPlaysAll_InazumaEleven.cpp
     Source/AIPlaysAll/AIPlaysAll_InazumaEleven.h
+    Source/AIPlaysAll/AIPlaysAll_PaperMario.cpp
+    Source/AIPlaysAll/AIPlaysAll_PaperMario.h
+    Source/AIPlaysAll/AIPlaysAll_PokemonSnap.cpp
+    Source/AIPlaysAll/AIPlaysAll_PokemonSnap.h
+    Source/AIPlaysAll/AIPlaysAll_StillPicture.cpp
+    Source/AIPlaysAll/AIPlaysAll_StillPicture.h
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.cpp
     Source/AIPlaysAll/AIPlaysAll_SteadyFile.h
     Source/AIPlaysAll/AIPlaysAll_Instances.cpp
@@ -2076,12 +2082,24 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_UpdateSignature.h
     Source/AIPlaysAll/AIPlaysAll_Usage.cpp
     Source/AIPlaysAll/AIPlaysAll_Usage.h
+    Source/AIPlaysAll/AIPlaysAll_VillagerHunter.cpp
+    Source/AIPlaysAll/AIPlaysAll_VillagerHunter.h
+    Source/AIPlaysAll/AIPlaysAll_VillagerNames.cpp
+    Source/AIPlaysAll/AIPlaysAll_VillagerNames.h
     Source/AIPlaysAll/AIPlaysAll_Vita.cpp
     Source/AIPlaysAll/AIPlaysAll_Vita.h
     Source/AIPlaysAll/AIPlaysAll_3DS.cpp
     Source/AIPlaysAll/AIPlaysAll_3DS.h
     Source/AIPlaysAll/AIPlaysAll_3DSLink.cpp
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemon.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemon.h
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonAdapter.h
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonEyes.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonEyes.h
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonHunt.cpp
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonHunt.h
+    Source/AIPlaysAll/AIPlaysAll_3DSPokemonTest.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
@@ -2092,6 +2110,10 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_FrameReplay.h
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.cpp
     Source/AIPlaysAll/AIPlaysAll_FrlgMemory.h
+    Source/AIPlaysAll/AIPlaysAll_Gen2Memory.cpp
+    Source/AIPlaysAll/AIPlaysAll_Gen2Memory.h
+    Source/AIPlaysAll/AIPlaysAll_Gen2Shiny.cpp
+    Source/AIPlaysAll/AIPlaysAll_Gen2Shiny.h
     Source/AIPlaysAll/AIPlaysAll_Gen3Wild.cpp
     Source/AIPlaysAll/AIPlaysAll_Gen3Wild.h
     Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp
@@ -3268,6 +3290,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLGPE/Programs/Farming/PokemonLGPE_DailyItemFarmer.h
     Source/VideoGames/PokemonLGPE/Programs/PokemonLGPE_GameEntry.cpp
     Source/VideoGames/PokemonLGPE/Programs/PokemonLGPE_GameEntry.h
+    Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.cpp
+    Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.h
+    Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG_Program.cpp
+    Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG_Program.h
+    Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG_Tests.cpp
     Source/VideoGames/PokemonLGPE/Programs/ShinyHunting/PokemonLGPE_AlolanTrade.cpp
     Source/VideoGames/PokemonLGPE/Programs/ShinyHunting/PokemonLGPE_AlolanTrade.h
     Source/VideoGames/PokemonLGPE/Programs/ShinyHunting/PokemonLGPE_FossilRevival.cpp
@@ -3515,6 +3542,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_CloudIslandReset.h
     Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_DailyFarmer.cpp
     Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_DailyFarmer.h
+    Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.cpp
+    Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.h
     Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_PCNavigation.cpp
     Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_PCNavigation.h
     Source/VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_BattleDialogs.cpp
@@ -4574,6 +4603,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/AutoStory/PokemonLZA_AutoStoryTypes.h
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_BowItemDuper.cpp
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_BowItemDuper.h
+    Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.cpp
+    Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.h
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_MineruItemDuper.cpp
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_MineruItemDuper.h
     Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_ParaglideItemDuper.cpp

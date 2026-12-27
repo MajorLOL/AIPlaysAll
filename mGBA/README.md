@@ -26,6 +26,10 @@ install, no script to load:
 
 Pokémon Red, Blue and Yellow, and Gold, Silver and Crystal, each have a tile on the page with the
 games, with AI Plays and Macro. Any other game: AI Plays in Other Games.
+The tile of Gold, Silver and Crystal also has three shiny hunts (experimental): starters and gifts,
+wild Pokémon, and the egg of the Day Care. They run the game as fast as the computer can and read
+from its memory whether a Pokémon is shiny. Only the English games are known; another language is
+refused with a message.
 
 The game runs inside the program at its own speed and keeps running when you press "Reset Video".
 The game's own save (what it writes when you save in the game) goes next to the game as `.sav`, the

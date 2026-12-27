@@ -249,12 +249,20 @@ std::string MgbaBuiltIn::listen(){
 }
 
 
+MgbaBuiltIn::Lock::Lock(const MgbaBuiltIn& emulator)
+    : m_lock(emulator.m_lock, std::defer_lock)
+{
+    emulator.m_waiting++;
+    m_lock.lock();
+    emulator.m_waiting--;
+}
+
 MgbaBuiltIn::Frame MgbaBuiltIn::latest_frame() const{
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     return m_latest;
 }
 uint64_t MgbaBuiltIn::frames_run() const{
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     return m_frames_run;
 }
 void MgbaBuiltIn::set_speed(double speed){
@@ -322,10 +330,102 @@ bool MgbaBuiltIn::is_set_aside() const{
 }
 
 
+std::unique_ptr<MgbaBuiltIn::Drive> MgbaBuiltIn::drive(){
+    if (!ok()){
+        return nullptr;
+    }
+    {
+        const Lock lg(*this);
+        if (m_driven){
+            return nullptr;
+        }
+        m_driven = true;
+        m_held.reset();
+        m_pending.clear();
+    }
+    return std::unique_ptr<Drive>(new Drive(*this));
+}
+MgbaBuiltIn::Drive::Drive(MgbaBuiltIn& emulator)
+    : m_emulator(emulator)
+    , m_first(emulator.latest_frame().number)
+    , m_start(std::chrono::steady_clock::now())
+{}
+MgbaBuiltIn::Drive::~Drive(){
+    {
+        const Lock lg(m_emulator);
+        m_emulator.m_core->skip_pictures(0);
+        m_emulator.m_core->set_keys(0);
+        m_emulator.m_core->count_from(number());
+        m_emulator.m_held.reset();
+        m_emulator.m_pending.clear();
+        m_emulator.m_reset_clock = true;
+        m_emulator.m_driven = false;
+    }
+    m_emulator.m_cv.notify_all();
+}
+//  The frame that a console would be at by now.
+uint64_t MgbaBuiltIn::Drive::number() const{
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_start).count();
+    return m_first + (seconds > 0 ? (uint64_t)(seconds * MgbaCore::FRAMES_PER_SECOND) : 0);
+}
+void MgbaBuiltIn::Drive::run(uint16_t keys, uint32_t frames){
+    MgbaBuiltIn& emulator = m_emulator;
+    for (uint32_t c = 0; c < frames; c++){
+        while (emulator.m_waiting.load() > 0){
+            std::this_thread::yield();
+        }
+        std::lock_guard<Mutex> lg(emulator.m_lock);
+        MgbaCore& core = *emulator.m_core;
+        core.set_keys(keys);
+        core.run_frame();
+        emulator.m_frames_run++;
+        const uint64_t now = number();
+        core.count_from(now);
+        Frame& latest = emulator.m_latest;
+        if (now > latest.number || !latest.pixels){
+            auto pixels = std::make_shared<std::vector<uint32_t>>(latest.width * latest.height);
+            core.copy_frame(pixels->data());
+            latest.number = now;
+            latest.pixels = std::move(pixels);
+        }
+    }
+}
+std::vector<uint8_t> MgbaBuiltIn::Drive::read(uint32_t address, size_t bytes, int bank) const{
+    const Lock lg(m_emulator);
+    return m_emulator.m_core->read_bank(address, bytes, bank);
+}
+void MgbaBuiltIn::Drive::reset(){
+    const Lock lg(m_emulator);
+    m_emulator.m_core->reset();
+    m_emulator.m_core->count_from(number());
+}
+void MgbaBuiltIn::Drive::skip_pictures(int frames){
+    const Lock lg(m_emulator);
+    m_emulator.m_core->skip_pictures(frames);
+}
+std::vector<uint8_t> MgbaBuiltIn::Drive::state() const{
+    const Lock lg(m_emulator);
+    return m_emulator.m_core->save_state_bytes();
+}
+bool MgbaBuiltIn::Drive::set_state(const std::vector<uint8_t>& state){
+    const Lock lg(m_emulator);
+    const bool ok = m_emulator.m_core->load_state_bytes(state);
+    m_emulator.m_core->count_from(number());
+    return ok;
+}
+
+
 void MgbaBuiltIn::run_loop(){
     WallClock next = current_time();
     std::unique_lock<Mutex> lg(m_lock);
     while (!m_stopping){
+        if (m_driven){
+            //  A program runs the frames.
+            m_stalled = false;
+            m_reset_clock = true;
+            m_cv.wait_for(lg, std::chrono::milliseconds(50));
+            continue;
+        }
         const uint64_t frame = m_core->frame();
 
         //  Paced: hold at the granted frame until a later GRANT.
@@ -554,7 +654,7 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
 }
 
 std::string MgbaBuiltIn::command(std::string_view line){
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     bool bye = false;
     std::string reply = handle_line_locked(line, bye);
     if (bye && m_local_client){
@@ -563,7 +663,7 @@ std::string MgbaBuiltIn::command(std::string_view line){
     return reply;
 }
 bool MgbaBuiltIn::attach_local_client(){
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     if (m_client || m_local_client){
         return false;
     }
@@ -575,11 +675,11 @@ bool MgbaBuiltIn::attach_local_client(){
     return true;
 }
 std::vector<uint8_t> MgbaBuiltIn::save_data() const{
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     return m_core->save_data();
 }
 std::vector<uint8_t> MgbaBuiltIn::read_memory(uint32_t address, size_t bytes) const{
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     return m_core->read(address, bytes);
 }
 
@@ -592,27 +692,28 @@ void MgbaBuiltIn::on_listen_finished(const std::string& error_message){
     m_cv.notify_all();
 }
 void MgbaBuiltIn::on_connect(AbstractServerSocket::ConnectionPtr connection){
-    std::unique_lock<Mutex> lg(m_lock);
-    if (m_local_client){
-        lg.unlock();
-        const std::string busy = "ERR busy\n";
-        connection->send(busy.data(), busy.size(), std::chrono::seconds(5));
-        connection->close();
-        return;
+    {
+        const Lock lg(*this);
+        if (!m_local_client){
+            m_client = std::move(connection);
+            m_inbuf.clear();
+            m_grant.reset();
+            m_pending.clear();
+            m_held.reset();
+            m_logger.log("Built-in mGBA: client connected.");
+            return;
+        }
     }
-    m_client = std::move(connection);
-    m_inbuf.clear();
-    m_grant.reset();
-    m_pending.clear();
-    m_held.reset();
-    m_logger.log("Built-in mGBA: client connected.");
+    const std::string busy = "ERR busy\n";
+    connection->send(busy.data(), busy.size(), std::chrono::seconds(5));
+    connection->close();
 }
 void MgbaBuiltIn::on_receive_data(AbstractServerSocket::ConnectionPtr connection, const void* data, size_t bytes){
     std::vector<std::string> replies;
     bool bye = false;
     bool too_long = false;
     {
-        std::lock_guard<Mutex> lg(m_lock);
+        const Lock lg(*this);
         if (m_client != connection){
             return;
         }
@@ -644,14 +745,14 @@ void MgbaBuiltIn::on_receive_data(AbstractServerSocket::ConnectionPtr connection
     }
     if (bye || too_long){
         connection->close();
-        std::lock_guard<Mutex> lg(m_lock);
+        const Lock lg(*this);
         if (m_client == connection){
             drop_client_locked(bye ? "BYE" : "line too long");
         }
     }
 }
 void MgbaBuiltIn::on_disconnect(AbstractServerSocket::ConnectionPtr connection, const std::string& error_message){
-    std::lock_guard<Mutex> lg(m_lock);
+    const Lock lg(*this);
     if (m_client == connection){
         drop_client_locked(error_message.empty() ? std::string("end of stream") : error_message);
     }
@@ -1160,6 +1261,171 @@ public:
     }
 };
 
+//  A program plays the game itself, much faster than a console, while the
+//  controller's grants go on: both notice nothing of each other.
+class Test_MgbaBuiltIn_Drive : public UnitTest{
+public:
+    Test_MgbaBuiltIn_Drive()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - a program plays the game itself, faster than the console")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        std::mt19937 rng{std::random_device{}()};
+        MgbaBuiltIn::Options options;
+        options.rom_bytes = make_test_rom_gb(true, true);
+        options.first_port = (uint16_t)(20000 + rng() % 12000);
+        MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+        if (!emulator.ok()){
+            return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
+        }
+        MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+        try{
+            connection.open();
+            const uint64_t first = emulator.latest_frame().number;
+            connection.command(std::format("GRANT {}", first + 3));
+            uint64_t last = first;
+            {
+                const WallClock start = current_time();
+                const std::unique_ptr<MgbaBuiltIn::Drive> drive = emulator.drive();
+                check(drive != nullptr, "drives");
+                check(emulator.drive() == nullptr, "only one at a time");
+                if (!drive){
+                    return UnitTestResult(failures);
+                }
+                const uint64_t before = emulator.frames_run();
+                drive->run(0, 60);
+                check(emulator.frames_run() == before + 60, "exactly as many frames as asked, whatever the grant");
+                const std::vector<uint8_t> state = drive->state();
+                const std::vector<uint8_t> counter = drive->read(0xC008, 2);
+                check((drive->read(0xC004, 1)[0] & 1) == 1, "no key held");
+                drive->run(1, 200);
+                check((drive->read(0xC004, 1)[0] & 1) == 0, "A held");
+                const std::vector<uint8_t> later = drive->read(0xC008, 2);
+                check(later != counter, "the game's counter runs");
+                check(drive->set_state(state), "back to a moment with A");
+                drive->skip_pictures(7);
+                drive->run(1, 200);
+                check(drive->read(0xC008, 2) == later, "the same frames again, without all the pictures");
+                //  Meanwhile the client gets its answers, and the picture goes on
+                //  no faster than on a console.
+                bool answers = true;
+                bool forward = true;
+                for (int c = 0; c < 20; c++){
+                    drive->run(0, 10);
+                    const std::string reply = connection.command(std::format("GRANT {}", first + 3 + c));
+                    answers &= reply.starts_with("OK ");
+                    const uint64_t now = emulator.latest_frame().number;
+                    forward &= now >= last;
+                    last = now;
+                }
+                const double seconds = std::chrono::duration<double>(current_time() - start).count();
+                check(answers, "the client is answered");
+                check(forward && (double)(last - first) <= seconds * 60 + 2,
+                    std::format("{} pictures in {} seconds", last - first, seconds));
+                check(drive->set_state(state), "back to a moment");
+                check(drive->read(0xC008, 2) == counter, "the game's memory as it was then");
+                check(!drive->set_state(std::vector<uint8_t>(10)), "not to something else");
+                drive->reset();
+                check(drive->read(0xC000, 4, 0) == std::vector<uint8_t>(4, 0) || drive->read(0xC008, 2) != counter, "a reset");
+                last = emulator.latest_frame().number;
+            }
+            //  The controller has it again.
+            connection.command(std::format("GRANT {}", last + 40));
+            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            while (emulator.latest_frame().number != last + 40 && current_time() < deadline){
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            check(emulator.latest_frame().number == last + 40, std::format("runs to the grant {}, at {}", last + 40, emulator.latest_frame().number));
+            connection.close();
+        }catch (Exception& e){
+            check(false, "over TCP: " + e.message());
+        }
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+};
+
+//  Clients come and go while a program plays the game flat out.
+class Test_MgbaBuiltIn_DriveClients : public UnitTest{
+public:
+    Test_MgbaBuiltIn_DriveClients()
+        : UnitTest("AIPlaysAll::MgbaBuiltIn - clients connect and leave while a program plays the game")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        std::string failures;
+        auto check = [&](bool ok, const std::string& what){
+            if (!ok){
+                failures += what + "\n";
+            }
+        };
+        std::mt19937 rng{std::random_device{}()};
+        MgbaBuiltIn::Options options;
+        options.rom_bytes = make_test_rom_gb(true, true);
+        options.first_port = (uint16_t)(20000 + rng() % 12000);
+        MgbaBuiltIn emulator(logger, GlobalThreadPools::unlimited_normal(), std::move(options));
+        if (!emulator.ok()){
+            return UnitTestResult("The built-in mGBA did not start: " + emulator.error());
+        }
+        const std::unique_ptr<MgbaBuiltIn::Drive> drive = emulator.drive();
+        if (!drive){
+            return UnitTestResult("The game cannot be driven.");
+        }
+        std::atomic<bool> done{false};
+        std::thread player([&]{
+            while (!done.load()){
+                drive->run(0, 50);
+            }
+        });
+        auto wait_for = [](auto&& condition){
+            const WallClock deadline = current_time() + std::chrono::seconds(10);
+            while (!condition()){
+                if (current_time() > deadline){
+                    return false;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return true;
+        };
+        const WallClock start = current_time();
+        const uint64_t before = emulator.frames_run();
+        const int ROUNDS = 10;
+        for (int c = 0; c < ROUNDS && failures.empty(); c++){
+            //  A client in this program, as soon as the one over the socket is
+            //  gone. A second one is refused until it has said goodbye.
+            check(wait_for([&]{ return emulator.attach_local_client(); }), "a client in this program");
+            check(!emulator.attach_local_client(), "only one of them");
+            check(emulator.command("BYE") == "OK BYE", "its goodbye");
+
+            //  And one over the socket. (The server lets nobody in until the
+            //  connection of the one before is taken down.)
+            check(wait_for([&]{
+                try{
+                    MgbaLink::Connection connection(logger, GlobalThreadPools::unlimited_normal(), "127.0.0.1", emulator.port());
+                    connection.open();
+                    const bool ok = connection.command("STATUS").starts_with("OK frame=");
+                    connection.close();
+                    return ok;
+                }catch (Exception&){
+                    return false;
+                }
+            }), "a client over the socket is answered");
+        }
+        const double seconds = std::chrono::duration<double>(current_time() - start).count();
+        const uint64_t frames = emulator.frames_run() - before;
+        done = true;
+        player.join();
+        logger.log(std::format("{} rounds in {:.3f} s, {} frames", ROUNDS, seconds, frames));
+        //  (Each has to wait for a frame at the most: far less than this.)
+        check(seconds < 10, std::format("nobody waits long: {:.3f} s", seconds));
+        check(frames > 0, "the game goes on meanwhile");
+        return failures.empty() ? UnitTestResult(true) : UnitTestResult(failures);
+    }
+};
+
 //  A file that is no game: an error that says so, and nothing runs.
 class Test_MgbaBuiltIn_NoGame : public UnitTest{
 public:
@@ -1199,6 +1465,8 @@ void add_tests_MgbaBuiltIn(UnitTestDatabase& database){
     });
     database.add<Test_MgbaBuiltIn_File>();
     database.add<Test_MgbaBuiltIn_Aside>();
+    database.add<Test_MgbaBuiltIn_Drive>();
+    database.add<Test_MgbaBuiltIn_DriveClients>();
     database.add<Test_MgbaBuiltIn_NoGame>();
 }
 

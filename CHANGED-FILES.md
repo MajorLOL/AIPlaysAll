@@ -1437,6 +1437,47 @@ AIPlaysAll's own:
 - M `SerialPrograms/Source/PanelLists.cpp` (a tile)
 - M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## Shiny hunts in Pokémon Gold, Silver and Crystal (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Gen2Memory.cpp`, `AIPlaysAll_Gen2Memory.h` (what the games keep in memory, with its test)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Gen2Shiny.cpp`, `AIPlaysAll_Gen2Shiny.h` (the hunt, its three programs and their tests)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/gen2-shiny.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_MgbaBuiltIn.cpp`, `AIPlaysAll_MgbaBuiltIn.h`, `AIPlaysAll_MgbaCore.cpp`, `AIPlaysAll_MgbaCore.h` (a program can run the game itself, faster than the console)
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp` (the programs in the tile)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Villager Hunter and Mew Stamps (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_VillagerHunter.cpp`, `AIPlaysAll_VillagerHunter.h`, `AIPlaysAll_VillagerNames.cpp`, `AIPlaysAll_VillagerNames.h` (with their tests), `Licenses/animal-crossing-MIT.txt`, `Resources/lang/*/villager-hunter.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_AnimalCrossing.cpp`, `AIPlaysAll_AnimalCrossing.h` (the program in the list)
+- A `SerialPrograms/Source/VideoGames/PokemonPokopia/Programs/PokemonPokopia_MewStamps.cpp`, `PokemonPokopia_MewStamps.h` (with their test), `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/pokopia-mew-stamps.json`
+- M `SerialPrograms/Source/VideoGames/PokemonPokopia/PokemonPokopia_Panels.cpp` (the program in the list)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Dragon Parts, New Pokémon Snap and Paper Mario (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/ZeldaTotK/Programs/ZeldaTotK_DragonParts.cpp`, `ZeldaTotK_DragonParts.h` (with their test)
+- M `SerialPrograms/Source/VideoGames/ZeldaTotK/ZeldaTotK_Panels.cpp` (the section Farming)
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_PokemonSnap.cpp`, `AIPlaysAll_PokemonSnap.h`, `AIPlaysAll_PaperMario.cpp`, `AIPlaysAll_PaperMario.h`, `AIPlaysAll_StillPicture.cpp`, `AIPlaysAll_StillPicture.h` (with their tests)
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/totk-dragon-parts.json`, `pokemon-snap.json`, `paper-mario.json`
+- M `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Games.cpp`, `ClaudePlays_Games.h`, `ClaudePlays_Program.cpp`, `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp` (a tile for Monster Hunter Stories 2 too)
+- M `SerialPrograms/Source/PanelLists.cpp` (three tiles)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Gifts and eggs on the 3DS (27 December 2026)
+
+- A `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DSPokemon.cpp`, `AIPlaysAll_3DSPokemon.h`, `AIPlaysAll_3DSPokemonAdapter.h`, `AIPlaysAll_3DSPokemonEyes.cpp`, `AIPlaysAll_3DSPokemonEyes.h`, `AIPlaysAll_3DSPokemonHunt.cpp`, `AIPlaysAll_3DSPokemonHunt.h`, `AIPlaysAll_3DSPokemonTest.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/3ds-pokemon.json`
+- M `SerialPrograms/Source/AIPlaysAll/AIPlaysAll_3DS.cpp` (the program in the tile of Ultra Sun and Ultra Moon), `AIPlaysAll_Home.cpp`, `AIPlaysAll_SelfTest.cpp`, M `SerialPrograms/Source/PanelLists.cpp` (the tile of X and Y)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
+## Let's Go: Hidden Item RNG (27 December 2026)
+
+- A `SerialPrograms/Source/VideoGames/PokemonLGPE/Programs/RNG/PokemonLGPE_HiddenItemRNG.cpp`, `PokemonLGPE_HiddenItemRNG.h`, `PokemonLGPE_HiddenItemRNG_Program.cpp`, `PokemonLGPE_HiddenItemRNG_Program.h`, `PokemonLGPE_HiddenItemRNG_Tests.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/lgpe-hidden-item-rng.json`
+- M `SerialPrograms/Source/VideoGames/PokemonLGPE/PokemonLGPE_Panels.cpp` (the program in the list)
+- M `SerialPrograms/Source/ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, M `SerialPrograms/cmake/SourceFiles.cmake`
+
 ## A serial port that does not open says why (24 December 2026)
 
 - M `Common/Cpp/SerialConnection/SerialConnection.cpp`, `SerialConnection.h`, `SerialConnectionPOSIX.h`, `SerialConnectionWinAPI.h`

@@ -13,6 +13,7 @@
 #include "AIPlaysAll_Vita.h"
 #include "AIPlaysAll_3DS.h"
 #include "AIPlaysAll_PokemonDS.h"
+#include "AIPlaysAll_3DSPokemon.h"
 #include "AIPlaysAll_Android.h"
 #include "AIPlaysAll_PhoneGame.h"
 
@@ -44,7 +45,7 @@ QStringList consoles_of_game(const QString& name){
         return QStringList{"vita"};
     }
     //  The list of the Nintendo 3DS (AIPlaysAll_3DS.h): over the network.
-    if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME || name == PokemonDS::LIST_NAME){
+    if (name == ThreeDS::LIST_NAME || name == ThreeDS::USUM_LIST_NAME || name == ThreeDS::XY_LIST_NAME || name == PokemonDS::LIST_NAME){
         return QStringList{"3ds"};
     }
     //  The list of another console (the AI Plays of the PlayStation 3 and
@@ -96,6 +97,7 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Ruby",            0xffc23048, 0xff2f62c0},
         {"Ultra Sun",       0xffe07a1c, 0xff3a4cc0},
         {" DS games",       0xff3c5aa8, 0xff8f94a3},
+        {" X and Y",        0xff2f6fb8, 0xffc23b4a},
         {"Arceus",          0xff5c6ea8, 0xff5c6ea8},
         {"Z-A",             0xff27a587, 0xff27a587},
         {"Pokopia",         0xffe2875c, 0xffe2875c},
@@ -110,7 +112,10 @@ void game_label_colors(const QString& name, QColor& first, QColor& second){
         {"Animal Crossing", 0xff3a8658, 0xfff0c94a},
         {"Hunter Rise",     0xff8c2b33, 0xffe0b04a},
         {"Hunter XX",       0xff6b4a24, 0xff4f7a5a},
+        {"Hunter Stories",  0xff2c667a, 0xffd9793a},
         {"Dragon Quest",    0xff6e7430, 0xff3f8fd0},
+        {" Snap",           0xff2c7d86, 0xfff2c22e},
+        {"Paper Mario",     0xff7c3a6e, 0xffe0b04a},
         {"Gale of Darkness", 0xff4a3a86, 0xff8a8f9c},
         {"Colosseum",       0xffa85a24, 0xffc8a04a},
         {"Android",         0xff3da35d, 0xff3da35d},

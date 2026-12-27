@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Let's Go! ピカチュウ・イーブイ、Hidden Item RNG。",
+ "Calculate when a hidden item in Cerulean Cave is a Master Ball, and pick it up then.": "ハナダのどうくつの隠しアイテムがいつマスターボールになるかを計算し、そのときに拾います。",
+ "<b>How it works:</b><br>Only a partner that is asleep shows the numbers of the game. Teach it Rest, let it use Rest in a battle against a trainer, and win while it still sleeps.<br>1. Save on the upper floor of your home, where nobody walks around, and run the step \"Find the numbers\". It restarts the game and reads some 90 times how the partner sleeps, which takes about ten minutes.<br>2. Walk to Cerulean Cave without closing the game and without waking up the partner. Use a Max Repel, stand right in front of a hidden item (the tail of the partner wags near one), and run the step \"Pick up the item\".<br>Hold one Joy-Con (right) in the game. Not tested on a console yet.": "<b>しくみ：</b><br>ゲームの乱数がわかるのは、相棒が眠っているときだけです。相棒に「ねむる」を覚えさせ、トレーナー戦で「ねむる」を使わせて、眠ったまま勝ってください。<br>1. 人が歩き回らない自宅の2階でセーブし、ステップ「Find the numbers」を実行します。ゲームを再起動して、相棒の眠り方を約90回読み取ります。10分ほどかかります。<br>2. ゲームを終了せず、相棒も起こさずに、ハナダのどうくつまで歩きます。ゴールドスプレーを使い、隠しアイテムのすぐ前に立って（近くにあると相棒がしっぽを振ります）、ステップ「Pick up the item」を実行します。<br>ゲームではJoy-Conを1本（右）だけ使います。ゲーム機ではまだ試していません。",
+ "<b>Step:</b>": "<b>ステップ：</b>",
+ "<b>Numbers of the Game:</b><br>The program fills this in. It holds until the game is closed.": "<b>ゲームの乱数の状態：</b><br>プログラムが入力します。ゲームを終了するまで有効です。",
+ "<b>Text for \"Sleeping Peacefully\":</b><br>The program fills this in: of the two texts about the sleep the one that is not the deep sleep.": "<b>「ぐっすり」のテキスト：</b><br>プログラムが入力します。眠りについての2種類のテキストのうち、「爆睡」ではないほうです。",
+ "<b>Search Range:</b><br>How many numbers the game may have used on the way to the item. More takes a few texts more.": "<b>探す範囲：</b><br>どうぐの場所へ行くまでに、ゲームが進めた可能性のある消費数です。大きくすると、読み取るテキストが少し増えます。",
+ "<b>Skip Days:</b><br>Set the date of the console ahead when the Master Ball is far away. One day uses about 130 numbers, one text only two.": "<b>日付を進める：</b><br>マスターボールまで遠いときに、本体の日付を進めます。1日で約130、テキスト1回では2しか進みません。",
+ "<b>Numbers until the Item:</b><br>How many numbers the game uses from the last text until it chooses the item. If you got another item, look in the log: it lists what each value would have given.": "<b>どうぐまでの消費数：</b><br>最後のテキストから、ゲームがどうぐを決めるまでの消費数です。別のどうぐが出たときはログを見てください。それぞれの値なら何が出ていたかが書かれています。",
+ "Numbers Found": "乱数の状態を特定",
+ "Item Picked Up": "どうぐを拾った"
+}

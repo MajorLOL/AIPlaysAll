@@ -7,6 +7,7 @@
  *  (ClaudePlays::GameOnlyList), next to AI Plays and Macro:
  *
  *    - Island Finder: in files of its own (AIPlaysAll_IslandFinder).
+ *    - Villager Hunter: in files of its own (AIPlaysAll_VillagerHunter).
  *    - Wish on stars: on a night with shooting stars, the right stick is held
  *      up (the player looks at the sky) and A is pressed now and then; a
  *      press while a star goes by is a wish, and every wish leaves a star
