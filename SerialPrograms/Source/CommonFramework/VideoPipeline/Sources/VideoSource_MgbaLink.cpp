@@ -45,7 +45,7 @@ constexpr std::chrono::milliseconds POLL_PERIOD(16);
 
 //  Forwards to "logger" every line but a repeat of the last one forwarded:
 //  a bridge that stays away fails the same way on every retry.
-class RepeatSuppressingLogger : public Logger{
+class RepeatSuppressingLogger final : public Logger{
 public:
     explicit RepeatSuppressingLogger(Logger& logger)
         : m_logger(logger)
