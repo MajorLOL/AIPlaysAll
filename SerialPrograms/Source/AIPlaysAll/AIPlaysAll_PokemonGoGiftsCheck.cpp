@@ -341,16 +341,16 @@ private:
     qsizetype m_rounds = 0;
 };
 
-//  A line of a pretend screen; all of its words are in the middle.
-Nav::Line line(const QString& text, int y){
+//  A line of a pretend screen; all of its words are at x (in the middle).
+Nav::Line line(const QString& text, int y, int x = 884){
     Nav::Line out;
     out.text = text;
-    out.x = 884;
+    out.x = x;
     out.y = y;
     for (const QString& word : text.split(' ')){
         Nav::Word w;
         w.text = word;
-        w.x = 884;
+        w.x = x;
         w.y = y;
         out.words.push_back(w);
     }
@@ -435,6 +435,9 @@ private:
 class GiftList : public FriendGame{
 public:
     enum class Gift{ THERE, SLOW, NONE };
+    //  What is on the screen after OPEN: the profile, scrolled to SEND GIFT; as it opens, without the name and the level of the friend (only the LEVEL of
+    //  FRIENDSHIP LEVEL is read); the same, and nothing can be read on it yet; or what was in the gift, until the screen is touched.
+    enum class Then{ PROFILE, NO_NAME, LATE, OVERVIEW };
 
     //  `anna`: is her gift there?  (Slow: her profile is there first, and the gift a moment later.)  `closes`: so many times the list is closed after a
     //  visit, and the map is on the screen.  `below`: the friends further down, who have a gift as well (no name: it cannot be read).
@@ -444,6 +447,9 @@ public:
     QStringList closers;                                //  a tap on one of these friends closes the list, every time
     bool dead_swipes = false;                           //  the first swipe after every visit does nothing
     qsizetype room = 1000;                              //  so many gifts fit in the bag
+    Then then = Then::PROFILE;
+    int middle = 0;                                     //  taps in the middle of the screen
+    int friendships = 0;                                //  ... that opened the page of the friendship level
 
     //  The rounds of one time that the gifts come (rounds()): the swipes of each of them down the list, whose gifts were opened, and C for every time that
     //  the bag was cleaned up.  Each of these makes room for `more` gifts.
@@ -513,7 +519,14 @@ public:
             return out;
         }
         case Screen::PROFILE:
-            return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
+            if (then == Then::PROFILE){
+                return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
+            }
+            return then == Then::LATE && t < m_open_at + 6.4 ? Nav::Lines() : Nav::Lines{line("HIP", 2046, 1038), line("LEVEL", 2046, 1193)};
+        case Screen::OVERVIEW:
+            return {line("YOU RECEIVED 3 POTIONS", 700)};
+        case Screen::FRIENDSHIP:
+            return {line(m_friend, 792), line("BONUS", 1628)};
         case Screen::EXIT:
             return {line("DO YOU WANT TO EXIT", 1000)};
         case Screen::FULL:
@@ -541,7 +554,16 @@ public:
             }
             m_opened << m_friend;
             m_gift_at = 0;
-            show(Screen::PROFILE);
+            m_open_at = t;
+            show(then == Then::OVERVIEW ? Screen::OVERVIEW : Screen::PROFILE);
+        }else if (x == CENTER.x && y == CENTER.y){
+            middle++;
+            if (m_screen == Screen::OVERVIEW){
+                show(Screen::PROFILE);
+            }else if (m_screen == Screen::PROFILE){
+                friendships++;
+                show(Screen::FRIENDSHIP);
+            }
         }
     }
     void drag(int, int, int, int) override{
@@ -557,6 +579,9 @@ public:
         switch (m_screen){
         case Screen::FULL:
             return show(Screen::GIFT);
+        case Screen::OVERVIEW:
+        case Screen::FRIENDSHIP:
+            return show(Screen::PROFILE);
         case Screen::GIFT:
             m_gift_at = 0;
             return show(Screen::PROFILE);
@@ -576,7 +601,7 @@ public:
     void gift_state_write(const QString&, const QByteArray& state) override{ m_memory = state; }
 
 private:
-    enum class Screen{ MAP, LIST, PROFILE, GIFT, FULL, EXIT };
+    enum class Screen{ MAP, LIST, PROFILE, GIFT, FULL, OVERVIEW, FRIENDSHIP, EXIT };
 
     void show(Screen screen){
         m_screen = screen;
@@ -593,6 +618,7 @@ private:
     Screen m_screen = Screen::MAP;
     QString m_friend;
     double m_gift_at = 0;                               //  the moment at which a slow gift opens
+    double m_open_at = 0;                               //  the moment of the last OPEN
     QStringList m_opened;
     bool m_dead = false;                                //  the next swipe does nothing
     QByteArray m_memory;
@@ -718,6 +744,37 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
         "did not come off -> 5, came off -> 0, did not come off -> 5, opened: EMMA GINA IVAN ANNA BERT DORA");
     check_places("the list is lost where the round started", 3, below, {"EMMA", "FRED"}, 1, "did not come off -> 0, opened: DORA");
     check_places("no friend can be read where the round starts", 12, QStringList(30, ""), {}, 3, "did not come off -> 4, did not come off -> 0, came off -> 0, opened: ANNA BERT");
+    //  25 to 27 December 2026: after 11 of the 52 gifts that were opened before one was sent, the page of the friendship level was open.
+    const auto check_open = [&](const char* what, GiftList::Then then, int taps){
+        GiftList list(GiftList::Gift::THERE, 0);
+        list.then = then;
+        const QString went = list.play();
+        const qsizetype overviews = list.kept.count("g_gift_overview.png");
+        if (went != "came off, opened: ANNA BERT, swipes: 2, at the map" || list.friendships != 0 || list.middle != taps || overviews != taps){
+            report << QString("FAILED: gifts, %1: the round '%2', %3 taps in the middle and not %4 (pictures kept: %5), and the friendship level opened %6 times")
+                .arg(what, went).arg(list.middle).arg(taps).arg(overviews).arg(list.friendships);
+            failed++;
+        }
+    };
+    check_open("after OPEN the profile is there", GiftList::Then::PROFILE, 0);
+    check_open("after OPEN the profile is there, and the name and the level cannot be read", GiftList::Then::NO_NAME, 0);
+    check_open("after OPEN the profile comes up a little later", GiftList::Then::LATE, 0);
+    check_open("after OPEN there is what was in the gift", GiftList::Then::OVERVIEW, 2);
+    //  What was read on the screens of the phone (the profile as it opens: put together from the one that was scrolled and the X button in front of it).
+    const auto check_profile = [&](const char* what, const Nav::Lines& lines, bool wanted){
+        if (is_profile(lines, "ANNA") != wanted){
+            report << QString("FAILED: gifts, %1: %2").arg(what, wanted ? "it is not taken for the profile" : "it is taken for the profile");
+            failed++;
+        }
+    };
+    check_profile("the profile, scrolled", {line("LEVEL 67", 1248, 226), line("FRIENDSHIP LEVEL", 1254, 908), line("TRADE", 2016, 677), line("TRADE", 2016, 1089), line("SEND GIFT", 1950, 198)}, true);
+    check_profile("the profile, scrolled, without SEND GIFT", {line("LEVEL 67", 1248, 226), line("FRIENDSHIP LEVEL", 1254, 908), line("BATTLE", 1950, 1503)}, true);
+    check_profile("the profile as it opens", {line("ANNA", 277, 334), line("LEVEL 67", 2046, 227)}, true);
+    check_profile("the profile as it opens, without the name", {line("LEVEL 67", 2018, 226), line("F", 2024, 743), line("HIP", 2003, 1038), line("LEVEL", 2007, 1193)}, true);
+    check_profile("the profile as it opens, with the level of the friend only", {line("LEVEL 67", 2018, 226)}, false);
+    check_profile("the page of the friendship level", {line("ANNA", 792), line("BONUS", 1628), line("TRADE", 1748, 604), line("GYM BATTLE / RAID BATTLE", 2176, 569)}, false);
+    check_profile("the friend list", {line("ME", 221, 321), line("SOCIAL", 221, 1412), line("ANNA TODAY", 1144), line("ANNA SENT YOU A GIFT!", 1289)}, false);
+    check_profile("nothing that can be read", {}, false);
     //  The runs of 26 and 27 December 2026: the bag got full halfway down the list, the round read on to the end of it for 72 to 154 s, and the round
     //  after the clean-up read the same part again.
     const auto check_full = [&](const char* what, int fits, int more, bool cleaning, const char* wanted){

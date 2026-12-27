@@ -457,6 +457,23 @@ bool is_profile_top(const Nav::Lines& lines, const QString& name){
     return named && level;
 }
 
+bool is_profile(const Nav::Lines& lines, const QString& name){
+    if (is_friendship_screen(lines)){
+        return false;
+    }
+    if (is_profile_top(lines, name) || any_text(lines, {"SEND", "GIFT"})){
+        return true;
+    }
+    for (const Nav::Line& line : lines){
+        for (const Nav::Word& w : line.words){
+            if (w.text == "FRIENDSHIP" || (w.text == "LEVEL" && w.x > FRIENDSHIP_LEVEL_X)){
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 int profile_swipe_y(const Nav::Lines& lines, int y){
     std::optional<int> fy;
     for (const Nav::Line& line : lines){
@@ -528,6 +545,7 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
     }
 
     bool message_closed = false;                        //  a message over the gift (the bag is full, the limit of the day) was closed
+    bool tapped = false;                                //  the last thing that was done is a tap in the middle of the screen
     if (gift){
         std::optional<Button> btn = pill_button(img);
         if (!btn.has_value() && is_gift_screen(img)){
@@ -538,7 +556,7 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
             host.sleep(6);
             img = host.screenshot();
             host.save_picture("g_gift_opened.png", img);
-            const Nav::Lines lines = host.ocr_lines(img);
+            Nav::Lines lines = host.ocr_lines(img);
             if (is_gift_screen(img) && !any_text(lines, {"LIMIT"})){
                 host.log(QString("gifts: tapped OPEN for %1 but the gift screen is still open").arg(name));
                 host.back();
@@ -560,9 +578,18 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 host.log(QString::fromUtf8("gift from %1 opened ✔").arg(name));
                 //  Skip the item overview when it is still there, and leave the profile alone.  (10 to 23 December 2026: the profile was back
                 //  already, and after these taps the page of the friendship level was open, whenever there was a gift to send as well.)
-                for (int k = 0; k < 2 && !is_profile_top(lines, name); k++){
+                //  So look again before every tap.  (To 27 December the two taps came one after the other when the name or the level of the friend
+                //  could not be read on that one picture, and opened that page in 12 of 55 visits.)
+                for (int k = 0; k < OVERVIEW_TAPS && !is_profile(lines, name); k++){
+                    img = host.screenshot();
+                    lines = host.ocr_lines(img);
+                    if (is_profile(lines, name) || is_friendship_screen(lines)){
+                        break;
+                    }
+                    host.save_picture("g_gift_overview.png", img);
                     host.tap(CENTER.x, CENTER.y);
                     host.sleep(2);
+                    tapped = true;
                 }
             }
         }else{
@@ -586,13 +613,16 @@ bool visit_friend(Host& host, const Friend& f, bool want_open, bool want_send, S
                 continue;
             }
             lines = host.ocr_lines(img, 0, 2208);
-            if (is_friendship_screen(lines)){           //  a scroll opened the friendship level: close it, scroll again
+            if (is_friendship_screen(lines)){           //  a scroll (or a tap) opened the friendship level: close it, scroll again
                 host.save_picture("g_friendship_level.png", img);
-                host.log(QString("gifts: the friendship level of %1 opened instead of scrolling - closing it").arg(name));
+                host.log(QString(tapped ? "gifts: the tap to skip what was in the gift opened the friendship level of %1 - closing it"
+                    : "gifts: the friendship level of %1 opened instead of scrolling - closing it").arg(name));
+                tapped = false;
                 host.back();
                 host.sleep(2);
                 continue;
             }
+            tapped = false;
             const std::optional<int> by = label_y(lines);
             if (by.has_value() && *by < 450){           //  buttons too high (icon cut off): scroll back up
                 const int y = profile_swipe_y(lines, 900);

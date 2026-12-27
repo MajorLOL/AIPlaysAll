@@ -229,8 +229,8 @@ POINTS = [
                 "gifts: friend list not found", "gifts: not one friend was read on the list", "gifts: the list showed a gift from ",
                 "gifts: a part of the friend list gave no new name", "gifts: the friend list is gone after ",
                 "gifts: this round did not come off"],
-        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_send_nobutton",
-                     "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
+        "pictures": ["g_gifts_start", "g_friend_profile", "g_friend_wrong", "g_gift_selectN", "g_gift_opened", "g_gift_overview",
+                     "g_send_nobutton", "g_send_stuck", "g_send_failed", "g_friendship_level", "g_gift_none", "g_gifts_no_name", "g_gifts_lost",
                      "g_gifts_not_found"],
         "funcs": ["gifts_round", "visit_friend"],
         "stop": "Go back to the map and press Start: the gifts round starts again and skips the friends of "

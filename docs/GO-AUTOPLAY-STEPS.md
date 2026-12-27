@@ -190,7 +190,7 @@ Goes through the friend list: opens the gifts that friends sent and sends one to
 
 **In the log:** `gifts: checking friend list`, `gift from`, `gift sent to`, `gifts: done (today:`, `gifts: friend list not found`, `gifts: not one friend was read on the list`, `gifts: the list showed a gift from`, `gifts: a part of the friend list gave no new name`, `gifts: the friend list is gone after`, `gifts: this round did not come off`
 
-**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`, `g_gift_none.png`, `g_gifts_no_name.png`, `g_gifts_lost.png`, `g_gifts_not_found.png`
+**Picture:** `g_gifts_start.png`, `g_friend_profile.png`, `g_friend_wrong.png`, `g_gift_select<n>.png`, `g_gift_opened.png`, `g_gift_overview.png`, `g_send_nobutton.png`, `g_send_stuck.png`, `g_send_failed.png`, `g_friendship_level.png`, `g_gift_none.png`, `g_gifts_no_name.png`, `g_gifts_lost.png`, `g_gifts_not_found.png`
 
 **Then:** The map: Team GO Rocket, Pokémon, PokéStops.
 

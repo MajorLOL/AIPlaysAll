@@ -87,6 +87,8 @@ inline constexpr int FRIENDSHIP_ROW_BELOW = 250;        //  ... and this far bel
 inline constexpr int FRIENDSHIP_ROW_GAP = 200;          //  a scroll of the profile starts this far from that row
 inline constexpr int FRIENDSHIP_SWIPE_MIN_Y = 700;      //  (not higher: the name and the buttons at the top of the profile)
 inline constexpr int FRIENDSHIP_TRADE_X = 750;          //  TRADE left of this: the page of the friendship level (605), not the label of the profile (883)
+inline constexpr int FRIENDSHIP_LEVEL_X = 1000;         //  LEVEL right of this: the second word of FRIENDSHIP LEVEL on the profile (1193), not 'Level 40' (227)
+inline constexpr int OVERVIEW_TAPS = 2;                 //  after OPEN: this many taps at the most to skip the overview of what the gift held
 
 
 //  ---- the friends
@@ -188,6 +190,9 @@ bool back_to_list(Host& host);
 bool is_friendship_screen(const Nav::Lines& lines);
 //  The profile of `name` as it opens, not scrolled yet: the name at the top left, 'Level 40' at the bottom left.
 bool is_profile_top(const Nav::Lines& lines, const QString& name);
+//  The profile of `name`, as it opens or scrolled down: also known by FRIENDSHIP LEVEL and SEND GIFT, when the name or 'Level 40' was not read.  (As it
+//  opens the X button is in front of FRIENDSHIP, and only the LEVEL of it can be read.)
+bool is_profile(const Nav::Lines& lines, const QString& name);
 //  Where a scroll of the profile starts: y, unless the row FRIENDSHIP LEVEL is there (a drag that starts on it can open it); then above the row,
 //  or below it when the row is too high for that.
 int profile_swipe_y(const Nav::Lines& lines, int y);
