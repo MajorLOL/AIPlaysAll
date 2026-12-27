@@ -8,6 +8,8 @@
 #define PokemonAutomation_PokemonSwSh_BasicRNG_H
 
 #include <functional>
+#include <optional>
+#include <utility>
 #include <vector>
 #include "CommonFramework/Tools/VideoStream.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
@@ -96,6 +98,24 @@ std::vector<uint8_t> possible_npc_counts(
     Xoroshiro128PlusState current_state,
     uint64_t animations,
     uint8_t max_npcs
+);
+
+// AIPlaysAll
+struct NpcCount{
+    std::optional<uint8_t> npcs;    // Empty: no number fitted often enough.
+    size_t checks = 0;
+    size_t unexplained = 0;         // Checks that no number up to the maximum explains.
+};
+
+// Counts the NPCs from what they do to the RNG when the menu closes. "reopen_party" gets the current state,
+// closes the menu, opens it again and finds the new state: it returns that state and the number of animations
+// it played for it. Stops when one number, and only that one, fitted "needed" times.
+// "rng" ends at the state of the last check.
+NpcCount count_npcs(
+    Logger& logger,
+    Xoroshiro128Plus& rng,
+    uint8_t max_npcs, size_t max_checks, size_t needed,
+    const std::function<std::pair<Xoroshiro128PlusState, uint64_t>(Xoroshiro128PlusState)>& reopen_party
 );
 
 
