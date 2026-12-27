@@ -7,7 +7,9 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogTriangleDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_MainMenuDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/PokemonSwSh_YCommDetector.h"
@@ -15,7 +17,9 @@
 #include "VideoGames/PokemonSwSh/MaxLair/Framework/PokemonSwSh_MaxLair_State_Tests.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Inference/PokemonSwSh_MaxLair_Detect_BattleMenu.h"
 #include "VideoGames/PokemonSwSh/MaxLair/Program/PokemonSwSh_MaxLair_Run_EnterLobby.h"
+#include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h"
 #include "VideoGames/PokemonSwSh/Programs/AutoStory/PokemonSwSh_AutoStory_Tests.h"
+#include "VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_BasicRNG_Tests.h"
 #include "VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h"
 #include "PokemonSwSh_Tests.h"
@@ -40,6 +44,11 @@ void add_tests(UnitTestDatabase& database){
     NintendoSwitch::PokemonSwSh::add_tests_AutoStory(database);
     NintendoSwitch::PokemonSwSh::add_tests_BasicRNG(database);
     NintendoSwitch::PokemonSwSh::add_tests_OverworldRNG(database);
+    //  AIPlaysAll: the boxes, the Watt Trader and the Digging Duo.
+    NintendoSwitch::PokemonSwSh::add_tests_BoxCursorFinder(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxScreenReader(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxNavigation(database);
+    NintendoSwitch::PokemonSwSh::add_tests_BoxShinyFinder(database);
 }
 
 

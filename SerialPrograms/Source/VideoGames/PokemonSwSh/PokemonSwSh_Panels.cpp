@@ -22,6 +22,7 @@
 #include "Programs/General/PokemonSwSh_AutonomousBallThrower.h"
 #include "Programs/General/PokemonSwSh_DexRecFinder.h"
 #include "Programs/General/PokemonSwSh_BoxReorderNationalDex.h"
+#include "Programs/General/PokemonSwSh_BoxShinyFinder.h"
 
 #include "Programs/DateSpamFarmers/PokemonSwSh_DateSpam-WattFarmer.h"
 #include "Programs/DateSpamFarmers/PokemonSwSh_DateSpam-BerryFarmer.h"
@@ -126,6 +127,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<AutonomousBallThrower>());
     ret.emplace_back(make_SingleSwitchProgram<DexRecFinder>());
     ret.emplace_back(make_SingleSwitchProgram<BoxReorderNationalDex>());
+    //  AIPlaysAll
+    ret.emplace_back(make_SingleSwitchProgram<BoxShinyFinder>());
 
     ret.emplace_back("---- Date-Spam Farmers ----");
     ret.emplace_back(make_SingleSwitchProgram<WattFarmer>());

@@ -3902,6 +3902,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidCatchDetector.h
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.cpp
     Source/VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxCursorFinder.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEggDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxEmptySlotDetector.cpp
@@ -3910,6 +3912,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxGenderDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxNatureDetector.h
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.cpp
+    Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxScreenReader.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.cpp
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_BoxShinySymbolDetector.h
     Source/VideoGames/PokemonSwSh/Inference/PokemonSwSh_DialogBoxDetector.cpp
@@ -4181,6 +4185,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_AutonomousBallThrower.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxReorderNationalDex.h
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_BoxShinyFinder.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.cpp
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_ClothingBuyer.h
     Source/VideoGames/PokemonSwSh/Programs/General/PokemonSwSh_DexRecFinder.cpp
@@ -4226,6 +4232,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BasicCatcher.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxHelpers.h
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.cpp
+    Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_BoxNavigation.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.cpp
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterDetection.h
     Source/VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.cpp
