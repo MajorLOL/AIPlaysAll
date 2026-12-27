@@ -67,7 +67,7 @@ int rocket_fight(Loop::Host& host);
 namespace Loop{
 
 //  Plays the fights of tests/fixtures/rocketfight_golden.json.qz (what rocket_fight() of the Python code did on pictures of real fights) on the port and says
-//  in `report` what went another way.  The pictures are in `fixtures` (tests/fixtures), the data of the engine in `data` (models/battle_data.json).  Returns how
+//  in `report` what went another way.  The pictures are in `fixtures` (tests/fixtures), the data of the engine in `data` (tests/fixtures/battle_data_golden.json).  Returns how
 //  many fights went another way ("FAILED: ..." lines in `report` say which, the last line says how many were played).  (It is in the file of the check of
 //  the loop, which has the pretend phone of the fights.)
 int run_rocket_fight_checks(const QString& golden, const QString& fixtures, const QString& data, QStringList& report, bool stop_at_first = false);

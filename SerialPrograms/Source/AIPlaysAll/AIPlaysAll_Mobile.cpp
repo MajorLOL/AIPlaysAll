@@ -2477,7 +2477,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         QStringList engine;
         const int differ = PokemonGo::Battle::run_engine_checks(
             agent_folder + "/../tests/fixtures/engine_golden.json",
-            agent_folder + "/../models/battle_data.json",
+            agent_folder + "/../tests/fixtures/battle_data_golden.json",
             engine
         );
         for (const QString& line : engine){
@@ -2492,7 +2492,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         QStringList fights;
         const int differ = PokemonGo::Fight::run_fight_checks(
             agent_folder + "/../tests/fixtures/fight_golden.json.qz",
-            agent_folder + "/../models/battle_data.json",
+            agent_folder + "/../tests/fixtures/battle_data_golden.json",
             fights
         );
         for (const QString& line : fights){
@@ -2539,7 +2539,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
         const int differ = PokemonGo::Loop::run_loop_checks(
             agent_folder + "/../tests/fixtures/loop_golden.json.qz",
             agent_folder + "/../tests/fixtures",
-            agent_folder + "/../models/battle_data.json",
+            agent_folder + "/../tests/fixtures/battle_data_golden.json",
             loop
         );
         for (const QString& line : loop){
@@ -2776,7 +2776,7 @@ int run_mobile_test(QApplication& application, const QString& agent_folder){
     {
         QStringList fight_report;
         const int differ = PokemonGo::Loop::run_rocket_fight_checks(agent_folder + "/../tests/fixtures/rocketfight_golden.json.qz",
-            agent_folder + "/../tests/fixtures", agent_folder + "/../models/battle_data.json", fight_report);
+            agent_folder + "/../tests/fixtures", agent_folder + "/../tests/fixtures/battle_data_golden.json", fight_report);
         for (const QString& line : fight_report){
             if (line.startsWith("FAILED: ")){
                 check(false, line.mid(8));
