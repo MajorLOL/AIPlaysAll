@@ -17,6 +17,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_DateToucher.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_AutoHostNotification.h"
+#include "PokemonSwSh_RaidBanList.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_MultiHostTable.h"
 
 namespace PokemonAutomation{
@@ -49,6 +50,7 @@ private:
     MultiHostTable GAME_LIST;
     SimpleIntegerOption<uint8_t> FR_FORWARD_ACCEPT;
     MillisecondsOption FRIEND_ACCEPT_PAUSE;     //  AIPlaysAll
+    RaidBanList BAN_LIST;                       //  AIPlaysAll
 
     AutoHostNotificationOption HOSTING_NOTIFICATIONS;
     EventNotificationsOption NOTIFICATIONS;

@@ -19,6 +19,7 @@
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_DateToucher.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_Catchability.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_AutoHostNotification.h"
+#include "PokemonSwSh_RaidBanList.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -52,6 +53,7 @@ private:
     CatchabilitySelectorOption CATCHABILITY;
     SimpleIntegerOption<uint8_t> FRIEND_ACCEPT_USER_SLOT;
     MillisecondsOption FRIEND_ACCEPT_PAUSE;     //  AIPlaysAll
+    RaidBanList BAN_LIST;                       //  AIPlaysAll
     MillisecondsOption EXTRA_DELAY_BETWEEN_RAIDS0;
 
     SimpleIntegerOption<uint8_t> MOVE_SLOT;

@@ -116,7 +116,7 @@ void run_autohost(
     ConsoleHandle& console, ProControllerContext& context,
     Catchability catchability, uint8_t skips,
     const RandomCodeOption* raid_code, Milliseconds lobby_wait_delay,
-    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause,
+    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause, const RaidBanList& ban_list,
     uint8_t move_slot, bool dynamax, uint8_t troll_hosting,
     AutoHostNotificationOption& notifications,
     Milliseconds connect_to_internet_delay,
@@ -197,8 +197,17 @@ void run_autohost(
         host_online,
         accept_FR_slot,
         accept_FR_pause,
-        lobby_wait_delay
+        lobby_wait_delay,
+        ban_list
     );
+
+    //  AIPlaysAll: the game was not saved in the den. So the program closes it, and the
+    //  den is there again for the next raid.
+    if (raid_state.refused){
+        stats.add_refused();
+        env.log("Closing this raid: a player who joined is on the ban list.", COLOR_RED);
+        return;
+    }
 
     //  Start Raid
     pbf_press_dpad(context, DPAD_UP, 40ms, 360ms);

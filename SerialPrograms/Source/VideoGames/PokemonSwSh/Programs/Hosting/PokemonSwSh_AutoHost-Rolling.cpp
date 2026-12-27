@@ -147,6 +147,7 @@ AutoHostRolling::AutoHostRolling()
     PA_ADD_OPTION(DYNAMAX);
     PA_ADD_OPTION(TROLL_HOSTING);
     PA_ADD_OPTION(ALTERNATE_GAMES);
+    PA_ADD_OPTION(BAN_LIST);
     PA_ADD_OPTION(HOSTING_NOTIFICATIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -167,6 +168,8 @@ void AutoHostRolling::program(SingleSwitchProgramEnvironment& env, ProController
     const Milliseconds lobby_wait_delay = LOBBY_WAIT_DELAY0.get() < start_raid_delay
         ? 0ms
         : LOBBY_WAIT_DELAY0.get() - start_raid_delay;
+
+    BAN_LIST.check_setup(env.console);
 
     if (START_LOCATION.start_in_grip_menu()){
         grip_menu_connect_go_home(context);
@@ -194,7 +197,7 @@ void AutoHostRolling::program(SingleSwitchProgramEnvironment& env, ProController
             env, env.console, context,
             CATCHABILITY, SKIPS,
             &RAID_CODE, lobby_wait_delay,
-            HOST_ONLINE, FRIEND_ACCEPT_USER_SLOT, FRIEND_ACCEPT_PAUSE,
+            HOST_ONLINE, FRIEND_ACCEPT_USER_SLOT, FRIEND_ACCEPT_PAUSE, BAN_LIST,
             MOVE_SLOT, DYNAMAX, TROLL_HOSTING,
             HOSTING_NOTIFICATIONS,
             CONNECT_TO_INTERNET_DELAY0,

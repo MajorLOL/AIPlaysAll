@@ -4207,6 +4207,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.cpp
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_DenTools.h
     Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_LobbyWait.h
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.cpp
+    Source/VideoGames/PokemonSwSh/Programs/Hosting/PokemonSwSh_RaidBanList.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.cpp
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Calyrex.h
     Source/VideoGames/PokemonSwSh/Programs/NonShinyHunting/PokemonSwSh_StatsReset-Moltres.cpp

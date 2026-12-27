@@ -14,6 +14,7 @@
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_Catchability.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_AutoHostNotification.h"
 #include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_DenMonReader.h"
+#include "PokemonSwSh_RaidBanList.h"
 
 namespace PokemonAutomation{
     struct ProgramInfo;
@@ -47,7 +48,7 @@ void run_autohost(
     ConsoleHandle& console, ProControllerContext& context,
     Catchability catchability, uint8_t skips,
     const RandomCodeOption* raid_code, Milliseconds lobby_wait_delay,
-    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause,
+    bool host_online, uint8_t accept_FR_slot, Milliseconds accept_FR_pause, const RaidBanList& ban_list,
     uint8_t move_slot, bool dynamax, uint8_t troll_hosting,
     AutoHostNotificationOption& notifications,
     Milliseconds connect_to_internet_delay,

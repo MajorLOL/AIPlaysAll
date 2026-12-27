@@ -110,6 +110,7 @@ AutoHostMultiGame::AutoHostMultiGame()
     PA_ADD_OPTION(GAME_LIST);
     PA_ADD_OPTION(FR_FORWARD_ACCEPT);
     PA_ADD_OPTION(FRIEND_ACCEPT_PAUSE);
+    PA_ADD_OPTION(BAN_LIST);
     PA_ADD_OPTION(HOSTING_NOTIFICATIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
 
@@ -131,6 +132,8 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
     const Milliseconds lobby_wait_delay = LOBBY_WAIT_DELAY0.get() < start_raid_delay
         ? 0ms
         : LOBBY_WAIT_DELAY0.get() - start_raid_delay;
+
+    BAN_LIST.check_setup(env.console);
 
     std::vector<std::unique_ptr<MultiHostSlot>> list = GAME_LIST.copy_snapshot();
     //  AIPlaysAll: without a game the loop below would run forever and not hear Stop.
@@ -226,7 +229,7 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
                     : Catchability::MAYBE_UNCATCHABLE,
                 (uint8_t)game.skips,
                 game.use_raid_code ? &RAID_CODE : nullptr, lobby_wait_delay,
-                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0, FRIEND_ACCEPT_PAUSE,
+                HOST_ONLINE, fr_game.accept_FRs ? (uint8_t)fr_game.user_slot.current_value() : 0, FRIEND_ACCEPT_PAUSE, BAN_LIST,
                 game.move_slot, game.dynamax, 0,
                 HOSTING_NOTIFICATIONS,
                 CONNECT_TO_INTERNET_DELAY0,

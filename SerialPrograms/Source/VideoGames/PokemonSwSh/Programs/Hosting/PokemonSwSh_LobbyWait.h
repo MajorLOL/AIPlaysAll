@@ -15,6 +15,7 @@
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_AutoHosts.h"
 #include "VideoGames/PokemonSwSh/Inference/Dens/PokemonSwSh_RaidLobbyReader.h"
+#include "PokemonSwSh_RaidBanList.h"
 
 //#include <iostream>
 //using std::cout;
@@ -42,7 +43,8 @@ static RaidLobbyState raid_lobby_wait(
     bool HOST_ONLINE,
     uint8_t accept_FR_slot,
     Milliseconds accept_FR_pause,
-    Milliseconds lobby_wait_delay
+    Milliseconds lobby_wait_delay,
+    const RaidBanList& ban_list
 ){
     Milliseconds GAME_TO_HOME_DELAY_SAFE = GameSettings::instance().GAME_TO_HOME_DELAY_SAFE0;
     Milliseconds AUTO_FR_DURATION = GameSettings::instance().AUTO_FR_DURATION0;
@@ -56,11 +58,15 @@ static RaidLobbyState raid_lobby_wait(
     RaidLobbyReader inference(console.logger(), console.overlay());
     RaidLobbyState state;
 
+    //  AIPlaysAll: each time the lobby is read, the names are held against the ban list.
     auto read_lobby = [&]{
-        return inference.read(console.video().snapshot());
+        VideoSnapshot screen = console.video().snapshot();
+        RaidLobbyState lobby = inference.read(screen);
+        lobby.refused = banned_raider_in_lobby(console, context, screen, lobby, ban_list);
+        return lobby;
     };
     auto done_waiting = [&]{
-        return state.valid && state.raid_is_full() && state.raiders_are_ready();
+        return state.refused || (state.valid && state.raid_is_full() && state.raiders_are_ready());
     };
 
     if (HOST_ONLINE && accept_FR_slot > 0){
@@ -130,7 +136,7 @@ static RaidLobbyState raid_lobby_wait(
 //    context.wait_for_all_requests();
 
     while (true){
-        if (!state.valid || state.raiders_are_ready()){
+        if (state.refused || !state.valid || state.raiders_are_ready()){
             return state;
         }
         if (current_time() > deadline_lobby_limit){
