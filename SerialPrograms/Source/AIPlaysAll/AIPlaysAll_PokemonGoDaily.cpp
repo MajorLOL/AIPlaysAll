@@ -397,7 +397,9 @@ bool play_game(Host& host, State& state, const QString& package, QJsonObject& da
     }
     if (!state.done && !event_run && host.parties_due(package)){
         try{                                            //  (the battles fight with the saved party: first that one)
-            host.make_parties(package, beat, [&]{ return stop() || time_up(); });
+            if (!host.battles_wait()){                  //  (27 December 2026: two minutes of parties in each app, and then no battle could start)
+                host.make_parties(package, beat, [&]{ return stop() || time_up(); });
+            }
         }catch (const Flow::Interrupted&){
             throw;
         }catch (const std::exception& e){

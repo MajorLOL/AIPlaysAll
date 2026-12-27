@@ -114,6 +114,7 @@ struct Info{
     bool leave = false;                 //  the screen is left as it is (BACK could throw a reward away)
     bool catch_reward = false;          //  ... because a Pokémon of a reward is to be caught
     bool done_today = false;            //  the battles of today are done
+    bool storage_full = false;          //  the reward of the last set does not fit in the full Pokémon storage: no battle starts until there is room
     bool fight = false;                 //  a fight is on the screen (seen with `stay` only): nothing was pressed in it
     std::vector<std::pair<QString, int>> leagues;
     std::vector<std::pair<QString, int>> seen;      //  the party on the screen: name and CP (Nav::party_names())
@@ -168,6 +169,7 @@ struct Run{
     std::optional<bool> leave;          //  set when the party screen was not reached
     std::optional<bool> catch_reward;
     bool done_today = false;
+    bool storage_full = false;          //  see Info
 };
 
 //  Fights `count` battles one after the other: map -> party screen -> USE THIS PARTY -> fight -> next ... and goes back to the map

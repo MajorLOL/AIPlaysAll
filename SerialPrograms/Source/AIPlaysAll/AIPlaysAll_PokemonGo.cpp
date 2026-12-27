@@ -1044,7 +1044,9 @@ private:
             //  (As code: Discord takes the * of 4* and 3* for its own.)
             fields.emplace_back("Search for spare ones (look before you transfer):", "`" + std::string(PokemonGo::Teams::STORAGE_SEARCH) + "`");
             env.log(game + ": " + news.title().toStdString() + ". " + news.what().toStdString(), COLOR_ORANGE);
-            Discord::needs_person(news.title().toStdString(), fields, news.full);
+            if (!news.again){                           //  (once a day for each app, not at each run)
+                Discord::needs_person(news.title().toStdString(), fields, news.full);
+            }
         });
         //  Something that only the person can take away (a lock screen with a PIN): the run waits for them.
         bot.set_person_report([&env](const QString& title, const QString& what){
