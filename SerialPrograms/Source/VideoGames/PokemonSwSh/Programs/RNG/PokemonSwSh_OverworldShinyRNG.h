@@ -19,6 +19,7 @@
 #include "NintendoSwitch/Options/NintendoSwitch_StartInGripMenuOption.h"
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_EncounterBotOptions.h"
+#include "Pokemon/Options/Pokemon_IvJudgeOption.h"
 #include "Pokemon/Pokemon_NatureChecker.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_DateToucher.h"
 #include "VideoGames/PokemonSwSh/Options/PokemonSwSh_EncounterBotCommon.h"
@@ -59,11 +60,6 @@ private:
         LEFT,
         UP_LEFT,
     };
-    enum class MarkFilter{
-        ANYTHING,
-        ANY_MARK,
-        RARE_MARK,
-    };
 
     void return_to_overworld(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
     void open_party(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
@@ -76,13 +72,18 @@ private:
     ) const;
     std::optional<OverworldPokemon> advance_to_target(
         SingleSwitchProgramEnvironment& env, ProControllerContext& context,
-        Xoroshiro128Plus& rng, const FixedSpawnSearch& search
+        Xoroshiro128Plus& rng, const FixedSpawnSearch& search, const OverworldTargetFilter& filter
     ) const;
 
     //  Returns true if a battle started.
     bool walk_to_spawn(SingleSwitchProgramEnvironment& env, ProControllerContext& context) const;
 
-    bool is_wanted(const OverworldPokemon& pokemon) const;
+    //  AIPlaysAll: what the player wants, and how far that is on average.
+    OverworldTargetFilter target_filter() const;
+    void log_estimate(
+        SingleSwitchProgramEnvironment& env,
+        const FixedSpawnSearch& search, const OverworldTargetFilter& filter
+    ) const;
 
 private:
     StaticTextOption m_about;
@@ -95,8 +96,17 @@ private:
     BooleanCheckBoxOption MARK_CHARM;
     EnumDropdownOption<Direction> WALK_DIRECTION;
     MillisecondsOption WALK_TIME;
+    BooleanCheckBoxOption SHINY_NEEDED;
     EnumDropdownOption<NatureCheckerFilter> NATURE;
-    EnumDropdownOption<MarkFilter> MARK;
+    StaticTextOption IV_TEXT;
+    IVJudgeFilterOption IV_HP;
+    IVJudgeFilterOption IV_ATK;
+    IVJudgeFilterOption IV_DEF;
+    IVJudgeFilterOption IV_SPATK;
+    IVJudgeFilterOption IV_SPDEF;
+    IVJudgeFilterOption IV_SPEED;
+    EnumDropdownOption<OverworldMarkFilter> MARK;
+    IntegerEnumDropdownOption PERSONALITY_MARK;
     SimpleIntegerOption<uint32_t> MAX_ADVANCES;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
     TimeRollbackHoursOption TIME_ROLLBACK_HOURS;

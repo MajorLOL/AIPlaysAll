@@ -10,6 +10,7 @@
  */
 
 #include <bit>
+#include <cmath>
 #include <limits>
 #include "Common/Cpp/PrettyPrint.h"
 #include "PokemonSwSh_OverworldRNG.h"
@@ -332,6 +333,80 @@ std::optional<FixedSpawnTarget> find_fixed_spawn(
         current.next();
     }
     return ret;
+}
+
+
+FixedSpawnRates measure_fixed_spawn_rates(const FixedSpawnSearch& search, size_t advances){
+    //  Any state will do: the rates are the same everywhere.
+    Xoroshiro128Plus current(0x9f3c2d6e5a1b4870, XOROSHIRO_BOOT_S1);
+    size_t pokemon = 0;
+    size_t shiny = 0;
+    std::optional<OverworldPokemon> previous;
+    for (size_t c = 0; c < advances; c++){
+        Xoroshiro128Plus rng(current);
+        advance_menu_close(rng, search.num_npcs, search.weather, search.holding_direction);
+        for (size_t i = 0; i < search.extra_advances; i++){
+            rng.next();
+        }
+        const OverworldPokemon now = generate_fixed_spawn(rng, search.spawn, search.luck, search.weather);
+        const bool same = previous.has_value() &&
+            previous->pid == now.pid && previous->ec == now.ec &&
+            previous->nature == now.nature && previous->mark == now.mark;
+        if (!same){
+            pokemon++;
+            if (now.shiny){
+                shiny++;
+            }
+        }
+        previous = now;
+        current.next();
+    }
+    const double total = (double)std::max<size_t>(advances, 1);
+    FixedSpawnRates ret{(double)pokemon / total, (double)shiny / total};
+    if (shiny == 0){
+        //  Too few advances to see one: 16 shiny values of 65536.
+        ret.shiny = ret.pokemon / 4096;
+    }
+    return ret;
+}
+
+double average_advances_to_target(const FixedSpawnRates& rates, bool shiny_needed, double chance){
+    const double rate = (shiny_needed ? rates.shiny : rates.pokemon) * chance;
+    return rate > 0 ? 1 / rate : std::numeric_limits<double>::infinity();
+}
+
+double chance_within_advances(double average, double max_advances){
+    if (!(average > 0) || std::isinf(average)){
+        return 0;
+    }
+    return 1 - std::exp(-max_advances / average);
+}
+
+double total_advances_to_target(double average, double overhead, double value){
+    //  An attempt reads the state, and only advances if the target is at most "value" away: it
+    //  costs the overhead plus that distance. It works with the chance q.
+    if (!(average > 0) || std::isinf(average)){
+        return std::numeric_limits<double>::infinity();
+    }
+    const double beyond = std::exp(-value / average);
+    const double q = 1 - beyond;
+    if (q <= 0){
+        return std::numeric_limits<double>::infinity();
+    }
+    return (overhead + average * q - value * beyond) / q;
+}
+
+size_t best_max_advances(double average, double overhead, double max_value, double& total){
+    size_t best = 100;
+    total = std::numeric_limits<double>::infinity();
+    for (double value = 100; value <= max_value; value *= 1.02){
+        const double cost = total_advances_to_target(average, overhead, value);
+        if (cost < total){
+            total = cost;
+            best = (size_t)value;
+        }
+    }
+    return best;
 }
 
 
