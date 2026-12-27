@@ -12,6 +12,7 @@
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
+#include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_Camera.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
 #include "VideoGames/PokemonSwSh/ShinyHuntTracker.h"
 #include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
@@ -383,7 +384,7 @@ void ShinyHuntAutonomousOverworld::program(SingleSwitchProgramEnvironment& env, 
         //  Connect the controller.
         require_player(env.console, context, BUTTON_B);
     }
-    pbf_move_right_joystick(context, {0, -1}, 1000ms, 0ms);
+    pbf_move_camera(context, {0, -1}, 1000ms, 0ms);
 
     WallDuration TIMEOUT = WATCHDOG_TIMER0;
     WallDuration PERIOD = std::chrono::hours(TIME_ROLLBACK_HOURS);

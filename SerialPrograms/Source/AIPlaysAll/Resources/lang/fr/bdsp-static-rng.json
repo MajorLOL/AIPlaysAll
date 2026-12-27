@@ -1,0 +1,14 @@
+{
+ "@what": "AIPlaysAll : Static RNG (Diamant Étincelant et Perle Scintillante) avec le Parc Rosa Rugosa, les autres Pokémon fixes et les vagabonds.",
+ "RNG manipulation for stationary, single-encounter Pokémon.<br>Experimental: not tried on a Switch yet.": "Manipulation RNG pour les Pokémon à emplacement fixe que l'on ne rencontre qu'une fois.<br>Expérimental : pas encore essayé sur une Switch.",
+ "<b>Pokémon:</b><br>Where to save the game:<br>Azelf, Uxie, Dialga and Palkia: outside the cave or Spear Pillar.<br>Ramanas Park: in front of the empty pedestal, facing the camera, with the slate in the Bag. A slate for several Pokémon brings one of them at random.<br>The others: see \"Where You Meet It\" below. Rotom and Spiritomb: right in front of it, facing the camera.": "<b>Pokémon :</b><br>Où sauvegarder :<br>Créfadet (Azelf), Créhelf (Uxie), Dialga et Palkia : devant la grotte ou les Colonnes Lances.<br>Parc Rosa Rugosa (Ramanas Park) : devant le piédestal vide, face à la caméra, avec la tablette dans le sac. Une tablette pour plusieurs Pokémon en fait venir un au hasard.<br>Les autres : voir « Où tu le rencontres » ci-dessous. Motisma (Rotom) et Spiritomb : juste devant, face à la caméra.",
+ "Where You Meet It": "Où tu le rencontres",
+ "<b>From the save to the Pokémon:</b><br>Save where this works. Only people may be in sight there.": "<b>De la sauvegarde au Pokémon :</b><br>Sauvegarde là où cela marche. Seules des personnes peuvent y être visibles.",
+ "<b>Walk on for (milliseconds):</b><br>The Pokémon stops you, so too long is fine.": "<b>Continuer à marcher pendant (millisecondes) :</b><br>Le Pokémon t'arrête, donc trop long ne gêne pas.",
+ "<b>The Pokémon is then:</b>": "<b>Le Pokémon est alors :</b>",
+ "<b>A presses before the last one:</b><br>Count them once by hand. The last A press starts the battle, and that one is timed.": "<b>Appuis sur A avant le dernier :</b><br>Compte-les une fois à la main. Le dernier appui sur A lance le combat, et c'est lui qui est chronométré.",
+ "<b>People next to the Pokémon:</b><br>Count yourself, and anyone just off screen.": "<b>Personnes près du Pokémon :</b><br>Compte-toi aussi, ainsi que toute personne juste hors de l'écran.",
+ "<b>Draw the eye box next to the Pokémon too:</b><br>The first time you stand there, the program waits until you have drawn it.": "<b>Dessiner aussi le cadre de l'œil près du Pokémon :</b><br>La première fois que tu y es, le programme attend que tu l'aies dessiné.",
+ "Second Eye Box Ready": "Deuxième cadre de l'œil prêt",
+ "Eye Box Next to the Pokémon": "Cadre de l'œil près du Pokémon"
+}

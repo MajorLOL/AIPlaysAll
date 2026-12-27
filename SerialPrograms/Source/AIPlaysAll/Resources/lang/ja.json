@@ -1733,7 +1733,6 @@
  "Farm berries.": "きのみを集めます。",
  "<b>Number of Fetch Attempts:</b>": "<b>集める回数：</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>この回数集めるごとにセーブ：</b><br>（0にするとセーブしません）： ",
- "Farm berries using Feedback.": "画面のフィードバックを使ってきのみを集めます。",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>バトル終了のタイムアウト：</b><br>逃げたあと、フィールドに戻るまで待つ時間です。",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>木が揺れる音の間隔：</b><br>木が揺れる音と次の音の間がどれだけ空いたら、ゆっくりした揺れとみなすかをミリ秒で指定します。",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>木が揺れる音のタイムアウト：</b><br>木が揺れる音の検出を待つ時間（ミリ秒）です。",

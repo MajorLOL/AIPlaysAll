@@ -4,6 +4,7 @@
  *
  */
 
+#include "AIPlaysAll/AIPlaysAll_KeysAfterRun.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_NumberCodeEntry.h"
 #include "Pokemon/Pokemon_Strings.h"
@@ -41,9 +42,16 @@ FastCodeEntry::FastCodeEntry()
         LockMode::LOCK_WHILE_RUNNING,
         "0 ms"
     )
+    , KEYBOARD_AFTERWARDS(
+        "<b>Keyboard Afterwards:</b><br>When the code is in, the keyboard plays the console right away, as after \"Play with the keyboard\". "
+        "Escape gives it back to this page. Off: click the picture first.",
+        LockMode::LOCK_WHILE_RUNNING,
+        false
+    )
 {
     PA_ADD_OPTION(RAID_CODE);
     PA_ADD_OPTION(INITIAL_DELAY0);
+    PA_ADD_OPTION(KEYBOARD_AFTERWARDS);
 }
 
 void FastCodeEntry::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -58,6 +66,11 @@ void FastCodeEntry::program(SingleSwitchProgramEnvironment& env, ProControllerCo
         true,
         code, true
     );
+
+    if (KEYBOARD_AFTERWARDS){
+        context.wait_for_all_requests();
+        AIPlaysAll::ask_keys_after_run();
+    }
 }
 
 

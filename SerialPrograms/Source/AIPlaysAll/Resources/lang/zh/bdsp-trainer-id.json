@@ -1,0 +1,20 @@
+{
+ "@what": "AIPlaysAll：Trainer ID RNG（晶灿钻石／明亮珍珠）以玩家想要的 ID No. 开始新游戏。",
+ "Start a new game with the ID No. that you want, by watching Munchlax blink in the intro. Experimental: not tried on a Switch yet.": "通过观察开场中小卡比兽的眨眼，以你想要的 ID No. 开始新游戏。实验性：尚未在 Switch 上试过。",
+ "<b>How it works:</b><br>Only for a user without a save. The program never saves, but it closes the game, and with a save the game would then go on with that save.<br>1. Start a new game. Press A until the last text before you choose how you look: Munchlax is on screen and the text box has no arrow in its corner. Start this program there.<br>2. It watches Munchlax blink. After about ten minutes it knows every ID No. that is coming. If the ones you want are too far away, it closes the game and begins again.<br>3. At the right moment it picks your look and stops where you type your name. Type it, and answer Yes at once: Munchlax may blink again while you wait. Don't answer No, that changes your ID.<br>4. See the ID No. in the summary of your starter. Is it another one? Then run SID Finder there: it says how many advances after the seeds your ID was made. The log of this program says what to do with that number.": "<b>使用方法：</b><br>仅适用于没有存档的用户。程序从不存档，但会关闭游戏；如果有存档，游戏就会从该存档继续。<br>1. 开始新游戏。按 A 直到选择外貌之前的最后一段文字：画面上有小卡比兽，并且对话框的角落没有箭头。在那里开始此程序。<br>2. 它会观察小卡比兽眨眼。大约十分钟后，它就知道之后会出现的每个 ID No.。如果你想要的离得太远，它会关闭游戏并重新开始。<br>3. 它会在合适的时机选择你的外貌，并停在输入名字的地方。输入名字，然后立即回答“Yes（是）”：你等待时小卡比兽可能会再次眨眼。不要回答“No（否）”，那样会改变你的 ID。<br>4. 在初始宝可梦的能力页面查看 ID No.。如果是别的号码，就在那里运行 SID Finder：它会告诉你 ID 是在种子之后多少推进数时生成的。如何使用这个数字，请看此程序的日志。",
+ "<b>ID No.s you want:</b><br>Six digits each, with a comma between them. The more there are, the sooner one comes.": "<b>想要的 ID No.：</b><br>每个六位数字，用半角逗号（,）分隔。数量越多，越快出现。",
+ "<b>Six times the same digit:</b><br>Such as 777777.": "<b>六个相同的数字：</b><br>例如 777777。",
+ "<b>Six digits in a row:</b><br>Such as 123456 or 987654.": "<b>六个连续的数字：</b><br>例如 123456 或 987654。",
+ "<b>The same from back to front:</b><br>Such as 123321.": "<b>正着和倒着都一样：</b><br>例如 123321。",
+ "<b>At most two different digits:</b><br>Such as 122121.": "<b>最多两种不同的数字：</b><br>例如 122121。",
+ "<b>Below 1000:</b><br>000000 to 000999.": "<b>小于 1000：</b><br>000000 到 000999。",
+ "<b>Your look, steps to the right:</b><br>How often to press right, from the look that the game points at first.": "<b>你的外貌，向右的步数：</b><br>从游戏最先指向的外貌开始，按几次右。",
+ "<b>Your look, steps down:</b><br>How often to press down.": "<b>你的外貌，向下的步数：</b><br>按几次下。",
+ "<b>Restarts:</b><br>Close the game and begin again at most this often. 0 = never: then it waits for the first ID No. that you want, even if that takes days.": "<b>重新开始次数：</b><br>最多关闭游戏并重新开始这么多次。0 = 从不：此时会一直等待第一个你想要的 ID No.，即使需要好几天。",
+ "<b>Longest wait (minutes):</b><br>Begin again when the first ID No. that you want is farther away than this. 0 = let the program choose what is fastest on average.": "<b>最长等待时间（分钟）：</b><br>如果第一个你想要的 ID No. 比这更远，就重新开始。0 = 由程序选择平均最快的时间。",
+ "<b>What makes the ID:</b><br>The guides don't agree. The moment to press is the same for all three, but the later ones need a longer pause between two blinks. Choose a later one if your ID is sometimes right and sometimes not.": "<b>决定 ID 的操作：</b><br>各攻略说法不一。三种情况的按键时机相同，但越靠后的操作，两次眨眼之间需要的间隔越长。如果你的 ID 有时对有时不对，请选择靠后的一项。",
+ "<b>ID advances correction:</b><br>How many advances later than planned the game makes your ID. After a try, the log and SID Finder tell you what to fill in.": "<b>ID 推进数修正：</b><br>游戏生成 ID 比计划晚多少推进数。试过一次后，日志和 SID Finder 会告诉你该填什么。",
+ "<b>Wait after the blink:</b><br>From the blink to the A that opens the looks.": "<b>眨眼后的等待时间：</b><br>从眨眼到按下打开外貌选择的 A。",
+ "<b>Time to open the looks:</b><br>From that A until a look can be picked.": "<b>打开外貌选择的时间：</b><br>从按下该 A 到可以选择外貌。",
+ "Look Picked": "已选择外貌"
+}

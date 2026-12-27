@@ -1,0 +1,4 @@
+{
+ "@what": "AIPlaysAll : l'option Ability d'Egg Autonomous (Diamant Étincelant et Perle Scintillante) : ne garder que les Pokémon qui ont ce talent.",
+ "<b>Ability:</b><br>A hatched Pokémon that the table above keeps or stops for must also have this ability, or it is released. Shinies are always kept, whatever their ability is. Needs the Game Language.<br>The program looks at the summary for this, but only if everything else fits. Experimental: not tried on a Switch yet.": "<b>Talent (Ability) :</b><br>Un Pokémon éclos que le tableau ci-dessus garde, ou pour lequel il s'arrête, doit aussi avoir ce talent, sinon il est relâché. Les shiny sont toujours gardés, quel que soit leur talent. La langue du jeu (Game Language) est nécessaire.<br>Le programme regarde pour cela le résumé, mais seulement si tout le reste convient. Expérimental : pas encore essayé sur une Switch."
+}

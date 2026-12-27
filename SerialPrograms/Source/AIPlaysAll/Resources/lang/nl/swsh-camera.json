@@ -1,0 +1,6 @@
+{
+ "@what": "AIPlaysAll: Sword en Shield: omgekeerde camerabesturing in de spelinstellingen.",
+ "<font size=4><b>Camera Controls:</b></font> Set these the same as in the options of the game.": "<font size=4><b>Camerabesturing:</b></font> Zet deze hetzelfde als in de opties van het spel.",
+ "<b>Vertical Camera Inverted:</b><br>Check this if \"Vertical Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Verticale camera omgekeerd:</b><br>Vink dit aan als \"Vertical Camera Controls\" in de opties van het spel op \"Inverted\" staat.",
+ "<b>Horizontal Camera Inverted:</b><br>Check this if \"Horizontal Camera Controls\" is \"Inverted\" in the options of the game.": "<b>Horizontale camera omgekeerd:</b><br>Vink dit aan als \"Horizontal Camera Controls\" in de opties van het spel op \"Inverted\" staat."
+}

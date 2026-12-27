@@ -40,8 +40,7 @@ static std::vector<double> local_resting_levels(const std::vector<BlinkMatchSamp
         ).count();
     };
     double span = seconds_of(samples.size() - 1);
-    //  Blocks of 10 seconds, so gradual lighting changes (e.g. sunset) do not ruin the
-    //  template.
+    //  Blocks of 10 seconds, so gradual lighting changes (e.g. sunset) do not ruin the template.
     size_t blocks = (size_t)(span / 10.0);
     if (blocks < 2){
         std::fill(levels.begin(), levels.end(), blink_resting_match(samples));
@@ -90,8 +89,28 @@ static std::vector<double> local_resting_levels(const std::vector<BlinkMatchSamp
     return levels;
 }
 
+//  The resting level, found separately on each side of a long gap in the samples.
+//  The eye may be watched again in a new box after a gap, such as after interacting with a Pokemon,
+//  and its match level there can differ from before.
+static std::vector<double> resting_levels_by_stretch(const std::vector<BlinkMatchSample>& samples){
+    const WallDuration longest_gap = std::chrono::seconds(3);
+    std::vector<double> levels;
+    levels.reserve(samples.size());
+    size_t start = 0;
+    for (size_t i = 1; i <= samples.size(); i++){
+        if (i < samples.size() && samples[i].timestamp - samples[i - 1].timestamp <= longest_gap){
+            continue;
+        }
+        std::vector<BlinkMatchSample> stretch(samples.begin() + (ptrdiff_t)start, samples.begin() + (ptrdiff_t)i);
+        std::vector<double> stretch_levels = local_resting_levels(stretch);
+        levels.insert(levels.end(), stretch_levels.begin(), stretch_levels.end());
+        start = i;
+    }
+    return levels;
+}
+
 static std::vector<double> blink_depths(const std::vector<BlinkMatchSample>& samples){
-    std::vector<double> resting = local_resting_levels(samples);
+    std::vector<double> resting = resting_levels_by_stretch(samples);
 
     std::vector<double> depths;
     depths.reserve(samples.size());
@@ -332,30 +351,6 @@ static std::vector<uint64_t> assign_tick_indices(
         ticks.emplace_back(index < 0 ? 0 : (uint64_t)index);
     }
     return ticks;
-}
-
-
-void blink_stream_phases(
-    const std::vector<std::vector<BlinkEvent>>& streams,
-    double period_seconds,
-    std::vector<double>& phases
-){
-    phases.assign(streams.size(), 0.0);
-    if (!(period_seconds > 0) || streams.empty()){
-        return;
-    }
-    double earliest = streams[0].empty() ? 0 : streams[0][0].seconds;
-    for (const std::vector<BlinkEvent>& stream : streams){
-        if (stream.empty()){
-            return;
-        }
-        earliest = std::min(earliest, stream[0].seconds);
-    }
-    for (size_t c = 0; c < streams.size(); c++){
-        double phase = 0;
-        assign_tick_indices(streams[c], period_seconds, earliest, phase);
-        phases[c] = phase;
-    }
 }
 
 

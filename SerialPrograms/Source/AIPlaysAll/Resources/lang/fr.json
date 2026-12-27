@@ -1733,7 +1733,6 @@
  "Farm berries.": "Farme des baies.",
  "<b>Number of Fetch Attempts:</b>": "<b>Nombre de tentatives de récolte :</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>Sauvegarder toutes les N récoltes :</b><br>(zéro désactive la sauvegarde) : ",
- "Farm berries using Feedback.": "Farme des baies avec retour vidéo.",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>Délai de sortie de combat :</b><br>Après la fuite, attendre ce délai pour revenir au monde extérieur.",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>Intervalle de bruissement :</b><br>Temps entre deux bruissements pour considérer un bruissement lent, en ms.",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>Délai de bruissement :</b><br>Nombre de millisecondes d'attente pour détecter un bruissement.",

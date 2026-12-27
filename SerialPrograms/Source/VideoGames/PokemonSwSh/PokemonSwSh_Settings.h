@@ -23,6 +23,11 @@ class GameSettings : public BatchOption{
 public:
     static GameSettings& instance();
 
+    //  AIPlaysAll: how the camera is set in the options of the game. See pbf_move_camera().
+    SectionDividerOption m_camera_options;
+    BooleanCheckBoxOption VERTICAL_CAMERA_INVERTED;
+    BooleanCheckBoxOption HORIZONTAL_CAMERA_INVERTED;
+
     SectionDividerOption m_egg_options;
     BooleanCheckBoxOption AUTO_DEPOSIT;
     BooleanCheckBoxOption EGG_FETCH_EXTRA_LINE;
