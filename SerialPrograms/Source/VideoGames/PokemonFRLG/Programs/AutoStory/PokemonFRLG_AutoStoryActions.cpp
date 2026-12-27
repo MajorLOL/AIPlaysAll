@@ -232,11 +232,13 @@ int weakest_move_on_summary(StoryRuntime& rt, const std::vector<int>& prefer, bo
 //  "move" (its English name), by the names on the screen. False: not there, or
 //  not read. (An HM's place in the list is always the same at one point of the
 //  story; a TM's depends on which others were picked up and used.)
-bool find_in_tm_case(StoryRuntime& rt, const std::string& move){
+//  "hm": it is an HM. Its row has a picture in front and one digit, not two
+//  (GetTMNumberAndMoveString() in tm_case.c): the name starts 13 pixels on.
+bool find_in_tm_case(StoryRuntime& rt, const std::string& move, bool hm = false){
     //  The name of the move, right of "No03 ", in the game's 240x160 pixels
     //  (PokemonFRLG_TeachScreenReader.cpp reads the same place).
-    constexpr double NAME_LEFT = 110;
-    constexpr double NAME_WIDTH = 90;
+    const double NAME_LEFT = hm ? 123 : 110;
+    const double NAME_WIDTH = hm ? 77 : 90;
     std::string want = lower(move);
     std::replace(want.begin(), want.end(), ' ', '-');
 
@@ -6197,6 +6199,78 @@ void story_coins(StoryRuntime& rt, const StoryStep& step, const std::string& lab
             std::to_string(step.p0) + ").", COLOR_RED);
         break;
     }
+}
+
+
+
+StartMenuContext story_start_menu_kind(StoryRuntime& rt){
+    //  The first line of the list: POKeDEX, or POKeMON without one.
+    const ImageFloatBox FIRST_LINE(182 / 240., 7 / 160., 55 / 240., 16 / 160.);
+    open_start_menu(rt.console, rt.context);
+    std::string line;
+    for (int look = 0; look < 3; look++){
+        pbf_wait(rt.context, 200ms);
+        rt.context.wait_for_all_requests();
+        line = read_story_text(rt.console, FIRST_LINE, false);
+        if (line.find("ret") != std::string::npos){
+            //  RETIRE.
+            rt.console.log("The start menu is the one of the Safari Zone.");
+            return StartMenuContext::SAFARI_ZONE;
+        }
+        if (line.size() >= 5){
+            break;
+        }
+    }
+    return StartMenuContext::STANDARD;
+}
+
+
+StoryTeachMenu story_open_teach_menu(StoryRuntime& rt, const std::string& hm, int party_slot){
+    StoryMemoryScope memory_scope("TM Case");
+    ConsoleHandle& console = rt.console;
+    ProControllerContext& context = rt.context;
+    //  (The HM of SURF is found in the Safari Zone.)
+    open_bag_from_overworld(console, context, story_start_menu_kind(rt));
+    if (!select_bag_item(
+        rt, BagPocket::KEY_ITEMS, {"tms and", "holds tm", "and hms", "case that"}, {}, "TM CASE", false, false, true
+    )){
+        return StoryTeachMenu::NO_TM_CASE;
+    }
+    //  A: OPEN / REGISTER / CANCEL, cursor on OPEN. A: the TM Case.
+    press(context, BUTTON_A, 800ms);
+    press(context, BUTTON_A, 2500ms);
+    bool found = false;
+    for (int look = 0; look < 2 && !found; look++){
+        for (int i = 0; i < 30; i++){
+            pbf_press_dpad(context, DPAD_UP, 80ms, 80ms);
+        }
+        pbf_wait(context, 300ms);
+        found = find_in_tm_case(rt, hm, true);
+    }
+    if (!found){
+        return StoryTeachMenu::NO_HM;
+    }
+    //  A: USE / GIVE / EXIT, cursor on USE. A: the party menu (fades).
+    press(context, BUTTON_A, 800ms);
+    press(context, BUTTON_A, 2500ms);
+    context.wait_for_all_requests();
+    PartyMenuWatcher party(COLOR_RED);
+    if (wait_until(console, context, 4000ms, { party }) != 0){
+        return StoryTeachMenu::NO_PARTY_MENU;
+    }
+    //  (As in story_teach_hm().)
+    dpad(context, DPAD_LEFT, 500ms);
+    context.wait_for_all_requests();
+    //  DOWN from the last Pokemon goes to CANCEL, and from there to the first
+    //  one: that one would learn the move.
+    if (party_slot > (int)detect_last_occupied_party_slot(console) + 1){
+        return StoryTeachMenu::NO_SUCH_SLOT;
+    }
+    for (int i = 1; i < party_slot; i++){
+        dpad(context, DPAD_DOWN);
+    }
+    context.wait_for_all_requests();
+    return StoryTeachMenu::OPEN;
 }
 
 

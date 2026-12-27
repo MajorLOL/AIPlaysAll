@@ -26,6 +26,7 @@
 #include "PokemonFRLG_RngMessages.h"
 #include "PokemonFRLG_RngParity.h"
 #include "PokemonFRLG_RngStatsDatabase.h"
+#include "PokemonFRLG_WildPid.h"
 #include "PokemonFRLG_WildRng.h"
 
 namespace PokemonAutomation{
@@ -136,7 +137,8 @@ WildRng::WildRng()
     )    
     , RNG_METHOD(
         "<b>RNG Method:</b><br>"
-        "This should usually be set to Method1 for Grass encounters.<br>"
+        "This should usually be set to Method1 for Grass encounters. With a rod, Method4 is common too.<br>"
+        "The method decides the IVs, not the nature or whether it is shiny.<br>"
         "All RNG methods are checked during calibration regardless of this setting.",
         {
             {AdvRngMethod::Method1, "Method1", "Method1"},
@@ -331,7 +333,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
 
     const uint16_t TARGET_SEED = parse_seed(env.console, SEED);
     SeedsDatabase seeds_db(seeds_json_path(GAME_VERSION == GameVersion::firered, LANGUAGE));
-    const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS);
+    const SeedMatch seed_match = seeds_db.find_seed(TARGET_SEED, SOUND, SEED_RADIUS * WIDER_SEED_SEARCH);
     if (!seed_match.found){
         throw UserSetupError(env.console, "The target Seed was not found in the seed database for this game version, language, and sound setting.");
     }
@@ -396,6 +398,20 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     AdvWildPokemonResult target_result = searcher.generate_pokemon(SUPER_ROD);
     RNG_TARGET.set_target(target_result);
     log_target_pokemon(env.console, target_result);
+    if (base_species_slug(target_result.species) != "unown"){
+        const bool rod = ENCOUNTER_TYPE == EncounterType::oldrod
+            || ENCOUNTER_TYPE == EncounterType::goodrod
+            || ENCOUNTER_TYPE == EncounterType::superrod;
+        const size_t rejected_pids = count_rejected_pids(searcher.state);
+        env.log("PIDs that the game throws away for this target: " + std::to_string(rejected_pids));
+        const std::string warning = wild_pid_warning(rejected_pids, RNG_METHOD, rod);
+        if (!warning.empty()){
+            env.log(warning, COLOR_ORANGE);
+            //  Also when this page has just sent another one: that was about another target.
+            NOTIFICATION_STATUS_UPDATE.reset_rate_limit();
+            send_program_status_notification(env, NOTIFICATION_STATUS_UPDATE, warning);
+        }
+    }
 
     const RngCalibrations initial_calibrations = {
         RNG_CALIBRATION.seed_calibration / FRLG_FRAME_DURATION,
@@ -420,7 +436,8 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
     std::vector<AdvRngState> last_hits;
     // The game may use the right method on a later try with the same timing, but not on every frame.
     const AdvRngMethod TARGET_METHOD = RNG_METHOD;
-    const uint8_t MAX_OTHER_METHOD_HITS = 3;
+    // The same timing nearly always gives the same method.
+    const uint8_t MAX_OTHER_METHOD_HITS = 2;
     uint8_t other_method_hits = 0;
 
     while (true){
@@ -457,7 +474,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             env.log("Failed to find any matches 5 times in a row");
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::NO_ERROR_REPORT,
-                no_matches_message(RNG_CALIBRATION.seed_calibration),
+                no_matches_message(RNG_CALIBRATION.seed_calibration, SEED_RADIUS),
                 env.console
             ); 
             break;
@@ -617,7 +634,7 @@ void WildRng::program(SingleSwitchProgramEnvironment& env, ProControllerContext&
             MAX_HISTORY_LENGTH, MAX_RARE_CANDIES, AdvRngMethod::Any, safari_zone,
             stats.errors, NOTIFICATION_ERROR_RECOVERABLE,
             [&](AdvRngFilters& f){
-                return get_wild_search_results(env.console, searcher, f, SEED_VALUES, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
+                return get_wild_search_results(env.console, searcher, f, SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius, gender_threshold, SUPER_ROD);
             },
             [&](const std::vector<AdvRngState>& h){ RNG_CALIBRATION.set_hits(h); },
             [](const AdvRngFilters&){}, // WildRng intentionally does not refresh the filter display mid-loop

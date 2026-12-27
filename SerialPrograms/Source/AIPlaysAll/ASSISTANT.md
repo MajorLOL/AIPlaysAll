@@ -94,6 +94,11 @@ In **Pokémon Legends: Z-A** the program's own detectors for the screen also hav
 | `advance_text` | Gets through text and scenes until the player can move again. |
 | `close_menus` | Closes menus and text until the player stands free. |
 | `heal_at_nurse` | In a Pokémon Center: up to the nurse, and the party healed. |
+| `use_hm` | Uses CUT, SURF, STRENGTH, ROCK SMASH or WATERFALL on what is in the way next to the player, or FLASH in a dark cave: faces it, reads the question and says YES. When it does not work out, the result says what the game said and which badge the move needs. |
+| `teach_hm` | Teaches an HM from the TM Case. A Pokémon that knows four moves keeps them until the AI names the one to replace. In a detour of the Twitch chat and a rescue of the AutoStory no Pokémon learns a move. |
+| `fly_to` | Flies to a place of Kanto the player has been to. |
+| `elevator` | Rides an elevator to a floor and walks out: Silph Co., the Rocket Hideout, the Celadon Department Store, the Trainer Tower (down only: the game does nothing on its ROOFTOP). |
+| `push_boulder` | Pushes a boulder tile by tile, with STRENGTH first where it is not on yet. Stops when it does not go any further or falls into a hole, and says where the player stands. |
 | `save_game` | Saves the game. Only there when you allow saving. |
 | `wait`, `note`, `done` | Waits; writes a note down for itself; ends the session. |
 
@@ -220,6 +225,6 @@ AI Plays is in [ClaudePlays](ClaudePlays), on top of `Assistant_Play`:
 | `ClaudePlays_Games` | What each list's AI Plays tells the AI about its game. A new game is one more entry. |
 | `ClaudePlays_Program` | The program itself, the console with a Pro Controller and with a Joy-Con, the games' own save routines, and the list Other Games. |
 
-`VideoGames/PokemonFRLG/Programs/ClaudePlays` is the AI Plays of FireRed and LeafGreen: the same session, with the AutoStory's routines as its tools. `PokemonFRLG_ClaudeAdvice` there says when to heal and knows the texts that were heard before; `PokemonFRLG_AutoStorySceneText` makes one text of the pages of a conversation.
+`VideoGames/PokemonFRLG/Programs/ClaudePlays` is the AI Plays of FireRed and LeafGreen: the same session, with the AutoStory's routines as its tools. `PokemonFRLG_ClaudeRoutines` has those for HMs, Fly, elevators and boulders, which look at the screen for where they are instead of following the AutoStory's route (in the English and the Spanish game; the elevator in every language); `PokemonFRLG_ClaudeElevator.h` reads an elevator (where the player stands, the list of floors) from the picture. `PokemonFRLG_ClaudeAdvice` there says when to heal and knows the texts that were heard before; `PokemonFRLG_AutoStorySceneText` makes one text of the pages of a conversation.
 
 Everything runs in the thread of the interface, on Qt's event loop: a request never blocks it. (A program in which the AI plays runs in its own thread, like every program, and reaches the conversation through `Assistant_Play`.) The instructions and the list of tools stay the same for a whole conversation and its earlier messages are never changed, which keeps Anthropic's cache valid and is what the API asks for when the model thinks between tool calls.
