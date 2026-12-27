@@ -53,7 +53,7 @@ The whole list of today, and the lines of each change: `git remote add upstream 
 | `SerialPrograms/Source/VideoGames/PokemonHome` | 8 | 26 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonLA` | 15 | 47 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonLGPE` | 0 | 13 | 0 |
-| `SerialPrograms/Source/VideoGames/PokemonLZA` | 150 | 61 | 2 |
+| `SerialPrograms/Source/VideoGames/PokemonLZA` | 186 | 74 | 2 |
 | `SerialPrograms/Source/VideoGames/PokemonPokopia` | 0 | 4 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonRSE` | 29 | 18 | 0 |
 | `SerialPrograms/Source/VideoGames/PokemonSV` | 16 | 98 | 0 |
@@ -1059,6 +1059,9 @@ Not counted in the table above. Taken from dayfine's fork (MIT, [pull request #6
 - M `SerialPrograms/Source/NintendoSwitch/Programs/FastCodeEntry/NintendoSwitch_KeyboardCodeEntry.h`, `ComputerPrograms/ComputerPrograms_UnitTestRunner.cpp`, `SerialPrograms/CMakeLists.txt`, `SerialPrograms/cmake/SourceFiles.cmake`
 - M `.github/workflows/aiplaysall-windows.yml`, `aiplaysall-linux-mac.yml` (dayfine's frames for the tests)
 - A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/MysteryGift/`, `Inference/PokemonLZA_MysteryGiftScreens.*` (the free Vivillon, 27 December 2026)
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.*`, `Programs/PokemonLZA_RouteRunner.*`, `Programs/PokemonLZA_CatchFight.*`, `Programs/PokemonLZA_PartySelection.*`, `Programs/PokemonLZA_Programs_Tests.*`, `Programs/Farming/PokemonLZA_FlavorPowerMatching.*`, `Programs/NonShinyHunting/PokemonLZA_SameRatings.*`, `Programs/ShinyHunting/PokemonLZA_ShinyHunt_OwnRoute.*`
+- M `SerialPrograms/Source/VideoGames/PokemonLZA/PokemonLZA_Panels.cpp`, `PokemonLZA_Tests.cpp`, `Options/PokemonLZA_DonutBerriesOption.*`, `Programs/Farming/PokemonLZA_DonutMaker.*`, `Programs/Farming/PokemonLZA_RestaurantFarmer.*`, `Programs/NonShinyHunting/PokemonLZA_StatsReset.*`, `Programs/ShinyHunting/PokemonLZA_BeldumHunter.cpp`, `PokemonLZA_ShinyHunt_HyperspaceHunter.cpp`, `PokemonLZA_ShuttleRun.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RoyaleFarmer.*`, `PokemonLZA_RoyaleRun.*`, `PokemonLZA_RoyaleRun_Tests.*`, `Programs/NonShinyHunting/PokemonLZA_NewSpeciesFinder.*`, `PokemonLZA_NewSpeciesSearch.*`, `PokemonLZA_NewSpeciesSearch_Tests.*`, `Programs/MysteryGift/PokemonLZA_ClaimVivillonProfiles.*`, `PokemonLZA_ProfileClaims.*`, `PokemonLZA_ProfileClaims_Tests.*`, `Inference/PokemonLZA_LockTargetPlate.*` (Royale, new species and the Vivillon for each user, 27 December 2026)
 
 ## The AutoStory of Sword and Shield (experimental, 24 December 2026)
 

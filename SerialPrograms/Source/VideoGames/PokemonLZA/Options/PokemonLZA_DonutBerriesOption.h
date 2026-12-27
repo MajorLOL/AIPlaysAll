@@ -133,6 +133,10 @@ enum class Power_Level{
     two_three,
 };
 
+//  AIPlaysAll: the slug that FlavorPowerDetector gives for this power, with
+//  "any", "12" and "23" for what the player left open.
+std::string flavor_power_string(Flavor_Powers power, Power_Level level);
+
 struct FlavorPowerTableEntry{
     uint16_t limit;
     Flavor_Powers power_1;
@@ -204,6 +208,30 @@ public:
 
     std::vector<std::unique_ptr<EditableTableRow>> make_defaults();
 
+};
+
+
+//  AIPlaysAll: powers that make a donut worthless, whatever else is on it.
+class UnwantedFlavorPowerTableRow : public EditableTableRow{
+public:
+    UnwantedFlavorPowerTableRow(EditableTableOption& parent_table);
+    virtual std::unique_ptr<EditableTableRow> clone() const override;
+
+    std::string snapshot() const;
+
+public:
+    EnumDropdownCell<Flavor_Powers> power;
+    EnumDropdownCell<Power_Level> level;
+};
+
+
+class UnwantedFlavorPowerTable : public EditableTableOption_t<UnwantedFlavorPowerTableRow>{
+public:
+    UnwantedFlavorPowerTable();
+
+    std::vector<std::string> snapshot() const;
+
+    virtual std::vector<std::string> make_header() const override;
 };
 
 

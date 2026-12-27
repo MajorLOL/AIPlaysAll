@@ -153,29 +153,23 @@ std::vector<std::string> FlavorPowerTableEntry::get_entry_flavor_power_strings()
 }
 
 std::string FlavorPowerTableEntry::get_single_flavor_power_string(int power_index) const{
-    std::string selected_power;
-    Flavor_Powers power;
-    Power_Level level;
-
     switch (power_index){
     case 1:
-        power = power_1;
-        level = level_1;
-        break;
+        return flavor_power_string(power_1, level_1);
     case 2:
-        power = power_2;
-        level = level_2;
-        break;
+        return flavor_power_string(power_2, level_2);
     case 3:
-        power = power_3;
-        level = level_3;
-        break;
+        return flavor_power_string(power_3, level_3);
     default:
         throw InternalProgramError(
             nullptr, PA_CURRENT_FUNCTION, 
             "Invalid power index: " + std::to_string(power_index)
         );
     }
+}
+
+std::string flavor_power_string(Flavor_Powers power, Power_Level level){
+    std::string selected_power;
 
     switch (power){
     case Flavor_Powers::any:
@@ -278,10 +272,10 @@ std::string FlavorPowerTableEntry::get_single_flavor_power_string(int power_inde
         selected_power += "big-haul-power-";
         break;
     case Flavor_Powers::megacharge:
-        selected_power += "mega-charge-power-";
+        selected_power += "mega-power-charging-";
         break;
     case Flavor_Powers::megaconserve:
-        selected_power += "mega-conserve-power-";
+        selected_power += "mega-power-conservation-";
         break;
 
     case Flavor_Powers::catching_any:
@@ -621,7 +615,8 @@ FlavorPowerTable::FlavorPowerTable()
         "<br>A keep limit can be set for each donut. Make sure you have enough berries to make this many donuts!"
         "<br>A single donut can match and count towards the limit of multiple entries in the table."
         "<br>The order in which you list Flavor Powers 1, 2, and 3 does not matter."
-        "<br>Note: \"All Types\" means the All Types Power in-game. \"*\" means match any type for the specified power",
+        "<br>Note: \"All Types\" means the All Types Power in-game. It also counts as every single type. "
+        "\"*\" means match any type for the specified power",
         LockMode::LOCK_WHILE_RUNNING,
         make_defaults()
     )
@@ -644,6 +639,43 @@ std::vector<std::unique_ptr<EditableTableRow>> FlavorPowerTable::make_defaults()
     std::vector<std::unique_ptr<EditableTableRow>> ret;
     ret.emplace_back(new FlavorPowerTableRow(*this));
     return ret;
+}
+
+
+UnwantedFlavorPowerTableRow::UnwantedFlavorPowerTableRow(EditableTableOption& parent_table)
+    : EditableTableRow(parent_table)
+    , power(flavor_power_enum_database(), LockMode::LOCK_WHILE_RUNNING, Flavor_Powers::resistance_any)
+    , level(power_level_enum_database(), LockMode::LOCK_WHILE_RUNNING, Power_Level::any)
+{
+    PA_ADD_OPTION(power);
+    PA_ADD_OPTION(level);
+}
+std::unique_ptr<EditableTableRow> UnwantedFlavorPowerTableRow::clone() const{
+    auto ret = std::make_unique<UnwantedFlavorPowerTableRow>(parent());
+    ret->power.set(power);
+    ret->level.set(level);
+    return ret;
+}
+std::string UnwantedFlavorPowerTableRow::snapshot() const{
+    return flavor_power_string(power, level);
+}
+
+UnwantedFlavorPowerTable::UnwantedFlavorPowerTable()
+    : EditableTableOption_t<UnwantedFlavorPowerTableRow>(
+        "<b>Unwanted Powers:</b><br>"
+        "A donut with one of these powers is never kept, even when it matches the table above. Leave this empty to allow every power."
+        "<br>Note: \"All Types\" is only unwanted when you pick \"All Types\" or \"*\" here, not when you pick a single type.",
+        LockMode::LOCK_WHILE_RUNNING
+    )
+{}
+std::vector<std::string> UnwantedFlavorPowerTable::snapshot() const{
+    return EditableTableOption_t<UnwantedFlavorPowerTableRow>::snapshot<std::string>();
+}
+std::vector<std::string> UnwantedFlavorPowerTable::make_header() const{
+    return {
+        "Flavor Power",
+        "Level",
+    };
 }
 
 

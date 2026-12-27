@@ -10,6 +10,7 @@
 #include "Common/Cpp/Options/EnumDropdownOption.h"
 #include "Common/Cpp/Options/TimeDurationOption.h"
 #include "Common/Cpp/Options/SimpleIntegerOption.h"
+#include "Common/Cpp/Options/StaticTextOption.h"
 #include "CommonFramework/Notifications/EventNotificationsTable.h"
 #include "CommonTools/Options/LanguageOCROption.h"
 #include "NintendoSwitch/Options/NintendoSwitch_GoHomeWhenDoneOption.h"
@@ -17,6 +18,7 @@
 #include "NintendoSwitch/NintendoSwitch_SingleSwitchProgram.h"
 #include "Pokemon/Options/Pokemon_IvJudgeOption.h"
 #include "VideoGames/PokemonLZA/Options/PokemonLZA_BattleAIOption.h"
+#include "VideoGames/PokemonLZA/Options/PokemonLZA_RouteTable.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -53,6 +55,12 @@ private:
     );
     virtual void run_catch(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
     virtual void on_config_value_changed(void* object) override;
+
+    //  AIPlaysAll: Xerneas, Yveltal, Zygarde and Diancie.
+    bool is_strong_wild_one() const;
+    //  From the backup save to after the fight. True when there may be a catch.
+    bool fight_strong_wild_one(SingleSwitchProgramEnvironment& env, ProControllerContext& context);
+
     StartInGripOrGameOption START_LOCATION;
     GoHomeWhenDoneOption GO_HOME_WHEN_DONE;
 
@@ -67,8 +75,17 @@ private:
         MELMETAL,
         VOLCANION,
         HOOPA,
+        XERNEAS,
+        YVELTAL,
+        ZYGARDE,
+        DIANCIE,
     };
     EnumDropdownOption<GiftPokemon> POKEMON;
+
+    StaticTextOption STRONG_WILD_ONE_NOTES;
+    RouteTable ROUTE;
+    MillisecondsOption FIGHT_TIME_LIMIT;
+    SimpleIntegerOption<uint8_t> MISSES_BEFORE_BALL;
 
     SimpleIntegerOption<int8_t> RIGHT_SCROLLS;
     MillisecondsOption SCROLL_HOLD;
