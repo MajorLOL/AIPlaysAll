@@ -1737,7 +1737,6 @@
  "Farm berries.": "Farm bessen.",
  "<b>Number of Fetch Attempts:</b>": "<b>Aantal ophaalpogingen:</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>Opslaan na elk dit aantal keer ophalen:</b><br>(nul zet opslaan uit): ",
- "Farm berries using Feedback.": "Farm bessen met feedback.",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>Time-out gevecht verlaten:</b><br>Wacht na het vluchten zo lang om terug naar de overworld te gaan.",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>Ritselinterval:</b><br>Hoeveel tijd er tussen twee ritselgeluiden moet zitten om als langzaam ritselen te tellen, in ms.",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>Time-out ritselen:</b><br>Aantal milliseconden wachten om ritselen te herkennen.",

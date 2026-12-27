@@ -1738,7 +1738,6 @@
  "Farm berries.": "Consigue bayas.",
  "<b>Number of Fetch Attempts:</b>": "<b>Número de intentos de recogida:</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>Guardar cada este número de recogidas:</b><br>(cero desactiva el guardado): ",
- "Farm berries using Feedback.": "Consigue bayas con retroalimentación.",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>Tiempo límite para salir del combate:</b><br>Tras huir, espera este tiempo para volver al mapa.",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>Intervalo de crujido:</b><br>Tiempo que debe pasar entre dos crujidos para considerarlo crujido lento, en ms.",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>Tiempo límite de crujido:</b><br>Milisegundos de espera para detectar crujidos.",

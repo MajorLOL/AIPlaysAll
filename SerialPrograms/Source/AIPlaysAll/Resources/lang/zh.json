@@ -1738,7 +1738,6 @@
  "Farm berries.": "刷树果。",
  "<b>Number of Fetch Attempts:</b>": "<b>采集尝试次数：</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>每采集这么多次存档一次：</b><br>（设为 0 则不存档）： ",
- "Farm berries using Feedback.": "利用画面反馈刷树果。",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>离开对战的超时时间：</b><br>逃跑后，等待这么久以返回地图画面。",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>沙沙声间隔：</b><br>两次沙沙声之间要间隔多久才算作缓慢摇晃，单位为 ms。",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>沙沙声超时时间：</b><br>等待检测到沙沙声的毫秒数。",

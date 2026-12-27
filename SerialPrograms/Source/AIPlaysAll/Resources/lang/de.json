@@ -1738,7 +1738,6 @@
  "Farm berries.": "Beeren farmen.",
  "<b>Number of Fetch Attempts:</b>": "<b>Anzahl Sammelversuche:</b>",
  "<b>Save Every this Many Fetches:</b><br>(zero disables saving): ": "<b>Alle so viele Sammelvorgänge speichern:</b><br>(null schaltet Speichern aus): ",
- "Farm berries using Feedback.": "Beeren mit Feedback farmen.",
  "<b>Exit Battle Timeout:</b><br>After running, wait this long to return to overworld.": "<b>Timeout Kampf verlassen:</b><br>Nach der Flucht so lange auf die Rückkehr zur Oberwelt warten.",
  "<b>Rustling Interval:</b><br>How much time between two rustling sounds has to pass to be considered slow rustling in ms.": "<b>Raschel-Intervall:</b><br>Wie viel Zeit zwischen zwei Raschelgeräuschen vergehen muss, damit es als langsames Rascheln gilt, in ms.",
  "<b>Rustling Timeout:</b><br>Number of milliseconds to wait to detect rustling.": "<b>Raschel-Timeout:</b><br>Millisekunden Wartezeit zum Erkennen von Rascheln.",
