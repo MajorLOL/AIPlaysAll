@@ -111,7 +111,7 @@ public:
 //  testers' most common causes: a Seed Calibration far from 0 (left over from
 //  the old programs, where it meant something else), and the game's Button
 //  Mode or Sound not as the seeds assume.
-std::string no_matches_message(int64_t seed_calibration_ms);
+std::string no_matches_message(int64_t seed_calibration_ms, uint16_t seed_radius);
 
 }
 }

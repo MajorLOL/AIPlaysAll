@@ -4,7 +4,9 @@
  *
  */
 
+#include <climits>
 #include <cmath>
+#include <cstdlib>
 #include <utility>
 #include <sstream>
 #include <algorithm>
@@ -221,30 +223,77 @@ RngTimings prepare_timings(
 }
 
 
+std::vector<uint16_t> seeds_around(
+    const std::vector<uint16_t>& seed_values, int16_t seed_position,
+    int inner, int outer
+){
+    std::vector<uint16_t> ret;
+    for (size_t c = 0; c < seed_values.size(); c++){
+        const int distance = std::abs(int(c) - int(seed_position));
+        if (distance > inner && distance <= outer){
+            ret.emplace_back(seed_values[c]);
+        }
+    }
+    return ret;
+}
+
+std::vector<AdvRngState> widening_search(
+    Logger& logger,
+    const std::vector<uint16_t>& seed_values, int16_t seed_position, int seed_radius,
+    uint64_t advances, uint64_t advances_radius,
+    const std::function<std::vector<AdvRngState>(const std::vector<uint16_t>&, uint64_t, uint64_t)>& search
+){
+    std::vector<AdvRngState> search_hits;
+    auto look = [&](const std::vector<uint16_t>& seeds, uint64_t radius){
+        if (!seeds.empty()){
+            search_hits = search(seeds, advances - std::min(advances, radius), advances + radius);
+        }
+        return !search_hits.empty();
+    };
+
+    const std::vector<uint16_t> nearby = seeds_around(seed_values, seed_position, -1, seed_radius);
+    bool found = false;
+    for (int i = 0; i < 4 && !found; i++){
+        found = look(nearby, advances_radius * (uint64_t(1) << i));
+    }
+    //  A seed that is further off than expected says nothing about the advances: the plain range is enough.
+    for (int factor = 1; factor < WIDER_SEED_SEARCH && !found; factor *= 2){
+        found = look(
+            seeds_around(seed_values, seed_position, seed_radius * factor, seed_radius * factor * 2),
+            advances_radius
+        );
+        if (found){
+            logger.log(
+                "Found nothing within the Nearby Seed Radius, but something between " + std::to_string(seed_radius * factor)
+                + " and " + std::to_string(seed_radius * factor * 2) + " seeds from the target.",
+                COLOR_ORANGE
+            );
+        }
+    }
+    logger.log("Number of search hits: " + std::to_string(search_hits.size()));
+    return search_hits;
+}
+
+
 std::vector<AdvRngState> get_search_results(
     ConsoleHandle& console,
     AdvRngSearcher& searcher, 
     AdvRngFilters& filters,
     const std::vector<uint16_t>& SEED_VALUES,
+    int16_t SEED_POSITION,
+    int SEED_RADIUS,
     uint64_t ADVANCES, 
     uint64_t advances_radius,
     int16_t gender_threshold,
     uint16_t tid_xor_sid
 
 ){
-    std::vector<AdvRngState> search_hits;
-    for (int i=0; i<4; i++){
-        uint64_t adv_radius = advances_radius * (uint64_t(1) << i);
-        uint64_t min_adv = ADVANCES - std::min(uint64_t(ADVANCES), adv_radius);    
-        uint64_t max_adv = ADVANCES + adv_radius;
-        search_hits = searcher.search(filters, SEED_VALUES, min_adv, max_adv, gender_threshold, tid_xor_sid);
-        if (search_hits.size() > 0){
-            console.log("Number of search hits: " + std::to_string(search_hits.size()));
-            return search_hits;
+    return widening_search(
+        console.logger(), SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius,
+        [&](const std::vector<uint16_t>& seeds, uint64_t min_adv, uint64_t max_adv){
+            return searcher.search(filters, seeds, min_adv, max_adv, gender_threshold, tid_xor_sid);
         }
-    }
-    console.log("Number of search hits: " + std::to_string(search_hits.size()));
-    return search_hits;
+    );
 }
 
 std::vector<AdvRngState> get_wild_search_results(
@@ -252,6 +301,8 @@ std::vector<AdvRngState> get_wild_search_results(
     AdvRngWildSearcher& searcher, 
     AdvRngFilters& filters,
     const std::vector<uint16_t>& SEED_VALUES,
+    int16_t SEED_POSITION,
+    int SEED_RADIUS,
     uint64_t ADVANCES, 
     uint64_t advances_radius,
     int16_t gender_threshold,
@@ -259,19 +310,12 @@ std::vector<AdvRngState> get_wild_search_results(
     uint16_t tid_xor_sid
 
 ){
-    std::vector<AdvRngState> search_hits;
-    for (int i=0; i<4; i++){
-        uint64_t adv_radius = advances_radius * (uint64_t(1) << i);
-        uint64_t min_adv = ADVANCES - std::min(uint64_t(ADVANCES), adv_radius);    
-        uint64_t max_adv = ADVANCES + adv_radius;
-        search_hits = searcher.search(filters, SEED_VALUES, min_adv, max_adv, gender_threshold, super_rod, tid_xor_sid);
-        if (search_hits.size() > 0){
-            console.log("Number of search hits: " + std::to_string(search_hits.size()));
-            return search_hits;
+    return widening_search(
+        console.logger(), SEED_VALUES, SEED_POSITION, SEED_RADIUS, ADVANCES, advances_radius,
+        [&](const std::vector<uint16_t>& seeds, uint64_t min_adv, uint64_t max_adv){
+            return searcher.search(filters, seeds, min_adv, max_adv, gender_threshold, super_rod, tid_xor_sid);
         }
-    }
-    console.log("Number of search hits: " + std::to_string(search_hits.size()));
-    return search_hits;
+    );
 }
 
 std::vector<std::pair<AdvRngState,AdvRngState>> get_egg_search_results(
@@ -459,24 +503,40 @@ double get_seed_calibration_frames(
     const std::vector<uint16_t>& seed_values, 
     int16_t seed_position
 ){
-    double sum = 0;
-    uint16_t len = 0;
+    struct Hit{
+        int rows;       //  From the hit to the target.
+        double offset;
+    };
+    std::vector<Hit> found;
+    int closest = INT_MAX;
     for (size_t i=0; i<history.results.size(); i++){
         uint16_t seed = history.results[i].seed;
         int16_t position = -1;
         for (size_t j=0; j<seed_values.size(); j++){
-            if (seed == seed_values[j]){
+            // The same seed can be in the list twice: the closest one is the likeliest.
+            if (seed == seed_values[j]
+                && (position < 0 || std::abs(int(j) - seed_position) < std::abs(position - seed_position))
+            ){
                 position = int16_t(j);
-                break;
             }
         }
         if (position < 0){
             continue;
         }
-        double calibration = history.calibrations[i].seed_offset;
-        double offset = seed_position - position + calibration;
-        sum += offset;
-        len++;
+        const int rows = seed_position - position;
+        found.emplace_back(Hit{rows, rows + history.calibrations[i].seed_offset});
+        closest = std::min(closest, std::abs(rows));
+    }
+
+    //  The lists of FireRed leave out some frames, so a hit that is far away gives an offset that is a few frames
+    //  short. It brings the next reset close to the target. From then on only the close ones count.
+    double sum = 0;
+    uint16_t len = 0;
+    for (const Hit& hit : found){
+        if (std::abs(hit.rows) <= std::max(closest, 5)){
+            sum += hit.offset;
+            len++;
+        }
     }
 
     if (len == 0){
