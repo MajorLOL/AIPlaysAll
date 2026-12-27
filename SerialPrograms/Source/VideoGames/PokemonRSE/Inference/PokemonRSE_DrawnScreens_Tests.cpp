@@ -18,6 +18,7 @@
 #include "Common/Cpp/TestRunners/UnitTestDatabase.h"
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h"
+#include "VideoGames/PokemonRSE/PokemonRSE_ResetWait.h"
 #include "VideoGames/PokemonRSE/PokemonRSE_Settings.h"
 #include "VideoGames/PokemonRSE/Inference/Dialogs/PokemonRSE_FishingDetector.h"
 #include "VideoGames/PokemonRSE/Inference/Menus/PokemonRSE_BatteryDryDetector.h"
@@ -1079,6 +1080,57 @@ private:
 };
 
 
+//  The wait after a reset, for a game with and without a working clock.
+class Test_ResetWait : public UnitTest{
+public:
+    Test_ResetWait()
+        : UnitTest("PokemonRSE::ResetWait")
+    {}
+    virtual UnitTestResult run(Logger& logger, CancellableScope&) const override{
+        if (gba_frames(0) != Milliseconds(0) || gba_frames(1) != Milliseconds(16) || gba_frames(3600) != Milliseconds(60273)){
+            return "The length of a frame.";
+        }
+        if (gba_frames(MAX_RESET_WAIT_FRAMES) < std::chrono::minutes(59) || gba_frames(MAX_RESET_WAIT_FRAMES) > std::chrono::minutes(61)){
+            return "The longest wait.";
+        }
+        {
+            ResetWaitOption option(true);
+            for (size_t c = 0; c < 200; c++){
+                const Milliseconds wait = option.next(logger, false);
+                if (wait < Milliseconds(0) || wait > Milliseconds(5000) || option.FRAMES != 0){
+                    return "With a clock: 0 to 5 seconds, and nothing is counted.";
+                }
+            }
+        }
+        {
+            //  The message of the game is enough. A reset without it does not count.
+            ResetWaitOption option(true);
+            for (uint32_t c = 0; c < 200; c++){
+                if (option.next(logger, true) != gba_frames(c)){
+                    return "A dry battery: one frame more each time.";
+                }
+            }
+            option.next(logger, false);
+            if (option.FRAMES != 200){
+                return "A dry battery: only its own resets count.";
+            }
+        }
+        {
+            //  A next run goes on. After the longest wait: from the start.
+            ResetWaitOption option(true);
+            option.SAME_NUMBERS = true;
+            option.FRAMES.set(MAX_RESET_WAIT_FRAMES - 1);
+            for (uint32_t frames : {MAX_RESET_WAIT_FRAMES - 1, MAX_RESET_WAIT_FRAMES, (uint32_t)0, (uint32_t)1}){
+                if (option.next(logger, false) != gba_frames(frames)){
+                    return "Going on where the last run stopped.";
+                }
+            }
+        }
+        return true;
+    }
+};
+
+
 }
 
 
@@ -1128,6 +1180,8 @@ void add_tests_drawn_screens(UnitTestDatabase& database){
     }){
         database.add<Test_LeaveBattle>(setup);
     }
+
+    database.add<Test_ResetWait>();
 }
 
 

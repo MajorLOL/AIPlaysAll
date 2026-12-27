@@ -787,6 +787,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/Inference/PokemonRSE_DrawnScreens_Tests.h`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_LeaveBattle.h`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_ResetWait.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.cpp`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Navigation.h`
 - M `SerialPrograms/Source/VideoGames/PokemonRSE/PokemonRSE_Panels.cpp`
