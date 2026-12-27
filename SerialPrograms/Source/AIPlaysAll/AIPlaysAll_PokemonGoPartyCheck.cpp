@@ -139,17 +139,6 @@ struct Place{
 Place tile_place(size_t i){
     return Place{0.20 + 0.30 * (double)(i % 3), 0.34 + 0.17 * (double)(i / 3)};
 }
-cv::Mat list_picture(const std::vector<Pokemon>& shown, const QString& search){
-    cv::Mat img(H, W, CV_8UC3, CARD);
-    for (size_t i = 0; i < std::min<size_t>(shown.size(), 9); i++){
-        const Place p = tile_place(i);
-        text(img, QString::number(shown[i].cp), p.x, p.y, 2.0, INK);
-        text(img, shown[i].name, p.x, p.y + 0.10, 1.2, INK);
-    }
-    text(img, search, 0.5, 0.248, 1.5, INK);
-    pill(img, 0.90, 0.96, 0.53, 0.93, GREEN);
-    return img;
-}
 Nav::Lines list_lines(const std::vector<Pokemon>& shown){
     Nav::Lines out{line_of({{"TAGS", 0.27}, {"POKEMON", 0.73}}, 0.06), line_of({{"SEARCH", 0.5}}, 0.248)};
     for (size_t row = 0; row < 3; row++){
@@ -200,6 +189,15 @@ Nav::Lines fold_lines(const std::vector<Pokemon>& shown, const QString& search){
     out.push_back(line_of({{"CANCEL", 0.28}}, 0.878));
     return out;
 }
+//  The reader can miss the number of a tile that is alone in the list (27 December 2026: 1442 and 1441 when all but one tile were wiped out of a picture
+//  of the list; the letters alone, black on white, it reads).
+void lose_tile(Nav::Lines& lines, const cv::Mat& img){
+    cv::Mat gray;
+    cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);
+    if (cv::countNonZero((gray > 0) & (gray < 255)) > 0){
+        lines.erase(std::remove_if(lines.begin(), lines.end(), [](const Nav::Line& line){ return std::abs(line.y - py(FOLD_CP)) < 5; }), lines.end());
+    }
+}
 //  Does the search of the game show this one?  "Doublade&cp1497", "cp1395-1496,cp1500".
 bool shows(const QString& search, const Pokemon& one){
     static const QRegularExpression cp("^cp(\\d+)(?:-(\\d+))?$");
@@ -234,6 +232,7 @@ public:
     bool types = true;                          //  there is a keyboard to type with
     bool keeps = false;                         //  the list keeps the search when it is opened again
     bool leagues = false;                       //  the list of the leagues is on the screen
+    bool misses = false;                        //  the reader misses the number of a tile that is alone
     QString title = "HOLIDAY CUP: GREAT LEAGUE EDITION";     //  what is read of it on the party screen
     QString limit = "1.500";
     double key = 0;                             //  the time that one key takes
@@ -251,7 +250,11 @@ public:
         if (slot < 0 && !y1.has_value()){
             m_looks++;
         }
-        return Pretend::Game::ocr_lines(img, y0, y1, threshold);
+        Nav::Lines out = Pretend::Game::ocr_lines(img, y0, y1, threshold);
+        if (misses && slot >= 0 && found().size() == 1){
+            lose_tile(out, img);
+        }
+        return out;
     }
     QString ocr_line(const cv::Mat&, int) override{ return alone; }
     bool type_in(const QString& text, int erase) override{
@@ -361,7 +364,14 @@ private:
 };
 
 
-//  The PARTY tab: a long page of sections with cards, on an unfolded phone.
+//  The PARTY tab: a long page of sections with cards, on an unfolded phone.  Everything has the place that it has in the pictures of 27 December 2026.
+const double SLOT_X[3] = {0.304, 0.499, 0.694};             //  the middle of the slots, half their width, and their top and bottom under the name
+const double SLOT_HALF = 0.068;
+const double SLOT_Y[2] = {0.110, 0.219};
+const double PENCIL_X = 0.691;
+const double TRASH_X = 0.885;
+const double CROSS_Y = 0.928;                               //  the round X in the middle, over whatever is under it
+const double CROSS_R = 0.040;                               //  (part of the width)
 class Tab : public Pretend::Game{
 public:
     struct Card{
@@ -380,6 +390,7 @@ public:
         {"POWER SPOTS", {}},
     };
     std::vector<Pokemon> owns{{"Lapras", 1489}, {"Noctowl", 1497}, {"Lanturn", 1494}, {"Dialga", 4100}, {"Zacian", 4000}, {"Lugia", 3900}};
+    QJsonObject teams;                          //  the teams file
     QString dialog;                             //  "", "name" or "list"
     bool keyboard_first = true;                 //  the name is asked for with the keyboard open, as on the phone on 23 December
     bool enter_closes = true;                   //  ENTER closes the dialog (else only an OK does)
@@ -393,8 +404,8 @@ public:
     int opened = 0;                             //  how often the way from the map to this page was gone
     double at = 0;                              //  how far the page is scrolled
 
-    static constexpr double HEAD = 0.30;        //  the height of a section without its cards, and of a card
-    static constexpr double CARD_H = 0.33;
+    static constexpr double HEAD = 0.223;       //  the height of a section without its cards, and of a card
+    static constexpr double CARD_H = 0.368;
 
     //  Where everything is on the page, from its top.
     struct Spot{
@@ -406,7 +417,7 @@ public:
         std::vector<Spot> out;
         double y = 0.10;
         for (size_t s = 0; s < sections.size(); s++){
-            out.push_back(Spot{s, -1, y + 0.19 - at});
+            out.push_back(Spot{s, -1, y + 0.162 - at});
             y += HEAD;
             for (size_t c = 0; c < sections[s].cards.size(); c++){
                 out.push_back(Spot{s, (int)c, y + 0.04 - at});
@@ -425,7 +436,7 @@ public:
 
     cv::Mat picture() override{
         if (dialog == "list"){
-            return list_picture(found(), m_field);
+            return fold_picture(found(), m_field.isEmpty() ? QString("Search") : m_field);
         }
         cv::Mat img(H, W, CV_8UC3, cv::Scalar(255, 255, 255));
         fill(img, 0, 0.09, 0, 1, cv::Scalar(90, 40, 70));
@@ -440,18 +451,19 @@ public:
                 continue;
             }
             const Card& card = sections[s.section].cards[(size_t)s.card];
-            fill(img, std::max(s.y - 0.03, 0.09), std::min(s.y + 0.27, 1.0), 0.06, 0.94, cv::Scalar(238, 235, 215));
+            fill(img, std::max(s.y - 0.03, 0.09), std::min(s.y + 0.31, 1.0), 0.06, 0.94, cv::Scalar(238, 235, 215));
             text(img, card.name, 0.5, s.y, 1.6, INK);
-            cv::line(img, cv::Point(px(0.832), py(s.y + 0.008)), cv::Point(px(0.849), py(s.y - 0.008)), INK, 9, cv::LINE_AA);     //  the pencil
-            cv::rectangle(img, box(s.y - 0.008, s.y + 0.010, 0.876, 0.894), INK, 4);                                             //  the trash can
+            cv::line(img, cv::Point(px(PENCIL_X - 0.009), py(s.y + 0.008)), cv::Point(px(PENCIL_X + 0.008), py(s.y - 0.008)), INK, 9, cv::LINE_AA);
+            cv::rectangle(img, box(s.y - 0.008, s.y + 0.010, TRASH_X - 0.009, TRASH_X + 0.009), INK, 4);
             for (size_t i = 0; i < 3; i++){
-                const double x = 0.22 + 0.278 * (double)i;
-                fill(img, s.y + 0.09, std::min(s.y + 0.19, 1.0), x - 0.06, x + 0.06, cv::Scalar(255, 255, 255));
+                const double x = SLOT_X[i];
+                fill(img, std::min(s.y + SLOT_Y[0], 1.0), std::min(s.y + SLOT_Y[1], 1.0), x - SLOT_HALF, x + SLOT_HALF, cv::Scalar(255, 255, 255));
                 if (i < card.party.size()){
-                    text(img, QString::number(card.party[i].cp), x, s.y + 0.07, 1.8, INK);
+                    text(img, QString::number(card.party[i].cp), x, s.y + 0.09, 1.8, INK);
                 }
             }
         }
+        cv::circle(img, cv::Point(px(0.5), py(CROSS_Y)), px(CROSS_R), cv::Scalar(120, 130, 30), cv::FILLED, cv::LINE_AA);
         if (dialog == "name"){
             dimmed_page().copyTo(img);
             fill(img, 0.222, 0.777, 0.03, 0.97, cv::Scalar(248, 255, 250));
@@ -472,7 +484,7 @@ public:
     }
     Nav::Lines lines() override{
         if (dialog == "list"){
-            return list_lines(found());
+            return fold_lines(found(), m_field);
         }
         Nav::Lines out{line_of({{"BATTLE", 0.297}, {"PARTY", 0.704}}, 0.068)};
         if (dialog == "name"){
@@ -495,17 +507,30 @@ public:
                 continue;
             }
             const Card& card = sections[s.section].cards[(size_t)s.card];
-            out.push_back(line_of({{card.name.toUpper(), 0.5}, {"7", 0.86}}, s.y));
-            if (!card.party.empty() && s.y + 0.07 < 0.99){
+            //  (what the reader made of these on 27 December: the pencil is a 7 or nothing, the trash can UI, UII or UNG)
+            out.push_back(line_of({{card.name.toUpper().replace("AIP", "ALP"), 0.5}, {"7", PENCIL_X}, {s.card % 2 == 0 ? "UI" : "UNG", TRASH_X}}, s.y));
+            if (card.party.empty() && s.y + 0.067 < 0.99){
+                out.push_back(line_of({{"SELECT", 0.247}, {"YOUR", 0.349}, {"POKEMON!", 0.480}}, s.y + 0.067));
+            }else if (!card.party.empty() && s.y + 0.09 < 0.99){
                 std::vector<Said> numbers;
                 for (size_t i = 0; i < card.party.size(); i++){
-                    numbers.push_back(Said{"CP", 0.12 + 0.278 * (double)i});
-                    numbers.push_back(Said{QString::number(card.party[i].cp), 0.22 + 0.278 * (double)i});
+                    numbers.push_back(Said{"CP", SLOT_X[i] - 0.05});
+                    numbers.push_back(Said{QString::number(card.party[i].cp), SLOT_X[i] + 0.02});
                 }
-                out.push_back(line_of(numbers, s.y + 0.07));
+                out.push_back(line_of(numbers, s.y + 0.09));
             }
         }
         return out;
+    }
+    Nav::Lines ocr_lines(const cv::Mat& img, int y0, std::optional<int> y1, double threshold) override{
+        Nav::Lines out = Pretend::Game::ocr_lines(img, y0, y1, threshold);
+        if (dialog == "list" && found().size() == 1){
+            lose_tile(out, img);
+        }
+        return out;
+    }
+    QJsonObject load_teams() override{
+        return teams;
     }
     void touch(int x, int y) override{
         if (map){
@@ -531,21 +556,26 @@ public:
         }
         if (dialog == "list"){
             const std::vector<Pokemon> shown = found();
-            for (size_t i = 0; i < shown.size(); i++){
-                const Place p = tile_place(i);
-                if (in(x, y, p.y - 0.02, p.y + 0.12, p.x - 0.12, p.x + 0.12) && m_picked.size() < 3){
+            for (size_t i = 0; i < std::min(shown.size(), FOLD_TILES); i++){
+                const double middle = tile_place(i).x;
+                if (in(x, y, FOLD_CP - 0.02, FOLD_NAME + 0.01, middle - 0.12, middle + 0.12) && m_picked.size() < 3){
                     m_picked.push_back(shown[i]);
                 }
             }
-            if (in(x, y, 0.90, 0.96, 0.53, 0.93)){
+            m_typing = in(x, y, FOLD_FIELD - 0.02, FOLD_FIELD + 0.02, 0.05, 0.95);
+            if (in(x, y, 0.848, 0.908, 0.53, 0.93)){
                 if (done_fails-- > 0){
                     return;
                 }
                 sections[m_section].cards[(size_t)m_card].party = m_picked;
                 dialog.clear();
-            }else if (in(x, y, 0.90, 0.96, 0.15, 0.40)){
+            }else if (in(x, y, 0.848, 0.908, 0.15, 0.40)){
                 dialog.clear();
             }
+            return;
+        }
+        if (std::hypot(x - px(0.5), y - py(CROSS_Y)) < px(CROSS_R)){
+            map = true;                         //  (the X leaves the Battle screen)
             return;
         }
         for (const Spot& s : spots()){
@@ -566,20 +596,20 @@ public:
                 }
                 continue;
             }
-            if (std::abs(fy - s.y) < 0.02 && std::abs(x - px(0.840)) < px(0.018)){
+            if (std::abs(fy - s.y) < 0.02 && std::abs(x - px(PENCIL_X)) < px(0.018)){
                 m_section = s.section;
                 m_card = s.card;
                 open_name();
                 return;
             }
-            trash += std::abs(fy - s.y) < 0.02 && std::abs(x - px(0.885)) < px(0.018) ? 1 : 0;
-            for (int i = 0; i < 3; i++){
-                if (in(x, y, s.y + 0.09, s.y + 0.19, 0.16 + 0.278 * i, 0.28 + 0.278 * i)){
+            trash += std::abs(fy - s.y) < 0.02 && std::abs(x - px(TRASH_X)) < px(0.018) ? 1 : 0;
+            for (double slot : SLOT_X){
+                if (in(x, y, s.y + SLOT_Y[0], s.y + SLOT_Y[1], slot - SLOT_HALF, slot + SLOT_HALF)){
                     m_section = s.section;
                     m_card = s.card;
                     m_picked.clear();
                     m_field.clear();
-                    m_typing = true;
+                    m_typing = false;
                     dialog = "list";
                     return;
                 }
@@ -783,6 +813,15 @@ int run_party_checks(QStringList& report){
         const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
         check(info.ok && game.swaps == 1 && game.party[1].name == "Noctowl" && game.slot < 0, "Weezing is not changed for Noctowl: " + info.why);
         check(game.used == 0 && !game.map, "the walk to the party screen starts a fight or leaves the screen");
+    }
+    {   //  The reader misses the number of a tile that is alone, until it gets the letters alone.
+        Cup game({toxtricity, weezing, oricorio}, {weezing, toxtricity, noctowl, oricorio, skarmory, lanturn, Pokemon{"Lapras", 1489}});
+        game.misses = true;
+        game.teams = QJsonObject{{"ready", QJsonObject{{"Holiday Cup: Great League Edition", QJsonObject{{"team", QJsonArray{
+            QJsonObject{{"mon", QJsonObject{{"cp", 1489}}}, {"eval", QJsonObject{{"form_name", "Lapras"}, {"value", 90}}}}}}}}}}};
+        const Flow::Info info = Flow::open_menu(game, true, true, false, yes);
+        check(info.ok && game.swaps == 1 && game.party[1].name == "Lapras" && game.searched == QStringList{"Lapras&cp1489"},
+              "a tile alone in the list is not read: " + game.told.join(" / "));
     }
     {   //  The first one of the list may not take part either, and a second Toxtricity would be two of a kind.
         Cup game({toxtricity, weezing, oricorio}, {Pokemon{"Toxtricity", 1500}, skarmory, lanturn});
@@ -1032,9 +1071,9 @@ int run_party_checks(QStringList& report){
         check(plus.has_value() && std::abs(plus->first - px(0.907)) < 8 && std::abs(plus->second - py(spots[0].y)) < 8, "the + of a section is not found");
         check(!plus_spot(img, py(spots[1].y + 0.2)).has_value(), "a + is found where there is none");
         const std::optional<Nav::Spot> pencil = pencil_spot(img, py(spots[1].y));
-        check(pencil.has_value() && std::abs(pencil->first - px(0.840)) < 12, QString("the pencil is not found (%1)").arg(pencil.has_value() ? pencil->first : -1));
+        check(pencil.has_value() && std::abs(pencil->first - px(PENCIL_X)) < 12, QString("the pencil is not found (%1)").arg(pencil.has_value() ? pencil->first : -1));
         cv::Mat covered = img.clone();
-        fill(covered, spots[1].y - 0.03, spots[1].y + 0.03, 0.82, 0.86, cv::Scalar(238, 235, 215));
+        fill(covered, spots[1].y - 0.03, spots[1].y + 0.03, PENCIL_X - 0.02, PENCIL_X + 0.02, cv::Scalar(238, 235, 215));
         check(!pencil_spot(covered, py(spots[1].y)).has_value(), "the trash can is taken for the pencil");
         check(!plus_spot(cv::Mat(), 100).has_value() && !pencil_spot(cv::Mat(), 100).has_value(), "an empty picture has a + or a pencil");
     }
@@ -1064,6 +1103,44 @@ int run_party_checks(QStringList& report){
             check(std::abs(told.ok.second - 1259) <= 2 && std::abs(told.field.second - 1046) <= 2 && told.ok.first == 540 && told.cancel.has_value() == (lines.size() == 2),
                   QString("on a narrow phone OK is looked for at (%1, %2) and the field at (%3, %4)").arg(told.ok.first).arg(told.ok.second)
                       .arg(told.field.first).arg(told.field.second));
+        }
+    }
+
+    //  ---- the cards of the PARTY tab: what was read of the two pictures of 27 December (1768 x 2208), where the slots are on them (418 to 657 wide, 1178 to
+    //  1418 high under the card at 937), and those of a phone of 1080 x 2340.
+    {
+        const auto line = [](int y, std::vector<Nav::Word> words){
+            QStringList all;
+            for (Nav::Word& word : words){
+                word.y = y;
+                all << word.text;
+            }
+            return Nav::Line{all.join(' '), words[0].x, y, words};
+        };
+        const Nav::Line select = line(1898, {{"SELECT", 437, 0}, {"YOUR", 617, 0}, {"POKEMON!", 849, 0}});
+        const Nav::Lines two{line(714, {{"GREAT", 780, 0}, {"LEAGUE", 972, 0}}), line(936, {{"ALPLAYSALL", 882, 0}, {"7", 1216, 0}}),
+            line(1084, {{"SELECT", 437, 0}, {"YOUR", 617, 0}, {"POKEMON!", 849, 0}}), line(1750, {{"ALPLAYSALL", 882, 0}, {"7", 1216, 0}, {"UI", 1564, 0}}), select};
+        const Nav::Lines below{line(713, {{"GREAT", 780, 0}, {"LEAGUE", 972, 0}}), line(935, {{"NEW", 819, 0}, {"PARTY", 945, 0}, {"UI", 1564, 0}}),
+            line(1134, {{"CE", 448, 0}, {"1498", 577, 0}, {"CP", 794, 0}, {"1468", 925, 0}, {"CP", 1138, 0}, {"1497", 1267, 0}}), line(1202, {{"+", 1132, 0}}),
+            line(1465, {{"TOXTRICITY", 538, 0}, {"TOGEDEMARU", 882, 0}, {"ORICORIO", 1228, 0}}), line(1750, {{"ALPLAYSALL", 882, 0}, {"UI", 1564, 0}}), select};
+        const std::vector<Nav::PartyCard> both_own = Nav::party_cards(two, 714, 2097, 2208, 1768);
+        check(both_own.size() == 2 && both_own[0].y == 936 && both_own[1].y == 1750 && Nav::is_own_party(both_own[0].name) && Nav::is_own_party(both_own[1].name)
+              && both_own[0].cps.empty() && both_own[1].cps.empty(), QString("two empty parties of ours: %1 are read").arg(both_own.size()));
+        const std::vector<Nav::PartyCard> own_below = Nav::party_cards(below, 713, 2097, 2208, 1768);
+        check(own_below.size() == 2 && own_below[0].name == "NEW PARTY" && own_below[0].cps == std::vector<int>({1498, 1468, 1497}) && Nav::is_own_party(own_below[1].name),
+              QString("our empty party under another one: %1 are read").arg(own_below.size()));
+        //  (the trash can as a number; and an empty party with a name that the player chose)
+        const Nav::Lines odd{line(936, {{"ALPLAYSALL", 882, 0}, {"11", 1564, 0}}), line(1750, {{"MY", 820, 0}, {"TEAM", 940, 0}, {"UNG", 1564, 0}}), select};
+        const std::vector<Nav::PartyCard> cards = Nav::party_cards(odd, 713, 2097, 2208, 1768);
+        check(cards.size() == 2 && Nav::is_own_party(cards[0].name) && cards[1].name == "MY TEAM" && cards[1].cps.empty(), "the signs of a card are taken for its name");
+
+        const std::vector<Nav::Spot> wide = Nav::slot_spots(937, 1768, 2208);
+        const std::vector<Nav::Spot> narrow = Nav::slot_spots(1058 - 212, 1080, 2340);
+        for (int i = 0; i < 3; i++){
+            const Nav::Spot& at = wide[(size_t)i];
+            const Nav::Spot& on = narrow[(size_t)i];
+            check(std::abs(at.first - (537 + 345 * i)) < 40 && std::abs(at.second - 1298) < 40, QString("slot %1 of an unfolded phone is tapped at (%2, %3)").arg(i + 1).arg(at.first).arg(at.second));
+            check(std::abs(on.first - (238 + 300 * i)) < 10 && std::abs(on.second - 1162) < 10, QString("slot %1 of a narrow phone is tapped at (%2, %3)").arg(i + 1).arg(on.first).arg(on.second));
         }
     }
 
@@ -1152,6 +1229,93 @@ int run_party_checks(QStringList& report){
         const int made = Teams::make_battle_parties(tab, teams);
         check(made == 1 && holds(tab, 0, great) && tab.wrong_plus == 0 && tab.map && !tab.told.filter("is not there after DONE").isEmpty(),
               "after a DONE that does nothing the next party is not made: " + tab.told.join(" / "));
+    }
+    //  27 December: an empty party of ours was not seen under another one, and every run made one more.  The first of them is filled now, wherever it
+    //  stands, and the player's own stay as they are.
+    const Tab::Card players{"New Party", {{"Toxtricity", 1498}, {"Togedemaru", 1468}, {"Oricorio", 1497}}};
+    const Tab::Card own_empty{Nav::PARTY_NAME, {}};
+    const auto names = [](const Tab::Card& card){
+        QStringList has;
+        for (const Pokemon& p : card.party){
+            has << p.name;
+        }
+        return has;
+    };
+    for (const std::vector<Tab::Card>& there : {
+        std::vector<Tab::Card>{players, own_empty}, std::vector<Tab::Card>{own_empty, own_empty, own_empty}, std::vector<Tab::Card>{players, own_empty, own_empty, own_empty},
+        std::vector<Tab::Card>{players, players, Tab::Card{"Second", {}}, Tab::Card{"New Party", {}}, players, players, own_empty},
+    }){
+        for (const double roll : {1.0, 1.7}){
+            Tab tab;
+            tab.map = true;
+            tab.roll = roll;
+            tab.sections[0].cards = there;
+            const int made = Teams::make_battle_parties(tab, teams);
+            const std::vector<Tab::Card>& now = tab.sections[0].cards;
+            bool good = made == 2 && now.size() == there.size() && holds(tab, 2, master) && tab.trash == 0 && tab.map;
+            bool filled = false;
+            for (size_t i = 0; good && i < there.size(); i++){
+                const bool first = there[i].name == Nav::PARTY_NAME && !filled;
+                filled = filled || first;
+                good = now[i].name == there[i].name && names(now[i]) == (first ? great : names(there[i]));
+            }
+            check(good, QString("our empty party is not filled among %1 (roll %2, %3 made, %4 cards now): %5").arg(there.size()).arg(roll).arg(made).arg(now.size()).arg(tab.told.join(" / ")));
+        }
+    }
+    {   //  Long sections, as they are on the phone now (seven empty ones of ours) and longer: the card that was filled has no name of a section near it.
+        const std::vector<Tab::Card> seven{players, own_empty, own_empty, own_empty, own_empty, own_empty, own_empty, own_empty};
+        const std::vector<Tab::Card> last{players, players, players, players, players, own_empty};
+        for (const std::vector<Tab::Card>& there : {seven, last}){
+            for (const double roll : {1.0, 1.7, 2.1}){
+                Tab tab;
+                tab.map = true;
+                tab.roll = roll;
+                tab.sections[0].cards = there;
+                tab.sections[2].cards = {players, players, own_empty};
+                const int made = Teams::make_battle_parties(tab, teams);
+                const std::vector<Tab::Card>& all = tab.sections[0].cards;
+                check(made == 2 && all.size() == there.size() && names(all[there.size() == 8 ? 1 : 5]) == great && names(tab.sections[2].cards[2]) == master && tab.trash == 0,
+                      QString("two long sections, %1 cards and 3, roll %2: %3 made: %4").arg(there.size()).arg(roll).arg(made).arg(tab.told.join(" / ")));
+            }
+        }
+    }
+    {   //  No party of ours: a new one, and an empty one of the player stays empty.
+        Tab tab;
+        tab.map = true;
+        tab.sections[0].cards = {Tab::Card{"New Party", {}}, players, players};
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 2 && tab.sections[0].cards.size() == 4 && tab.sections[0].cards[0].party.empty() && holds(tab, 0, great) && holds(tab, 2, master),
+              QString("the new party is not made next to an empty one of the player (%1 made): %2").arg(made).arg(tab.told.join(" / ")));
+        //  ... also when the game makes a card without asking for a name: it cannot be told from the other one.
+        Tab old;
+        old.map = true;
+        old.asks_name = false;
+        old.sections[0].cards = {Tab::Card{"New Party", {}}};
+        const int others = Teams::make_battle_parties(old, teams);
+        check(others == 1 && old.sections[0].cards[0].party.empty() && old.sections[0].cards[0].name == "New Party" && holds(old, 2, master),
+              QString("an empty party of the player is filled (%1 made): %2").arg(others).arg(old.told.join(" / ")));
+    }
+    {   //  The end of a section is not seen: there can be a party of ours further on, so no new one.
+        Tab tab;
+        tab.map = true;
+        tab.sections.resize(3);
+        const int made = Teams::make_battle_parties(tab, teams);
+        check(made == 1 && holds(tab, 0, great) && tab.sections[2].cards.size() == 1 && !tab.told.filter("the end of the section is not found").isEmpty(),
+              QString("a new party is made without a look at the whole section (%1 made): %2").arg(made).arg(tab.told.join(" / ")));
+    }
+    {   //  When is there something to do?  A party of a league that has no team any more stays in the file.
+        Tab tab;
+        tab.teams = teams;
+        check(Teams::parties_due(tab), "no party is due before the first one is made");
+        const QJsonObject made{{"GREAT LEAGUE", QJsonArray{1489, 1497, 1494}}, {"MASTER LEAGUE", QJsonArray{4100, 4000, 3900}}, {"ULTRA LEAGUE", QJsonArray{2500, 2499, 2498}}};
+        tab.collection["parties"] = made;
+        check(!Teams::parties_due(tab), "a party of a league that is gone makes them due on every run");
+        QJsonObject other = made;
+        other["GREAT LEAGUE"] = QJsonArray{1489, 1497, 1499};
+        tab.collection["parties"] = other;
+        check(Teams::parties_due(tab), "another team is not due");
+        tab.teams = QJsonObject();
+        check(!Teams::parties_due(tab), "a party is due without a team");
     }
     {   //  A team that has to be powered up or evolved first gets no party.
         QJsonObject weak = teams;

@@ -117,6 +117,16 @@ const int REFUSED = 2;                                      //  the list stayed 
 }   //  namespace
 
 
+cv::Mat letters_only(const cv::Mat& shot){
+    if (!usable(shot)){
+        return shot;
+    }
+    cv::Mat gray, out;
+    cv::cvtColor(shot, gray, cv::COLOR_BGR2GRAY);
+    cv::cvtColor(gray >= DARK, out, cv::COLOR_GRAY2BGR);
+    return out;
+}
+
 const Nav::Word* search_word(const Nav::Lines& lines){
     for (const Nav::Line& line : lines){
         for (const Nav::Word& word : line.words){
@@ -422,7 +432,11 @@ QString swap_out(
         list = Flow::settled(host, 1.8);
         lines = host.ocr_lines(list, 0, std::nullopt);
         host.beat();
-        const std::vector<Tile> tiles = view();
+        std::vector<Tile> tiles = view();
+        if (tiles.empty()){                     //  (25 December: 'nothing read' three times, for searches that leave one tile)
+            lines = host.ocr_lines(letters_only(list), 0, std::nullopt);
+            tiles = view();
+        }
         QStringList shown;
         for (const Tile& tile : tiles){
             shown << QString("%1 CP %2").arg(tile.name).arg(tile.cp).trimmed();
@@ -651,7 +665,7 @@ std::optional<Nav::Spot> pencil_spot(const cv::Mat& shot, int card_y){
     const int w = shot.cols;
     const int y0 = std::clamp((int)(card_y - 0.016 * h), 0, h);
     const int y1 = std::clamp((int)(card_y + 0.016 * h), y0, h);
-    const int x0 = (int)(0.70 * w);
+    const int x0 = (int)(0.64 * w);             //  (27 December, a phone of 1768 x 2208: the pencil is at 0.69 of the width, the trash can at 0.885)
     const int x1 = (int)(0.915 * w);
     if (y1 - y0 < 8){
         return std::nullopt;

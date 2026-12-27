@@ -76,6 +76,9 @@ struct Tile{
 //  distance to it: on an unfolded phone the field is lower and the tiles are higher.
 std::vector<Tile> picker_tiles(const Nav::Lines& lines, int w, int h, int search_y = 0);
 
+//  The dark letters of a picture alone, black on white: for a second look at a list with only one tile, whose number the reader can miss.
+cv::Mat letters_only(const cv::Mat& shot);
+
 //  The word Search in the list of the Pokémon: nothing is typed there yet.
 const Nav::Word* search_word(const Nav::Lines& lines);
 //  CANCEL at the bottom: the list of the Pokémon is open (also when a search is in its field, Nav::party_screen() asks for the word Search too).
