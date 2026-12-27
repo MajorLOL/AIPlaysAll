@@ -1,0 +1,578 @@
+/*  PokemonLZA - Mystery Gift Tests
+ *
+ *  From: https://github.com/MajorLOL/AIPlaysAll
+ *
+ *  On the pictures of dayfine's GamePilot: its own captures of a Switch, with
+ *  everything that its readers do not look at made grey. The claim is played
+ *  against a made-up game that shows them.
+ *
+ */
+
+#include <algorithm>
+#include <format>
+#include <optional>
+#include <string>
+#include <vector>
+#include "Common/Cpp/CancellableScope.h"
+#include "Common/Cpp/TestRunners/UnitTest.h"
+#include "CommonFramework/ImageTypes/ImageRGB32.h"
+#include "CommonFramework/Language.h"
+#include "Tests/ImageUnitTest.h"
+#include "VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.h"
+#include "PokemonLZA_GiftClaim.h"
+#include "PokemonLZA_MysteryGift_Tests.h"
+
+namespace PokemonAutomation{
+namespace NintendoSwitch{
+namespace PokemonLZA{
+
+using namespace std::chrono_literals;
+
+namespace{
+
+using Kind = GiftScreen::Kind;
+using Text = GiftScreen::Text;
+
+std::string picture(const std::string& name){
+    if (name.starts_with("NintendoSwitch/")){
+        return name + ".png";
+    }
+    return std::format("PokemonLZA/{}{}.png", name.find('/') == std::string::npos ? "MysteryGift/" : "", name);
+}
+
+
+struct ScreenCase{
+    std::string file;
+    GiftScreen expected;
+};
+
+//  Not GamePilot's main menus of 360 lines: too small for MainMenuDetector.
+const ScreenCase SCREEN_CASES[] = {
+    {"menu-six-rows-cursor-on-1",            {.kind = Kind::MAIN_MENU, .row = 0}},
+    {"menu-six-rows-cursor-on-6",            {.kind = Kind::MAIN_MENU, .row = 5}},
+    {"MainMenuDetector/french_main_menu_True", {.kind = Kind::MAIN_MENU, .row = 0}},
+    {"MainMenuDetector/mac_main_menu_True",    {.kind = Kind::MAIN_MENU, .row = 0}},
+    {"gift-menu-ja-360p",                    {.kind = Kind::GIFT_MENU}},
+    {"gift-menu-ja-connected-message-360p",  {.kind = Kind::GIFT_MENU, .text = Text::LINE}},
+    {"gift-menu-ja-report-question-360p",    {.kind = Kind::GIFT_MENU, .text = Text::YES}},
+    {"gift-list-cursor-on-1",                {.kind = Kind::GIFT_LIST, .row = 0}},
+    {"gift-list-fr-cursor-on-1",             {.kind = Kind::GIFT_LIST, .row = 0}},
+    {"gift-list-zh-hans-cursor-on-1",        {.kind = Kind::GIFT_LIST, .row = 0}},
+    {"gift-list-ja-after-claim-360p",        {.kind = Kind::GIFT_LIST, .row = 0}},
+    {"gift-list-dimmed",                     {}},
+    {"gift-list-ja-choose-prompt-360p",      {.kind = Kind::GIFT_LIST, .text = Text::LINE, .row = 0}},
+    {"gift-list-ja-question-opening-360p",   {.kind = Kind::GIFT_LIST, .text = Text::LINE, .row = 0}},
+    {"gift-list-ja-stop-receiving",          {.kind = Kind::GIFT_LIST, .text = Text::LINE, .row = 0}},
+    {"gift-list-ja-stop-receiving-yes-360p", {.kind = Kind::GIFT_LIST, .text = Text::YES, .row = 0}},
+    {"gift-list-ja-stop-receiving-no-360p",  {.kind = Kind::GIFT_LIST, .text = Text::NO, .row = 0}},
+    {"card-vivillon-ja",                     {.kind = Kind::GIFT_CARD, .text = Text::LINE}},
+    {"card-vivillon-ja-360p",                {.kind = Kind::GIFT_CARD, .text = Text::LINE}},
+    {"card-item-ja-360p",                    {.kind = Kind::GIFT_CARD}},
+    {"claim-white-fade",                     {}},
+    {"NintendoSwitch/CheckOnlineDetector/French_whiteBackground_True", {}},
+    {"NintendoSwitch/UpdateMenuDetector/English_White_2_True",         {}},
+    {"gift-received-before-ja-360p",         {.kind = Kind::NOTICE}},
+    {"gift-received-before-zh-hans",         {.kind = Kind::NOTICE}},
+};
+
+class Test_GiftScreen : public ImageUnitTest{
+public:
+    explicit Test_GiftScreen(const ScreenCase& test)
+        : ImageUnitTest(std::format("PokemonLZA::MysteryGift - screen {}", test.file), {picture(test.file)})
+        , m_expected(test.expected)
+    {}
+    virtual UnitTestResult run_on_images(Logger&, CancellableScope&, const std::vector<ImageRGB32>& images) const override{
+        //  No capture card gives the program less than 720 lines.
+        const ImageRGB32& image = images[0];
+        const GiftScreen read = read_gift_screen(image.height() < 720 ? image.scale_to(1280, 720) : image.copy());
+        if (read != m_expected){
+            return std::format("expected \"{}\", read \"{}\"", to_string(m_expected), to_string(read));
+        }
+        return true;
+    }
+private:
+    GiftScreen m_expected;
+};
+
+
+struct ListCase{
+    std::string file;
+    Language language;
+    size_t gifts;
+    std::optional<size_t> vivillon;
+};
+
+const ListCase LIST_CASES[] = {
+    {"gift-list-cursor-on-1",         Language::English,           4, 3},
+    {"gift-list-fr-cursor-on-1",      Language::French,            4, 3},
+    {"gift-list-ja-stop-receiving",   Language::Japanese,          4, 3},
+    {"gift-list-ja-after-claim-360p", Language::Japanese,          3, std::nullopt},
+    {"gift-list-zh-hans-cursor-on-1", Language::ChineseSimplified, 4, 3},
+};
+
+//  The picture with a gift's row as it is when selected: dark on white.
+ImageRGB32 with_row_selected(const ImageRGB32& image, size_t row){
+    ImageRGB32 ret = image.copy();
+    const double scale = (double)image.height() / 1080;
+    const size_t top = (size_t)((302 + 84 * (double)row) * scale);
+    for (size_t y = top; y < top + (size_t)(62 * scale); y++){
+        for (size_t x = (size_t)(576 * scale); x < (size_t)(1320 * scale); x++){
+            const Color pixel(image.pixel(x, y));
+            const bool text = pixel.red() > 0x90 && pixel.green() > 0x90 && pixel.blue() > 0x90;
+            ret.pixel(x, y) = text ? 0xff202028 : 0xfffdfdfd;
+        }
+    }
+    return ret;
+}
+
+class Test_FindVivillon : public ImageUnitTest{
+public:
+    explicit Test_FindVivillon(const ListCase& test)
+        : ImageUnitTest(std::format("PokemonLZA::MysteryGift - the Vivillon in {}", test.file), {picture(test.file)})
+        , m_test(test)
+    {
+        m_memory += PADDLE_OCR_SINGLE_LINE_MEMORY_ESTIMATE;
+    }
+    virtual UnitTestResult run_on_images(Logger& logger, CancellableScope&, const std::vector<ImageRGB32>& images) const override{
+        for (size_t row = 0; row < GIFT_LIST_ROWS; row++){
+            if (gift_row_is_filled(images[0], row) != (row < m_test.gifts)){
+                return std::format("row {} reads as {}", row + 1, row < m_test.gifts ? "empty" : "filled");
+            }
+        }
+        const auto name = [](std::optional<size_t> row){
+            return row ? std::format("row {}", *row + 1) : std::string("no row");
+        };
+        const std::optional<size_t> found = find_vivillon_gift(logger, m_test.language, images[0]);
+        if (found != m_test.vivillon){
+            return std::format("expected the Vivillon in {}, found it in {}", name(m_test.vivillon), name(found));
+        }
+        if (found){
+            const std::optional<size_t> selected = find_vivillon_gift(logger, m_test.language, with_row_selected(images[0], *found));
+            if (selected != found){
+                return std::format("once its row is selected, found it in {}", name(selected));
+            }
+        }
+        return true;
+    }
+private:
+    const ListCase& m_test;
+};
+
+
+struct NameCase{
+    std::string text;
+    Language language;
+    bool is_vivillon;
+};
+
+const NameCase NAME_CASES[] = {
+    {"Vivillon (Poké Ball Pattern) Gift", Language::English, true},
+    {"Vivillon (Pokéball-Muster)", Language::German, true},
+    {"Prismillon (Motif Poké Ball)", Language::French, true},
+    {"ボールのもようの ビビヨン", Language::Japanese, true},
+    {"球球花纹的彩粉蝶", Language::ChineseSimplified, true},
+    {"球球花紋的彩粉蝶", Language::ChineseTraditional, true},
+    {"볼 모양 비비용", Language::Korean, true},
+    {"Vivi11on (Poke Bal1 Pattern)", Language::English, true},
+    {"ボールのもようの ビビヨソ", Language::Japanese, true},
+    {"Shine Bright like a Gemstone", Language::English, false},
+    {"Special distortion detected!", Language::English, false},
+    {"Virizion Gift", Language::English, false},
+    {"彩虹的礼物", Language::ChineseSimplified, false},
+    {"蝶结熊", Language::ChineseSimplified, false},
+    {"ビリジオン", Language::Japanese, false},
+};
+
+class Test_VivillonName : public UnitTest{
+public:
+    explicit Test_VivillonName(const NameCase& test)
+        : UnitTest(std::format("PokemonLZA::MysteryGift - the name {}", test.text))
+        , m_test(test)
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::optional<double> likeness = likeness_to_vivillon(m_test.language, m_test.text);
+        if (likeness.has_value() != m_test.is_vivillon){
+            return likeness ? std::format("taken for a Vivillon ({:.2f})", *likeness) : std::string("not taken for a Vivillon");
+        }
+        return true;
+    }
+private:
+    const NameCase& m_test;
+};
+
+
+//  The game between the overworld and the gift, with what can go wrong.
+struct MadeUpOptions{
+    size_t start_row = 0;
+    bool has_link_play = true;
+    //  The gift is the last of this many; 0: not listed.
+    size_t gift_row = 3;
+    bool gift_listed = true;
+    bool received_before = false;
+    //  A console without a linked account: a screen of the console itself,
+    //  which B may not close.
+    bool console_asks = false;
+    bool console_stays = false;
+    //  A question that nobody has seen yet, after the choice.
+    bool asks_on_no = false;
+    //  The main menu shows only after this many looks on the way back.
+    size_t slow_return = 0;
+    //  The first connection asks whether the game may save.
+    bool asks_to_save = false;
+    //  This press does not arrive (from 1).
+    size_t lost_press = 0;
+    //  The game answers A in the list only after this many looks.
+    size_t slow_looks = 0;
+};
+
+class MadeUpGame{
+public:
+    enum class State{
+        OVERWORLD,
+        MAIN_MENU,
+        LINK_PLAY,
+        OTHER_OPTION,
+        GIFT_MENU,
+        CONNECTED,
+        ASKS_TO_SAVE,
+        CONSOLE_ASKS,
+        CHOOSE_PROMPT,
+        LIST,
+        CARD,
+        NOTICE,
+        ASKS_ON_NO,
+        ASKS_ON_YES,
+        STOP_RECEIVING,
+        DISCONNECT,
+    };
+
+    static std::vector<std::string> pictures(){
+        std::vector<std::string> ret;
+        for (const std::string name : {
+            "menu-six-rows-cursor-on-6", "gift-menu-ja-360p", "gift-menu-ja-connected-message-360p", "gift-menu-ja-report-question-360p",
+            "gift-list-ja-choose-prompt-360p", "gift-list-zh-hans-cursor-on-1", "card-vivillon-ja-360p", "gift-received-before-ja-360p",
+            "gift-list-ja-stop-receiving-yes-360p", "gift-list-ja-stop-receiving-no-360p",
+            "NintendoSwitch/CheckOnlineDetector/French_whiteBackground_True",
+        }){
+            ret.emplace_back(picture(name));
+        }
+        return ret;
+    }
+
+    MadeUpGame(const MadeUpOptions& options, const std::vector<ImageRGB32>& pictures)
+        : m_options(options)
+        , m_pictures(pictures)
+        , m_black(192, 108)
+        , m_row(options.start_row)
+    {
+        m_black.fill(0xff000000);
+    }
+
+    void press(Button button){
+        m_presses++;
+        if (m_presses == m_options.lost_press){
+            return;
+        }
+        //  A game that fades does not take a press.
+        if (m_fade > 0){
+            return;
+        }
+        const State before = m_state;
+        answer(button);
+        if (m_state != before){
+            m_fade = m_state == State::MAIN_MENU ? 2 + m_options.slow_return : 2;
+        }
+    }
+
+    VideoSnapshot frame(){
+        if (m_wait_card > 0 && --m_wait_card == 0){
+            m_state = m_options.asks_on_no ? State::ASKS_ON_NO : m_options.received_before ? State::NOTICE : State::CARD;
+            m_received = m_state == State::CARD;
+        }
+        if (m_fade > 0){
+            m_fade--;
+            return VideoSnapshot(m_black.copy(), current_time());
+        }
+        return VideoSnapshot(shown(), current_time());
+    }
+
+    std::optional<size_t> find_gift() const{
+        return m_state == State::LIST && gift_is_listed() ? std::optional<size_t>(m_options.gift_row) : std::nullopt;
+    }
+
+    State state() const{ return m_state; }
+    bool received() const{ return m_received; }
+    //  A press that would have done something else than was asked.
+    const std::string& wrong_press() const{ return m_wrong_press; }
+
+private:
+    bool gift_is_listed() const{
+        return m_options.gift_listed && !m_received;
+    }
+
+    size_t rows() const{
+        return m_options.has_link_play ? MAIN_MENU_ROWS : MAIN_MENU_ROWS - 1;
+    }
+
+    void answer(Button button){
+        switch (m_state){
+        case State::OVERWORLD:
+            return;
+        case State::MAIN_MENU:
+            if (button == BUTTON_DOWN){
+                m_row = (m_row + 1) % rows();
+            }else if (button == BUTTON_A && m_row == LINK_PLAY_ROW){
+                m_state = State::LINK_PLAY;
+                m_column = m_line = 0;
+            }else if (button == BUTTON_B){
+                m_state = State::OVERWORLD;
+            }else{
+                m_wrong_press = "a press in the main menu";
+            }
+            return;
+        case State::LINK_PLAY:
+            if (button == BUTTON_RIGHT){
+                m_column++;
+            }else if (button == BUTTON_DOWN){
+                m_line++;
+            }else if (button == BUTTON_A){
+                m_state = m_column == 2 && m_line == 1 ? State::GIFT_MENU : State::OTHER_OPTION;
+            }else if (button == BUTTON_B){
+                m_state = State::MAIN_MENU;
+            }
+            return;
+        case State::OTHER_OPTION:
+            if (button == BUTTON_B){
+                m_state = State::LINK_PLAY;
+            }else{
+                m_wrong_press = "A in another option of Link Play";
+            }
+            return;
+        case State::GIFT_MENU:
+            if (button == BUTTON_A){
+                m_state = m_options.console_asks ? State::CONSOLE_ASKS : m_options.asks_to_save ? State::ASKS_TO_SAVE : State::CONNECTED;
+            }else if (button == BUTTON_B){
+                m_state = State::DISCONNECT;
+            }
+            return;
+        case State::ASKS_TO_SAVE:
+            m_state = button == BUTTON_A ? State::CONNECTED : State::GIFT_MENU;
+            return;
+        case State::CONSOLE_ASKS:
+            if (button != BUTTON_B){
+                m_wrong_press = "a press on a screen of the console";
+            }else if (!m_options.console_stays){
+                m_state = State::GIFT_MENU;
+            }
+            return;
+        case State::CONNECTED:
+            m_state = State::CHOOSE_PROMPT;
+            return;
+        case State::CHOOSE_PROMPT:
+            m_state = State::LIST;
+            m_selected = 0;
+            return;
+        case State::LIST:
+            if (button == BUTTON_DOWN){
+                m_selected++;
+            }else if (button == BUTTON_UP && m_selected > 0){
+                m_selected--;
+            }else if (button == BUTTON_B){
+                m_state = State::STOP_RECEIVING;
+            }else if (button == BUTTON_A && m_wait_card == 0){
+                if (!gift_is_listed() || m_selected != m_options.gift_row){
+                    m_wrong_press = "A on another gift";
+                }
+                m_wait_card = 3 + m_options.slow_looks;
+            }
+            return;
+        case State::CARD:
+        case State::NOTICE:
+            m_state = State::LIST;
+            m_selected = 0;
+            return;
+        case State::ASKS_ON_NO:
+            if (button == BUTTON_UP){
+                m_state = State::ASKS_ON_YES;
+            }else{
+                m_state = State::LIST;
+            }
+            return;
+        case State::ASKS_ON_YES:
+            if (button == BUTTON_A){
+                m_wrong_press = "Yes to a question that the program does not know";
+            }
+            m_state = State::LIST;
+            return;
+        case State::STOP_RECEIVING:
+            m_state = button == BUTTON_A ? State::GIFT_MENU : State::LIST;
+            return;
+        case State::DISCONNECT:
+            m_state = button == BUTTON_A ? State::MAIN_MENU : State::GIFT_MENU;
+            return;
+        }
+    }
+
+    //  The picture with the first and another row exchanged: the cursor there.
+    static ImageRGB32 with_rows_exchanged(const ImageRGB32& image, size_t from, size_t to, double top, double pitch, double height, double left, double right){
+        ImageRGB32 ret = image.copy();
+        const double scale = (double)image.height() / 1080;
+        const auto line = [&](size_t row, size_t y){ return (size_t)((top + pitch * (double)row) * scale) + y; };
+        for (size_t y = 0; y < (size_t)(height * scale); y++){
+            for (size_t x = (size_t)(left * scale); x < (size_t)(right * scale); x++){
+                ret.pixel(x, line(from, y)) = image.pixel(x, line(to, y));
+                ret.pixel(x, line(to, y)) = image.pixel(x, line(from, y));
+            }
+        }
+        return ret;
+    }
+
+    ImageRGB32 shown() const{
+        switch (m_state){
+        case State::MAIN_MENU:
+            return with_rows_exchanged(m_pictures[0], 5, m_row, 259, 126.36, 54, 115, 614);
+        case State::OVERWORLD:
+        case State::LINK_PLAY:
+        case State::OTHER_OPTION:
+            return m_black.copy();
+        case State::CONSOLE_ASKS:
+            return m_pictures[10].copy();
+        case State::GIFT_MENU:
+            return m_pictures[1].copy();
+        case State::CONNECTED:
+            return m_pictures[2].copy();
+        case State::ASKS_TO_SAVE:
+        case State::DISCONNECT:
+            return m_pictures[3].copy();
+        case State::CHOOSE_PROMPT:
+            return m_pictures[4].copy();
+        case State::LIST:
+            return with_rows_exchanged(m_pictures[5], 0, std::min(m_selected, GIFT_LIST_ROWS - 1), 302, 84, 62, 576, 1320);
+        case State::CARD:
+            return m_pictures[6].copy();
+        case State::NOTICE:
+            return m_pictures[7].copy();
+        case State::ASKS_ON_NO:
+            return m_pictures[9].copy();
+        case State::ASKS_ON_YES:
+        case State::STOP_RECEIVING:
+            return m_pictures[8].copy();
+        }
+        return m_black.copy();
+    }
+
+    const MadeUpOptions& m_options;
+    const std::vector<ImageRGB32>& m_pictures;
+    ImageRGB32 m_black;
+    State m_state = State::MAIN_MENU;
+    size_t m_row;
+    size_t m_column = 0;
+    size_t m_line = 0;
+    size_t m_selected = 0;
+    size_t m_presses = 0;
+    size_t m_fade = 0;
+    size_t m_wait_card = 0;
+    bool m_received = false;
+    std::string m_wrong_press;
+};
+
+
+struct ClaimCase{
+    std::string name;
+    MadeUpOptions game;
+    GiftOutcome expected;
+};
+
+const ClaimCase CLAIM_CASES[] = {
+    {"received", {}, GiftOutcome::RECEIVED},
+    {"received, from Link Play itself", {.start_row = 5}, GiftOutcome::RECEIVED},
+    {"received, from the middle of the menu", {.start_row = 3}, GiftOutcome::RECEIVED},
+    {"received, the first gift of the list", {.gift_row = 0}, GiftOutcome::RECEIVED},
+    {"received, after the question of the first time", {.asks_to_save = true}, GiftOutcome::RECEIVED},
+    {"received, with a slow answer", {.slow_looks = 40}, GiftOutcome::RECEIVED},
+    {"received before", {.received_before = true}, GiftOutcome::RECEIVED_BEFORE},
+    {"not in the list", {.gift_listed = false}, GiftOutcome::NOT_LISTED},
+    {"no Link Play yet", {.has_link_play = false}, GiftOutcome::NOT_UNLOCKED},
+    {"no Link Play yet, from the last row", {.start_row = 4, .has_link_play = false}, GiftOutcome::NOT_UNLOCKED},
+    {"the console asks something", {.console_asks = true}, GiftOutcome::FAILED},
+    {"the console asks something and stays", {.console_asks = true, .console_stays = true}, GiftOutcome::FAILED},
+    {"a question that opens on No", {.asks_on_no = true}, GiftOutcome::FAILED},
+};
+
+class Test_GiftClaim : public ImageUnitTest{
+public:
+    Test_GiftClaim(const std::string& name, const MadeUpOptions& game, GiftOutcome expected)
+        : ImageUnitTest(std::format("PokemonLZA::MysteryGift - claim: {}", name), MadeUpGame::pictures())
+        , m_game(game)
+        , m_expected(expected)
+    {
+        m_memory = MadeUpGame::pictures().size() * MAX_TEST_IMAGE_RGB32_BYTES / 4;
+    }
+    virtual UnitTestResult run_on_images(Logger& logger, CancellableScope& scope, const std::vector<ImageRGB32>& images) const override{
+        MadeUpGame game(m_game, images);
+        const GiftClaim claim = claim_internet_gift({
+            .press = [&](Button button, Milliseconds, Milliseconds){
+                scope.throw_if_cancelled();
+                game.press(button);
+            },
+            .wait = [](Milliseconds){},
+            .frame = [&]{ return game.frame(); },
+            .find_gift = [&](const ImageViewRGB32&){ return game.find_gift(); },
+            .log = [&](const std::string& line){ logger.log(line); },
+        });
+        if (!game.wrong_press().empty()){
+            return std::format("wrong: {}", game.wrong_press());
+        }
+        if (claim.outcome != m_expected){
+            return std::format("expected outcome {}, got {} ({})", (int)m_expected, (int)claim.outcome, claim.problem);
+        }
+        if (game.received() != (m_expected == GiftOutcome::RECEIVED)){
+            return "the game does not agree on whether the gift was received";
+        }
+        if (claim.in_main_menu != (game.state() == MadeUpGame::State::MAIN_MENU)){
+            return "it does not know whether it ended in the main menu";
+        }
+        if (claim.in_main_menu == m_game.console_stays){
+            return claim.in_main_menu ? "it says that it left a screen that stays" : "it did not end in the main menu";
+        }
+        if ((claim.outcome == GiftOutcome::FAILED) == claim.problem.empty()){
+            return "a problem without a failure, or a failure without a problem";
+        }
+        return true;
+    }
+private:
+    MadeUpOptions m_game;
+    GiftOutcome m_expected;
+};
+
+} // namespace
+
+
+void add_tests_MysteryGift(UnitTestDatabase& database){
+    for (const ScreenCase& test : SCREEN_CASES){
+        database.add<Test_GiftScreen>(test);
+    }
+    for (const ListCase& test : LIST_CASES){
+        database.add<Test_FindVivillon>(test);
+    }
+    for (const ClaimCase& test : CLAIM_CASES){
+        database.add<Test_GiftClaim>(test.name, test.game, test.expected);
+    }
+    for (const NameCase& test : NAME_CASES){
+        database.add<Test_VivillonName>(test);
+    }
+    //  However late the main menu comes back, it is not closed.
+    for (size_t looks = 1; looks <= 40; looks++){
+        database.add<Test_GiftClaim>(std::format("main menu back after {} looks", looks), MadeUpOptions{.slow_return = looks}, GiftOutcome::RECEIVED);
+    }
+    //  Whichever press does not arrive, the gift does, and no other one.
+    for (size_t press = 1; press <= 24; press++){
+        database.add<Test_GiftClaim>(std::format("press {} gets lost", press), MadeUpOptions{.lost_press = press}, GiftOutcome::RECEIVED);
+    }
+}
+
+
+
+} // namespace PokemonLZA
+} // namespace NintendoSwitch
+} // namespace PokemonAutomation
