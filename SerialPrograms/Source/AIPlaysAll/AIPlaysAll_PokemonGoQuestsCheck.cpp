@@ -147,6 +147,7 @@ const int H = CANVAS_H;
 const cv::Scalar ORANGE(62, 155, 240);                      //  (blue, green, red)
 const cv::Scalar GREEN(146, 205, 100);
 const cv::Scalar TEAL(125, 135, 35);
+const cv::Scalar LIGHT(190, 245, 150);                      //  the ring and the cross of the round X
 const cv::Scalar WHITE(255, 255, 255);
 const cv::Scalar NIGHT(36, 30, 19);                         //  behind the research
 const cv::Scalar GOLD(48, 106, 138);                        //  behind a pass
@@ -222,6 +223,13 @@ private:
             }
             cv::circle(img, cv::Point(b.x + r, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
             cv::circle(img, cv::Point(b.x + b.width - r - 1, b.y + r), r, thing.colour, cv::FILLED, cv::LINE_AA);
+            if (thing.is == "X"){                           //  (its ring and its cross, as Cards::round_x() looks for them)
+                const cv::Point middle(b.x + r, b.y + r);
+                const cv::Point arm((int)(0.26 * r), (int)(0.26 * r));
+                cv::circle(img, middle, (int)(0.80 * r), LIGHT, 5, cv::LINE_AA);
+                cv::line(img, middle - arm, middle + arm, LIGHT, 5, cv::LINE_AA);
+                cv::line(img, middle + cv::Point(-arm.x, arm.y), middle + cv::Point(arm.x, -arm.y), LIGHT, 5, cv::LINE_AA);
+            }
         }else{
             cv::rectangle(img, b, thing.colour, cv::FILLED);
         }
@@ -284,7 +292,9 @@ struct Pass{
 
 class Season : public Painted{
 public:
-    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG};
+    enum class Screen{RESEARCH, PASS, LIST, APPEARED, BAG, FULL, GOT};
+    //  What lies over the list of rewards after CLAIM ALL.  (Nobody has seen it yet: the log only says that one X is not enough.)
+    enum class After{NOTHING, SCREEN, LOST_TAP, MOVING, MOVING_TO_MAP, POKEMON_LATER};
 
     //  What the game holds.
     std::vector<Pass> passes{{"DECEMBER", 884, 0}};
@@ -292,6 +302,8 @@ public:
     bool new_things = false;                                //  the quest button is gold until the quests have been opened
     bool pokemon = false;                                   //  a Pokémon is one of the rewards of a pass
     bool bag_full = false;
+    bool box_full = false;                                  //  the Pokémon storage is full, and one of the rewards of the first pass is a Pokémon
+    After after = After::NOTHING;
     bool row_goes_along = false;                            //  the two rows of tabs scroll with the page
     bool dots = false;                                      //  a pass with something to claim has a dot beside its name, as the tabs of the research do
     int list_down = 0;                                      //  how far the list of rewards has been scrolled
@@ -320,6 +332,13 @@ public:
     cv::Mat picture() override{
         return paint(m_screen == Screen::RESEARCH ? NIGHT : m_screen == Screen::PASS ? GOLD : WHITE);
     }
+    void sleep(double seconds) override{
+        Painted::sleep(seconds);
+        if (m_screen == Screen::GOT && after != After::SCREEN && t >= m_until){
+            m_screen = Screen::LIST;
+            map = after == After::MOVING_TO_MAP;
+        }
+    }
 
     void touch(int x, int y) override{
         if (map){
@@ -328,6 +347,8 @@ public:
                 new_things = false;
                 show(Screen::RESEARCH);
                 m_tab = 0;
+            }else{
+                wrong << "the map";
             }
             return;
         }
@@ -351,7 +372,9 @@ public:
 
 private:
     Screen m_screen = Screen::RESEARCH;
-    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag
+    Screen m_under = Screen::RESEARCH;                      //  what is under the pop-up of the full bag or storage
+    double m_until = 0;                                     //  the screen after CLAIM ALL goes by itself then
+    bool m_lost = false;                                    //  the next tap does nothing
     size_t m_tab = 0;
     size_t m_pass = 0;
     int m_down = 0;                                         //  how far the page has been scrolled
@@ -405,6 +428,18 @@ private:
             out.push_back(Thing{cv::Rect(418, 1519, 932, 236), GREEN, true, "START ENCOUNTER", 660, 1637, true, "START"});
             out.push_back(Thing{cv::Rect(700, 1880, 370, 110), WHITE, false, "LATER", 884, 1934, false, "LATER"});
             return out;
+        }else if (m_screen == Screen::GOT){
+            letters("THANK YOU", 750, 900);
+            if (after == After::SCREEN){
+                out.push_back(round_x());
+            }
+            return out;
+        }else if (m_screen == Screen::FULL){
+            letters("YOUR POKÉMON STORAGE IS FULL.", 400, 620);
+            out.push_back(Thing{cv::Rect(388, 1176, 992, 240), GREEN, true, "MANAGE POKÉMON", 660, 1298, true, "MANAGE"});
+            out.push_back(Thing{cv::Rect(530, 1540, 710, 110), WHITE, false, "GO TO UPGRADES", 560, 1594, false, "UPGRADE"});
+            out.push_back(Thing{cv::Rect(780, 1909, 208, 208), TEAL, true, QString(), 0, 0, false, "X"});
+            return out;
         }else{
             letters("YOUR ITEM BAG IS FULL!", 500, 700);
             out.push_back(Thing{cv::Rect(418, 1200, 932, 236), GREEN, true, "MANAGE ITEMS", 660, 1318, true, "MANAGE"});
@@ -446,7 +481,9 @@ private:
     }
 
     void act(const QString& what) override{
-        if (what == "PASS"){
+        if (m_lost){
+            m_lost = false;
+        }else if (what == "PASS"){
             show(Screen::PASS);
         }else if (what == "RESEARCH"){
             show(Screen::RESEARCH);
@@ -463,20 +500,27 @@ private:
             if (bag_full){
                 m_under = m_screen;
                 m_screen = Screen::BAG;
+            }else if (what == "CLAIM ALL" && box_full && m_pass == 0){
+                m_under = m_screen;
+                m_screen = Screen::FULL;
             }else if (what == "CLAIM ALL"){
                 claimed += passes[m_pass].rewards;
                 passes[m_pass].rewards = 0;
-                m_screen = pokemon ? Screen::APPEARED : m_screen;
+                m_until = t + 6;
+                m_lost = after == After::LOST_TAP;
+                m_screen = pokemon ? Screen::APPEARED : after == After::NOTHING || m_lost || after == After::POKEMON_LATER ? m_screen : Screen::GOT;
             }else{
                 claimed++;
                 research[m_tab].erase(research[m_tab].begin() + what.mid(6).toInt());
                 m_down = std::clamp(m_down, 0, page() - H);
             }
         }else if (what == "X"){
-            if (m_screen == Screen::BAG){
+            if (m_screen == Screen::BAG || m_screen == Screen::FULL){
                 m_screen = m_under;
+            }else if (m_screen == Screen::GOT){
+                m_screen = Screen::LIST;
             }else if (m_screen == Screen::LIST){
-                m_screen = Screen::PASS;                    //  (as far down as it was)
+                m_screen = after == After::POKEMON_LATER ? Screen::APPEARED : Screen::PASS;     //  (as far down as it was)
             }else{
                 map = true;
             }
@@ -583,6 +627,74 @@ int run_season_checks(QStringList& report){
         const QString got = claim_quests(game, state);
         end(game, "claimed", got, "two passes with rewards");
         check(game.claimed == 5 && game.taps.count("CLAIM ALL") == 2, "both are claimed in one visit: " + game.taps.join(", "));
+    }
+    //  (26 December 2026, 00:45, 13:30 and 13:48: one X after CLAIM ALL, and the row with the passes was not there)
+    for (const bool along : {false, true}){
+        const std::vector<std::pair<Season::After, QString>> ways{
+            {Season::After::SCREEN, "a screen of its own over the list"}, {Season::After::LOST_TAP, "a tap that is lost"},
+            {Season::After::MOVING, "something that moves, without an X"},
+        };
+        for (const auto& [after, what] : ways){
+            Season game;
+            game.row_goes_along = along;
+            game.after = after;
+            game.passes = TWO_PASSES;
+            game.passes[0].rewards = 2;
+            game.passes[1].rewards = 3;
+            State state;
+            const QString got = claim_quests(game, state);
+            end(game, "claimed", got, "after CLAIM ALL there is " + what);
+            check(game.claimed == 5 && !game.gold() && !told(game, "is not in the row") && told(game, "quests: back at the passes"),
+                "after CLAIM ALL there is " + what + (along ? " (the tabs scroll along)" : "") + ", and the second pass is claimed too: " + game.taps.join(", "));
+        }
+    }
+    {
+        Season game;
+        game.after = Season::After::MOVING_TO_MAP;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "the map comes back after CLAIM ALL");
+        check(game.claimed == 2 && told(game, "quests: the map is back"), "nothing is tapped on the map: " + game.taps.join(", "));
+    }
+    for (const bool full : {false, true}){
+        Season game;
+        game.after = Season::After::POKEMON_LATER;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        State state;
+        state.box_full = full;
+        const QString got = claim_quests(game, state);
+        end(game, "catch", got, "a Pokémon that appears after the X");
+        check(game.taps.last() == "START" && std::abs(state.t - (game.t - EVERY + (full ? FULL : 60))) < 1,
+            QString("its encounter is opened, and the next look is %1 later").arg(full ? "two hours (a full storage)" : "a minute"));
+    }
+    {
+        //  A full storage, and a Pokémon among the rewards of the first pass.
+        Season game;
+        game.box_full = true;
+        game.passes = TWO_PASSES;
+        game.passes[0].rewards = 2;
+        game.passes[1].rewards = 3;
+        State state;
+        const QString got = claim_quests(game, state);
+        end(game, "claimed", got, "the rewards of the first pass do not fit");
+        check(game.claimed == 3 && game.taps.count("CLAIM ALL") == 2 && told(game, "Your Pokémon storage is full."), "those of the second are claimed: " + game.taps.join(", "));
+        const QString again = claim_quests(game, state);
+        end(game, "full", again, "... and at the next look nothing is left that fits");
+        check(std::abs(state.t - (game.t + FULL - EVERY)) < 1, "then the quests wait two hours");
+    }
+    {
+        Season game;
+        State state;
+        cv::Mat map = game.map_picture();
+        cv::circle(map, cv::Point((int)(BUTTON_X * W), (int)(BUTTON_Y * H)), 64, ORANGE, cv::FILLED);
+        cv::Mat gold_ball = map.clone();
+        cv::circle(gold_ball, cv::Point(884, 1985), 30, cv::Scalar(60, 190, 240), cv::FILLED);
+        check(quests_due(game, state, gold_ball) && state.box_full, "a gold ball on the map: the storage is full");
+        check(quests_due(game, state, map) && !state.box_full, "... and there is room again");
     }
     {
         Season game;
