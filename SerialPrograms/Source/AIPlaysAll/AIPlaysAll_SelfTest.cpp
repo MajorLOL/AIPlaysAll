@@ -3224,15 +3224,14 @@ int check_assistant(const QString& out, Logger& logger){
                 logger.log("Assistant test: failed: what another AI program is told in AI Plays for " + profile.identifier, COLOR_RED);
             }
             //  A game with readers: Claude is told what "The program sees" is
-            //  worth (and only then).
+            //  worth (and only then). Which games have them: ClaudePlays_Sees_Tests.cpp.
             ClaudePlays::AnyGameOptions reader_options = options;
             reader_options.readers = true;
             const std::string reader_instructions =
                 ClaudePlays::any_game_instructions(layout, reader_options, facts, profile.save_routine);
             if (instructions.find("\"The program sees: ...\"") != std::string::npos ||
                 reader_instructions.find("\"The program sees: ...\"") == std::string::npos ||
-                reader_instructions.find("a reader can be wrong") == std::string::npos ||
-                ClaudePlays::game_has_readers(profile.id) != (profile.id == ClaudePlays::GameId::LEGENDS_ZA)
+                reader_instructions.find("a reader can be wrong") == std::string::npos
             ){
                 wrong++;
                 logger.log("Assistant test: failed: what Claude is told of the readers in AI Plays for " + profile.identifier, COLOR_RED);
