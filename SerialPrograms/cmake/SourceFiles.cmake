@@ -2088,6 +2088,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_3DSLink.h
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.cpp
     Source/AIPlaysAll/AIPlaysAll_WaitTimes.h
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.cpp
+    Source/AIPlaysAll/AIPlaysAll_WakeOrRestart.h
     Source/AIPlaysAll/AIPlaysAll_Watch.cpp
     Source/AIPlaysAll/AIPlaysAll_Watch.h
     Source/AIPlaysAll/AIPlaysAll_Forza.cpp

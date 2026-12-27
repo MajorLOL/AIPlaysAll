@@ -137,6 +137,7 @@
 #include "AIPlaysAll_StoryProgress.h"
 #include "AIPlaysAll_TestLog.h"
 #include "AIPlaysAll_Theme.h"
+#include "AIPlaysAll_Update.h"
 #include "AIPlaysAll_VirtualPadSetup.h"
 #include "AIPlaysAll_OldSettings.h"
 #include "Assistant/Assistant_Settings.h"
@@ -4613,8 +4614,10 @@ private:
                     const double width = draw_chip(painter, text, right, row.center().y(), kind, a, 19, 34, pad);
                     right -= width + 12;
                 }
-                if (right - row.left() - 160 >= 60){
-                    draw_elided(painter, port.description, row.left() + 150, row.center().y(), right - row.left() - 160, ui_font(22, 500), white(0.58 * a));
+                //  ("COM4" is short, but not "/dev/cu.usbmodem5A4B0123451".)
+                const double after = std::max(150.0, 20 + QFontMetricsF(ui_font(28, 700)).horizontalAdvance(port.name) + 16);
+                if (right - row.left() - after - 10 >= 60){
+                    draw_elided(painter, port.description, row.left() + after, row.center().y(), right - row.left() - after - 10, ui_font(22, 500), white(0.58 * a));
                 }
                 y += 66;
             }
@@ -4687,6 +4690,13 @@ private:
 
     static bool windows_host(){
 #ifdef Q_OS_WIN
+        return true;
+#else
+        return false;
+#endif
+    }
+    static bool mac_host(){
+#ifdef Q_OS_MACOS
         return true;
 #else
         return false;
@@ -4827,6 +4837,14 @@ private:
             draw_button(canvas, painter, "get_tool", T("How to get esptool"), x + width - button_width(T("How to get esptool"), ButtonKind::LINK), y + 8, ButtonKind::LINK, a);
         }
         draw_button(canvas, painter, "flash", T("Flash now"), x, by, ButtonKind::PRIMARY, a, blocker == Block::NONE);
+        if (mac_host() && blocker == Block::NO_TOOL){
+            //  The package for Windows has esptool in it, the one for a Mac not.
+            const QFont font = ui_font(22, 500);
+            const QStringList lines = wrap_text(font, T("On a Mac: install Homebrew (brew.sh), type brew install esptool in Terminal, and open this page again."), width);
+            for (int c = 0; c < lines.size(); c++){
+                draw_text(painter, lines[c], x + 4, by + 78 + c * 30, font, white(0.6 * a));
+            }
+        }
     }
 
     QString failure_text() const{
@@ -5904,55 +5922,6 @@ QString g_test_lost_board;
 qint64 g_test_ahead_ms = 0;
 qint64 restart_clock(){
     return QDateTime::currentMSecsSinceEpoch() + g_test_ahead_ms;
-}
-
-//  The colour bars that many capture cards show when no HDMI signal comes in
-//  (the USB3 Video dongles: white, yellow, cyan, green, magenta, red, blue,
-//  black; the 7 bars of SMPTE without the black). Frames come, so the page
-//  said "Live"; but the console sends nothing (off, cable, or a dock without
-//  enough power). Each bar is sampled in its middle, over the upper half.
-bool looks_like_color_bars(const QImage& image){
-    if (image.isNull() || image.width() < 64 || image.height() < 32){
-        return false;
-    }
-    //  Per channel: 1 = high, 0 = low; -1 = a channel in between or a bar that is not one colour.
-    const auto pattern = [&](double x0, double x1) -> int{
-        int found = -2;
-        for (double fy : {0.15, 0.30, 0.45}){
-            for (double fx : {0.25, 0.50, 0.75}){
-                const int x = std::clamp((int)(image.width() * (x0 + (x1 - x0) * fx)), 0, image.width() - 1);
-                const int y = std::clamp((int)(image.height() * fy), 0, image.height() - 1);
-                const QRgb rgb = image.pixel(x, y);
-                int bits = 0;
-                for (int channel : {qRed(rgb), qGreen(rgb), qBlue(rgb)}){
-                    bits <<= 1;
-                    if (channel >= 150){
-                        bits |= 1;
-                    }else if (channel > 90){
-                        return -1;
-                    }
-                }
-                if (found == -2){
-                    found = bits;
-                }else if (found != bits){
-                    return -1;
-                }
-            }
-        }
-        return found;
-    };
-    //  RGB as bits: white 7, yellow 6, cyan 3, green 2, magenta 5, red 4, blue 1, black 0.
-    const auto matches = [&](const std::vector<int>& bars){
-        const int n = (int)bars.size();
-        int same = 0;
-        for (int i = 0; i < n; i++){
-            if (pattern((double)i / n, (double)(i + 1) / n) == bars[i]){
-                same++;
-            }
-        }
-        return same >= n - 1;
-    };
-    return matches({7, 6, 3, 2, 5, 4, 1, 0}) || matches({7, 6, 3, 2, 5, 4, 1});
 }
 
 class LiveInput{
@@ -15883,7 +15852,9 @@ Canvas::Canvas(const SetupRequest& request, bool test_mode, QWidget* parent, App
         mark_instance_window(this);
     }
     setWindowTitle(m_request.overview ? "AIPlaysAll - Installations" : "AIPlaysAll");
-    m_app_folder = QCoreApplication::applicationDirPath();
+    //  Not the folder of the program file: inside AIPlaysAll.app (macOS) and an
+    //  AppImage there is no Firmware folder, that is next to it.
+    m_app_folder = QDir::cleanPath(this_program_folder());
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
@@ -20141,9 +20112,9 @@ int run_setup_test(QApplication& application, const QString& folder){
     save(canvas, folder, "setup-13-s3-no-port");
     checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && canvas.has_hit("devmgr"), "no port: the drivers and the Device Manager are offered");
     canvas.click("driver_cp210x");
-    checker.check(canvas.last_url().contains("CP210x"), "the CP210x driver link");
+    checker.check(canvas.last_url() == driver_url("CP210x"), "the CP210x driver link");
     canvas.click("driver_ch340");
-    checker.check(canvas.last_url().contains("ch340"), "the CH340 driver link");
+    checker.check(canvas.last_url() == driver_url("CH340"), "the CH340 driver link");
     canvas.click("devmgr");
     checker.check(canvas.device_manager_opened(), "the Device Manager button");
     {
@@ -20171,8 +20142,13 @@ int run_setup_test(QApplication& application, const QString& folder){
             {"USB\\VID_1A86&PID_7523\\2", 28, ""}, {"USB\\VID_10C4&PID_EA70&MI_00\\3", 28, ""}
         }) == "CH340:CH340 CP210x:CP210x", "two kinds of boards: each driver once");
         for (const char* driver : {"CP210x", "CH340", "CH343"}){
-            checker.check(driver_url(driver).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+            for (bool mac : {false, true}){
+                checker.check(driver_url(driver, mac).startsWith("https://"), QString("the driver %1 has a link").arg(driver));
+            }
+            checker.check(driver_url(driver, false) != driver_url(driver, true), QString("the driver %1 has one for a Mac").arg(driver));
         }
+        checker.check(driver_url("CP210x", false).contains("CP210x") && driver_url("CH340", false).contains("ch340") && driver_url("CH343", false).contains("CH343SER"),
+            "each driver its own link");
     }
     {
         //  The step says so, with the button of that driver only.
@@ -20192,7 +20168,7 @@ int run_setup_test(QApplication& application, const QString& folder){
         plug_in({{"USB\\VID_1A86&PID_55D4\\5", 28, ""}});
         checker.check(canvas.has_hit("driver_ch343") && !canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_cp210x"), "a CH9102 without a driver: the CH343 driver");
         canvas.click("driver_ch343");
-        checker.check(canvas.last_url().contains("CH343SER"), "the CH343 driver link");
+        checker.check(canvas.last_url() == driver_url("CH343"), "the CH343 driver link");
         plug_in({});
         checker.check(canvas.has_hit("driver_cp210x") && canvas.has_hit("driver_ch340") && !canvas.has_hit("driver_ch343"), "nothing found: both drivers again");
     }

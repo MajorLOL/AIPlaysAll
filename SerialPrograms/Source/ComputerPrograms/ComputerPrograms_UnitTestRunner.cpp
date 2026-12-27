@@ -86,6 +86,7 @@
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_VideoMessages.h"
+#include "AIPlaysAll/AIPlaysAll_WakeOrRestart.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_WindowPicture.h"
 #include "AIPlaysAll/AIPlaysAll_WindowVideo.h"
@@ -255,6 +256,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
     AIPlaysAll::add_tests_VirtualPad(ret);
     AIPlaysAll::add_tests_VideoMessages(ret);
+    AIPlaysAll::add_tests_WakeOrRestart(ret);
     AIPlaysAll::add_tests_Watch(ret);
     AIPlaysAll::add_tests_WindowPicture(ret);
     AIPlaysAll::add_tests_WindowVideo(ret);
