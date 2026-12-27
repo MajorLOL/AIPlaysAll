@@ -368,6 +368,15 @@ void GlobalStateTracker::merge_wins(uint8_t group, GlobalState& state){
         [&](size_t index){ return m_master_consoles[index].wins; }
     );
 }
+void GlobalStateTracker::merge_lives(uint8_t group, GlobalState& state){
+    //  A Switch can miss a player that faints, so the lowest one is right.
+    for (size_t c = 0; c < m_count; c++){
+        int8_t lives = m_master_consoles[c].lives_left;
+        if (group == m_groups[c] && lives >= 0 && (state.lives_left < 0 || lives < state.lives_left)){
+            state.lives_left = lives;
+        }
+    }
+}
 void GlobalStateTracker::merge_opponent_species(uint8_t group, GlobalState& state){
     state.opponent = merge_sets({
         0 < m_count && m_groups[0] == group ? &m_master_consoles[0].opponent : nullptr,
@@ -422,6 +431,12 @@ void GlobalStateTracker::merge_player_item(uint8_t group, PlayerState& player, s
         m_groups, m_count, group, "",
         [&](size_t index){ return m_master_consoles[index].players[player_index].item; }
     );
+}
+void GlobalStateTracker::merge_player_last_max_move(uint8_t group, PlayerState& player, size_t player_index){
+    //  Only the Switch itself knows this.
+    if (player.console_id >= 0 && group == m_groups[player.console_id]){
+        player.last_max_move = m_master_consoles[player.console_id].players[player_index].last_max_move;
+    }
 }
 #if 0
 void GlobalStateTracker::merge_player_dead(uint8_t group, PlayerState& player, size_t player_index, time_point now){
@@ -491,6 +506,7 @@ GlobalState GlobalStateTracker::infer_actual_state_unprotected(size_t index){
     merge_seen(group, state);
 
     merge_wins(group, state);
+    merge_lives(group, state);
     merge_opponent_species(group, state);
     merge_opponent_hp(group, state);
 
@@ -499,6 +515,7 @@ GlobalState GlobalStateTracker::infer_actual_state_unprotected(size_t index){
         merge_player_console_id(group, player, player_index);
         merge_player_species(group, player, player_index);
         merge_player_item(group, player, player_index);
+        merge_player_last_max_move(group, player, player_index);
 //        merge_player_dead(group, player, player_index, state.timestamp);
 //        merge_player_hp(group, player, player_index);
         merge_player_health(group, player, player_index);

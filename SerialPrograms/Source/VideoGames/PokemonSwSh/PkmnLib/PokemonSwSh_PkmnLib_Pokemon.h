@@ -215,6 +215,7 @@ const std::map<std::string, Pokemon>& all_rental_pokemon();
 const std::map<std::string, Pokemon>& all_boss_pokemon();
 
 const Pokemon& get_pokemon(const std::string& slug);
+const Pokemon* get_pokemon_nothrow(const std::string& slug);
 
 
 
