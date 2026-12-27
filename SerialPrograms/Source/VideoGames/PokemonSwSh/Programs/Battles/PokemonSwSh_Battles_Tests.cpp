@@ -1453,15 +1453,17 @@ UnitTestResult check_drawn(CancellableScope&){
     }
     for (size_t row = 0; row < BATTLE_PARTY; row++){
         ImageRGB32 image = field();
-        for (size_t c = 0; c < BATTLE_PARTY; c++){
+        image.fill((uint32_t)Color(255, 26, 46));
+        //  A party of five.
+        for (size_t c = 0; c < BATTLE_PARTY - 1; c++){
             draw_box(image, 100, 170 + 144 * (int)c, 573, 127, c == row ? Color(0, 0, 0) : Color(250, 250, 250));
             draw_box(image, 218, 231 + 144 * (int)c, 328, 11, Color(80, 80, 80));
             draw_box(image, 218, 231 + 144 * (int)c, c == 2 ? 0 : 164, 11, Color(250, 220, 20));
         }
         draw_arrow(image, 95, 233 + 144 * (int)row);
         const BattleView view = read_battle_view(overlay, image);
-        if (view.scene != BattleScene::PARTY || view.row != row || std::abs(view.party_hp[1] - 0.5) > 0.02 || view.party_hp[2] != 0){
-            wrong += std::format("party {}: {}, {:.2f} {:.2f}\n", row, scene_text(view), view.party_hp[1], view.party_hp[2]);
+        if (view.scene != BattleScene::PARTY || view.row != row || std::abs(view.party_hp[1] - 0.5) > 0.02 || view.party_hp[2] != 0 || view.party_hp[5] >= 0){
+            wrong += std::format("party {}: {}, {:.2f} {:.2f} {:.2f}\n", row, scene_text(view), view.party_hp[1], view.party_hp[2], view.party_hp[5]);
         }
     }
     for (const bool empty : {false, true}){
@@ -1545,7 +1547,7 @@ void add_tests_Battles(UnitTestDatabase& database){
     add_picture("PokemonSwSh/MaxLair_BattleMenuDetector/MyPin_Q6g_BattleMenuDA_True.jpg", BattleScene::MENU, 0, 3);
     add_picture(
         "PokemonSwSh/PartyMenuDetector/party-menu-1.png", BattleScene::PARTY, 0, 0,
-        [](const BattleView& view){ return view.party_hp[0] > 0.98; }
+        [](const BattleView& view){ return view.party_hp[0] > 0.98 && view.party_hp[1] < 0; }
     );
     add_picture("PokemonSwSh/RetrieveEggArrowFinder/macOS_bright/Take_Egg_True.png", BattleScene::QUESTION);
     add_picture("PokemonSwSh/BlackDialogBoxDetector2/black-dialog-2-1.png", BattleScene::TEXT);

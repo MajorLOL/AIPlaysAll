@@ -184,6 +184,13 @@ bool read_party(VideoOverlay& overlay, const ImageViewRGB32& frame, BattleView& 
     view.scene = BattleScene::PARTY;
     view.row = (size_t)(row + 0.5);
     for (size_t c = 0; c < BATTLE_PARTY; c++){
+        //  White or black below the bar. Where there is no Pokemon the red
+        //  background shows, which looks like a full bar at low HP.
+        const ImageStats row_color = stats(frame, {222, 245 + PARTY_ROW_HEIGHT * (int)c, 318, 3});
+        const FloatPixel& color = row_color.average;
+        if (row_color.stddev.sum() > 40 || std::max({color.r, color.g, color.b}) - std::min({color.r, color.g, color.b}) > 40){
+            continue;
+        }
         view.party_hp[c] = read_bar(frame, {222, 234 + PARTY_ROW_HEIGHT * (int)c, 318, 5});
     }
     return true;
