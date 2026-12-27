@@ -192,6 +192,7 @@ PABotBase2_OemController::PABotBase2_OemController(
             WriteSpinLock lg(m_error_lock);
             m_error_count++;
             m_error_string = "Please enable \"Pro Controller Wired Communication\" in the Switch settings.";
+            m_usb_refused.store(true, std::memory_order_release);
         }
     );
     connection.device().add_message_handler(
@@ -705,6 +706,7 @@ void PABotBase2_OemController::update_status(Cancellable& cancellable){
     //  enough: the board also says ready while the console refuses it.
     if (status_ready && status.player_lights != 0 && m_error_count == errors_before){
         m_error_string.clear();
+        m_usb_refused.store(false, std::memory_order_release);
     }
     if (m_error_string.empty()){
         m_connection.set_status_line1(str);

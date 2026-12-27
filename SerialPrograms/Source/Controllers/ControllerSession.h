@@ -83,6 +83,8 @@ public:
     //  before the board was woken up (21 December 2026).
     //  Throws OperationCancelledException when the scope is cancelled.
     void wait_for_connection(CancellableScope& scope, WallDuration timeout);
+    //  The same, without a word in the log.
+    void wait_until_connected(CancellableScope& scope, WallDuration timeout);
     //  AIPlaysAll: why there is no controller, in plain text: no board is
     //  chosen, or it did not connect. Empty: the board is connected (it is
     //  just not a controller now).
@@ -116,6 +118,10 @@ public:
     bool set_interface(ControllerInterface controller_interface);
     bool set_device(const std::shared_ptr<ControllerDescriptor>& device);
     bool set_controller(ControllerType controller_type);
+    //  AIPlaysAll: set_controller() for the program that runs, which has the
+    //  options locked for everyone else. Only before it uses the controller:
+    //  that one is gone after this (AIPlaysAll_WiredFallback.h).
+    void set_controller_of_program(ControllerType controller_type);
 
 
 public:
@@ -157,6 +163,7 @@ private:
     //  AIPlaysAll: the board is still being opened, or its controller made.
     bool still_connecting() const;
 
+    bool change_controller(ControllerType controller_type, bool even_if_locked);
     void make_controller(
         std::optional<ControllerType> change_controller,
         bool clear_settings

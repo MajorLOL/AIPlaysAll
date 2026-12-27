@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_NintendoSwitch_PABotBase2_WiredController_H
 #define PokemonAutomation_NintendoSwitch_PABotBase2_WiredController_H
 
+#include <atomic>
 #include "Controllers/ControllerStatusThread.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Controllers/Procon/NintendoSwitch_ProController.h"
@@ -42,6 +43,11 @@ public:
     }
     virtual bool is_ready() const override{
         return PABotBase2_Controller::is_ready();
+    }
+    //  AIPlaysAll: the console uses the board as this controller, as the status
+    //  thread last read it (once a second).
+    bool console_connected() const{
+        return m_console_connected.load(std::memory_order_relaxed);
     }
 
 
@@ -229,6 +235,7 @@ private:
 
 
 private:
+    std::atomic<bool> m_console_connected{false};
     std::unique_ptr<ControllerStatusThread> m_status_thread;
 };
 

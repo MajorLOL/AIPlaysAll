@@ -278,6 +278,9 @@ void ControllerSelectorWidget::descriptor_changed(
         //  (mGBA Link) has sent its controllers before this signal, and the
         //  box of the controller type stayed empty (24 December 2026).
         refresh_controllers(m_session.controller_type(), m_session.available_controllers());
+        //  AIPlaysAll: a program changed the type (AIPlaysAll_WiredFallback.h):
+        //  the new box of the port is locked too while it runs.
+        options_locked(m_session.options_locked());
     }, Qt::QueuedConnection);
 }
 void ControllerSelectorWidget::controller_changed(

@@ -2000,6 +2000,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwitchBoxesData.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.cpp
     Source/AIPlaysAll/AIPlaysAll_ButtonWatch.h
+    Source/AIPlaysAll/AIPlaysAll_WiredFallback.cpp
+    Source/AIPlaysAll/AIPlaysAll_WiredFallback.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.cpp
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless.h
     Source/AIPlaysAll/AIPlaysAll_Switch2Wireless_Tests.cpp
