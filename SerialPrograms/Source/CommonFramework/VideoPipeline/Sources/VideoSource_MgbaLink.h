@@ -203,6 +203,7 @@ private:
     };
 
     void poll_loop();
+    void retry_connection(const std::string& host, uint16_t port);
     void run_connection(const std::shared_ptr<Logger>& logger, const std::string& host, uint16_t port);
     void poll_connected(Logger& logger, MgbaLink::Connection& connection);
     void poll_builtin(MgbaLink::Connection& connection);
@@ -216,6 +217,9 @@ private:
     const std::string m_address;
     const std::shared_ptr<AIPlaysAll::MgbaBuiltIn> m_builtin;
     VideoFormatSet m_formats;
+
+    //  Pictures shown so far. Only the poller uses it.
+    uint64_t m_pictures = 0;
 
     Mutex m_lock;
     ConditionVariable m_cv;

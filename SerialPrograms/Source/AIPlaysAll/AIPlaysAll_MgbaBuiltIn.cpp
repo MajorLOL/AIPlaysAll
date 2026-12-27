@@ -420,9 +420,12 @@ void MgbaBuiltIn::drop_client_locked(const std::string& reason){
 }
 
 
-std::string MgbaBuiltIn::frame_path() const{
+std::string MgbaBuiltIn::frame_path(const std::string& asked) const{
     if (!m_options.frame_path.empty()){
         return m_options.frame_path;
+    }
+    if (asked.ends_with(".png")){
+        return asked;
     }
     std::error_code ec;
     std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
@@ -482,7 +485,7 @@ std::string MgbaBuiltIn::handle_line_locked(std::string_view line, bool& bye){
         return "OK";
     }
     if (cmd == "FRAME"){
-        const std::string path = frame_path();
+        const std::string path = frame_path(rest_of_line(line));
         if (!write_png(path, m_latest)){
             return "ERR internal cannot write " + path;
         }
@@ -915,6 +918,24 @@ public:
             if (reply){
                 std::error_code ec;
                 check(std::filesystem::file_size(utf8_path(reply->path), ec) > 100 && !ec, "FRAME wrote a PNG");
+                std::filesystem::remove(utf8_path(reply->path), ec);
+            }
+
+            //  In the file that the client names, as bridge.lua does.
+            const std::string asked = path_utf8(
+                std::filesystem::temp_directory_path() / std::format("aiplaysall mgba test {}.png", emulator.port())
+            );
+            reply = parse_frame_reply(emulator.command("FRAME " + asked));
+            check(reply && reply->path == asked, "FRAME with a path");
+            std::error_code ec;
+            check(std::filesystem::remove(utf8_path(asked), ec) && !ec, "FRAME wrote the PNG where it was asked to");
+            check(
+                emulator.command("FRAME " + asked + "/no such folder.png").starts_with("ERR"),
+                "FRAME says that it could not write the PNG"
+            );
+            reply = parse_frame_reply(emulator.command("FRAME " + asked + ".txt"));
+            check(reply && reply->path != asked + ".txt", "FRAME writes over no other file than a PNG");
+            if (reply){
                 std::filesystem::remove(utf8_path(reply->path), ec);
             }
         }

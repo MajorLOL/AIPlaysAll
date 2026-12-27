@@ -105,6 +105,22 @@ std::string no_sid_left_message(uint16_t tid){
         "If it is right, give more SIDs, or run SID Helper again (that starts a new game, with a new Trainer ID).";
 }
 
+static std::string roamer_name(const std::string& slug){
+    return slug == "raikou" ? "Raikou" : slug == "entei" ? "Entei" : slug == "suicune" ? "Suicune" : "";
+}
+
+std::string other_roamer_message(const std::string& target, const std::string& caught){
+    const std::string wanted = roamer_name(target);
+    const std::string roams = roamer_name(caught);
+    if (wanted.empty() || roams.empty() || wanted == roams){
+        return "";
+    }
+    return "Target is set to " + wanted + ", but " + roams + " is the one that roams in this save. "
+        "The starter decides that: Entei for Bulbasaur, Suicune for Charmander, Raikou for Squirtle. "
+        "Set Target to " + roams + " and start again. The Target Seed and the Advances can stay: "
+        "they give each of the three the same nature and IVs.";
+}
+
 bool parent_ivs_not_set(const AdvIVs& parent_a, const AdvIVs& parent_b){
     for (const AdvIVs& ivs : {parent_a, parent_b}){
         if (ivs.hp != 31 || ivs.attack != 31 || ivs.defense != 31 || ivs.spatk != 31 || ivs.spdef != 31 || ivs.speed != 31){

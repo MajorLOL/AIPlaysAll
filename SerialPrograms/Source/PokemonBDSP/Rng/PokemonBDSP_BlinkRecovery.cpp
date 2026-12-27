@@ -700,7 +700,9 @@ BlinkRecovery recover_state_from_blinks(
                     "Still no solution after " + std::to_string(failed_solves)
                     + " tries. Reading with: "
                     + threshold_report(watchers, thresholds, threshold_stats)
-                    + ", tick " + tostr_default(fit.period_seconds) + "s.",
+                    + ", tick " + tostr_default(fit.period_seconds) + "s."
+                    " A Pokemon in the same room, walking behind the player or standing there, also uses "
+                    "the random numbers. If there is one, stop, go one room back and start again.",
                     COLOR_ORANGE
                 );
             }

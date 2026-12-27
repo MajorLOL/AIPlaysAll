@@ -66,7 +66,12 @@ RoamingLegendaryRng::~RoamingLegendaryRng(){
 }
 
 RoamingLegendaryRng::RoamingLegendaryRng()
-    : m_calibration_displays(
+    : SAVE_SETUP(
+        "<b>Save</b> in the Pokémon Center of One Island, to the left of Celio and facing him, with the Sapphire still in your bag. "
+        "Once he has it, the roaming Pokémon is fixed.<br>"
+        "<b>Which one roams</b> depends on your starter: Entei for Bulbasaur, Suicune for Charmander, Raikou for Squirtle."
+    )
+    , m_calibration_displays(
         "<font size=4><b>Calibration Displays</b></font> — These will update automatically as the program runs"
     )
     , m_game_info(
@@ -195,6 +200,7 @@ RoamingLegendaryRng::RoamingLegendaryRng()
     })
 {
     PA_ADD_STATIC(GAME_OPTIONS);
+    PA_ADD_STATIC(SAVE_SETUP);
     PA_ADD_OPTION(m_calibration_displays);
     PA_ADD_STATIC(RNG_TARGET);
     PA_ADD_OPTION(RNG_FILTERS);
@@ -436,6 +442,12 @@ void RoamingLegendaryRng::program(SingleSwitchProgramEnvironment& env, ProContro
 
         go_to_summary(env.console, context);
         AdvObservedPokemon pokemon = read_summary(env.console, context, LANGUAGE, ROAMER_ROUTE1_SUBSET);
+        const std::string other_roamer = other_roamer_message(SPECIES, pokemon.species);
+        if (!other_roamer.empty()){
+            OperationFailedExceptionWithScreenshot::fire(
+                ErrorReportMode::NO_ERROR_REPORT, other_roamer, env.console
+            );
+        }
         pokemon.level[0] = 50;
         AdvRngFilters filters = observation_to_filters(pokemon, BASE_STATS);
         filters.ivs.defense = {0,0};

@@ -4,8 +4,9 @@
  *
  *  What the RNG programs decide before and between two resets: the seed delay after a longer launch delay,
  *  whether a target can be reached at all, which method made an egg, whether a target gives an egg at all, how
- *  far a search looks, what to say of a wild Pokemon that the game takes long to find, whether the Pokemon that
- *  was caught is the target, the scenes of the legendary Pokemon, and the games without a seed list of their own.
+ *  far a search looks, what to say of a wild Pokemon that the game takes long to find or of a roaming one that is
+ *  not the target, whether the Pokemon that was caught is the target, the scenes of the legendary Pokemon, and the
+ *  games without a seed list of their own.
  *
  */
 
@@ -824,6 +825,37 @@ public:
     }
 };
 
+
+class Test_RngOtherRoamer : public UnitTest{
+public:
+    Test_RngOtherRoamer()
+        : UnitTest("PokemonFRLG::RngLoop - Other Roamer")
+    {}
+
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        const std::string roamers[3][2] = {{"raikou", "Raikou"}, {"entei", "Entei"}, {"suicune", "Suicune"}};
+        for (const auto& target : roamers){
+            for (const auto& caught : roamers){
+                const std::string message = other_roamer_message(target[0], caught[0]);
+                const std::string start = "Target is set to " + target[1] + ", but " + caught[1] + " is the one that roams";
+                const bool right = target[0] == caught[0]
+                    ? message.empty()
+                    : message.find(start) == 0 && message.find("Set Target to " + caught[1]) != std::string::npos;
+                if (!right){
+                    return caught[1] + " with the target " + target[1] + ": \"" + message + "\"";
+                }
+            }
+            //  Not read, or another one of the same grass.
+            for (const char* caught : {"", "rattata", "pidgey"}){
+                if (!other_roamer_message(target[0], caught).empty()){
+                    return "Stops for \"" + std::string(caught) + "\"";
+                }
+            }
+        }
+        return true;
+    }
+};
+
 }
 
 
@@ -839,6 +871,7 @@ void add_tests_RngLoop(UnitTestDatabase& database){
     database.add<Test_RngSamePokemon>();
     database.add<Test_RngLegendaryScenes>();
     database.add<Test_RngSeedListLanguage>();
+    database.add<Test_RngOtherRoamer>();
 }
 
 

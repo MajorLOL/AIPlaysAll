@@ -205,8 +205,8 @@ std::string Connection::wait_for_reply(std::string_view command_name){
     return reply;
 }
 
-FrameReply Connection::frame(){
-    std::string reply = command("FRAME");
+FrameReply Connection::frame(std::string_view path){
+    std::string reply = command(path.empty() ? std::string("FRAME") : std::format("FRAME {}", path));
     std::optional<FrameReply> frame = parse_frame_reply(reply);
     if (!frame){
         fail(std::format("Unexpected FRAME reply: {}", reply));

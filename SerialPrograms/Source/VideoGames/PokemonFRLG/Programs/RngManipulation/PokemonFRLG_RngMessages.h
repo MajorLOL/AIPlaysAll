@@ -41,6 +41,10 @@ std::string other_egg_method_message(Pokemon::AdvRngMethod wanted, const std::ve
 //  "Find the target myself" has ruled out every possible SID.
 std::string no_sid_left_message(uint16_t tid);
 
+//  Roaming Legendary RNG: the one that was caught is not the target, but another one that can roam.
+//  Takes the slugs, and gives an empty text for anything else (also when the name was not read).
+std::string other_roamer_message(const std::string& target, const std::string& caught);
+
 //  Egg RNG: every IV of both parents is still 31, what the table starts with.
 bool parent_ivs_not_set(const Pokemon::AdvIVs& parent_a, const Pokemon::AdvIVs& parent_b);
 //  Egg RNG: the wild Pokemon matched, but the eggs did not.

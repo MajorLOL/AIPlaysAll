@@ -1329,6 +1329,14 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - M `SerialPrograms/Source/VideoGames/PokemonFRLG/PokemonFRLG_Panels.cpp`, `PokemonFRLG_Tests.cpp`, `Inference/PokemonFRLG_StatsReader.cpp` (only a test: the level on the blue summary of a shiny)
 - M `SerialPrograms/cmake/SourceFiles.cmake`
 
+## The picture of a separate mGBA on Windows, clearer help in the RNG programs, no Trainer IDs in reports (27 December 2026)
+
+- M `mGBA/bridge.lua`, `bridge_test.lua`, `PROTOCOL.md`, `README.md`
+- M `SerialPrograms/Source/CommonFramework/VideoPipeline/Sources/VideoSource_MgbaLink.cpp`, `VideoSource_MgbaLink.h`, `SerialPrograms/Source/Controllers/MgbaLink/MgbaLink_Connection.cpp`, `MgbaLink_Connection.h`, `MgbaLink_Tests.cpp`
+- M `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_StateRecovery.cpp`, `SerialPrograms/Source/PokemonBDSP/Rng/PokemonBDSP_BlinkRecovery.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_RoamingLegendaryRng.cpp`, `PokemonFRLG_RoamingLegendaryRng.h`, `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.cpp`
+- M `SerialPrograms/Source/VideoGames/PokemonHome/Inference/PokemonHome_SummaryReader.cpp`, `SerialPrograms/Source/VideoGames/PokemonSV/Programs/ItemPrinter/PokemonSV_ItemPrinterRNG.cpp`, `SerialPrograms/Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.cpp`
+
 ## SID Finder for Brilliant Diamond and Shining Pearl (26 December 2026)
 
 - A `SerialPrograms/Source/PokemonBDSP/Programs/RngManipulation/PokemonBDSP_SidFinder.cpp`, `PokemonBDSP_SidFinder.h`
