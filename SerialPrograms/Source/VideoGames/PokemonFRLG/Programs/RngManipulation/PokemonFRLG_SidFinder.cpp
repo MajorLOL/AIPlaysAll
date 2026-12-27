@@ -79,6 +79,14 @@ SidFinder::SidFinder()
         "the other RNG programs."
         "<br>Not tested on a console yet."
     )
+    , WITHOUT_SHINY(
+        "<b>No such shiny?</b><br>The game itself can show the SID with a box name code, a known glitch. That takes a "
+        "longer set-up, and a code can damage the save, so save first. In the "
+        "<a href=\"https://e-sh4rk.github.io/CodeGenerator/index_frlg.html\">code generator of E-Sh4rk</a>, choose your game and "
+        "\"Replace TID with SID\" (not for the Japanese games on the Switch). After the code has run, the Trainer Card shows "
+        "the SID. Then reset the game without saving."
+        "<br>In the English games, the program Box Namer types the names of the boxes for you."
+    )
     , LANGUAGE(
         "<b>Game Language:</b>",
         {
@@ -124,6 +132,7 @@ SidFinder::SidFinder()
     })
 {
     PA_ADD_STATIC(HOW_TO);
+    PA_ADD_STATIC(WITHOUT_SHINY);
     PA_ADD_OPTION(SIDS_DISPLAY);
     PA_ADD_OPTION(SHINY_DISPLAY);
     PA_ADD_OPTION(LANGUAGE);
@@ -376,7 +385,7 @@ void SidFinder::program(SingleSwitchProgramEnvironment& env, ProControllerContex
             "This shiny has battled since it was caught: it is level " + std::to_string(shiny.level) + " with " +
             std::to_string(shiny.experience) + " experience points, and one that was just caught has exactly the points "
             "with which its level starts. The effort values of a battle change its stats, so they don't give the SID. "
-            "Take a shiny that has not battled. If its summary shows another level or other experience points than "
+            "Take a shiny that has not battled, or see \"No such shiny?\" on the page of this program. If its summary shows another level or other experience points than "
             "these, the program read them wrong: check the option Game Language, and that the picture is sharp."
         );
     }

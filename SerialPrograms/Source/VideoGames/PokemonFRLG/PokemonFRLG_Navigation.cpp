@@ -1303,14 +1303,14 @@ void open_fly_map_from_overworld(ConsoleHandle& console, ProControllerContext& c
     }
 }
 
-void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, KantoFlyLocation destination){
+void fly_from_kanto_map(ConsoleHandle& console, ProControllerContext& context, KantoFlyLocation destination, uint64_t max_errors){
     uint64_t errors = 0;
     
     while (true){
-        if (errors > 5){
+        if (errors > max_errors){
             OperationFailedExceptionWithScreenshot::fire(
                 ErrorReportMode::SEND_ERROR_REPORT,
-                "fly_from_kanto_map(): Failed to initiate Fly five times in a row.",
+                "fly_from_kanto_map(): Failed to initiate Fly " + std::to_string(errors) + " times in a row.",
                 console
             ); 
         }

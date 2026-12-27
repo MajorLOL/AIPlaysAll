@@ -2663,8 +2663,11 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeElevator.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRoutines.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRoutines.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.h
     Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp
@@ -2766,6 +2769,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_TrainerIdTiming_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildPid.cpp
+    Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildPid.h
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.cpp
     Source/VideoGames/PokemonFRLG/Programs/RngManipulation/PokemonFRLG_WildRng.h
     Source/VideoGames/PokemonFRLG/Programs/ShinyHunting/PokemonFRLG_GiftReset.cpp
@@ -3175,6 +3180,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MainMenuDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MissionCompleteDetector.h
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.cpp
+    Source/VideoGames/PokemonLZA/Inference/PokemonLZA_MysteryGiftScreens.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.cpp
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_OverworldPartySelectionDetector.h
     Source/VideoGames/PokemonLZA/Inference/PokemonLZA_PartyBarDetector.cpp
@@ -3223,6 +3230,12 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_RestaurantFarmer.h
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.cpp
     Source/VideoGames/PokemonLZA/Programs/Farming/PokemonLZA_WigglytuffFarmer.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_ClaimMysteryGift.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_GiftClaim.h
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.cpp
+    Source/VideoGames/PokemonLZA/Programs/MysteryGift/PokemonLZA_MysteryGift_Tests.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.cpp
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_StatsReset.h
     Source/VideoGames/PokemonLZA/Programs/NonShinyHunting/PokemonLZA_WeatherFinder.cpp
@@ -4185,8 +4198,18 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_CramomaticRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_DailyHighlightRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNGOptions.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNGOptions.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldRNG_Tests.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldShinyRNG.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_OverworldShinyRNG.h
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.cpp
     Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_SeedFinder.h
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_ShinyValueFinder.cpp
+    Source/VideoGames/PokemonSwSh/Programs/RNG/PokemonSwSh_ShinyValueFinder.h
     Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-BerryTree.cpp
     Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-BerryTree.h
     Source/VideoGames/PokemonSwSh/Programs/ShinyHuntAutonomous/PokemonSwSh_ShinyHuntAutonomous-Fishing.cpp

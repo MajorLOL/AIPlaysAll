@@ -7,6 +7,7 @@
 #ifndef PokemonAutomation_PokemonFRLG_RngCalibration_H
 #define PokemonAutomation_PokemonFRLG_RngCalibration_H
 
+#include <functional>
 #include <string>
 #include "NintendoSwitch/NintendoSwitch_ConsoleHandle.h"
 #include "Pokemon/Pokemon_AdvRng.h"
@@ -120,12 +121,33 @@ RngTimings prepare_timings(
     Language LANGUAGE = Language::None
 );
 
+// AIPlaysAll: a search that finds nothing within the Nearby Seed Radius goes on up to this many times that radius.
+// Give SeedsDatabase::find_seed() the radius times this, so that SEED_VALUES has the seeds for it.
+static constexpr int WIDER_SEED_SEARCH = 8;
+
+// The seeds that are more than "inner" and at most "outer" places away from the target's own. inner = -1: from the target on.
+std::vector<uint16_t> seeds_around(
+    const std::vector<uint16_t>& seed_values, int16_t seed_position,
+    int inner, int outer
+);
+
+// Calls search(seeds, min_advances, max_advances) with a wider and wider range until it finds something:
+// first more advances, then the seeds beyond the Nearby Seed Radius.
+std::vector<AdvRngState> widening_search(
+    Logger& logger,
+    const std::vector<uint16_t>& seed_values, int16_t seed_position, int seed_radius,
+    uint64_t advances, uint64_t advances_radius,
+    const std::function<std::vector<AdvRngState>(const std::vector<uint16_t>&, uint64_t, uint64_t)>& search
+);
+
 // get search hits for any of the provided seed values and advances range
 std::vector<AdvRngState> get_search_results(
     ConsoleHandle& console,
     AdvRngSearcher& searcher, 
     AdvRngFilters& filters,
     const std::vector<uint16_t>& SEED_VALUES,
+    int16_t SEED_POSITION,
+    int SEED_RADIUS,
     uint64_t ADVANCES, 
     uint64_t advances_radius,
     int16_t gender_threshold = 126,
@@ -137,6 +159,8 @@ std::vector<AdvRngState> get_wild_search_results(
     AdvRngWildSearcher& searcher, 
     AdvRngFilters& filters,
     const std::vector<uint16_t>& SEED_VALUES,
+    int16_t SEED_POSITION,
+    int SEED_RADIUS,
     uint64_t ADVANCES, 
     uint64_t advances_radius,
     int16_t gender_threshold = 126,
