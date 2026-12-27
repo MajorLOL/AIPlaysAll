@@ -1375,6 +1375,25 @@ Not counted in the table above. Written anew from dayfine's [GamePilot](https://
 - A `SerialPrograms/Source/AIPlaysAll/Licenses/Pokecon-BDSPRNG-MIT.txt`
 - A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-sid-finder.json`
 
+## Programs that players asked for in Brilliant Diamond and Shining Pearl (27 December 2026)
+
+Taken from Pokémon Automation (#2150, #2152, #2153) and theAstroGoth's branch `blinks`; the names below start with `SerialPrograms/Source/PokemonBDSP/`:
+
+- A the programs `PokemonBDSP_StarterRng.*`, `StaticRng.*`, `WildRng.*`, `FishingRng.*`, `EggRng.*` and `FossilRng.*` in `Programs/RngManipulation/`, with their navigation, `PokemonBDSP_StaticEncounters.*` and `PokemonBDSP_EggParentOption.*`
+- A `Rng/PokemonBDSP_BlinkHold.*`, `DexTrips.*`, `PokemonBlinkRecovery.*`, `PokemonStateReidentifier.*`, `RngAttempt.*`, `RngCalibration.*`, `RngDatabases.*`, `RngTargets.*`, `TargetAdvancer.*`, `Options/PokemonBDSP_RngFilter.*`, `PokemonBDSP_RngOptions.*`, `PokemonBDSP_Navigation.*`, `PokemonBDSP_SummaryNavigation.*`
+- M the other files in `Rng/` and `Inference/Rng/`, `Inference/PokemonBDSP_SummaryReader.*`, `Options/PokemonBDSP_ShortcutDirection.*`, `Programs/PokemonBDSP_GameNavigation.cpp`, `PokemonBDSP_BasicCatcher.h`, `Programs/Eggs/PokemonBDSP_EggRoutines.*`, `PokemonBDSP_EggFeedback.*`, `Programs/RngManipulation/PokemonBDSP_StateRecovery.*`
+- M `SerialPrograms/Source/CommonFramework/Options/BoxOption.cpp`, `BoxOption.h`, `SerialPrograms/Source/Pokemon/Pokemon_BdspRng.cpp`, `Pokemon_BdspRng.h`, `Pokemon_BdspEggRng.cpp`
+
+AIPlaysAll's own:
+
+- A `Programs/RngManipulation/PokemonBDSP_StaticSpots.*`, `PokemonBDSP_StaticSpots_Tests.*`, `PokemonBDSP_StaticSpotNavigation.*`, `PokemonBDSP_StaticSpotOption.*`, `PokemonBDSP_TrainerIdRng.*`, `PokemonBDSP_MunchlaxWatch.*`, `Rng/PokemonBDSP_TrainerIdSearch.*`, `PokemonBDSP_TrainerIdSearch_Tests.*`
+- A `Programs/ShinyHunting/PokemonBDSP_PokeRadarChain.*`, `PokemonBDSP_RadarPlan.*`, `PokemonBDSP_RadarPlan_Tests.*`, `PokemonBDSP_FossilReset.*`, `PokemonBDSP_RoamerHunt.*`
+- A `Programs/Underground/`, `Inference/Underground/`, `Inference/Battles/PokemonBDSP_BattleHudReader.*`, `PokemonBDSP_MoveListReader.*`, `PokemonBDSP_WildNameReader.*`, `Inference/PokemonBDSP_RadarPatches.*`, `PokemonBDSP_RadarPatches_Tests.*`, `PokemonBDSP_TileGrid.*`
+- A `Programs/Farming/PokemonBDSP_BattleTower.*`, `PokemonBDSP_BattleTowerLogic.*`, `PokemonBDSP_BattleTower_Tests.*`, `PokemonBDSP_DailyLottery.*`, `Programs/PokemonBDSP_SmallPrograms_Tests.*`
+- M `PokemonBDSP_Panels.cpp`, `PokemonBDSP_Tests.cpp`, `Programs/Eggs/PokemonBDSP_EggAutonomous.*`, `PokemonBDSP_EggAutonomousState.*`, `Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.cpp`, `PokemonBDSP_StaticEncounters.h`, `PokemonBDSP_StaticRng.*`
+- M `SerialPrograms/cmake/SourceFiles.cmake`
+- A `SerialPrograms/Source/AIPlaysAll/Resources/lang/*/bdsp-*.json` (ten for each language)
+
 ## A program that listens for a shiny stops when no sound comes in (24 December 2026)
 
 - A `SerialPrograms/Source/CommonTools/StartupChecks/AudioInputCheck.cpp`, `AudioInputCheck.h` (with their test)

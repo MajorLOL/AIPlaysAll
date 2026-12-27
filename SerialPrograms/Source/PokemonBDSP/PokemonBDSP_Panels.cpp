@@ -23,12 +23,20 @@
 #include "Programs/Farming/PokemonBDSP_AmitySquarePickUpFarmer.h"
 #include "Programs/Farming/PokemonBDSP_PoffinCooker.h"
 #include "Programs/Farming/PokemonBDSP_GiftBerryReset.h"
+#include "Programs/Farming/PokemonBDSP_BattleTower.h"
+#include "Programs/Farming/PokemonBDSP_DailyLottery.h"
 
 #include "Programs/ShinyHunting/PokemonBDSP_StarterReset.h"
 #include "Programs/ShinyHunting/PokemonBDSP_LegendaryReset.h"
 #include "Programs/ShinyHunting/PokemonBDSP_ShinyHunt-Overworld.h"
 #include "Programs/ShinyHunting/PokemonBDSP_ShinyHunt-Fishing.h"
 #include "Programs/ShinyHunting/PokemonBDSP_ShinyHunt-Shaymin.h"
+#include "Programs/ShinyHunting/PokemonBDSP_FossilReset.h"
+#include "Programs/ShinyHunting/PokemonBDSP_PokeRadarChain.h"
+#include "Programs/ShinyHunting/PokemonBDSP_RoamerHunt.h"
+
+#include "Programs/Underground/PokemonBDSP_DiglettFarmer.h"
+#include "Programs/Underground/PokemonBDSP_UndergroundDigging.h"
 
 #include "Programs/Eggs/PokemonBDSP_EggFetcher.h"
 #include "Programs/Eggs/PokemonBDSP_EggHatcher.h"
@@ -41,6 +49,13 @@
 #include "Programs/RngManipulation/PokemonBDSP_StateRecovery.h"
 #include "Programs/RngManipulation/PokemonBDSP_IntroSeedFinder.h"
 #include "Programs/RngManipulation/PokemonBDSP_SidFinder.h"
+#include "Programs/RngManipulation/PokemonBDSP_TrainerIdRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_StarterRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_WildRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_EggRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_FossilRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_FishingRng.h"
+#include "Programs/RngManipulation/PokemonBDSP_StaticRng.h"
 
 #include "Programs/TestPrograms/PokemonBDSP_ShinyEncounterTester.h"
 #include "Programs/TestPrograms/PokemonBDSP_SoundListener.h"
@@ -84,6 +99,13 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<AmitySquarePickUpFarmer>());
     ret.emplace_back(make_SingleSwitchProgram<GiftBerryReset>());
     ret.emplace_back(make_SingleSwitchProgram<PoffinCooker>());
+    //  AIPlaysAll: the programs that players asked for, see docs/FEATURES.md.
+    ret.emplace_back(make_SingleSwitchProgram<BattleTower>());
+    ret.emplace_back(make_SingleSwitchProgram<DailyLottery>());
+
+    ret.emplace_back("---- Grand Underground ----");
+    ret.emplace_back(make_SingleSwitchProgram<UndergroundDigging>());
+    ret.emplace_back(make_SingleSwitchProgram<DiglettFarmer>());
 
     ret.emplace_back("---- Shiny Hunting ----");
     ret.emplace_back(make_SingleSwitchProgram<StarterReset>());
@@ -91,11 +113,26 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntOverworld>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntFishing>());
     ret.emplace_back(make_SingleSwitchProgram<ShinyHuntShaymin>());
+    ret.emplace_back(make_SingleSwitchProgram<FossilReset>());
+    ret.emplace_back(make_SingleSwitchProgram<RoamerHunt>());
+    ret.emplace_back(make_SingleSwitchProgram<PokeRadarChain>());
 
     ret.emplace_back("---- Eggs ----");
     ret.emplace_back(make_SingleSwitchProgram<EggFetcher>());
     ret.emplace_back(make_SingleSwitchProgram<EggHatcher>());
     ret.emplace_back(make_SingleSwitchProgram<EggAutonomous>());
+
+    ret.emplace_back("---- RNG ----");
+    ret.emplace_back(make_SingleSwitchProgram<StarterRng>());
+    ret.emplace_back(make_SingleSwitchProgram<StaticRng>());
+    ret.emplace_back(make_SingleSwitchProgram<WildRng>());
+    ret.emplace_back(make_SingleSwitchProgram<FishingRng>());
+    ret.emplace_back(make_SingleSwitchProgram<EggRng>());
+    ret.emplace_back(make_SingleSwitchProgram<FossilRng>());
+    ret.emplace_back(make_SingleSwitchProgram<TrainerIdRng>());
+    ret.emplace_back(make_SingleSwitchProgram<SidFinder>());
+    ret.emplace_back(make_SingleSwitchProgram<IntroSeedFinder>());
+    ret.emplace_back(make_SingleSwitchProgram<StateRecovery>());
 
     ret.emplace_back("---- Glitches (v1.1.3) ----");
     ret.emplace_back(make_SingleSwitchProgram<ActivateMenuGlitch113>());
@@ -104,12 +141,6 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Glitches (v1.1.2) ----");
     ret.emplace_back(make_SingleSwitchProgram<ActivateMenuGlitch112>());
 
-    if (IS_BETA_VERSION || STATIC_GLOBALS.DEVELOPER_MODE){
-        ret.emplace_back("---- Untested/Beta/WIP ----");
-        ret.emplace_back(make_SingleSwitchProgram<IntroSeedFinder>());
-        ret.emplace_back(make_SingleSwitchProgram<SidFinder>());
-        ret.emplace_back(make_SingleSwitchProgram<StateRecovery>());
-    }
     if (STATIC_GLOBALS.DEVELOPER_MODE){
         ret.emplace_back("---- Developer Tools ----");
         ret.emplace_back(make_SingleSwitchProgram<ShinyEncounterTester>());

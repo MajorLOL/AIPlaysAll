@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll：Roamer Hunt（ブリリアントダイヤモンド・シャイニングパール）は、徘徊しているエムリットかクレセリアを探します。",
+ "Find Mesprit or Cresselia when it roams Sinnoh, and stop in the battle. Experimental: not tried on a Switch yet.": "シンオウ地方を徘徊しているエムリット（Mesprit）かクレセリア（Cresselia）を探し、バトル中に停止します。実験的：Switchではまだ試していません。",
+ "<b>Before you start:</b><br>1. Mesprit or Cresselia must roam already: you talked to it, and it left.<br>Whether it is shiny was decided at that moment, and never changes. So this program only finds it. To hunt for a shiny one, save before you talk to it.<br>2. Find grass close to the border of another area, without a building or gate in between, and without trainers. The roamer goes to another area each time you do.<br>3. Stand in the grass, so that you can walk straight to the border and back. Walking back works best if something stops you at the end, such as a fence.<br>4. The first Pokémon of your party must not be shiny, and should be fast enough to run away.<br>The roamer is level 50 and flees on its first turn, so have a plan to catch it. The program stops in the battle, before your first turn, and does not throw a ball.": "<b>開始する前に：</b><br>1. エムリット（Mesprit）かクレセリア（Cresselia）がすでに徘徊している必要があります。つまり、話しかけて、飛び去ったあとです。<br>色違いかどうかはその時点で決まり、後から変わることはありません。このプログラムは見つけるだけです。色違いを狙う場合は、話しかける前にセーブしてください。<br>2. 別のエリアとの境目に近い草むらを探します。間に建物やゲートがなく、トレーナーもいない場所にします。徘徊するポケモンは、自分がエリアを移動するたびに別のエリアへ移動します。<br>3. 境目までまっすぐ往復できるように、草むらの中に立ちます。戻る側の端に柵など体が止まるものがあると、うまく戻れます。<br>4. 手持ちの先頭は、色違いではなく、逃げられるだけのすばやさがあるポケモンにします。<br>徘徊するポケモンはレベル50で、最初のターンに逃げます。捕まえ方を考えておいてください。プログラムはバトル中、最初のターンの前に停止し、ボールは投げません。",
+ "<b>Look for:</b>": "<b>探すポケモン：</b>",
+ "<b>If It Is Not Shiny:</b><br>A shiny always stops the program, also of another kind.": "<b>色違いではない場合：</b><br>色違いが出たときは、ほかのポケモンでも必ず停止します。",
+ "<b>Direction to the Border:</b><br>From the grass, walk this way to the other area.": "<b>境目の方向：</b><br>草むらからこの方向に進むと、別のエリアに入ります。",
+ "<b>Time to the Border:</b><br>Walk this long to get well into the other area.": "<b>境目までの時間：</b><br>別のエリアにしっかり入るまで、この時間だけ進みます。",
+ "<b>Time Back:</b><br>Walk this long to get back into the grass. Make it a bit longer if something stops you at the end.": "<b>戻る時間：</b><br>草むらに戻るまで、この時間だけ進みます。端に体が止まるものがある場合は、少し長めにします。",
+ "<b>Battles per Crossing:</b><br>Go to the border and back after this many battles in the grass.": "<b>往復ごとのバトル数：</b><br>草むらでこの回数だけバトルしたら、境目まで往復します。",
+ "<b>Time in the Grass:</b><br>Without a battle for this long, go to the border and back again.": "<b>草むらにいる時間：</b><br>この時間バトルが始まらなければ、もう一度境目まで往復します。",
+ "Roamer Found": "徘徊するポケモンを発見"
+}

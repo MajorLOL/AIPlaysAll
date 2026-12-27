@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll：Roamer Hunt（晶灿钻石／明亮珍珠）寻找正在游走的艾姆利多或克雷色利亚。",
+ "Find Mesprit or Cresselia when it roams Sinnoh, and stop in the battle. Experimental: not tried on a Switch yet.": "寻找在神奥地区游走的艾姆利多（Mesprit）或克雷色利亚（Cresselia），并在对战中停止。实验性：尚未在 Switch 上试过。",
+ "<b>Before you start:</b><br>1. Mesprit or Cresselia must roam already: you talked to it, and it left.<br>Whether it is shiny was decided at that moment, and never changes. So this program only finds it. To hunt for a shiny one, save before you talk to it.<br>2. Find grass close to the border of another area, without a building or gate in between, and without trainers. The roamer goes to another area each time you do.<br>3. Stand in the grass, so that you can walk straight to the border and back. Walking back works best if something stops you at the end, such as a fence.<br>4. The first Pokémon of your party must not be shiny, and should be fast enough to run away.<br>The roamer is level 50 and flees on its first turn, so have a plan to catch it. The program stops in the battle, before your first turn, and does not throw a ball.": "<b>开始之前：</b><br>1. 艾姆利多（Mesprit）或克雷色利亚（Cresselia）必须已经在游走：你与它对话过，并且它已离开。<br>它是否为异色在那一刻就已决定，之后不会改变。所以此程序只负责找到它。如果想刷异色，请在与它对话之前存档。<br>2. 找一处靠近另一区域边界的草丛，中间没有建筑或关口，附近也没有训练家。每次你更换区域时，游走的宝可梦也会更换区域。<br>3. 站在草丛中，使你可以笔直走到边界再走回来。如果返回的尽头有栅栏之类的东西挡住你，效果最好。<br>4. 队伍中的第一只宝可梦不能是异色，并且速度要足以逃跑。<br>游走的宝可梦为 50 级，并会在它的第一回合逃走，请事先想好如何捕捉。程序会在对战中、你的第一回合之前停止，不会投球。",
+ "<b>Look for:</b>": "<b>寻找：</b>",
+ "<b>If It Is Not Shiny:</b><br>A shiny always stops the program, also of another kind.": "<b>如果不是异色：</b><br>遇到异色时程序总会停止，其他种类的宝可梦也一样。",
+ "<b>Direction to the Border:</b><br>From the grass, walk this way to the other area.": "<b>边界的方向：</b><br>从草丛朝这个方向走到另一区域。",
+ "<b>Time to the Border:</b><br>Walk this long to get well into the other area.": "<b>走到边界的时间：</b><br>走这么久，以完全进入另一区域。",
+ "<b>Time Back:</b><br>Walk this long to get back into the grass. Make it a bit longer if something stops you at the end.": "<b>返回的时间：</b><br>走这么久，以回到草丛。如果尽头有东西挡住你，请设得稍长一些。",
+ "<b>Battles per Crossing:</b><br>Go to the border and back after this many battles in the grass.": "<b>每次往返的对战次数：</b><br>在草丛中进行这么多次对战后，走到边界再返回。",
+ "<b>Time in the Grass:</b><br>Without a battle for this long, go to the border and back again.": "<b>在草丛中的时间：</b><br>如果这么久都没有对战，就再次走到边界并返回。",
+ "Roamer Found": "找到游走的宝可梦"
+}
