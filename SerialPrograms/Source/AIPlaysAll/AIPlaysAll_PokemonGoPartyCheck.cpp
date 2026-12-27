@@ -1262,6 +1262,23 @@ int run_party_checks(QStringList& report){
             check(good, QString("our empty party is not filled among %1 (roll %2, %3 made, %4 cards now): %5").arg(there.size()).arg(roll).arg(made).arg(now.size()).arg(tab.told.join(" / ")));
         }
     }
+    {   //  Long sections, as they are on the phone now (seven empty ones of ours) and longer: the card that was filled has no name of a section near it.
+        const std::vector<Tab::Card> seven{players, own_empty, own_empty, own_empty, own_empty, own_empty, own_empty, own_empty};
+        const std::vector<Tab::Card> last{players, players, players, players, players, own_empty};
+        for (const std::vector<Tab::Card>& there : {seven, last}){
+            for (const double roll : {1.0, 1.7, 2.1}){
+                Tab tab;
+                tab.map = true;
+                tab.roll = roll;
+                tab.sections[0].cards = there;
+                tab.sections[2].cards = {players, players, own_empty};
+                const int made = Teams::make_battle_parties(tab, teams);
+                const std::vector<Tab::Card>& all = tab.sections[0].cards;
+                check(made == 2 && all.size() == there.size() && names(all[there.size() == 8 ? 1 : 5]) == great && names(tab.sections[2].cards[2]) == master && tab.trash == 0,
+                      QString("two long sections, %1 cards and 3, roll %2: %3 made: %4").arg(there.size()).arg(roll).arg(made).arg(tab.told.join(" / ")));
+            }
+        }
+    }
     {   //  No party of ours: a new one, and an empty one of the player stays empty.
         Tab tab;
         tab.map = true;

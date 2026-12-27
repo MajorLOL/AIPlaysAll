@@ -1681,14 +1681,17 @@ struct SectionView{
 };
 
 //  Scrolls the PARTY tab to a section.  `shot` and `lines`: what is on the screen, also when the section is not found: the next section is looked for
-//  from there (23 December: the picture from before the scrolling was used, and the + of GYMS & RAIDS was tapped for the Great League).
-std::optional<SectionView> party_section(Host& host, const QString& name, cv::Mat& shot, Nav::Lines& lines, const Beat& beat){
+//  from there (23 December: the picture from before the scrolling was used, and the + of GYMS & RAIDS was tapped for the Great League).  `from`: the
+//  section whose cards are on the screen, as far as is known ("": not known): deep in a long one no name says so, and the way was down first, past all of
+//  its cards (with the seven empty parties of ours that there are on 27 December that left too few swipes for the way back up).
+std::optional<SectionView> party_section(Host& host, const QString& name, const QString& from, cv::Mat& shot, Nav::Lines& lines, const Beat& beat){
     QStringList order;
     for (const auto& s : Nav::party_section_names()){
         order.append(s.first);
     }
     double reach = 1.0;                 //  halved at every turn: a swipe rolls on, and the section was jumped over in both directions
     int way = 0;                        //  the last swipe: 1 = further down the page, -1 = back up
+    const bool above = !from.isEmpty() && order.indexOf(name) <= order.indexOf(from);
     for (int i = 0; i < SECTION_SWIPES; i++){
         const int h = shot.rows;
         const int w = shot.cols;
@@ -1719,7 +1722,7 @@ std::optional<SectionView> party_section(Host& host, const QString& name, cv::Ma
                 all_later = false;
             }
         }
-        const int next = here == nullptr && (all_later || (secs.empty() && way < 0)) ? -1 : 1;     //  (between two sections: on as before)
+        const int next = here == nullptr && (all_later || (secs.empty() && (way < 0 || (way == 0 && above)))) ? -1 : 1;    //  (between two sections: on as before)
         if (way != 0 && next != way){
             reach = std::max(0.5 * reach, 0.25);
         }
@@ -2086,6 +2089,7 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
     cv::Mat shot = got->first;
     Nav::Lines lines = got->second;
     QJsonObject made;
+    QString in;                                             //  the section that the page was scrolled to last
     bool lost = false;                                      //  the last party was given up: what is on the screen is not known
     with_way_back(host, [&]{
         for (const PartyWant& p : want){
@@ -2113,7 +2117,8 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
             std::sort(cps.begin(), cps.end());
             bool ours = false;                              //  the card that is filled has our name already
             for (int attempt = 0; attempt < 2; attempt++){
-                std::optional<SectionView> sec = party_section(host, p.section, shot, lines, beat);
+                std::optional<SectionView> sec = party_section(host, p.section, in, shot, lines, beat);
+                in = sec.has_value() ? p.section : QString();
                 if (!sec.has_value()){
                     lost = !on_party_tab(lines, shot.rows);
                     break;
@@ -2172,7 +2177,7 @@ int make_battle_parties(Host& host, const QJsonObject& teams, const std::functio
                         break;
                     }
                     if (moved){                         //  (back to the + of the section)
-                        sec = party_section(host, p.section, shot, lines, beat);
+                        sec = party_section(host, p.section, in, shot, lines, beat);
                         if (!sec.has_value()){
                             lost = !on_party_tab(lines, h);
                             break;
