@@ -535,6 +535,108 @@ public:
 };
 
 
+//  The move of a turn: the one that wins in the fewest turns, as estimated from
+//  the species and level of the one that fights and the level of the wild
+//  Pokemon where it trains. The moves and foes are those of a run of 27
+//  December 2026 in Victory Road (wild Pokemon up to level 48), where VENUSAUR
+//  of level 100 used SOLARBEAM on all but the ones that fly.
+class Test_FewestTurns : public UnitTest{
+public:
+    Test_FewestTurns()
+        : UnitTest("PokemonFRLG::AutoStory the move that wins in the fewest turns")
+    {}
+    virtual UnitTestResult run(Logger&, CancellableScope&) const override{
+        std::string failures;
+        auto fighter = [](const char* slug, int level, int foe_level){
+            StoryBattleSettings settings;
+            for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+                if (std::string(slug) == info.slug){
+                    settings.lead_species = &info;
+                    settings.lead_type1 = info.type1;
+                    settings.lead_type2 = info.type2;
+                }
+            }
+            settings.lead_level = level;
+            settings.foe_level = foe_level;
+            return settings;
+        };
+        auto numbers = [](const std::vector<std::string>& names, int (&moves)[4]){
+            for (size_t slot = 0; slot < 4; slot++){
+                moves[slot] = -1;
+                for (size_t i = 0; slot < names.size() && i < AutoStoryDex::moves().size(); i++){
+                    if (names[slot] == AutoStoryDex::moves()[i].name){
+                        moves[slot] = (int)i;
+                    }
+                }
+            }
+        };
+        auto uses = [&](
+            const StoryBattleSettings& settings, const std::vector<std::string>& names,
+            const std::string& foe, const std::string& expected
+        ){
+            int moves[4];
+            numbers(names, moves);
+            const std::string& move = names[(size_t)story_best_move(moves, settings, foe)];
+            if (move != expected){
+                failures += (foe.empty() ? "a foe not read" : foe) + ": " + move + ", not " + expected + "; ";
+            }
+        };
+        auto turns = [&](
+            const StoryBattleSettings& settings, const std::vector<std::string>& names,
+            const std::string& foe, int expected
+        ){
+            int moves[4];
+            numbers(names, moves);
+            const int found = story_turns_to_win(moves, settings, foe);
+            if (found != expected){
+                failures += foe + ": " + std::to_string(found) + " turns, not " + std::to_string(expected) + "; ";
+            }
+        };
+
+        const std::vector<std::string> GRASS{"SOLARBEAM", "RAZOR LEAF", "CUT", "VINE WHIP"};
+        const StoryBattleSettings venusaur = fighter("venusaur", 100, 48);
+        for (const char* foe : {"machop", "machoke", "geodude", "onix", "primeape", "marowak"}){
+            uses(venusaur, GRASS, foe, "RAZOR LEAF");
+            turns(venusaur, GRASS, foe, 1);
+        }
+        for (const char* foe : {"zubat", "golbat", "arbok"}){
+            uses(venusaur, GRASS, foe, "CUT");
+        }
+        turns(venusaur, GRASS, "zubat", 1);
+        turns(venusaur, GRASS, "golbat", 2);
+        //  Foes of its own level. SLOWBRO: one hit of SOLARBEAM is enough, two
+        //  of RAZOR LEAF are not, so it is worth the turn it charges. GOLDUCK:
+        //  they are, in as many turns and without charging.
+        const StoryBattleSettings at_60 = fighter("venusaur", 60, 0);
+        uses(at_60, GRASS, "slowbro", "SOLARBEAM");
+        turns(at_60, GRASS, "slowbro", 2);
+        uses(at_60, GRASS, "golduck", "RAZOR LEAF");
+        //  Without an estimate: RAZOR LEAF is nearly as strong by the turn, a
+        //  move that is much weaker does not take its place.
+        StoryBattleSettings unknown = venusaur;
+        unknown.lead_species = nullptr;
+        unknown.lead_level = 0;
+        for (const char* foe : {"", "machoke"}){
+            uses(unknown, GRASS, foe, "RAZOR LEAF");
+            uses(unknown, {"SOLARBEAM", "CUT", "SWEET SCENT", "VINE WHIP"}, foe, "SOLARBEAM");
+        }
+        turns(unknown, GRASS, "machoke", -1);
+        //  Of two that win in one hit the one that does not miss, and the
+        //  stronger one where it saves a hit.
+        const std::vector<std::string> WATER{"HYDRO PUMP", "SURF", "BITE", "SKULL BASH"};
+        uses(fighter("blastoise", 100, 48), WATER, "machoke", "SURF");
+        uses(fighter("blastoise", 60, 0), WATER, "tauros", "HYDRO PUMP");
+        //  Moves that do nothing, and moves that were not read.
+        turns(venusaur, {"SWEET SCENT", "SLEEP POWDER"}, "machoke", 99);
+        turns(venusaur, {}, "machoke", -1);
+        if (failures.empty()){
+            return true;
+        }
+        return failures;
+    }
+};
+
+
 
 //  The YES/NO box of the nurse's question, painted at the places of the game's
 //  script: the floor of a Pokemon Center with the lines of its tiles, the
@@ -752,6 +854,7 @@ private:
 void add_tests_AutoStoryReaders(UnitTestDatabase& database){
     database.add<Test_SaveNotedAtStop>();
     database.add<Test_FixedDamageWeakening>();
+    database.add<Test_FewestTurns>();
     database.add<Test_NurseQuestion>();
     database.add<Test_NextPokemonQuestion>();
     database.add<Test_LoadMenuDexCount>();

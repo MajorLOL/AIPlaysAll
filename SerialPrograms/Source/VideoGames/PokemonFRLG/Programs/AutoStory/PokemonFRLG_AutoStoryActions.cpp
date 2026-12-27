@@ -474,6 +474,16 @@ std::string probe_trash_can(StoryRuntime& rt){
 }
 
 
+const AutoStoryDex::SpeciesInfo* dex_species(const std::string& slug){
+    for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
+        if (slug == info.slug){
+            return &info;
+        }
+    }
+    return nullptr;
+}
+
+
 }   //  namespace
 
 
@@ -482,12 +492,25 @@ int story_read_lead_level(StoryRuntime& rt){
     return story_read_slot(rt, 1, nullptr);
 }
 
+void story_training_over(StoryRuntime& rt){
+    rt.battle.lead_type1 = rt.lead_type1;
+    rt.battle.lead_type2 = rt.lead_type2;
+    rt.battle.lead_species = nullptr;
+    rt.battle.lead_level = 0;
+    rt.battle.foe_level = 0;
+    rt.battle.share_position = 0;
+    rt.battle.slow_share_position = 0;
+    rt.battle.never_learn = false;
+    rt.memory.member_moves_known = false;
+}
+
 
 int story_read_slot(StoryRuntime& rt, int slot, std::string* species){
     StoryMemoryScope memory_scope("party menu");
     ConsoleHandle& console = rt.console;
     ProControllerContext& context = rt.context;
     for (int attempt = 0; attempt < 2; attempt++){
+        std::string name;
         std::string nature;
         open_party_menu_from_overworld(console, context);
         //  LEFT from any slot on the right goes to slot 1.
@@ -515,9 +538,16 @@ int story_read_slot(StoryRuntime& rt, int slot, std::string* species){
             if (species != nullptr){
                 *species = stats.name;
             }
+            name = stats.name;
             nature = stats.nature;
         }
         story_back_to_overworld(rt, "summary");
+        if (level >= rt.lead_level && level > 0 && !rt.team.empty() && rt.team[0].line.count(name) != 0){
+            //  The starter. (A lower level: another one of its line, in
+            //  training for the POKeDEX.)
+            rt.lead_species = dex_species(name);
+            rt.lead_level = level;
+        }
         if (level > 0){
             console.log(
                 "Party slot " + std::to_string(slot) + ": " +
@@ -2953,15 +2983,6 @@ private:
 
 namespace{
 
-const AutoStoryDex::SpeciesInfo* dex_species(const std::string& slug){
-    for (const AutoStoryDex::SpeciesInfo& info : AutoStoryDex::species()){
-        if (slug == info.slug){
-            return &info;
-        }
-    }
-    return nullptr;
-}
-
 //  The level of the one that trains (party slot 1). In the story that is
 //  the starter or a team member, and the caller knows its types. Not in a
 //  run of the story (the Level Trainer) it is whatever the player put
@@ -3111,6 +3132,7 @@ void grind_front(
         //  Alone, but not against a foe it needs many turns for.
         rt.battle.slow_share_position = !share && share_position > 0 ? share_position : 0;
         rt.battle.lead_level = level > 0 ? level : 0;
+        rt.battle.foe_level = solo_level;
     };
 
     while (!done){
@@ -3293,19 +3315,15 @@ void story_grind(
     //  slot, comes in (shared experience).
     rt.battle.share_type1 = rt.lead_type1;
     rt.battle.share_type2 = rt.lead_type2;
+    rt.battle.share_species = rt.lead_species;
+    rt.battle.share_level = rt.lead_level;
     rt.battle.share_members = line;
     rt.memory.member_moves_known = false;
 
     //  ("Short story": LAPRAS trains once, from level 25 to 54, half of it with
     //  half of the experience: some 480 battles.)
     grind_front(rt, script, step, extra_levels, true, slot - 1, rt.short_story ? 800 : 400);
-    rt.battle.share_position = 0;
-    rt.battle.slow_share_position = 0;
-    rt.battle.lead_species = nullptr;
-    rt.battle.lead_level = 0;
-
-    rt.battle.lead_type1 = rt.lead_type1;
-    rt.battle.lead_type2 = rt.lead_type2;
+    story_training_over(rt);
     rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
@@ -3525,6 +3543,8 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     }
     rt.battle.share_type1 = rt.lead_type1;
     rt.battle.share_type2 = rt.lead_type2;
+    rt.battle.share_species = rt.lead_species;
+    rt.battle.share_level = rt.lead_level;
     rt.battle.share_members = line;
     rt.memory.member_moves_known = false;
     //  No new move for it: nothing in it is valued, and it may be one of
@@ -3568,18 +3588,11 @@ void story_raise(StoryRuntime& rt, const StoryScript& script, const StoryStep& s
     }
     grind_front(rt, script, trained, 0, true, 5, 800);
 
-    rt.battle.never_learn = false;
-    rt.battle.share_position = 0;
-    rt.battle.slow_share_position = 0;
-    rt.battle.lead_species = nullptr;
-    rt.battle.lead_level = 0;
-    rt.battle.lead_type1 = rt.lead_type1;
-    rt.battle.lead_type2 = rt.lead_type2;
+    story_training_over(rt);
     rt.memory.pp_restored();
     for (int& m : rt.memory.moves){
         m = -1;
     }
-    rt.memory.member_moves_known = false;
 
     //  Back in order: the lead in front, the one in training in the sixth
     //  place, the EXP. SHARE on the lead. (After an evolution the party's

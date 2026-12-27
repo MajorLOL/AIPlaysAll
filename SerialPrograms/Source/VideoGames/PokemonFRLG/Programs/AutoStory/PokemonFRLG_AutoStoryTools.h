@@ -167,6 +167,10 @@ struct StoryRuntime{
     //  The lead's types (the starter's), while a member trains in front.
     AutoStoryDex::Type lead_type1 = AutoStoryDex::Type::NORMAL;
     AutoStoryDex::Type lead_type2 = AutoStoryDex::Type::NORMAL;
+    //  Its species and level, from when its page was last looked at
+    //  (story_read_slot(); nullptr and 0: not yet in this run).
+    const AutoStoryDex::SpeciesInfo* lead_species = nullptr;
+    int lead_level = 0;
 
     //  Team members caught (species slugs): in this run, and at the last
     //  save (a reset goes back to that).

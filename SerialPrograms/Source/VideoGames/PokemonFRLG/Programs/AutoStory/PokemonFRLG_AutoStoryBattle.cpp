@@ -873,11 +873,11 @@ bool physical_type(Type t){
 
 //  Damage of a move by the Gen 3 formula (without the random factor and
 //  crits), times its accuracy: the attacker's species and level from
-//  "settings", against a foe of the same level with the given base
-//  defenses and type multiplier. Fixed-damage moves do what they do.
+//  "settings", against a foe with the given level, base defenses and type
+//  multiplier. Fixed-damage moves do what they do.
 double damage_estimate(
     int move, const StoryBattleSettings& settings,
-    int foe_defense, int foe_sp_defense, double effect
+    int foe_level, int foe_defense, int foe_sp_defense, double effect
 ){
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     const SpeciesInfo& me = *settings.lead_species;
@@ -899,7 +899,7 @@ double damage_estimate(
     default:{
         const bool physical = physical_type(info.type);
         const double attack = stat_at(physical ? me.attack : me.sp_attack, level);
-        const double defense = stat_at(physical ? foe_defense : foe_sp_defense, level);
+        const double defense = stat_at(physical ? foe_defense : foe_sp_defense, foe_level);
         damage = ((2.0 * level / 5 + 2) * base_damage(info) * attack / defense) / 50 + 2;
         if (info.type == settings.lead_type1 || info.type == settings.lead_type2){
             damage *= 1.5;
@@ -915,28 +915,56 @@ double damage_estimate(
 bool can_estimate(const StoryBattleSettings& settings){
     return settings.lead_species != nullptr && settings.lead_species->attack > 0 && settings.lead_level > 0;
 }
+int estimated_foe_level(const StoryBattleSettings& settings){
+    return settings.foe_level > 0 ? settings.foe_level : settings.lead_level;
+}
+
+//  A move that charges for a turn, in which the foe hits, and hits in the next
+//  one. (Not FLY and DIG, out of reach in that turn, nor HYPER BEAM, which
+//  hits first and rests after it.)
+bool charges_first(int move){
+    static const std::set<std::string> MOVES{"RAZOR WIND", "SKY ATTACK", "SKULL BASH", "SOLARBEAM"};
+    return move >= 0 && MOVES.count(AutoStoryDex::moves()[(size_t)move].name) != 0;
+}
+
+//  Turns this move takes to bring the foe down, as estimated, its misses
+//  included. "least": by the least a hit does, 85 percent of what the formula
+//  gives (fixed damage excepted). 99: it does nothing to it. -1: not known.
+double move_turns(int move, const StoryBattleSettings& settings, const SpeciesInfo* foe, bool least){
+    if (move < 0 || !can_estimate(settings) || foe == nullptr || foe->hp == 0){
+        return -1;
+    }
+    const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
+    const int foe_level = estimated_foe_level(settings);
+    const double damage = damage_estimate(
+        move, settings, foe_level, foe->defense, foe->sp_defense, effectiveness(info.type, foe)
+    );
+    if (damage <= 0){
+        return 99;
+    }
+    const double accuracy = info.accuracy > 0 ? info.accuracy / 100.0 : 1;
+    //  (HALF: two turns for one hit, and the damage is that of a turn.)
+    const int turns_a_hit = info.move_class == MoveClass::HALF ? 2 : 1;
+    double hit = damage / accuracy * turns_a_hit;
+    if (least && !type_ignores_matchups(info.move_class)){
+        hit *= 0.85;
+    }
+    const double turns = std::ceil(hp_at(foe->hp, foe_level) / hit) * turns_a_hit;
+    //  (One miss in twenty is no reason to take a weaker move.)
+    return std::min(accuracy < 0.95 ? turns / accuracy : turns, 99.0);
+}
 
 //  Turns the best of "moves" takes to bring the foe down, as estimated.
 //  -1: not known.
 int turns_to_win(const int moves[4], const StoryBattleSettings& settings, const SpeciesInfo* foe){
-    if (!can_estimate(settings) || foe == nullptr || foe->hp == 0){
-        return -1;
-    }
-    double best = 0;
-    bool known = false;
+    double best = -1;
     for (int i = 0; i < 4; i++){
-        if (moves[i] < 0){
-            continue;
+        const double turns = move_turns(moves[i], settings, foe, false);
+        if (turns >= 0 && (best < 0 || turns < best)){
+            best = turns;
         }
-        known = true;
-        const MoveInfo& info = AutoStoryDex::moves()[(size_t)moves[i]];
-        best = std::max(best, damage_estimate(moves[i], settings, foe->defense, foe->sp_defense, effectiveness(info.type, foe)));
     }
-    if (!known){
-        return -1;
-    }
-    const int hp = hp_at(foe->hp, settings.lead_level);
-    return best <= 0 ? 99 : (int)std::ceil(hp / best);
+    return (int)std::lround(best);
 }
 
 double move_score(int move, const StoryBattleSettings& settings, const SpeciesInfo* opponent){
@@ -945,7 +973,10 @@ double move_score(int move, const StoryBattleSettings& settings, const SpeciesIn
     }
     if (opponent != nullptr && opponent->defense > 0 && can_estimate(settings)){
         const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
-        return damage_estimate(move, settings, opponent->defense, opponent->sp_defense, effectiveness(info.type, opponent));
+        return damage_estimate(
+            move, settings, estimated_foe_level(settings),
+            opponent->defense, opponent->sp_defense, effectiveness(info.type, opponent)
+        );
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     double score = base_damage(info);
@@ -966,21 +997,36 @@ double move_score(int move, const StoryBattleSettings& settings, const SpeciesIn
     return score;
 }
 
-//  Best slot in the FIGHT menu, skipping "excluded" (bit mask).
-int best_move_slot(const StoryBattleMemory& memory, const StoryBattleSettings& settings,
+//  Best slot in the FIGHT menu, skipping "excluded" (bit mask): the move that
+//  wins in the fewest turns, where that can be estimated, and of those that
+//  take as many the strongest.
+int best_move_slot(const int moves[4], const StoryBattleSettings& settings,
                    const SpeciesInfo* opponent, uint8_t excluded){
     int best = -1;
     double best_score = -1;
+    double best_turns = -1;
     for (int i = 0; i < 4; i++){
         if (excluded & (1 << i)){
             continue;
         }
-        double score = move_score(memory.moves[i], settings, opponent);
-        if (memory.moves[i] < 0 && i == 0){
+        double score = move_score(moves[i], settings, opponent);
+        double turns = move_turns(moves[i], settings, opponent, true);
+        if (moves[i] < 0 && i == 0){
             score = 0.1;    //  Not read: the first move is better than nothing.
         }
-        if (score > best_score){
+        if (charges_first(moves[i])){
+            //  Only where it saves a turn: the foe hits while it charges, and
+            //  a foe with little HP is down sooner by a weaker move. (VENUSAUR
+            //  of level 100 used SOLARBEAM on wild Pokemon of level 48 that
+            //  one RAZOR LEAF brings down: 27 December 2026, 7 seconds and
+            //  twice the HP in each battle.)
+            score *= 0.8;
+            turns += turns >= 0 ? 0.5 : 0;
+        }
+        const bool by_turns = turns >= 0 && best_turns >= 0 && std::abs(turns - best_turns) > 0.01;
+        if (by_turns ? turns < best_turns : score > best_score){
             best_score = score;
+            best_turns = turns;
             best = i;
         }
     }
@@ -1153,7 +1199,7 @@ void use_best_move(
             slot = weakest_move_slot(memory, settings, opponent, excluded);
         }
         if (slot < 0){
-            slot = best_move_slot(memory, settings, opponent, excluded);
+            slot = best_move_slot(memory.moves, settings, opponent, excluded);
         }
         cursor_slot = slot;
         if (memory.moves[slot] >= 0){
@@ -2046,7 +2092,7 @@ double move_value(int move, const StoryBattleSettings& settings){
     }
     if (can_estimate(settings)){
         //  Against a middling foe (base defenses 70, no type matchup).
-        return damage_estimate(move, settings, 70, 70, 1.0);
+        return damage_estimate(move, settings, settings.lead_level, 70, 70, 1.0);
     }
     const MoveInfo& info = AutoStoryDex::moves()[(size_t)move];
     double score = base_damage(info);
@@ -2059,6 +2105,13 @@ double move_value(int move, const StoryBattleSettings& settings){
         score *= info.accuracy / 100.0;
     }
     return score;
+}
+
+int story_best_move(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
+    return best_move_slot(moves, settings, find_species(foe), 0);
+}
+int story_turns_to_win(const int moves[4], const StoryBattleSettings& settings, const std::string& foe){
+    return turns_to_win(moves, settings, find_species(foe));
 }
 
 bool story_keeps_move(int move, const StoryBattleSettings& settings){
@@ -3391,8 +3444,8 @@ StoryBattleResult run_story_battle(
                             memory.player_hp = -1;  //  That was the member's.
                             settings.lead_type1 = settings.share_type1;
                             settings.lead_type2 = settings.share_type2;
-                            settings.lead_species = nullptr;    //  Not known: valued by power and type.
-                            settings.lead_level = 0;
+                            settings.lead_species = settings.share_species;
+                            settings.lead_level = settings.share_level;
                             memory.reset_active();
                         }else{
                             console.log("The party menu did not open.", COLOR_ORANGE);
