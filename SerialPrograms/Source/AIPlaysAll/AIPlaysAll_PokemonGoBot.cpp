@@ -297,13 +297,10 @@ QString PhoneBot::count(const QString& key){
 }
 
 bool PhoneBot::gifts_round(){
-    return Gifts::rounds([&]{
-        return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this); },
+    return Gifts::rounds([&](bool stop_when_full){
+        return counted(Parts::GIFTS, PartCounts::Kind::NORMAL, [&]{ return Gifts::gifts_round(*this, stop_when_full); },
             [](const Gifts::Round&, const QStringList& lines){ return Parts::gifts_result(lines); });
     }, [&]{
-        if (!setting("bag_clean", true)){               //  (the option 'Clean up a full bag' is off)
-            return 0;
-        }
         log("gifts: cleaning up the bag first, then the rest of the gifts");
         try{
             return clean_bag();
@@ -314,7 +311,7 @@ bool PhoneBot::gifts_round(){
             bag_to_map();
             return 0;
         }
-    });
+    }, setting("bag_clean", true));                     //  (the option 'Clean up a full bag')
 }
 bool PhoneBot::quests_due(const cv::Mat& img){
     return Quests::quests_due(*this, m_quests, img);
