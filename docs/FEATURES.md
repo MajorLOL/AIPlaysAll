@@ -92,14 +92,19 @@ Every game has a tile of its own, with **AI Plays**, **Macro** and the programs 
 | **Champions** | **Opponent Team Reader** reads the other team at the preview and opens a damage calculator with yours. It is a draft of Pokémon Automation's. |
 | **HOME** | **Box Sorter Living Dex** makes a list of what is missing from your living dex (experimental): how many you have of the order that you chose, by region, which are missing and in which box and place they belong, what is spare, and what is new since the last time. It opens in a browser. With *Only Make the List* nothing is moved. Forms that the program cannot tell apart (the letters of Unown) are counted, and the list says that they are not checked. |
 | **XD and Colosseum** | **Colosseum Rounds** (the battles of a colosseum, for money and levels) and **Shiny Eevee** (XD: a new game with a shiny Eevee, calculated). XD runs in the GameCube app of a Switch 2; Colosseum needs a GameCube with a BlueRetro adapter. |
-| **Ultra Sun / Ultra Moon** (3DS) | **Shiny Hunt - Soft Reset** for a Pokémon that stands in the world. Needs a modded 3DS: [CONSOLES.md](CONSOLES.md). |
+| **Ultra Sun / Ultra Moon** (3DS) | **Shiny Hunt - Soft Reset** for a Pokémon that stands in the world, and **Shiny Hunt - Gift Reset** for one that somebody gives you (Poipole, Type: Null, a fossil). Needs a modded 3DS: [CONSOLES.md](CONSOLES.md). |
+| **X / Y** (3DS) | **Shiny Hunt - Gift Reset** (Lapras, a first partner, a fossil) and **Shiny Hunt - Eggs** (collects and hatches them until one is shiny). Needs a modded 3DS, or one with boards built in: [CONSOLES.md](CONSOLES.md). |
+| **Let's Go, Pikachu! / Eevee!** | **Hidden Item RNG**: calculates when a hidden item in Cerulean Cave is a Master Ball, and picks it up then. |
+| **Gold / Silver / Crystal** (built-in mGBA, with your own English game) | **Shiny hunts** for starters, gifts and legendaries, for wild Pokémon, and for the egg of the Day Care. The game runs as fast as the computer can. |
+| **Pokopia** | **Mew Stamps** changes the date of the Switch until the stamp card has five Mew stamps, and cashes it in. |
+| **New Pokémon Snap** | **Photo rounds**: the same course again and again, with photos to the sides you choose. |
 | **Only for a modded Switch** | A box reader (Scarlet / Violet and Legends: Z-A) and an RNG monitor (Sword / Shield). They only read the memory. Custom firmware can get a console banned; the other programs work without it. |
 
 ### Other games
 
 | Game | Programs |
 |---|---|
-| **Animal Crossing: New Horizons** | **Island Finder** (new games until one of the four islands is as you want it), **Wish on stars**, **Craft in bulk** |
+| **Animal Crossing: New Horizons** | **Island Finder** (new games until one of the four islands is as you want it), **Villager Hunter** (flies to mystery islands and stops at a villager of your list; you walk there yourself), **Wish on stars**, **Craft in bulk** |
 | **Splatoon 3** | **Draw a post** (a picture, pixel by pixel), **Tableturf Battle** |
 | **Splatoon Raiders** (Switch 2) | **Den farmer**: the same den again and again |
 | **Monster Hunter Rise** and **XX / GU** | **Qurious Crafting** (augments an armor piece until the skills you want come), **Meld talismans**; **Kelbi Horns for talismans** (XX / GU) |
@@ -108,6 +113,8 @@ Every game has a tile of its own, with **AI Plays**, **Macro** and the programs 
 | **Mega Man Battle Network 5** | **Number Trader**, **Chip Trader**, **Battle Farm** |
 | **Mega Man Star Force** | **Cipher Mail**, **Command Cards**, **Battle Farm (SF3)** |
 | **Zelda: Breath of the Wild** | **Snowball bowling**, with a throw that you record once |
+| **Zelda: Tears of the Kingdom** | **Dragon Parts**: a part of the Light Dragon every ten minutes, while Link stands on it |
+| **Paper Mario: The Thousand-Year Door** | **Level Trainer**: one battle after the other where Bullet Bills keep coming |
 | **Forza Horizon** (PC or Xbox) | **Drive on its own**, on a track made for it |
 | **Pokémon Red, Blue, Yellow, Gold, Silver and Crystal** | AI Plays in the [built-in mGBA](../mGBA/README.md): choose the file of your own game with one button. The program reads the game's memory, tells the AI where it is and what the story needs next, and walks, fights, shops, heals and uses the field moves for it |
 | **Game Boy games** (Game Boy, Color and Advance) | The same button for any other game file of your own. Super Mario Land, Link's Awakening, Metroid II and the Pokémon Trading Card Game are read from their memory too |

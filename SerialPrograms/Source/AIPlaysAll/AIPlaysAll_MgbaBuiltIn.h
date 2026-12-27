@@ -32,6 +32,7 @@
 #define PokemonAutomation_AIPlaysAll_MgbaBuiltIn_H
 
 #include <stdint.h>
+#include <atomic>
 #include <chrono>
 #include <deque>
 #include <memory>
@@ -158,7 +159,55 @@ public:
     void bring_back();
     bool is_set_aside() const;
 
+    //  A program that plays the game itself: one frame after the other, with
+    //  the keys of its choice, as fast as the computer can or as slowly as it
+    //  likes. (Over MgbaLink the grants of the controller hold the game to the
+    //  speed of the console.) While it lives the emulator runs no frame by
+    //  itself. The video source and the controller notice nothing: the picture
+    //  is shown 60 times a second, and the frame numbers go on at the speed of
+    //  the console. At the end the game goes on from where it is, at that
+    //  speed, with no key held. The emulator has to outlive it.
+    class Drive{
+    public:
+        ~Drive();
+        Drive(const Drive&) = delete;
+        void operator=(const Drive&) = delete;
+
+        //  Runs so many frames with these keys held (see MgbaCore::set_keys()).
+        void run(uint16_t keys, uint32_t frames);
+        //  The game's memory. "bank" >= 0: see MgbaCore::read_bank().
+        std::vector<uint8_t> read(uint32_t address, size_t bytes, int bank = -1) const;
+        void reset();
+        //  The game as it is at this moment, and back to it (without the
+        //  cartridge's save, which stays as it is).
+        std::vector<uint8_t> state() const;
+        bool set_state(const std::vector<uint8_t>& state);
+        //  While it drives (see MgbaCore::skip_pictures()): about half as fast
+        //  again when the game runs flat out.
+        void skip_pictures(int frames);
+
+    private:
+        friend class MgbaBuiltIn;
+        explicit Drive(MgbaBuiltIn& emulator);
+        uint64_t number() const;
+
+        MgbaBuiltIn& m_emulator;
+        const uint64_t m_first;
+        const std::chrono::steady_clock::time_point m_start;
+    };
+    //  Null if a program drives it already, or if no game runs.
+    std::unique_ptr<Drive> drive();
+
 private:
+    //  m_lock for everyone but a Drive, which takes and leaves it a thousand
+    //  times a second and lets the others go first.
+    class Lock{
+    public:
+        explicit Lock(const MgbaBuiltIn& emulator);
+    private:
+        std::unique_lock<Mutex> m_lock;
+    };
+
     struct KeysEntry{
         uint64_t frame;
         uint16_t mask;
@@ -213,6 +262,11 @@ private:
 
     std::unique_ptr<AbstractServerSocket> m_server;
     std::thread m_thread;
+
+    //  A Drive runs the frames (m_lock).
+    bool m_driven = false;
+    //  How many wait for m_lock (Lock).
+    mutable std::atomic<uint32_t> m_waiting{0};
 };
 
 

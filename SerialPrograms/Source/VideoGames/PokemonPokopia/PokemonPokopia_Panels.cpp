@@ -15,6 +15,7 @@
 // General
 #include "Programs/PokemonPokopia_CloudIslandReset.h"
 #include "Programs/PokemonPokopia_DailyFarmer.h"
+#include "Programs/PokemonPokopia_MewStamps.h"
 
 namespace PokemonAutomation{
 namespace NintendoSwitch{
@@ -49,6 +50,8 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     ret.emplace_back("---- Untested/Beta/WIP ----");
     ret.emplace_back(make_SingleSwitchProgram<CloudIslandReset>());
     ret.emplace_back(make_SingleSwitchProgram<DailyFarmer>());
+    //  AIPlaysAll
+    ret.emplace_back(make_SingleSwitchProgram<MewStamps>());
 
     // if (STATIC_GLOBALS.DEVELOPER_MODE){
     //     ret.emplace_back("---- Developer Tools ----");

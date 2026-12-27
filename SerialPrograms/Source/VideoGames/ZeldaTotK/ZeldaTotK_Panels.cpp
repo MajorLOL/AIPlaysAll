@@ -12,6 +12,7 @@
 //#include "ZeldaTotK_Settings.h"
 
 #include "Programs/ZeldaTotK_BowItemDuper.h"
+#include "Programs/ZeldaTotK_DragonParts.h"
 #include "Programs/ZeldaTotK_MineruItemDuper.h"
 #include "Programs/ZeldaTotK_ParaglideItemDuper.h"
 #include "Programs/ZeldaTotK_SurfItemDuper.h"
@@ -41,6 +42,10 @@ std::vector<PanelEntry> PanelListFactory::make_panels() const{
     //  AIPlaysAll: Claude plays toward a goal the user writes down.
     ret.emplace_back("---- AI ----");
     ret.emplace_back(AIPlaysAll::ClaudePlays::make_claude_plays(AIPlaysAll::ClaudePlays::GameId::ZELDA_TOTK));
+
+    //  AIPlaysAll: standing on the Light Dragon, a part every ten minutes.
+    ret.emplace_back("---- Farming ----");
+    ret.emplace_back(make_SingleSwitchProgram<DragonParts>());
 
     ret.emplace_back("---- Glitches (v1.1.1) ----");
     ret.emplace_back(make_SingleSwitchProgram<BowItemDuper>());
