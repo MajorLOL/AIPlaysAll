@@ -8,6 +8,7 @@
  */
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <random>
 #include "Common/Cpp/TestRunners/UnitTest.h"
@@ -182,6 +183,13 @@ public:
             logger.log(std::format("1 guaranteed IV: 2^{:.1f} seeds, {:.1f} bits, {:.1f}% covered.", plan.candidates_log2, plan.total_bits, plan.coverage * 100));
             if (plan.candidates_log2 < 30 || plan.candidates_log2 > 36) return "Plan of 1 guaranteed IV";
             if (plan.coverage < 0.98) return "Coverage of 1 guaranteed IV";
+            //  5 IVs of 5 bits, which of the 6 stats has the 31, and 1 nature of 25: 32.2 bits.
+            if (std::abs(plan.total_bits - 32.2) > 0.1) return "Bits of 1 guaranteed IV";
+            //  Not sure of the ability and the gender: the nature says less.
+            day.abilities = {DenAbilityDraw::NONE, DenAbilityDraw::TWO, DenAbilityDraw::THREE};
+            day.genders = {DenGenderDraw::NONE, DenGenderDraw::RANDOM};
+            const double not_sure = plan_den_search({day}).total_bits;
+            if (not_sure > plan.total_bits - 2 || not_sure < plan.total_bits - 3) return "Bits when not sure";
             day.natures = (1u << 25) - 1;
             for (ObservedShiny::Range& range : day.ivs){
                 range = ObservedShiny::Range{0, 31};

@@ -871,11 +871,12 @@ private:
 
 
 double den_day_bits(const DenDay& day){
-    //  Not sure how many numbers the ability and the gender take: one nature for each count, and
-    //  a wrong seed fits when one of them does. So the nature says less then.
+    //  Not sure how the ability and the gender are drawn: each way gives a nature, and a wrong
+    //  seed fits when one of them does. So the nature says less then. (Some ways often give the
+    //  same nature: this is a bit on the safe side.)
     const double nature = (double)std::popcount(day.natures & ALL_NATURES) / 25;
-    const size_t counts = std::max<size_t>(numbers_before_nature(day).counts.size(), 1);
-    const double chance = ivs_chance(day) * (1 - std::pow(1 - nature, (double)counts));
+    const size_t ways = std::max<size_t>(day.abilities.size() * day.genders.size(), 1);
+    const double chance = ivs_chance(day) * (1 - std::pow(1 - nature, (double)ways));
     return chance > 0 ? -std::log2(chance) : 1000;
 }
 
