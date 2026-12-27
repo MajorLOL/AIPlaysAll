@@ -8,6 +8,7 @@
 #include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "VideoGames/PokemonSV/Inference/PokemonSV_WhiteButtonDetector.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h"
 #include "PokemonSV_AutoStoryNewGame.h"
 #include "PokemonSV_AutoStoryTools.h"
@@ -97,6 +98,9 @@ void checkpoint_00_new_game(
     const NewGameChoices choices{options.language, options.new_game->look, options.new_game->name};
     const size_t MAX_ATTEMPTS = 3;
     NewGameProgress progress;
+    if (start_game_if_closed(env.console, context)){
+        progress.restarted = true;
+    }
     for (size_t attempt = 1;; attempt++){
         try{
             play_new_game_screens(env.console, context, choices, progress);

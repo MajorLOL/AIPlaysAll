@@ -38,6 +38,7 @@
 #include "VideoGames/PokemonSV/Inference/Overworld/PokemonSV_DirectionDetector.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h"
+#include "VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.h"
 #include "VideoGames/PokemonSV/Programs/PokemonSV_WorldNavigation.h"
 
 #include "PokemonSV_AutoStory_Segment_00.h"
@@ -462,7 +463,7 @@ AutoStory::AutoStory()
         "<b>Go on from the Last Save:</b><br>"
         "The program last saved in the middle of this start segment. "
         "On: start at that save. Off: start at the beginning of the segment.<br>"
-        "If the game was played after that save, close it and open it again first.",
+        "If the game was played after that save, close it first: the program opens it again.",
         LockMode::LOCK_WHILE_RUNNING,
         true
     )
@@ -1241,8 +1242,8 @@ void AutoStory::run_autostory(SingleSwitchProgramEnvironment& env, ProController
         stats.m_on_saved = nullptr;
         if (!last_save.empty()){
             env.log(
-                "The start point is set to the last save of this run. To go on from there: close the game, open it "
-                "again, and start the program. The last save: " + last_save,
+                "The start point is set to the last save of this run. To go on from there: close the game and start "
+                "the program, which opens it again. The last save: " + last_save,
                 COLOR_BLUE
             );
         }
@@ -1411,6 +1412,11 @@ void AutoStory::program(SingleSwitchProgramEnvironment& env, ProControllerContex
                 COLOR_ORANGE
             );
         }
+    }
+
+    //  AIPlaysAll: a new game does this itself, since it has no save to load.
+    if ((ENABLE_ADVANCED_MODE ? get_start_checkpoint_index() : get_start_segment_index()) != 0){
+        enter_game_if_closed(env.program_info(), env.console, context);
     }
 
     // Set settings. to ensure autosave is off.

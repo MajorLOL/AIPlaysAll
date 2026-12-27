@@ -1,5 +1,5 @@
 {
  "@what": "AIPlaysAll: Auto Story von Karmesin und Purpur macht beim letzten Speicherstand weiter.",
- "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it and open it again first.": "<b>Beim letzten Speicherstand weitermachen:</b><br>Das Programm hat zuletzt mitten in diesem Startsegment gespeichert. An: bei diesem Speicherstand beginnen. Aus: am Anfang des Segments beginnen.<br>Wurde danach noch gespielt, schließe das Spiel zuerst und öffne es wieder.",
+ "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it first: the program opens it again.": "<b>Beim letzten Speicherstand weitermachen:</b><br>Das Programm hat zuletzt mitten in diesem Startsegment gespeichert. An: bei diesem Speicherstand beginnen. Aus: am Anfang des Segments beginnen.<br>Wurde danach noch gespielt, schließe das Spiel zuerst: Das Programm öffnet es wieder.",
  "<b>Last Save:</b>": "<b>Letzter Speicherstand:</b>"
 }

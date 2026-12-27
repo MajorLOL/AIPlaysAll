@@ -1,5 +1,5 @@
 {
  "@what": "AIPlaysAll : Auto Story d'Écarlate et Violet reprend à la dernière sauvegarde.",
- "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it and open it again first.": "<b>Reprendre à la dernière sauvegarde :</b><br>Le programme a sauvegardé pour la dernière fois au milieu de ce segment de départ. Activé : commencer à cette sauvegarde. Désactivé : commencer au début du segment.<br>Si l'on a joué après cette sauvegarde, fermez d'abord le jeu et rouvrez-le.",
+ "<b>Go on from the Last Save:</b><br>The program last saved in the middle of this start segment. On: start at that save. Off: start at the beginning of the segment.<br>If the game was played after that save, close it first: the program opens it again.": "<b>Reprendre à la dernière sauvegarde :</b><br>Le programme a sauvegardé pour la dernière fois au milieu de ce segment de départ. Activé : commencer à cette sauvegarde. Désactivé : commencer au début du segment.<br>Si l'on a joué après cette sauvegarde, fermez d'abord le jeu : le programme le rouvre.",
  "<b>Last Save:</b>": "<b>Dernière sauvegarde :</b>"
 }

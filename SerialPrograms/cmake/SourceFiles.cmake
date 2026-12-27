@@ -4391,6 +4391,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/PokemonSV_GameEntry.h
     Source/VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.cpp
     Source/VideoGames/PokemonSV/Programs/PokemonSV_MenuNavigation.h
+    Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.cpp
+    Source/VideoGames/PokemonSV/Programs/PokemonSV_OpenClosedGame.h
     Source/VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.cpp
     Source/VideoGames/PokemonSV/Programs/PokemonSV_SaveGame.h
     Source/VideoGames/PokemonSV/Programs/PokemonSV_Terarium.cpp
