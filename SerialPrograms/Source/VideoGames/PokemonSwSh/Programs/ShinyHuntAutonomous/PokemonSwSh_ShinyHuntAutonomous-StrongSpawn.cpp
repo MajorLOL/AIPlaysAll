@@ -5,15 +5,19 @@
  */
 
 #include "Common/Cpp/PrettyPrint.h"
+#include "CommonFramework/Exceptions/OperationFailedExceptionWithScreenshot.h"
 #include "CommonFramework/Notifications/ProgramNotifications.h"
+#include "CommonTools/Async/InferenceRoutines.h"
 #include "NintendoSwitch/NintendoSwitch_Settings.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_PushButtons.h"
 #include "NintendoSwitch/Commands/NintendoSwitch_Commands_Superscalar.h"
 #include "NintendoSwitch/Programs/NintendoSwitch_GameEntry.h"
 #include "VideoGames/PokemonSwSh/PokemonSwSh_Settings.h"
 #include "VideoGames/PokemonSwSh/Commands/PokemonSwSh_Commands_DateSpam.h"
-//#include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_BattleMenuDetector.h"
+#include "VideoGames/PokemonSwSh/Inference/Battles/PokemonSwSh_StartBattleDetector.h"
 #include "VideoGames/PokemonSwSh/Inference/ShinyDetection/PokemonSwSh_ShinyEncounterDetector.h"
+#include "VideoGames/PokemonSwSh/Programs/OverworldBot/PokemonSwSh_OverworldMovement.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_GameEntry.h"
 #include "VideoGames/PokemonSwSh/Programs/PokemonSwSh_EncounterHandler.h"
 #include "PokemonSwSh_ShinyHuntAutonomous-StrongSpawn.h"
@@ -48,6 +52,19 @@ std::unique_ptr<StatsTracker> ShinyHuntAutonomousStrongSpawn_Descriptor::make_st
 
 ShinyHuntAutonomousStrongSpawn::ShinyHuntAutonomousStrongSpawn()
     : GO_HOME_WHEN_DONE(false)
+    , WALK_TIME(
+        "<b>Walk After the Start:</b><br>For a " + STRING_POKEMON + " that does not attack by itself when the game starts, like the Wailord of the Isle of Armor: "
+        "save so far away that it isn't there yet, and let the program walk, ride or swim to it for this long. After that it whistles and moves in circles. "
+        "0 = stand still and wait. Not tested on a console yet.",
+        LockMode::LOCK_WHILE_RUNNING,
+        "0 ms"
+    )
+    , WALK_DIRECTION(
+        "<b>Walk Direction:</b><br>Which way to hold the left stick to walk to the " + STRING_POKEMON + ".",
+        WalkDirection_Database(),
+        LockMode::LOCK_WHILE_RUNNING,
+        WalkDirection::UP
+    )
     , ENCOUNTER_BOT_OPTIONS(true, false)
     , NOTIFICATIONS({
         &ENCOUNTER_BOT_OPTIONS.NOTIFICATION_NONSHINY,
@@ -64,6 +81,8 @@ ShinyHuntAutonomousStrongSpawn::ShinyHuntAutonomousStrongSpawn()
     PA_ADD_OPTION(TIME_ROLLBACK_HOURS);
 
     PA_ADD_OPTION(LANGUAGE);
+    PA_ADD_OPTION(WALK_TIME);
+    PA_ADD_OPTION(WALK_DIRECTION);
 
     PA_ADD_OPTION(ENCOUNTER_BOT_OPTIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -73,6 +92,30 @@ ShinyHuntAutonomousStrongSpawn::ShinyHuntAutonomousStrongSpawn()
 //    }
 }
 
+
+
+bool ShinyHuntAutonomousStrongSpawn::walk_to_battle(
+    SingleSwitchProgramEnvironment& env, ProControllerContext& context
+) const{
+    context.wait_for_all_requests();
+    StandardBattleMenuWatcher battle_menu(false);
+    StartBattleWatcher battle_start;
+    int ret = run_until<ProControllerContext>(
+        env.console, context,
+        [&](ProControllerContext& context){
+            pbf_move_left_joystick(context, walk_direction_to_stick(WALK_DIRECTION), WALK_TIME, 0ms);
+            for (size_t c = 0; c < 5; c++){
+                pbf_press_button(context, BUTTON_LCLICK, 160ms, 1500ms);
+                move_in_circle_up(context, c % 2 == 0);
+                pbf_wait(context, 500ms);
+            }
+            //  A battle that starts now is seen a moment later.
+            pbf_wait(context, 5000ms);
+        },
+        {battle_menu, battle_start}
+    );
+    return ret >= 0;
+}
 
 
 void ShinyHuntAutonomousStrongSpawn::program(SingleSwitchProgramEnvironment& env, ProControllerContext& context){
@@ -97,6 +140,7 @@ void ShinyHuntAutonomousStrongSpawn::program(SingleSwitchProgramEnvironment& env
         stats
     );
 
+    size_t walks_without_battle = 0;
     while (true){
         WallClock now = current_time();
         if (TIME_ROLLBACK_HOURS > 0 && now - last_touch >= PERIOD){
@@ -113,6 +157,25 @@ void ShinyHuntAutonomousStrongSpawn::program(SingleSwitchProgramEnvironment& env
         );
         env.log("Starting Encounter: " + tostr_u_commas(stats.encounters() + 1));
         context.wait_for_all_requests();
+
+        if (WALK_TIME.get() > 0ms){
+            if (!walk_to_battle(env, context)){
+                env.log("No battle started.", COLOR_RED);
+                stats.add_error();
+                env.update_stats();
+                walks_without_battle++;
+                if (walks_without_battle >= 5){
+                    OperationFailedExceptionWithScreenshot::fire(
+                        ErrorReportMode::NO_ERROR_REPORT,
+                        "No battle started, 5 times in a row. Check \"Walk Direction\" and \"Walk After the Start\", and where you saved.",
+                        env.console
+                    );
+                }
+                pbf_press_button(context, BUTTON_HOME, 160ms, GameSettings::instance().GAME_TO_HOME_DELAY_SAFE0);
+                continue;
+            }
+            walks_without_battle = 0;
+        }
 
         //  Detect shiny.
         ShinyDetectionResult result = detect_shiny_battle(
