@@ -2023,6 +2023,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_SwShRngMonitor.h
     Source/AIPlaysAll/AIPlaysAll_SysBot.cpp
     Source/AIPlaysAll/AIPlaysAll_SysBot.h
+    Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.cpp
+    Source/AIPlaysAll/AIPlaysAll_KeysAfterRun.h
     Source/AIPlaysAll/AIPlaysAll_Language.cpp
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
