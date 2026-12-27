@@ -44,7 +44,6 @@
 #include "CommonFramework/Exceptions/OperationFailedException.h"
 #include "CommonFramework/ImageTools/ImageBoxes.h"
 #include "CommonFramework/ImageTypes/ImageViewRGB32.h"
-#include "CommonFramework/Notifications/ProgramNotifications.h"
 #include "CommonFramework/ProgramStats/StatsTracking.h"
 #include "CommonFramework/VideoPipeline/VideoFeed.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
@@ -57,7 +56,9 @@
 #include "AIPlaysAll/Assistant/Assistant_Play.h"
 #include "AIPlaysAll/AIPlaysAll_FrlgMemory.h"
 #include "AIPlaysAll/AIPlaysAll_TwitchStream.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Ending.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_KeyboardTakeover.h"
+#include "AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h"
 #include "AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h"
 #include "Pokemon/Pokemon_Strings.h"
 #include "VideoGames/PokemonFRLG/Inference/Dialogs/PokemonFRLG_BattleDialogs.h"
@@ -67,8 +68,10 @@
 #include "VideoGames/PokemonFRLG/PokemonFRLG_Settings.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryBattle.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryMemory.h"
+#include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryTools.h"
 #include "VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryWords.h"
+#include "PokemonFRLG_ClaudeAdvice.h"
 #include "PokemonFRLG_ClaudeRules.h"
 #include "PokemonFRLG_ClaudePlays.h"
 
@@ -181,23 +184,32 @@ ScreenRead read_screen(StoryRuntime& rt){
     AdvanceWhiteDialogDetector more_text(COLOR_RED);
     StartMenuDetector start_menu(COLOR_RED);
     BlackScreenDetector black(COLOR_RED, GameSettings::instance().GAME_BOX.inner_to_outer(BLACK_SCREEN_BOX));
+    //  (The white box first: the edge of it can look like that of a battle's.)
+    const bool white_box = question.detect(frame) || text_box.detect(frame);
     if (battle_menu.detect(frame)){
         read.busy = true;
         read.text = "A battle: its menu (FIGHT, BAG, POKeMON, RUN) is open.";
-    }else if (battle_box.detect(frame)){
+    }else if (!white_box && battle_box.detect(frame)){
         read.busy = true;
         read.text = "A battle: its text box says \"" +
             one_line(read_story_text(rt.console, BATTLE_TEXT_BOX, true), 200) + "\".";
-    }else if (question.detect(frame)){
+    }else if (white_box){
+        //  A page that is still being printed is half a sentence, and its
+        //  question is not there yet.
+        const StoryPage page = story_wait_for_page(rt, 2500ms, false);
+        snapshot = rt.console.video().snapshot();
         read.busy = true;
-        read.question = true;
-        read.said = story_read_dialog(rt);
-        read.text = "A YES/NO question: \"" + one_line(read.said, 200) + "\".";
-    }else if (text_box.detect(frame)){
-        read.busy = true;
-        read.said = story_read_dialog(rt);
-        read.text = "A text box: \"" + one_line(read.said, 200) + "\"" +
-            (more_text.detect(frame) ? " (more text follows)." : ".");
+        read.question = page == StoryPage::QUESTION;
+        read.said = story_read_page(rt);
+        if (read.question){
+            read.text = "A YES/NO question: \"" + one_line(read.said, 200) + "\".";
+        }else{
+            read.text = "A text box: \"" + one_line(read.said, 200) + "\"" + (
+                page == StoryPage::PRINTING ? " (still being printed)."
+                : snapshot && more_text.detect(snapshot) ? " (more text follows)."
+                : "."
+            );
+        }
     }else if (start_menu.detect(frame)){
         read.busy = true;
         read.text = "The start menu is open.";
@@ -209,13 +221,18 @@ ScreenRead read_screen(StoryRuntime& rt){
     return read;
 }
 
+//  The game runs in the emulator mGBA, not on a Switch.
+ProController_MgbaLink* mgba_of(StoryRuntime& rt){
+    return dynamic_cast<ProController_MgbaLink*>(&rt.context.controller());
+}
+
 //  AIPlaysAll: on mGBA, what the game's own memory says (the team, the
 //  other side of a battle, badges, Pokedex, money: AIPlaysAll_FrlgMemory.h).
-//  Empty on a Switch, or when mGBA's bridge.lua cannot read (older than 0.2).
-std::string game_memory(StoryRuntime& rt, bool in_battle){
-    ProController_MgbaLink* mgba = dynamic_cast<ProController_MgbaLink*>(&rt.context.controller());
+//  Nothing on a Switch, or when mGBA's bridge.lua cannot read (older than 0.2).
+std::optional<AIPlaysAll::FrlgMemory::Snapshot> memory_snapshot(StoryRuntime& rt){
+    ProController_MgbaLink* mgba = mgba_of(rt);
     if (mgba == nullptr){
-        return std::string();
+        return std::nullopt;
     }
     //  Where the party was found last time: tried first.
     static std::atomic<uint32_t> last_party{0};
@@ -231,7 +248,7 @@ std::string game_memory(StoryRuntime& rt, bool in_battle){
         if (snapshot.party_address){
             last_party.store(*snapshot.party_address);
         }
-        return AIPlaysAll::FrlgMemory::describe(snapshot, in_battle);
+        return snapshot;
     }catch (ConnectionException& e){
         if (!warned.exchange(true)){
             rt.console.log(
@@ -239,8 +256,28 @@ std::string game_memory(StoryRuntime& rt, bool in_battle){
                 COLOR_ORANGE
             );
         }
-        return std::string();
+        return std::nullopt;
     }
+}
+std::string game_memory(StoryRuntime& rt, bool in_battle){
+    const std::optional<AIPlaysAll::FrlgMemory::Snapshot> snapshot = memory_snapshot(rt);
+    return snapshot ? AIPlaysAll::FrlgMemory::describe(*snapshot, in_battle) : std::string();
+}
+
+//  How the party is, for the advice to heal (PokemonFRLG_ClaudeAdvice.h).
+PartyHealth party_health(StoryRuntime& rt){
+    PartyHealth party;
+    party.fighter_hp = rt.memory.player_hp;
+    party.lead_fainted = rt.lead_fainted;
+    (void)low_on_damage_pp(rt.memory, &party.pp_left, &party.pp_total);
+    if (const std::optional<AIPlaysAll::FrlgMemory::Snapshot> snapshot = memory_snapshot(rt)){
+        for (const AIPlaysAll::FrlgMemory::PartyMon& mon : snapshot->team){
+            if (!mon.is_egg() && mon.max_hp > 0){
+                party.team_hp.push_back((double)mon.hp / mon.max_hp);
+            }
+        }
+    }
+    return party;
 }
 
 //  What a result says about the screen, with the game's memory on mGBA.
@@ -356,12 +393,12 @@ std::vector<PlayTool> game_tools(bool allow_save){
     });
     tools.push_back(PlayTool{
         "advance_text",
-        "Gets through text and scenes until the player can move again, pressing B for each box. A YES/NO "
-        "question on the way gets \"answer\" (a nickname is always declined). Returns what the first box "
-        "said. If a battle starts instead, it says so: call battle then.",
+        "Gets through text and scenes until the player can move again, pressing B for each box, and returns "
+        "all that was said. A YES/NO question on the way gets \"answer\" (a nickname is always declined). If a "
+        "battle starts instead, it says so: call battle then.",
         std::string(R"({"type":"object","properties":{"answer":{"type":"string","enum":["yes","no"],)") +
         R"("description":"For YES/NO questions. \"no\" if left out."},)" +
-        R"("max_seconds":{"type":"integer","description":"Give up after this long: 5 to 300, 60 if left out."},)" +
+        R"("max_seconds":{"type":"integer","description":"Give up after this long: 5 to 300, 120 if left out."},)" +
         LOOK_PARAMETER + "}}"
     });
     tools.push_back(PlayTool{
@@ -410,9 +447,15 @@ std::string frlg_game_knowledge(){
         "jumped down, never climbed: go around. A person or a sign: face it and press A. An item on the ground "
         "(a POKe BALL): face it and press A.\n"
         "- Wild Pokemon live in tall grass, caves and water. A trainer who sees you in a straight line walks up "
-        "and battles; a trainer once beaten never battles again. From a wild battle you may run (battle with "
-        "run true; it can fail, try again); from a trainer battle never. If every Pokemon of the party faints, "
-        "the player wakes up in the last Pokemon Center visited and loses half the money.\n"
+        "and battles; a trainer once beaten does not battle again by himself. From a wild battle you may run "
+        "(battle with run true; it can fail, try again); from a trainer battle never. If every Pokemon of the "
+        "party faints, the player wakes up in the last Pokemon Center visited (at home before the first one), "
+        "with the party healed, and loses money: the highest level in the party times 8 without a badge, and "
+        "times 16, 24, 36, 48, 60, 80, 100 and 120 with one to eight badges.\n"
+        "- The VS SEEKER (a KEY ITEM, from a woman in the Pokemon Center of Vermilion City) gets beaten trainers "
+        "to battle again, for levels and money: use it outdoors (not in a building, a cave or a forest) with "
+        "beaten trainers on the screen. The ones that want to battle show a \"!!\" for a moment, and then keep "
+        "raising a hand or hopping: talk to them. Each use needs 100 steps of walking first, to charge it.\n"
         "- Pokemon Center: the nurse stands behind the counter straight up from the door (heal_at_nurse "
         "heals there). Every town has one except Pallet Town; also Route 4 by Mt. Moon, Route 10 by Rock "
         "Tunnel, the Indigo Plateau, and each of the Sevii Islands. The PC by the counter holds the boxes, and "
@@ -425,7 +468,7 @@ std::string frlg_game_knowledge(){
         "that way is shut.\n"
         "- What comes back: a tree cut, a rock smashed and a boulder pushed are back in place as soon as the "
         "player leaves that map (a door, a ladder, the edge to the next route); do it again when it is in the "
-        "way. Items picked up and trainers beaten stay so.\n"
+        "way. Items that were picked up do not come back.\n"
         "- From the party menu (START, POKeMON, the Pokemon, then the move at the top of its list): FLY "
         "(outdoors only: pick a town visited before on the map, you land in front of its Pokemon Center), "
         "TELEPORT (to the last Pokemon Center), DIG (out of a cave to its entrance), FLASH (lights up a dark "
@@ -464,14 +507,16 @@ std::vector<PlayTool> claude_plays_tools(bool allow_save){
     return tools;
 }
 
-std::string claude_plays_instructions(bool allow_save, bool external, const ClaudeRules& rules, Language language){
+std::string claude_plays_instructions(
+    bool allow_save, bool external, const ClaudeRules& rules, Language language, bool emulator
+){
     const bool english = language == Language::English || language == Language::None;
     const std::string language_name = english ? std::string("English") : language_data(language).name;
     std::string text =
         "You are the AI that plays Pokemon FireRed or LeafGreen (" + std::string("in ") + language_name +
-        ") on a real Nintendo Switch through " +
+        ") " + (emulator ? "in the emulator mGBA through " : "on a real Nintendo Switch through ") +
         std::string(external ? "the tools of the program " : "the program ") + PROGRAM_NAME + ". The program sees the "
-        "game through a capture card and presses the buttons you ask for. " +
+        "game " + (emulator ? "in mGBA" : "through a capture card") + " and presses the buttons you ask for. " +
         (external
             ? "The user who runs it gave you the goal in this conversation and reads along in the program's log. "
               "Look before you act, and call done when the goal is reached or cannot be. A call can take minutes "
@@ -578,6 +623,24 @@ struct Session{
     std::vector<std::string>* trail = nullptr;
     //  What was tried and changed nothing.
     Plays::Tries tries;
+    //  What works each time, and leads nowhere.
+    Plays::Rounds rounds{{
+        {"walk up", {"walk up", "UP"}}, {"walk down", {"walk down", "DOWN"}},
+        {"walk left", {"walk left", "LEFT"}}, {"walk right", {"walk right", "RIGHT"}},
+    }};
+    //  Something new came of the action that runs: what was done before it was
+    //  no round.
+    bool news = false;
+    //  The AI plays for a goal of the user's: it is told when to heal, and is
+    //  asked to check that the goal is reached. Not in a detour or a rescue:
+    //  those are short, and the AutoStory looks after its party and its place
+    //  itself.
+    bool users_goal = false;
+    HealReminder heal;
+    HeardTexts heard;
+    //  Of a scene whose routine gave up: what was said until then.
+    std::string heard_so_far;
+    SessionRecord record;
 
     void show(const std::string& text, Color color = COLOR_WHITE) const{
         if (overlay){
@@ -744,7 +807,8 @@ const char* battle_text(StoryBattleResult result){
     case StoryBattleResult::WON:            return "The battle is won.";
     case StoryBattleResult::RAN:            return "Ran from the battle.";
     case StoryBattleResult::CAUGHT:         return "The wild Pokemon was caught.";
-    case StoryBattleResult::LEAD_FAINTED:   return "The first Pokemon of the party fainted in the battle. The battle is over.";
+    case StoryBattleResult::LEAD_FAINTED:
+        return "The battle is over and not lost, but the first Pokemon of the party fainted in it.";
     case StoryBattleResult::NO_BATTLE:      return "No battle showed up.";
     case StoryBattleResult::LOST:
         return "The whole party fainted: the player whited out and is back at the last Pokemon Center (or at home).";
@@ -753,8 +817,40 @@ const char* battle_text(StoryBattleResult result){
     return "";
 }
 
+//  A nurse, or somebody at home: what the last battle left the party is not what
+//  it has now. (As story_heal().)
+void party_was_healed(Session& session){
+    StoryRuntime& rt = session.rt;
+    rt.lead_fainted = false;
+    rt.memory.player_hp = -1;
+    rt.memory.pp_restored();
+    rt.memory.team_down.clear();
+    for (double& hp : rt.memory.team_hp){
+        hp = -1;
+    }
+    story_flee_over(rt);
+    session.heal.healed();
+}
+
 //  What a battle left behind, for Claude.
-std::string after_battle(StoryRuntime& rt){
+std::string after_battle(Session& session, StoryBattleResult result){
+    StoryRuntime& rt = session.rt;
+    switch (result){
+    case StoryBattleResult::WON:            session.record.won++; break;
+    case StoryBattleResult::LEAD_FAINTED:   session.record.fainted++; break;
+    case StoryBattleResult::CAUGHT:         session.record.caught++; break;
+    case StoryBattleResult::RAN:            session.record.ran++; break;
+    case StoryBattleResult::LOST:
+        session.record.lost++;
+        //  The party was healed on the way.
+        party_was_healed(session);
+        break;
+    case StoryBattleResult::NO_BATTLE:
+    case StoryBattleResult::OUT_OF_BALLS:   break;
+    }
+    //  (To run from one leaves everything as it was.)
+    session.news |= result != StoryBattleResult::RAN && result != StoryBattleResult::NO_BATTLE;
+
     std::string text;
     if (rt.memory.player_hp >= 0){
         text += " The one that fought last has about " + std::to_string((int)(rt.memory.player_hp * 100.0 + 0.5)) +
@@ -766,8 +862,14 @@ std::string after_battle(StoryRuntime& rt){
     }
     if (rt.flee_until_heal){
         //  (story_battle() set it, or the AutoStory before the session.)
-        text += " The party is worn out (low on HP, on attacks, or the first one fainted): walk runs from wild "
-            "battles until heal_at_nurse.";
+        text += session.users_goal
+            ? " walk runs from wild battles until heal_at_nurse."
+            : " The party is worn out (low on HP, on attacks, or the first one fainted): walk runs from wild "
+              "battles until heal_at_nurse.";
+    }
+    if (session.users_goal){
+        const std::string advice = session.heal.after_battle(party_health(rt));
+        text += advice.empty() ? std::string() : " " + advice;
     }
     return text;
 }
@@ -809,7 +911,7 @@ Outcome walk(Session& session, const JsonObject& input){
         }
         if (result != StoryBattleResult::NO_BATTLE){
             outcome.text = "Walked " + std::to_string(made + 1) + " of " + std::to_string(steps) + " steps " +
-                name + ", then a battle came. " + battle_text(result) + after_battle(session.rt);
+                name + ", then a battle came. " + battle_text(result) + after_battle(session, result);
             outcome.steps = made + 1;
             return outcome;
         }
@@ -848,7 +950,7 @@ Outcome battle(Session& session, const JsonObject& input){
     outcome.text = battle_text(result);
     if (result != StoryBattleResult::NO_BATTLE){
         outcome.worked = true;
-        outcome.text += after_battle(session.rt);
+        outcome.text += after_battle(session, result);
     }
     return outcome;
 }
@@ -858,7 +960,7 @@ Outcome advance_text(Session& session, const JsonObject& input){
     if (answer != "yes" && answer != "no"){
         return Outcome::error("\"answer\" has to be yes or no.");
     }
-    const Milliseconds limit(integer_between(input, "max_seconds", 60, 5, 300) * 1000);
+    const Milliseconds limit(integer_between(input, "max_seconds", 120, 5, 300) * 1000);
     const ScreenRead before = read_screen(session.rt);
     if (answer == "yes" && !session.allow_save && before.asks_to_save()){
         return Outcome::error(NO_SAVING);
@@ -879,13 +981,47 @@ Outcome advance_text(Session& session, const JsonObject& input){
             return Outcome::error("Not answered YES, because " + why + ". Answer \"no\". Nothing was pressed.");
         }
     }
-    const bool battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "AI Plays");
+    //  Every page of it, from the one on the screen.
+    StorySceneText scene;
+    (void)scene.page(before.said);
+    bool battle_started = false;
+    {
+        struct WriteDown{
+            StoryRuntime& rt;
+            WriteDown(StoryRuntime& p_rt, StorySceneText& text)
+                : rt(p_rt)
+            {
+                rt.scene_text = &text;
+            }
+            ~WriteDown(){
+                rt.scene_text = nullptr;
+            }
+        } write_down(session.rt, scene);
+        try{
+            battle_started = story_cutscene(session.rt, 0ms, limit, answer == "yes", "AI Plays");
+        }catch (OperationFailedException&){
+            session.heard_so_far = scene.text();
+            throw;
+        }
+    }
+    const std::string said = scene.text();
     Outcome outcome;
-    outcome.text = "Before: " + before.text + " ";
+    if (said.empty()){
+        outcome.text = before.busy ? "Before: " + before.text + " " : "No text came. ";
+    }else{
+        session.env.log("AI Plays: the text: \"" + said + "\"");
+        const bool is_new = session.heard.scene(said);
+        session.news |= is_new;
+        if (says_healed(said)){
+            party_was_healed(session);
+            session.record.healed++;
+        }
+        outcome.text = std::string(is_new ? "" : "(You heard this before.) ") + "The text: \"" + said + "\" ";
+    }
     outcome.text += battle_started
         ? "Then a battle came up: call battle."
         : "The player can move again.";
-    outcome.worked = battle_started || before.busy;
+    outcome.worked = battle_started || before.busy || !said.empty();
     return outcome;
 }
 
@@ -914,6 +1050,9 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
     if (call.name == "heal_at_nurse"){
         //  The routine walks up to the counter, and ends in front of it.
         story_heal(session.rt, "AI Plays", true);
+        party_was_healed(session);
+        session.record.healed++;
+        session.news = true;
         outcome.text = "The nurse healed the party.";
         outcome.worked = true;
         return outcome;
@@ -921,6 +1060,8 @@ Outcome run_tool(Session& session, const PlayCall& call, const JsonObject& input
     if (call.name == "save_game" && session.allow_save){
         story_save(session.rt, input.get_boolean_default("has_pokedex", true));
         story_saved(session.rt, 0);
+        session.record.saved++;
+        session.news = true;
         outcome.text = "The game is saved.";
         outcome.worked = true;
         return outcome;
@@ -987,6 +1128,8 @@ PlayResult run_call(Session& session, const PlayCall& call){
     const bool acts = call.name != "look" && call.name != "wait";
     const Plays::ScreenSight before = see_screen(session.rt);
     session.tries.before(before, acts);
+    session.news = false;
+    session.heard_so_far.clear();
     try{
         outcome = run_tool(session, call, input);
     }catch (OperationCancelledException&){
@@ -999,6 +1142,7 @@ PlayResult run_call(Session& session, const PlayCall& call){
         session.env.log("AI Plays: the routine of \"" + call.name + "\" gave up: " + e.message(), COLOR_ORANGE);
         outcome = Outcome::error(
             "The program's routine gave up: " + one_line(e.message(), 300) +
+            (session.heard_so_far.empty() ? std::string() : " The text until then: \"" + session.heard_so_far + "\"") +
             " The game is as that left it: look before you go on."
         );
         //  Which way the player faces is not known any more.
@@ -1013,6 +1157,10 @@ PlayResult run_call(Session& session, const PlayCall& call){
     const Plays::ScreenSight after = see_screen(session.rt);
     const ScreenRead screen = read_screen(session.rt);
     result.text += (result.text.empty() ? "" : " ") + std::string("Screen: ") + screen_words(session.rt, screen);
+    session.news |= !screen.said.empty() && session.heard.page(screen.said);
+    if (says_healed(screen.said)){
+        party_was_healed(session);
+    }
     //  An action that did nothing, again and again on the same screen. (A
     //  refused one has its reason in its answer. A walk of no steps can have
     //  turned the player: that is another screen.)
@@ -1020,15 +1168,31 @@ PlayResult run_call(Session& session, const PlayCall& call){
     if (acts && (!outcome.is_error || gave_up)){
         const Plays::ScreenSight later = see_screen(session.rt);
         if (before.valid() && after.valid() && later.valid()){
+            const std::string words =
+                call.name == "walk" ? "walk " + input.get_string_default("direction", "?") : Plays::action_words(call);
             told = session.tries.after(
-                call.name == "walk" ? "walk " + input.get_string_default("direction", "?") : Plays::action_words(call),
+                words,
                 !outcome.worked && outcome.steps == 0 && Plays::screen_stayed(before, after, later)
             );
+            const std::string round = session.rounds.acted(
+                call.name == "press" ? "press " + outcome.pressed : words,
+                outcome.steps > 0, before, later
+            );
+            told = told.empty() && !session.news ? round : told;
         }else{
             session.tries.not_seen();
+            session.rounds.forget();
+        }
+        //  Also where the AI goes on without healing.
+        if (session.users_goal && session.heal.action()){
+            const std::string advice = session.heal.again(party_health(session.rt));
+            told += advice.empty() ? std::string() : "\nThe program: " + advice;
         }
     }else if (before.valid() && after.valid() && !Plays::same_sight(before, after)){
         session.tries.take_back();
+    }
+    if (session.news){
+        session.rounds.news();
     }
     if (call.name == "look" || input.get_boolean_default("look", false)){
         result.image = take_picture(session.rt, session.enlarge);
@@ -1056,7 +1220,10 @@ public:
         return game_tools(m_session.allow_save);
     }
     virtual std::string instructions() const override{
-        return claude_plays_instructions(m_session.allow_save, m_session.external, m_session.rules, m_session.language);
+        return claude_plays_instructions(
+            m_session.allow_save, m_session.external, m_session.rules, m_session.language,
+            mgba_of(m_session.rt) != nullptr
+        );
     }
     virtual std::string screen() override{
         return screen_words(m_session.rt, read_screen(m_session.rt));
@@ -1064,12 +1231,25 @@ public:
     virtual std::string tried() const override{
         return m_session.tries.empty() ? std::string() : m_session.tries.here(see_screen(m_session.rt));
     }
+    virtual std::string advice() const override{
+        return m_session.users_goal ? heal_advice(party_health(m_session.rt)) : std::string();
+    }
+    virtual PlayResult evidence() override{
+        PlayResult result = Plays::Game::evidence();
+        const std::string record = m_session.record.words();
+        result.text += (record.empty() ? "" : " ") + record;
+        return result;
+    }
+    virtual void player_played() override{
+        m_session.rounds.forget();
+    }
     virtual PlayResult run(const PlayCall& call) override{
         if (m_layer == nullptr || m_takeover == nullptr){
             return run_call(m_session, call);
         }
         ProControllerContext& action = m_layer->context();
         if (!m_takeover->start_action([&action]{ action.cancel_now(); })){
+            m_session.rounds.forget();
             return stopped();
         }
         //  Before the context goes: the user's key must not cancel it then.
@@ -1088,6 +1268,7 @@ public:
             //  The program was stopped (or the detour's time is up): as always.
             m_layer->parent().throw_if_cancelled();
             m_layer->renew();
+            m_session.rounds.forget();
             return stopped();
         }
         return result;
@@ -1158,6 +1339,9 @@ public:
         return reached && m_take_over != nullptr && m_take_over->check
             ? m_take_over->check(m_session.rt, actions)
             : std::string();
+    }
+    virtual bool asks_to_check() const override{
+        return m_session.users_goal;
     }
 
 private:
@@ -1393,6 +1577,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     session.rules = RULES.rules();
     session.overlay = OVERLAY_NOTES;
     session.external = external;
+    session.users_goal = true;
     switch ((Picture)PICTURE){
     case Picture::SMALL:    session.enlarge = 1; break;
     case Picture::NORMAL:   session.enlarge = 2; break;
@@ -1440,7 +1625,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
         story_log_memory(rt, true);
         env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
         session.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
-        send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
+        Plays::send_ending(env, NOTIFICATION_PROGRAM_FINISH, ending);
         GO_HOME_WHEN_DONE.run_end_of_program(context);
         return;
     }
@@ -1466,7 +1651,7 @@ void ClaudePlays::program(SingleSwitchProgramEnvironment& env, ProControllerCont
     env.log("AI Plays: " + ending.summary, ending.reached ? COLOR_BLUE : COLOR_ORANGE);
     session.show(ending.summary, ending.reached ? COLOR_GREEN : COLOR_ORANGE);
 
-    send_program_finished_notification(env, NOTIFICATION_PROGRAM_FINISH, ending.summary);
+    Plays::send_ending(env, NOTIFICATION_PROGRAM_FINISH, ending);
     GO_HOME_WHEN_DONE.run_end_of_program(context);
 }
 

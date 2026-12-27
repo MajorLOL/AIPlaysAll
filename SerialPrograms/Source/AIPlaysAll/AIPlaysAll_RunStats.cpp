@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <utility>
 #include <QApplication>
 #include <QClipboard>
 #include <QComboBox>
@@ -55,6 +56,9 @@ const char* end_code(End end){
         return "stopped";
     case End::FAILED:
         return "error";
+    case End::MISSED:
+        //  (An older build reads this as "finished", as it was before.)
+        return "goal-missed";
     default:
         return "finished";
     }
@@ -65,6 +69,9 @@ End end_of(const QString& code){
     }
     if (code == "error"){
         return End::FAILED;
+    }
+    if (code == "goal-missed"){
+        return End::MISSED;
     }
     return End::FINISHED;
 }
@@ -182,6 +189,9 @@ Totals totals(const std::vector<Run>& runs, int64_t since){
             break;
         case End::FAILED:
             out.failed++;
+            break;
+        case End::MISSED:
+            out.missed++;
             break;
         }
         out.ran_ms += std::max<int64_t>(0, run.ran_ms);
@@ -353,6 +363,22 @@ void record_program_end(
 }
 
 
+namespace{
+//  The reason of the run on this thread. (A program and its ProgramSession are
+//  on one thread, and another program can run on another.)
+std::string& missed_goal(){
+    static thread_local std::string why;
+    return why;
+}
+}
+void goal_was_missed(const std::string& why){
+    missed_goal() = why.empty() ? "The goal was not reached." : why;
+}
+std::string take_goal_missed(){
+    return std::exchange(missed_goal(), std::string());
+}
+
+
 //  ---------------------------------------------------------------------
 //  The panel
 //  ---------------------------------------------------------------------
@@ -380,6 +406,8 @@ QString end_text(const Run& run){
         return tr_ui("Stopped");
     case End::FAILED:
         return tr_ui("Error");
+    case End::MISSED:
+        return tr_ui("Goal not reached");
     default:
         return tr_ui("Done");
     }
@@ -416,7 +444,7 @@ QString runs_as_text(const std::vector<Run>& runs, int64_t since, const QString&
         if (iter->resets > 0){
             text += "  " + tr_ui("Resets: %1").arg((qlonglong)iter->resets);
         }
-        if (iter->end == End::FAILED && !iter->reason.empty()){
+        if ((iter->end == End::FAILED || iter->end == End::MISSED) && !iter->reason.empty()){
             text += "  " + QString::fromStdString(iter->reason);
         }
         text += "\n";
@@ -609,6 +637,8 @@ QWidget* make_runs_panel(QWidget* parent){
         const QString dot = QString("  ") + QChar(0x00B7) + "  ";
         detail->setText(
             tr_ui("Done: %1").arg((qulonglong)t.finished) + dot +
+            //  (Only AI Plays has a goal.)
+            (t.missed == 0 ? QString() : tr_ui("Goal not reached: %1").arg((qulonglong)t.missed) + dot) +
             tr_ui("Stopped: %1").arg((qulonglong)t.stopped) + dot +
             tr_ui("Errors: %1").arg((qulonglong)t.failed)
         );
@@ -651,6 +681,9 @@ QWidget* make_runs_panel(QWidget* parent){
                 }
                 if (c == 4 && run.end == End::FAILED){
                     item->setForeground(QColor(255, 120, 110));
+                }
+                if (c == 4 && run.end == End::MISSED){
+                    item->setForeground(QColor(240, 180, 80));
                 }
                 item->setData(Qt::UserRole, (qlonglong)run.ended);
                 table->setItem(r, c, item);
@@ -806,6 +839,22 @@ int run_runs_self_check(QString& log){
         const Totals later = totals(runs, done.ended);
         check(later.runs == 1 && later.shinies == 1 && later.badges == 0, "a period counts only its runs");
         QFile::remove(path);
+
+        //  AI Plays that ended without its goal.
+        (void)take_goal_missed();
+        check(take_goal_missed().empty(), "no goal was missed");
+        goal_was_missed("");
+        check(!take_goal_missed().empty(), "a goal that was missed, without a reason");
+        goal_was_missed("The AI says the goal is not reached. The gym is shut.");
+        Run missed;
+        missed.ended = 5;
+        missed.end = End::MISSED;
+        missed.reason = take_goal_missed();
+        const Run missed_back = from_json(to_json(missed));
+        const Totals of_missed = totals({missed_back, plain_back}, 0);
+        check(missed_back.end == End::MISSED && missed_back.reason == "The AI says the goal is not reached. The gym is shut." &&
+            take_goal_missed().empty() && of_missed.missed == 1 && of_missed.finished == 1 && of_missed.failed == 0,
+            "a run that missed its goal is not one that is done");
     }
 
     //  What failed in the runs.

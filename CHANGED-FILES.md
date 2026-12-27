@@ -364,6 +364,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_GameCard.cpp`
@@ -374,6 +376,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_KnownGames.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp`
+- A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.cpp`
 - A `SerialPrograms/Source/AIPlaysAll/ClaudePlays/ClaudePlays_Tries.h`
 - A `SerialPrograms/Source/AIPlaysAll/CAPTURE-CARDS.md`
@@ -635,6 +639,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue_Tests.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScript.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h`
@@ -651,6 +657,8 @@ Every file that was added (A), changed (M) or removed (D) compared with Pokémon
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryXItems.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxNamer.h`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp`
+- A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h`
 - A `SerialPrograms/Source/VideoGames/PokemonFRLG/Programs/Farming/PokemonFRLG_EggBreeder.cpp`

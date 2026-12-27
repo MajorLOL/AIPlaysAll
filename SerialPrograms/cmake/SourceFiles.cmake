@@ -1634,6 +1634,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Calibrate.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Consoles.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Ending.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Engine.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_External.cpp
@@ -1650,6 +1652,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Measure.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Program.h
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.cpp
+    Source/AIPlaysAll/ClaudePlays/ClaudePlays_Rounds.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.cpp
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees.h
     Source/AIPlaysAll/ClaudePlays/ClaudePlays_Sees_Tests.cpp
@@ -2612,6 +2616,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryRescue_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySafari.h
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.cpp
+    Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStorySceneText.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.cpp
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryScroll.h
     Source/VideoGames/PokemonFRLG/Programs/AutoStory/PokemonFRLG_AutoStoryShopping.cpp
@@ -2641,6 +2647,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorterLivingDex.h
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.cpp
     Source/VideoGames/PokemonFRLG/Programs/BoxOrganization/PokemonFRLG_BoxSorter_Tests.h
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.cpp
+    Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeAdvice.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.cpp
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudePlays.h
     Source/VideoGames/PokemonFRLG/Programs/ClaudePlays/PokemonFRLG_ClaudeRules.cpp
