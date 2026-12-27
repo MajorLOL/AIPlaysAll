@@ -45,6 +45,7 @@ AdventureRuntime::AdventureRuntime(
     const Consoles& p_console_settings,
     const EndBattleDecider& p_actions,
     const bool p_go_home_when_done,
+    const OreLimits& p_ore_limits,
     HostingSettings& p_hosting_settings,
     EventNotificationOption& p_notification_status,
     EventNotificationOption& p_notification_shiny,
@@ -62,6 +63,9 @@ AdventureRuntime::AdventureRuntime(
 {
     for (size_t c = 0; c < p_console_settings.active_consoles(); c++){
         ocr_watchdog.emplace_back(env.console(c).logger(), console_settings.PLAYERS[c]->language);
+    }
+    for (ConsoleRuntime& console : consoles){
+        console.ore.set_limits(p_ore_limits);
     }
 }
 

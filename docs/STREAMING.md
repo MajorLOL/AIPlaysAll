@@ -101,6 +101,14 @@ In the panel **Co-op** (top bar), the card *Viewers of the Twitch chat play alon
 
 The stream without OBS shows a **co-op card** in the top left corner of the game: each player 2 to 4 with the viewer's name (or *Friend*, *Gamepad*), the delay of the line and what is left of the turn, and "Type !join to play" with how many wait. The queue is kept in memory only, not on disk. Not tried on a stream yet.
 
+### The chat chooses the next raid den (Sword and Shield, experimental)
+
+In *Auto-Host Multi-Game*, with *Let the Twitch Chat Choose the Next Den* on (off by default), viewers vote for a line of your own list of games and dens:
+
+- `!den 2` is a vote for line 2; each viewer has one, and the last one counts. `!dens` says what the lines are. The line with the most votes is hosted next. Without votes the list goes on where it was.
+- The chat can't press anything, change an option or stop a raid, and the raid code never goes to the chat. Who voted is kept in memory until the votes are counted, and is not in the log.
+- It uses the channel and the login of the panel **Twitch**. Not tried on a stream yet: [HARDWARE-TESTS.md](HARDWARE-TESTS.md), item 2.166.
+
 ### Commentary (experimental)
 
 With **Commentary** on (Twitch panel, tab **Settings**; on by default), a short reaction of one or two sentences appears when a badge is won, a battle is lost, a shiny shows up, the chat's vote is won, a detour ends, a rescue starts or the Champion is beaten. It shows as a card at the bottom of the game on the stream without OBS for 12 seconds, and as a line `[commentary] ...` in the chat when the program may answer there. Nothing is made while there is no stream and no chat to answer in.

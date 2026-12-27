@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll : Raid Item Farmer (OHKO) (Épée et Bouclier) : par Switch, une attaque et capturer ou non.",
+ "Switch 0 (Top Left)": "Switch 0 (en haut à gauche)",
+ "Switch 1 (Top Right)": "Switch 1 (en haut à droite)",
+ "Switch 2 (Bottom Left)": "Switch 2 (en bas à gauche)",
+ "Switch 3 (Bottom Right)": "Switch 3 (en bas à droite)",
+ "This Switch hosts the raids. It closes the game before the end of each raid to keep the den, so it can't catch anything.": "Cette Switch héberge les raids. Elle ferme le jeu avant la fin de chaque raid pour garder l'antre, donc elle ne peut rien capturer.",
+ "<b>Move Slot:</b><br>Attack with this move. (1 is the top one)<br>For the other moves the battle menu must be open when the program attacks. If it picks the wrong thing, increase the \"Raid Start to Attack Delay\".": "<b>Emplacement de l'attaque :</b><br>Attaque avec cette capacité. (1 est celle du haut)<br>Pour les autres, le menu de combat doit être ouvert quand le programme attaque. S'il choisit la mauvaise chose, augmente « Délai début du raid à attaque ».",
+ "<b>Catch:</b><br>Catch the Pokémon with the ball that the game shows first.<br>You need enough of that ball and room in your boxes. In the options of the game, set Send to Boxes to Automatic and Give Nicknames to Don't Give.": "<b>Capturer :</b><br>Capture le Pokémon avec la Ball que le jeu montre en premier.<br>Il te faut assez de cette Ball et de la place dans tes boîtes. Dans les options du jeu, mets Send to Boxes sur Automatic et Give Nicknames sur Don't Give.",
+ "<b>Catch to Overworld Delay:</b><br>Time from when you throw the ball to when you return to the overworld. This is only for a Switch that catches.": "<b>Délai entre la capture et le monde extérieur :</b><br>Temps entre le lancer de la Ball et le retour dans le monde extérieur. Seulement pour une Switch qui capture."
+}

@@ -68,12 +68,14 @@ private:
     void merge_seen                     (uint8_t group, GlobalState& state);
 
     void merge_wins                     (uint8_t group, GlobalState& state);
+    void merge_lives                    (uint8_t group, GlobalState& state);
     void merge_opponent_species         (uint8_t group, GlobalState& state);
     void merge_opponent_hp              (uint8_t group, GlobalState& state);
 
     void merge_player_console_id        (uint8_t group, PlayerState& player, size_t player_index);
     void merge_player_species           (uint8_t group, PlayerState& player, size_t player_index);
     void merge_player_item              (uint8_t group, PlayerState& player, size_t player_index);
+    void merge_player_last_max_move     (uint8_t group, PlayerState& player, size_t player_index);
 //    void merge_player_dead              (uint8_t group, PlayerState& player, size_t player_index, time_point now);
 //    void merge_player_hp                (uint8_t group, PlayerState& player, size_t player_index);
     void merge_player_health            (uint8_t group, PlayerState& player, size_t player_index);

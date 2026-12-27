@@ -1,0 +1,13 @@
+{
+ "@what": "AIPlaysAll: Den Roller (Schwert und Schild): bei einer Anzahl Sterne anhalten.",
+ "<b>Desired Stars:</b><br>Automatically stop at a raid with this many stars. Video output is required. With a Pokémon chosen above, both must be right.<br>The den never shows whether the Pokémon is shiny, so the program can't look for that.": "<b>Gewünschte Sterne:</b><br>Automatisch bei einem Raid mit so vielen Sternen anhalten. Eine Videoausgabe ist nötig. Ist oben ein Pokémon gewählt, muss beides stimmen.<br>Das Nest zeigt nie, ob das Pokémon schillernd ist, also kann das Programm danach nicht suchen.",
+ "Any number of stars": "Beliebig viele Sterne",
+ "2 stars or more": "2 Sterne oder mehr",
+ "3 stars or more": "3 Sterne oder mehr",
+ "4 stars or more": "4 Sterne oder mehr",
+ "Exactly 1 star": "Genau 1 Stern",
+ "Exactly 2 stars": "Genau 2 Sterne",
+ "Exactly 3 stars": "Genau 3 Sterne",
+ "Exactly 4 stars": "Genau 4 Sterne",
+ "Exactly 5 stars": "Genau 5 Sterne"
+}

@@ -23,10 +23,12 @@ double calc_average_damage(
     const std::vector<const Pokemon*>& defenders,
     const Field& field, bool multipleTargets
 );
+//  AIPlaysAll: "extraDamage" is what the move is worth on top of its damage.
 double calc_move_score(
     const Pokemon& attacker, Pokemon defender,
     const std::vector<const Pokemon*>& teammates,
-    size_t moveIdx, const Field& field
+    size_t moveIdx, const Field& field,
+    double extraDamage = 0.0
 );
 void select_best_move(
     const Pokemon& attacker, const Pokemon& defender, const Field& field,

@@ -7,6 +7,7 @@
 #include "VideoGames/PokemonSwSh/PkmnLib/PokemonSwSh_PkmnLib_Matchup.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.h"
 #include "PokemonSwSh_MaxLair_AI.h"
+#include "PokemonSwSh_MaxLair_AI_MaxMoveEffect.h"
 #include "PokemonSwSh_MaxLair_AI_Tools.h"
 
 namespace PokemonAutomation{
@@ -25,10 +26,13 @@ std::pair<uint8_t, bool> select_move_ai(
 
     //  Build PkmnLib classes.
     Pokemon boss = get_pokemon(*state.opponent.begin());
-    boss.set_hp_ratio(state.opponent_hp);
+    if (state.opponent_hp >= 0){
+        boss.set_hp_ratio(state.opponent_hp);
+    }
 
     std::unique_ptr<Pokemon> self;
     std::vector<std::unique_ptr<Pokemon>> teammates;
+    std::vector<std::unique_ptr<Pokemon>> next_turn;    //  AIPlaysAll: Who is still standing.
 
     for (size_t c = 0; c < 4; c++){
         const PlayerState& player = state.players[c];
@@ -39,6 +43,14 @@ std::pair<uint8_t, bool> select_move_ai(
         std::unique_ptr<Pokemon> pokemon = convert_player_to_pkmnlib(player);
         pokemon->transform_from_ditto(boss);
 
+        if (player.health.value.dead != 1){
+            next_turn.emplace_back(new Pokemon(*pokemon));
+            next_turn.back()->set_is_dynamax(
+                //  If you do a Max Move now, you can do another one after it.
+                c == player_index ? player.dmax_turns_left != 1 : player.dmax_turns_left > 1
+            );
+        }
+
         if (c == player_index){
             self = std::move(pokemon);
         }else{
@@ -46,13 +58,16 @@ std::pair<uint8_t, bool> select_move_ai(
         }
     }
 
-    //  TODO: Proper field detection.
-    Field field;
-    field.set_default_field(boss.name());
+    //  AIPlaysAll: What the field must be, from what is known.
+    const Field field = state.field.field(boss.name());
 
     std::vector<const Pokemon*> teammates_v;
     for (const std::unique_ptr<Pokemon>& item : teammates){
         teammates_v.emplace_back(item.get());
+    }
+    std::vector<const Pokemon*> next_turn_v;
+    for (const std::unique_ptr<Pokemon>& item : next_turn){
+        next_turn_v.emplace_back(item.get());
     }
 
     std::multimap<double, std::pair<uint8_t, bool>, std::greater<double>> rank;
@@ -84,7 +99,10 @@ std::pair<uint8_t, bool> select_move_ai(
             if (state.players[player_index].move_blocked[c]){
                 continue;
             }
-            double score = calc_move_score(*self, boss, teammates_v, c, field);
+            //  AIPlaysAll: Count the extra effect of the Max Move too.
+            Type type = max_move_type(*self, c, field);
+            double effect = max_move_effect_value(boss, next_turn_v, type, field);
+            double score = calc_move_score(*self, boss, teammates_v, c, field, effect);
             rank.emplace(
                 score,
                 std::pair<uint8_t, bool>{(uint8_t)c, true}
@@ -151,6 +169,26 @@ std::pair<uint8_t, bool> select_move(
     }
 
     return result;
+}
+
+
+papkmnlib::Type get_max_move_type(
+    const GlobalState& state,
+    size_t player_index, uint8_t move_slot
+){
+    using namespace papkmnlib;
+
+    const Pokemon* boss = state.opponent.empty() ? nullptr : get_pokemon_nothrow(*state.opponent.begin());
+    const Pokemon* self = get_pokemon_nothrow(state.players[player_index].pokemon);
+    if (boss == nullptr || self == nullptr){
+        return Type::none;
+    }
+    Pokemon pokemon = *self;
+    pokemon.transform_from_ditto(*boss);
+    if (move_slot >= pokemon.num_moves()){
+        return Type::none;
+    }
+    return max_move_type(pokemon, move_slot, state.field.field(boss->name()));
 }
 
 

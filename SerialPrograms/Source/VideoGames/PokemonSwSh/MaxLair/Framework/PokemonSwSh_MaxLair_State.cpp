@@ -3,6 +3,8 @@
  *  From: https://github.com/PokemonAutomation/
  *
  */
+
+#include <algorithm>
 #include "Common/Cpp/PrettyPrint.h"
 #include "Pokemon/Pokemon_Types.h"
 #include "VideoGames/PokemonSwSh/Resources/PokemonSwSh_MaxLairDatabase.h"
@@ -90,6 +92,7 @@ void PlayerState::clear_battle_state(){
     for (size_t c = 0; c < 4 ; c++){
         move_blocked[c] = false;
     }
+    last_max_move = papkmnlib::Type::none;
 }
 
 std::string PathMap::dump() const{
@@ -172,6 +175,8 @@ std::string GlobalState::dump() const{
     str += opponent_hp < 0 ? "?" : std::to_string(100 * opponent_hp);
     str += "% - slot:";
     str += std::to_string(move_slot);
+    str += " - field:";
+    str += field.dump();
     str += "\n";
     str += "    Player 0: " + players[0].dump() + "\n";
     str += "    Player 1: " + players[1].dump() + "\n";
@@ -192,10 +197,32 @@ void GlobalState::clear_battle_state(){
     opponent.clear();
     opponent_hp = -1;
     move_slot = 0;
+    field.clear();
+    std::fill_n(counted_faint, 4, false);
     players[0].clear_battle_state();
     players[1].clear_battle_state();
     players[2].clear_battle_state();
     players[3].clear_battle_state();
+}
+void GlobalState::update_lives(){
+    for (size_t c = 0; c < 4; c++){
+        bool dead = players[c].health.value.dead == 1;
+        if (dead && !counted_faint[c]){
+            faints++;
+        }
+        counted_faint[c] = dead;
+    }
+    //  The adventure is still going, so there is at least one left.
+    lives_left = (int8_t)std::max(4 - (int)faints, 1);
+}
+void GlobalState::start_turn(FieldTracker& tracker) const{
+    FieldTracker::Player list[4];
+    for (size_t c = 0; c < 4; c++){
+        list[c].pokemon = players[c].pokemon;
+        list[c].dead = players[c].health.value.dead == 1;
+        list[c].max_move = players[c].last_max_move;
+    }
+    tracker.start_turn(opponent, list);
 }
 void GlobalState::add_seen(const std::string& mon){
     if (!mon.empty()){

@@ -132,7 +132,7 @@ bool start_raid_self_solo(
     VideoStream& stream, ProControllerContext& context,
     GlobalStateTracker& state_tracker,
     std::shared_ptr<const ImageRGB32>& entrance, size_t boss_slot,
-    ReadableQuantity999& ore
+    OreKeeper& ore
 ){
     stream.log("Entering lobby...");
 
@@ -162,7 +162,7 @@ bool start_raid_host_solo(
     HostingSettings& settings,
     const PathStats& path_stats,
     const StatsTracker& session_stats,
-    ReadableQuantity999& ore
+    OreKeeper& ore
 ){
     console.log("Entering lobby...");
 

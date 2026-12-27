@@ -1,0 +1,11 @@
+{
+ "@what": "AIPlaysAll：Raid Item Farmer (OHKO)（剑／盾）：每台 Switch 的招式以及是否捕捉。",
+ "Switch 0 (Top Left)": "Switch 0（左上）",
+ "Switch 1 (Top Right)": "Switch 1（右上）",
+ "Switch 2 (Bottom Left)": "Switch 2（左下）",
+ "Switch 3 (Bottom Right)": "Switch 3（右下）",
+ "This Switch hosts the raids. It closes the game before the end of each raid to keep the den, so it can't catch anything.": "这台 Switch 是团体战的主机方。为了保留巢穴，它会在每次团体战结束前关闭游戏，所以无法捕捉。",
+ "<b>Move Slot:</b><br>Attack with this move. (1 is the top one)<br>For the other moves the battle menu must be open when the program attacks. If it picks the wrong thing, increase the \"Raid Start to Attack Delay\".": "<b>招式位置：</b><br>用这个招式攻击。（1 是最上面的）<br>使用其他招式时，程序攻击的那一刻对战菜单必须已经打开。如果它选错了，请增加“团体战开始到攻击的延迟”。",
+ "<b>Catch:</b><br>Catch the Pokémon with the ball that the game shows first.<br>You need enough of that ball and room in your boxes. In the options of the game, set Send to Boxes to Automatic and Give Nicknames to Don't Give.": "<b>捕捉：</b><br>用游戏最先显示的球捕捉宝可梦。<br>你需要有足够的这种球，盒子里也要有空位。请在游戏的设置中把 Send to Boxes 设为 Automatic，把 Give Nicknames 设为 Don't Give。",
+ "<b>Catch to Overworld Delay:</b><br>Time from when you throw the ball to when you return to the overworld. This is only for a Switch that catches.": "<b>捕捉到返回地图画面的延迟：</b><br>从扔出球到返回地图画面的时间。只用于进行捕捉的 Switch。"
+}

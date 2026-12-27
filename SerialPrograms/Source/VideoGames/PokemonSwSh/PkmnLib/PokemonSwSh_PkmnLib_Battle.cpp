@@ -170,7 +170,68 @@ double ability_damage_multiplier(const Pokemon& attacker, const Pokemon& defende
     return multiplier;
 }
 
-double weather_damage_multiplier(Move& move, const Field& field){
+bool is_grounded(const Pokemon& pokemon){
+    return !pokemon.has_type(Type::flying) && pokemon.ability() != "levitate";
+}
+
+//  AIPlaysAll: Some moves and abilities change the type of a move. They also give
+//  it more power, but not to a Max Move.
+//  "base_move" is the move itself, also if "move" is its Max Move.
+//  Returns the multiplier for the power.
+double apply_type_changes(const Pokemon& attacker, const Move& base_move, Move& move, const Field& field){
+    double multiplier = 1.2;
+    Type type = Type::none;
+    if (base_move == "weather-ball"){
+        switch (field.weather()){
+        case Weather::CLEAR:                                break;
+        case Weather::SUN:          type = Type::fire;      break;
+        case Weather::RAIN:         type = Type::water;     break;
+        case Weather::HAIL:         type = Type::ice;       break;
+        case Weather::SANDSTORM:    type = Type::rock;      break;
+        }
+    }else if (base_move == "terrain-pulse" && is_grounded(attacker)){
+        switch (field.terrain()){
+        case Terrain::NONE:                                 break;
+        case Terrain::ELECTRIC:     type = Type::electric;  break;
+        case Terrain::GRASSY:       type = Type::grass;     break;
+        case Terrain::PSYCHIC:      type = Type::psychic;   break;
+        case Terrain::MISTY:        type = Type::fairy;     break;
+        }
+    }
+
+    if (type != Type::none){
+        multiplier = 2.0;
+    }else if (move.type() == Type::normal){
+        if (attacker.ability() == "refrigerate"){
+            type = Type::ice;
+        }else if (attacker.ability() == "aerilate"){
+            type = Type::flying;
+        }else if (attacker.ability() == "galvanize"){
+            type = Type::electric;
+        }else if (attacker.ability() == "pixilate"){
+            type = Type::fairy;
+        }
+    }else if (attacker.ability() == "normalize"){
+        type = Type::normal;
+    }
+
+    if (type == Type::none){
+        return 1.0;
+    }
+    move.set_type(type);
+    return attacker.is_dynamax() ? 1.0 : multiplier;
+}
+
+Type max_move_type(const Pokemon& attacker, size_t moveIdx, const Field& field){
+    Move move = attacker.max_move(moveIdx);
+    if (move.category() == MoveCategory::STATUS){
+        return Type::none;
+    }
+    apply_type_changes(attacker, attacker.move(moveIdx), move, field);
+    return move.type();
+}
+
+double weather_damage_multiplier(const Move& move, const Field& field){
 
     double modifier = 1.0;
 
@@ -181,18 +242,12 @@ double weather_damage_multiplier(Move& move, const Field& field){
 
     switch (field.weather()){
     case Weather::CLEAR:
-        if (move == "weather-ball"){
-            move.set_type(Type::normal);
-        }
         break;
     case Weather::SUN:
         if (move == "solar-beam"){
             modifier *= 2.0;
         }else if (move == "thunder" || move == "hurricane"){
             modifier *= (0.5 / 0.7);
-        }else if (move == "weather-ball"){
-            move.set_type(Type::fire);
-            modifier *= 2.0;
         }
 
         if (move_type == Type::fire){
@@ -206,9 +261,6 @@ double weather_damage_multiplier(Move& move, const Field& field){
             modifier *= 0.5;
         }else if (move == "thunder" || move == "hurricane"){
             modifier *= (1.0 / 0.7);
-        }else if (move == "weather-ball"){
-            move.set_type(Type::water);
-            modifier *= 2.0;
         }
 
         if (move_type == Type::fire){
@@ -222,17 +274,11 @@ double weather_damage_multiplier(Move& move, const Field& field){
             modifier *= 0.5;
         }else if (move == "blizzard"){
             modifier *= (1.0 / 0.7);
-        }else if (move == "weather-ball"){
-            modifier *= 2.0;
-            move.set_type(Type::ice);
         }
         break;
     case Weather::SANDSTORM:
         if (move == "solar-beam"){
             modifier *= 0.5;
-        }else if (move == "weather-ball"){
-            modifier *= 2.0;
-            move.set_type(Type::rock);
         }
         break;
     }
@@ -240,7 +286,7 @@ double weather_damage_multiplier(Move& move, const Field& field){
     return modifier;
 }
 
-double terrain_damage_multiplier(const Pokemon& attacker, const Pokemon& defender, Move& move, const Field& field){
+double terrain_damage_multiplier(const Pokemon& attacker, const Pokemon& defender, const Move& move, const Field& field){
     double modifier = 1.0;
 
     // if there's no terrain, just exit
@@ -253,40 +299,24 @@ double terrain_damage_multiplier(const Pokemon& attacker, const Pokemon& defende
 //    const std::string& move_name = move.name();
     Type move_type = move.type();
 
-    bool is_flying = (attacker.type1() == Type::flying) || (attacker.type2() == Type::flying);
-    bool is_levitate = attacker.ability() == "levitate";
-
     // a terrain only affects a Pokemon on the ground: not a flying type and not one with levitate
-    if (!is_flying && !is_levitate)
+    if (is_grounded(attacker))
     {
-        // TODO: investigate the modifier based on terrain pulse
-        // bulbapedia says that the power *doubles* to 100 *and* gets powered up from the terrain
         switch (field.terrain()){
         case Terrain::NONE:
             break;
         case Terrain::ELECTRIC:
-            if (move == "terrain-pulse"){
-                move.set_type(Type::electric);
-                modifier *= 1.5;
-            }
             if (move_type == Type::electric){
                 modifier *= 1.3;
             }
             break;
         case Terrain::GRASSY:
-            if (move == "terrain-pulse"){
-                move.set_type(Type::grass);
-                modifier *= 1.5;
-            }
             if (move_type == Type::grass){
                 modifier *= 1.3;
             }
             break;
         case Terrain::PSYCHIC:
-            if (move == "terrain-pulse"){
-                move.set_type(Type::psychic);
-                modifier *= 1.5;
-            }else if (move == "expanding-force"){
+            if (move == "expanding-force"){
                 modifier *= 1.5;
             }
             if (move_type == Type::psychic){
@@ -294,19 +324,12 @@ double terrain_damage_multiplier(const Pokemon& attacker, const Pokemon& defende
             }
             break;
         case Terrain::MISTY:
-            if (move == "terrain-pulse"){
-                move.set_type(Type::fairy);
-//                modifier *= 1.3;
-            }
             break;
         }
     }
 
     // rising voltage and misty terrain's halving of dragon moves apply if the defender is affected by the terrain
-    is_flying = (defender.type1() == Type::flying) || (defender.type2() == Type::flying);
-    is_levitate = defender.ability() == "levitate";
-
-    if (!is_flying && !is_levitate){
+    if (is_grounded(defender)){
         if (field.is_electric()){
             if (move == "rising-voltage"){
                 modifier *= 2.0;
@@ -342,32 +365,13 @@ double damage_score(
     // ignore crits for now
     // TODO: any high-crit chance moves could be incorporated
 
+    // AIPlaysAll: weather ball, refrigerate and so on. This is done before anything that needs the type
+    avgMultiplier *= apply_type_changes(attacker, attacker.move(moveIdx), move, field);
+
     // get the weather damage mod
     avgMultiplier *= weather_damage_multiplier(move, field);
     // get the terrain damage mod
     avgMultiplier *= terrain_damage_multiplier(attacker, defender, move, field);
-
-    // calculations for refrigerate, aerilate, galvanize, pixilate, and normalize done before stab
-    if (move.type() == Type::normal){
-        if (attacker.ability() == "refrigerate"){
-            move.set_type(Type::ice);
-            avgMultiplier *= 1.2;
-        }else if (attacker.ability() == "aerilate"){
-            move.set_type(Type::flying);
-            avgMultiplier *= 1.2;
-        }else if (attacker.ability() == "galvanize"){
-            move.set_type(Type::electric);
-            avgMultiplier *= 1.2;
-        }else if (attacker.ability() == "pixilate"){
-            move.set_type(Type::fairy);
-            avgMultiplier *= 1.2;
-        }
-    }else{
-        if (attacker.ability() == "normalize"){
-            move.set_type(Type::normal);
-            avgMultiplier *= 1.2;
-        }
-    }
 
     // now we determine stab
     if (attacker.is_stab(move.type())){
@@ -415,6 +419,10 @@ double damage_score(
             defenseUse = defender.defense();
         }else{
             defenseUse = defender.special_defense();
+            // a sandstorm protects rock types
+            if (field.is_sandstorm() && defender.has_type(Type::rock)){
+                defenseUse = (uint16_t)(defenseUse * 3 / 2);
+            }
         }
     }
 

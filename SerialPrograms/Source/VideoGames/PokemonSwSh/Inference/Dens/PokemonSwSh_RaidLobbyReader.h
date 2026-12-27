@@ -31,6 +31,9 @@ struct RaidLobbyState{
     RaidLobbySlot player2 = RaidLobbySlot::EMPTY;
     RaidLobbySlot player3 = RaidLobbySlot::EMPTY;
 
+    //  AIPlaysAll: a player who joined is on the host's ban list. (raid_lobby_wait())
+    bool refused = false;
+
     bool raid_is_full() const{
         return
             player0 != RaidLobbySlot::EMPTY &&
