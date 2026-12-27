@@ -219,7 +219,8 @@ int next_start(int start, int scrolled, bool ended, const std::optional<int>& fu
 //  look right after a visit was one of them: one screen after it whose names could not be read was enough, or one swipe that did nothing.  In the run of
 //  that day the second round of the gifts ended after two visits, probably at names that could not be read: there is no picture of it.  Three other rounds
 //  of the logs ended halfway down the list for certain.)  A list that is lost for good is gone on with in the next round, where it was lost.
-//  `stop_when_full`: the round ends where the bag gets full (it is cleaned up now, and the next round goes on there); otherwise it goes on sending.
+//  `stop_when_full`: the round ends where the bag gets full (it is cleaned up now, and the next round goes on there); otherwise it goes on sending,
+//  and ends there as well when no gifts are sent.
 Round gifts_round(Host& host, bool stop_when_full = false);
 //  A round, and when the bag got full in it: the clean-up, and another round from there.  Returns whether the last round came off.
 //  `round` is told whether the bag is cleaned up when it gets full: not when that is off (`cleaning`), when nothing could go the last time (`clean_bag`

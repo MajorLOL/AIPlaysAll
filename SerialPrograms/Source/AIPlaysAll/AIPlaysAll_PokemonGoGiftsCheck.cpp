@@ -449,6 +449,7 @@ public:
     int start = 0;                                      //  the first round starts so many scrolls down the list
     QStringList closers;                                //  a tap on one of these friends closes the list, every time
     bool dead_swipes = false;                           //  the first swipe after every visit does nothing
+    int last_swipe = 0;                                 //  the list closes at this swipe (0: at none)
     qsizetype room = 1000;                              //  so many gifts fit in the bag
     Then then = Then::PROFILE;
     bool sends = false;                                 //  gifts are sent too: the icon on every profile is grey
@@ -590,6 +591,9 @@ public:
     void drag(int, int, int, int) override{
         if (m_screen == Screen::LIST){
             m_swipes++;
+            if (m_swipes == last_swipe){
+                return show(Screen::MAP);
+            }
             if (!m_dead){
                 m_page = std::min(m_page + 1, m_below.size());
             }
@@ -792,6 +796,9 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
         list.sends = true;
         list.nameless = true;
         check_days("nothing special", list, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {});
+        GiftList scroll = list;
+        scroll.last_swipe = 1;
+        check_days("the list closes at a scroll, which is no friend's doing", scroll, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {"g_gifts_lost.png"});
         GiftList pink = list;
         pink.pink = "DORA";
         check_days("a profile that is as pink as a gift", pink, "ANNA BERT DORA EMMA, , BERT DORA EMMA", {"g_gift_pink.png"});
@@ -847,21 +854,26 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     check_profile("nothing that can be read", {}, false);
     //  The runs of 26 and 27 December 2026: the bag got full halfway down the list, the round read on to the end of it for 72 to 154 s, and the round
     //  after the clean-up read the same part again.
-    const auto check_full = [&](const char* what, int fits, int more, bool cleaning, const char* wanted){
+    const auto check_full = [&](const char* what, int fits, int more, bool cleaning, bool sends, const char* wanted){
         GiftList list(GiftList::Gift::THERE, 0, below);
         list.room = fits;
+        list.sends = sends;
         const QString went = list.play_rounds(more, cleaning);
         if (went != wanted){
             report << QString("FAILED: gifts, %1: the rounds (swipes: whose gifts were opened; C: a clean-up) '%2' and not '%3'").arg(what, went, wanted);
             failed++;
         }
     };
-    check_full("the bag has room", 100, 100, true, "8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
-    check_full("the bag gets full on the way", 4, 100, true, "3: ANNA BERT DORA EMMA, C, 8: FRED GINA HUGO IVAN");
-    check_full("the bag gets full on the first screen", 0, 100, true, "0:, C, 8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
-    check_full("the bag gets full every time", 2, 1, true, "1: ANNA BERT, C, 2: DORA, C, 8: EMMA");
-    check_full("nothing may go", 4, 0, true, "3: ANNA BERT DORA EMMA, C, 8:");
-    check_full("a full bag that is not cleaned up", 4, 100, false, "8: ANNA BERT DORA EMMA");
+    check_full("the bag has room", 100, 100, true, true, "8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
+    check_full("the bag gets full on the way", 4, 100, true, true, "3: ANNA BERT DORA EMMA, C, 8: FRED GINA HUGO IVAN");
+    check_full("the bag gets full on the first screen", 0, 100, true, true, "0:, C, 8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
+    check_full("the bag gets full every time", 2, 1, true, true, "1: ANNA BERT, C, 2: DORA, C, 8: EMMA");
+    check_full("nothing may go", 4, 0, true, true, "3: ANNA BERT DORA EMMA, C, 8:");
+    check_full("a full bag that is not cleaned up", 4, 100, false, true, "8: ANNA BERT DORA EMMA");
+    //  ... and when no gifts are sent, there is nothing to do any more further down the list.
+    check_full("the bag gets full on the way, and no gifts are sent", 4, 100, true, false, "3: ANNA BERT DORA EMMA, C, 8: FRED GINA HUGO IVAN");
+    check_full("nothing may go, and no gifts are sent", 4, 0, true, false, "3: ANNA BERT DORA EMMA, C, 3:");
+    check_full("a full bag that is not cleaned up, and no gifts are sent", 4, 100, false, false, "3: ANNA BERT DORA EMMA");
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);

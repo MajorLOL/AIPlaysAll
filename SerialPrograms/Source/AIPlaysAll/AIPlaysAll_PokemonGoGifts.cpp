@@ -974,9 +974,12 @@ Round gifts_round(Host& host, bool stop_when_full){
             visited = todo->name;
             last = "the visit to " + visited;
             before.release();                           //  (the next look is at the same friends: that it gives no new name says nothing)
-            if (state.bag_full_round && !full_at.has_value()){
-                full_at = scrolled;
-                if (stop_when_full){                    //  (the next round does all of what is left from here on)
+            if (state.bag_full_round){
+                if (!full_at.has_value()){
+                    full_at = scrolled;
+                }
+                //  The next round does all of what is left from here on; or nothing is left to do at all, because no gifts are sent.
+                if (stop_when_full || !want_send || state.send_blocked){
                     break;
                 }
             }
