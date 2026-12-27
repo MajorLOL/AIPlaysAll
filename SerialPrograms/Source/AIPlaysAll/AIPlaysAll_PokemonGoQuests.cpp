@@ -248,38 +248,107 @@ QString quests_full(Map::Host& host, State& state){
     return "full";
 }
 
-//  CLAIM REWARD: as the reader saw it, or read on an orange bar (its white letters are not in the grey picture).
-std::optional<Found> claim_reward(Map::Host& host, const cv::Mat& shot, const Nav::Lines& lines){
+//  The page was scrolled down (`down` times): up again.
+void scroll_up(Map::Host& host, int down){
+    for (int k = 0; k < down; k++){
+        host.swipe(884, 900, 884, 1700, 700);
+        host.sleep(1.2);
+    }
+}
+
+//  What an orange bar says: its white letters as black ones on white, without its frame and what is drawn at its ends, read as one line.  (26 December
+//  2026, 20:32, g_quest_0.png: a bar at the bottom edge of the screen, its words whole.  As a part of the page, in the darkest of the three colours, the
+//  reader gave '|' for them; like this it gives CLAIM REWARD, and also with a part of the round X over them.)  The place is that of its first word.
+Found bar_says(Map::Host& host, const cv::Mat& shot, const cv::Rect& bar){
+    const int frame = (int)(0.012 * shot.cols);
+    const int end = bar.y + bar.height >= shot.rows ? 0 : frame;                    //  (cut off by the edge of the screen: no frame there)
+    const cv::Rect inside(bar.x + bar.width / 5, bar.y + frame, bar.width * 3 / 5, bar.height - frame - end);
+    cv::Mat letters;
+    cv::threshold(darkest(shot(inside)), letters, 200, 255, cv::THRESH_BINARY);
+    const cv::Rect words = cv::boundingRect(letters);
+    if (words.empty()){
+        return Found{QString(), inside.x, inside.y};
+    }
+    cv::Mat page;
+    cv::copyMakeBorder(255 - letters, page, 20, 20, 20, 20, cv::BORDER_CONSTANT, cv::Scalar(255));
+    return Found{host.ocr_line(page, 1).toUpper(), inside.x + words.x + words.width / 8, inside.y + words.y + words.height / 2};
+}
+
+struct Claim{
+    std::optional<Found> found;                             //  CLAIM REWARD
+    std::optional<cv::Rect> hidden;                         //  or an orange bar that has to stand free first: the edge of the screen or the round X is in the way
+    QStringList unread;                                     //  what the orange bars say that do not say it
+};
+
+//  CLAIM REWARD: as the reader saw it, or read on an orange bar (its white letters are not in the grey picture).  `edge`: a bar that is cut off by the
+//  bottom edge of the screen counts too.
+Claim claim_reward(Map::Host& host, const cv::Mat& shot, const Nav::Lines& lines, bool edge){
+    Claim out;
     for (const Nav::Line& line : lines){
         if (line.text.toUpper().remove(' ').contains("CLAIMREWARD")){
-            return Found{line.text, line.x, line.y};
+            out.found = Found{line.text, line.x, line.y};
+            return out;
         }
     }
     for (const cv::Rect& bar : claim_bars(shot)){
-        for (const Nav::Line& line : host.ocr_lines(darkest(shot), bar.y, bar.y + bar.height, 0.6)){
-            if (line.text.toUpper().contains("CLAIM")){
-                return Found{line.text, line.x, line.y};
+        const bool cut = bar.y + bar.height >= shot.rows - 2;
+        if (edge || !cut){
+            const Found words = bar_says(host, shot, bar);
+            if (words.text.contains("CLAIM")){
+                out.found = words;
+                return out;
             }
+            out.unread << QString("'%1' at %2").arg(words.text).arg(bar.y);
+        }
+        const bool under_x = bar.y < 0.945 * shot.rows && bar.y + bar.height > 0.845 * shot.rows;       //  (the round X: rows 1872 to 2080 of 2208)
+        if (!out.hidden.has_value() && (cut || under_x)){
+            out.hidden = bar;
         }
     }
-    return std::nullopt;
+    return out;
 }
 
+//  What claim_research() did.
+struct Research{
+    int claimed = 0;                                        //  how often CLAIM REWARD was tapped
+    bool pokemon = false;                                   //  a Pokémon came as the reward, and its encounter was opened
+    bool bag_full = false;                                  //  the last reward does not fit: in the bag
+    bool no_room = false;                                   //  ... in the Pokémon storage
+    int down = 0;                                           //  so many swipes of scroll_up() bring the page back to where it was
+};
+
 //  _claim_research(): the quest screen opens on RESEARCH - TODAY.  When its orange bar CLAIM REWARD is there (the reward of the research of the day,
-//  7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  Returns how often (-1: a Pokémon came as
-//  the reward - 'catch' in Python; -2: 'Your Pokémon storage is full.' - 'full').  A bar that is still there after a tap is tapped at most RESEARCH_CLAIMS
-//  times; 'Your Item Bag is full!' ends it (`bag_full`).
-int claim_research(Map::Host& host, State& state, cv::Mat shot, Nav::Lines lines, bool& bag_full){
-    bag_full = false;
-    int n = 0;
-    while (n < RESEARCH_CLAIMS){
-        const std::optional<Found> found = claim_reward(host, shot, lines);
-        if (!found.has_value()){
-            break;
+//  7 December: the quest button is gold for it too, and the bot only looked at the GO PASS), it is tapped.  A bar that is still there after a tap is tapped
+//  at most RESEARCH_CLAIMS times; 'Your Item Bag is full!' and 'Your Pokémon storage is full.' end it.
+Research claim_research(Map::Host& host, State& state, cv::Mat shot, Nav::Lines lines){
+    Research out;
+    if (state.box_full && state.no_room.has_value() && host.wall() - *state.no_room < FULL){
+        host.log("quests: a reward of the research waits for room in the Pokémon storage - leaving it");
+        out.no_room = true;
+        return out;
+    }
+    bool moved = false;                                     //  the page has been scrolled for the bar that is next
+    while (out.claimed < RESEARCH_CLAIMS){
+        const Claim claim = claim_reward(host, shot, lines, moved);
+        if (!claim.found.has_value()){
+            if (moved || !claim.hidden.has_value()){
+                if (!claim.unread.isEmpty()){
+                    host.log("quests: an orange bar in the research does not say CLAIM REWARD: " + claim.unread.join(", "));
+                }
+                break;
+            }
+            moved = true;
+            host.swipe(884, 1700, 884, 1700 - std::clamp(claim.hidden->y - (int)(BAR_TO * shot.rows), 200, 1100), BAR_MS);
+            host.sleep(1.2);
+            out.down += 2;
+            shot = host.screenshot();
+            lines.clear();                                  //  (the bars are read by themselves)
+            continue;
         }
-        n++;
-        host.log(QString("quests: CLAIM REWARD of the research at (%1, %2)").arg(found->x).arg(found->y));
-        host.tap(found->x, found->y);
+        moved = false;
+        const cv::Mat before = shot;
+        host.log(QString("quests: CLAIM REWARD of the research at (%1, %2)").arg(claim.found->x).arg(claim.found->y));
+        host.tap(claim.found->x, claim.found->y);
         shot = Flow::settled(host, 3.0);
         lines = host.ocr_lines(shot, 100, 2150, 0.6);
         if (Nav::bag_full_popup(lines)){                    //  (the reward does not fit: closed with its X, never MANAGE ITEMS or UPGRADE)
@@ -287,17 +356,26 @@ int claim_research(Map::Host& host, State& state, cv::Mat shot, Nav::Lines lines
                      "or discard items yourself)");
             tap_fraction(host, BAG_FULL_X, BAG_FULL_Y);
             host.sleep(2.0);
-            bag_full = true;
-            return n - 1;
+            out.bag_full = true;
+            return out;
         }
-        if (storage_full_reward(host, lines)){
-            return -2;
+        if (storage_full_reward(host, lines, true)){
+            state.box_full = true;
+            out.no_room = true;
+        }else if (pokemon_came(host, state, shot, lines, "the reward of the research")){
+            out.pokemon = true;
+            return out;
+        }else if (state.box_full && !Flow::screen_changed(before, shot, 0.01)){
+            host.log("quests: CLAIM REWARD does nothing, and the Pokémon storage is full - leaving it");
+            out.no_room = true;
         }
-        if (pokemon_came(host, state, shot, lines, "the reward of the research")){
-            return -1;
+        if (out.no_room){
+            state.no_room = host.wall();
+            return out;
         }
+        out.claimed++;
     }
-    return n;
+    return out;
 }
 
 //  The tab GO PASS.  Its orange dot (something of it can be claimed) takes the reader's eye off the name: '@ RESEARCH' (9 of 9 times 'no GO PASS tab').
@@ -346,14 +424,6 @@ QString all_names(const std::vector<Name>& names){
         out << name.text;
     }
     return out.isEmpty() ? QString("no names") : out.join(" | ");
-}
-
-//  The page was scrolled down (`down` times): up again.
-void scroll_up(Map::Host& host, int down){
-    for (int k = 0; k < down; k++){
-        host.swipe(884, 900, 884, 1700, 700);
-        host.sleep(1.2);
-    }
 }
 
 //  The name `text` in that row, where it is now.  The page may have been scrolled down (`down` times) and the row with it: then up again first.
@@ -581,15 +651,12 @@ QString claim_quests(Map::Host& host, State& state){
     if (reward_encounter(host, state, shot, lines)){
         return "catch";
     }
-    bool bag_full = false;
-    const int research = claim_research(host, state, shot, lines, bag_full);
-    if (research == -1){
+    const Research research = claim_research(host, state, shot, lines);
+    if (research.pokemon){
         return "catch";
     }
-    if (research == -2){
-        return quests_full(host, state);
-    }
-    if (research > 0){
+    scroll_up(host, research.down);                         //  (the two tabs can have gone along)
+    if (research.claimed > 0 || research.down > 0){
         shot = Flow::settled(host, 1.5);
         lines = host.ocr_lines(shot, 100, 2150, 0.6);
     }
@@ -619,8 +686,8 @@ QString claim_quests(Map::Host& host, State& state){
     if (pages.empty()){
         pages.push_back(std::nullopt);
     }
-    bool claimed = research > 0;
-    bool no_room = false;                                   //  a reward does not fit in the full Pokémon storage
+    bool claimed = research.claimed > 0;
+    bool no_room = research.no_room;                        //  a reward does not fit in the full Pokémon storage
     bool list = false;                                      //  the list of rewards of a pass is open
     int down = 0;
     const size_t last = std::min(pages.size(), (size_t)PAGES) - 1;
@@ -755,7 +822,7 @@ QString claim_rest(Map::Host& host, State& state){
         host.sleep(2.0);                                    //  (it opened on the GO PASS)
     }
     int claimed = 0;
-    bool bag_full = false;
+    bool no_room = false;
     int seen = 0;
     int down = 0;
     QStringList waits;                                      //  the tabs with something to claim that is left to the person
@@ -781,7 +848,7 @@ QString claim_rest(Map::Host& host, State& state){
                 down++;
             }
             if (tab != "TODAY"){
-                if (claim_reward(host, shot, {}).has_value()){
+                if (claim_reward(host, shot, {}, true).found.has_value()){
                     host.log(QString("quests: %1 has a reward to claim, which is left to you (debug/g_quest_%2.png)").arg(tab, tab.toLower()));
                     keep_tab(host, tab, shot);
                     waits << tab;
@@ -789,26 +856,31 @@ QString claim_rest(Map::Host& host, State& state){
                 }
                 continue;
             }
-            const int n = claim_research(host, state, shot, {}, bag_full);
-            if (n == -1){
+            const Research research = claim_research(host, state, shot, {});
+            if (research.pokemon){
                 return "catch";
             }
-            if (n == -2){
-                return quests_full(host, state);
-            }
-            if (bag_full){
+            if (research.bag_full){
                 close_quests(host);
                 state.t = host.wall() + NOTHING - EVERY;
                 return "failed";
             }
-            if (n > 0){
-                claimed += n;
+            claimed += research.claimed;
+            down += research.down;
+            no_room = research.no_room;
+            if (no_room){
+                break;                                      //  (on to the next tab)
+            }
+            if (research.claimed > 0 || research.down > 0){
                 shot = host.screenshot();
             }
         }
         if (claimed > 0){
             break;                                          //  (the next look comes in 15 minutes, when the button is still gold)
         }
+    }
+    if (no_room && claimed == 0){
+        return quests_full(host, state);
     }
     close_quests(host);
     if (seen == 0){
