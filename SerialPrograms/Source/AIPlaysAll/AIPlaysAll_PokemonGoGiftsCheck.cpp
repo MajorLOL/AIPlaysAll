@@ -274,15 +274,16 @@ QString play(const QJsonObject& test_case, double start, std::vector<Story::Scen
     return host.failed ? host.message : QString();
 }
 
-//  rounds(): R for every round, C for every clean-up, and '-' at the end when it says that it did not come off.  `went`: how each round goes; `gone`: how
-//  many items each clean-up throws away.
-QString played_rounds(const std::vector<Round>& went, const std::vector<int>& gone){
+//  rounds(): R for every round that ends where the bag gets full, G for one that goes on then, C for every clean-up, and '-' at the end when it says that
+//  it did not come off.  `went`: how each round goes; `gone`: how many items each clean-up throws away; `cleaning`: 'Clean up a full bag' is on.
+QString played_rounds(const std::vector<Round>& went, const std::vector<int>& gone, bool cleaning = true){
     QString played;
     size_t round = 0;
     size_t cleaned = 0;
     const bool done = rounds(
-        [&]{ played += 'R'; return round < went.size() ? went[round++] : Round(); },
-        [&]{ played += 'C'; return cleaned < gone.size() ? gone[cleaned++] : 0; }
+        [&](bool stop_when_full){ played += stop_when_full ? 'R' : 'G'; return round < went.size() ? went[round++] : Round(); },
+        [&]{ played += 'C'; return cleaned < gone.size() ? gone[cleaned++] : 0; },
+        cleaning
     );
     return done ? played : played + '-';
 }
@@ -442,7 +443,25 @@ public:
     int start = 0;                                      //  the first round starts so many scrolls down the list
     QStringList closers;                                //  a tap on one of these friends closes the list, every time
     bool dead_swipes = false;                           //  the first swipe after every visit does nothing
+    qsizetype room = 1000;                              //  so many gifts fit in the bag
 
+    //  The rounds of one time that the gifts come (rounds()): the swipes of each of them down the list, whose gifts were opened, and C for every time that
+    //  the bag was cleaned up.  Each of these makes room for `more` gifts.
+    QString play_rounds(int more, bool cleaning){
+        QStringList out;
+        rounds([&](bool stop_when_full){
+            m_swipes = 0;
+            const qsizetype before = m_opened.size();
+            const Round round = Gifts::gifts_round(*this, stop_when_full);
+            out << QString("%1%2: %3").arg(m_swipes).arg(round.failed ? " lost" : "").arg(m_opened.mid(before).join(" ")).trimmed();
+            return round;
+        }, [&]{
+            out << "C";
+            room += more;
+            return more;
+        }, cleaning);
+        return out.join(", ");
+    }
     //  So many rounds after each other: how each of them went and where the next one starts, and whose gifts were opened.
     QString play(int rounds){
         QStringList out;
@@ -497,6 +516,8 @@ public:
             return {line(m_friend, 300), line("SEND GIFT", 1500), line("LEVEL 40", 1900)};
         case Screen::EXIT:
             return {line("DO YOU WANT TO EXIT", 1000)};
+        case Screen::FULL:
+            return {line("YOUR BAG IS FULL!", 1000)};
         default:
             return {};
         }
@@ -515,6 +536,9 @@ public:
             m_gift_at = gift == Gift::SLOW ? t + 5 : 0;
             show(gift == Gift::THERE ? Screen::GIFT : Screen::PROFILE);
         }else if (m_screen == Screen::GIFT && y == OPEN_BTN.y){
+            if (m_opened.size() >= room){
+                return show(Screen::FULL);
+            }
             m_opened << m_friend;
             m_gift_at = 0;
             show(Screen::PROFILE);
@@ -531,6 +555,8 @@ public:
     }
     void go_back() override{
         switch (m_screen){
+        case Screen::FULL:
+            return show(Screen::GIFT);
         case Screen::GIFT:
             m_gift_at = 0;
             return show(Screen::PROFILE);
@@ -550,7 +576,7 @@ public:
     void gift_state_write(const QString&, const QByteArray& state) override{ m_memory = state; }
 
 private:
-    enum class Screen{ MAP, LIST, PROFILE, GIFT, EXIT };
+    enum class Screen{ MAP, LIST, PROFILE, GIFT, FULL, EXIT };
 
     void show(Screen screen){
         m_screen = screen;
@@ -603,7 +629,7 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     }
     const auto check_rounds = [&](const char* what, const QString& played, const char* wanted){
         if (played != wanted){
-            report << QString("FAILED: gifts, %1: %2 and not %3 (R: a round, C: a clean-up of the bag)").arg(what, played, wanted);
+            report << QString("FAILED: gifts, %1: %2 and not %3 (R: a round that ends at a full bag, G: one that goes on, C: a clean-up of the bag)").arg(what, played, wanted);
             failed++;
         }
     };
@@ -612,12 +638,13 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
     const Round failed_round{false, true};
     check_rounds("room in the bag", played_rounds({room}, {}), "R");
     check_rounds("the bag got full", played_rounds({full, room}, {52}), "RCR");
-    check_rounds("the bag got full in every round", played_rounds({full, full, full, full}, {52, 60, 50}), "RCRCR");
-    check_rounds("a full bag and nothing that may go", played_rounds({full}, {0}), "RC");
+    check_rounds("the bag got full in every round", played_rounds({full, full, full, full}, {52, 60, 50}), "RCRCG");
+    check_rounds("a full bag and nothing that may go", played_rounds({full, full}, {0}), "RCG");
+    check_rounds("a full bag that is not cleaned up", played_rounds({full}, {52}, false), "G");
     check_rounds("no friend list", played_rounds({failed_round}, {}), "R-");
     check_rounds("no friend list after the clean-up", played_rounds({full, failed_round}, {52}), "RCR-");
     check_rounds("the bag got full and then the list was lost", played_rounds({Round{true, true}, room}, {52}), "RCR");
-    check_rounds("the same, and nothing that may go", played_rounds({Round{true, true}}, {0}), "RC-");
+    check_rounds("nothing that may go, and then the list was lost", played_rounds({full, Round{true, true}}, {0}), "RCG-");
     //  The run of 24 December 2026: the friend list was not found at 11:14, and the gifts did not come again in the 45 minutes after that.
     const auto check_again = [&](const char* what, const QString& went, bool daily, int minutes, const char* wanted){
         const QString played = Timetable(went, daily).play(minutes);
@@ -691,6 +718,23 @@ int run_gifts_checks(const QString& golden, QStringList& report, bool stop_at_fi
         "did not come off -> 5, came off -> 0, did not come off -> 5, opened: EMMA GINA IVAN ANNA BERT DORA");
     check_places("the list is lost where the round started", 3, below, {"EMMA", "FRED"}, 1, "did not come off -> 0, opened: DORA");
     check_places("no friend can be read where the round starts", 12, QStringList(30, ""), {}, 3, "did not come off -> 4, did not come off -> 0, came off -> 0, opened: ANNA BERT");
+    //  The runs of 26 and 27 December 2026: the bag got full halfway down the list, the round read on to the end of it for 72 to 154 s, and the round
+    //  after the clean-up read the same part again.
+    const auto check_full = [&](const char* what, int fits, int more, bool cleaning, const char* wanted){
+        GiftList list(GiftList::Gift::THERE, 0, below);
+        list.room = fits;
+        const QString went = list.play_rounds(more, cleaning);
+        if (went != wanted){
+            report << QString("FAILED: gifts, %1: the rounds (swipes: whose gifts were opened; C: a clean-up) '%2' and not '%3'").arg(what, went, wanted);
+            failed++;
+        }
+    };
+    check_full("the bag has room", 100, 100, true, "8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
+    check_full("the bag gets full on the way", 4, 100, true, "3: ANNA BERT DORA EMMA, C, 8: FRED GINA HUGO IVAN");
+    check_full("the bag gets full on the first screen", 0, 100, true, "0:, C, 8: ANNA BERT DORA EMMA FRED GINA HUGO IVAN");
+    check_full("the bag gets full every time", 2, 1, true, "1: ANNA BERT, C, 2: DORA, C, 8: EMMA");
+    check_full("nothing may go", 4, 0, true, "3: ANNA BERT DORA EMMA, C, 8:");
+    check_full("a full bag that is not cleaned up", 4, 100, false, "8: ANNA BERT DORA EMMA");
     const auto check_start = [&](const char* what, int got, int wanted){
         if (got != wanted){
             report << QString("FAILED: gifts, %1: the next round starts %2 scrolls down and not %3").arg(what).arg(got).arg(wanted);

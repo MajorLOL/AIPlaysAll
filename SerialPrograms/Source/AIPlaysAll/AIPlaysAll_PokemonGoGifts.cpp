@@ -773,7 +773,7 @@ int next_start(int start, int scrolled, bool ended, const std::optional<int>& fu
     return ended ? 0 : scrolled;
 }
 
-Round gifts_round(Host& host){
+Round gifts_round(Host& host, bool stop_when_full){
     Round out;
     State state = load_gift_state(host);
     const bool want_open = host.wanted("gifts_open") && !state.open_blocked;
@@ -880,6 +880,9 @@ Round gifts_round(Host& host){
             before.release();                           //  (the next look is at the same friends: that it gives no new name says nothing)
             if (state.bag_full_round && !full_at.has_value()){
                 full_at = scrolled;
+                if (stop_when_full){                    //  (the next round does all of what is left from here on)
+                    break;
+                }
             }
             continue;
         }
@@ -941,12 +944,16 @@ Round gifts_round(Host& host){
     return out;
 }
 
-bool rounds(const std::function<Round()>& round, const std::function<int()>& clean_bag){
-    Round last = round();
-    for (int cleaned = 0; last.bag_full && cleaned < CLEANED_ROUNDS && clean_bag() > 0; cleaned++){
-        last = round();
+bool rounds(const std::function<Round(bool stop_when_full)>& round, const std::function<int()>& clean_bag, bool cleaning){
+    int left = cleaning ? CLEANED_ROUNDS : 0;           //  so many clean-ups may come yet
+    while (true){
+        const bool stop_when_full = left > 0;
+        const Round last = round(stop_when_full);
+        if (!(last.bag_full && stop_when_full)){
+            return !last.failed;
+        }
+        left = clean_bag() > 0 ? left - 1 : 0;
     }
-    return !last.failed;
 }
 
 
