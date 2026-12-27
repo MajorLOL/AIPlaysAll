@@ -56,6 +56,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -73,6 +74,7 @@
 #include "CommonFramework/ImageTypes/ImageRGB32.h"
 #include "CommonFramework/Options/BoxOption.h"
 #include "CommonFramework/Panels/PanelTools.h"
+#include "CommonFramework/Tools/VideoStream.h"
 #include "CommonFramework/VideoPipeline/VideoOverlay.h"
 #include "CommonFramework/VideoPipeline/VideoOverlayScopes.h"
 #include "Controllers/ControllerStateTable.h"
@@ -120,6 +122,46 @@ uint64_t play_macro_once(
     NintendoSwitch::SingleSwitchProgramEnvironment& env, CancellableScope& scope,
     const std::string& name, uint32_t speed_percent
 );
+
+//  The parts of the program for one console, for the one that plays on several
+//  (AIPlaysAll_MacroSeveral.h).
+
+//  The file of a macro, checked: a UserSetupError as for require_macro().
+JsonValue load_macro(Logger& logger, AbstractController& controller, const std::string& name);
+//  Plays its steps once, at a speed in percent. How many that were.
+uint64_t play_macro(AbstractControllerContext& context, const JsonValue& macro, uint32_t speed_percent);
+//  Lets go of everything, for this long.
+void release_macro(AbstractControllerContext& context, std::chrono::milliseconds duration);
+
+//  The table "Steps with pictures".
+class MacroStepsPlayer{
+public:
+    ~MacroStepsPlayer();
+    //  Reads the macros and the pictures of the steps. A UserSetupError when one
+    //  is missing or no good, or when there is no picture of the console.
+    MacroStepsPlayer(
+        Logger& logger, VideoStream& console, AbstractController& controller,
+        std::vector<MacroStep> steps, uint32_t speed_percent, double most_difference,
+        std::chrono::milliseconds picture_delay
+    );
+
+    size_t macros() const;
+    size_t pictures() const;
+
+    //  One round. "played" gets the number of steps of each macro. "why": see
+    //  run_macro_steps().
+    MacroStepsEnd play(
+        AbstractControllerContext& context, const std::function<void(uint64_t)>& played, std::string& why
+    );
+
+private:
+    struct Data;
+    std::unique_ptr<Data> m_data;
+};
+//  How long after a press the picture of a console shows what it did.
+std::chrono::milliseconds macro_picture_delay(ClaudePlays::GameId game);
+//  macro_steps_problem() with the macros and pictures that are saved.
+std::string macro_steps_problem(const std::vector<MacroStep>& steps);
 
 //  The steps of a macro of a Pro Controller as a script for a Titan Two
 //  (ConsoleTuner's GPC2, for Gtuner IV): one combo with the steps, played

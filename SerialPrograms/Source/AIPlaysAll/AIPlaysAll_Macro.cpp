@@ -1259,38 +1259,40 @@ void Macro::play_rounds(
 }
 
 
-namespace{
-
 //  The file of a macro, checked: it is there, it was recorded with the
 //  controller in use, and it has steps.
-JsonValue load_macro(SingleSwitchProgramEnvironment& env, const std::string& name){
+JsonValue load_macro(Logger& logger, AbstractController& controller, const std::string& name){
     const std::string path = macro_path(name);
     if (!Filesystem::exists(Filesystem::Path(path))){
-        throw UserSetupError(env.logger(), "There is no macro with this name: " + path);
+        throw UserSetupError(logger, "There is no macro with this name: " + path);
     }
     JsonValue json = load_json_file(path);
     const JsonObject& file = json.to_object_throw();
     const ControllerClass recorded = CONTROLLER_CLASS_STRINGS().get_enum(file.get_string_throw("controller_class"));
-    const ControllerClass type = env.console.controller().controller_class();
+    const ControllerClass type = controller.controller_class();
     if (recorded != type){
         throw UserSetupError(
-            env.logger(),
+            logger,
             "The macro \"" + name + "\" was recorded with another kind of controller (" +
             CONTROLLER_CLASS_STRINGS().get_string(recorded) + "). Pick that one, or record it again."
         );
     }
     const JsonArray& steps = file.get_array_throw("history");
     if (steps.empty()){
-        throw UserSetupError(env.logger(), "The macro \"" + name + "\" has no steps.");
+        throw UserSetupError(logger, "The macro \"" + name + "\" has no steps.");
     }
     return json;
 }
-
+uint64_t play_macro(AbstractControllerContext& context, const JsonValue& macro, uint32_t speed_percent){
+    return play_steps(context, macro.to_object_throw().get_array_throw("history"), speed_percent);
+}
+void release_macro(AbstractControllerContext& context, std::chrono::milliseconds duration){
+    release_all(context, duration);
 }
 
 
 void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
-    const JsonValue json = load_macro(env, NAME);
+    const JsonValue json = load_macro(env.logger(), env.console.controller(), NAME);
     const JsonArray& steps = json.to_object_throw().get_array_throw("history");
 
     const uint32_t speed = SPEED;
@@ -1306,17 +1308,16 @@ void Macro::play(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
 
 
 void require_macro(SingleSwitchProgramEnvironment& env, const std::string& name){
-    load_macro(env, name);
+    load_macro(env.logger(), env.console.controller(), name);
 }
 
 uint64_t play_macro_once(
     SingleSwitchProgramEnvironment& env, CancellableScope& scope,
     const std::string& name, uint32_t speed_percent
 ){
-    const JsonValue json = load_macro(env, name);
-    const JsonArray& steps = json.to_object_throw().get_array_throw("history");
+    const JsonValue json = load_macro(env.logger(), env.console.controller(), name);
     AbstractControllerContext context(scope, env.console.controller());
-    const uint64_t played = play_steps(context, steps, speed_percent);
+    const uint64_t played = play_macro(context, json, speed_percent);
     release_all(context, std::chrono::milliseconds(1));
     context.wait_for_all_requests();
     return played;
@@ -1395,12 +1396,15 @@ private:
 class ConsoleStepsHost : public MacroStepsHost{
 public:
     ConsoleStepsHost(
-        SingleSwitchProgramEnvironment& env, AbstractControllerContext& context,
+        Logger& logger, VideoStream& console, AbstractControllerContext& context,
+        const std::function<void(uint64_t)>& played,
         LoadedSteps& loaded, uint32_t speed, double most_difference,
         std::chrono::milliseconds picture_delay, WallClock& last_press
     )
-        : m_env(env)
+        : m_logger(logger)
+        , m_console(console)
         , m_context(context)
+        , m_played(played)
         , m_loaded(loaded)
         , m_speed(speed)
         , m_most_difference(most_difference)
@@ -1416,8 +1420,7 @@ public:
         m_context.wait_for_all_requests();
         m_last_press = current_time();
         //  Here and not at the end of the round: a round can be cut short.
-        m_env.current_stats<Macro_Descriptor::Stats>().steps += played;
-        m_env.update_stats();
+        m_played(played);
     }
 
     virtual void pause(uint32_t seconds) override{
@@ -1446,7 +1449,7 @@ public:
         int found = -1;
         WallClock part = start + ONCE;
         while (true){
-            found = wait_until(m_env.console, m_context, part, {watcher});
+            found = wait_until(m_console, m_context, part, {watcher});
             if (found >= 0){
                 break;
             }
@@ -1458,7 +1461,7 @@ public:
             }
             if (now - newest >= NO_PICTURE){
                 throw UserSetupError(
-                    m_env.logger(), "There is no picture of the console: check the capture card."
+                    m_logger, "There is no picture of the console: check the capture card."
                 );
             }
             //  Not much shorter than a second: each part asks for a new frame,
@@ -1475,12 +1478,14 @@ public:
     }
 
     virtual void log(const std::string& line) override{
-        m_env.log(line);
+        m_logger.log(line);
     }
 
 private:
-    SingleSwitchProgramEnvironment& m_env;
+    Logger& m_logger;
+    VideoStream& m_console;
     AbstractControllerContext& m_context;
+    const std::function<void(uint64_t)>& m_played;
     LoadedSteps& m_loaded;
     const uint32_t m_speed;
     const double m_most_difference;
@@ -1491,9 +1496,69 @@ private:
 }
 
 
-void Macro::play_with_pictures(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
-    const std::vector<MacroStep> steps = STEPS.steps();
-    const std::string problem = macro_steps_problem(
+struct MacroStepsPlayer::Data{
+    Logger& logger;
+    VideoStream& console;
+    const std::vector<MacroStep> steps;
+    const uint32_t speed;
+    const double most_difference;
+    const std::chrono::milliseconds picture_delay;
+    LoadedSteps loaded;
+    WallClock last_press = WallClock::min();
+};
+
+MacroStepsPlayer::~MacroStepsPlayer() = default;
+MacroStepsPlayer::MacroStepsPlayer(
+    Logger& logger, VideoStream& console, AbstractController& controller,
+    std::vector<MacroStep> steps, uint32_t speed_percent, double most_difference,
+    std::chrono::milliseconds picture_delay
+)
+    : m_data(new Data{
+        logger, console, std::move(steps), speed_percent, most_difference, picture_delay, {}
+    })
+{
+    LoadedSteps& loaded = m_data->loaded;
+    const VideoSnapshot now = console.video().snapshot();
+    for (const MacroStep& step : m_data->steps){
+        for (const std::string& name : step.macros()){
+            if (loaded.macros.find(name) == loaded.macros.end()){
+                loaded.macros.emplace(name, load_macro(logger, controller, name));
+            }
+        }
+        if (step.looks() && loaded.pictures.find(step.picture) == loaded.pictures.end()){
+            loaded.pictures.emplace(
+                step.picture,
+                load_macro_goal(logger, step.picture, now ? ImageViewRGB32(*now.frame) : ImageViewRGB32())
+            );
+        }
+    }
+    if (!loaded.pictures.empty() && !now){
+        throw UserSetupError(logger, "There is no picture of the console: check the capture card.");
+    }
+}
+size_t MacroStepsPlayer::macros() const{
+    return m_data->loaded.macros.size();
+}
+size_t MacroStepsPlayer::pictures() const{
+    return m_data->loaded.pictures.size();
+}
+MacroStepsEnd MacroStepsPlayer::play(
+    AbstractControllerContext& context, const std::function<void(uint64_t)>& played, std::string& why
+){
+    ConsoleStepsHost host(
+        m_data->logger, m_data->console, context, played,
+        m_data->loaded, m_data->speed, m_data->most_difference, m_data->picture_delay, m_data->last_press
+    );
+    return run_macro_steps(m_data->steps, host, why);
+}
+
+std::chrono::milliseconds macro_picture_delay(GameId game){
+    //  As AI Plays waits after a press.
+    const ClaudePlays::InputTiming& timing = ClaudePlays::console_traits(game_profile(game).console).timing;
+    return std::chrono::milliseconds(timing.settle_ms + timing.video_delay_ms);
+}
+std::string macro_steps_problem(const std::vector<MacroStep>& steps){
+    return macro_steps_problem(
         steps,
         [](const std::string& name){
             return !macro_file_name(name).empty() && Filesystem::exists(Filesystem::Path(macro_path(name)));
@@ -1502,6 +1567,12 @@ void Macro::play_with_pictures(SingleSwitchProgramEnvironment& env, CancellableS
             return !macro_file_name(name).empty() && Filesystem::exists(Filesystem::Path(macro_goal_path(name)));
         }
     );
+}
+
+
+void Macro::play_with_pictures(SingleSwitchProgramEnvironment& env, CancellableScope& scope){
+    const std::vector<MacroStep> steps = STEPS.steps();
+    const std::string problem = macro_steps_problem(steps);
     if (!problem.empty()){
         throw UserSetupError(env.logger(), problem);
     }
@@ -1516,44 +1587,25 @@ void Macro::play_with_pictures(SingleSwitchProgramEnvironment& env, CancellableS
         );
     }
 
-    LoadedSteps loaded;
-    const VideoSnapshot now = env.console.video().snapshot();
-    for (const MacroStep& step : steps){
-        for (const std::string& name : step.macros()){
-            if (loaded.macros.find(name) == loaded.macros.end()){
-                loaded.macros.emplace(name, load_macro(env, name));
-            }
-        }
-        if (step.looks() && loaded.pictures.find(step.picture) == loaded.pictures.end()){
-            loaded.pictures.emplace(
-                step.picture,
-                load_macro_goal(env.logger(), step.picture, now ? ImageViewRGB32(*now.frame) : ImageViewRGB32())
-            );
-        }
-    }
-    if (!loaded.pictures.empty() && !now){
-        throw UserSetupError(env.logger(), "There is no picture of the console: check the capture card.");
-    }
-
     const uint32_t speed = SPEED;
+    MacroStepsPlayer player(
+        env.logger(), env.console, env.console.controller(),
+        steps, speed, GOAL_DIFFERENCE / 100.0, macro_picture_delay(m_game)
+    );
     env.log(
         "Playing the steps with pictures (rows: " + std::to_string(steps.size()) + ", macros: " +
-        std::to_string(loaded.macros.size()) + ", pictures: " + std::to_string(loaded.pictures.size()) +
+        std::to_string(player.macros()) + ", pictures: " + std::to_string(player.pictures()) +
         "), speed " + std::to_string(speed) + "%.",
         COLOR_BLUE
     );
-    //  How long after a press this console's picture shows what it did, as AI
-    //  Plays waits after a press.
-    const ClaudePlays::InputTiming& timing = ClaudePlays::console_traits(game_profile(m_game).console).timing;
-    const std::chrono::milliseconds picture_delay(timing.settle_ms + timing.video_delay_ms);
-    WallClock last_press = WallClock::min();
+    const auto count_steps = [&](uint64_t played){
+        env.current_stats<Macro_Descriptor::Stats>().steps += played;
+        env.update_stats();
+    };
     bool stop = false;
     play_rounds(env, scope, [&](AbstractControllerContext& context){
-        ConsoleStepsHost host(
-            env, context, loaded, speed, GOAL_DIFFERENCE / 100.0, picture_delay, last_press
-        );
         std::string why;
-        switch (run_macro_steps(steps, host, why)){
+        switch (player.play(context, count_steps, why)){
         case MacroStepsEnd::ROUND_OVER:
             break;
         case MacroStepsEnd::STOP_SEEN:

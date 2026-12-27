@@ -1783,6 +1783,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Intro.h
     Source/AIPlaysAll/AIPlaysAll_Macro.cpp
     Source/AIPlaysAll/AIPlaysAll_Macro.h
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.cpp
+    Source/AIPlaysAll/AIPlaysAll_MacroSeveral.h
     Source/AIPlaysAll/AIPlaysAll_MacroShare.cpp
     Source/AIPlaysAll/AIPlaysAll_MacroShare.h
     Source/AIPlaysAll/AIPlaysAll_MacroSharePanel.cpp
@@ -2037,6 +2039,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_Language.h
     Source/AIPlaysAll/AIPlaysAll_LetGo.cpp
     Source/AIPlaysAll/AIPlaysAll_LetGo.h
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.cpp
+    Source/AIPlaysAll/AIPlaysAll_SameButtons.h
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.cpp
     Source/AIPlaysAll/AIPlaysAll_SettingsSearch.h
     Source/AIPlaysAll/AIPlaysAll_OldSettings.cpp

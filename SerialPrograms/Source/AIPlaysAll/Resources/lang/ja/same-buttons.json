@@ -1,0 +1,16 @@
+{
+ "<b>Same buttons on every console (experimental):</b><br>What you press on the keyboard, or on a controller plugged into this computer, goes to every console on this page at the same moment, not only to the one you clicked on.": "<b>すべてのゲーム機に同じボタンを送る（実験的）：</b><br>キーボードや、このPCに接続したコントローラーで押した操作を、クリックしたゲーム機だけでなく、このページのすべてのゲーム機に同時に送ります。",
+ "Games drift apart by themselves: loading times and random events are not the same on two consoles. So this is for menus, codes and playing by hand while you watch all the pictures. For steps that repeat there is the program \"Macro on Several Switches\" in the same list.": "ゲームは自然にずれていきます。読み込み時間やランダムな出来事は、2台のゲーム機で同じにはなりません。そのため、メニューの操作やコードの入力、すべての映像を見ながら手で遊ぶときに向いています。繰り返す手順には、同じリストにあるプログラム「Macro on Several Switches」を使ってください。",
+ "Now only the console you clicked on gets the buttons.": "今は、クリックしたゲーム機だけにボタンが送られます。",
+ "Console %1": "ゲーム機%1",
+ "its controller is switched off": "コントローラーがオフ",
+ "no controller": "コントローラーなし",
+ "<b>Take part:</b> %1.": "<b>参加：</b>%1。",
+ "<b>Left out:</b> %1.": "<b>対象外：</b>%1。",
+ "Choose a controller for at least two consoles above.": "上で2台以上のゲーム機にコントローラーを選んでください。",
+ "Click on the picture of one of them to start: it does not matter which one.": "始めるには、どれか1台の映像をクリックしてください。どれでも構いません。",
+ "Plays the same macro on 2 to 4 consoles at the same time.": "同じマクロを2～4台のゲーム機で同時に再生します。",
+ "Plays the same steps on every console of this page (experimental). Each round starts on all of them at the same moment, and the next one waits until all are done. Each console needs a board of its own.<br><br><b>Play</b> plays a macro that you recorded with the program Macro (in the list Other Games) on one console. <b>Play the list</b> plays steps you type in below. <b>Play the steps with pictures</b> plays several macros and looks at the screen between them. The pictures come from the program Macro too. Every console is judged by its own picture: one that is done, or that does not show what it should, stops while the others go on.<br><br>Games drift apart by themselves: loading times and random events are not the same on two consoles. Leave room for that with longer waits, or wait for a picture.": "このページのすべてのゲーム機で同じ手順を再生します（実験的）。各ラウンドはすべてのゲーム機で同時に始まり、次のラウンドは全部が終わるまで待ちます。ゲーム機ごとに専用のマイコンボードが必要です。<br><br><b>再生（Play）</b>：プログラムMacro（リストOther Games）を使って1台のゲーム機で記録したマクロを再生します。<b>リストを再生（Play the list）</b>：下に入力した手順を再生します。<b>画像付きの手順を再生（Play the steps with pictures）</b>：複数のマクロを再生し、その合間に画面を確認します。画像もプログラムMacroで保存したものを使います。ゲーム機ごとに、それぞれの映像で判断します。終わったゲーム機や、表示されるはずの画面が出ないゲーム機は停止し、ほかのゲーム機は続けます。<br><br>ゲームは自然にずれていきます。読み込み時間やランダムな出来事は、2台のゲーム機で同じにはなりません。待ち時間を長めにして余裕を持たせるか、画像を待つようにしてください。",
+ "<b>Name of the macro:</b><br>The name you gave it in the program Macro.": "<b>マクロの名前：</b><br>プログラムMacroで付けた名前です。",
+ "<b>The screen looks like the picture when at most this part of it differs (%):</b><br>Two capture cards do not show the same colors: allow a little more for the consoles that you did not save the picture with.": "<b>画面が画像と一致したとみなす、違いの上限（%）：</b><br>キャプチャーボードが違うと色も少し違います。画像を保存したときと別のゲーム機のために、少し大きめにしてください。"
+}

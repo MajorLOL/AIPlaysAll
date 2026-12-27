@@ -51,6 +51,8 @@
 #include "AIPlaysAll/AIPlaysAll_SwitchWake.h"
 #include "AIPlaysAll/AIPlaysAll_SwShRngMonitor.h"
 #include "AIPlaysAll/AIPlaysAll_Macro.h"
+#include "AIPlaysAll/AIPlaysAll_MacroSeveral.h"
+#include "AIPlaysAll/AIPlaysAll_SameButtons.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonPost.h"
 #include "AIPlaysAll/AIPlaysAll_SplatoonRaiders.h"
 #include "AIPlaysAll/AIPlaysAll_MegaMan.h"
@@ -218,6 +220,8 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::add_tests_ButtonWatch(ret);
     AIPlaysAll::add_tests_WiredFallback(ret);
     AIPlaysAll::add_tests_LetGo(ret);
+    AIPlaysAll::add_tests_SameButtons(ret);
+    AIPlaysAll::add_tests_MacroSeveral(ret);
     AIPlaysAll::add_tests_Packages(ret);
     AIPlaysAll::add_tests_Switch2Wireless(ret);
     AIPlaysAll::add_tests_SwitchWake(ret);
