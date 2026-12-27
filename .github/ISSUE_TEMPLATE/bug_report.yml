@@ -8,14 +8,14 @@ body:
       value: |
         Thank you for testing AIPlaysAll. Almost everything besides the Nintendo Switch is experimental, so a report of what you tried is worth as much as a run that works.
 
-        **Before you send:** the debug report takes out names in paths, keys and passwords, but please look over what you paste. Never paste an API key (of Claude or another AI), an OBS or Twitch password, or a Wi-Fi password.
+        **Before you send:** the debug report takes out names in paths, keys and passwords, but please look over what you paste. Never paste an API key (of Claude or another AI), a Twitch token or stream key, or a Wi-Fi password.
 
   - type: input
     id: build
     attributes:
       label: Build
       description: The build you ran. It is in **About**, and on the first line of the debug report ("Build:").
-      placeholder: "0.3.0.12"
+      placeholder: "0.3.23.6"
     validations:
       required: true
 

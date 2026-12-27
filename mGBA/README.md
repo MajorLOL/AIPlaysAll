@@ -7,12 +7,12 @@ the frame the program meant. It makes it possible to try the programs of FireRed
 of Ruby, Sapphire and Emerald, and AI Plays, without a console, a capture card or a board.
 
 **Experimental.** The code comes from dayfine's fork of Pokémon Automation (MIT, see below), where
-it ran the FRLG AutoStory on mGBA. In AIPlaysAll it is only compiled and checked by the unit tests
-(a made-up bridge, no mGBA). It has not been run against mGBA here yet.
+it ran the FRLG AutoStory on mGBA. In AIPlaysAll a separate mGBA with `bridge.lua` is only checked by
+the unit tests (a made-up bridge, no mGBA). The built-in mGBA is tested further: see below.
 
 ## The easy way: mGBA built into AIPlaysAll
 
-Since December 2026 AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
+AIPlaysAll has mGBA itself inside it, for games of the Game Boy, the Game Boy
 Color and the Game Boy Advance (libmgba 0.10, see [CREDITS.md](../CREDITS.md)). Nothing else to
 install, no script to load:
 
@@ -161,9 +161,9 @@ Experimental: tried with a game and AIs made for the test, not with a real FireR
 - The FRLG programs that restart the game through the HOME menu (the RNG programs' hard reset) do not
   work on mGBA: HOME does nothing there. They say so and stop at the start. The AutoStory restarts with the game's own soft reset, which
   works. No program of Ruby, Sapphire and Emerald restarts through HOME.
-- The built-in mGBA gives no sound, so a hunt that listens for the shiny sound does not notice a shiny
-  there. Those of Ruby, Sapphire and Emerald say so and stop at the start; those of FireRed and
-  LeafGreen do not check it yet. Gift Reset of Ruby, Sapphire and Emerald looks at the summary screen
+- The built-in mGBA gives no sound. The hunts of FireRed and LeafGreen know a shiny there by its
+  colors (experimental). Those of Ruby, Sapphire and Emerald that listen for the shiny sound say so and
+  stop at the start. Gift Reset of Ruby, Sapphire and Emerald looks at the summary screen
   and needs no sound.
 - Save states as starting points for tests, and replaying a recorded run in CI.
 

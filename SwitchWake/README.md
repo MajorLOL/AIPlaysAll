@@ -21,8 +21,6 @@ Lines of text over the USB cable, 115200 baud (the ESP32-S3 also listens on its 
 
 A command that fails answers `error` and what went wrong. After `wake` the board then restarts too, so that it never keeps on sending.
 
-The first firmware (22 December 2026) learned from HOME alone, and only answered `seen` to another button. The rest is the same, so AIPlaysAll works with both. To learn from any button, put the firmware on the board again.
-
 ## What is known about waking
 
 From recordings of real controllers ([switch2_controller_research](https://github.com/ndeadly/switch2_controller_research)) and from others who woke a Switch 2 this way. Nothing of it was tried with this firmware yet.

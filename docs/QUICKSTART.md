@@ -4,12 +4,12 @@ One page to get AIPlaysAll running and to tell us what went wrong. It is written
 
 ## 1. Download and install
 
-1. Download `AIPlaysAll-Windows.zip` from the newest build under [releases](https://github.com/MajorLOL/AIPlaysAll/releases). It needs Windows 10 version 1809 or newer (64-bit).
+1. Download `AIPlaysAll-Windows.zip` from the [latest release](https://github.com/MajorLOL/AIPlaysAll/releases/latest) ([which build is which](../README.md#which-build-to-take)). It needs Windows 10 version 1809 or newer (64-bit).
 2. Unzip it into a folder of its own, for example `C:\AIPlaysAll`. Not in `Program Files` or a OneDrive folder: the program writes its settings, logs and error pictures next to itself.
 3. Run `AIPlaysAll.exe`. The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Before that, check that the zip is the one we built: open a Command Prompt in the folder with the zip and run `certutil -hashfile AIPlaysAll-Windows.zip SHA256`. The long number it prints must be the same as the SHA-256 at the bottom of the release's text. If you have the [GitHub CLI](https://cli.github.com/), `gh attestation verify AIPlaysAll-Windows.zip --repo MajorLOL/AIPlaysAll` also checks that this repository's own workflow built it (see [SECURITY.md](../SECURITY.md#checking-a-download)).
 4. At the first start the program downloads Pokémon Automation's resources (the pictures it reads games with, and the board firmware). Leave it online for that.
 
-Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** in the top bar while it is open, or in **About**), and your settings are kept.
+Newer builds are offered by the program itself (at the start, as **Update &lt;build&gt;** in the top bar while it is open, or in **About**), and your settings are kept. In **About** you also choose which builds you are offered: the stable ones, the betas, or every build.
 
 ## 2. The setup
 
@@ -23,7 +23,7 @@ The first start leads you through it. Have the console, the board and the captur
 
 After the setup a short tour points at the buttons of the screen, and the first time you open a game, at the page with its programs. Skip it with Esc; **Consoles**, then **Show the tour**, shows it again.
 
-The capture card is chosen on the page with the programs: pick it in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
+You can change the capture card later on the page with the programs, in the video list next to the picture. Use 1080p at 60 fps (better than 4K at 30). A card that can give 120 fps (Elgato HD60 X) is kept to 60 by default (Settings, Advanced, Video Pipeline, *At most 60 fps from the capture card*): no console sends more, and 120 is twice the work for the computer.
 
 Several users on a Switch 2? When a program closes a game and starts it again, a Switch 2 always picks the first user (a Switch 1 keeps the one that played last). If another user plays, pick **Nintendo Switch** in the list of games, open **Nintendo Switch Settings** and set *User Profile Position* to that user, counted from the left (1 = the first).
 
@@ -35,7 +35,7 @@ Shiny hunts that record a video on the Switch (the option *Take Video*) press Ca
 
 AutoStory plays the story of Pokémon FireRed or LeafGreen on the Switch by itself. It is a beta.
 
-1. The game must be in **English** (the text is read with English OCR).
+1. The game must be in **English** or **Spanish** (Spanish is new and experimental). Leave the option *Game language* on *Automatic*: the program reads the language from the game's menu.
 2. Pick **FireRed and LeafGreen**, then **AutoStory**, and open its options.
 3. Choose the **Starter** and the **Game** (FireRed or LeafGreen).
 4. To play from the very beginning, turn on **Start a new game**. This **deletes the save on the cartridge**, and it cannot be brought back. The program then plays the intro, sets the game options itself (Text Speed Fast, Battle Scene Off, Battle Style Set) and saves in the bedroom.
