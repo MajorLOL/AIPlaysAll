@@ -48,11 +48,14 @@ bool in_box(double x, double y, const ImageFloatBox& box){
 //  (115, 245, 250). A capture card with a high contrast makes the latter (145, 255, 255),
 //  a dark one makes the pulse's low end (18, 164, 175). The OK button's blue (40, 90, 250)
 //  is not green enough.
+//  AIPlaysAll: on another console with the dark theme the border is blue: from about
+//  (0, 155, 246) to (0, 181, 252) along one key, and less green when the pulse is low.
 bool is_cursor_pixel(uint32_t pixel){
     const int red = (pixel >> 16) & 0xff;
     const int green = (pixel >> 8) & 0xff;
     const int blue = pixel & 0xff;
-    return red < 160 && green > 150 && blue > 160 && green - red > 60;
+    return (red < 160 && green > 150 && blue > 160 && green - red > 60)
+        || (red < 60 && green > 110 && blue > 180 && green - red > 90);
 }
 
 uint8_t nearest_row(double y){

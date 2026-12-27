@@ -3496,6 +3496,8 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Inference/PokemonSV_MenuOptionReader.h
     Source/VideoGames/PokemonSV/Inference/PokemonSV_MoneyReader.cpp
     Source/VideoGames/PokemonSV/Inference/PokemonSV_MoneyReader.h
+    Source/VideoGames/PokemonSV/Inference/PokemonSV_NewGameScreens.cpp
+    Source/VideoGames/PokemonSV/Inference/PokemonSV_NewGameScreens.h
     Source/VideoGames/PokemonSV/Inference/PokemonSV_PokemonMovesReader.cpp
     Source/VideoGames/PokemonSV/Inference/PokemonSV_PokemonMovesReader.h
     Source/VideoGames/PokemonSV/Inference/PokemonSV_PokemonSummaryReader.cpp
@@ -3658,12 +3660,16 @@ file(GLOB LIBRARY_SOURCES
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_39.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_40.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStory_Segment_40.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryNewGame.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_AutoStoryTools.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOption.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionDatabase.cpp
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionDatabase.h
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.cpp
+    Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_MenuOptionPath.h
     Source/VideoGames/PokemonSV/Programs/AutoStory/PokemonSV_OliveActionFailedException.h
     Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.cpp
     Source/VideoGames/PokemonSV/Programs/Battles/PokemonSV_BasicCatcher.h

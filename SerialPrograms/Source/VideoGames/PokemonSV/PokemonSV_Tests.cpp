@@ -23,6 +23,7 @@
 #include "Inference/Map/PokemonSV_MapPokeCenterIconDetector.h"
 #include "Inference/Map/PokemonSV_DestinationMarkerDetector.h"
 #include "Inference/PokemonSV_ESPEmotionDetector.h"
+#include "Inference/PokemonSV_NewGameScreens.h"
 #include "Inference/Picnics/PokemonSV_SandwichIngredientDetector.h"
 #include "Inference/Picnics/PokemonSV_SandwichPlateDetector.h"
 #include "Inference/Overworld/PokemonSV_LetsGoKillDetector.h"
@@ -31,6 +32,8 @@
 #include "Inference/Picnics/PokemonSV_SandwichHandDetector.h"
 #include "Inference/ItemPrinter/PokemonSV_ItemPrinterJobsDetector.h"
 #include "Options/PokemonSV_TeraRollFilter.h"
+#include "Programs/AutoStory/PokemonSV_AutoStoryNewGame.h"
+#include "Programs/AutoStory/PokemonSV_MenuOptionPath.h"
 #include "Programs/Farming/PokemonSV_BBQTests.h"
 #include "Programs/General/PokemonSV_AttackCheck.h"
 #include "PokemonSV_Tests.h"
@@ -67,6 +70,9 @@ void add_tests(UnitTestDatabase& database){
     add_tests_AttackCheck(database);
     add_tests_LetsGoKillDetector(database);
     add_tests_SynchroMachineDetector(database);
+    add_tests_MenuOptionPath(database);
+    add_tests_NewGameScreens(database);
+    add_tests_AutoStoryNewGame(database);
     add_tests_BBQ(database);
 }
 
