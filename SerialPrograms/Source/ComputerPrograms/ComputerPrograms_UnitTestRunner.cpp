@@ -73,6 +73,7 @@
 #include "AIPlaysAll/AIPlaysAll_OtherWebhooks.h"
 #include "AIPlaysAll/AIPlaysAll_Packages.h"
 #include "AIPlaysAll/AIPlaysAll_Twitch.h"
+#include "AIPlaysAll/AIPlaysAll_TwitchRaidVote.h"
 #include "AIPlaysAll/AIPlaysAll_VirtualPad.h"
 #include "AIPlaysAll/AIPlaysAll_Watch.h"
 #include "AIPlaysAll/AIPlaysAll_WindowPicture.h"
@@ -230,6 +231,7 @@ UnitTestDatabase make_UNIT_TESTS_ALL(){
     AIPlaysAll::OtherWebhooks::add_tests_OtherWebhooks(ret);
     AIPlaysAll::DiscordCleanup::add_tests_DiscordCleanup(ret);
     AIPlaysAll::Twitch::add_tests_Twitch(ret);
+    AIPlaysAll::Twitch::add_tests_TwitchRaidVote(ret);
     AIPlaysAll::add_tests_VirtualPad(ret);
     AIPlaysAll::add_tests_Watch(ret);
     AIPlaysAll::add_tests_WindowPicture(ret);

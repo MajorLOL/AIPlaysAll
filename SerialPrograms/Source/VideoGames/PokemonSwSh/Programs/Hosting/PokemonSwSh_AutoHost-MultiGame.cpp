@@ -110,6 +110,7 @@ AutoHostMultiGame::AutoHostMultiGame()
     PA_ADD_OPTION(GAME_LIST);
     PA_ADD_OPTION(FR_FORWARD_ACCEPT);
     PA_ADD_OPTION(FRIEND_ACCEPT_PAUSE);
+    PA_ADD_OPTION(CHAT_VOTE);
     PA_ADD_OPTION(BAN_LIST);
     PA_ADD_OPTION(HOSTING_NOTIFICATIONS);
     PA_ADD_OPTION(NOTIFICATIONS);
@@ -139,6 +140,13 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
     //  AIPlaysAll: without a game the loop below would run forever and not hear Stop.
     if (list.empty()){
         throw UserSetupError(env.console, "The game list is empty.");
+    }
+    //  AIPlaysAll: the chat of the host's Twitch channel may choose the line that is next.
+    std::unique_ptr<AIPlaysAll::Twitch::RaidVoteChat> chat;
+    if (CHAT_VOTE.enabled()){
+        chat = std::make_unique<AIPlaysAll::Twitch::RaidVoteChat>(
+            env.logger(), CHAT_VOTE, list.size(), FR_FORWARD_ACCEPT
+        );
     }
 
     //  Scan den list for any rolling dens.
@@ -170,8 +178,15 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
     bool game_slot_flipped = false;
     while (true){
         env.log("Beginning from start of game list.");
-        for (uint8_t index = 0; index < list.size(); index++){
+        for (uint8_t turn = 0; turn < list.size(); turn++){
             env.update_stats();
+
+            size_t index = turn;
+            AIPlaysAll::Twitch::RaidOrder::Raid chosen;
+            if (chat){
+                chosen = chat->next();
+                index = chosen.line;
+            }
 
             const MultiHostSlot& game = *list[index];
 //            if (game.user_slot == 0){
@@ -218,6 +233,9 @@ void AutoHostMultiGame::program(SingleSwitchProgramEnvironment& env, ProControll
                 if (FR_index >= list.size()){
                     FR_index = 0;
                 }
+            }
+            if (chat){
+                FR_index = chosen.planned;
             }
 
             //  Run auto-host.

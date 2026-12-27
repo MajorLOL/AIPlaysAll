@@ -1825,6 +1825,8 @@ file(GLOB LIBRARY_SOURCES
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.cpp
     Source/AIPlaysAll/AIPlaysAll_TwitchChannel.h
     Source/AIPlaysAll/AIPlaysAll_TwitchIrc.h
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.cpp
+    Source/AIPlaysAll/AIPlaysAll_TwitchRaidVote.h
     Source/AIPlaysAll/AIPlaysAll_StarForce.cpp
     Source/AIPlaysAll/AIPlaysAll_StarForce.h
     Source/AIPlaysAll/AIPlaysAll_StoryProgress.cpp
