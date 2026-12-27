@@ -70,6 +70,10 @@ void MgbaCore::reset(){}
 //  The configuration libmgba was built with (which cores, debugger or not):
 //  it decides the layout of struct mCore, so it comes first.
 #include <mgba/flags.h>
+//  (0.11.0 forgets this one in flags.h: Mgba.cmake passes it on.)
+#if !defined(ENABLE_VFS) || !defined(ENABLE_DIRECTORIES)
+#error "libmgba was built with ENABLE_VFS and ENABLE_DIRECTORIES; without them struct mCore is another one here."
+#endif
 #include <mgba/core/config.h>
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
@@ -115,8 +119,8 @@ struct MgbaCore::Data{
     mCore* core = nullptr;
     bool config_ready = false;
     bool loaded = false;
-    //  libmgba draws into this (color_t, width x height).
-    std::vector<color_t> video;
+    //  libmgba draws into this (width x height).
+    std::vector<mColor> video;
     size_t width = GBA_WIDTH;
     size_t height = GBA_HEIGHT;
     //  A game loaded from memory: the core reads from it while it runs.
@@ -173,7 +177,8 @@ struct MgbaCore::Data{
         height = platform == mPLATFORM_GB ? GB_HEIGHT : GBA_HEIGHT;
         unsigned core_width = 0;
         unsigned core_height = 0;
-        core->desiredVideoDimensions(core, &core_width, &core_height);
+        //  (Before a game is loaded this is the size without a border.)
+        core->currentVideoSize(core, &core_width, &core_height);
         if (core_width != width || core_height != height){
             close();
             return "libmgba's picture is not " + std::to_string(width) + " x " + std::to_string(height) + ".";
@@ -267,15 +272,11 @@ std::string MgbaCore::game_code() const{
     if (!m_data->loaded){
         return "????";
     }
-    char code[16] = {};
-    m_data->core->getGameCode(m_data->core, code);
-    std::string text(code, strnlen(code, sizeof(code) - 1));
-    if (text.starts_with("AGB-")){
-        text = text.substr(4);
+    mGameInfo info{};
+    m_data->core->getGameInfo(m_data->core, &info);
+    const std::string text(info.code, strnlen(info.code, sizeof(info.code)));
+    if (m_data->core->platform(m_data->core) == mPLATFORM_GBA){
         return text.empty() ? "????" : text;
-    }
-    if (text.starts_with("DMG-") || text.starts_with("CGB-")){
-        text = text.substr(4);
     }
     return is_game_code(text) ? text : "????";
 }
@@ -283,9 +284,9 @@ std::string MgbaCore::game_title() const{
     if (!m_data->loaded){
         return "";
     }
-    char title[32] = {};
-    m_data->core->getGameTitle(m_data->core, title);
-    std::string text(title, strnlen(title, sizeof(title) - 1));
+    mGameInfo info{};
+    m_data->core->getGameInfo(m_data->core, &info);
+    std::string text(info.title, strnlen(info.title, sizeof(info.title)));
     if (m_data->core->platform(m_data->core) == mPLATFORM_GB && game_code() == "????"){
         //  mGBA cuts the title off where the game code goes ("POKEMON YEL");
         //  without a code there is more of it.
@@ -335,7 +336,7 @@ void MgbaCore::skip_pictures(int frames){
 }
 
 void MgbaCore::copy_frame(uint32_t* pixels) const{
-    const std::vector<color_t>& video = m_data->video;
+    const std::vector<mColor>& video = m_data->video;
     for (size_t c = 0; c < m_data->width * m_data->height; c++){
 #ifdef COLOR_16_BIT
         //  Not used by this build (32-bit colour), kept for completeness.
